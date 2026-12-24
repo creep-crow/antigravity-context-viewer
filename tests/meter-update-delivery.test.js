@@ -797,7 +797,7 @@ test('交付验证 8: 预发布与正式版通道隔离、beta 升级正式版�
 
     const releaseYml = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
     assert.match(releaseYml, /is_prerelease/);
-    assert.match(releaseYml, /prerelease:\s*\$\{\{\s*steps\.meta\.outputs\.is_prerelease\s*\}\}/);
+    assert.match(releaseYml, /prerelease:\s*\$\{\{\s*needs\.package-release\.outputs\.is_prerelease\s*\}\}/);
     assert.match(releaseYml, /p\.displayVersion/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
