@@ -889,7 +889,66 @@ test('streaming-to-final merge distinguishes explicit zeros from absent values a
     assert.equal(finalAbsentFields.merged.totalTokens, 170);
     assert.equal(finalAbsentFields.merged.costUSD, 0.001);
 
-    // 3. Direct unit check: already-final record must NOT regress to 0 from another final record
+    // 3. Direct unit check: provisional / streaming updates containing zeros must NOT overwrite positive values
+    const provisionalFlagZero = storage.mergeExternalJsonCallRecord(streamingRec, {
+      ...streamingRec,
+      status: 'final',
+      provisional: true,
+      inputTokens: 100,
+      outputTokens: 0,
+      cacheTokens: 0,
+      totalTokens: 100,
+      costUSD: 0,
+      timestamp: t1
+    });
+    assert.equal(provisionalFlagZero.merged.outputTokens, 50);
+    assert.equal(provisionalFlagZero.merged.cacheTokens, 20);
+    assert.equal(provisionalFlagZero.merged.cacheReadTokens, 20);
+    assert.equal(provisionalFlagZero.merged.totalTokens, 170);
+    assert.equal(provisionalFlagZero.merged.costUSD, 0.001);
+
+    const newerStreamingZero = storage.mergeExternalJsonCallRecord(streamingRec, {
+      ...streamingRec,
+      status: 'streaming',
+      inputTokens: 100,
+      outputTokens: 0,
+      cacheTokens: 0,
+      totalTokens: 100,
+      costUSD: 0,
+      timestamp: t1
+    });
+    assert.equal(newerStreamingZero.changed, false);
+    assert.equal(newerStreamingZero.merged.outputTokens, 50);
+    assert.equal(newerStreamingZero.merged.cacheTokens, 20);
+    assert.equal(newerStreamingZero.merged.totalTokens, 170);
+    assert.equal(newerStreamingZero.merged.costUSD, 0.001);
+
+    // 4. Direct unit check: provisional record upgraded to non-provisional final with explicit zeros clears provisional flag
+    const provisionalExisting = {
+      ...streamingRec,
+      status: 'final',
+      provisional: true
+    };
+    const provisionalToFinalZero = storage.mergeExternalJsonCallRecord(provisionalExisting, {
+      callId: 'z_direct',
+      status: 'final',
+      inputTokens: 100,
+      outputTokens: 0,
+      cacheTokens: 0,
+      totalTokens: 100,
+      costUSD: 0,
+      timestamp: t1
+    });
+    assert.equal(provisionalToFinalZero.changed, true);
+    assert.equal(provisionalToFinalZero.merged.status, 'final');
+    assert.equal(provisionalToFinalZero.merged.provisional, undefined);
+    assert.equal(provisionalToFinalZero.merged.outputTokens, 0);
+    assert.equal(provisionalToFinalZero.merged.cacheTokens, 0);
+    assert.equal(provisionalToFinalZero.merged.cacheReadTokens, 0);
+    assert.equal(provisionalToFinalZero.merged.totalTokens, 100);
+    assert.equal(provisionalToFinalZero.merged.costUSD, 0);
+
+    // 5. Direct unit check: already-final record must NOT regress to 0 from another final record
     const alreadyFinal = {
       ...streamingRec,
       status: 'final',
