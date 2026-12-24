@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Mode proxy pembaruan tidak valid. Nilai yang didukung: auto, custom, atau direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "URL proxy pembaruan kustom tidak boleh kosong. Masukkan URL proxy yang valid atau ubah ke Otomatis/Langsung"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Salin laporan waktu perpindahan sesi yang disamarkan"
+  "cmdPalette.cmd_copy_switch_profile": "Salin laporan waktu perpindahan sesi yang disamarkan",
+  "media.shortcutsOn": "Pintasan satu tombol: Aktif (klik untuk mematikan; Alt+tombol tetap aktif)",
+  "media.shortcutsOff": "Pintasan satu tombol: Nonaktif (klik untuk mengaktifkan; Alt+tombol tetap aktif)"
 }

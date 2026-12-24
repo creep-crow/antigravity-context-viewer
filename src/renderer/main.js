@@ -38815,8 +38815,12 @@
           globalRestartModal.showModal();
         }
       } catch { }
+      const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+      domUtils?.openDialogFocus?.(globalRestartModal, {
+        initialFocus: btnModalRestartConfirm || btnModalRestartCancel
+      });
       try {
-        btnModalRestartConfirm?.focus?.();
+        if (!domUtils?.openDialogFocus) btnModalRestartConfirm?.focus?.();
         setTimeout(() => {
           if (!state.disposed && globalRestartModal && !globalRestartModal.hidden) {
             try { btnModalRestartConfirm?.focus?.(); } catch { }
@@ -38838,14 +38842,19 @@
     void refreshUnlockStatus();
   });
 
-  function closeClientRestartConfirm() {
+  function closeClientRestartConfirm(opts = {}) {
     if (!globalRestartModal) return;
+    const wasOpen = !globalRestartModal.hidden || Boolean(globalRestartModal.open);
     try {
       if (globalRestartModal.open && typeof globalRestartModal.close === 'function') {
         globalRestartModal.close();
       }
     } catch { }
     globalRestartModal.hidden = true;
+    const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+    domUtils?.closeDialogFocus?.(globalRestartModal, {
+      restoreFocus: wasOpen && opts?.restoreFocus !== false
+    });
   }
 
   btnModalRestartCancel?.addEventListener('click', (e) => {
@@ -44929,7 +44938,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       const isInsidePicker = path.includes(pop) || Boolean(e?.target && pop.contains?.(e.target));
       const isSwatchBtn = path.some(n => n?.classList?.contains?.('color-swatch-btn') || n?.classList?.contains?.('heat-leg-swatch') || n?.id?.startsWith?.('swatch-') || n?.id?.startsWith?.('heat-leg-'));
       if (!isInsidePicker && !isSwatchBtn) {
-        closeColorPicker();
+        closeColorPicker(false, { restoreFocus: false });
       }
     }
   };
@@ -44992,7 +45001,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       || insideHostSettings;
     const insidePlanWheel = typeof isEventInsidePlanWheelOrDropdown === 'function' && isEventInsidePlanWheelOrDropdown(e);
     if (!insideHost) {
-      if (!insideProfilePaletteTrigger) closeColorPicker(true);
+      if (!insideProfilePaletteTrigger) closeColorPicker(true, { restoreFocus: false });
       if (typeof closeAllDropdowns === 'function') {
         closeAllDropdowns(null, insidePlanWheel ? { keepWheel: true } : undefined);
       }
@@ -45048,6 +45057,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (!accountsUiState.removeModal.busy) closeRemoveAccountModal();
         return;
       }
+      const upPop = el('update-popover');
+      if (upPop && upPop.style?.display === 'block') {
+        hideUpdatePopover({ restoreFocus: true });
+        return;
+      }
       if (activeHeatView === 'cum' && typeof hasActiveCumLock === 'function' && hasActiveCumLock()) {
         if (typeof clearCumLockAndRefresh === 'function') clearCumLockAndRefresh();
         return;
@@ -45055,9 +45069,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       const pop = el('color-picker-popover');
       const isEscClosing = pop?.classList ? pop.classList.contains('is-closing') : pop?.getAttribute('data-closing') === 'true';
       if (pop && !pop.hidden && !isEscClosing) {
-        const returnFocus = activePickerAnchor;
-        closeColorPicker();
-        if (isFocusInsidePlugin()) returnFocus?.focus?.();
+        closeColorPicker(false, { restoreFocus: isFocusInsidePlugin() });
         return;
       }
       const om = el('overflow-menu');
@@ -47206,12 +47218,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   let currentUpdateTrigger = 'tokens';
 
+  function getUpdatePopoverTriggerEl(trigger = currentUpdateTrigger) {
+    return trigger === 'ctx'
+      ? (el('btn-check-update-ctx') || el('v') || el('btn-check-update'))
+      : (el('btn-check-update') || el('v'));
+  }
+
   function positionUpdatePopover(trigger = currentUpdateTrigger) {
     const pop = el('update-popover');
     if (!pop) return;
-    const triggerBtn = trigger === 'ctx'
-      ? (el('btn-check-update-ctx') || el('v') || el('btn-check-update'))
-      : (el('btn-check-update') || el('v'));
+    const triggerBtn = getUpdatePopoverTriggerEl(trigger);
     if (!triggerBtn || typeof triggerBtn.getBoundingClientRect !== 'function') return;
     const rect = triggerBtn.getBoundingClientRect();
     const winW = typeof window !== 'undefined' ? (window.innerWidth || 1024) : 1024;
@@ -47233,11 +47249,25 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     currentUpdateTrigger = trigger;
     positionUpdatePopover(trigger);
     pop.style.display = 'block';
+    const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+    domUtils?.openDialogFocus?.(pop, {
+      triggerEl: getUpdatePopoverTriggerEl(trigger),
+      initialFocus: () => el('btn-close-update-pop') || el('btn-update-later') || el('btn-apply-update'),
+      fallbackFocus: () => getUpdatePopoverTriggerEl(trigger),
+      onEscape: () => hideUpdatePopover({ restoreFocus: true })
+    });
   }
 
-  function hideUpdatePopover() {
+  function hideUpdatePopover(opts = {}) {
     const pop = el('update-popover');
-    if (pop) pop.style.display = 'none';
+    if (!pop) return;
+    const wasOpen = pop.style?.display === 'block';
+    pop.style.display = 'none';
+    const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+    domUtils?.closeDialogFocus?.(pop, {
+      restoreFocus: wasOpen && opts?.restoreFocus !== false,
+      fallbackFocus: () => getUpdatePopoverTriggerEl(currentUpdateTrigger)
+    });
   }
 
   const onUpdatePopoverResize = () => {
@@ -47939,7 +47969,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   el('btn-check-update')?.addEventListener('click', () => {
     const pop = el('update-popover');
     if (pop && pop.style.display === 'block' && currentUpdateTrigger === 'tokens') {
-      pop.style.display = 'none';
+      hideUpdatePopover({ restoreFocus: true });
     } else {
       void checkAppUpdate(true, 'tokens');
     }
@@ -47947,18 +47977,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   el('btn-check-update-ctx')?.addEventListener('click', () => {
     const pop = el('update-popover');
     if (pop && pop.style.display === 'block' && currentUpdateTrigger === 'ctx') {
-      pop.style.display = 'none';
+      hideUpdatePopover({ restoreFocus: true });
     } else {
       void checkAppUpdate(true, 'ctx');
     }
   });
   el('btn-close-update-pop')?.addEventListener('click', () => {
-    const pop = el('update-popover');
-    if (pop) pop.style.display = 'none';
+    hideUpdatePopover({ restoreFocus: true });
   });
   el('btn-update-later')?.addEventListener('click', () => {
-    const pop = el('update-popover');
-    if (pop) pop.style.display = 'none';
+    hideUpdatePopover({ restoreFocus: true });
   });
   el('btn-view-release-page')?.addEventListener('click', () => {
     openGithubRepo(cachedLatestRelease?.tagName ? `/releases/tag/${cachedLatestRelease.tagName}` : '/releases');
@@ -47969,7 +47997,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     btnUpdateRestartInit.hidden = true;
     if (btnUpdateRestartInit.style) btnUpdateRestartInit.style.display = 'none';
     btnUpdateRestartInit.addEventListener('click', () => {
-      hideUpdatePopover();
+      hideUpdatePopover({ restoreFocus: false });
       openClientRestartConfirmFlow();
     });
   }
@@ -77958,7 +77986,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           rmBtn.disabled = accountsUiState.busy || Boolean(accountsUiState.removeModal?.busy);
           rmBtn.textContent = t('accounts.removeBtn');
           if (rmBtn.dataset) rmBtn.dataset.removeEmail = acc.email;
-          rmBtn.addEventListener('click', () => openRemoveAccountModal(acc));
+          rmBtn.addEventListener('click', () => openRemoveAccountModal(acc, rmBtn));
           right.appendChild(rmBtn);
           topRow.appendChild(left);
           topRow.appendChild(right);
@@ -78378,6 +78406,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
   }
 
+  function resolveAccountRemoveFallbackFocus() {
+    const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+    const listEl = el('quota-accounts-list');
+    if (listEl) {
+      const remainingFocusables = domUtils?.getFocusableElements?.(listEl) || [];
+      if (remainingFocusables.length > 0) return remainingFocusables[0];
+    }
+    const addBtn = el('btn-acct-oauth-add');
+    if (addBtn && !addBtn.disabled && !addBtn.hidden) return addBtn;
+    const importBtn = el('btn-acct-import-current');
+    if (importBtn && !importBtn.disabled && !importBtn.hidden) return importBtn;
+    const sectionEl = el('quota-accounts-section');
+    const heading = sectionEl?.querySelector?.('.quota-subsec-title') || sectionEl || el('panel-quota');
+    return heading || null;
+  }
+
   function renderAccountRemoveModal() {
     const modal = el('account-remove-modal');
     const titleEl = el('modal-account-remove-title');
@@ -78387,8 +78431,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const confirmBtn = el('btn-modal-account-remove-confirm');
     const st = accountsUiState.removeModal || {};
     if (!modal) return;
-    modal.hidden = !st.open;
-    if (!st.open) return;
+    if (!st.open) {
+      try {
+        if (modal.open && typeof modal.close === 'function') {
+          modal.close();
+        }
+      } catch { }
+      modal.hidden = true;
+      return;
+    }
+    const wasHidden = modal.hidden || !modal.open;
+    modal.hidden = false;
+    try {
+      if (typeof modal.showModal === 'function' && !modal.open) {
+        modal.showModal();
+      }
+    } catch { }
     if (titleEl) titleEl.textContent = t('accounts.removeModal.title');
     if (textEl) {
       textEl.textContent = st.isActive
@@ -78407,9 +78465,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       confirmBtn.textContent = st.busy ? t('accounts.removeModal.removing') : t('accounts.removeModal.confirm');
       confirmBtn.disabled = Boolean(st.busy) || !st.email;
     }
+    if (wasHidden) {
+      const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+      domUtils?.openDialogFocus?.(modal, {
+        triggerEl: st.triggerEl || null,
+        initialFocus: cancelBtn || confirmBtn,
+        fallbackFocus: resolveAccountRemoveFallbackFocus
+      });
+    }
   }
 
-  function openRemoveAccountModal(acc) {
+  function openRemoveAccountModal(acc, triggerEl = null) {
     if (!acc || !acc.email || accountsUiState.busy || accountsUiState.removeModal?.busy) return;
     const scopeKey = acc.accountScopeKey || String(acc.email).trim().toLowerCase();
     accountsUiState.removeModal = {
@@ -78418,22 +78484,33 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       scopeKey,
       isActive: Boolean(acc.isActive),
       busy: false,
-      error: ''
+      error: '',
+      triggerEl: triggerEl || null
     };
     renderAccountRemoveModal();
   }
 
-  function closeRemoveAccountModal(forceClose = false) {
+  function closeRemoveAccountModal(forceClose = false, opts = {}) {
     if (!forceClose && accountsUiState.removeModal?.busy) return;
+    const wasOpen = Boolean(accountsUiState.removeModal?.open);
     accountsUiState.removeModal = {
       open: false,
       email: '',
       scopeKey: '',
       isActive: false,
       busy: false,
-      error: ''
+      error: '',
+      triggerEl: null
     };
     renderAccountRemoveModal();
+    if (wasOpen && opts?.deferFocusRestore !== true) {
+      const modal = el('account-remove-modal');
+      const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+      domUtils?.closeDialogFocus?.(modal, {
+        restoreFocus: opts?.restoreFocus !== false,
+        fallbackFocus: resolveAccountRemoveFallbackFocus
+      });
+    }
   }
 
   async function confirmRemoveAccountModal() {
@@ -78449,7 +78526,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       const out = await performAccountAction('remove', { email: targetEmail });
       if (out && out.ok) {
         const effectiveRemovedScope = out.removedScopeKey || targetScopeKey;
-        closeRemoveAccountModal(true);
+        closeRemoveAccountModal(true, { deferFocusRestore: true });
         accountsUiState.feedback = t('accounts.removeSuccess', { email: targetEmail });
         accountsUiState.feedbackTone = 'success';
         if (activeTokenAccountFilter && activeTokenAccountFilter === effectiveRemovedScope) {
@@ -78460,6 +78537,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           applyTokenHistoryPayload(ANTIGRAVITY_TOKEN_DATA.rawPayload);
         }
         renderAccountsOverviewSection();
+        const modal = el('account-remove-modal');
+        const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+        domUtils?.closeDialogFocus?.(modal, {
+          restoreFocus: true,
+          fallbackFocus: resolveAccountRemoveFallbackFocus
+        });
         void refreshAccountsOverview({ silent: true });
         void syncTokenHistoryFromHost(true);
         return out;
@@ -78491,6 +78574,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   el('account-remove-modal')?.addEventListener('click', (ev) => {
     if (ev.target === el('account-remove-modal')) closeRemoveAccountModal();
   });
+  el('account-remove-modal')?.addEventListener('cancel', (ev) => {
+    ev?.preventDefault?.();
+    ev?.stopPropagation?.();
+    if (!accountsUiState.removeModal?.busy) closeRemoveAccountModal();
+  });
+  earlyDisposeHooks.push(() => closeRemoveAccountModal(true, { restoreFocus: false }));
 
   async function performAccountAction(action, extraPayload = {}) {
     if (action === 'oauth_cancel') {

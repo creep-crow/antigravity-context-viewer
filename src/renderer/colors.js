@@ -5229,6 +5229,14 @@ function openColorPicker(slotKey, anchorEl = null, labelText = '') {
   pop.hidden = false;
   positionColorPickerPopover();
 
+  const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+  domUtils?.openDialogFocus?.(pop, {
+    triggerEl: anchorEl,
+    initialFocus: () => el('cp-input-hex') || el('cp-close'),
+    fallbackFocus: anchorEl,
+    onEscape: () => closeColorPicker(false, { restoreFocus: true })
+  });
+
   if (typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(() => {
       if (pickerOpVersion === op) {
@@ -5240,27 +5248,33 @@ function openColorPicker(slotKey, anchorEl = null, labelText = '') {
   }
 }
 
-function closeColorPicker(immediate = false) {
+function closeColorPicker(immediate = false, opts = {}) {
   const pop = el('color-picker-popover');
   const isMock = !pop?.classList || typeof pop.classList.add !== 'function' || typeof pop.animate !== 'function';
   const isClosing = pop?.classList ? pop.classList.contains('is-closing') : pop?.getAttribute('data-closing') === 'true';
+  const prevAnchor = activePickerAnchor;
+  const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
   if (!pop || pop.hidden || isClosing) {
     activePickerSlot = null;
     activePickerAnchor = null;
+    if (pop) domUtils?.closeDialogFocus?.(pop, { restoreFocus: false });
     return;
   }
   const op = ++pickerOpVersion;
   activePickerSlot = null;
   activePickerAnchor = null;
 
+  const shouldRestore = typeof opts?.restoreFocus === 'boolean' ? opts.restoreFocus : true;
   const isImmediate = typeof immediate === 'boolean' ? immediate : false;
   if (isImmediate || isMock || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)) {
     pop.setAttribute?.('data-closing', 'false');
     pop.classList?.remove?.('is-opening', 'is-closing');
     pop.hidden = true;
+    domUtils?.closeDialogFocus?.(pop, { restoreFocus: shouldRestore, fallbackFocus: prevAnchor });
     return;
   }
 
+  domUtils?.closeDialogFocus?.(pop, { restoreFocus: shouldRestore, fallbackFocus: prevAnchor });
   pop.setAttribute?.('data-closing', 'true');
   pop.classList?.add?.('is-closing');
   setTimeout(() => {
@@ -5339,7 +5353,7 @@ try {
   }
 } catch { }
 
-el('cp-close')?.addEventListener('click', () => closeColorPicker(false));
+el('cp-close')?.addEventListener('click', () => closeColorPicker(false, { restoreFocus: true }));
 el('cp-reset-slot')?.addEventListener('click', () => {
   if (activePickerSlot) {
     setCustomColor(activePickerSlot, '');

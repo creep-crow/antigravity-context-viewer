@@ -1354,6 +1354,16 @@ const PANEL_I18N = {
   'media.play': { 'zh-CN': "播放", 'zh-TW': "播放", en: "Play" },
   'media.pause': { 'zh-CN': "暂停", 'zh-TW': "暫停", en: "Pause" },
   'media.mute': { 'zh-CN': "静音", 'zh-TW': "靜音", en: "Mute" },
+  'media.shortcutsOn': {
+    'zh-CN': "单键快捷键：开（点击关闭，关闭后仍可用 Alt+快捷键）",
+    'zh-TW': "單鍵快捷鍵：開（點擊關閉，關閉後仍可用 Alt+快捷鍵）",
+    en: "Single-key shortcuts: On (click to turn off; Alt+key remains active)"
+  },
+  'media.shortcutsOff': {
+    'zh-CN': "单键快捷键：关（点击开启，当前可用 Alt+快捷键）",
+    'zh-TW': "單鍵快捷鍵：關（點擊開啟，目前可用 Alt+快捷鍵）",
+    en: "Single-key shortcuts: Off (click to turn on; Alt+key remains active)"
+  },
   'media.unmute': { 'zh-CN': "取消静音", 'zh-TW': "取消靜音", en: "Unmute" },
   'media.lightbox.title': { 'zh-CN': "启用图片与视频灯箱预览", 'zh-TW': "啟用圖片與影片燈箱預覽", en: "Enable image & video lightbox" },
   'media.lightbox.desc': { 'zh-CN': "点击媒体链接、聊天附件或双击文件树图片视频时使用增强灯箱查看；关闭后完全放行宿主原生预览，独立于上方内联渲染设置。", 'zh-TW': "點擊媒體連結、聊天附件或雙擊檔案樹圖片影片時使用增強燈箱檢視；關閉後完全放行宿主原生預覽，獨立於上方行內渲染設定。", en: "Open media links, chat attachments and double-clicked file-tree images or videos in the lightbox; turn off to pass through to native preview, independent from inline chat rendering above." },

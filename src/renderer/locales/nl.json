@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Ongeldige update-proxymodus. Ondersteunde waarden: auto, custom of direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "De aangepaste update-proxy-URL mag niet leeg zijn. Voer een geldige proxy-URL in of schakel over naar Auto/Direct"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Geanonimiseerd tijdrapport van sessiewissel kopiëren"
+  "cmdPalette.cmd_copy_switch_profile": "Geanonimiseerd tijdrapport van sessiewissel kopiëren",
+  "media.shortcutsOn": "Enkele-toets sneltoetsen: Aan (klik om uit te schakelen; Alt+toets blijft actief)",
+  "media.shortcutsOff": "Enkele-toets sneltoetsen: Uit (klik om in te schakelen; Alt+toets blijft actief)"
 }

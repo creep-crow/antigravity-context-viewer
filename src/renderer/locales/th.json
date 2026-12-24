@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "โหมดพร็อกซีอัปเดตไม่ถูกต้อง ค่าที่รองรับ: auto, custom หรือ direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "URL พร็อกซีอัปเดตแบบกำหนดเองต้องไม่ว่าง โปรดกรอก URL ที่ถูกต้องหรือสลับเป็นอัตโนมัติ/เชื่อมต่อตรง"
   },
-  "cmdPalette.cmd_copy_switch_profile": "คัดลอกรายงานเวลาสลับเซสชันแบบนิรนาม"
+  "cmdPalette.cmd_copy_switch_profile": "คัดลอกรายงานเวลาสลับเซสชันแบบนิรนาม",
+  "media.shortcutsOn": "ปุ่มลัดปุ่มเดียว: เปิด (คลิกเพื่อปิด โดย Alt+ปุ่ม ยังใช้งานได้)",
+  "media.shortcutsOff": "ปุ่มลัดปุ่มเดียว: ปิด (คลิกเพื่อเปิด โดย Alt+ปุ่ม ยังใช้งานได้)"
 }

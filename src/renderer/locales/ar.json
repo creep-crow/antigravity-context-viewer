@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "وضع وكيل التحديث غير صالح. القيم المدعومة: auto أو custom أو direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "لا يمكن ترك عنوان وكيل التحديث المخصص فارغًا. أدخل عنوان وكيل صالحًا أو بدّل إلى تلقائي/مباشر"
   },
-  "cmdPalette.cmd_copy_switch_profile": "نسخ تقرير توقيت تبديل الجلسة المُنقَّح"
+  "cmdPalette.cmd_copy_switch_profile": "نسخ تقرير توقيت تبديل الجلسة المُنقَّح",
+  "media.shortcutsOn": "اختصارات المفتاح الواحد: مفعّلة (انقر للإيقاف؛ يبقى Alt+مفتاح فعّالاً)",
+  "media.shortcutsOff": "اختصارات المفتاح الواحد: متوقفة (انقر للتفعيل؛ يبقى Alt+مفتاح فعّالاً)"
 }

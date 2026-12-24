@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Неприпустимий режим проксі оновлень. Підтримуються: auto, custom або direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "URL власного проксі не може бути порожнім. Введіть коректний URL або перемкніть на Авто/Напряму"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Скопіювати знеособлений звіт про час перемикання сесій"
+  "cmdPalette.cmd_copy_switch_profile": "Скопіювати знеособлений звіт про час перемикання сесій",
+  "media.shortcutsOn": "Одноклавішні скорочення: Увімк. (натисніть, щоб вимкнути; Alt+клавіша працює)",
+  "media.shortcutsOff": "Одноклавішні скорочення: Вимк. (натисніть, щоб увімкнути; Alt+клавіша працює)"
 }

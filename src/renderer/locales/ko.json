@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "잘못된 업데이트 프록시 모드입니다. 지원 값: auto, custom, direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "사용자 지정 업데이트 프록시 URL은 비워 둘 수 없습니다. 유효한 프록시 URL을 입력하거나 자동/직접 연결로 전환하세요"
   },
-  "cmdPalette.cmd_copy_switch_profile": "비식별화된 세션 전환 타이밍 보고서 복사"
+  "cmdPalette.cmd_copy_switch_profile": "비식별화된 세션 전환 타이밍 보고서 복사",
+  "media.shortcutsOn": "단일 키 단축키: 켜짐 (클릭하여 끄기, Alt+키는 계속 사용 가능)",
+  "media.shortcutsOff": "단일 키 단축키: 꺼짐 (클릭하여 켜기, Alt+키는 계속 사용 가능)"
 }

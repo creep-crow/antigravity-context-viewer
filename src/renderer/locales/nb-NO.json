@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Ugyldig proxy-modus for oppdatering. Støttede verdier: auto, custom eller direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "Tilpasset oppdateringsproxy-URL kan ikke være tom. Skriv inn en gyldig proxy-URL eller bytt til Auto/Direkte"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Kopier anonymisert tidsrapport for øktbytte"
+  "cmdPalette.cmd_copy_switch_profile": "Kopier anonymisert tidsrapport for øktbytte",
+  "media.shortcutsOn": "Enkelttast-snarveier: På (klikk for å slå av; Alt+tast forblir aktiv)",
+  "media.shortcutsOff": "Enkelttast-snarveier: Av (klikk for å slå på; Alt+tast forblir aktiv)"
 }

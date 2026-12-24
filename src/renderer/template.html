@@ -1588,7 +1588,7 @@
   </div>
 </dialog>
 
-<div id="account-remove-modal" class="ag-modal-overlay" hidden role="dialog" aria-modal="true"
+<dialog id="account-remove-modal" class="ag-modal-overlay" hidden aria-modal="true"
   aria-labelledby="modal-account-remove-title">
   <div class="ag-modal-card">
     <div id="modal-account-remove-title" class="ag-modal-title" data-i18n="accounts.removeModal.title">移除账号</div>
@@ -1601,7 +1601,7 @@
         data-i18n="accounts.removeModal.confirm">确认移除</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <section id="panel-tokens" class="ag-panel" hidden aria-label="Token 用量一览" data-i18n-aria="badge.tokens.aria">
   <div class="panel-header-bar">
@@ -2089,7 +2089,8 @@
                   </svg>
                 </span>
               </div>
-              <div id="valid-end-popover" class="ag-datepicker-popover" style="display:none" role="dialog"></div>
+              <div id="valid-end-popover" class="ag-datepicker-popover" style="display:none" role="dialog"
+                aria-label="选择权益到期日期" data-i18n-aria="datePicker.ariaLabel"></div>
             </div>
           </div>
         </div>

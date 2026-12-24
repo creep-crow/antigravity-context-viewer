@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "無効な更新プロキシモードです。auto、custom、または direct のみ指定できます",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "カスタム更新プロキシ URL を空にすることはできません。有効な URL を入力するか自動/直接接続へ切り替えてください"
   },
-  "cmdPalette.cmd_copy_switch_profile": "匿名化されたセッション切替タイミングレポートをコピー"
+  "cmdPalette.cmd_copy_switch_profile": "匿名化されたセッション切替タイミングレポートをコピー",
+  "media.shortcutsOn": "単一キーショートカット：オン（クリックでオフ、Alt+キーは引き続き有効）",
+  "media.shortcutsOff": "単一キーショートカット：オフ（クリックでオン、Alt+キーは引き続き有効）"
 }

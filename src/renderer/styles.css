@@ -9059,7 +9059,8 @@
       display: none !important
     }
 
-    #global-restart-modal {
+    #global-restart-modal,
+    #account-remove-modal {
       position: fixed;
       inset: 0;
       width: 100vw;
@@ -9077,23 +9078,27 @@
       color: var(--ag-text-primary);
     }
 
-    #global-restart-modal[open] {
+    #global-restart-modal[open],
+    #account-remove-modal[open] {
       display: flex !important;
       align-items: center;
       justify-content: center;
       pointer-events: auto !important;
     }
 
-    #global-restart-modal[hidden] {
+    #global-restart-modal[hidden],
+    #account-remove-modal[hidden] {
       display: none !important;
       pointer-events: none !important;
     }
 
-    #global-restart-modal::backdrop {
+    #global-restart-modal::backdrop,
+    #account-remove-modal::backdrop {
       background: transparent;
     }
 
-    #global-restart-modal .ag-modal-card {
+    #global-restart-modal .ag-modal-card,
+    #account-remove-modal .ag-modal-card {
       box-sizing: border-box;
       max-height: 100%;
       overflow: auto;

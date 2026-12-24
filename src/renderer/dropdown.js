@@ -56,7 +56,7 @@ function closeAllDropdowns(exceptWrap = null, opts = {}) {
   if (typeof closeValidEndDatePicker === 'function') {
     const dpWrap = el('valid-end-picker-wrap');
     if (!exceptWrap || exceptWrap !== dpWrap) {
-      closeValidEndDatePicker();
+      closeValidEndDatePicker({ restoreFocus: false });
     }
   }
   if (!opts?.keepWheel) {
@@ -1965,20 +1965,29 @@ function formatLocalYmdDate(dt) {
   return `${y}-${m}-${d}`;
 }
 
-function closeValidEndDatePicker() {
+function closeValidEndDatePicker(opts = {}) {
   if (!validEndDpState) return;
+  const wasOpen = Boolean(validEndDpState.isOpen);
   validEndDpState.isOpen = false;
   removeClass(validEndDpState.wrap, 'is-open');
   removeClass(validEndDpState.wrap, 'open-up');
   if (validEndDpState.popover) validEndDpState.popover.style.display = 'none';
   validEndDpState.trigger?.setAttribute?.('aria-expanded', 'false');
+  const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+  domUtils?.closeDialogFocus?.(validEndDpState.popover, {
+    restoreFocus: wasOpen && opts?.restoreFocus !== false,
+    fallbackFocus: validEndDpState.trigger
+  });
 }
 
 function syncValidEndDatePickerLabel() {
   const labelEl = el('valid-end-label');
   const hiddenEl = el('input-valid-end');
   const triggerEl = el('valid-end-trigger');
-  if (triggerEl) triggerEl.setAttribute?.('aria-label', t('datePicker.ariaLabel'));
+  const popoverEl = el('valid-end-popover');
+  const ariaLabel = t('datePicker.ariaLabel');
+  if (triggerEl) triggerEl.setAttribute?.('aria-label', ariaLabel);
+  if (popoverEl) popoverEl.setAttribute?.('aria-label', ariaLabel);
   if (!labelEl) return;
   const raw = String(hiddenEl?.value || '').trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
@@ -2194,6 +2203,13 @@ function initValidEndDatePicker() {
     } catch { }
     popover.style.display = 'block';
     trigger.setAttribute?.('aria-expanded', 'true');
+    const domUtils = typeof __AG_DOM_UTILS__ !== 'undefined' ? __AG_DOM_UTILS__ : (typeof globalThis !== 'undefined' ? globalThis.__AGDomUtils : null);
+    domUtils?.openDialogFocus?.(popover, {
+      triggerEl: trigger,
+      initialFocus: () => popover.querySelector?.('.ag-dp-day.is-selected, .ag-dp-day.is-today, .ag-dp-nav-btn, button'),
+      fallbackFocus: trigger,
+      onEscape: () => closeValidEndDatePicker({ restoreFocus: true })
+    });
   };
 
   trigger.addEventListener('click', (e) => {
@@ -2209,15 +2225,15 @@ function initValidEndDatePicker() {
       else openPicker();
     } else if (e.key === 'Escape' && validEndDpState.isOpen) {
       e.preventDefault();
-      closeValidEndDatePicker();
+      closeValidEndDatePicker({ restoreFocus: true });
     }
   });
 
   popover.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && validEndDpState.isOpen) {
       e.preventDefault();
-      closeValidEndDatePicker();
-      trigger.focus?.();
+      e.stopPropagation?.();
+      closeValidEndDatePicker({ restoreFocus: true });
     }
   });
 

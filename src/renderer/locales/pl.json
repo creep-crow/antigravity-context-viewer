@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Nieprawidłowy tryb proxy aktualizacji. Obsługiwane wartości: auto, custom lub direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "Własny adres URL proxy aktualizacji nie może być pusty. Wpisz prawidłowy adres lub przełącz na Auto/Bezpośrednio"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Kopiuj zanonimizowany raport czasów przełączania sesji"
+  "cmdPalette.cmd_copy_switch_profile": "Kopiuj zanonimizowany raport czasów przełączania sesji",
+  "media.shortcutsOn": "Skróty jednoklawiszowe: Włączone (kliknij, aby wyłączyć; Alt+klawisz nadal działa)",
+  "media.shortcutsOff": "Skróty jednoklawiszowe: Wyłączone (kliknij, aby włączyć; Alt+klawisz nadal działa)"
 }

@@ -482,8 +482,49 @@
     pip: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"/><rect x="7.8" y="7.4" width="4.4" height="3.6" rx=".8" fill="currentColor" stroke="none"/></svg>',
     snapshot: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 5.2h2.1l1.1-1.6h4.8l1.1 1.6h2.1a1.2 1.2 0 0 1 1.2 1.2v5.4a1.2 1.2 0 0 1-1.2 1.2H2.4a1.2 1.2 0 0 1-1.2-1.2V6.4a1.2 1.2 0 0 1 1.2-1.2z"/><circle cx="8" cy="8.9" r="2.2"/></svg>',
     open: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.3 2.7L7.5 8.5M12.5 9.2v3.3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3.3"/></svg>',
-    folder: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 4.5a1.2 1.2 0 0 1 1.2-1.2h3l1.3 1.5h4.9a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z"/></svg>'
+    folder: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 4.5a1.2 1.2 0 0 1 1.2-1.2h3l1.3 1.5h4.9a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z"/></svg>',
+    keyboard: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1.6"/><path d="M4.3 6.5h1M7.3 6.5h1.4M10.7 6.5h1M4.3 9.5h7.4"/></svg>'
   });
+
+  const SINGLE_KEY_SHORTCUTS_STORAGE_KEY = 'ag-media-lightbox-single-key-shortcuts';
+  let singleKeyShortcutsMemory = true;
+
+  function readSingleKeyShortcutsEnabled() {
+    try {
+      if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+        const raw = localStorage.getItem(SINGLE_KEY_SHORTCUTS_STORAGE_KEY);
+        if (raw === '0' || raw === 'false') {
+          singleKeyShortcutsMemory = false;
+          return false;
+        }
+        if (raw === '1' || raw === 'true') {
+          singleKeyShortcutsMemory = true;
+          return true;
+        }
+      }
+    } catch { }
+    return singleKeyShortcutsMemory;
+  }
+
+  function writeSingleKeyShortcutsEnabled(enabled) {
+    const next = Boolean(enabled);
+    singleKeyShortcutsMemory = next;
+    try {
+      if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+        localStorage.setItem(SINGLE_KEY_SHORTCUTS_STORAGE_KEY, next ? '1' : '0');
+      }
+    } catch { }
+    return next;
+  }
+
+  function isEditableShortcutTarget(node) {
+    if (!node || typeof node !== 'object') return false;
+    const tag = String(node.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (node.isContentEditable === true) return true;
+    if (typeof node.closest === 'function' && node.closest('[contenteditable="true"], [role="textbox"]')) return true;
+    return false;
+  }
 
   function formatDuration(sec) {
     if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -2049,9 +2090,14 @@
     nav, .video { direction:ltr }
     output { min-width:44px; text-align:center; font-weight:500; color:var(--media-fg) }
     .ag-lb-vbar button[data-action="mute"][aria-pressed="true"],
-    .ag-lb-vbar button[data-action="mute"][aria-pressed="true"]:hover:not(:disabled) {
+    .ag-lb-vbar button[data-action="mute"][aria-pressed="true"]:hover:not(:disabled),
+    header button[data-action="toggleShortcuts"][aria-pressed="true"],
+    header button[data-action="toggleShortcuts"][aria-pressed="true"]:hover:not(:disabled) {
       color:var(--media-accent-on-soft); background:var(--media-accent-soft-bg);
       border-color:var(--media-accent-border)
+    }
+    header button[data-action="toggleShortcuts"][aria-pressed="false"] {
+      opacity:0.72
     }
     [data-fallback] { max-width:92%; padding:24px 28px; border:1px solid var(--media-border); border-radius:14px;
       text-align:center; background:var(--media-popover); color:var(--media-fg); overflow-wrap:anywhere; box-shadow:0 8px 28px rgba(0,0,0,.22) }
@@ -2182,9 +2228,21 @@
     info.className = 'info';
     const prev = button('previous', t('media.previous'), '', LB_ICONS.prev);
     const next = button('next', t('media.next'), '', LB_ICONS.next);
+    let singleKeyShortcutsEnabled = readSingleKeyShortcutsEnabled();
+    const shortcutsBtn = button('toggleShortcuts', t('media.shortcutsOn') || 'Single-key shortcuts: On', '', LB_ICONS.keyboard);
+    shortcutsBtn.dataset.testid = 'ag-lb-shortcuts-toggle';
+    const syncShortcutsButton = () => {
+      const lbl = singleKeyShortcutsEnabled
+        ? (t('media.shortcutsOn') || 'Single-key shortcuts: On (click to turn off; Alt+key remains active)')
+        : (t('media.shortcutsOff') || 'Single-key shortcuts: Off (click to turn on; Alt+key remains active)');
+      shortcutsBtn.setAttribute('aria-pressed', singleKeyShortcutsEnabled ? 'true' : 'false');
+      shortcutsBtn.setAttribute('aria-label', lbl);
+      shortcutsBtn.title = lbl;
+    };
+    syncShortcutsButton();
     const close = button('close', t('common.close'), '', LB_ICONS.close);
     headNav.append(prev, progress, next);
-    header.append(headNav, title, hdBadge, info, close);
+    header.append(headNav, title, hdBadge, info, shortcutsBtn, close);
     const stage = element('div');
     stage.dataset.stage = '';
     stage.tabIndex = -1;
@@ -3177,6 +3235,11 @@
     async function perform(action) {
       wakeChrome(true);
       if (action === 'close') return dispose();
+      if (action === 'toggleShortcuts') {
+        singleKeyShortcutsEnabled = writeSingleKeyShortcutsEnabled(!singleKeyShortcutsEnabled);
+        syncShortcutsButton();
+        return;
+      }
       if (action === 'previous' || action === 'next') {
         if (entries.length > 1) show(index + (action === 'next' ? 1 : -1));
         return;
@@ -3282,9 +3345,17 @@
     dialog.addEventListener('focusin', () => wakeChrome(false));
     dialog.oncancel = event => { event.preventDefault(); dispose(); };
     dialog.onclose = dispose;
+    const SINGLE_CHAR_SHORTCUTS = {
+      '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', '0': 'reset',
+      r: 'rotate', R: 'rotate', m: 'mute', M: 'mute'
+    };
+    const NAV_SHORTCUTS = {
+      ArrowLeft: 'previous', ArrowUp: 'previous', ArrowRight: 'next', ArrowDown: 'next',
+      Escape: 'close'
+    };
     dialog.addEventListener('keydown', event => {
       wakeChrome(true);
-      if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (event.ctrlKey || event.metaKey || event.isComposing) return;
       if (event.key === 'Escape' && !rateMenu.hidden) {
         event.preventDefault();
         event.stopPropagation();
@@ -3292,16 +3363,21 @@
         rateBtn.focus({ preventScroll: true });
         return;
       }
-      if (event.target === rate && event.key !== 'Escape') return;
+      if (event.target === rate && event.key !== 'Escape' && !event.altKey) return;
       if (event.target === scrub || event.target === volSlider) {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' && !event.altKey) return;
       }
-      if (event.key === ' ' && event.target.closest('button')) return;
-      const action = {
-        ArrowLeft: 'previous', ArrowUp: 'previous', ArrowRight: 'next', ArrowDown: 'next',
-        '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', '0': 'reset', r: 'rotate', R: 'rotate',
-        m: 'mute', M: 'mute', Escape: 'close'
-      }[event.key] || (event.key === ' ' && media?.tagName === 'VIDEO' ? 'play' : null);
+      if (event.key === ' ' && !event.altKey && (event.target?.closest?.('button') || isEditableShortcutTarget(event.target))) return;
+      let action = null;
+      if (Object.prototype.hasOwnProperty.call(SINGLE_CHAR_SHORTCUTS, event.key)) {
+        if (event.altKey) {
+          action = SINGLE_CHAR_SHORTCUTS[event.key];
+        } else if (singleKeyShortcutsEnabled && !isEditableShortcutTarget(event.target)) {
+          action = SINGLE_CHAR_SHORTCUTS[event.key];
+        }
+      } else if (!event.altKey) {
+        action = NAV_SHORTCUTS[event.key] || (event.key === ' ' && media?.tagName === 'VIDEO' ? 'play' : null);
+      }
       if (!action) return;
       event.preventDefault();
       event.stopPropagation();

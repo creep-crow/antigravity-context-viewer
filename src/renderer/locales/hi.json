@@ -8029,5 +8029,7 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "अमान्य अपडेट प्रॉक्सी मोड। समर्थित मान: auto, custom या direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "कस्टम अपडेट प्रॉक्सी URL खाली नहीं हो सकता। मान्य प्रॉक्सी URL दर्ज करें या ऑटो/डायरेक्ट चुनें"
   },
-  "cmdPalette.cmd_copy_switch_profile": "संशोधित सत्र-स्विच समय रिपोर्ट कॉपी करें"
+  "cmdPalette.cmd_copy_switch_profile": "संशोधित सत्र-स्विच समय रिपोर्ट कॉपी करें",
+  "media.shortcutsOn": "एकल-कुंजी शॉर्टकट: चालू (बंद करने के लिए क्लिक करें; Alt+कुंजी सक्रिय रहती है)",
+  "media.shortcutsOff": "एकल-कुंजी शॉर्टकट: बंद (चालू करने के लिए क्लिक करें; Alt+कुंजी सक्रिय रहती है)"
 }
