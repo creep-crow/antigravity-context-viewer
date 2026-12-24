@@ -104,6 +104,7 @@ const TEST_FILES = [
   'tests/meter-appearance-settings-wiring.test.js',
   'tests/meter-typing-predictor.test.js',
   'tests/meter-session-export.test.js',
+  'tests/meter-ledger-export.test.js',
   'tests/meter-file-reveal-and-context-menu.test.js',
   'tests/meter-sidebar-status.test.js',
   'tests/meter-round3-e-accounts-plugins.test.js',
