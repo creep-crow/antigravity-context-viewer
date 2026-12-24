@@ -1236,3 +1236,86 @@ test('Issue #523: restoreConfigSnapshot 拒绝历史 { existed: true, data: null
   }
 });
 
+test('Issue #523: JSON 字面量 null 与非普通文件配置路径在快照创建与导入前均 fail-closed 中止，且健康快照往返可恢复', async () => {
+  const workDir = makeTmpDir('ag-523-null-roundtrip-');
+  try {
+    seedFullStateDir(workDir);
+    const settingsPath = path.join(workDir, 'custom_plan_v1.json');
+    const modulesPath = path.join(workDir, 'modules.json');
+    const tagsPath = path.join(workDir, 'session_user_tags_v1.json');
+    const modulesBefore = fs.readFileSync(modulesPath, 'utf8');
+    const tagsBefore = fs.readFileSync(tagsPath, 'utf8');
+
+    const incomingBundle = {
+      schema: 'ag-config-backup/v1',
+      exportedAt: new Date().toISOString(),
+      includesCredentials: false,
+      encrypted: false,
+      sections: ['settings', 'modulesConfig', 'userMetadata'],
+      data: {
+        settings: { version: '1.0.0', uiPreferences: { themeMode: 'light' } },
+        modulesConfig: { schemaVersion: 2, modules: { meter: { enabled: false } } },
+        userMetadata: {
+          sessionTags: { version: 1, updatedAt: 1735000009999, tagsBySession: { 'conv-999': ['imported'] } }
+        }
+      }
+    };
+
+    // 1. custom_plan_v1.json 为 JSON 字面量 null：创建快照必须拒绝，导入（同步与异步）必须在任何写入前中止
+    fs.writeFileSync(settingsPath, 'null', 'utf8');
+    const nullSnap = configSync.createRollingSnapshot({ stateDir: workDir });
+    assert.equal(nullSnap.ok, false);
+    assert.equal(nullSnap.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
+    assert.ok(nullSnap.error.includes('custom_plan_v1.json'));
+    assert.equal(configSync.listConfigSnapshots({ stateDir: workDir }).snapshots.length, 0);
+
+    const nullImportSync = configSync.importConfigBundle(incomingBundle, { stateDir: workDir });
+    assert.equal(nullImportSync.ok, false);
+    assert.equal(nullImportSync.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
+    assert.equal(fs.readFileSync(settingsPath, 'utf8'), 'null');
+    assert.equal(fs.readFileSync(modulesPath, 'utf8'), modulesBefore);
+    assert.equal(fs.readFileSync(tagsPath, 'utf8'), tagsBefore);
+    assert.equal(configSync.listConfigSnapshots({ stateDir: workDir }).snapshots.length, 0);
+
+    const nullImportAsync = await configSync.importConfigBundleAsync(incomingBundle, { stateDir: workDir });
+    assert.equal(nullImportAsync.ok, false);
+    assert.equal(nullImportAsync.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
+    assert.equal(fs.readFileSync(settingsPath, 'utf8'), 'null');
+    assert.equal(fs.readFileSync(modulesPath, 'utf8'), modulesBefore);
+    assert.equal(fs.readFileSync(tagsPath, 'utf8'), tagsBefore);
+    assert.equal(configSync.listConfigSnapshots({ stateDir: workDir }).snapshots.length, 0);
+
+    // 2. 配置路径为目录（readJsonFileSafe 返回 exists: false, ok: false, readError: ERR_NOT_A_FILE）：同样必须 fail-closed 中止
+    fs.unlinkSync(settingsPath);
+    fs.mkdirSync(settingsPath);
+    const dirSnap = configSync.createRollingSnapshot({ stateDir: workDir });
+    assert.equal(dirSnap.ok, false);
+    assert.equal(dirSnap.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
+    assert.ok(dirSnap.error.includes('custom_plan_v1.json'));
+    assert.equal(configSync.listConfigSnapshots({ stateDir: workDir }).snapshots.length, 0);
+
+    const dirImport = configSync.importConfigBundle(incomingBundle, { stateDir: workDir });
+    assert.equal(dirImport.ok, false);
+    assert.equal(dirImport.code, 'ERR_SNAPSHOT_SOURCE_UNREADABLE');
+    assert.equal(fs.statSync(settingsPath).isDirectory(), true);
+    assert.equal(fs.readFileSync(modulesPath, 'utf8'), modulesBefore);
+    assert.equal(fs.readFileSync(tagsPath, 'utf8'), tagsBefore);
+    assert.equal(configSync.listConfigSnapshots({ stateDir: workDir }).snapshots.length, 0);
+
+    // 3. 恢复为有效配置文件后，createRollingSnapshot -> restoreConfigSnapshot 往返应成功无损还原
+    fs.rmdirSync(settingsPath);
+    writeJson(settingsPath, { version: '1.0.0', uiPreferences: { themeMode: 'dark' } });
+    const okSnap = configSync.createRollingSnapshot({ stateDir: workDir });
+    assert.equal(okSnap.ok, true);
+    assert.ok(okSnap.id);
+
+    writeJson(settingsPath, { version: '1.0.0', uiPreferences: { themeMode: 'light' } });
+    const roundTripRestore = configSync.restoreConfigSnapshot(okSnap.id, { stateDir: workDir });
+    assert.equal(roundTripRestore.ok, true);
+    assert.equal(roundTripRestore.restoredId, okSnap.id);
+    assert.equal(readJson(settingsPath).uiPreferences.themeMode, 'dark');
+  } finally {
+    rmDirSafe(workDir);
+  }
+});
+
