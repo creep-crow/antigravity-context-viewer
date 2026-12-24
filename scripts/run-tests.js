@@ -160,6 +160,7 @@ const TEST_FILES = [
   'tests/meter-v1034-astra-model-compare-overhaul.test.js',
   'tests/meter-v1034-compact-click-and-native-popover.test.js',
   'tests/meter-soft-ink-palette-contrast.test.js',
+  'tests/meter-css-token-contrast.test.js',
   'tests/meter-nudge-bridge-and-next-prompt-2411.test.js',
   'tests/meter-issue304-macos-relaunch-keychain.test.js',
   'tests/meter-native-rust-engine.test.js',

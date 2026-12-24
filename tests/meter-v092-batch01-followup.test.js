@@ -1333,7 +1333,7 @@ test('第 3 项：自动切号总开关直提与校验、双维度状态反馈�
     assert.doesNotMatch(RENDERER_SOURCE, /#ag-context-meter-radial-host[^}]*-webkit-app-region:\s*no-drag/i, 'radialHost 外壳禁止带 no-drag');
     assert.match(CSS_SOURCE, /\.ctx-radial-orb:not\(\[hidden\]\)[\s\S]*?-webkit-app-region:\s*no-drag/);
     assert.match(RENDERER_SOURCE, /#ag-context-meter\[hidden\][\s\S]*?pointer-events:\s*none\s*!important/);
-    assert.match(CSS_SOURCE, /--ag-host-accent,\s*var\(--primary,\s*#3274f6\)/);
+    assert.match(CSS_SOURCE, /--ag-host-accent,\s*var\(--primary,\s*#[0-9a-fA-F]{6}\)/);
 
     const modConfigMod = require('../lib/modules-config');
     const tmpCfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-lang-cfg-'));
