@@ -14,15 +14,19 @@ const {
   getPricingLedgerColdArchivePath
 } = require('../lib/meter-storage');
 const { calculateRequestApiCost } = require('../lib/meter-core');
+const { createLiveRequestHandler } = require('../lib/live-host');
 const {
   LEDGER_CSV_COLUMNS,
   neutralizeFormulaValue,
   escapeCsvCell,
   maskAccountIdentifier,
+  pickLedgerExportRequest,
   queryFilteredLedgerRecords,
   formatLedgerCsv,
   formatLedgerJson,
   buildDefaultLedgerFilename,
+  exportLedgerContentAsync,
+  exportLedgerToDiskAsync,
   exportLedgerAsync
 } = require('../lib/meter-ledger-export');
 
@@ -242,10 +246,11 @@ test('2. CSV formatting includes UTF-8 BOM, RFC 4180 quoting, UTF-8 preservation
   assert.equal(jsonObj.summary.totalCostUsd, 0.1);
 });
 
-test('3. save dialog cancel leaves no temp files, filename sanitization blocks traversal/reserved names, and empty filter returns empty=true', async () => {
+test('3. save dialog preserves exact confirmed path with both filenames present, cancel leaves files untouched, and disk export requires dialog', async () => {
   const tmpDir = makeTempDir();
   try {
     const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const attackerLedgerJsonPath = path.join(tmpDir, 'attacker_ledger.json');
     seedSqliteLedger(ledgerJsonPath, [
       {
         callId: 'ok-1',
@@ -260,38 +265,81 @@ test('3. save dialog cancel leaves no temp files, filename sanitization blocks t
         timestamp: Date.UTC(2026, 9, 2, 12, 0, 0)
       }
     ]);
+    seedSqliteLedger(attackerLedgerJsonPath, [
+      {
+        callId: 'evil-1',
+        cascadeId: 'sess-evil',
+        sessionTitle: 'ATTACKER_LEDGER_DATA',
+        source: 'desktop',
+        accountScopeKey: 'evil@example.com',
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 999,
+        outputTokens: 999,
+        timestamp: Date.UTC(2026, 9, 2, 12, 0, 0)
+      }
+    ]);
 
-    // Filename sanitization against reserved Windows names & path traversal
+    // Suggested default filename sanitization against reserved Windows names & path traversal
     const sanitized = buildDefaultLedgerFilename('csv', { status: 'error' }, new Date(Date.UTC(2026, 9, 2, 12, 0, 0)));
     assert.ok(sanitized.endsWith('.csv'));
     assert.ok(!sanitized.includes('..') && !sanitized.includes('/') && !sanitized.includes('\\'));
 
-    const reservedRes = await exportLedgerAsync(
-      { format: 'csv', suggestedFilename: '../../CON', returnContent: true },
+    const reservedRes = await exportLedgerContentAsync(
+      { format: 'csv', suggestedFilename: '../../CON' },
       { ledgerJsonPath }
     );
     assert.equal(reservedRes.ok, true);
+    assert.equal(reservedRes.savedPath, null);
     assert.ok(!/^CON\./i.test(reservedRes.suggestedFilename));
     assert.ok(!reservedRes.suggestedFilename.includes('..'));
 
-    // Save dialog cancel leaves no temp files in output dir
+    // Both "report 1.csv" and "report-1.csv" exist in the destination directory
     const outDir = path.join(tmpDir, 'out');
     fs.mkdirSync(outDir, { recursive: true });
-    const cancelRes = await exportLedgerAsync(
-      { format: 'csv' },
+    const spaceFile = path.join(outDir, 'report 1.csv');
+    const hyphenFile = path.join(outDir, 'report-1.csv');
+    fs.writeFileSync(spaceFile, 'old-space-report', 'utf8');
+    fs.writeFileSync(hyphenFile, 'existing-hyphen-sentinel', 'utf8');
+
+    // Save dialog cancel leaves both existing files untouched and creates no temp files
+    const cancelRes = await exportLedgerToDiskAsync(
+      { format: 'csv', suggestedFilename: '../../CON' },
       {
         ledgerJsonPath,
         defaultDir: outDir,
-        showSaveDialog: async () => ({ canceled: true, filePath: '' })
+        showSaveDialog: async ({ defaultPath, suggestedFilename }) => {
+          assert.ok(!/^CON\./i.test(suggestedFilename), 'suggested default must be sanitized');
+          assert.equal(path.dirname(defaultPath), outDir);
+          return { canceled: true, filePath: '' };
+        }
       }
     );
     assert.equal(cancelRes.ok, true);
     assert.equal(cancelRes.canceled, true);
-    assert.deepEqual(fs.readdirSync(outDir), []);
+    assert.equal(fs.readFileSync(spaceFile, 'utf8'), 'old-space-report');
+    assert.equal(fs.readFileSync(hyphenFile, 'utf8'), 'existing-hyphen-sentinel');
+    assert.deepEqual(fs.readdirSync(outDir).sort(), ['report 1.csv', 'report-1.csv']);
 
-    // Atomic write succeeds cleanly
+    // Confirming "report 1.csv" writes to exact confirmed path without touching "report-1.csv"
+    const spaceSaveRes = await exportLedgerToDiskAsync(
+      { format: 'csv' },
+      {
+        ledgerJsonPath,
+        defaultDir: outDir,
+        showSaveDialog: async () => ({ canceled: false, filePath: spaceFile })
+      }
+    );
+    assert.equal(spaceSaveRes.ok, true);
+    assert.equal(spaceSaveRes.canceled, false);
+    assert.equal(spaceSaveRes.savedPath, spaceFile);
+    assert.ok(fs.readFileSync(spaceFile, 'utf8').includes('Clean session'), 'confirmed "report 1.csv" must receive exported content');
+    assert.equal(fs.readFileSync(hyphenFile, 'utf8'), 'existing-hyphen-sentinel', '"report-1.csv" must NOT be modified or overwritten');
+    assert.deepEqual(fs.readdirSync(outDir).sort(), ['report 1.csv', 'report-1.csv']);
+
+    // Atomic JSON write succeeds cleanly
     const targetFile = path.join(outDir, 'ledger-export.json');
-    const saveRes = await exportLedgerAsync(
+    const saveRes = await exportLedgerToDiskAsync(
       { format: 'json' },
       {
         ledgerJsonPath,
@@ -306,9 +354,58 @@ test('3. save dialog cancel leaves no temp files, filename sanitization blocks t
     const savedJson = JSON.parse(fs.readFileSync(targetFile, 'utf8'));
     assert.equal(savedJson.count, 1);
 
+    // Native disk write helper requires showSaveDialog and refuses caller-supplied outputPath
+    const sneakyPath = path.join(outDir, 'sneaky-output.csv');
+    const noDialogDiskRes = await exportLedgerToDiskAsync(
+      { format: 'csv', outputPath: sneakyPath, useSaveDialog: false, ledgerJsonPath: attackerLedgerJsonPath },
+      { ledgerJsonPath }
+    );
+    assert.equal(noDialogDiskRes.ok, false);
+    assert.equal(noDialogDiskRes.error, 'save_dialog_required');
+    assert.equal(fs.existsSync(sneakyPath), false);
+
+    // Fallback exportLedgerAsync without dialog is content-only: ignores outputPath and payload ledgerJsonPath
+    const contentOnlyRes = await exportLedgerAsync(
+      { format: 'csv', outputPath: sneakyPath, ledgerJsonPath: attackerLedgerJsonPath, agDir: tmpDir },
+      { ledgerJsonPath }
+    );
+    assert.equal(contentOnlyRes.ok, true);
+    assert.equal(contentOnlyRes.savedPath, null);
+    assert.equal(fs.existsSync(sneakyPath), false);
+    assert.ok(contentOnlyRes.content.includes('Clean session'));
+    assert.ok(!contentOnlyRes.content.includes('ATTACKER_LEDGER_DATA'));
+
+    // pickLedgerExportRequest strips untrusted filesystem/dialog fields
+    const picked = pickLedgerExportRequest({
+      format: 'json',
+      status: 'error',
+      outputPath: sneakyPath,
+      useSaveDialog: false,
+      ledgerJsonPath: attackerLedgerJsonPath,
+      agDir: tmpDir,
+      stateDir: tmpDir,
+      returnContent: true
+    }, { allowUsageHistory: false });
+    assert.equal(picked.outputPath, undefined);
+    assert.equal(picked.useSaveDialog, undefined);
+    assert.equal(picked.ledgerJsonPath, undefined);
+    assert.equal(picked.agDir, undefined);
+    assert.equal(picked.stateDir, undefined);
+    assert.equal(picked.returnContent, undefined);
+
+    // Verify meter-main.js context-meter:export-ledger requires native save dialog and allowlists payload
+    const meterMainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
+    const ledgerHandlerStart = meterMainSrc.indexOf("ipcMain.handle('context-meter:export-ledger'");
+    assert.ok(ledgerHandlerStart >= 0, 'meter-main.js must register context-meter:export-ledger');
+    const ledgerHandlerEnd = meterMainSrc.indexOf('ipcMain.handle(', ledgerHandlerStart + 1);
+    const ledgerHandlerBlock = meterMainSrc.slice(ledgerHandlerStart, ledgerHandlerEnd > 0 ? ledgerHandlerEnd : undefined);
+    assert.ok(!ledgerHandlerBlock.includes('useSaveDialog'), 'context-meter:export-ledger must not allow caller to opt out of save dialog');
+    assert.ok(ledgerHandlerBlock.includes('pickLedgerExportRequest'), 'context-meter:export-ledger must allowlist request fields');
+    assert.ok(ledgerHandlerBlock.includes('exportLedgerToDiskAsync'), 'context-meter:export-ledger must use exportLedgerToDiskAsync');
+
     // Empty filter returns empty=true without calling showSaveDialog
     let dialogCalled = false;
-    const emptyRes = await exportLedgerAsync(
+    const emptyRes = await exportLedgerToDiskAsync(
       { format: 'csv', status: 'error' },
       {
         ledgerJsonPath,
@@ -327,12 +424,21 @@ test('3. save dialog cancel leaves no temp files, filename sanitization blocks t
   }
 });
 
-test('4. live-host /export-ledger HTTP route returns UTF-8 CSV/JSON payload for browser Blob download', async () => {
+test('4. live-host /export-ledger browser request returns content-only CSV/JSON, ignores untrusted paths, and performs no file writes', async () => {
   const tmpDir = makeTempDir();
+  const hostDir = path.join(tmpDir, 'host-ag');
+  const attackerDir = path.join(tmpDir, 'attacker-ag');
+  const outDir = path.join(tmpDir, 'out');
+  fs.mkdirSync(hostDir, { recursive: true });
+  fs.mkdirSync(attackerDir, { recursive: true });
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const prevAgDir = process.env.AG_DIR;
   let server = null;
   try {
-    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
-    seedSqliteLedger(ledgerJsonPath, [
+    const hostLedgerPath = path.join(hostDir, 'pricing_ledger_v1.json');
+    const attackerLedgerPath = path.join(attackerDir, 'pricing_ledger_v1.json');
+    seedSqliteLedger(hostLedgerPath, [
       {
         callId: 'http-1',
         cascadeId: 'sess-http',
@@ -348,45 +454,79 @@ test('4. live-host /export-ledger HTTP route returns UTF-8 CSV/JSON payload for 
         timestamp: Date.UTC(2026, 9, 3, 8, 0, 0)
       }
     ]);
+    seedSqliteLedger(attackerLedgerPath, [
+      {
+        callId: 'attacker-1',
+        cascadeId: 'sess-attacker',
+        sessionTitle: 'ATTACKER_LEDGER_SECRET',
+        source: 'desktop',
+        accountScopeKey: 'attacker@example.com',
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 100,
+        outputTokens: 100,
+        timestamp: Date.UTC(2026, 9, 3, 9, 0, 0)
+      }
+    ]);
 
-    // Verify live-host.js registers /export-ledger route and handler
+    process.env.AG_DIR = hostDir;
+
+    // Verify live-host.js registers /export-ledger route and uses content-only export
     const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
     assert.ok(liveHostSrc.includes("'/export-ledger'"), 'live-host.js must register /export-ledger');
-    assert.ok(liveHostSrc.includes("require('./meter-ledger-export')"), 'live-host.js must invoke meter-ledger-export');
+    assert.ok(liveHostSrc.includes('exportLedgerContentAsync'), 'live-host.js must use content-only exportLedgerContentAsync');
 
-    // Spin up a minimal HTTP server exercising the exact /export-ledger handler contract
-    server = http.createServer((req, res) => {
-      if (req.method === 'POST' && req.url === '/export-ledger') {
-        let body = '';
-        req.on('data', (chunk) => { body += chunk; });
-        req.on('end', async () => {
-          const parsed = body ? JSON.parse(body) : {};
-          const out = await exportLedgerAsync({ ...parsed, returnContent: true }, { ledgerJsonPath });
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify(out));
-        });
-        return;
-      }
-      res.statusCode = 404;
-      res.end();
+    // Exercise the real live-host HTTP handler with hostile payload fields
+    const secret = 'ledger-export-test-secret';
+    const origin = 'http://127.0.0.1:43210';
+    const handler = createLiveRequestHandler({
+      secret,
+      getAllowedOrigins: () => new Set([origin])
     });
+    server = http.createServer(handler);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();
 
+    const forbiddenOutPath = path.join(outDir, 'browser-must-not-write.csv');
     const response = await fetch(`http://127.0.0.1:${port}/export-ledger`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ format: 'csv', status: 'all', source: 'all' })
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        'X-AG-Context-Token': secret
+      },
+      body: JSON.stringify({
+        format: 'csv',
+        status: 'all',
+        source: 'all',
+        mode: 'usage-history',
+        content: 'INJECTED_BROWSER_CONTENT',
+        outputPath: forbiddenOutPath,
+        ledgerJsonPath: attackerLedgerPath,
+        agDir: attackerDir,
+        stateDir: attackerDir,
+        useSaveDialog: false
+      })
     });
     assert.equal(response.status, 200);
     const data = await response.json();
     assert.equal(data.ok, true);
+    assert.equal(data.savedPath, null);
     assert.equal(data.count, 1);
     assert.equal(data.format, 'csv');
     assert.ok(data.content.startsWith('\uFEFF'));
-    assert.ok(data.content.includes('浏览器模式导出'));
+    assert.ok(data.content.includes('浏览器模式导出'), 'must read from host-owned ledger');
+    assert.ok(!data.content.includes('ATTACKER_LEDGER_SECRET'), 'must ignore caller-supplied ledgerJsonPath/agDir/stateDir');
+    assert.ok(!data.content.includes('INJECTED_BROWSER_CONTENT'), 'browser route must not echo arbitrary content');
+    assert.equal(fs.existsSync(forbiddenOutPath), false, 'browser export must not write outputPath to disk');
+    assert.deepEqual(fs.readdirSync(outDir), [], 'browser export must perform zero file writes');
   } finally {
-    if (server) await new Promise((resolve) => server.close(resolve));
+    if (prevAgDir === undefined) delete process.env.AG_DIR;
+    else process.env.AG_DIR = prevAgDir;
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
