@@ -1031,11 +1031,50 @@ function createSidebarAccountController(deps = {}) {
     return false;
   }
 
+  function isNativeSettingsElementVisible(el) {
+    if (!el || typeof el !== 'object') return false;
+    if (el.isConnected === false) return false;
+    let cur = el;
+    let steps = 0;
+    while (cur && cur !== document && steps < 48) {
+      if (cur.hidden === true) return false;
+      if (cur.getAttribute?.('aria-hidden') === 'true') return false;
+      if (cur.style && (cur.style.display === 'none' || cur.style.visibility === 'hidden')) return false;
+      cur = cur.parentElement || cur.parentNode || null;
+      steps += 1;
+    }
+    const winRef = el.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null);
+    if (winRef && typeof winRef.getComputedStyle === 'function') {
+      try {
+        const cs = winRef.getComputedStyle(el);
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0')) return false;
+      } catch { }
+    }
+    if (typeof el.getBoundingClientRect === 'function') {
+      try {
+        const rect = el.getBoundingClientRect();
+        if (rect && !(Number(rect.width) > 0 && Number(rect.height) > 0)) return false;
+      } catch { }
+    }
+    return true;
+  }
+
   function findNativeSettingsButton() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return null;
     const byTestId = Array.from(document.querySelectorAll('[data-testid="settings-button"]') || [])
       .filter((el) => el && !isPluginOwned(el));
-    if (byTestId.length > 0) return byTestId[0];
+    if (!byTestId.length) return null;
+    for (const el of byTestId) {
+      if (el.getAttribute?.(ORIG_HIDDEN_ATTR) === 'true' || (el === origSettingsBtn && origHiddenByUs)) continue;
+      if (isNativeSettingsElementVisible(el)) return el;
+    }
+    for (const el of byTestId) {
+      const ownedHidden = (el === origSettingsBtn && origHiddenByUs) || el.getAttribute?.(ORIG_HIDDEN_ATTR) === 'true';
+      if (!ownedHidden || el.isConnected === false) continue;
+      const parent = el.parentElement;
+      if (parent && parent !== document.body && !isNativeSettingsElementVisible(parent)) continue;
+      return el;
+    }
     return null;
   }
 
@@ -3226,7 +3265,7 @@ ${sharedTierBadgeCss}
       ensureHostCreated();
     }
     if (!shadowRoot) return false;
-    closeQuotaCard(false);
+    closeQuotaCard(false, true);
     hideQuotaTooltip();
     if (closeAnimTimer) {
       clearTimeout(closeAnimTimer);
@@ -3779,6 +3818,50 @@ ${sharedTierBadgeCss}
     } catch { }
   }
 
+  function getQuotaCardFocusables(card) {
+    if (!card || typeof card.querySelectorAll !== 'function') return [];
+    return Array.from(
+      card.querySelectorAll('button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ).filter((el) => el && el.isConnected !== false && !el.hidden);
+  }
+
+  function handleQuotaCardTabKey(ev) {
+    if (!quotaCardOpen) return false;
+    const card = getQuotaEl('ag-sa-quota-card');
+    if (!card || card.hidden) return false;
+    const focusables = getQuotaCardFocusables(card);
+    const activeEl = quotaPortalShadowRoot?.activeElement
+      || shadowRoot?.activeElement
+      || (typeof document !== 'undefined' ? document.activeElement : null)
+      || null;
+    const focusNode = (node) => {
+      if (!node || typeof node.focus !== 'function') return;
+      try { node.focus({ preventScroll: true }); } catch { try { node.focus(); } catch { } }
+    };
+    if (!focusables.length) {
+      ev?.preventDefault?.();
+      ev?.stopPropagation?.();
+      card.setAttribute?.('tabindex', '-1');
+      focusNode(card);
+      return true;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const inside = Boolean(activeEl && (activeEl === card || card.contains?.(activeEl)));
+    if (ev?.shiftKey) {
+      if (!inside || activeEl === first || activeEl === card) {
+        ev?.preventDefault?.();
+        ev?.stopPropagation?.();
+        focusNode(last);
+      }
+    } else if (!inside || activeEl === last || activeEl === card) {
+      ev?.preventDefault?.();
+      ev?.stopPropagation?.();
+      focusNode(first);
+    }
+    return true;
+  }
+
   function openQuotaCard(opts = {}) {
     if (disposed) return false;
     const ringBtn = shadowRoot?.getElementById?.('ag-sa-quota-ring');
@@ -3804,14 +3887,15 @@ ${sharedTierBadgeCss}
     }
     syncTheme();
     syncQuotaCardContent();
+    card.setAttribute?.('tabindex', '-1');
     card.classList.remove('is-closing');
     card.hidden = false;
     positionQuotaCard();
     void card.offsetWidth;
     card.classList.add('is-open');
     if (opts?.focusCard || opts?.fromKeyboard || opts?.keyboard) {
-      const firstFocusable = card.querySelector?.('button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
-        || getQuotaEl('ag-sa-quota-manage-btn');
+      const focusables = getQuotaCardFocusables(card);
+      const firstFocusable = focusables[0] || getQuotaEl('ag-sa-quota-manage-btn') || card;
       if (firstFocusable && typeof firstFocusable.focus === 'function') {
         try { firstFocusable.focus({ preventScroll: true }); } catch { try { firstFocusable.focus(); } catch { } }
       }
@@ -4802,8 +4886,52 @@ ${sharedTierBadgeCss}
       }
     };
 
+    const isWheelDocHidden = () => Boolean(doc && (doc.hidden === true || doc.visibilityState === 'hidden'));
+
+    const cancelWheelFrames = () => {
+      const cafFn = win?.cancelAnimationFrame || (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
+      if (raf && cafFn) { try { cafFn(raf); } catch { } }
+      if (renderRaf && cafFn) { try { cafFn(renderRaf); } catch { } }
+      raf = 0;
+      renderRaf = 0;
+    };
+
+    const snapAndStopForHidden = () => {
+      if (destroyed) return;
+      cancelWheelFrames();
+      if (dragging) {
+        const pid = activePointerId;
+        const hadCap = hasPointerCapture;
+        dragging = false;
+        dragMoved = false;
+        activePointerId = null;
+        hasPointerCapture = false;
+        downItemIdx = null;
+        vpRect = null;
+        velSamples = [];
+        detachWinListeners();
+        if (hadCap && pid !== null && vpEl?.releasePointerCapture) {
+          try { vpEl.releasePointerCapture(pid); } catch { }
+        }
+        vpEl?.classList?.remove?.('is-dragging');
+        dotEl?.classList?.remove?.('is-visible');
+        opts.onPointerActivity?.('end');
+      }
+      if (items.length > 0) {
+        const maxIdx = Math.max(0, items.length - 1);
+        const snapBase = targetPos !== null ? targetPos : pos;
+        pos = clamp(Math.round(snapBase), 0, maxIdx);
+      } else {
+        pos = 0;
+      }
+      targetPos = null;
+      vel = 0;
+      arrowAngle = 0;
+      renderFrame();
+    };
+
     const needsAnimation = () => {
-      if (destroyed || dragging || !items.length) return false;
+      if (destroyed || dragging || !items.length || isWheelDocHidden()) return false;
       if (targetPos !== null) return true;
       const maxIdx = Math.max(0, items.length - 1);
       if (pos < -0.004 || pos > maxIdx + 0.004) return true;
@@ -4815,6 +4943,10 @@ ${sharedTierBadgeCss}
 
     const scheduleTick = () => {
       if (destroyed || raf) return;
+      if (isWheelDocHidden()) {
+        snapAndStopForHidden();
+        return;
+      }
       const rafFn = win?.requestAnimationFrame || (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
       if (!rafFn) {
         if (targetPos !== null) { pos = targetPos; targetPos = null; vel = 0; }
@@ -4824,6 +4956,10 @@ ${sharedTierBadgeCss}
       raf = rafFn(() => {
         raf = 0;
         if (destroyed) return;
+        if (isWheelDocHidden()) {
+          snapAndStopForHidden();
+          return;
+        }
         const maxIdx = Math.max(0, items.length - 1);
         if (!dragging) {
           if (targetPos !== null) {
@@ -5098,11 +5234,33 @@ ${sharedTierBadgeCss}
       }
     });
 
+    const onWheelVisibilityChange = () => {
+      if (destroyed) return;
+      if (isWheelDocHidden()) {
+        snapAndStopForHidden();
+      }
+    };
+    if (doc && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('visibilitychange', onWheelVisibilityChange);
+    }
+
     vpEl?.addEventListener('wheel', (e) => {
       e.preventDefault?.();
       e.stopPropagation?.();
+      let deltaPx = Number(e?.deltaY) || 0;
+      if (e?.deltaMode === 1) {
+        deltaPx *= rowH;
+      } else if (e?.deltaMode === 2) {
+        const vpHeight = Math.max(rowH * 3, Number(vpEl?.clientHeight) || Number(vpRect?.height) || 220);
+        deltaPx *= vpHeight;
+      }
+      if (deltaPx === 0) return;
       targetPos = null;
-      vel = clamp(vel + ((Number(e.deltaY) || 0) / Math.max(24, rowH)) * 0.24, -2.6, 2.6);
+      vel = clamp(vel + (deltaPx / Math.max(24, rowH)) * 0.24, -2.6, 2.6);
+      if (isWheelDocHidden()) {
+        snapAndStopForHidden();
+        return;
+      }
       ensureTick();
     }, { passive: false });
 
@@ -5166,11 +5324,10 @@ ${sharedTierBadgeCss}
         dragging = false;
         vpRect = null;
         detachWinListeners();
-        const cafFn = win?.cancelAnimationFrame || (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
-        if (raf && cafFn) { try { cafFn(raf); } catch { } }
-        if (renderRaf && cafFn) { try { cafFn(renderRaf); } catch { } }
-        raf = 0;
-        renderRaf = 0;
+        if (doc && typeof doc.removeEventListener === 'function') {
+          try { doc.removeEventListener('visibilitychange', onWheelVisibilityChange); } catch { }
+        }
+        cancelWheelFrames();
       }
     };
   }
@@ -5307,7 +5464,7 @@ ${sharedTierBadgeCss}
         ev?.stopPropagation?.();
         if (ev.key === 'Enter' || ev.key === ' ') {
           ev.preventDefault?.();
-          if (quotaCardOpen) closeQuotaCard(false);
+          if (quotaCardOpen) closeQuotaCard(true);
           else openQuotaCard({ focusCard: true, opener: quotaRingBtn });
         } else if (ev.key === 'Escape' && quotaCardOpen) {
           ev.preventDefault?.();
@@ -5320,10 +5477,15 @@ ${sharedTierBadgeCss}
     quotaCardEl?.addEventListener('pointerdown', (ev) => { ev?.stopPropagation?.(); });
     quotaCardEl?.addEventListener('click', (ev) => { ev?.stopPropagation?.(); });
     quotaCardEl?.addEventListener('keydown', (ev) => {
-      if (quotaCardOpen && ev.key === 'Escape') {
+      if (!quotaCardOpen) return;
+      if (ev.key === 'Escape') {
         ev.preventDefault?.();
         ev.stopPropagation?.();
         closeQuotaCard(true);
+        return;
+      }
+      if (ev.key === 'Tab') {
+        handleQuotaCardTabKey(ev);
       }
     });
 
@@ -5331,7 +5493,7 @@ ${sharedTierBadgeCss}
     manageBtn?.addEventListener('click', (ev) => {
       ev?.preventDefault?.();
       ev?.stopPropagation?.();
-      closeQuotaCard(false);
+      closeQuotaCard(false, true);
       if (typeof onOpenQuotaBoard === 'function') {
         try { onOpenQuotaBoard(); } catch { }
       } else if (typeof onOpenAccountsPage === 'function') {
@@ -5845,7 +6007,12 @@ ${sharedTierBadgeCss}
       keydownHandler = (ev) => {
         if (quotaCardOpen && ev.key === 'Escape') {
           ev.preventDefault?.();
+          ev.stopPropagation?.();
           closeQuotaCard(true);
+          return;
+        }
+        if (quotaCardOpen && ev.key === 'Tab') {
+          handleQuotaCardTabKey(ev);
           return;
         }
         if (menuOpen && ev.key === 'Escape') {
