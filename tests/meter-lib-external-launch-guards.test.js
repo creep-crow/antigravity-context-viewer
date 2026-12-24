@@ -276,37 +276,40 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
     assert.ok(res.error.length > 0, `${label}: error 不可为空`);
   };
 
-  const rRevealWin = await revealLocalFileInManager(docFile, { platform: 'win32' });
-  assertBlockedObj(rRevealWin, 'revealLocalFileInManager(win32)');
+  const hostPlatform = process.platform;
+  const rRevealHost = await revealLocalFileInManager(docFile, { platform: hostPlatform });
+  assertBlockedObj(rRevealHost, `revealLocalFileInManager(${hostPlatform})`);
 
-  const rRevealRealSpawn = await revealLocalFileInManager(docFile, { platform: 'win32', spawn: cp.spawn });
+  const rRevealRealSpawn = await revealLocalFileInManager(docFile, { platform: hostPlatform, spawn: cp.spawn });
   assertBlockedObj(rRevealRealSpawn, 'revealLocalFileInManager(real cp.spawn)');
 
   const rRevealEnvOnly = await revealLocalFileInManager(docFile, {
-    platform: 'win32',
+    platform: hostPlatform,
     env: { ...process.env, AG_METER_TEST_MODE: '1', NODE_TEST_CONTEXT: '' }
   });
   assertBlockedObj(rRevealEnvOnly, 'revealLocalFileInManager(AG_METER_TEST_MODE=1)');
 
-  const rOpenDoc = await openLocalFileSafe(docFile, { mode: 'default', platform: 'win32' });
+  const rOpenDoc = await openLocalFileSafe(docFile, { mode: 'default', platform: hostPlatform });
   assertBlockedObj(rOpenDoc, 'openLocalFileSafe(default doc)');
 
-  const rOpenDir = await openLocalFileSafe(subDir, { mode: 'default', platform: 'win32' });
+  const rOpenDir = await openLocalFileSafe(subDir, { mode: 'default', platform: hostPlatform });
   assertBlockedObj(rOpenDir, 'openLocalFileSafe(default dir)');
 
-  const rOpenScript = await openLocalFileSafe(scriptFile, { mode: 'default', platform: 'win32' });
+  const rOpenScript = await openLocalFileSafe(scriptFile, { mode: 'default', platform: hostPlatform });
   assertBlockedObj(rOpenScript, 'openLocalFileSafe(default script)');
 
-  const rOpenWithWin = await openLocalFileSafe(docFile, { mode: 'open_with', platform: 'win32' });
-  assertBlockedObj(rOpenWithWin, 'openLocalFileSafe(open_with win32)');
+  if (hostPlatform === 'win32') {
+    const rOpenWithWin = await openLocalFileSafe(docFile, { mode: 'open_with', platform: 'win32' });
+    assertBlockedObj(rOpenWithWin, 'openLocalFileSafe(open_with win32)');
+  }
 
   const rOpenBrowserUrl = await openLocalFileSafe('https://github.com/elviscjn-cjn/antigravity-context-viewer', {
     mode: 'browser_html',
-    platform: 'win32'
+    platform: hostPlatform
   });
   assertBlockedObj(rOpenBrowserUrl, 'openLocalFileSafe(browser_html https)');
 
-  const rOpenBrowserHtml = await openLocalFileSafe(htmlFile, { mode: 'browser_html', platform: 'win32' });
+  const rOpenBrowserHtml = await openLocalFileSafe(htmlFile, { mode: 'browser_html', platform: hostPlatform });
   assertBlockedObj(rOpenBrowserHtml, 'openLocalFileSafe(browser_html local html)');
 
   const projected = publicFileResult(rOpenDoc, 'open_failed');
@@ -320,61 +323,79 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
   const mockCalls = [];
   const fakeSpawn = makeAsyncSpawnMock(mockCalls);
 
-  const okRevealWin = await revealLocalFileInManager(docFile, { platform: 'win32', spawn: fakeSpawn });
-  assert.equal(okRevealWin.ok, true);
-  assert.equal(mockCalls[0].cmd, 'explorer.exe');
-  assert.deepEqual(mockCalls[0].args, [`/select,"${docFile}"`]);
-  assert.equal(mockCalls[0].opts.shell, false);
-  assert.equal(mockCalls[0].opts.windowsHide, false);
+  if (hostPlatform === 'win32') {
+    const okRevealWin = await revealLocalFileInManager(docFile, { platform: 'win32', spawn: fakeSpawn });
+    assert.equal(okRevealWin.ok, true);
+    assert.equal(mockCalls[0].cmd, 'explorer.exe');
+    assert.deepEqual(mockCalls[0].args, [`/select,"${docFile}"`]);
+    assert.equal(mockCalls[0].opts.shell, false);
+    assert.equal(mockCalls[0].opts.windowsHide, false);
 
-  const okOpenDoc = await openLocalFileSafe(docFile, { mode: 'default', platform: 'win32', spawn: fakeSpawn });
-  assert.equal(okOpenDoc.ok, true);
-  assert.equal(mockCalls[1].cmd, 'rundll32.exe');
-  assert.equal(mockCalls[1].args[0], 'url.dll,FileProtocolHandler');
+    const okOpenDoc = await openLocalFileSafe(docFile, { mode: 'default', platform: 'win32', spawn: fakeSpawn });
+    assert.equal(okOpenDoc.ok, true);
+    assert.equal(mockCalls[1].cmd, 'rundll32.exe');
+    assert.equal(mockCalls[1].args[0], 'url.dll,FileProtocolHandler');
 
-  const okOpenScript = await openLocalFileSafe(scriptFile, { mode: 'default', platform: 'win32', spawnProcess: fakeSpawn });
-  assert.equal(okOpenScript.ok, true);
-  assert.equal(okOpenScript.status, 'opened_as_text');
-  assert.equal(mockCalls[2].cmd, 'notepad.exe');
+    const okOpenScript = await openLocalFileSafe(scriptFile, { mode: 'default', platform: 'win32', spawnProcess: fakeSpawn });
+    assert.equal(okOpenScript.ok, true);
+    assert.equal(okOpenScript.status, 'opened_as_text');
+    assert.equal(mockCalls[2].cmd, 'notepad.exe');
+  } else {
+    const okRevealHost = await revealLocalFileInManager(docFile, { platform: hostPlatform, spawn: fakeSpawn });
+    assert.equal(okRevealHost.ok, true);
+    const okOpenDoc = await openLocalFileSafe(docFile, { mode: 'default', platform: hostPlatform, spawn: fakeSpawn });
+    assert.equal(okOpenDoc.ok, true);
+    const okOpenScript = await openLocalFileSafe(scriptFile, { mode: 'default', platform: hostPlatform, spawnProcess: fakeSpawn });
+    assert.equal(okOpenScript.ok, true);
+    assert.equal(okOpenScript.status, 'opened_as_text');
+  }
 
+  const macCallIdx = mockCalls.length;
   const okOpenUrlMac = await openLocalFileSafe('https://github.com/elviscjn-cjn/antigravity-context-viewer', {
     mode: 'browser_html',
     platform: 'darwin',
     spawn: fakeSpawn
   });
   assert.equal(okOpenUrlMac.ok, true);
-  assert.equal(mockCalls[3].cmd, 'open');
-  assert.deepEqual(mockCalls[3].args, ['https://github.com/elviscjn-cjn/antigravity-context-viewer']);
+  assert.equal(mockCalls[macCallIdx].cmd, 'open');
+  assert.deepEqual(mockCalls[macCallIdx].args, ['https://github.com/elviscjn-cjn/antigravity-context-viewer']);
 
+  const linuxCallIdx = mockCalls.length;
   const okOpenUrlLinux = await openLocalFileSafe('https://github.com/elviscjn-cjn/antigravity-context-viewer', {
     mode: 'browser_html',
     platform: 'linux',
     spawn: fakeSpawn
   });
   assert.equal(okOpenUrlLinux.ok, true);
-  assert.equal(mockCalls[4].cmd, 'xdg-open');
-  assert.deepEqual(mockCalls[4].args, ['https://github.com/elviscjn-cjn/antigravity-context-viewer']);
+  assert.equal(mockCalls[linuxCallIdx].cmd, 'xdg-open');
+  assert.deepEqual(mockCalls[linuxCallIdx].args, ['https://github.com/elviscjn-cjn/antigravity-context-viewer']);
 
   const prodCalls = [];
   const prodSpawn = makeAsyncSpawnMock(prodCalls);
 
   const prodReveal = await revealLocalFileInManager(docFile, {
-    platform: 'win32',
+    platform: hostPlatform,
     env: makeProdEnv(),
     spawn: prodSpawn
   });
   assert.equal(prodReveal.ok, true);
-  assert.equal(prodCalls[0].cmd, 'explorer.exe');
+  assert.equal(
+    prodCalls[0].cmd,
+    hostPlatform === 'win32' ? 'explorer.exe' : (hostPlatform === 'darwin' ? 'open' : 'xdg-open')
+  );
 
   const prodOpenDir = await openLocalFileSafe(subDir, {
     mode: 'default',
-    platform: 'win32',
+    platform: hostPlatform,
     env: makeProdEnv(),
     spawn: prodSpawn
   });
   assert.equal(prodOpenDir.ok, true);
   assert.equal(prodOpenDir.status, 'directory_opened');
-  assert.equal(prodCalls[1].cmd, 'explorer.exe');
+  assert.equal(
+    prodCalls[1].cmd,
+    hostPlatform === 'win32' ? 'explorer.exe' : (hostPlatform === 'darwin' ? 'open' : 'xdg-open')
+  );
   assert.deepEqual(prodCalls[1].args, [fs.realpathSync(subDir)]);
 
   const prodOpenUrl = await openLocalFileSafe('https://example.com/prod', {

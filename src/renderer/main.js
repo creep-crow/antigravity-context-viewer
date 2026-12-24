@@ -4050,7 +4050,8 @@
             ? resolveTheme() === 'light'
             : host.getAttribute?.('data-theme') === 'light'));
       const dynActiveFast = Boolean(document.documentElement?.classList?.contains?.('ag-dynbg-active'));
-      const fastSig = `${expectedLight ? 'L' : 'D'}|${hostBgNow}|${host.style?.getPropertyValue?.('--ag-host-theme-bg') || ''}|${host.style?.getPropertyValue?.('--ag-host-fg') || ''}|${dynActiveFast ? '1' : '0'}`;
+      const bodyBgInline = document.body?.style?.getPropertyValue?.('background-color') || '';
+      const fastSig = `${expectedLight ? 'L' : 'D'}|${hostBgNow}|${host.style?.getPropertyValue?.('--ag-host-theme-bg') || ''}|${host.style?.getPropertyValue?.('--ag-host-fg') || ''}|${dynActiveFast ? '1' : '0'}|${bodyBgInline}`;
       const nowBgMs = Date.now();
       if (isLightOverride === null && _lastHostChatCanvasBgCache.sig === fastSig && (nowBgMs - _lastHostChatCanvasBgCache.at) < 320) {
         return _lastHostChatCanvasBgCache.sampled;
@@ -14923,7 +14924,7 @@
     } catch {
       return 0;
     }
-    const maxScanRight = nearWindowTop ? 260 : 160;
+    const maxScanRight = nearWindowTop ? 300 : 160;
     let minBtnLeft = Infinity;
     for (const btn of candidates) {
       if (!btn || btn === host) continue;
@@ -14953,7 +14954,7 @@
       } catch { }
     }
     if (!Number.isFinite(minBtnLeft)) return 0;
-    const maxReserve = nearWindowTop ? 240 : 140;
+    const maxReserve = nearWindowTop ? 280 : 140;
     return Math.min(maxReserve, Math.max(0, Math.ceil(barRect.right - minBtnLeft) + 8));
   }
 
@@ -15011,6 +15012,7 @@
     bar.removeAttribute('data-header-wrap');
     bar.removeAttribute('data-pbar-wrap');
     bar.removeAttribute('data-compact-ver');
+    bar.removeAttribute('data-aux-tr-tight');
 
     const r = bar.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0)) return;
@@ -15024,30 +15026,63 @@
 
     const measuredW = Math.round(bw || r.width || 0);
     const effectiveW = rev > 0 ? Math.max(0, measuredW - rev) : measuredW;
-    const density = effectiveW >= 560 ? 'wide' : (effectiveW >= 420 ? 'compact' : 'tight');
-    if (bar.getAttribute('data-aux-bar-density') !== density) {
-      bar.setAttribute('data-aux-bar-density', density);
+    const starBtn = bar.querySelector?.('[data-testid="ag-star-corner-badge-btn"], [data-testid="ag-star-corner-stars-btn"]');
+    const qpGroup = bar.querySelector?.('#acv-quick-portal-topbar, [data-testid="acv-quick-portal-topbar"]');
+    const applyAuxBarDensity = (nextDensity) => {
+      if (bar.getAttribute('data-aux-bar-density') !== nextDensity) {
+        bar.setAttribute('data-aux-bar-density', nextDensity);
+      }
+      if (starBtn) {
+        const labelAttr = nextDensity === 'tight'
+          ? 'data-tight-label'
+          : (nextDensity === 'compact' ? 'data-compact-label' : 'data-full-label');
+        const nextStarTxt = starBtn.getAttribute?.(labelAttr);
+        const textNode = starBtn.querySelector?.('.ag-star-badge-text, .ag-star-corner-rem-full');
+        if (textNode && nextStarTxt && textNode.textContent !== nextStarTxt) {
+          textNode.textContent = nextStarTxt;
+        }
+      }
+      if (qpGroup) {
+        if (nextDensity !== 'wide') qpGroup.setAttribute('data-qp-narrow', 'true');
+        else qpGroup.removeAttribute('data-qp-narrow');
+      }
+    };
+    const isAuxBarOverflowing = () => {
+      if (!(bar.clientWidth > 0)) return false;
+      if (bar.scrollWidth > bar.clientWidth + 1) return true;
+      if (ac) {
+        const barRectNow = bar.getBoundingClientRect();
+        const acRectNow = ac.getBoundingClientRect();
+        const padRight = rev > 0 ? (parseFloat(bar.style.paddingRight) || rev) : 0;
+        const limitRight = barRectNow.right - padRight + 1;
+        if (acRectNow.width > 0 && acRectNow.right > limitRight) {
+          return true;
+        }
+        const btns = ac.querySelectorAll?.('button');
+        if (btns) {
+          for (const b of btns) {
+            if (b.hidden) continue;
+            const br = b.getBoundingClientRect();
+            if (br.width > 0 && br.right > limitRight) return true;
+          }
+        }
+      }
+      return false;
+    };
+    let density = effectiveW >= 560 ? 'wide' : (effectiveW >= 420 ? 'compact' : 'tight');
+    applyAuxBarDensity(density);
+    if (density === 'wide' && isAuxBarOverflowing()) {
+      density = 'compact';
+      applyAuxBarDensity(density);
     }
-    if (rev > 0 && effectiveW < 280) {
+    if (density === 'compact' && isAuxBarOverflowing()) {
+      density = 'tight';
+      applyAuxBarDensity(density);
+    }
+    if ((rev > 0 && effectiveW < 280) || isAuxBarOverflowing()) {
       if (bar.getAttribute('data-aux-tr-tight') !== 'true') bar.setAttribute('data-aux-tr-tight', 'true');
     } else if (bar.hasAttribute('data-aux-tr-tight')) {
       bar.removeAttribute('data-aux-tr-tight');
-    }
-    const starBtn = bar.querySelector?.('[data-testid="ag-star-corner-badge-btn"], [data-testid="ag-star-corner-stars-btn"]');
-    if (starBtn) {
-      const labelAttr = density === 'tight'
-        ? 'data-tight-label'
-        : (density === 'compact' ? 'data-compact-label' : 'data-full-label');
-      const nextStarTxt = starBtn.getAttribute?.(labelAttr);
-      const textNode = starBtn.querySelector?.('.ag-star-badge-text, .ag-star-corner-rem-full');
-      if (textNode && nextStarTxt && textNode.textContent !== nextStarTxt) {
-        textNode.textContent = nextStarTxt;
-      }
-    }
-    const qpGroup = bar.querySelector?.('#acv-quick-portal-topbar, [data-testid="acv-quick-portal-topbar"]');
-    if (qpGroup) {
-      if (density !== 'wide') qpGroup.setAttribute('data-qp-narrow', 'true');
-      else qpGroup.removeAttribute('data-qp-narrow');
     }
   }
 
@@ -47403,12 +47438,14 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function syncUpdateProxyPanelUi() {
     const mode = normalizeRendererUpdateProxyMode(updateProxyMode);
     const modeGroup = el('update-proxy-mode-group');
-    if (modeGroup) {
+    if (modeGroup && typeof modeGroup.querySelectorAll === 'function') {
       const btns = modeGroup.querySelectorAll('[data-update-proxy-mode]');
       for (const btn of btns) {
-        const isAct = btn.getAttribute('data-update-proxy-mode') === mode;
-        btn.classList.toggle('active', isAct);
-        btn.setAttribute('aria-checked', isAct ? 'true' : 'false');
+        const isAct = btn.getAttribute?.('data-update-proxy-mode') === mode;
+        if (btn.classList && typeof btn.classList.toggle === 'function') {
+          btn.classList.toggle('active', isAct);
+        }
+        btn.setAttribute?.('aria-checked', isAct ? 'true' : 'false');
       }
     }
     const customWrap = el('update-proxy-custom-wrap');

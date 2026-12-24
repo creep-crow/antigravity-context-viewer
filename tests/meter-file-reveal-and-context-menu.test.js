@@ -39,7 +39,11 @@ test('1. parseLocalFileTarget 正确解码中文空格、剥离 #L 行号与 :�
   assert.equal(parseLocalFileTarget('D:\\foo\ncalc.exe', { platform: 'win32' }).ok, false);
 });
 
-test('2. revealLocalFileInManager 安全参数数组定位、可执行文件仅选中不执行、已删除回退父目录、父目录不存在报错', () => {
+const WIN32_ONLY_FS_SKIP = process.platform !== 'win32'
+  ? `Windows-only real-filesystem file-reveal test (runs on windows-latest; current: ${process.platform})`
+  : false;
+
+test('2. revealLocalFileInManager 安全参数数组定位、可执行文件仅选中不执行、已删除回退父目录、父目录不存在报错', { skip: WIN32_ONLY_FS_SKIP }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-reveal-test-'));
   try {
     const normalFile = path.join(tmpDir, '中文 空格.txt');
@@ -115,7 +119,7 @@ test('2. revealLocalFileInManager 安全参数数组定位、可执行文件仅�
   }
 });
 
-test('2b. Windows Native Sidecar 无 Electron shell 环境定位文件时 explorer.exe 显式启用 windowsHide: false 防止窗口隐藏', async () => {
+test('2b. Windows Native Sidecar 无 Electron shell 环境定位文件时 explorer.exe 显式启用 windowsHide: false 防止窗口隐藏', { skip: WIN32_ONLY_FS_SKIP }, async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-reveal-win-visible-'));
   try {
     const targetFile = path.join(tmpDir, '中文 空格 report.md');
@@ -719,7 +723,7 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
   assert.equal(zhDict.exact['Fork in new branch'], '在新分支中创建分支会话');
 });
 
-test('7. 三级安全打开策略：可执行禁默认打开、脚本强制纯文本打开、打开方式自担风险、软链双校验、双后缀/空格点/ADS/UNC 拦截', async () => {
+test('7. 三级安全打开策略：可执行禁默认打开、脚本强制纯文本打开、打开方式自担风险、软链双校验、双后缀/空格点/ADS/UNC 拦截', { skip: WIN32_ONLY_FS_SKIP }, async () => {
   const {
     isUncPath,
     extractNormalizedExtension,
@@ -1237,7 +1241,7 @@ test('10. 三端桥接契约核验：IPC/Preload/Live-HTTP/IDE-Bridge 全对齐�
   hub.dispose();
 });
 
-test('11. 安全加固与 Live HTTP 回环实测：UNC 变形/软链前置拦截、OpenAs_RunDLL 空格路径、多 title 预览顶栏、Escape 关闭与真实 HTTP 路由', async () => {
+test('11. 安全加固与 Live HTTP 回环实测：UNC 变形/软链前置拦截、OpenAs_RunDLL 空格路径、多 title 预览顶栏、Escape 关闭与真实 HTTP 路由', { skip: WIN32_ONLY_FS_SKIP }, async () => {
   const http = require('node:http');
   const { isUncPath, openLocalFileSafe, probeLocalHtmlRisk } = require('../lib/meter-file-reveal');
   const { createLiveRequestHandler } = require('../lib/live-host');
@@ -2177,7 +2181,7 @@ test('14. 真实 Chromium：跨明暗自定义 panelBg 高对比度配对（杜�
   }
 });
 
-test('15. 全插件 6 处本地文件入口功能一致性：openContextInventoryItemById、三端桥接、FSP/精简查看器打开、文件雷达 Shadow DOM composedPath 穿透', async () => {
+test('15. 全插件 6 处本地文件入口功能一致性：openContextInventoryItemById、三端桥接、FSP/精简查看器打开、文件雷达 Shadow DOM composedPath 穿透', { skip: WIN32_ONLY_FS_SKIP }, async () => {
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');

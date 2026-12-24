@@ -484,8 +484,10 @@ test('Issue #523: Folder 云盘通道安全目录护栏、加密 push/pull 闭�
 
     let autoSyncDoneCount = 0;
     let lastAutoRes = null;
-    await new Promise((resolve) => {
+    await new Promise((resolve, reject) => {
+      const keepAlive = setTimeout(() => reject(new Error('autoSync debounce timed out')), 5000);
       const doneCb = (res) => {
+        clearTimeout(keepAlive);
         autoSyncDoneCount += 1;
         lastAutoRes = res;
         resolve();

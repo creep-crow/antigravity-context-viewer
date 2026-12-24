@@ -2620,7 +2620,7 @@ test('filterOwnedCdpPages and reinject: falls back after 20s without any own-plu
   }
 });
 
-test('relaunchDesktopHost (win32): avoids PowerShell 5.1 duplicate JSON keys and detached PowerShell no-op, and prefers current Antigravity binary', () => {
+test('relaunchDesktopHost (win32): avoids PowerShell 5.1 duplicate JSON keys and detached PowerShell no-op, and prefers current Antigravity binary', { skip: process.platform !== 'win32' ? `win32-only test (current: ${process.platform})` : false }, () => {
   const { spawnSync } = require('child_process');
   const { resolveDesktopExecutable } = require('../lib/launcher-config');
   const tmp = makeTmpDir('ag-win-relaunch-fix-');

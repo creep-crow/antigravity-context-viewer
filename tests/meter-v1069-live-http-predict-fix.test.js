@@ -290,6 +290,7 @@ test('2. 真实本地 HTTP 桥接验证：resolveLiveHttpUrl + postLiveHttpEndpo
 
 test('3. typingPredictor 实时预测诊断与设置页错误回显生命周期：失败低调展示、成功自动清除、AbortError 静默忽略', async () => {
   const editorEl = createTinyElement('div', 'mock-editor');
+  editorEl.isConnected = true;
   editorEl.setAttribute('data-lexical-editor', 'true');
   editorEl.setAttribute('contenteditable', 'true');
   editorEl.textContent = '请帮我分析一下';
@@ -299,7 +300,7 @@ test('3. typingPredictor 实时预测诊断与设置页错误回显生命周期�
   const doc = {
     hidden: false,
     activeElement: editorEl,
-    querySelectorAll: () => [editorEl],
+    querySelectorAll: (sel) => (String(sel || '').includes('lexical') || String(sel || '').includes('contenteditable') ? [editorEl] : []),
     addEventListener() {},
     removeEventListener() {}
   };

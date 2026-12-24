@@ -607,6 +607,7 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
       secret: 'test-token-225',
       getAllowedOrigins: () => ['http://127.0.0.1:41000'],
       nativeSidecarMode: false,
+      _inspectDiskModules: () => ({ found: true, asarPath: '/mock/app.asar', meter: true, meterReady: true, proxy: true, proxyReady: true }),
       onConfigureLauncher: async (spec) => { stdCalls.push(spec); return { ok: true }; }
     }));
     await new Promise(r => stdSrv.listen(0, '127.0.0.1', r));

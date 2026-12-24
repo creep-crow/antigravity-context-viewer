@@ -590,24 +590,24 @@ test('5. 左栏会话列表未悬停保留相对时间/快捷键自然宽度，�
   const ctrl = quickPin.createSidebarQuickPinController({ document: doc, window: win });
   ctrl.start();
 
-  win.dispatchEvent({ type: 'pointermove', ctrlKey: true, metaKey: false });
-  assert.equal(win.dispatched.filter((e) => e.type === 'keyup').length, 0);
+  win.dispatchEvent({ type: 'keyup', key: 'Control', code: 'ControlLeft', ctrlKey: true, metaKey: false });
+  assert.equal(win.dispatched.filter((e) => e.type === 'keyup' && e.bubbles === true).length, 0);
 
-  win.dispatchEvent({ type: 'pointermove', ctrlKey: false, metaKey: false });
-  const keyups1 = win.dispatched.filter((e) => e.type === 'keyup');
+  win.dispatchEvent({ type: 'focus' });
+  const keyups1 = win.dispatched.filter((e) => e.type === 'keyup' && e.bubbles === true);
   assert.equal(keyups1.length, 1);
   assert.equal(keyups1[0].key, 'Control');
   assert.equal(keyups1[0].code, 'ControlLeft');
   assert.equal(keyups1[0].bubbles, true);
 
   win.dispatchEvent({ type: 'blur' });
-  const keyups2 = win.dispatched.filter((e) => e.type === 'keyup');
+  const keyups2 = win.dispatched.filter((e) => e.type === 'keyup' && e.bubbles === true);
   assert.equal(keyups2.length, 2);
   assert.equal(keyups2[1].code, 'ControlLeft');
 
   badge.hidden = true;
   win.dispatchEvent({ type: 'blur' });
-  assert.equal(win.dispatched.filter((e) => e.type === 'keyup').length, 2);
+  assert.equal(win.dispatched.filter((e) => e.type === 'keyup' && e.bubbles === true).length, 2);
 
   ctrl.dispose();
 });

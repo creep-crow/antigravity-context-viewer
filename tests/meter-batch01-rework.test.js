@@ -913,7 +913,13 @@ test('真 Chromium CDP 全闭环：底栏账号胶囊、#123/#124/#106、Accent 
     cdp = new Batch01CdpClient(wsUrl);
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
-    await new Promise((r) => setTimeout(r, 900));
+    const readyDeadline = Date.now() + 12000;
+    while (Date.now() < readyDeadline) {
+      if (await cdp.evaluate(`Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`)) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 120));
+    }
 
     const fakeDialogCheck = await cdp.evaluate(`(() => {
       const fake = document.getElementById('fake-normal-dialog');

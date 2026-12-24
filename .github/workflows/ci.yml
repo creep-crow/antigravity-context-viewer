@@ -31,6 +31,9 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Full tag/history fetch is required by migration tests (e.g. v1.0.13 git tag check).
+          fetch-depth: 0
 
       - name: Set up Node.js 22
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -41,6 +44,18 @@ jobs:
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.x"
+
+      - name: Verify platform prerequisites and coverage scope
+        shell: bash
+        run: |
+          echo "Runner OS: ${{ runner.os }}"
+          echo "Coverage: Full JS unit, renderer/browser, VSIX, and Python tests run across ubuntu-latest, macos-15, and windows-latest."
+          echo "Platform-exclusive host API tests (Windows shortcuts/registry/reveal/host-guard) execute on windows-latest; macOS/Windows binary-unlock tests execute on macos-15 and windows-latest."
+          if [ "${{ runner.os }}" != "Windows" ]; then
+            command -v unzip >/dev/null 2>&1 || { echo "Missing required prerequisite: unzip"; exit 1; }
+          fi
+          CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          echo "Detected Chrome/Chromium: ${CHROME_BIN:-<platform default path>}"
 
       - name: Build renderer bundle
         run: npm run build:renderer

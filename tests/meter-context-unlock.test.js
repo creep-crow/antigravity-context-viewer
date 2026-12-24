@@ -248,7 +248,11 @@ test('状态检测：缺少核心符号时判定为不支持 (unsupported)', () 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('完整生命周期：解锁 -> 幂等防重入 -> 恢复原版 -> 重复恢复幂等', () => {
+const UNLOCK_WRITE_SKIP = (process.platform !== 'win32' && process.platform !== 'darwin')
+  ? `context-unlock binary write/lifecycle is supported on win32/darwin only (current: ${process.platform})`
+  : false;
+
+test('完整生命周期：解锁 -> 幂等防重入 -> 恢复原版 -> 重复恢复幂等', { skip: UNLOCK_WRITE_SKIP }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unlock-lifecycle-'));
   const testFile = path.join(tmpDir, 'language_server.exe');
   const backupDir = path.join(tmpDir, 'backups');
@@ -294,7 +298,7 @@ test('完整生命周期：解锁 -> 幂等防重入 -> 恢复原版 -> 重复�
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('安全性：备份文件被篡改时拒绝恢复', () => {
+test('安全性：备份文件被篡改时拒绝恢复', { skip: UNLOCK_WRITE_SKIP }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unlock-tamper-'));
   const testFile = path.join(tmpDir, 'language_server.exe');
   const backupDir = path.join(tmpDir, 'backups');
@@ -390,7 +394,7 @@ test('旧二进制清理机制：准确匹配 .old_*、保留无关文件与回�
   }
 });
 
-test('主线程无阻塞验证：异步进程枚举期间 Node.js 事件循环持续处理任务', async () => {
+test('主线程无阻塞验证：异步进程枚举期间 Node.js 事件循环持续处理任务', { skip: UNLOCK_WRITE_SKIP }, async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unlock-async-'));
   try {
     const testFile = path.join(tmpDir, 'language_server.exe');
@@ -422,7 +426,7 @@ test('跨平台与安全架构拦截：非支持平台或架构明确拒绝写�
   }
 });
 
-test('PR #3 算法融合：ORIG / CONST(512000/524288/自定义) / DYN 任意互切、幂等与 rel32 sidecar 恢复', () => {
+test('PR #3 算法融合：ORIG / CONST(512000/524288/自定义) / DYN 任意互切、幂等与 rel32 sidecar 恢复', { skip: UNLOCK_WRITE_SKIP }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unlock-pr3-matrix-'));
   try {
     const testFile = path.join(tmpDir, 'language_server.exe');
@@ -483,7 +487,7 @@ test('PR #3 算法融合：ORIG / CONST(512000/524288/自定义) / DYN 任意互
   }
 });
 
-test('边界输入校验、部分匹配拒绝、多候选收窄与拒绝写入', () => {
+test('边界输入校验、部分匹配拒绝、多候选收窄与拒绝写入', { skip: UNLOCK_WRITE_SKIP }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unlock-guards-'));
   try {
     assert.equal(validateContextLimit(0).ok, false);
@@ -531,7 +535,7 @@ test('边界输入校验、部分匹配拒绝、多候选收窄与拒绝写入',
   }
 });
 
-test('版本漂移安全拦截：宿主升级导致 PE 指纹变更后拒绝还原旧备份与复用旧 sidecar', () => {
+test('版本漂移安全拦截：宿主升级导致 PE 指纹变更后拒绝还原旧备份与复用旧 sidecar', { skip: UNLOCK_WRITE_SKIP }, () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unlock-pe-drift-'));
   try {
     const testFile = path.join(tmpDir, 'language_server.exe');
@@ -596,7 +600,7 @@ test('handleRestartHost: 正常触发 app.relaunch + app.quit，无能力时返�
   }
 });
 
-test('1M 应用回归：函数体内存在额外 1000000 干扰常量时仍准确收窄唯一 Gate 3A 并可互切还原', async () => {
+test('1M 应用回归：函数体内存在额外 1000000 干扰常量时仍准确收窄唯一 Gate 3A 并可互切还原', { skip: UNLOCK_WRITE_SKIP }, async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-unlock-1m-'));
   try {
     const binPath = path.join(tmpDir, 'language_server.exe');
@@ -643,7 +647,7 @@ test('1M 应用回归：函数体内存在额外 1000000 干扰常量时仍准�
   }
 });
 
-test('PR #3 CLI serializer 门禁互切及外部配置文件 / context-mode.json 精确同步', async () => {
+test('PR #3 CLI serializer 门禁互切及外部配置文件 / context-mode.json 精确同步', { skip: UNLOCK_WRITE_SKIP }, async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-unlock-ext-'));
   try {
     const binPath = path.join(tmpDir, 'language_server.exe');
@@ -680,7 +684,7 @@ test('PR #3 CLI serializer 门禁互切及外部配置文件 / context-mode.json
   }
 });
 
-test('安全隔离回归：测试下缺失或拼错 targetPath 绝对禁止探测或写入系统安装目录', async () => {
+test('安全隔离回归：测试下缺失或拼错 targetPath 绝对禁止探测或写入系统安装目录', { skip: UNLOCK_WRITE_SKIP }, async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-unlock-iso-'));
   try {
     const mockExe = path.join(tmpDir, 'mock_ls.exe');
@@ -716,7 +720,7 @@ test('安全隔离回归：测试下缺失或拼错 targetPath 绝对禁止探�
   }
 });
 
-test('macOS Mach-O arm64 适配：Gate 3A (clamp + default) 与 Gate 3B (bl + tbnz) 读写与 sidecar 无损还原', async () => {
+test('macOS Mach-O arm64 适配：Gate 3A (clamp + default) 与 Gate 3B (bl + tbnz) 读写与 sidecar 无损还原', { skip: UNLOCK_WRITE_SKIP }, async () => {
   const buf = Buffer.alloc(0x20000, 0);
   const vmBase = 0x100000000n;
   const textOff = 0x1000;
@@ -821,7 +825,7 @@ test('macOS Mach-O arm64 适配：Gate 3A (clamp + default) 与 Gate 3B (bl + tb
   }
 });
 
-test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat Binary、头部截断越界与 codesign 失败原文件零损伤回滚', () => {
+test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat Binary、头部截断越界与 codesign 失败原文件零损伤回滚', { skip: UNLOCK_WRITE_SKIP }, () => {
   const crypto = require('crypto');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-unlock-mac-safety-'));
   try {
@@ -998,7 +1002,7 @@ test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat 
   }
 });
 
-test('agy CLI (128K ecx/edx clamp) 识别、固定/动态互切及无备份 sidecar 原生字节还原', async () => {
+test('agy CLI (128K ecx/edx clamp) 识别、固定/动态互切及无备份 sidecar 原生字节还原', { skip: UNLOCK_WRITE_SKIP }, async () => {
   const { applyUnlockAsync, restoreUnlockAsync } = require('../lib/meter-context-unlock');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-unlock-agy128-'));
   try {
@@ -1115,7 +1119,7 @@ test('Issue #204 回归：非 Windows 平台禁止以 r+ 打开二进制探测�
   }
 });
 
-test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x64 & cbz/tbz->b arm64)', async () => {
+test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x64 & cbz/tbz->b arm64)', { skip: UNLOCK_WRITE_SKIP }, async () => {
   const { applyUnlockAsync, restoreUnlockAsync } = require('../lib/meter-context-unlock');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-unlock-2411-'));
   const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');

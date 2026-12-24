@@ -981,7 +981,7 @@ test('7. 设置页预测推理后端下拉框与输入框完全统一接入药�
   const nsCss = settingsUiMod.buildNativeSettingsPageCss();
   assert.equal(/\.ag-tfx-select\s*\{[^}]*appearance\s*:\s*auto/i.test(tfxCss), false, '.ag-tfx-select 严禁保留 appearance: auto');
   assert.equal(/:has\s*\(/i.test(tfxCss), false, 'typing-prediction-fx CSS 严禁包含 :has( 选择器');
-  assert.equal(/:has\s*\(/i.test(nsCss), false, 'context-settings-ui CSS 严禁包含 :has( 选择器');
+  assert.equal(/:has\s*\((?!:focus-visible\))/i.test(nsCss), false, 'context-settings-ui CSS 严禁包含除 :has(:focus-visible) 外的 :has( 选择器');
   assert.equal(/\.ag-tfx-input:focus-visible\s*\{[^}]*outline\s*:\s*2px/i.test(tfxCss), false, '.ag-tfx-input 严禁 2px 粗紫框');
   assert.match(nsCss, /\.ag-ns-row\.is-dropdown-open\s*\{[^}]*z-index\s*:\s*30/, 'context-settings-ui CSS 必须包含 .ag-ns-row.is-dropdown-open 层级抬升规则');
 

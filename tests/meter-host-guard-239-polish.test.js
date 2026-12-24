@@ -645,7 +645,7 @@ test('修复4-VBS启动脚本对空格与中文路径全部正确加引号且可
   assert.equal(inspected.nodeExists, false, '不存在的假 Node 路径必须被检测出 nodeExists=false');
 });
 
-test('修复4-标准版客户端启动自检: 偏好开启且守护未跑或VBS断链时自动修复拉起；用户关闭则不动', async (t) => {
+test('修复4-标准版客户端启动自检: 偏好开启且守护未跑或VBS断链时自动修复拉起；用户关闭则不动', { skip: process.platform !== 'win32' ? `win32-only VBS/node.exe self-heal test (current: ${process.platform})` : false }, async (t) => {
   assert.equal(typeof hostGuard.ensureHostGuardSelfHealOnStartup, 'function', 'host-guard 必须导出 ensureHostGuardSelfHealOnStartup');
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-polish-selfheal-'));

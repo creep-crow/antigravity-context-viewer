@@ -350,7 +350,6 @@ function createBatch03Harness(opts = {}) {
       ? ((fn, ms = 0) => {
         if (Number(ms) <= 80) {
           const t = setTimeout(fn, 1);
-          t.unref?.();
           return t;
         }
         return 1;

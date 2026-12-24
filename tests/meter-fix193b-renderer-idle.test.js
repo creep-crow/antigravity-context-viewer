@@ -168,14 +168,21 @@ test('fix193b-renderer-2: composer-glow 连续渲染多帧不得对未变化的 
   assert.equal(typeof composerGlowMod.createComposerGlowController, 'function');
 });
 
-test('fix193b-renderer-3: main.js 状态栏空闲圆点恢复轻呼吸并在 30 秒共用休眠与页面隐藏时彻底停在满亮无动画态', () => {
+test('fix193b-renderer-3: main.js 状态栏空闲圆点默认零常驻动画、悬停触发轻呼吸，且在 30 秒共用休眠与页面隐藏时彻底停在满亮无动画态', () => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  const m = mainSrc.match(/#composer-status-bar\s+\.csb-status-dot\.is-idle\s*\{([^}]*)\}/);
-  assert.ok(m, '应存在 .csb-status-dot.is-idle 样式定义');
+  const mIdle = mainSrc.match(/#composer-status-bar\s+\.csb-status-dot\.is-idle\s*\{([^}]*)\}/);
+  assert.ok(mIdle, '应存在 .csb-status-dot.is-idle 样式定义');
   assert.match(
-    m[1],
+    mIdle[1],
+    /animation\s*:\s*none\s*!important/i,
+    '.csb-status-dot.is-idle 默认空闲态应保持零常驻 GPU 动画 (Issue #515)'
+  );
+  const mHover = mainSrc.match(/#composer-status-bar:hover\s+\.csb-status-dot\.is-idle\s*\{([^}]*)\}/);
+  assert.ok(mHover, '应存在 #composer-status-bar:hover .csb-status-dot.is-idle 样式定义');
+  assert.match(
+    mHover[1],
     /animation\s*:\s*agCsbBreath\s+2\.6s\s+ease-in-out\s+infinite\s*!important/i,
-    '.csb-status-dot.is-idle 应恢复 2.6s 呼吸动画'
+    '#composer-status-bar:hover .csb-status-dot.is-idle 应保留 2.6s 呼吸动画'
   );
   assert.match(
     mainSrc,

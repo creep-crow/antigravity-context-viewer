@@ -66,7 +66,7 @@ test('CLI 启动链路适配器: 解析、备份、增强生成与原样恢复�
     assert.equal(chainInfo.proxyScript, proxyScript);
     assert.equal(chainInfo.rawBinary, rawBinary);
 
-    const adaptedContent = buildAdaptedProxyScript(originalScriptContent, companionScript, rawBinary);
+    const adaptedContent = buildAdaptedProxyScript(originalScriptContent, companionScript, rawBinary, { platform: 'win32' });
     assert.ok(adaptedContent.includes('HTTP_PROXY=http://127.0.0.1:7897'), '必须保留原 HTTP_PROXY');
     assert.ok(adaptedContent.includes('HTTPS_PROXY=http://127.0.0.1:7897'), '必须保留原 HTTPS_PROXY');
     assert.ok(adaptedContent.includes('meter-cli-companion.js'), '必须挂接伴随监视脚本');

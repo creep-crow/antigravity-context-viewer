@@ -20786,6 +20786,14 @@
     .dock-aux-context-bar[data-aux-bar-density="tight"] > .panel-header-actions.is-merged-into-aux-bar {
       gap: 3px;
     }
+    .dock-aux-context-bar[data-aux-tr-tight="true"] {
+      gap: 3px;
+    }
+    .dock-aux-context-bar[data-aux-tr-tight="true"] > .ag-aux-qs-bar .ag-aux-qs-btn {
+      padding: 0 3px;
+      gap: 2px;
+      font-size: 10px;
+    }
     .dock-aux-context-bar[data-aux-tr-tight="true"] > .panel-header-actions.is-merged-into-aux-bar > #ag-star-corner-pill,
     .dock-aux-context-bar[data-aux-tr-tight="true"] > .panel-header-actions.is-merged-into-aux-bar > #acv-quick-portal-topbar {
       display: none !important;
@@ -24050,6 +24058,60 @@
   width: 22px;
   min-width: 22px;
   padding: 0;
+}
+@container ctx-panel (max-width: 660px) {
+  :host([data-dock="aux"]) #panel[data-panel-docked="true"] :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar),
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) {
+    gap: 2px;
+    padding-inline: 6px;
+  }
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn {
+    padding: 0 5px;
+    gap: 2px;
+    font-size: 11px;
+  }
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn .fsp-px,
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-cntbadge {
+    display: none;
+  }
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn:hover .fsp-px {
+    display: inline-flex;
+  }
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-padd-btn {
+    width: 22px;
+  }
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon), .fsp-rst) {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+}
+@container ctx-panel (max-width: 500px) {
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn,
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon), .fsp-rst) {
+    padding: 0 3px;
+    gap: 1px;
+    font-size: 10px;
+  }
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-padd-btn {
+    width: 20px;
+  }
+  :is(#fsp-pbar, .fsp-pbar):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-gbtn.fsp-gbtn-icon {
+    width: 22px;
+    min-width: 22px;
+  }
+  :is(#fsp-pbar, .fsp-pbar):has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) {
+    gap: 1px;
+    padding-inline: 4px;
+  }
+  :is(#fsp-pbar, .fsp-pbar):has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-pbtn,
+  :is(#fsp-pbar, .fsp-pbar):has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) :is(.fsp-cbtn, .fsp-gbtn:not(.fsp-gbtn-icon), .fsp-rst) {
+    padding: 0 2px;
+    gap: 1px;
+    font-size: 9.5px;
+  }
+  :is(#fsp-pbar, .fsp-pbar):has([data-fsp-act="resetpreset"]):not(.is-merged-into-panel-hdr):not(.is-merged-into-aux-bar) .fsp-handoff-btn {
+    max-width: 48px;
+  }
 }
 
 #fsp-root .fsp-fb {

@@ -662,12 +662,12 @@ test('时间格式化（非今日 MM-DD HH:MM、provisional 加 ≈ 提示）、
   const box = doc.createElement('div');
   doc.body.appendChild(box);
 
-  const today = new Date('2026-12-01T15:00:00+08:00');
-  const yesterday = new Date('2026-11-30T09:05:12+08:00').getTime();
+  const today = new Date(2026, 11, 1, 15, 0, 0);
+  const yesterday = new Date(2026, 10, 30, 9, 5, 12).getTime();
   const tOld = requestsTable.formatTableTime({ timestamp: yesterday, dateSource: 'transcript', dateIsProvisional: false }, today);
   assert.equal(tOld.text, '11-30 09:05');
 
-  const todayRecTs = new Date('2026-12-01T14:20:30+08:00').getTime();
+  const todayRecTs = new Date(2026, 11, 1, 14, 20, 30).getTime();
   const tProv = requestsTable.formatTableTime({ timestamp: todayRecTs, dateSource: 'provisional', dateIsProvisional: true }, today);
   assert.equal(tProv.text, '≈14:20:30');
   assert.match(tProv.tooltip, /未获取到原始请求时间/);

@@ -923,7 +923,7 @@ test('修复回归 1: Electron 主进程内开启守护优先选独立 node.exe�
   assert.equal(vbsStandaloneRaw.includes('ELECTRON_RUN_AS_NODE'), false);
 });
 
-test('修复回归 2: Windows 进程检测按精确可执行路径隔离多副本，并精准识别 --updated 启动标记', async () => {
+test('修复回归 2: Windows 进程检测按精确可执行路径隔离多副本，并精准识别 --updated 启动标记', { skip: process.platform !== 'win32' ? `win32-only process detection test (current: ${process.platform})` : false }, async () => {
   const targetA = {
     platform: 'win32',
     asarPath: 'C:\\Users\\a\\AppData\\Local\\Programs\\Antigravity\\resources\\app.asar',

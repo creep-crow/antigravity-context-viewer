@@ -1100,6 +1100,7 @@ test('Antigravity 2.40.0 并排三栏完整功能回归：newTab__empty/WcvBrows
     const child = spawn(chromePath, [
       '--headless=new',
       '--disable-gpu',
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
       '--no-first-run',
       '--no-default-browser-check',
       '--remote-debugging-port=0',

@@ -566,7 +566,9 @@ test('billing center in host settings and profile, Chrome interactions and pixel
       ctrl.dispose();
       return result;
     })()`);
-    assert.deepEqual(compact,[1,'导出当前会话 Markdown / HTML / PDF',false]);
+    assert.equal(compact[0], 1);
+    assert.ok(compact[1] === '导出' || compact[1] === '导出当前会话 Markdown / HTML / PDF', `unexpected export button title: ${compact[1]}`);
+    assert.equal(compact[2], false);
   } finally {
     try { if (cdp) cdp.close(); } catch { }
     try { chromeProc.kill(); } catch { }

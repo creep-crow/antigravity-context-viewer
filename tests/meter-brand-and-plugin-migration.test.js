@@ -116,6 +116,14 @@ test('双插件包校验 + v1.0.13 真实更新代码兼容实测: _plugin.zip �
     assert.ok(legacyEntries.length === pluginEntries.length, '兼容包与新包文件数量应完全一致');
     assert.ok(legacyEntries.every(e => e.startsWith('context-meter/')), '_native-plugin.zip 全部条目必须保持 context-meter/ 顶层目录供 1.0.13 自动更新');
 
+    let hasV1013Tag = false;
+    try {
+      execFileSync('git', ['rev-parse', '--verify', 'refs/tags/v1.0.13'], { cwd: ROOT, stdio: 'ignore' });
+      hasV1013Tag = true;
+    } catch { }
+    if (!hasV1013Tag) {
+      return;
+    }
     const v1013Dir = path.join(tmpBase, 'v1013-runtime');
     fs.mkdirSync(v1013Dir, { recursive: true });
     const v1013Tree = execFileSync('git', ['ls-tree', '-r', '--name-only', 'v1.0.13'], {

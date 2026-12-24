@@ -109,17 +109,28 @@ async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, 
   const exe = findBrowserExecutable();
   assert.ok(exe, '需要系统安装 Chrome 或 Edge 以执行真实 Chromium 验证');
   const port = 19222 + Math.floor(Math.random() * 8000);
-  const env = {
-    ...process.env,
-    TEMP: userDataDir,
-    TMP: userDataDir,
-    TMPDIR: userDataDir
-  };
+  // Linux AF_UNIX socket paths (e.g. SingletonSocket) are limited to 108 bytes;
+  // use a short temporary directory under os.tmpdir() when userDataDir is long.
+  let effectiveProfileDir = userDataDir;
+  let ownsProfileDir = false;
+  if (process.platform !== 'win32' && String(userDataDir || '').length > 60) {
+    effectiveProfileDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'ag-c-'));
+    ownsProfileDir = true;
+  }
+  const env = process.platform === 'win32'
+    ? {
+        ...process.env,
+        TEMP: effectiveProfileDir,
+        TMP: effectiveProfileDir,
+        TMPDIR: effectiveProfileDir
+      }
+    : { ...process.env };
   const proc = spawn(exe, [
     `--remote-debugging-port=${port}`,
-    `--user-data-dir=${userDataDir}`,
+    `--user-data-dir=${effectiveProfileDir}`,
     '--headless=new',
     '--disable-gpu',
+    ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-background-networking',

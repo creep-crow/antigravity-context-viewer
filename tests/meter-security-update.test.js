@@ -1749,11 +1749,21 @@ test('专项复核 12：restore 原位卸载替换成功后写清单失败时的
     const beforeRestoreSha = sha256(fs.readFileSync(targetAsar));
 
     const origWriteFile = fs.writeFileSync;
-    fs.writeFileSync = (p, data, opt) => {
-      if (typeof p === 'string' && p.endsWith('installation.json')) {
+    const origOpenSync = fs.openSync;
+    const maybeFailManifestWrite = (p) => {
+      if (typeof p === 'string' && p.includes('installation.json')) {
         throw new Error('Simulated disk full while updating installation.json during restore');
       }
+    };
+    fs.writeFileSync = (p, data, opt) => {
+      maybeFailManifestWrite(p);
       return origWriteFile(p, data, opt);
+    };
+    fs.openSync = (p, flags, mode) => {
+      if (typeof flags === 'string' && flags.includes('w')) {
+        maybeFailManifestWrite(p);
+      }
+      return origOpenSync(p, flags, mode);
     };
 
     try {
@@ -1766,6 +1776,7 @@ test('专项复核 12：restore 原位卸载替换成功后写清单失败时的
       assert.equal(afterRestoreSha, beforeRestoreSha, '卸载写清单失败后目标文件必须完整恢复为改写前快照状态');
     } finally {
       fs.writeFileSync = origWriteFile;
+      fs.openSync = origOpenSync;
     }
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;

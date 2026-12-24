@@ -705,7 +705,9 @@ test('6. 主进程 spawn ENOENT 防护：spawnPersistentGuardDaemon 拒绝 .asar
 
   const stateDirAsar = path.join(root, 'state-asar');
   fs.mkdirSync(stateDirAsar, { recursive: true });
-  const fakeAsarDir = 'D:\\fake\\resources\\app.asar';
+  const fakeAsarDir = process.platform === 'win32'
+    ? 'D:\\fake\\resources\\app.asar'
+    : '/fake/resources/app.asar';
   const resAsar = hostGuard.spawnPersistentGuardDaemon({
     stateDir: stateDirAsar,
     sourceDir: fakeAsarDir,

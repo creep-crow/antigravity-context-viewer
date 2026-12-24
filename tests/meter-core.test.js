@@ -560,7 +560,11 @@ test('install script exposes recordCalls in preload and includes local-api in bu
   const fs = require('fs');
   const path = require('path');
   const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
-  assert.ok(installSrc.includes('recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)'));
+  const modularInstallerSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'modular-installer.js'), 'utf8');
+  assert.ok(
+    installSrc.includes('recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)')
+      || modularInstallerSrc.includes('recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)')
+  );
   assert.ok(installSrc.includes("'local-api.js'"));
 });
 

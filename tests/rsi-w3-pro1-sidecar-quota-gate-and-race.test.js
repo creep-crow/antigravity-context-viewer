@@ -704,12 +704,12 @@ test('R3-01 后端: buildSidecarSnapshot 解耦 bypassCache 与 manualQuota，�
     assert.equal(broadcastCalls.length, 0);
     assert.equal(launcherCalls, 1);
 
-    await rt.dispatchPanelApi('/api/snapshot', { conversationId: 'conv-r3', force: false });
+    await rt.dispatchPanelApi('/api/snapshot', { conversationId: '33333333-3333-4333-8333-333333333333', force: false });
     assert.equal(launcherCalls, 1);
 
     invokeCalls.length = 0;
     await rt.dispatchPanelApi('/api/snapshot', {
-      conversationId: 'conv-r3',
+      conversationId: '33333333-3333-4333-8333-333333333333',
       bypassCache: true,
       manualQuota: false
     });
