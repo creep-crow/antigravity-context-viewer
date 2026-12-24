@@ -104,6 +104,7 @@ const TEST_FILES = [
   'tests/meter-appearance-settings-wiring.test.js',
   'tests/meter-typing-predictor.test.js',
   'tests/meter-session-export.test.js',
+  'tests/meter-ledger-export.test.js',
   'tests/meter-file-reveal-and-context-menu.test.js',
   'tests/meter-sidebar-status.test.js',
   'tests/meter-round3-e-accounts-plugins.test.js',
@@ -284,6 +285,7 @@ const TEST_FILES = [
   'tests/rsi-w4-pro6-vscode-ext-and-ide-bridge.test.js',
   'tests/meter-star-verify-resilience.test.js',
   'tests/meter-orb-ttft-slash-guard.test.js',
+  'tests/meter-github-http.test.js',
   'tests/meter-speed-compare-weighted-cold-buckets.test.js'
 ];
 
