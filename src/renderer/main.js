@@ -26489,6 +26489,16 @@
       onSyncPricing: async () => {
         const res = await triggerSyncPricingCatalog({ force: true });
         return res || { ok: false, error: 'sync_failed' };
+      },
+      onExport: async (exportOpts) => {
+        return await invokeLedgerExportBridge({
+          mode: 'ledger',
+          format: exportOpts?.format === 'json' ? 'json' : 'csv',
+          status: exportOpts?.status || 'all',
+          source: exportOpts?.source || 'all',
+          accountScopeKey: exportOpts?.accountScopeKey || 'all',
+          sortBy: exportOpts?.sortBy || 'time_desc'
+        });
       }
     });
     if (!inst) return null;
@@ -48136,6 +48146,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         renderQuotaBoard();
       }
       return result;
+    },
+    exportUsageHistory: async (payload) => {
+      return await invokeLedgerExportBridge({
+        mode: 'usage-history',
+        ...(payload || {})
+      });
     }
   }) : null;
   activeDisposers.add(() => usageBillingCenter?.dispose());
@@ -49679,6 +49695,48 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       if (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/export-session')) {
         return await postLiveHttpEndpoint('/export-session', payload);
+      }
+      return { ok: false, error: 'export_api_unavailable' };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
+    }
+  }
+  function triggerExportBlobDownload(content, filename, mimeType) {
+    try {
+      const blob = new Blob([String(content || '')], { type: mimeType || 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = String(filename || 'export.csv');
+      a.style.display = 'none';
+      (document.body || document.documentElement)?.appendChild?.(a);
+      a.click?.();
+      a.remove?.();
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch { } }, 4000);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function invokeLedgerExportBridge(payload = {}) {
+    try {
+      if (typeof window?.contextMeterAPI?.exportLedger === 'function') {
+        return await window.contextMeterAPI.exportLedger(payload);
+      }
+      if (payload?.mode === 'usage-history' && typeof payload?.content === 'string') {
+        const ok = triggerExportBlobDownload(payload.content, payload.suggestedFilename, payload.mimeType);
+        return ok
+          ? { ok: true, canceled: false, count: Number(payload.count || 0), format: payload.format || 'csv' }
+          : { ok: false, error: 'blob_download_failed' };
+      }
+      if (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/export-ledger')) {
+        const res = await postLiveHttpEndpoint('/export-ledger', payload);
+        if (res?.ok && !res.canceled && !res.empty && typeof res.content === 'string') {
+          const fallbackName = res.format === 'json' ? 'request-ledger.json' : 'request-ledger.csv';
+          const mimeType = res.mimeType || (res.format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8');
+          triggerExportBlobDownload(res.content, res.suggestedFilename || fallbackName, mimeType);
+        }
+        return res;
       }
       return { ok: false, error: 'export_api_unavailable' };
     } catch (err) {
