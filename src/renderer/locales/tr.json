@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "0 / 0 kayıt gösteriliyor",
   "reqTable.pagerRange": "1–{shown} / {total} kayıt gösteriliyor",
+  "reqTable.pagerRangeCapped": "1–{shown} / {total} kayıt gösteriliyor (ilk {cap} satır yüklendi)",
   "reqTable.pricingFoot": "Fiyat güncellemesi: {updated} · Kaynak: {sources}",
   "reqTable.provisionalTimeTip": "{time} · Orijinal istek zamanı alınamadı; yerel kayıt zamanı gösteriliyor",
   "reqTable.shortDurTip": "Güvenilir hız ölçümü için süre çok kısa",
