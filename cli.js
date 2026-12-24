@@ -5212,14 +5212,18 @@ function parseCliArgs(args = []) {
     return { cmd: 'help', showHelp: true, exitCode: 0, reason: 'no_args', unknownArg: null };
   }
 
-  let cmd = null;
-  let positionalExtraCount = 0;
-
   for (let i = 0; i < args.length; i++) {
     const a = String(args[i] ?? '');
     if (a === '--help' || a === '-h') {
       return { cmd: 'help', showHelp: true, exitCode: 0, reason: 'help', unknownArg: null };
     }
+  }
+
+  let cmd = null;
+  let positionalExtraCount = 0;
+
+  for (let i = 0; i < args.length; i++) {
+    const a = String(args[i] ?? '');
     if (a.startsWith('--lang=')) {
       if (!a.slice('--lang='.length).trim()) {
         return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: '--lang' };
@@ -5229,6 +5233,10 @@ function parseCliArgs(args = []) {
     if (a.startsWith('-')) {
       if (CLI_VALUE_FLAGS.has(a)) {
         if (i + 1 >= args.length) {
+          return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: a };
+        }
+        const nextVal = String(args[i + 1] ?? '');
+        if (!nextVal.trim() || nextVal.startsWith('-')) {
           return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: a };
         }
         i++;

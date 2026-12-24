@@ -274,7 +274,16 @@ test.describe('Group 3: CLI 参数解析安全边界与路径隔离防线', () =
     assert.equal(bareRes.reason, 'no_args');
     assert.equal(bareRes.unknownArg, null);
 
-    for (const helpArgs of [['--help'], ['-h'], ['status', '--help'], ['install', '-h']]) {
+    for (const helpArgs of [
+      ['--help'],
+      ['-h'],
+      ['status', '--help'],
+      ['install', '-h'],
+      ['install', '--lang', '--help'],
+      ['install', '--path', '-h'],
+      ['uninstall', '--lang', '--help'],
+      ['uninstall', '--path', '-h']
+    ]) {
       const res = parseCliArgs(helpArgs);
       assert.equal(res.cmd, 'help', `${JSON.stringify(helpArgs)} 应解析为 help`);
       assert.equal(res.showHelp, true);
@@ -288,6 +297,10 @@ test.describe('Group 3: CLI 参数解析安全边界与路径隔离防线', () =
       [['--evil-flag'], 'unknown_flag', '--evil-flag'],
       [['status', '--not-a-flag'], 'unknown_flag', '--not-a-flag'],
       [['install', '--path'], 'missing_value', '--path'],
+      [['install', '--lang', '--force'], 'missing_value', '--lang'],
+      [['install', '--path', '--pure-meter-only'], 'missing_value', '--path'],
+      [['uninstall', '--path', '--all'], 'missing_value', '--path'],
+      [['uninstall', '--state-dir', '--force'], 'missing_value', '--state-dir'],
       [['status', '--port'], 'missing_value', '--port'],
       [['plugin-status', '--state-dir'], 'missing_value', '--state-dir'],
       [['install-plugin', '--plugin-dir'], 'missing_value', '--plugin-dir'],

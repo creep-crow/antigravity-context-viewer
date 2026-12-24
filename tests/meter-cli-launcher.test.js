@@ -423,6 +423,22 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
     reason: 'help',
     unknownArg: null
   });
+  for (const helpAfterValueFlag of [
+    ['install', '--lang', '--help'],
+    ['install', '--path', '-h'],
+    ['uninstall', '--lang', '--help'],
+    ['uninstall', '--path', '-h'],
+    ['uninstall', '--state-dir', '--help'],
+    ['--lang', '--help']
+  ]) {
+    assert.deepEqual(parseCliArgs(helpAfterValueFlag), {
+      cmd: 'help',
+      showHelp: true,
+      exitCode: 0,
+      reason: 'help',
+      unknownArg: null
+    }, `${JSON.stringify(helpAfterValueFlag)} must resolve to help before consuming option values`);
+  }
 
   // Flag-only invocations without a subcommand must be rejected explicitly (not defaulted to install)
   assert.deepEqual(parseCliArgs(['--path', 'a.asar']), {
@@ -446,6 +462,21 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
   assert.equal(parseCliArgs(['unknown-cmd']).exitCode, 1);
   assert.equal(parseCliArgs(['status', '--unknown']).showHelp, true);
   assert.equal(parseCliArgs(['install', '--port']).reason, 'missing_value');
+  for (const [argv, missingFlag] of [
+    [['install', '--lang', '--force'], '--lang'],
+    [['install', '--path', '--pure-meter-only'], '--path'],
+    [['install', '--port', '   '], '--port'],
+    [['uninstall', '--path', '--all'], '--path'],
+    [['uninstall', '--state-dir', '--force'], '--state-dir']
+  ]) {
+    assert.deepEqual(parseCliArgs(argv), {
+      cmd: 'unknown',
+      showHelp: true,
+      exitCode: 1,
+      reason: 'missing_value',
+      unknownArg: missingFlag
+    }, `${JSON.stringify(argv)} must reject missing value without dispatching command`);
+  }
 
   // Locale resolution precedence: --lang > LC_ALL > LC_MESSAGES > LANG > system locale
   assert.equal(resolveCliLocale(['--lang', 'zh-CN'], { LC_ALL: 'en_US.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'), 'zh-CN');
@@ -490,6 +521,9 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
       installMod.install = async () => { log('install'); throw new Error('must not call install'); };
       installMod.tryHotInject = async () => { log('tryHotInject'); throw new Error('must not call tryHotInject'); };
       installMod.tryHotInjectDetailed = async () => { log('tryHotInjectDetailed'); throw new Error('must not call tryHotInjectDetailed'); };
+      const restoreMod = require(path.resolve(${JSON.stringify(path.join(__dirname, '..', 'lib', 'restore.js'))}));
+      restoreMod.restore = async () => { log('restore'); throw new Error('must not call restore'); };
+      restoreMod.tryHotDispose = async () => { log('tryHotDispose'); throw new Error('must not call tryHotDispose'); };
       const localApi = require(path.resolve(${JSON.stringify(path.join(__dirname, '..', 'lib', 'local-api.js'))}));
       localApi.discoverAntigravityCdp = async () => { log('discoverCdp'); throw new Error('must not call discoverCdp'); };
     `, 'utf8');
@@ -511,7 +545,11 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
       [],
       ['--help'],
       ['-h'],
-      ['status', '--help']
+      ['status', '--help'],
+      ['install', '--lang', '--help'],
+      ['install', '--path', '-h'],
+      ['uninstall', '--lang', '--help'],
+      ['uninstall', '--path', '-h']
     ];
     for (const argv of safeHelpCases) {
       const resEn = spawnSync(
@@ -523,7 +561,7 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
       assert.equal(resEn.stderr.trim(), '', `args ${JSON.stringify(argv)} (en) must not write stderr`);
       assert.match(resEn.stdout, /Usage: node cli\.js <command> \[options\]/, `args ${JSON.stringify(argv)} (en) must print English usage`);
       assert.match(resEn.stdout, /Recommended Setup:/, `args ${JSON.stringify(argv)} (en) must print grouped English categories`);
-      assert.doesNotMatch(resEn.stdout, /正在安装|已通过 CDP 热注入/, `args ${JSON.stringify(argv)} must not trigger install/live`);
+      assert.doesNotMatch(resEn.stdout, /正在安装|已通过 CDP 热注入|已完成卸载还原/, `args ${JSON.stringify(argv)} must not trigger install/uninstall/live`);
 
       const resZh = spawnSync(
         process.execPath,
@@ -534,6 +572,7 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
       assert.equal(resZh.stderr.trim(), '', `args ${JSON.stringify(argv)} (zh) must not write stderr`);
       assert.match(resZh.stdout, /用法: node cli\.js <command> \[options\]/, `args ${JSON.stringify(argv)} (zh) must print Chinese usage`);
       assert.match(resZh.stdout, /推荐安装与插件:/, `args ${JSON.stringify(argv)} (zh) must print grouped Chinese categories`);
+      assert.doesNotMatch(resZh.stdout, /正在安装|已通过 CDP 热注入|已完成卸载还原/, `args ${JSON.stringify(argv)} (zh) must not trigger install/uninstall/live`);
     }
 
     const errorCases = [
@@ -542,7 +581,11 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
       ['--path', 'a.asar'],
       ['status', '--unknown-flag'],
       ['install', '--bad-arg'],
-      ['install', '--port']
+      ['install', '--port'],
+      ['install', '--lang', '--force'],
+      ['install', '--path', '--pure-meter-only'],
+      ['uninstall', '--path', '--all'],
+      ['uninstall', '--state-dir', '--force']
     ];
     for (const argv of errorCases) {
       const resEn = spawnSync(
@@ -554,7 +597,7 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
       assert.ok(resEn.stderr.trim().length > 0, `args ${JSON.stringify(argv)} (en) must print localized error to stderr`);
       assert.doesNotMatch(resEn.stderr, /未知或无效参数|缺少子命令|参数缺少值/, `args ${JSON.stringify(argv)} (en) stderr must be English`);
       assert.match(resEn.stdout, /Usage:/, `args ${JSON.stringify(argv)} (en) must print usage`);
-      assert.doesNotMatch(resEn.stdout, /正在安装|已通过 CDP 热注入/, `args ${JSON.stringify(argv)} must not trigger install/live`);
+      assert.doesNotMatch(resEn.stdout, /正在安装|已通过 CDP 热注入|已完成卸载还原/, `args ${JSON.stringify(argv)} must not trigger install/uninstall/live`);
 
       const resZh = spawnSync(
         process.execPath,
