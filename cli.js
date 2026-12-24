@@ -4528,13 +4528,13 @@ async function runLiveCommand(cdpOptions = {}, customPath = null) {
 const CLI_VALUE_FLAGS = new Set([
   '--path', '--backup', '--port', '--proxy-url', '--bypass', '--out', '--name',
   '--mode', '--limit', '--tier', '--title', '--context', '--brand', '--lang',
-  '--account', '-a', '--model', '--session', '--cwd', '--interval', '--cli-path',
+  '--account', '-a', '--model', '--since', '--until', '--session', '--cwd', '--interval', '--cli-path',
   '--ag-dir', '--cli-dir', '--state-dir', '--plugin-dir'
 ]);
 
 const CLI_BOOLEAN_FLAGS = new Set([
   '--force', '--all', '--cli', '--no-cli-sync', '--no-sync', '--previous', '--in-place', '--no-shortcut',
-  '--export', '--today', '--week', '--month', '--json', '--compact', '--once', '--dry-run',
+  '--export', '--today', '--week', '--month', '--json', '--csv', '--compact', '--once', '--dry-run',
   '--clear', '--sync-cli-settings', '--no-open', '--relaunch', '--force-relaunch', '--no-launch', '--force-mac-asar', '--disk-only',
   '--check', '--check-only', '--beta', '--live', '--watch', '--install', '--quiet-no-window', '--silent', '--persistent', '--live-only', '--no-daemon', '--no-autostart', '--chinese', '--no-chinese', '--keep-alive', '--force',
   '--add-to-dock', '--keep-dock', '--no-relaunch', '--no-tun',
@@ -4560,6 +4560,7 @@ const CLI_KNOWN_COMMANDS = new Set([
 ]);
 
 const CLI_POS_ARG_COMMANDS = new Set(['proxy:set', 'proxy:test', 'proxy:launch', 'proxy:launcher']);
+const CLI_USAGE_SUBMODES = new Set(['daily', 'monthly']);
 
 function printUsage() {
   console.log(`用法:
@@ -4577,8 +4578,8 @@ function printUsage() {
   node cli.js restore-cli                     无损还原 agy 启动脚本与 settings.json 状态行
   node cli.js status-cli                      查看 agy 启动链路与终端常驻监控状态
   node cli.js quota-snapshot [--account <email>] [--export]  查询一次额度并记账（需已开启直查）。--export 仅读取本地账本
-  node cli.js usage [--today|--week|--month|--all] [--account <q>] [--model <q>] [--json]
-                                            在终端只读查询累计 Token 消耗 (口径与面板一致)
+  node cli.js usage [daily|monthly] [--today|--week|--month|--all] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--account <q>] [--model <q>] [--json|--csv]
+                                            在终端只读查询累计/按日/按月 Token 消耗与参考费用 (口径与面板一致，支持 CSV/JSON 导出)
   node cli.js monitor [--session <id>] [--cwd <dir>] [--compact] [--interval <ms>] [--once] [--json]
                                             终端常驻监视 CLI 会话上下文与用量 (独立于桌面客户端)
   node cli.js launch-cli [--account <email>] [--model <id>] [--cwd <dir>] [--dry-run] [--json]
@@ -4655,6 +4656,10 @@ function parseCliArgs(args = []) {
         return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'unknown_command', unknownArg: a };
       }
       cmd = lower;
+      continue;
+    }
+    if (cmd === 'usage' && positionalExtraCount === 0 && CLI_USAGE_SUBMODES.has(a.toLowerCase())) {
+      positionalExtraCount++;
       continue;
     }
     if (CLI_POS_ARG_COMMANDS.has(cmd) && positionalExtraCount === 0) {
@@ -5762,31 +5767,64 @@ async function main() {
       console.log(`   - 本地代理: ${redactProxyUrl(res.proxyUrl)}`);
     }
   } else if (cmd === 'usage') {
-    const { queryCliUsage, formatCliUsageText } = require(resolveLibModule('meter-cli-monitor'));
+    const { queryCliUsage, formatCliUsageText, formatCliUsageCsv } = require(resolveLibModule('meter-cli-monitor'));
     const getVal = (flag) => {
       const idx = args.indexOf(flag);
       return idx >= 0 ? args[idx + 1] : null;
     };
-    let period = 'all';
-    if (args.includes('--today')) period = 'today';
-    else if (args.includes('--week')) period = 'week';
-    else if (args.includes('--month')) period = 'month';
     const wantJson = args.includes('--json');
-    const res = await queryCliUsage({
-      period,
-      account: getVal('--account'),
-      model: getVal('--model'),
-      agDir: getVal('--ag-dir') || undefined,
-      agCliDir: getVal('--cli-dir') || undefined,
-      stateDir: getVal('--state-dir') || undefined,
-      readOnly: true
-    });
-    if (wantJson) {
-      console.log(JSON.stringify(res, null, 2));
+    const wantCsv = args.includes('--csv');
+    if (wantJson && wantCsv) {
+      console.error('错误: --json 与 --csv 不能同时使用');
+      process.exitCode = 1;
     } else {
-      console.log(formatCliUsageText(res));
+      let mode = 'summary';
+      let seenCmd = false;
+      for (let i = 0; i < args.length; i++) {
+        const a = String(args[i] ?? '');
+        if (a.startsWith('-')) {
+          if (CLI_VALUE_FLAGS.has(a)) i++;
+          continue;
+        }
+        const lower = a.toLowerCase();
+        if (!seenCmd && lower === 'usage') {
+          seenCmd = true;
+          continue;
+        }
+        if (CLI_USAGE_SUBMODES.has(lower)) {
+          mode = lower;
+          break;
+        }
+      }
+      let period = 'all';
+      if (args.includes('--today')) period = 'today';
+      else if (args.includes('--week')) period = 'week';
+      else if (args.includes('--month')) period = 'month';
+      const res = await queryCliUsage({
+        mode,
+        period,
+        since: getVal('--since'),
+        until: getVal('--until'),
+        account: getVal('--account'),
+        model: getVal('--model'),
+        agDir: getVal('--ag-dir') || undefined,
+        agCliDir: getVal('--cli-dir') || undefined,
+        stateDir: getVal('--state-dir') || undefined,
+        readOnly: true
+      });
+      if (wantJson) {
+        console.log(JSON.stringify(res, null, 2));
+      } else if (wantCsv) {
+        if (res.ok) {
+          console.log(formatCliUsageCsv(res));
+        } else {
+          console.error(res.error || '查询失败');
+        }
+      } else {
+        console.log(formatCliUsageText(res));
+      }
+      if (!res.ok) process.exitCode = 1;
     }
-    if (!res.ok) process.exitCode = 1;
   } else if (cmd === 'monitor') {
     const { runCliMonitor } = require(resolveLibModule('meter-cli-monitor'));
     const getVal = (flag) => {
