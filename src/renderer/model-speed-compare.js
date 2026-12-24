@@ -1548,8 +1548,14 @@
       const avgStream = b.streamingCount > 0 ? b.streamingSecSum / b.streamingCount : null;
       const avgTps = b.tpsCount > 0 ? b.tpsSum / b.tpsCount : null;
       const avgStps = b.streamingTpsCount > 0 ? b.streamingTpsSum / b.streamingTpsCount : null;
-      const avgOut = b.count > 0 ? Math.round(b.outputTokens / b.count) : 0;
-      const avgIn = b.count > 0 ? Math.round(b.inputTokens / b.count) : 0;
+      const rawOutTotal = Math.max(0, Number(b.outputTokens) || 0);
+      const rawInTotal = Math.max(0, Number(b.inputTokens) || 0);
+      const rawThinkTotal = Math.max(0, Number(b.thinkingTokens) || 0);
+      const rawRespTotal = Math.max(0, Number(b.responseTokens) || 0);
+      const avgOut = b.count > 0 ? rawOutTotal / b.count : 0;
+      const avgIn = b.count > 0 ? rawInTotal / b.count : 0;
+      const avgThink = b.count > 0 ? rawThinkTotal / b.count : 0;
+      const avgResp = b.count > 0 ? rawRespTotal / b.count : 0;
       const tsParsed = b.date ? Date.parse(`${b.date}T12:00:00Z`) : 0;
       bucket.samples.push({
         id: b.id,
@@ -1568,8 +1574,12 @@
         streamingTps: avgStps,
         inputTokens: avgIn,
         outputTokens: avgOut,
-        thinkingTokens: b.count > 0 ? Math.round(b.thinkingTokens / b.count) : 0,
-        responseTokens: b.count > 0 ? Math.round(b.responseTokens / b.count) : 0,
+        thinkingTokens: avgThink,
+        responseTokens: avgResp,
+        bucketInputTokensTotal: rawInTotal,
+        bucketOutputTokensTotal: rawOutTotal,
+        bucketThinkingTokensTotal: rawThinkTotal,
+        bucketResponseTokensTotal: rawRespTotal,
         ctxK: null,
         hasSpeedData: true,
         speedFieldSource: 'speed-archive',
@@ -2114,8 +2124,14 @@
       if (!s) continue;
       const baseWeight = getSampleWeight(s);
       displayN += baseWeight;
-      totalOutSum += (Number(s.outputTokens) || 0) * baseWeight;
-      totalThinkSum += (Number(s.thinkingTokens) || 0) * baseWeight;
+      const bucketOutTotal = s.isAggregatedBucket && s.bucketOutputTokensTotal !== undefined && s.bucketOutputTokensTotal !== null
+        ? toFiniteNonNeg(s.bucketOutputTokensTotal)
+        : null;
+      const bucketThinkTotal = s.isAggregatedBucket && s.bucketThinkingTokensTotal !== undefined && s.bucketThinkingTokensTotal !== null
+        ? toFiniteNonNeg(s.bucketThinkingTokensTotal)
+        : null;
+      totalOutSum += bucketOutTotal !== null ? bucketOutTotal : (Number(s.outputTokens) || 0) * baseWeight;
+      totalThinkSum += bucketThinkTotal !== null ? bucketThinkTotal : (Number(s.thinkingTokens) || 0) * baseWeight;
 
       const r = pickRate(s, rateMode);
       const rWeight = r !== null && Number.isFinite(r) && r > 0 ? getSampleWeight(s, rateCountField) : 0;
@@ -2141,7 +2157,9 @@
         if (durWeight > 0) durPairs.push({ value: dur, weight: durWeight });
       }
 
-      const outTok = toFinitePos(s.outputTokens);
+      const outTok = bucketOutTotal !== null && baseWeight > 0
+        ? toFinitePos(bucketOutTotal / baseWeight)
+        : toFinitePos(s.outputTokens);
       if (outTok !== null && baseWeight > 0) {
         outPairs.push({ value: outTok, weight: baseWeight });
       }

@@ -255,3 +255,103 @@ test('Model ranking sorts by weighted sample count so cold-heavy models rank abo
   assert.equal(pool.models[0].familySlug, 'gemini-3-pro', 'cold-heavy model (100 calls) should rank before hot-only model (3 calls)');
   assert.equal(pool.models[1].familySlug, 'claude-4-sonnet');
 });
+
+test('Non-divisible cold buckets preserve exact token totals for thinkRatioPct and outputTokens mean (archived-only and mixed with live)', () => {
+  const nonDivisibleBucket = {
+    model: 'gemini-3-pro',
+    modelExactId: 'MODEL_PLACEHOLDER_M26',
+    source: 'desktop',
+    date: '2026-11-12',
+    accountScopeKey: 'unattributed',
+    count: 100,
+    durationCount: 100,
+    durationSecSum: 100 * 2.0,
+    ttftCount: 100,
+    ttftSecSum: 100 * 0.8,
+    streamingCount: 100,
+    streamingSecSum: 100 * 1.2,
+    tpsCount: 100,
+    tpsSum: 100 * 80,
+    streamingTpsCount: 100,
+    streamingTpsSum: 100 * 90,
+    inputTokens: 1049,
+    outputTokens: 149,
+    thinkingTokens: 49,
+    responseTokens: 100,
+    totalTokens: 1198
+  };
+
+  // Archived-only non-divisible bucket: 100 calls, 149 output tokens, 49 thinking tokens
+  const coldOnlyCollected = collectSpeedLedgerRecords({
+    speedRecords: [],
+    speedAggregateBuckets: [nonDivisibleBucket]
+  });
+  const coldOnlyPool = filterAndBuildModelPool(coldOnlyCollected, {
+    dateRange: 'all',
+    todayStr: '2026-12-24'
+  });
+  const coldOnlyStats = computeModelStats(coldOnlyPool.models[0], 'streaming');
+  assert.equal(coldOnlyStats.outputTokens.n, 100);
+  assert.ok(
+    Math.abs(coldOnlyStats.outputTokens.mean - 1.49) < 1e-9,
+    `expected outputTokens.mean === 1.49, got ${coldOnlyStats.outputTokens.mean}`
+  );
+  assert.equal(coldOnlyStats.thinkRatioPct, 33);
+
+  // Mix of non-divisible archived bucket + live samples
+  const liveSamples = [
+    {
+      callId: 'live-nondiv-1',
+      model: 'gemini-3-pro',
+      modelExactId: 'MODEL_PLACEHOLDER_M26',
+      source: 'desktop',
+      date: '2026-12-22',
+      timestamp: Date.parse('2026-12-22T10:00:00Z'),
+      durationSec: 3.0,
+      ttftSec: 1.0,
+      streamingSec: 2.0,
+      tps: 50,
+      streamingTps: 60,
+      inputTokens: 500,
+      outputTokens: 51,
+      thinkingTokens: 17,
+      responseTokens: 34
+    },
+    {
+      callId: 'live-nondiv-2',
+      model: 'gemini-3-pro',
+      modelExactId: 'MODEL_PLACEHOLDER_M26',
+      source: 'desktop',
+      date: '2026-12-23',
+      timestamp: Date.parse('2026-12-23T10:00:00Z'),
+      durationSec: 4.0,
+      ttftSec: 1.2,
+      streamingSec: 2.8,
+      tps: 55,
+      streamingTps: 65,
+      inputTokens: 600,
+      outputTokens: 100,
+      thinkingTokens: 34,
+      responseTokens: 66
+    }
+  ];
+
+  const mixedCollected = collectSpeedLedgerRecords({
+    speedRecords: liveSamples,
+    speedAggregateBuckets: [nonDivisibleBucket]
+  });
+  const mixedPool = filterAndBuildModelPool(mixedCollected, {
+    dateRange: 'all',
+    todayStr: '2026-12-24'
+  });
+  const mixedStats = computeModelStats(mixedPool.models[0], 'streaming');
+
+  // Exact totals: outputTokens = 149 + 51 + 100 = 300 across 102 calls; thinkingTokens = 49 + 17 + 34 = 100
+  assert.equal(mixedStats.outputTokens.n, 102);
+  const expectedMixedMean = 300 / 102;
+  assert.ok(
+    Math.abs(mixedStats.outputTokens.mean - expectedMixedMean) < 1e-9,
+    `expected mixed outputTokens.mean ~${expectedMixedMean}, got ${mixedStats.outputTokens.mean}`
+  );
+  assert.equal(mixedStats.thinkRatioPct, Math.round((100 / 300) * 100));
+});
