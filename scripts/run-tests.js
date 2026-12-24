@@ -1,304 +1,325 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
+const TESTS_DIR_NAME = 'tests';
+const TEST_FILE_SUFFIX = '.test.js';
 
-const TEST_FILES = [
-  'tests/meter-profile-7tabs-instant-switch.test.js',
-  'tests/meter-project-memory.test.js',
-  'tests/meter-proxy-launch-fallback.test.js',
-  'tests/meter-quota-autostart.test.js',
-  'tests/meter-ledger-corrupt-bounded.test.js',
-  'tests/meter-core.test.js',
-  'tests/meter-quota-6h-ledger-and-charts.test.js',
-  'tests/meter-renderer.test.js',
-  'tests/meter-quota.test.js',
-  'tests/meter-settings-locator.test.js',
-  'tests/meter-storage-proxy.test.js',
-  'tests/meter-issue225-proxy-recovery.test.js',
-  'tests/meter-subscription.test.js',
-  'tests/meter-integration.test.js',
-  'tests/meter-security-update.test.js',
-  'tests/meter-context-unlock.test.js',
-  'tests/meter-enhance.test.js',
-  'tests/meter-update-delivery.test.js',
-  'tests/meter-issue530-update-proxy.test.js',
-  'tests/meter-cli-launcher.test.js',
-  'tests/meter-cli-monitor.test.js',
-  'tests/meter-cli-adapter.test.js',
-  'tests/meter-cli-ui.test.js',
-  'tests/meter-rehydrate.test.js',
-  'tests/meter-v083-fixes.test.js',
-  'tests/meter-model-context-isolation.test.js',
-  'tests/meter-v085-fixes.test.js',
-  'tests/meter-hotload.test.js',
-  'tests/meter-macos-watch.test.js',
-  'tests/meter-v089-usage.test.js',
-  'tests/meter-elv91-speed.test.js',
-  'tests/meter-accounts.test.js',
-  'tests/meter-v234-compat.test.js',
-  'tests/meter-cdp-runtime-i18n.test.js',
-  'tests/meter-autoguard.test.js',
-  'tests/meter-i18n-upstream.test.js',
-  'tests/meter-ctx-breakdown.test.js',
-  'tests/meter-agent-fleet.test.js',
-  'tests/meter-execution-trace.test.js',
-  'tests/meter-elv98-99.test.js',
-  'tests/meter-first-install-recovery.test.js',
-  'tests/meter-v090-cockpit-subscription.test.js',
-  'tests/meter-v090-decoupled-dock.test.js',
-  'tests/autostart.test.js',
-  'tests/meter-windows-hide-audit.test.js',
-  'tests/meter-v091-appearance-prefs.test.js',
-  'tests/meter-v091-dashboard-gesture.test.js',
-  'tests/meter-v091-skyline-layout.test.js',
-  'tests/meter-v091-gap-closure.test.js',
-  'tests/meter-turn-footer-recovery.test.js',
-  'tests/meter-elv103-mixed-session.test.js',
-  'tests/meter-model-picker.test.js',
-  'tests/meter-next-prompt.test.js',
-  'tests/meter-daily-usage-compare.test.js',
-  'tests/meter-daily-same-time-fix.test.js',
-  'tests/meter-task-quota-history-persistence.test.js',
-  'tests/meter-host-settings-update.test.js',
-  'tests/meter-phase8-pr-convergence.test.js',
-  'tests/meter-v092-batch01-followup.test.js',
-  'tests/meter-host-settings-browser.test.js',
-  'tests/meter-host-guard.test.js',
-  'tests/meter-batch03-ux-closeout.test.js',
-  'tests/meter-splitter-geometry-browser.test.js',
-  'tests/meter-batch01-rework.test.js',
-  'tests/meter-real-device-ux-fixes.test.js',
-  'tests/meter-data-02-07.test.js',
-  'tests/meter-ui-lead-03-06-07.test.js',
-  'tests/meter-integration-wiring.test.js',
-  'tests/meter-insights-and-profile.test.js',
-  'tests/meter-issue228-unattributed-model.test.js',
-  'tests/meter-motion-polish.test.js',
-  'tests/meter-theme-switch-browser.test.js',
-  'tests/meter-toolbar-context-pct.test.js',
-  'tests/meter-status-pill.test.js',
-  'tests/meter-requests-table.test.js',
-  'tests/meter-incremental-read.test.js',
-  'tests/meter-supp3-supp4.test.js',
-  'tests/ide-bridge.test.js',
-  'tests/meter-ui-feedback-audit.test.js',
-  'tests/meter-chart-hit-geometry-browser.test.js',
-  'tests/meter-en-i18n-and-swarm-theme-browser.test.js',
-  'tests/meter-composer-glow.test.js',
-  'tests/meter-typing-prediction-fx.test.js',
-  'tests/meter-dynamic-bg.test.js',
-  'tests/meter-sidebar-quick-pin.test.js',
-  'tests/meter-host-settings-search.test.js',
-  'tests/meter-20-languages.test.js',
-  'tests/meter-v238-three-layer-maximize.test.js',
-  'tests/meter-large-ledger-streaming.test.js',
-  'tests/meter-issue192-four-views-studio.test.js',
-  'tests/meter-model-speed-compare.test.js',
-  'tests/meter-plan-page-redesign.test.js',
-  'tests/meter-live-mount-no-asar-write.test.js',
-  'tests/meter-right-pane-session.test.js',
-  'tests/meter-compact-right-pane.test.js',
-  'tests/meter-appearance-settings-wiring.test.js',
-  'tests/meter-typing-predictor.test.js',
-  'tests/meter-session-export.test.js',
-  'tests/meter-file-reveal-and-context-menu.test.js',
-  'tests/meter-sidebar-status.test.js',
-  'tests/meter-round3-e-accounts-plugins.test.js',
-  'tests/meter-appearance-settings-browser.test.js',
-  'tests/meter-v102-mac-acceptance-fixes.test.js',
-  'tests/meter-v105-fixes.test.js',
-  'tests/meter-native-sidecar-plugin.test.js',
-  'tests/meter-i18n-and-overlay-guards.test.js',
-  'tests/meter-brand-and-plugin-migration.test.js',
-  'tests/meter-host-guard-239-recovery.test.js',
-  'tests/meter-host-guard-239-polish.test.js',
-  'tests/meter-antigravity-239-compat.test.js',
-  'tests/meter-i18n-239.test.js',
-  'tests/meter-ui-polish-239.test.js',
-  'tests/meter-context-jump.test.js',
-  'tests/meter-typing-perf.test.js',
-  'tests/meter-code-block-collapse.test.js',
-  'tests/meter-code-block-collapse-enhancements.test.js',
-  'tests/meter-code-collapse-settings.test.js',
-  'tests/meter-fix238-asar-restore.test.js',
-  'tests/meter-fix193b-incremental-history.test.js',
-  'tests/meter-fix193b-renderer-idle.test.js',
-  'tests/meter-fix193b-plugin-ls-idle.test.js',
-  'tests/meter-pr239-context-proxy-compat.test.js',
-  'tests/meter-sqlite-ledger-and-speed-buckets.test.js',
-  'tests/meter-mac-launcher-icon.test.js',
-  'tests/meter-full-session-panel.test.js',
-  'tests/meter-fsp-historical-timeline-and-live-motion.test.js',
-  'tests/meter-batch6c-multiline-predict-and-dynbg-topright.test.js',
-  'tests/meter-minimal-defaults-v1017.test.js',
-  'tests/meter-aux-header-and-esc-browser.test.js',
-  'tests/meter-v1018-streamline-and-quota-calibration.test.js',
-  'tests/meter-v1019-agy240-compat.test.js',
-  'tests/meter-v1019-fsp-realtime-drag.test.js',
-  'tests/meter-v1019-settings-ux.test.js',
-  'tests/meter-v1019-fsp-ux-and-prs.test.js',
-  'tests/meter-issue265-pdf-viewer-perf.test.js',
-  'tests/meter-issue266-basewindow-topbar-drag.test.js',
-  'tests/meter-issue267-native-plugin-webhook-resilience.test.js',
-  'tests/meter-issue268-native-plugin-hostguard-conflict.test.js',
-  'tests/meter-issue269-usage-chart-baseline.test.js',
-  'tests/meter-agy240-sidecar-compat.test.js',
-  'tests/meter-v1031-plugin-gate-suspend-no-reinject-flicker.test.js',
-  'tests/meter-v1032-fsp-fourviews-geometry-and-noflicker-browser.test.js',
-  'tests/custom-models.test.js',
-  'tests/custom-generation-responses-keepalive.test.js',
-  'tests/model-pricing.test.js',
-  'tests/meter-v1033-external-models-and-swarm-coldstart-browser.test.js',
-  'tests/ide-vscode.test.js',
-  'tests/meter-issue287-idle-disk-io.test.js',
-  'tests/meter-v1034-ext-models-ls-and-ux.test.js',
-  'tests/meter-v1034-switches-and-refresh.test.js',
-  'tests/meter-v1034-speed-slider-and-typography.test.js',
-  'tests/meter-v1034-astra-model-compare-overhaul.test.js',
-  'tests/meter-v1034-compact-click-and-native-popover.test.js',
-  'tests/meter-soft-ink-palette-contrast.test.js',
-  'tests/meter-nudge-bridge-and-next-prompt-2411.test.js',
-  'tests/meter-issue304-macos-relaunch-keychain.test.js',
-  'tests/meter-native-rust-engine.test.js',
-  'tests/meter-tab-fill-and-native-popover-ux.test.js',
-  'tests/meter-work-steps-live-translation.test.js',
-  'tests/meter-liquid-glass-pill-tabs.test.js',
-  'tests/meter-force-tab-and-issue313.test.js',
-  'tests/switches-2413-audit.test.js',
-  'tests/meter-predict-backend-isolation.test.js',
-  'tests/meter-browser-open-titlebar-display.test.js',
-  'tests/meter-tab-predict-no-duplicate.test.js',
-  'tests/meter-enterprise-subscription-quota.test.js',
-  'tests/meter-v1060-theme-and-heatmap-thresholds.test.js',
-  'tests/meter-issue350-host-theme-palette.test.js',
-  'tests/meter-issue351-classic-heatmap-scale.test.js',
-  'tests/meter-usage-billing-center.test.js',
-  'tests/meter-voice-input-predict-compat.test.js',
-  'tests/meter-browser-hole-no-blackout.test.js',
-  'tests/meter-v1064-hover-cards-and-daily-vchart.test.js',
-  'tests/meter-v1063-kernel-xray.test.js',
-  'tests/meter-v1063-billing-data-truth.test.js',
-  'tests/meter-v1063-nav-and-picker-align.test.js',
-  'tests/meter-v1063-fork-thinking-and-titlebar.test.js',
-  'tests/meter-issue363-http-ip-custom-models.test.js',
-  'tests/meter-issue373-sidecar-relaunch-switch.test.js',
-  'tests/meter-issue161-enterprise-7d-followup.test.js',
-  'tests/meter-issue372-subagent-custom-model-diy.test.js',
-  'tests/meter-wave2-insights-threshold-sync.test.js',
-  'tests/meter-wave2-billing-ledger-sync.test.js',
-  'tests/meter-wave2-quota-board-autostart-ui.test.js',
-  'tests/meter-v1069-topright-zero-patch.test.js',
-  'tests/meter-v1069-live-http-predict-fix.test.js',
-  'tests/meter-v1070-fsp-12cards-overhaul.test.js',
-  'tests/meter-theme-sync.test.js',
-  'tests/meter-theme-switch-perf.test.js',
-  'tests/meter-theme-cache-perf.test.js',
-  'tests/star-founder-badge.test.js',
-  'tests/meter-quick-issue-pr-portal.test.js',
-  'tests/meter-inline-issue-pr-composer.test.js',
-  'tests/meter-github-browser-device-auth.test.js',
-  'tests/meter-rust-session-digest.test.js',
-  'tests/meter-mode-toggle-instant-switch.test.js',
-  'tests/meter-aux-single-row-and-smooth-switch.test.js',
-  'tests/meter-win-deferred-asar-update.test.js',
-  'tests/meter-issue445-dynbg-webgl-loop.test.js',
-  'tests/meter-issue446-settings-restore-after-ls-restart.test.js',
-  'tests/meter-fsp-compaction-labels-layout.test.js',
-  'tests/meter-profile-charts-ux-and-units.test.js',
-  'tests/meter-quota-cross-reset-hardening.test.js',
-  'tests/meter-win-shortcut-icon-location.test.js',
-  'tests/meter-no-windows-color-emoji.test.js',
-  'tests/meter-native-typography-and-always-sidebar-full.test.js',
-  'tests/meter-range-sliders-and-nav-motion.test.js',
-  'tests/meter-popover-header-no-overlap.test.js',
-  'tests/meter-cloudcode-proxy-rebind.test.js',
-  'tests/meter-native-update-hotreload-stage.test.js',
-  'tests/meter-all-sliders-host-css-immunity.test.js',
-  'tests/meter-compact-switch-close-aux-and-zero-blue.test.js',
-  'tests/meter-unified-checkbox-and-composer-ui.test.js',
-  'tests/meter-fourviews-pillbar-no-ghost-scroll.test.js',
-  'tests/meter-real-quota-pipeline-and-refresh-btn.test.js',
-  'tests/meter-quota-floating-window-and-flush-popover.test.js',
-  'tests/meter-readme-english-primary-links.test.js',
-  'tests/meter-language-flag-blur-wheel.test.js',
-  'tests/meter-scroll-position-preservation.test.js',
-  'tests/meter-community-lounge-sidebar-and-card.test.js',
-  'tests/meter-interaction-latency-regression.test.js',
-  'tests/meter-issue493-nested-code-block-collapse.test.js',
-  'tests/meter-v117-boot-anti-hijack-and-unified-flag.test.js',
-  'tests/meter-issue500-sidebar-pinned-scroll-ghost.test.js',
-  'tests/meter-sidecar-runtime-i18n-recovery.test.js',
-  'tests/meter-v119-sidebar-community-mount-selfheal.test.js',
-  'tests/meter-open-external-testmode-guard.test.js',
-  'tests/meter-lib-external-launch-guards.test.js',
-  'tests/meter-isolated-runner-env-contract.test.js',
-  'tests/meter-issue507-topbar-quota-selfheal.test.js',
-  'tests/meter-readme-contributors-timeline-scale.test.js',
-  'tests/meter-star-climb-live-svg.test.js',
-  'tests/meter-theme-tri-switch-compact-bounds.test.js',
-  'tests/meter-community-collapse-scrollbottom-and-auxhide.test.js',
-  'tests/meter-community-composer-bare-dot-grip.test.js',
-  'tests/rsi-github-301-etag-cache.test.js',
-  'tests/meter-issue509-repo-rename-and-update.test.js',
-  'tests/meter-metrics-unification.test.js',
-  'tests/rsi-layout-sidebar-lightbox.test.js',
-  'tests/rsi-topbar-tabs-order.test.js',
-  'tests/meter-session-batch-migration.test.js',
-  'tests/meter-session-storage-stats.test.js',
-  'tests/rsi-session-health-advisor.test.js',
-  'tests/meter-search-tags-cmdk-nav.test.js',
-  'tests/rsi-ultra-perf-and-mode-switch.test.js',
-  'tests/rsi-r6-visual-overlap-and-popover-escape.test.js',
-  'tests/meter-issue510-manual-overlay-marker-reconcile.test.js',
-  'tests/meter-compact-file-sidebar-and-overlap.test.js',
-  'tests/meter-nav-capsule-visibility-and-perf.test.js',
-  'tests/meter-nav-capsule-jump-and-autodock.test.js',
-  'tests/meter-issue515-zero-idle-gpu-animations.test.js',
-  'tests/meter-issue516-long-session-switch-and-gate.test.js',
-  'tests/meter-issue516-main-nav-cooldown-armor.test.js',
-  'tests/meter-issue516-main-turnfooter-and-profiler.test.js',
-  'tests/meter-issue516-all-observers-chat-burst.test.js',
-  'tests/meter-issue516-collector-fast-switch-cache.test.js',
-  'tests/meter-issue523-config-backup-sync.test.js',
-  'tests/meter-issue523-config-sync-ui.test.js',
-  'tests/meter-issue242-remote-mcp-account-switch.test.js',
-  'tests/meter-ui-element-visibility-toggles.test.js',
-  'tests/rsi-w2-backend-atomic-and-env-hygiene.test.js',
-  'tests/rsi-w2-renderer-race-pointer-modal-a11y.test.js',
-  'tests/rsi-w2-translator-lang-and-split-nav-ro.test.js',
-  'tests/rsi-w2-community-and-storage-ux-polish.test.js',
-  'tests/rsi-w3-pro1-sidecar-quota-gate-and-race.test.js',
-  'tests/rsi-w3-pro2-heatmap-and-billing-ux.test.js',
-  'tests/rsi-w3-pro3-quotaboard-and-speed-perf.test.js',
-  'tests/rsi-w3-pro4-views-compact-and-aux-tabs.test.js',
-  'tests/rsi-w3-pro5-batch-rollback-and-search-tags.test.js',
-  'tests/rsi-w3-pro6-sqlite-busy-retry-hardening.test.js',
-  'tests/rsi-w4-pro1-custom-models-icons-roles.test.js',
-  'tests/rsi-w4-pro2-external-models-ui-race-a11y.test.js',
-  'tests/rsi-w4-pro3-rehydrate-unlock-installer.test.js',
-  'tests/rsi-w4-pro4-fsp-layout-and-turn-branch.test.js',
-  'tests/rsi-w4-pro5-drafts-export-and-lightbox.test.js',
-  'tests/rsi-w4-pro6-vscode-ext-and-ide-bridge.test.js',
-  'tests/meter-star-verify-resilience.test.js',
-  'tests/meter-orb-ttft-slash-guard.test.js'
-];
-
-const extraArgs = process.argv.slice(2);
-const result = spawnSync(
-  process.execPath,
-  ['--test', '--test-concurrency=1', ...TEST_FILES, ...extraArgs],
+/**
+ * Explicitly quarantined test suites that currently fail on main and require
+ * dedicated follow-up fixes. Every entry must reference an existing
+ * `tests/*.test.js` file with a non-empty tracking reason.
+ */
+const QUARANTINED_TESTS = Object.freeze([
   {
-    cwd: ROOT_DIR,
-    stdio: 'inherit'
+    file: 'tests/meter-aux-file-tabs-pr5b.test.js',
+    reason: 'Fails subtest 3 (outside-workspace local HTML read-only assertion in PR5B regression).'
+  },
+  {
+    file: 'tests/meter-ghost-account-isolation.test.js',
+    reason: 'Fails subtest 3 (account header pill i18n and top-quota switch contract assertion).'
+  },
+  {
+    file: 'tests/meter-heatmap-custom-pickers-and-crosshair.test.js',
+    reason: 'Fails subtest 5 (headless Chromium dual-theme calendar picker assertion).'
+  },
+  {
+    file: 'tests/meter-layout-and-capsule.test.js',
+    reason: 'Fails subtest 4 (settings and main.js wiring contract assertion).'
+  },
+  {
+    file: 'tests/meter-media-preview.test.js',
+    reason: 'Fails page navigation assertion (expected page_02.png, got page_01.png).'
+  },
+  {
+    file: 'tests/meter-rework-v3.test.js',
+    reason: 'Fails subtest 5 (auxiliary header bar simplification and live i18n switch assertion).'
+  },
+  {
+    file: 'tests/meter-sidebar-xmas-hat.test.js',
+    reason: 'Fails subtest 1 (active account avatar seasonal hat rendering assertion).'
+  },
+  {
+    file: 'tests/meter-theme-fast-switch-e2e.test.js',
+    reason: 'Fails subtest 2 (headless Chromium atomic theme flip exceeded 35ms budget).'
+  },
+  {
+    file: 'tests/meter-v1027-cloudcode-snakecase-and-daily-cachewrite.test.js',
+    reason: 'Fails subtest 1 (CloudCode snake_case quota tier parsing assertion).'
+  },
+  {
+    file: 'tests/meter-v1027-ux-browser-geometry.test.js',
+    reason: 'Fails subtests 4 and 5 (headless Chromium Full Studio and 320px Turn Stream overflow assertions).'
+  },
+  {
+    file: 'tests/meter-v1027-ux-settings-coherence.test.js',
+    reason: 'Fails subtest 2 (account row click disabled/busy switch guard assertion).'
+  },
+  {
+    file: 'tests/meter-v1027-ux-three-surfaces.test.js',
+    reason: 'Fails subtest 3 (narrow drawer width clamp assertion in Full Studio).'
+  },
+  {
+    file: 'tests/meter-v1029-ux-wsl-remote-perf.test.js',
+    reason: 'Fails subtest 26 (FSP 500Hz heartbeat short-circuit assertion).'
+  },
+  {
+    file: 'tests/meter-wave10c-200cycles-memory-leak-gate.test.js',
+    reason: 'Fails subtests 2 and 6 (turn-branch 200-cycle dispose assertion and 5000ms duration threshold).'
+  },
+  {
+    file: 'tests/meter-wave10h-climonitor-quickpin-palette-perf.test.js',
+    reason: 'Fails subtest 6 (sidebar-quick-pin stylesheet translate3d GPU layer assertion).'
+  },
+  {
+    file: 'tests/meter-wave11a-livei18n-cdp-hygiene.test.js',
+    reason: 'Fails subtests 4 and 5 (pending promise left unresolved after event loop drained).'
+  },
+  {
+    file: 'tests/meter-wave11c-cli-and-release-contract-gate.test.js',
+    reason: 'Fails subtest 2.1 (four-way version alignment check across package and modules-config).'
+  },
+  {
+    file: 'tests/meter-wave1b-compact-toolbar-polish.test.js',
+    reason: 'Fails subtest 3 (sidebar account card dual-ring and observer hidden-state assertion).'
+  },
+  {
+    file: 'tests/meter-wave1c-heatmap-insights-perf.test.js',
+    reason: 'Fails subtest 1 (hourly chart pointermove rect cache and rAF coalescing assertion).'
+  },
+  {
+    file: 'tests/meter-wave4a-main-observer-orb-perf.test.js',
+    reason: 'Fails subtest 5 (main.js hidden-state idle throttling and rAF recovery assertion).'
+  },
+  {
+    file: 'tests/meter-wave5h-cli-nativeplugin-unlock-perf.test.js',
+    reason: 'Fails subtest 3 (meter-context-unlock metadata cache and fd cleanup assertion).'
+  },
+  {
+    file: 'tests/meter-wave6c-main-autoguard-reveal-perf.test.js',
+    reason: 'Fails subtest 1 (meter-file-reveal path validation and explorer launch option assertion).'
+  },
+  {
+    file: 'tests/meter-wave7c-21langs-rtl-and-contract-gate.test.js',
+    reason: 'Fails subtests 5.1 and 5.2 (installer module manifest alignment and core module API contract).'
+  },
+  {
+    file: 'tests/meter-wave7h-insights-aux-extmodels-perf.test.js',
+    reason: 'Fails subtests 1 and 10 (hidden-state reflow/rAF suppression and teardown leak checks).'
+  },
+  {
+    file: 'tests/meter-wave8a-compact-turnbranch-perf.test.js',
+    reason: 'Fails subtest 1 (turn-branch hidden-state rAF suppression assertion).'
+  },
+  {
+    file: 'tests/rsi-w5-pro5-proxy-tunnel-and-webhook.test.js',
+    reason: 'Fails subtests 5 and 6 (pending promise left unresolved after event loop drained).'
+  },
+  {
+    file: 'tests/rsi-w6-pro4-export-safety-and-device-flow.test.js',
+    reason: 'Fails subtests 6 and 7 (pending promise left unresolved after event loop drained).'
+  },
+  {
+    file: 'tests/rsi-w8-pro1-mcp-unlock-hardening.test.js',
+    reason: 'Fails subtest 7 (Windows unlockFileShaCache case-insensitive key invalidation assertion).'
   }
-);
+]);
 
-if (result.error) {
-  console.error(result.error);
-  process.exit(1);
+function compareLex(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
-process.exit(typeof result.status === 'number' ? result.status : 1);
+function normalizeRelTestPath(filePath) {
+  return String(filePath || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '');
+}
+
+function discoverTestFiles(rootDir = ROOT_DIR) {
+  const testsDir = path.join(rootDir, TESTS_DIR_NAME);
+  if (!fs.existsSync(testsDir) || !fs.statSync(testsDir).isDirectory()) {
+    throw new Error(`Tests directory not found: ${testsDir}`);
+  }
+
+  return fs
+    .readdirSync(testsDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(TEST_FILE_SUFFIX))
+    .map((entry) => `${TESTS_DIR_NAME}/${entry.name}`)
+    .sort(compareLex);
+}
+
+function validateQuarantineRegistry(entries = QUARANTINED_TESTS, rootDir = ROOT_DIR) {
+  const errors = [];
+  const normalizedEntries = [];
+  const seenFiles = new Set();
+
+  if (!Array.isArray(entries)) {
+    return {
+      ok: false,
+      errors: ['QUARANTINED_TESTS must be an array.'],
+      entries: []
+    };
+  }
+
+  for (let i = 0; i < entries.length; i++) {
+    const raw = entries[i];
+    const label = `QUARANTINED_TESTS[${i}]`;
+
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      errors.push(`${label} must be an object with { file, reason }.`);
+      continue;
+    }
+
+    const file = normalizeRelTestPath(raw.file);
+    const reason = typeof raw.reason === 'string' ? raw.reason.trim() : '';
+
+    if (!file) {
+      errors.push(`${label} is missing a non-empty "file" path.`);
+    } else if (!/^tests\/[^/]+\.test\.js$/.test(file)) {
+      errors.push(`${label} ("${file}") must point to a direct tests/*.test.js file.`);
+    } else if (seenFiles.has(file)) {
+      errors.push(`${label} duplicates quarantined test file "${file}".`);
+    } else {
+      seenFiles.add(file);
+      const absPath = path.join(rootDir, ...file.split('/'));
+      if (!fs.existsSync(absPath) || !fs.statSync(absPath).isFile()) {
+        errors.push(`${label} points to nonexistent test file "${file}". Remove stale quarantine entries when tests are deleted or renamed.`);
+      }
+    }
+
+    if (!reason) {
+      errors.push(`${label}${file ? ` ("${file}")` : ''} must include a non-empty "reason".`);
+    }
+
+    normalizedEntries.push({ file, reason });
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    entries: normalizedEntries
+  };
+}
+
+function resolveTestPlan({ rootDir = ROOT_DIR, quarantine = QUARANTINED_TESTS } = {}) {
+  const validation = validateQuarantineRegistry(quarantine, rootDir);
+  if (!validation.ok) {
+    const err = new Error(`Invalid test quarantine registry:\n- ${validation.errors.join('\n- ')}`);
+    err.validationErrors = validation.errors;
+    throw err;
+  }
+
+  const discovered = discoverTestFiles(rootDir);
+  const quarantineMap = new Map(validation.entries.map((entry) => [entry.file, entry]));
+  const toRun = [];
+  const quarantined = [];
+
+  for (const file of discovered) {
+    const entry = quarantineMap.get(file);
+    if (entry) {
+      quarantined.push(entry);
+    } else {
+      toRun.push(file);
+    }
+  }
+
+  return { discovered, toRun, quarantined };
+}
+
+function formatPreRunSummary(plan, { quarantinedOnly = false } = {}) {
+  const discoveredCount = plan.discovered.length;
+  const quarantinedCount = plan.quarantined.length;
+  const executingCount = quarantinedOnly ? quarantinedCount : plan.toRun.length;
+  const lines = [
+    `Test runner: discovered ${discoveredCount} tests/*.test.js files (executing ${executingCount}, quarantined ${quarantinedCount}${quarantinedOnly ? ', mode=quarantined-only' : ''})`
+  ];
+  if (quarantinedCount > 0 && !quarantinedOnly) {
+    lines.push('Test runner: inspect quarantined suites with "node scripts/run-tests.js --list-quarantined" or run them with "--quarantined".');
+  }
+  return lines.join('\n');
+}
+
+function parseRunnerArgs(argv) {
+  let listQuarantined = false;
+  let quarantinedOnly = false;
+  const extraArgs = [];
+
+  for (const arg of argv) {
+    if (arg === '--list-quarantined') {
+      listQuarantined = true;
+    } else if (arg === '--quarantined') {
+      quarantinedOnly = true;
+    } else {
+      extraArgs.push(arg);
+    }
+  }
+
+  return { listQuarantined, quarantinedOnly, extraArgs };
+}
+
+function main(argv = process.argv.slice(2), options = {}) {
+  const rootDir = options.rootDir || ROOT_DIR;
+  const quarantine = options.quarantine || QUARANTINED_TESTS;
+  const { listQuarantined, quarantinedOnly, extraArgs } = parseRunnerArgs(argv);
+
+  let plan;
+  try {
+    plan = resolveTestPlan({ rootDir, quarantine });
+  } catch (err) {
+    console.error(err.message);
+    return 1;
+  }
+
+  if (listQuarantined) {
+    console.log(`Quarantined test suites (${plan.quarantined.length}):`);
+    for (const entry of plan.quarantined) {
+      console.log(`- ${entry.file}: ${entry.reason}`);
+    }
+    return 0;
+  }
+
+  const filesToRun = quarantinedOnly ? plan.quarantined.map((e) => e.file) : plan.toRun;
+  console.log(formatPreRunSummary(plan, { quarantinedOnly }));
+
+  if (filesToRun.length === 0) {
+    console.error(quarantinedOnly ? 'No quarantined test files to run.' : 'No test files discovered to run.');
+    return quarantinedOnly ? 0 : 1;
+  }
+
+  const result = spawnSync(
+    process.execPath,
+    ['--test', '--test-concurrency=1', ...extraArgs, ...filesToRun],
+    {
+      cwd: rootDir,
+      stdio: 'inherit'
+    }
+  );
+
+  if (result.error) {
+    console.error(result.error);
+    return 1;
+  }
+
+  return typeof result.status === 'number' ? result.status : 1;
+}
+
+if (require.main === module) {
+  process.exit(main());
+}
+
+module.exports = {
+  ROOT_DIR,
+  QUARANTINED_TESTS,
+  compareLex,
+  normalizeRelTestPath,
+  discoverTestFiles,
+  validateQuarantineRegistry,
+  resolveTestPlan,
+  formatPreRunSummary,
+  parseRunnerArgs,
+  main
+};

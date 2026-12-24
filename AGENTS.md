@@ -5,6 +5,8 @@
 - Edit renderer code in `src/renderer/`, then run `npm run build:renderer`.
   `lib/meter-renderer.js` is the generated bundle; include it with renderer changes.
 - Run `npm test` after source changes. Tests use temporary directories for settings and usage data.
+  `scripts/run-tests.js` automatically discovers all `tests/*.test.js` files in sorted lexicographical order (ignoring non-test helpers and non-JS suites); new `tests/<feature>.test.js` files run without manual registration.
+  Verified broken legacy suites are tracked in `QUARANTINED_TESTS` in `scripts/run-tests.js` with a mandatory non-empty reason (validated before each run, failing on missing reasons, duplicates, or stale paths). Audit quarantined suites locally with `node scripts/run-tests.js --list-quarantined` or `node scripts/run-tests.js --quarantined`.
 - Keep local transcripts, installation manifests, backups and capture output outside the repository.
 - The runtime uses Node.js built-ins and the bundled ASAR engine. No `npm install` is needed.
 
