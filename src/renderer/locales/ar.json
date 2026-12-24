@@ -2966,7 +2966,7 @@
   "usageBilling.rankHint": "محادثات تطبيق سطح المكتب وواجهة CLI المحلية مرتبة حسب الاستخدام خلال آخر 30 يومًا",
   "usageBilling.untitled": "محادثة بلا عنوان",
   "usageBilling.empty": "لا توجد سجلات متاحة",
-  "usageBilling.export": "تصدير المحادثة الحالية بصيغة Markdown / HTML / PDF",
+  "usageBilling.export": "تصدير",
   "usageBilling.error": "تعذّر التحديث. حاول مجددًا",
   "usageBilling.dayShare": "النسبة من إجمالي اليوم",
   "usageBilling.periodShare": "النسبة من إجمالي الفترة",
@@ -8029,5 +8029,17 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "وضع وكيل التحديث غير صالح. القيم المدعومة: auto أو custom أو direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "لا يمكن ترك عنوان وكيل التحديث المخصص فارغًا. أدخل عنوان وكيل صالحًا أو بدّل إلى تلقائي/مباشر"
   },
-  "cmdPalette.cmd_copy_switch_profile": "نسخ تقرير توقيت تبديل الجلسة المُنقَّح"
+  "cmdPalette.cmd_copy_switch_profile": "نسخ تقرير توقيت تبديل الجلسة المُنقَّح",
+  "usageBilling.exportCsv": "تصدير CSV",
+  "usageBilling.exportJson": "تصدير JSON",
+  "usageBilling.exportOk": "تم تصدير {n} صفاً ({format})",
+  "usageBilling.exportEmpty": "لا توجد بيانات استخدام في النطاق النشط",
+  "usageBilling.exportFail": "فشل التصدير: {err}",
+  "reqTable.export": "تصدير",
+  "reqTable.exporting": "جارٍ التصدير…",
+  "reqTable.exportCsv": "تصدير CSV",
+  "reqTable.exportJson": "تصدير JSON",
+  "reqTable.exportOk": "تم تصدير {n} طلباً ({format})",
+  "reqTable.exportEmpty": "لا توجد سجلات تطابق المرشح النشط",
+  "reqTable.exportFail": "فشل التصدير: {err}"
 }

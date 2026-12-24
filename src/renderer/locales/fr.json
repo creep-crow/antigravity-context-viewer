@@ -2966,7 +2966,7 @@
   "usageBilling.rankHint": "Discussions locales de l’application de bureau et de la CLI classées par utilisation sur les 30 derniers jours",
   "usageBilling.untitled": "Discussion sans titre",
   "usageBilling.empty": "Aucun enregistrement disponible",
-  "usageBilling.export": "Exporter la discussion en cours au format Markdown / HTML / PDF",
+  "usageBilling.export": "Exporter",
   "usageBilling.error": "Échec de l’actualisation. Réessayez",
   "usageBilling.dayShare": "Part du jour",
   "usageBilling.periodShare": "Part de la période",
@@ -8029,5 +8029,17 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Mode proxy de mise à jour invalide. Valeurs prises en charge : auto, custom ou direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "L’URL du proxy personnalisé ne peut pas être vide. Saisissez une URL valide ou passez en mode Auto/Direct"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Copier le rapport anonymisé des temps de changement de session"
+  "cmdPalette.cmd_copy_switch_profile": "Copier le rapport anonymisé des temps de changement de session",
+  "usageBilling.exportCsv": "Exporter en CSV",
+  "usageBilling.exportJson": "Exporter en JSON",
+  "usageBilling.exportOk": "{n} lignes exportées ({format})",
+  "usageBilling.exportEmpty": "Aucune donnée d'utilisation dans la plage active",
+  "usageBilling.exportFail": "Échec de l'exportation : {err}",
+  "reqTable.export": "Exporter",
+  "reqTable.exporting": "Exportation…",
+  "reqTable.exportCsv": "Exporter en CSV",
+  "reqTable.exportJson": "Exporter en JSON",
+  "reqTable.exportOk": "{n} requêtes exportées ({format})",
+  "reqTable.exportEmpty": "Aucun enregistrement ne correspond au filtre actif",
+  "reqTable.exportFail": "Échec de l'exportation : {err}"
 }

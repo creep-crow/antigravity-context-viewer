@@ -2966,7 +2966,7 @@
   "usageBilling.rankHint": "Lokalne czaty z aplikacji komputerowej i CLI według łącznego użycia w ostatnich 30 dniach",
   "usageBilling.untitled": "Czat bez tytułu",
   "usageBilling.empty": "Brak dostępnych danych",
-  "usageBilling.export": "Eksportuj bieżący czat do formatu Markdown / HTML / PDF",
+  "usageBilling.export": "Eksportuj",
   "usageBilling.error": "Nie udało się odświeżyć. Spróbuj ponownie.",
   "usageBilling.dayShare": "Udział w dniu",
   "usageBilling.periodShare": "Udział w okresie",
@@ -8029,5 +8029,17 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Nieprawidłowy tryb proxy aktualizacji. Obsługiwane wartości: auto, custom lub direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "Własny adres URL proxy aktualizacji nie może być pusty. Wpisz prawidłowy adres lub przełącz na Auto/Bezpośrednio"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Kopiuj zanonimizowany raport czasów przełączania sesji"
+  "cmdPalette.cmd_copy_switch_profile": "Kopiuj zanonimizowany raport czasów przełączania sesji",
+  "usageBilling.exportCsv": "Eksportuj CSV",
+  "usageBilling.exportJson": "Eksportuj JSON",
+  "usageBilling.exportOk": "Wyeksportowano {n} wierszy ({format})",
+  "usageBilling.exportEmpty": "Brak danych użycia w aktywnym zakresie",
+  "usageBilling.exportFail": "Eksport nie powiódł się: {err}",
+  "reqTable.export": "Eksportuj",
+  "reqTable.exporting": "Eksportowanie…",
+  "reqTable.exportCsv": "Eksportuj CSV",
+  "reqTable.exportJson": "Eksportuj JSON",
+  "reqTable.exportOk": "Wyeksportowano {n} żądań ({format})",
+  "reqTable.exportEmpty": "Brak rekordów pasujących do aktywnego filtra",
+  "reqTable.exportFail": "Eksport nie powiódł się: {err}"
 }
