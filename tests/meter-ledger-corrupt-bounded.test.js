@@ -6,8 +6,19 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadPricingLedger, savePricingLedger } = require('../lib/meter-collector.js');
 
+const ledger154TmpDirs = new Set();
+process.once('exit', () => {
+  for (const dir of ledger154TmpDirs) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch {}
+  }
+  ledger154TmpDirs.clear();
+});
 function tmpDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'cm-ledger154-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-ledger154-'));
+  ledger154TmpDirs.add(dir);
+  return dir;
 }
 const corruptFiles = (d) => fs.readdirSync(d).filter((n) => n.includes('.corrupt.'));
 

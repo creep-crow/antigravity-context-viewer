@@ -1,12 +1,19 @@
 use miniz_oxide::inflate::decompress_to_vec_zlib;
 use regex::bytes::Regex;
 use std::collections::{HashMap, HashSet};
-use std::fs;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+#[cfg(test)]
 use std::path::Path;
 use std::sync::OnceLock;
 
+#[cfg(test)]
+use crate::fsguard::open_rb_nofollow;
+
 const MAX_PDF_DEPTH: usize = 64;
 const MAX_OBJSTM_DECOMP: usize = 32 * 1024 * 1024;
+#[cfg(test)]
+const MAX_PDF_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PdfPageResult {
@@ -212,21 +219,38 @@ fn count_pages_recursive(
     None
 }
 
+pub fn count_pdf_pages_file(f: &mut File, max_bytes: u64) -> PdfPageResult {
+    if f.seek(SeekFrom::Start(0)).is_err() {
+        return PdfPageResult::Unrecognized;
+    }
+    let mut raw = Vec::new();
+    let cap = max_bytes.saturating_add(1);
+    if f.take(cap).read_to_end(&mut raw).is_err() || (raw.len() as u64) > max_bytes {
+        return PdfPageResult::Unrecognized;
+    }
+    count_pdf_pages_bytes(&raw)
+}
+
+#[cfg(test)]
 pub fn count_pdf_pages(path: &Path) -> PdfPageResult {
-    let Ok(raw) = fs::read(path) else {
+    let Ok(mut f) = open_rb_nofollow(path) else {
         return PdfPageResult::Unrecognized;
     };
+    count_pdf_pages_file(&mut f, MAX_PDF_BYTES)
+}
+
+fn count_pdf_pages_bytes(raw: &[u8]) -> PdfPageResult {
     if raw.len() < 8 || !raw[..raw.len().min(1024)].windows(5).any(|w| w == b"%PDF-") {
         return PdfPageResult::Unrecognized;
     }
 
     let re = pdf_res();
-    let is_encrypted = re.encrypt_key.is_match(&raw);
+    let is_encrypted = re.encrypt_key.is_match(raw);
 
     let mut objects: HashMap<u64, Vec<u8>> = HashMap::new();
     let starts: Vec<(u64, usize)> = re
         .obj_start
-        .captures_iter(&raw)
+        .captures_iter(raw)
         .filter_map(|cap| {
             let full = cap.get(0)?;
             let num = parse_u64_ascii(cap.get(1)?.as_bytes())?;
@@ -261,7 +285,7 @@ pub fn count_pdf_pages(path: &Path) -> PdfPageResult {
 
     let last_root = re
         .root_ref
-        .captures_iter(&raw)
+        .captures_iter(raw)
         .filter_map(|c| c.get(1).and_then(|m| parse_u64_ascii(m.as_bytes())))
         .last();
 

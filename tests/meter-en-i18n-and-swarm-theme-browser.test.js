@@ -963,8 +963,12 @@ test(
       assert.ok(
         traceAudit.tabsText.includes('Chat') &&
           traceAudit.tabsText.includes('Trace') &&
-          traceAudit.tabsText.includes('Context'),
+          traceAudit.tabsText.includes('Full Studio'),
         `四视角标签应为英文: ${traceAudit.tabsText}`
+      );
+      assert.ok(
+        !traceAudit.tabsText.includes('Context') && !traceAudit.tabsText.includes('Turn Stream'),
+        `顶栏不应再展示已移除的 Context 或 Turn Stream 标签: ${traceAudit.tabsText}`
       );
       assert.ok(
         traceAudit.stageText.includes('请帮我检查 AntigravityContextMeter 的日志'),
@@ -991,37 +995,20 @@ test(
         'en-02-session-trace.png'
       );
 
-      await cdp.evaluate(`(() => {
-      document.querySelector('[data-om-session-tabs] [data-om-tab="context"]')?.click();
+      const removedTabsAudit = await cdp.evaluate(`(() => {
+      const bar = document.querySelector('[data-om-session-tabs]');
+      const tablist = bar?.querySelector('.om-st-tablist');
+      const moreBtn = tablist?.querySelector('.om-st-more-btn');
+      return {
+        hasContextTab: Boolean(bar?.querySelector('[data-om-tab="context"]')),
+        hasStreamTab: Boolean(bar?.querySelector('[data-om-tab="stream"]')),
+        moreBtnInTablist: Boolean(moreBtn && moreBtn.parentElement === tablist)
+      };
     })()`);
-      await sleep(450);
-      await cdp.evaluate(`(() => { try { window.__AGY_RUN_FULL_SCAN__?.(); } catch {} })()`);
-      await sleep(200);
-      const contextAudit = await cdp.evaluate(`(() => {
-      const stageText = document.querySelector('[data-om-session-views-stage]')?.innerText || '';
-      return { stageText };
-    })()`);
-      assert.ok(
-        !/插件提示|版本信息|模型额度|打开设置/.test(contextAudit.stageText),
-        'Context 页不应出现被宿主汉化污染的中文标签'
-      );
-      const turnPreview = '检查右侧内容区空白自愈与四态切换';
-      assert.ok(contextAudit.stageText.includes(turnPreview));
-      const leakedContext = extractUnexpectedChinese(contextAudit.stageText, [
-        ...allowedUserChinese,
-        turnPreview
-      ]);
-      assert.deepEqual(
-        leakedContext,
-        [],
-        `会话 Context 在 English 下不应出现非用户中文残留: ${leakedContext.join(', ')}`
-      );
-      report.checks.context = { leakedChinese: leakedContext };
-      report.shots.context = await saveScreenshotIfConfigured(
-        cdp,
-        shotDir,
-        'en-03-session-context.png'
-      );
+      assert.equal(removedTabsAudit.hasContextTab, false, '顶栏不应再存在已移除的 context 页签');
+      assert.equal(removedTabsAudit.hasStreamTab, false, '顶栏不应再存在已移除的 stream 页签');
+      assert.equal(removedTabsAudit.moreBtnInTablist, true, '更多按钮应内嵌于一体化药丸胶囊内部');
+      report.checks.removedTabs = removedTabsAudit;
 
       await cdp.evaluate(`(() => {
       document.querySelector('[data-om-session-tabs] [data-om-tab="chat"]')?.click();

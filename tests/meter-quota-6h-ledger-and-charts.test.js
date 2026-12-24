@@ -135,8 +135,18 @@ test('a reset retains consumption before it and starts a new cycle without negat
 
 const storage = require('../lib/meter-storage');
 const { DatabaseSync } = require('node:sqlite');
+const quotaPeriodTmpDirs = new Set();
+process.once('exit', () => {
+  for (const dir of quotaPeriodTmpDirs) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch {}
+  }
+  quotaPeriodTmpDirs.clear();
+});
 function localState() {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-quota-period-'));
+  quotaPeriodTmpDirs.add(stateDir);
   return {
     stateDir,
     tzOffsetMinutes: 0,

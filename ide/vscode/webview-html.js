@@ -420,6 +420,18 @@ function clearWebviewHtmlCaches() {
   localizedShellCache.clear();
 }
 
+function resolveInitialConnectionState(bootConfig) {
+  if (!bootConfig?.connected) return 'waiting';
+  const hasPinned =
+    typeof bootConfig.pinnedSessionId === 'string' && bootConfig.pinnedSessionId.trim().length > 0;
+  const hasActive =
+    typeof bootConfig.activeSessionId === 'string' && bootConfig.activeSessionId.trim().length > 0;
+  if ((bootConfig.workspaceUnmatched || bootConfig.noWorkspaceFolder) && !hasPinned && !hasActive) {
+    return 'unmatched';
+  }
+  return 'connected';
+}
+
 function buildWebviewHtml({
   cspSource = '',
   coreUri = '',
@@ -454,11 +466,7 @@ function buildWebviewHtml({
   const initialPanel = ['context', 'quota', 'tokens'].includes(bootConfig?.defaultPanel)
     ? bootConfig.defaultPanel
     : 'context';
-  const initialConnState = bootConfig?.connected
-    ? bootConfig?.workspaceUnmatched
-      ? 'unmatched'
-      : 'connected'
-    : 'waiting';
+  const initialConnState = resolveInitialConnectionState(bootConfig);
   const initialConnTitleAttr = shell.connTitles[initialConnState];
 
   return `${shell.htmlOpenTag}
@@ -475,9 +483,9 @@ ${shell.titleAndStyle}
 ${shell.sessionBarTail}
     <div id="ag-ide-view-tabs" role="tablist">
       <div class="ag-ide-seg-track">
-        <button class="ag-ide-seg-btn${initialPanel === 'context' ? ' active' : ''}" type="button" role="tab" data-ide-panel="context" aria-selected="${initialPanel === 'context' ? 'true' : 'false'}">${shell.tabContextText}</button>
-        <button class="ag-ide-seg-btn${initialPanel === 'quota' ? ' active' : ''}" type="button" role="tab" data-ide-panel="quota" aria-selected="${initialPanel === 'quota' ? 'true' : 'false'}">${shell.tabQuotaText}</button>
-        <button class="ag-ide-seg-btn${initialPanel === 'tokens' ? ' active' : ''}" type="button" role="tab" data-ide-panel="tokens" aria-selected="${initialPanel === 'tokens' ? 'true' : 'false'}">${shell.tabTokensText}</button>
+        <button class="ag-ide-seg-btn${initialPanel === 'context' ? ' active' : ''}" type="button" role="tab" data-ide-panel="context" tabindex="${initialPanel === 'context' ? '0' : '-1'}" aria-selected="${initialPanel === 'context' ? 'true' : 'false'}">${shell.tabContextText}</button>
+        <button class="ag-ide-seg-btn${initialPanel === 'quota' ? ' active' : ''}" type="button" role="tab" data-ide-panel="quota" tabindex="${initialPanel === 'quota' ? '0' : '-1'}" aria-selected="${initialPanel === 'quota' ? 'true' : 'false'}">${shell.tabQuotaText}</button>
+        <button class="ag-ide-seg-btn${initialPanel === 'tokens' ? ' active' : ''}" type="button" role="tab" data-ide-panel="tokens" tabindex="${initialPanel === 'tokens' ? '0' : '-1'}" aria-selected="${initialPanel === 'tokens' ? 'true' : 'false'}">${shell.tabTokensText}</button>
       </div>
     </div>
 ${shell.drawerAndMount}
@@ -493,6 +501,7 @@ module.exports = {
   escapeHtmlAttr,
   escapeHtmlText,
   serializeBootConfigJson,
+  resolveInitialConnectionState,
   buildWebviewHtml,
   clearWebviewHtmlCaches
 };
