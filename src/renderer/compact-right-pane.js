@@ -9722,7 +9722,10 @@
             onOneClickStar: typeof opts.onOneClickStar === 'function'
               ? () => { try { opts.onOneClickStar?.(); } catch { } }
               : null,
-            onOpenStarSettings: () => { try { opts.onOpenStarSettings?.(); } catch { } }
+            onOpenStarSettings: () => { try { opts.onOpenStarSettings?.(); } catch { } },
+            onDismiss: typeof opts.onDismissStarBadge === 'function'
+              ? () => { try { opts.onDismissStarBadge?.(); } catch { } }
+              : null
           });
           if (starNode) communityStrip.appendChild(starNode);
         }

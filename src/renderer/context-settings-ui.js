@@ -10361,6 +10361,9 @@ svg[hidden] {
         onToggleTheme: function () {
           if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeToggleTheme', null);
         },
+        onToggleHeaderPrompt: function () {
+          if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeToggleHeaderPrompt', null);
+        },
         onOpenRepo: function () {
           if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeOpenRepo', null);
         },
@@ -17856,6 +17859,14 @@ svg[hidden] {
       subpage: 'appearance',
       targetId: 'ag-ns-row-founder-gold-theme',
       keywords: ['gold', 'founder', 'star', 'badge', 'nameplate', '黑金', '流光金', '铭牌', '限定外观', '主题']
+    });
+    add({
+      id: 'appearance.starHeaderPrompt',
+      label: tx('starBadge.card.showHeaderPromptTitle', '顶栏显示 GitHub 点赞提示'),
+      description: tx('starBadge.card.showHeaderPromptDesc', ''),
+      subpage: 'appearance',
+      targetId: 'ag-star-row-header-prompt',
+      keywords: ['star', 'github', 'badge', 'prompt', 'header', 'hide', 'dismiss', '顶栏', '点赞', '星标', '提示', '隐藏', '胶囊']
     });
     add({
       id: 'appearance.cliIconColorMode',
