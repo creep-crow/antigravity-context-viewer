@@ -52441,7 +52441,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         maskedUrl: '',
         hasUrl: false,
         telegramChatId: '',
-        events: { switchSucceeded: true, switchFailed: true, quotaLow: true }
+        events: { switchSucceeded: true, switchFailed: true, quotaLow: true, costBudgetWarning: true, costBudgetExceeded: true },
+        costBudget: { dailyCapUSD: 0, monthlyCapUSD: 0, warningPct: 80 }
       },
       webhookTestState: { ...webhookUiFeedback },
       rules: {
