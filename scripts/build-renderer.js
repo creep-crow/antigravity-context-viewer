@@ -783,6 +783,54 @@ function buildRenderer(options = {}) {
         fs.writeFileSync(sidecarI18nPath, JSON.stringify(sidecarDicts, null, 2) + '\n', 'utf8');
       }
     } catch { }
+    try {
+      const srStart = uiFeedback.indexOf('/* @AG_SR_ANNOUNCER_START */');
+      const srEnd = uiFeedback.indexOf('/* @AG_SR_ANNOUNCER_END */');
+      const sidecarSrPath = path.join(rootDir, 'sidecars', 'panel', 'sr-announcer.js');
+      if (srStart !== -1 && srEnd !== -1 && srEnd > srStart && fs.existsSync(path.dirname(sidecarSrPath))) {
+        const srBlock = uiFeedback.slice(srStart, srEnd + '/* @AG_SR_ANNOUNCER_END */'.length);
+        const sidecarSrContent = [
+          '// Auto-generated from src/renderer/ui-feedback.js by scripts/build-renderer.js',
+          '(function (root) {',
+          "  'use strict';",
+          '',
+          srBlock,
+          '',
+          '  const api = {',
+          '    AG_LIVE_REGION_POLITE_ID,',
+          '    AG_LIVE_REGION_ASSERTIVE_ID,',
+          '    ensureLiveRegions,',
+          '    announceStatus,',
+          '    setFeedbackMessage',
+          '  };',
+          '',
+          '  try {',
+          '    if (root) {',
+          '      root.__agEnsureLiveRegions = ensureLiveRegions;',
+          '      root.__agAnnounceStatus = announceStatus;',
+          '      root.__agSetFeedbackMessage = setFeedbackMessage;',
+          '      root.__AG_SR_ANNOUNCER__ = api;',
+          '    }',
+          '  } catch { }',
+          '',
+          "  if (typeof module !== 'undefined' && module.exports) {",
+          '    module.exports = api;',
+          '  }',
+          '',
+          "  if (typeof document !== 'undefined') {",
+          '    const mountNow = () => { try { ensureLiveRegions(document); } catch { } };',
+          "    if (document.body || document.readyState === 'interactive' || document.readyState === 'complete') {",
+          '      mountNow();',
+          "    } else if (typeof document.addEventListener === 'function') {",
+          "      document.addEventListener('DOMContentLoaded', mountNow, { once: true });",
+          '    }',
+          '  }',
+          "})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));",
+          ''
+        ].join('\n');
+        fs.writeFileSync(sidecarSrPath, sidecarSrContent, 'utf8');
+      }
+    } catch { }
   }
   const builtBytes = Buffer.byteLength(output, 'utf8');
   console.log(`渲染层构建完成: ${effTargetFile} (v${meterVersion}, ${builtBytes} 字节${isIdeTarget ? ', target=ide' : ''})`);

@@ -1985,6 +1985,7 @@ export async function bootNativeSidecarRuntime(options = {}) {
     const noStore = { 'Cache-Control': 'no-store, no-cache, must-revalidate' };
     sidecarApp.page('/', () => new Response(renderHtmlPage('aux'), { contentType: 'text/html; charset=utf-8', headers: noStore }));
     sidecarApp.page('/full', () => new Response(renderHtmlPage('full'), { contentType: 'text/html; charset=utf-8', headers: noStore }));
+    sidecarApp.page('/sr-announcer.js', () => new Response(readStaticAsset('sr-announcer.js'), { contentType: 'application/javascript; charset=utf-8', headers: noStore }));
     sidecarApp.page('/sidecar-ui.js', () => new Response(readStaticAsset('sidecar-ui.js'), { contentType: 'application/javascript; charset=utf-8', headers: noStore }));
     sidecarApp.page('/sidecar-ui.css', () => new Response(readStaticAsset('sidecar-ui.css'), { contentType: 'text/css; charset=utf-8', headers: noStore }));
     const logoPath = join(PLUGIN_ROOT, 'assets', 'logo.png');
@@ -2052,6 +2053,11 @@ export async function bootNativeSidecarRuntime(options = {}) {
       if (req.method === 'GET' && parsed.pathname === '/full') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
         res.end(renderHtmlPage('full'));
+        return;
+      }
+      if (req.method === 'GET' && parsed.pathname === '/sr-announcer.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(readStaticAsset('sr-announcer.js'));
         return;
       }
       if (req.method === 'GET' && parsed.pathname === '/sidecar-ui.js') {

@@ -862,9 +862,14 @@ function showPlanSaveFeedback(ok, message) {
     clearTimeout(saveFeedbackTimer);
     saveFeedbackTimer = null;
   }
-  fb.style.display = 'inline-block';
+  const msg = ok ? (message || t('dropdown.autoSaved')) : t('dropdown.saveFailedDetail', { msg: message || t('dropdown.writeCfgFailed') });
   fb.style.color = ok ? '#22c55e' : '#ef4444';
-  fb.textContent = ok ? (message || t('dropdown.autoSaved')) : t('dropdown.saveFailedDetail', { msg: message || t('dropdown.writeCfgFailed') });
+  if (typeof setFeedbackMessage === 'function') {
+    setFeedbackMessage(fb, msg, { hideMode: 'display', displayValue: 'inline-block', tone: ok ? 'ok' : 'error' });
+  } else {
+    fb.style.display = 'inline-block';
+    fb.textContent = msg;
+  }
   if (ok) {
     saveFeedbackTimer = setTimeout(() => {
       if (fb) fb.style.display = 'none';

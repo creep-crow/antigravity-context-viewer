@@ -214,6 +214,19 @@
     return data || { ok: false, error: st('common.emptyResponse', null, 'Empty response') };
   }
 
+  const srAnnouncer = (typeof globalThis !== 'undefined' && globalThis.__AG_SR_ANNOUNCER__) || null;
+  try { srAnnouncer?.ensureLiveRegions?.(document); } catch { }
+
+  function announceSidecarStatus(msg, opts = {}) {
+    try {
+      const fn = (typeof globalThis !== 'undefined' && (globalThis.__agAnnounceStatus || globalThis.__AG_SR_ANNOUNCER__?.announceStatus)) || srAnnouncer?.announceStatus;
+      if (typeof fn === 'function') {
+        return fn(msg, { ...(typeof opts === 'string' ? { tone: opts } : (opts || {})), document });
+      }
+    } catch { }
+    return false;
+  }
+
   function bindActionButton(btn, fn) {
     if (!btn) return;
     btn.onclick = async () => {
@@ -222,7 +235,7 @@
       try {
         await fn();
       } catch (err) {
-        showToast(st('sidecar.opFailed', { err: err?.message || err }, `Error: ${err?.message || err}`));
+        showToast(st('sidecar.opFailed', { err: err?.message || err }, `Error: ${err?.message || err}`), { tone: 'error' });
       } finally {
         btn.disabled = false;
       }
@@ -1167,12 +1180,17 @@
     void loadCustomModelsOnce();
   }
 
-  function showToast(msg) {
+  function showToast(msg, opts = {}) {
     if (!els.toast) return;
-    els.toast.textContent = String(msg || '');
-    els.toast.hidden = !msg;
+    const text = String(msg || '');
+    els.toast.textContent = text;
+    els.toast.hidden = !text;
     if (toastTimer) clearTimeout(toastTimer);
-    if (msg) {
+    if (text) {
+      const cfg = typeof opts === 'string' ? { tone: opts } : (opts || {});
+      if (cfg.announce !== false) {
+        announceSidecarStatus(text, { tone: cfg.tone || 'info', politeness: cfg.politeness, assertive: cfg.assertive });
+      }
       toastTimer = setTimeout(() => { els.toast.hidden = true; }, 4500);
     }
   }
@@ -1197,7 +1215,7 @@
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 
-  function renderBannerContent(bannerEl, text, actionLabel, onAction) {
+  function renderBannerContent(bannerEl, text, actionLabel, onAction, opts = {}) {
     if (!bannerEl) return;
     const hasAction = Boolean(actionLabel && typeof onAction === 'function');
     const sig = `${text || ''}|${hasAction ? actionLabel : ''}`;
@@ -1230,6 +1248,9 @@
         }
       });
       bannerEl.appendChild(btn);
+    }
+    if (text && opts.announce !== false) {
+      announceSidecarStatus(text, { tone: opts.tone || 'warn' });
     }
   }
 
@@ -1601,7 +1622,10 @@
         bindActionButton(btn, async () => {
           mutationEpoch += 1;
           const out = await apiPost('/api/invoke', { route: '/accounts-action', body: { action: 'switch', email } });
-          showToast(out?.ok ? st('sidecar.switchingTo', { email: maskEmail(email) }, maskEmail(email)) : st('sidecar.opFailed', { err: out?.error || '' }));
+          showToast(
+            out?.ok ? st('sidecar.switchingTo', { email: maskEmail(email) }, maskEmail(email)) : st('sidecar.opFailed', { err: out?.error || '' }),
+            { tone: out?.ok ? 'ok' : 'error' }
+          );
           await refreshSnapshot({ bypassCache: true, manualQuota: false });
         });
         item.appendChild(btn);
@@ -1648,9 +1672,9 @@
         st('sidecar.noDebugBanner'),
         st('sidecar.relaunch'),
         async () => {
-          showToast(st('sidecar.relaunching'));
+          showToast(st('sidecar.relaunching'), { tone: 'info' });
           const res = await apiPost('/api/relaunch', { cdpEnabled: true });
-          showToast(res?.ok ? st('sidecar.relaunchTriggered') : st('sidecar.opFailed', { err: res?.error || '' }));
+          showToast(res?.ok ? st('sidecar.relaunchTriggered') : st('sidecar.opFailed', { err: res?.error || '' }), { tone: res?.ok ? 'ok' : 'error' });
         }
       );
     } else {
@@ -1671,22 +1695,22 @@
           mutationEpoch += 1;
           const res = await apiPost('/api/invoke', { route: '/native-migration-restore-asar', body: {} });
           if (res?.restored) {
-            showToast(st('sidecar.restoreAsarSuccess'));
+            showToast(st('sidecar.restoreAsarSuccess'), { tone: 'ok' });
           } else if (res?.scheduledAfterExit) {
-            showToast(st('sidecar.restoreAsarScheduled'));
+            showToast(st('sidecar.restoreAsarScheduled'), { tone: 'info' });
           } else if (res?.code === 'backup_missing') {
-            showToast(st('sidecar.restoreAsarNoBackup'));
+            showToast(st('sidecar.restoreAsarNoBackup'), { tone: 'error' });
           } else if (res?.code === 'backup_checksum_mismatch') {
-            showToast(st('sidecar.restoreAsarBackupCorrupt'));
+            showToast(st('sidecar.restoreAsarBackupCorrupt'), { tone: 'error' });
           } else if (res?.code === 'backup_version_mismatch') {
             showToast(st('sidecar.restoreAsarVersionMismatch', {
               backupVer: res.backupHostVer || '--',
               targetVer: res.targetHostVer || '--'
-            }));
+            }), { tone: 'error' });
           } else if (res?.code === 'file_in_use') {
-            showToast(st('sidecar.restoreAsarNeedExit'));
+            showToast(st('sidecar.restoreAsarNeedExit'), { tone: 'warn' });
           } else {
-            showToast(st('sidecar.opFailed', { err: res?.error || '' }));
+            showToast(st('sidecar.opFailed', { err: res?.error || '' }), { tone: 'error' });
           }
           await refreshSnapshot({ bypassCache: true, manualQuota: false });
         }
@@ -1825,7 +1849,7 @@
       }
       if (!snap || snap.ok === false) {
         if (normalized.bypassCache || normalized.manualQuota) {
-          showToast(st('sidecar.opFailed', { err: snap?.error || '' }));
+          showToast(st('sidecar.opFailed', { err: snap?.error || '' }), { tone: 'error' });
         }
         return false;
       }
@@ -1835,7 +1859,7 @@
       if (reqEpoch !== mutationEpoch || reqSeq < appliedSnapshotSeq) {
         return false;
       }
-      showToast(st('sidecar.opFailed', { err: err?.message || err }));
+      showToast(st('sidecar.opFailed', { err: err?.message || err }), { tone: 'error' });
       return false;
     }
   }
@@ -1871,7 +1895,7 @@
     const curMode = latestSnapshot?.nativeBridgeState?.mountMode === 'sidecar-only' ? 'sidecar-only' : 'dual';
     const nextMode = curMode === 'dual' ? 'sidecar-only' : 'dual';
     const res = await apiPost('/api/mount-mode', { mode: nextMode });
-    showToast(res?.ok ? (nextMode === 'dual' ? st('sidecar.enableHostUi') : st('sidecar.switchSidebarOnly')) : st('sidecar.opFailed', { err: res?.error || '' }));
+    showToast(res?.ok ? (nextMode === 'dual' ? st('sidecar.enableHostUi') : st('sidecar.switchSidebarOnly')) : st('sidecar.opFailed', { err: res?.error || '' }), { tone: res?.ok ? 'ok' : 'error' });
     await refreshSnapshot({ bypassCache: true, manualQuota: false });
   });
 
@@ -1883,7 +1907,7 @@
       route: '/toggle-module',
       body: { name: 'proxy', enable: !cur, opts: { proxyUrl } }
     });
-    showToast(res?.ok ? (cur ? st('sidecar.off') : st('sidecar.on')) : st('sidecar.opFailed', { err: res?.error || '' }));
+    showToast(res?.ok ? (cur ? st('sidecar.off') : st('sidecar.on')) : st('sidecar.opFailed', { err: res?.error || '' }), { tone: res?.ok ? 'ok' : 'error' });
     await refreshSnapshot({ bypassCache: true, manualQuota: false });
   });
 
@@ -1895,7 +1919,7 @@
       route: '/toggle-module',
       body: { name: 'proxy', enable: cur, opts: { proxyUrl } }
     });
-    showToast(res?.ok ? st('sidecar.saveProxy') : st('sidecar.opFailed', { err: res?.error || '' }));
+    showToast(res?.ok ? st('sidecar.saveProxy') : st('sidecar.opFailed', { err: res?.error || '' }), { tone: res?.ok ? 'ok' : 'error' });
     await refreshSnapshot({ bypassCache: true, manualQuota: false });
   });
 
@@ -1943,7 +1967,7 @@
       || DEFAULT_CC_OVERRIDE_SPEC;
     const spec = parseCcInputSpec(rawCandidate);
     if (!cur && spec === null) {
-      showToast(st('sidecar.limitRangeErr'));
+      showToast(st('sidecar.limitRangeErr'), { tone: 'error' });
       return;
     }
     mutationEpoch += 1;
@@ -1951,7 +1975,7 @@
       route: '/cloudcode-context-save',
       body: { enabled: !cur, overrides: buildMergedCcOverrides(spec ?? DEFAULT_CC_OVERRIDE_SPEC) }
     });
-    showToast(res?.ok ? (!cur ? st('sidecar.on') : st('sidecar.off')) : st('sidecar.opFailed', { err: formatCcSaveError(res) }));
+    showToast(res?.ok ? (!cur ? st('sidecar.on') : st('sidecar.off')) : st('sidecar.opFailed', { err: formatCcSaveError(res) }), { tone: res?.ok ? 'ok' : 'error' });
     await refreshSnapshot({ bypassCache: true, manualQuota: false });
   });
 
@@ -1962,7 +1986,7 @@
       route: '/cloudcode-context-save',
       body: { autoRebind: !cur }
     });
-    showToast(res?.ok ? (!cur ? st('sidecar.on') : st('sidecar.off')) : st('sidecar.opFailed', { err: formatCcSaveError(res) }));
+    showToast(res?.ok ? (!cur ? st('sidecar.on') : st('sidecar.off')) : st('sidecar.opFailed', { err: formatCcSaveError(res) }), { tone: res?.ok ? 'ok' : 'error' });
     await refreshSnapshot({ bypassCache: true, manualQuota: false });
   });
 
@@ -1970,7 +1994,7 @@
     const rawInput = els.ccLimitInput.value.trim() || DEFAULT_CC_OVERRIDE_SPEC;
     const spec = parseCcInputSpec(rawInput);
     if (spec === null) {
-      showToast(st('sidecar.limitRangeErr'));
+      showToast(st('sidecar.limitRangeErr'), { tone: 'error' });
       return;
     }
     mutationEpoch += 1;
@@ -1980,20 +2004,20 @@
       body: { enabled: true, overrides: buildMergedCcOverrides(spec) }
     });
     const appliedLabel = res?.savedOverrides?.['*'] ?? spec;
-    showToast(res?.ok ? st('sidecar.limitApplied', { val: appliedLabel }) : st('sidecar.opFailed', { err: formatCcSaveError(res) }));
+    showToast(res?.ok ? st('sidecar.limitApplied', { val: appliedLabel }) : st('sidecar.opFailed', { err: formatCcSaveError(res) }), { tone: res?.ok ? 'ok' : 'error' });
     await refreshSnapshot({ bypassCache: true, manualQuota: false });
   });
 
   bindActionButton(els.syncShortcutBtn, async () => {
     mutationEpoch += 1;
     const res = await apiPost('/api/configure-launcher', { cdpEnabled: true });
-    showToast(res?.ok ? st('sidecar.shortcutSynced', { n: res.updated?.length || 0 }) : st('sidecar.opFailed', { err: res?.error || '' }));
+    showToast(res?.ok ? st('sidecar.shortcutSynced', { n: res.updated?.length || 0 }) : st('sidecar.opFailed', { err: res?.error || '' }), { tone: res?.ok ? 'ok' : 'error' });
     await refreshSnapshot({ bypassCache: true, manualQuota: false });
   });
 
   bindActionButton(els.relaunchBtn, async () => {
     const res = await apiPost('/api/relaunch', { cdpEnabled: true });
-    showToast(res?.ok ? st('sidecar.relaunching') : st('sidecar.opFailed', { err: res?.error || '' }));
+    showToast(res?.ok ? st('sidecar.relaunching') : st('sidecar.opFailed', { err: res?.error || '' }), { tone: res?.ok ? 'info' : 'error' });
   });
 
   const SIDECAR_POLL_INTERVAL_MS = 20000;

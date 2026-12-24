@@ -81,6 +81,7 @@ const COMMON_FILES = [
   'sidecars/panel/main.mjs',
   'sidecars/panel/mcp-entry.mjs',
   'sidecars/panel/sidecar-ui.html',
+  'sidecars/panel/sr-announcer.js',
   'sidecars/panel/sidecar-ui.js',
   'sidecars/panel/sidecar-ui.css',
   'sidecars/panel/sidecar-i18n.json',

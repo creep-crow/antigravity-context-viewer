@@ -15405,6 +15405,13 @@
       toast.style.display = 'block';
     }
     toast.hidden = false;
+    if (typeof announceStatus === 'function') {
+      const role = String(toast.getAttribute?.('role') || '').trim().toLowerCase();
+      const live = String(toast.getAttribute?.('aria-live') || '').trim().toLowerCase();
+      if (role !== 'status' && role !== 'alert' && live !== 'polite' && live !== 'assertive') {
+        announceStatus(cleanMsg, { tone, document });
+      }
+    }
     const safeTotal = Math.max(400, Math.min(Number(durationMs) || TRANSIENT_TOAST_TOTAL_MS, tone === 'error' ? 5200 : TRANSIENT_TOAST_TOTAL_MS));
     const leaveDelay = Math.max(120, safeTotal - TRANSIENT_TOAST_LEAVE_MS);
     toast.__leaveTimer = setTimeout(() => {
@@ -15427,12 +15434,22 @@
     const cleanMsg = String(msg || '').trim();
     if (fb) {
       if (!cleanMsg) {
-        fb.hidden = true;
-        fb.textContent = '';
+        if (typeof setFeedbackMessage === 'function') setFeedbackMessage(fb, '');
+        else {
+          fb.hidden = true;
+          fb.textContent = '';
+        }
         if (fbActions && !dockFallbackReason) fbActions.hidden = true;
       } else {
-        fb.hidden = false;
-        fb.textContent = cleanMsg;
+        if (typeof setFeedbackMessage === 'function') {
+          setFeedbackMessage(fb, cleanMsg, {
+            tone: isWarn ? 'warn' : 'info',
+            announce: !el('cli-launch-toast')
+          });
+        } else {
+          fb.hidden = false;
+          fb.textContent = cleanMsg;
+        }
         fb.style.color = isWarn ? 'var(--ag-ring-warn, #f59e0b)' : 'var(--ag-text-secondary)';
         if (fbActions) fbActions.hidden = !showActions;
       }
@@ -35517,12 +35534,23 @@
     const banner = el('settings-fallback-banner');
     const reasonEl = el('settings-fallback-reason-text');
     if (!banner) return;
-    banner.hidden = !visible;
-    if (visible && reasonEl) {
-      const isStandalone = reasonCode === 'standalone_browser';
-      reasonEl.textContent = isStandalone
-        ? t('settings.fallback.standaloneBrowser')
-        : t('settings.fallback.noHostModal');
+    if (!visible) {
+      banner.hidden = true;
+      try {
+        if (banner.dataset) banner.dataset.agFeedbackSig = '';
+        else banner.removeAttribute?.('data-ag-feedback-sig');
+      } catch { }
+      return;
+    }
+    const isStandalone = reasonCode === 'standalone_browser';
+    const msg = isStandalone
+      ? t('settings.fallback.standaloneBrowser')
+      : t('settings.fallback.noHostModal');
+    if (reasonEl && typeof setFeedbackMessage === 'function') {
+      setFeedbackMessage(banner, msg, { textTarget: reasonEl, tone: 'warn', dedupe: true });
+    } else {
+      banner.hidden = false;
+      if (reasonEl) reasonEl.textContent = msg;
     }
   }
 
@@ -36857,7 +36885,17 @@
 
     if (ctxConflictBanner && ctxConflictRows) {
       if (pState.status === 'conflict' && pState.conflictEntries.length > 0) {
+        const wasHidden = Boolean(ctxConflictBanner.hidden);
         ctxConflictBanner.hidden = false;
+        const conflictSig = `${product.productKey || ''}|${pState.conflictEntries.map(ce => `${ce.effortLabel}:${ce.limitTokens || ce.mode || ''}`).join(',')}`;
+        const prevConflictSig = ctxConflictBanner.dataset
+          ? String(ctxConflictBanner.dataset.agBannerSig || '')
+          : String(ctxConflictBanner.getAttribute?.('data-ag-banner-sig') || '');
+        if (ctxConflictBanner.dataset) ctxConflictBanner.dataset.agBannerSig = conflictSig;
+        else ctxConflictBanner.setAttribute?.('data-ag-banner-sig', conflictSig);
+        if ((wasHidden || prevConflictSig !== conflictSig) && typeof announceStatus === 'function') {
+          announceStatus(t('models.conflict.title'), { tone: 'warn', document });
+        }
         if (typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof ctxConflictRows.replaceChildren === 'function') {
           const rows = [];
           for (const ce of pState.conflictEntries) {
@@ -36892,6 +36930,10 @@
         }
       } else {
         ctxConflictBanner.hidden = true;
+        try {
+          if (ctxConflictBanner.dataset) ctxConflictBanner.dataset.agBannerSig = '';
+          else ctxConflictBanner.removeAttribute?.('data-ag-banner-sig');
+        } catch { }
       }
     }
 
@@ -37917,9 +37959,18 @@
 
   function showUnlockResultBox(isSuccess, html, opts = {}) {
     if (!unlockResultBox || !unlockResultText) return;
-    unlockResultBox.style.display = 'block';
     unlockResultBox.className = `unlock-result-box ${isSuccess ? 'result-success' : 'result-error'}`;
-    unlockResultText.innerHTML = html;
+    if (typeof setFeedbackMessage === 'function') {
+      setFeedbackMessage(unlockResultBox, String(html || ''), {
+        textTarget: unlockResultText,
+        html: String(html || ''),
+        hideMode: 'display',
+        tone: isSuccess ? 'ok' : 'error'
+      });
+    } else {
+      unlockResultBox.style.display = 'block';
+      unlockResultText.innerHTML = html;
+    }
     const canRestartHost = Boolean(hostSupportsRestart);
     const needRestart = Boolean(opts.needsRestart);
     const showRetry = Boolean(opts.showRetry);
@@ -38656,18 +38707,21 @@
     } catch { }
 
     const feedbackEl = fromModal ? modalRestartFeedback : (modalRestartFeedback || ctxRestartFeedback);
-    if (feedbackEl) {
-      feedbackEl.textContent = t('client.restart.triggering');
-      feedbackEl.hidden = false;
-    }
+    const updateRestartFeedback = (msg, tone = 'info') => {
+      if (!feedbackEl) return;
+      if (typeof setFeedbackMessage === 'function') {
+        setFeedbackMessage(feedbackEl, msg, { tone });
+      } else {
+        feedbackEl.textContent = msg;
+        feedbackEl.hidden = !msg;
+      }
+    };
+    updateRestartFeedback(t('client.restart.triggering'), 'info');
 
     const res = await invokeRestartHostApi();
     if (!res || res.supported === false) {
       hostSupportsRestart = false;
-      if (feedbackEl) {
-        feedbackEl.textContent = t('client.restart.hostNotSupported');
-        feedbackEl.hidden = false;
-      }
+      updateRestartFeedback(t('client.restart.hostNotSupported'), 'error');
       isRestartInProgress = false;
       if (btnModalRestartConfirm) btnModalRestartConfirm.disabled = false;
       if (btnRestartConfirmGo) btnRestartConfirmGo.disabled = false;
@@ -38675,25 +38729,18 @@
       return;
     }
     if (res.ok === false) {
-      if (feedbackEl) {
-        feedbackEl.textContent = t('client.restart.failed', { err: translateBackendText(res.error) || t('msg.unknownErr') });
-        feedbackEl.hidden = false;
-      }
+      updateRestartFeedback(t('client.restart.failed', { err: translateBackendText(res.error) || t('msg.unknownErr') }), 'error');
       isRestartInProgress = false;
       if (btnModalRestartConfirm) btnModalRestartConfirm.disabled = false;
       if (btnRestartConfirmGo) btnRestartConfirmGo.disabled = false;
       return;
     }
 
-    if (feedbackEl) {
-      feedbackEl.textContent = t('models.restart.restarting');
-      feedbackEl.hidden = false;
-    }
+    updateRestartFeedback(t('models.restart.restarting'), 'info');
     if (restartTimeoutTimer) clearTimeout(restartTimeoutTimer);
     restartTimeoutTimer = setTimeout(() => {
       if (!state.disposed && feedbackEl) {
-        feedbackEl.textContent = t('models.restart.notExited');
-        feedbackEl.hidden = false;
+        updateRestartFeedback(t('models.restart.notExited'), 'error');
       }
       isRestartInProgress = false;
       if (btnModalRestartConfirm) btnModalRestartConfirm.disabled = false;
@@ -42948,9 +42995,18 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       ? messageOrResolver
       : () => String(messageOrResolver ?? '');
     rehydrateResultState = { ok, resolveMessage, isConfirmHint: Boolean(opts?.isConfirmHint) };
-    rehydrateResultBox.style.display = 'block';
     rehydrateResultBox.className = `unlock-result-box ${ok ? 'result-success' : 'result-error'}`;
-    rehydrateResultText.textContent = resolveMessage();
+    const msg = resolveMessage();
+    if (typeof setFeedbackMessage === 'function') {
+      setFeedbackMessage(rehydrateResultBox, msg, {
+        textTarget: rehydrateResultText,
+        hideMode: 'display',
+        tone: ok ? 'ok' : 'error'
+      });
+    } else {
+      rehydrateResultBox.style.display = 'block';
+      rehydrateResultText.textContent = msg;
+    }
   }
 
   function disarmRehydrateRemove({ restoreText = true, clearConfirmHint = true } = {}) {
@@ -43066,9 +43122,18 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       ? messageOrResolver
       : () => String(messageOrResolver ?? '');
     nudgeResultState = { ok, resolveMessage };
-    nudgeResultBox.style.display = 'block';
     nudgeResultBox.className = `unlock-result-box ${ok ? 'result-success' : 'result-error'}`;
-    nudgeResultText.textContent = resolveMessage();
+    const msg = resolveMessage();
+    if (typeof setFeedbackMessage === 'function') {
+      setFeedbackMessage(nudgeResultBox, msg, {
+        textTarget: nudgeResultText,
+        hideMode: 'display',
+        tone: ok ? 'ok' : 'error'
+      });
+    } else {
+      nudgeResultBox.style.display = 'block';
+      nudgeResultText.textContent = msg;
+    }
   }
 
   function renderAntiSilenceNudgeUI(opts = {}) {
@@ -43597,14 +43662,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             : t('enhance.brand.appliedName', { mode: brandVal });
         });
     brandFeedbackState = { mode, isSuccess, resolveMessage, isApplied };
+    const msg = resolveMessage();
     brandApplyFeedback.style.display = 'block';
     brandApplyFeedback.hidden = false;
     if (!isSuccess) {
-      brandApplyFeedback.textContent = resolveMessage();
+      brandApplyFeedback.textContent = msg;
       brandApplyFeedback.style.color = '#ef4444';
+      if (typeof announceStatus === 'function') announceStatus(msg, { tone: 'error', document });
       return;
     }
-    brandApplyFeedback.textContent = resolveMessage();
+    brandApplyFeedback.textContent = msg;
     if (!isApplied) {
       const rBtn = document.createElement('button');
       rBtn.textContent = t('models.btnRestartHost');
@@ -43612,6 +43679,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       brandApplyFeedback.appendChild(rBtn);
     }
     brandApplyFeedback.style.color = isApplied ? '#10b981' : 'var(--ag-text-primary)';
+    if (typeof announceStatus === 'function') announceStatus(msg, { tone: isApplied ? 'ok' : 'info', document });
   }
 
   async function applyBrandTitleSetting(modeKey) {
@@ -73149,9 +73217,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const fb = el('quota-refresh-feedback');
     if (!fb) return;
     if (quotaFeedbackTimer) { clearTimeout(quotaFeedbackTimer); quotaFeedbackTimer = null; }
+    const msg = t('quota.refresh.upToDate');
     removeQuotaAttrIfPresent(fb, 'data-tone');
-    setQuotaTextIfChanged(fb, t('quota.refresh.upToDate'));
+    setQuotaTextIfChanged(fb, msg);
     setQuotaHiddenIfChanged(fb, false);
+    if (typeof announceStatus === 'function') announceStatus(msg, { tone: 'ok', document });
     quotaFeedbackTimer = setTimeout(() => {
       quotaFeedbackTimer = null;
       if (!state.disposed && el('quota-refresh-feedback')) {
@@ -73164,9 +73234,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const fb = el('quota-refresh-feedback');
     if (!fb) return;
     if (quotaFeedbackTimer) { clearTimeout(quotaFeedbackTimer); quotaFeedbackTimer = null; }
+    const msg = t('quota.refresh.fallbackTip');
     setQuotaAttrIfChanged(fb, 'data-tone', 'warn');
-    setQuotaTextIfChanged(fb, t('quota.refresh.fallbackTip'));
+    setQuotaTextIfChanged(fb, msg);
     setQuotaHiddenIfChanged(fb, false);
+    if (typeof announceStatus === 'function') announceStatus(msg, { tone: 'warn', document });
     quotaFeedbackTimer = setTimeout(() => {
       quotaFeedbackTimer = null;
       if (!state.disposed && el('quota-refresh-feedback')) {
@@ -75565,54 +75637,65 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         setQuotaHiddenIfChanged(bannerRetryBtn, isBridgeMissing);
       }
 
+      let nextBannerTone = '';
+      let nextBannerMsg = '';
       if (isBridgeMissing) {
-        setQuotaHiddenIfChanged(bannerEl, false);
-        setQuotaAttrIfChanged(bannerEl, 'data-tone', 'warn');
-        const msg = hostSupportsRestart
+        nextBannerTone = 'warn';
+        nextBannerMsg = hostSupportsRestart
           ? t('quota.bridgeMissing')
           : `${t('quota.bridgeMissing')} ${t('client.restart.hostNotSupported')}`;
-        setQuotaTextIfChanged(bannerTextEl, msg);
       } else if (isStaleCollectorAfterUpdate) {
-        setQuotaHiddenIfChanged(bannerEl, false);
-        setQuotaAttrIfChanged(bannerEl, 'data-tone', 'warn');
-        const msg = hostSupportsRestart
+        nextBannerTone = 'warn';
+        nextBannerMsg = hostSupportsRestart
           ? t('quota.pendingRestartBanner')
           : `${t('quota.pendingRestartBanner')} ${t('client.restart.hostNotSupported')}`;
-        setQuotaTextIfChanged(bannerTextEl, msg);
       } else if (isExplicitBackendMismatch) {
-        setQuotaHiddenIfChanged(bannerEl, false);
-        setQuotaAttrIfChanged(bannerEl, 'data-tone', 'warn');
+        nextBannerTone = 'warn';
         const baseMsg = t('quota.backendMismatchBanner', {
           uiVer: currentVer,
           backendVer: `v${observedBackendVer}`,
           source: backendStatus.backendSource || 'host'
         });
-        const msg = hostSupportsRestart ? baseMsg : `${baseMsg} ${t('client.restart.hostNotSupported')}`;
-        setQuotaTextIfChanged(bannerTextEl, msg);
+        nextBannerMsg = hostSupportsRestart ? baseMsg : `${baseMsg} ${t('client.restart.hostNotSupported')}`;
       } else if (quotaState.errorKind === 'force_refresh_unsupported' && view.syncState === 'error') {
-        setQuotaHiddenIfChanged(bannerEl, false);
-        setQuotaAttrIfChanged(bannerEl, 'data-tone', 'error');
-        setQuotaTextIfChanged(bannerTextEl, t('quota.fallback.noDataBanner'));
+        nextBannerTone = 'error';
+        nextBannerMsg = t('quota.fallback.noDataBanner');
       } else if (quotaState.errorKind === 'force_refresh_unsupported' && view.syncState === 'stale') {
-        setQuotaHiddenIfChanged(bannerEl, false);
-        setQuotaAttrIfChanged(bannerEl, 'data-tone', 'warn');
-        setQuotaTextIfChanged(bannerTextEl, t('quota.fallback.banner'));
+        nextBannerTone = 'warn';
+        nextBannerMsg = t('quota.fallback.banner');
       } else if (view.syncState === 'error' && view.lastError) {
-        setQuotaHiddenIfChanged(bannerEl, false);
-        setQuotaAttrIfChanged(bannerEl, 'data-tone', 'error');
-        setQuotaTextIfChanged(bannerTextEl, t('quota.errorBanner', { reason: view.lastError }));
+        nextBannerTone = 'error';
+        nextBannerMsg = t('quota.errorBanner', { reason: view.lastError });
       } else if (view.syncState === 'stale') {
-        setQuotaHiddenIfChanged(bannerEl, false);
-        setQuotaAttrIfChanged(bannerEl, 'data-tone', 'warn');
+        nextBannerTone = 'warn';
         const staleReason = view.lastError
           || (view.pools.some(p => p.isResetPassed && p.remainingFraction === 0) ? t('quota.resetPassReason') : t('quota.ageExpiredReason'));
-        setQuotaTextIfChanged(bannerTextEl, !autoQuotaRefreshEnabled ? t('quota.autoOffClickRefresh') : t('quota.staleBanner', { reason: staleReason }));
+        nextBannerMsg = !autoQuotaRefreshEnabled ? t('quota.autoOffClickRefresh') : t('quota.staleBanner', { reason: staleReason });
       } else if (!autoQuotaRefreshEnabled) {
+        nextBannerTone = 'info';
+        nextBannerMsg = t('quota.autoOffClickRefresh');
+      }
+
+      if (nextBannerMsg) {
+        const wasHidden = Boolean(bannerEl.hidden);
+        const bannerSig = `${nextBannerTone}|${nextBannerMsg}`;
+        const prevBannerSig = bannerEl.dataset
+          ? String(bannerEl.dataset.agBannerSig || '')
+          : String(bannerEl.getAttribute?.('data-ag-banner-sig') || '');
         setQuotaHiddenIfChanged(bannerEl, false);
-        setQuotaAttrIfChanged(bannerEl, 'data-tone', 'info');
-        setQuotaTextIfChanged(bannerTextEl, t('quota.autoOffClickRefresh'));
+        setQuotaAttrIfChanged(bannerEl, 'data-tone', nextBannerTone);
+        setQuotaTextIfChanged(bannerTextEl, nextBannerMsg);
+        if (bannerEl.dataset) bannerEl.dataset.agBannerSig = bannerSig;
+        else bannerEl.setAttribute?.('data-ag-banner-sig', bannerSig);
+        if ((wasHidden || prevBannerSig !== bannerSig) && typeof announceStatus === 'function') {
+          announceStatus(nextBannerMsg, { tone: nextBannerTone, document });
+        }
       } else {
         setQuotaHiddenIfChanged(bannerEl, true);
+        try {
+          if (bannerEl.dataset) bannerEl.dataset.agBannerSig = '';
+          else bannerEl.removeAttribute?.('data-ag-banner-sig');
+        } catch { }
       }
     }
 
@@ -75729,19 +75812,38 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       applyQuotaStatusLamp(curStatusEl, view.activeStatus);
     }
     if (curAlertEl) {
+      let curAlertKind = '';
+      let curAlertMsg = '';
       if (view.currentModel?.noPermission && view.currentModel?.unavailabilityReason) {
-        setQuotaHiddenIfChanged(curAlertEl, false);
-        setQuotaAttrIfChanged(curAlertEl, 'data-kind', 'noperm');
-        setQuotaTextIfChanged(curAlertEl, view.currentModel.unavailabilityReason);
+        curAlertKind = 'noperm';
+        curAlertMsg = view.currentModel.unavailabilityReason;
       } else if (
         view.currentModel?.noticeText &&
         !/^(?:new|beta|preview|updated|notice|recommended)$/i.test(String(view.currentModel.noticeText).trim())
       ) {
+        curAlertKind = 'notice';
+        curAlertMsg = t('models.hint.notice', { text: view.currentModel.noticeText });
+      }
+      if (curAlertMsg) {
+        const wasHidden = Boolean(curAlertEl.hidden);
+        const alertSig = `${curAlertKind}|${curAlertMsg}`;
+        const prevAlertSig = curAlertEl.dataset
+          ? String(curAlertEl.dataset.agBannerSig || '')
+          : String(curAlertEl.getAttribute?.('data-ag-banner-sig') || '');
         setQuotaHiddenIfChanged(curAlertEl, false);
-        setQuotaAttrIfChanged(curAlertEl, 'data-kind', 'notice');
-        setQuotaTextIfChanged(curAlertEl, t('models.hint.notice', { text: view.currentModel.noticeText }));
+        setQuotaAttrIfChanged(curAlertEl, 'data-kind', curAlertKind);
+        setQuotaTextIfChanged(curAlertEl, curAlertMsg);
+        if (curAlertEl.dataset) curAlertEl.dataset.agBannerSig = alertSig;
+        else curAlertEl.setAttribute?.('data-ag-banner-sig', alertSig);
+        if ((wasHidden || prevAlertSig !== alertSig) && typeof announceStatus === 'function') {
+          announceStatus(curAlertMsg, { tone: curAlertKind === 'noperm' ? 'warn' : 'info', document });
+        }
       } else {
         setQuotaHiddenIfChanged(curAlertEl, true);
+        try {
+          if (curAlertEl.dataset) curAlertEl.dataset.agBannerSig = '';
+          else curAlertEl.removeAttribute?.('data-ag-banner-sig');
+        } catch { }
       }
     }
 
@@ -77822,8 +77924,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     for (const fid of ['quota-acct-feedback', 'ctx-acct-feedback']) {
       const fbEl = el(fid);
       if (fbEl) {
-        fbEl.hidden = !displayFeedback;
-        fbEl.textContent = displayFeedback;
+        if (typeof setFeedbackMessage === 'function') {
+          setFeedbackMessage(fbEl, displayFeedback, {
+            tone: displayTone,
+            announce: fid === 'quota-acct-feedback',
+            dedupe: true
+          });
+        } else {
+          fbEl.hidden = !displayFeedback;
+          fbEl.textContent = displayFeedback;
+        }
         fbEl.className = `quota-acct-feedback${displayTone === 'error' ? ' is-error' : (displayTone === 'success' ? ' is-success' : '')}`;
       }
     }
@@ -78396,8 +78506,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         : t('accounts.removeModal.body', { email: st.email || '' });
     }
     if (fbEl) {
-      fbEl.hidden = !st.error;
-      fbEl.textContent = st.error || '';
+      if (typeof setFeedbackMessage === 'function') {
+        setFeedbackMessage(fbEl, st.error || '', { tone: 'error', dedupe: true });
+      } else {
+        fbEl.hidden = !st.error;
+        fbEl.textContent = st.error || '';
+      }
     }
     if (cancelBtn) {
       cancelBtn.textContent = t('accounts.removeModal.cancel');
@@ -79468,6 +79582,9 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     runWithFeedback,
     showFeedbackToast,
     ensureUiFeedbackStyles,
+    ensureLiveRegions,
+    announceStatus,
+    setFeedbackMessage,
     enhanceRangeSliders,
     attachMagneticSegmentedGlider,
     markHostTopRightControlWrappers,
