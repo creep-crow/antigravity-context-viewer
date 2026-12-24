@@ -8030,6 +8030,15 @@
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "कस्टम अपडेट प्रॉक्सी URL खाली नहीं हो सकता। मान्य प्रॉक्सी URL दर्ज करें या ऑटो/डायरेक्ट चुनें"
   },
   "cmdPalette.cmd_copy_switch_profile": "संशोधित सत्र-स्विच समय रिपोर्ट कॉपी करें",
+  "ns.webhook.provider.slack": "Slack Webhook",
+  "ns.webhook.evCostWarning": "खर्च चेतावनी",
+  "ns.webhook.evCostExceeded": "खर्च सीमा पार",
+  "ns.webhook.dailyCapLabel": "दैनिक सीमा (USD)",
+  "ns.webhook.monthlyCapLabel": "मासिक सीमा (USD)",
+  "ns.webhook.warningPctLabel": "चेतावनी सीमा (%)",
+  "ns.webhook.costBudgetHint": "उस अवधि के अलर्ट बंद करने के लिए 0 या खाली छोड़ें; यह केवल सूचना भेजता है और अनुरोध नहीं रोकता",
+  "ns.webhook.err.invalid_cost_budget": "खर्च सीमा 0 या उससे अधिक की वैध संख्या होनी चाहिए",
+  "ns.webhook.err.invalid_warning_pct": "चेतावनी प्रतिशत 1 से 99 के बीच होना चाहिए",
   "media.shortcutsOn": "एकल-कुंजी शॉर्टकट: चालू (बंद करने के लिए क्लिक करें; Alt+कुंजी सक्रिय रहती है)",
   "media.shortcutsOff": "एकल-कुंजी शॉर्टकट: बंद (चालू करने के लिए क्लिक करें; Alt+कुंजी सक्रिय रहती है)"
 }

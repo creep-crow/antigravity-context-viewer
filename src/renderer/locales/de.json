@@ -8030,6 +8030,15 @@
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "Die benutzerdefinierte Update-Proxy-URL darf nicht leer sein. Geben Sie eine gültige Proxy-URL ein oder wechseln Sie zu Auto/Direkt"
   },
   "cmdPalette.cmd_copy_switch_profile": "geschwärzten Sitzungswechsel-Zeitbericht kopieren",
+  "ns.webhook.provider.slack": "Slack Webhook",
+  "ns.webhook.evCostWarning": "Kostenwarnung",
+  "ns.webhook.evCostExceeded": "Kostenlimit erreicht",
+  "ns.webhook.dailyCapLabel": "Tageslimit (USD)",
+  "ns.webhook.monthlyCapLabel": "Monatslimit (USD)",
+  "ns.webhook.warningPctLabel": "Warnschwelle (%)",
+  "ns.webhook.costBudgetHint": "0 oder leer deaktiviert Warnungen für diesen Zeitraum; es wird nur benachrichtigt, nicht blockiert",
+  "ns.webhook.err.invalid_cost_budget": "Das Ausgabenlimit muss eine gültige Zahl größer oder gleich 0 sein",
+  "ns.webhook.err.invalid_warning_pct": "Der Warnprozentsatz muss zwischen 1 und 99 liegen",
   "media.shortcutsOn": "Einzeltasten-Kurzbefehle: Ein (zum Ausschalten klicken; Alt+Taste bleibt aktiv)",
   "media.shortcutsOff": "Einzeltasten-Kurzbefehle: Aus (zum Einschalten klicken; Alt+Taste bleibt aktiv)"
 }
