@@ -3,6 +3,12 @@ name: Release
 on:
   # 仅允许手动触发，避免推送正式版本标签时自动创建/覆写 GitHub Release
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Package and verify release assets without attesting or publishing a GitHub Release"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -71,9 +77,13 @@ jobs:
 
       - name: Normalize and Verify Native Engine Artifacts
         run: |
-          for d in dist/native/acv-native-*; do
-            [ -d "$d" ] || continue
-            key="${d##*acv-native-}"
+          set -euo pipefail
+          for key in win32-x64 win32-arm64 darwin-x64 darwin-arm64 linux-x64 linux-arm64; do
+            d="dist/native/acv-native-$key"
+            if [ ! -d "$d" ]; then
+              echo "Missing downloaded native artifact directory: $d" >&2
+              exit 1
+            fi
             mkdir -p "dist/native/$key"
             mv "$d"/* "dist/native/$key/"
             rmdir "$d"
@@ -117,6 +127,7 @@ jobs:
   publish-release:
     name: Attest & Publish GitHub Release
     needs: [package-release]
+    if: ${{ inputs.dry_run != true }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

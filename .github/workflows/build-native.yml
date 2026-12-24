@@ -28,13 +28,13 @@ jobs:
             can_run: true
             toolchain: stable
           - key: darwin-x64
-            runner: macos-14
+            runner: macos-15
             target: x86_64-apple-darwin
             exe: acv-native
             can_run: false
             toolchain: stable
           - key: darwin-arm64
-            runner: macos-14
+            runner: macos-15
             target: aarch64-apple-darwin
             exe: acv-native
             can_run: true
@@ -80,11 +80,14 @@ jobs:
       - name: Build native binary
         env:
           ACV_NATIVE_TARGET_DIR: ${{ runner.temp }}/acv-native-target
-        run: node scripts/build-native.js --key ${{ matrix.key }} --target ${{ matrix.target }}
+        run: node scripts/build-native.js --key ${{ matrix.key }} --target ${{ matrix.target }} --skip-sha256
 
       - name: Ad-hoc sign macOS binary
         if: startsWith(matrix.key, 'darwin-')
         run: codesign -s - --force dist/native/${{ matrix.key }}/${{ matrix.exe }}
+
+      - name: Write final SHA-256 manifest
+        run: node scripts/build-native.js --write-sha256 dist/native/${{ matrix.key }}/${{ matrix.exe }}
 
       - name: Verify version output and size limit
         if: matrix.can_run == true
@@ -105,6 +108,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: acv-native-${{ matrix.key }}
+          if-no-files-found: error
           path: |
             dist/native/${{ matrix.key }}/${{ matrix.exe }}
             dist/native/${{ matrix.key }}/${{ matrix.exe }}.sha256
