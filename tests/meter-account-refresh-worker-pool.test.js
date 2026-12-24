@@ -10,7 +10,23 @@ const vm = require('node:vm');
 
 const accountsMod = require('../lib/meter-accounts');
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function createDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+async function waitForCondition(predicate, label = 'condition', maxTicks = 500) {
+  for (let i = 0; i < maxTicks; i++) {
+    if (predicate()) return;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
 
 function makeMockCredStore() {
   const mem = new Map();
@@ -43,35 +59,100 @@ function makeMockQuotaSnapshot(g5h, gWk, p5h, pWk) {
   };
 }
 
+function loadHostSettingsContext({ windowObj = {}, onSetTimeout = null } = {}) {
+  const hostSettingsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'),
+    'utf8'
+  );
+  const trackedSetTimeout = (fn, delay, ...args) => {
+    if (typeof onSetTimeout === 'function') onSetTimeout(delay);
+    return setTimeout(fn, delay, ...args);
+  };
+  const ctx = {
+    console,
+    setTimeout: trackedSetTimeout,
+    clearTimeout,
+    Date,
+    Math,
+    RegExp,
+    Object,
+    Array,
+    Map,
+    Set,
+    WeakSet,
+    Symbol,
+    Promise,
+    Number,
+    String,
+    Boolean,
+    window: windowObj,
+    document: undefined
+  };
+  vm.createContext(ctx);
+  vm.runInContext(hostSettingsSrc, ctx, { filename: 'host-settings.js' });
+  return ctx;
+}
+
 test('runBoundedWorkerPool caps concurrency and preserves deterministic output order', async () => {
   assert.equal(accountsMod.DEFAULT_ACCOUNT_REFRESH_CONCURRENCY, 4);
-  const delays = [60, 10, 45, 5, 35, 15, 25, 20];
+  const items = Array.from({ length: 8 }, (_, i) => i);
+  const gates = items.map(() => createDeferred());
+  const started = [];
   let inFlight = 0;
   let maxInFlight = 0;
 
-  const out = await accountsMod.runBoundedWorkerPool(delays, async (ms, idx) => {
+  const poolPromise = accountsMod.runBoundedWorkerPool(items, async (_val, idx) => {
+    started.push(idx);
     inFlight += 1;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
-    await sleep(ms);
+    await gates[idx].promise;
     inFlight -= 1;
     return `item-${idx}`;
   });
 
+  await waitForCondition(() => started.length === 4, 'initial 4 workers started');
+  assert.equal(inFlight, 4, 'default worker pool concurrency must cap at 4');
   assert.equal(maxInFlight, 4, 'default worker pool concurrency must be 4');
-  assert.deepEqual(out, delays.map((_, i) => `item-${i}`), 'results must preserve input order');
 
+  // Complete out of order: finish item 3 and item 1 first, then drain remaining.
+  gates[3].resolve();
+  gates[1].resolve();
+  await waitForCondition(() => started.length === 6, 'next 2 items dispatched after 2 complete');
+  assert.equal(maxInFlight, 4, 'in-flight workers must never exceed 4');
+
+  for (const idx of [5, 0, 4, 2, 7, 6]) {
+    gates[idx].resolve();
+  }
+  const out = await poolPromise;
+
+  assert.equal(inFlight, 0);
+  assert.equal(maxInFlight, 4, 'default worker pool concurrency must be 4');
+  assert.deepEqual(out, items.map((i) => `item-${i}`), 'results must preserve input order');
+
+  // Custom concurrency = 2
+  const customGates = items.map(() => createDeferred());
+  const customStarted = [];
   let customInFlight = 0;
   let customMaxInFlight = 0;
-  const customOut = await accountsMod.runBoundedWorkerPool(delays, async (ms, idx) => {
+  const customPromise = accountsMod.runBoundedWorkerPool(items, async (_val, idx) => {
+    customStarted.push(idx);
     customInFlight += 1;
     if (customInFlight > customMaxInFlight) customMaxInFlight = customInFlight;
-    await sleep(Math.min(ms, 15));
+    await customGates[idx].promise;
     customInFlight -= 1;
     return idx * 2;
   }, { concurrency: 2 });
 
+  await waitForCondition(() => customStarted.length === 2, 'initial 2 custom workers started');
+  assert.equal(customInFlight, 2);
   assert.equal(customMaxInFlight, 2, 'custom concurrency option must be respected');
-  assert.deepEqual(customOut, delays.map((_, i) => i * 2));
+
+  for (let i = 0; i < customGates.length; i++) {
+    customGates[i].resolve();
+  }
+  const customOut = await customPromise;
+  assert.equal(customMaxInFlight, 2, 'custom concurrency option must never exceed 2');
+  assert.deepEqual(customOut, items.map((i) => i * 2));
 });
 
 test('dispatchAccountsAction batch refresh_quota uses bounded worker pool and preserves st.accounts order and firstError', async () => {
@@ -86,23 +167,21 @@ test('dispatchAccountsAction batch refresh_quota uses bounded worker pool and pr
     { email: 'acct5-ok@example.com', isActive: false, hasRefreshToken: true, suspended: false }
   ];
 
-  const delayByEmail = {
-    'acct0@example.com': 55,
-    'acct1-fail-slow@example.com': 70,
-    'acct2-ok@example.com': 20,
-    'acct3-fail-fast@example.com': 10,
-    'acct4-ok@example.com': 30,
-    'acct5-ok@example.com': 15
-  };
+  const gatesByEmail = new Map();
+  for (const acc of accounts) {
+    gatesByEmail.set(acc.email, createDeferred());
+  }
 
   let inFlight = 0;
   let maxInFlight = 0;
+  const startedEmails = [];
   const mockMgr = {
     getOverviewState: () => ({ accounts }),
     refreshAccountQuota: async (email) => {
+      startedEmails.push(email);
       inFlight += 1;
       if (inFlight > maxInFlight) maxInFlight = inFlight;
-      await sleep(delayByEmail[email] || 15);
+      await gatesByEmail.get(email).promise;
       inFlight -= 1;
       if (email === 'acct1-fail-slow@example.com') {
         return { ok: false, error: 'FIRST_ORDER_ERROR' };
@@ -114,7 +193,25 @@ test('dispatchAccountsAction batch refresh_quota uses bounded worker pool and pr
     }
   };
 
-  const res = await accountsMod.dispatchAccountsAction(mockMgr, { action: 'refresh_quota', force: true });
+  const actionPromise = accountsMod.dispatchAccountsAction(mockMgr, { action: 'refresh_quota', force: true });
+
+  // First 4 eligible accounts start concurrently.
+  await waitForCondition(() => startedEmails.length === 4, 'first 4 eligible accounts started');
+  assert.equal(inFlight, 4);
+  assert.equal(maxInFlight, 4);
+
+  // Resolve acct3-fail-fast BEFORE acct1-fail-slow to deterministically verify firstError follows st.accounts order.
+  gatesByEmail.get('acct3-fail-fast@example.com').resolve();
+  gatesByEmail.get('acct2-ok@example.com').resolve();
+  await waitForCondition(() => startedEmails.length === 6, 'remaining 2 eligible accounts dispatched');
+  assert.equal(maxInFlight, 4, 'batch refresh_quota must never exceed 4 concurrent workers');
+
+  gatesByEmail.get('acct4-ok@example.com').resolve();
+  gatesByEmail.get('acct5-ok@example.com').resolve();
+  gatesByEmail.get('acct0@example.com').resolve();
+  gatesByEmail.get('acct1-fail-slow@example.com').resolve();
+
+  const res = await actionPromise;
 
   assert.equal(maxInFlight, 4, 'batch refresh_quota must execute up to 4 concurrent workers (fails if sequential)');
   assert.equal(res.ok, false);
@@ -141,7 +238,7 @@ test('dispatchAccountsAction batch refresh_quota uses bounded worker pool and pr
   assert.equal(res.results[1].reason, 'missing_refresh_token');
 });
 
-test('20-account benchmark with 300ms RTT and one 2000ms slow account cuts latency by >65% with 20/20 persisted', async () => {
+test('20-account batch refresh avoids head-of-line blocking under bounded concurrency and persists 20/20 accounts', async () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-pool-bench-'));
   const stateDir = path.join(tmpRoot, 'state');
   const agDir = path.join(tmpRoot, 'ag');
@@ -184,8 +281,12 @@ test('20-account benchmark with 300ms RTT and one 2000ms slow account cuts laten
     directBackupAccountQuotaQueryEnabled: true
   }, null, 2), 'utf8');
 
+  const slowGate = createDeferred();
+  const initialNormalGates = [];
   let activeLoadCalls = 0;
   let maxConcurrentLoadCalls = 0;
+  let slowReleased = false;
+  let completedNormalBeforeSlow = 0;
 
   const mockFetch = async (url, init = {}) => {
     const u = String(url);
@@ -196,8 +297,15 @@ test('20-account benchmark with 300ms RTT and one 2000ms slow account cuts laten
     if (u.includes(':loadCodeAssist')) {
       activeLoadCalls += 1;
       if (activeLoadCalls > maxConcurrentLoadCalls) maxConcurrentLoadCalls = activeLoadCalls;
-      // 19 normal accounts: 300ms RTT; 1 slow account: 2000ms RTT.
-      await sleep(isSlow ? 2000 : 300);
+      if (isSlow) {
+        await slowGate.promise;
+      } else if (initialNormalGates.length < 3) {
+        const g = createDeferred();
+        initialNormalGates.push(g);
+        await g.promise;
+      } else {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
       activeLoadCalls -= 1;
       return {
         ok: true,
@@ -220,6 +328,9 @@ test('20-account benchmark with 300ms RTT and one 2000ms slow account cuts laten
       };
     }
     if (u.includes(':retrieveUserQuotaSummary')) {
+      if (!isSlow && !slowReleased) {
+        completedNormalBeforeSlow += 1;
+      }
       return {
         ok: true,
         status: 200,
@@ -249,28 +360,32 @@ test('20-account benchmark with 300ms RTT and one 2000ms slow account cuts laten
       fetch: mockFetch
     });
 
-    const t0 = Date.now();
-    const res = await accountsMod.dispatchAccountsAction(mgr, {
+    const actionPromise = accountsMod.dispatchAccountsAction(mgr, {
       action: 'refresh_quota',
       force: true,
       directBackupAccountQuotaQueryEnabled: true
     });
-    const elapsedMs = Date.now() - t0;
 
-    // Sequential theoretical baseline: 19 * 300ms + 2000ms = 7700ms.
-    // >65% reduction => < 2695ms (target < 2500ms).
-    const sequentialBaselineMs = 19 * 300 + 2000;
-    const reductionPct = ((sequentialBaselineMs - elapsedMs) / sequentialBaselineMs) * 100;
+    // Wait until 4 concurrent loadCodeAssist calls are simultaneously in flight (1 slow + 3 normal).
+    await waitForCondition(() => activeLoadCalls === 4 && initialNormalGates.length === 3, '4 concurrent workers in flight');
+    assert.equal(maxConcurrentLoadCalls, 4, 'must saturate default concurrency bound of 4');
+
+    // Release the 3 initial normal accounts while slowEmail remains blocked; the 3 free workers must drain all 19 normal accounts.
+    for (const g of initialNormalGates) g.resolve();
+    await waitForCondition(() => completedNormalBeforeSlow === accountCount - 1, 'all 19 normal accounts complete while slow account is blocked');
+    assert.equal(completedNormalBeforeSlow, accountCount - 1, 'all 19 normal accounts must complete without head-of-line blocking from slow account');
+    assert.equal(maxConcurrentLoadCalls, 4, 'worker pool must never exceed 4 concurrent calls');
+
+    // Now release the slow account and verify full completion + persistence.
+    slowReleased = true;
+    slowGate.resolve();
+    const res = await actionPromise;
 
     assert.equal(res.ok, true, `20-account batch refresh must succeed: ${res.error || ''}`);
     assert.equal(res.successCount, accountCount);
     assert.equal(res.failCount, 0);
     assert.equal(res.results.length, accountCount);
     assert.equal(maxConcurrentLoadCalls, 4, 'must run 4 concurrent workers');
-    assert.ok(
-      reductionPct >= 65,
-      `expected >=65% latency reduction vs ${sequentialBaselineMs}ms sequential baseline, got ${elapsedMs}ms (${reductionPct.toFixed(1)}%)`
-    );
 
     // Verify 20/20 accounts persisted cleanly to accounts_v1.json with zero lost updates.
     const persisted = JSON.parse(fs.readFileSync(storePath, 'utf8'));
@@ -303,16 +418,27 @@ test('hydrateMissingAvatars fetches remote avatars concurrently up to worker lim
   let activeReqs = 0;
   let maxActiveReqs = 0;
   let totalReqs = 0;
+  const firstWaveResponses = [];
+
+  const sendPng = (res) => {
+    activeReqs -= 1;
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': pngBuf.length });
+    res.end(pngBuf);
+  };
 
   const imgServer = http.createServer((_req, res) => {
     activeReqs += 1;
     totalReqs += 1;
     if (activeReqs > maxActiveReqs) maxActiveReqs = activeReqs;
-    setTimeout(() => {
-      activeReqs -= 1;
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': pngBuf.length });
-      res.end(pngBuf);
-    }, 60);
+    // Hold the first 4 requests until all 4 arrive concurrently, then flush immediately.
+    if (totalReqs <= 4) {
+      firstWaveResponses.push(res);
+      if (firstWaveResponses.length === 4) {
+        while (firstWaveResponses.length) sendPng(firstWaveResponses.shift());
+      }
+      return;
+    }
+    sendPng(res);
   });
   await new Promise((resolve) => imgServer.listen(0, '127.0.0.1', resolve));
   const imgPort = imgServer.address().port;
@@ -358,34 +484,11 @@ test('hydrateMissingAvatars fetches remote avatars concurrently up to worker lim
   }
 });
 
-test('renderer refreshAllAccounts runs bounded concurrent workers without 260ms throttle, updates live progress, and cancels cleanly', async () => {
-  const hostSettingsSrc = fs.readFileSync(
-    path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'),
-    'utf8'
-  );
-
-  const ctx = {
-    console,
-    setTimeout,
-    clearTimeout,
-    Date,
-    Math,
-    RegExp,
-    Object,
-    Array,
-    Map,
-    Set,
-    WeakSet,
-    Symbol,
-    Promise,
-    Number,
-    String,
-    Boolean,
-    window: {},
-    document: undefined
-  };
-  vm.createContext(ctx);
-  vm.runInContext(hostSettingsSrc, ctx, { filename: 'host-settings.js' });
+test('renderer refreshAllAccounts runs bounded concurrent workers without throttle timers, updates live progress, and cancels cleanly', async () => {
+  const scheduledDelays = [];
+  const ctx = loadHostSettingsContext({
+    onSetTimeout: (delay) => scheduledDelays.push(delay)
+  });
 
   const accountsFixture = [];
   for (let i = 0; i < 8; i++) {
@@ -398,8 +501,10 @@ test('renderer refreshAllAccounts runs bounded concurrent workers without 260ms 
     });
   }
 
+  const gatesByEmail = new Map(accountsFixture.map((a) => [a.email, createDeferred()]));
   let inFlight = 0;
   let maxInFlight = 0;
+  const startedEmails = [];
   const observedDoneCounts = [];
   let ctrl = null;
   ctrl = ctx.createHostSettingsController({
@@ -410,13 +515,14 @@ test('renderer refreshAllAccounts runs bounded concurrent workers without 260ms 
       accounts: accountsFixture
     }),
     refreshSingleAccountForAll: async (acc) => {
+      startedEmails.push(acc.email);
       inFlight += 1;
       if (inFlight > maxInFlight) maxInFlight = inFlight;
       if (ctrl) {
         const st = ctrl.getRefreshAllStateForTest();
         if (st.running) observedDoneCounts.push(st.done);
       }
-      await sleep(acc.email === 'acct1@example.com' ? 80 : 40);
+      await gatesByEmail.get(acc.email).promise;
       inFlight -= 1;
       if (acc.email === 'acct3@example.com') {
         return { ok: false, error: 'HTTP 429' };
@@ -425,14 +531,24 @@ test('renderer refreshAllAccounts runs bounded concurrent workers without 260ms 
     }
   });
 
-  const t0 = Date.now();
-  const res = await ctrl.refreshAllAccounts();
-  const elapsedMs = Date.now() - t0;
-
+  const refreshPromise = ctrl.refreshAllAccounts();
+  await waitForCondition(() => startedEmails.length === 4, 'first 4 renderer workers started');
+  assert.equal(inFlight, 4);
   assert.equal(maxInFlight, 4, 'refreshAllAccounts must run up to 4 concurrent workers (fails if reverted to sequential)');
-  // With 7 eligible accounts (40-80ms each) and 4 workers, no 260ms throttle => completes well under 300ms.
-  // If the old 260ms inter-account sleep existed, 7 accounts would take > 1800ms.
-  assert.ok(elapsedMs < 500, `refreshAllAccounts must not sleep 260ms between accounts, elapsed=${elapsedMs}ms`);
+
+  // Complete first account -> next queued account must dispatch immediately with zero throttle timers.
+  gatesByEmail.get('acct0@example.com').resolve();
+  await waitForCondition(() => startedEmails.length === 5, '5th account dispatched immediately without throttle');
+  assert.equal(scheduledDelays.filter((d) => Number(d) >= 100 && Number(d) <= 1000).length, 0, 'refreshAllAccounts must not schedule inter-account throttle timers');
+
+  // Complete remaining accounts out of order (acct3 fails, acct7 lacks refresh token).
+  for (const email of ['acct3@example.com', 'acct2@example.com', 'acct4@example.com', 'acct5@example.com', 'acct6@example.com', 'acct1@example.com']) {
+    gatesByEmail.get(email).resolve();
+  }
+  const res = await refreshPromise;
+
+  assert.equal(inFlight, 0);
+  assert.equal(maxInFlight, 4, 'refreshAllAccounts must cap concurrency at 4');
   assert.ok(observedDoneCounts.some((d) => d > 0 && d < 8), 'live done/total progress must advance while workers are running');
   assert.equal(res.total, 8);
   assert.equal(res.done, 8);
@@ -445,13 +561,14 @@ test('renderer refreshAllAccounts runs bounded concurrent workers without 260ms 
     'errors must preserve deterministic account order'
   );
 
-  // Cancellation test: 10 accounts, 4 workers; cancel as soon as 4 have started and first finishes.
+  // Cancellation test: 10 accounts, 4 workers; cancel deterministically once 4 have started.
   const cancelAccounts = Array.from({ length: 10 }, (_, i) => ({
     email: `cancel${i}@example.com`,
     isActive: i === 0,
     hasRefreshToken: true,
     suspended: false
   }));
+  const cancelGates = new Map(cancelAccounts.map((a) => [a.email, createDeferred()]));
   let startedCount = 0;
   let cancelMaxInFlight = 0;
   let cancelInFlight = 0;
@@ -460,22 +577,138 @@ test('renderer refreshAllAccounts runs bounded concurrent workers without 260ms 
       lang: 'en',
       accounts: cancelAccounts
     }),
-    refreshSingleAccountForAll: async () => {
+    refreshSingleAccountForAll: async (acc) => {
       startedCount += 1;
       cancelInFlight += 1;
       if (cancelInFlight > cancelMaxInFlight) cancelMaxInFlight = cancelInFlight;
-      await sleep(35);
+      await cancelGates.get(acc.email).promise;
       cancelInFlight -= 1;
-      if (startedCount >= 4) {
-        ctrlCancel.cancelRefreshAllAccounts();
-      }
       return { ok: true };
     }
   });
 
-  const cancelRes = await ctrlCancel.refreshAllAccounts();
+  const cancelPromise = ctrlCancel.refreshAllAccounts();
+  await waitForCondition(() => startedCount === 4, 'initial 4 cancel workers started');
+  assert.equal(cancelMaxInFlight, 4, 'initial batch should start 4 concurrent workers');
+  ctrlCancel.cancelRefreshAllAccounts();
+  for (let i = 0; i < 4; i++) {
+    cancelGates.get(`cancel${i}@example.com`).resolve();
+  }
+  const cancelRes = await cancelPromise;
   assert.equal(cancelRes.cancelled, true);
   assert.equal(cancelMaxInFlight, 4, 'initial batch should start 4 concurrent workers');
   assert.equal(startedCount, 4, 'cancelling must stop dispatching queued accounts 4..9');
   assert.equal(cancelRes.done, 4, 'done count must reflect completed in-flight accounts');
+});
+
+test('renderer refreshAllAccounts serializes no-IPC onAccountsPageAction fallback without busyBlocked drops and keeps bounded parallelism over IPC', async () => {
+  const sixAccounts = Array.from({ length: 6 }, (_, i) => ({
+    email: `fallback${i}@example.com`,
+    isActive: i === 2,
+    hasRefreshToken: true,
+    suspended: false,
+    quotaSnapshot: makeMockQuotaSnapshot(60, 60, 60, 60)
+  }));
+
+  // 1) No-IPC fallback: window.contextMeterAPI is absent and refreshSingleAccountForAll is omitted.
+  // Mimic src/renderer/main.js performAccountAction's accountsUiState.busy guard.
+  const noIpcCtx = loadHostSettingsContext({ windowObj: {} });
+  let mainBusy = false;
+  let fallbackInFlight = 0;
+  let fallbackMaxInFlight = 0;
+  let busyBlockedCount = 0;
+  const refreshedOrder = [];
+
+  const noIpcCtrl = noIpcCtx.createHostSettingsController({
+    getAccountsPageSnapshot: () => ({
+      lang: 'en',
+      hideEmail: false,
+      busy: mainBusy,
+      accounts: sixAccounts
+    }),
+    onAccountsPageAction: async (actionName, payload) => {
+      assert.equal(actionName, 'refreshAccount');
+      if (mainBusy) {
+        busyBlockedCount += 1;
+        return { ok: false, busy: true, error: 'busyBlocked' };
+      }
+      mainBusy = true;
+      fallbackInFlight += 1;
+      if (fallbackInFlight > fallbackMaxInFlight) fallbackMaxInFlight = fallbackInFlight;
+      try {
+        await new Promise((resolve) => setImmediate(resolve));
+        refreshedOrder.push(payload.email);
+        return { ok: true };
+      } finally {
+        fallbackInFlight -= 1;
+        mainBusy = false;
+      }
+    }
+  });
+
+  const fallbackRes = await noIpcCtrl.refreshAllAccounts();
+  assert.equal(fallbackMaxInFlight, 1, 'no-IPC onAccountsPageAction fallback must serialize to 1 in-flight request');
+  assert.equal(busyBlockedCount, 0, 'no-IPC fallback must not trigger busyBlocked rejections');
+  assert.equal(fallbackRes.ok, true);
+  assert.equal(fallbackRes.total, 6);
+  assert.equal(fallbackRes.done, 6);
+  assert.equal(fallbackRes.okCount, 6);
+  assert.equal(fallbackRes.failCount, 0);
+  assert.deepEqual(
+    refreshedOrder,
+    [
+      'fallback2@example.com',
+      'fallback0@example.com',
+      'fallback1@example.com',
+      'fallback3@example.com',
+      'fallback4@example.com',
+      'fallback5@example.com'
+    ],
+    'all 6 accounts must refresh in active-first order in the no-IPC fallback'
+  );
+
+  // 2) IPC transport available: window.contextMeterAPI.accountsAction preserves bounded concurrency = 4.
+  const ipcGates = new Map(sixAccounts.map((a) => [a.email, createDeferred()]));
+  let ipcInFlight = 0;
+  let ipcMaxInFlight = 0;
+  const ipcStarted = [];
+  const ipcCtx = loadHostSettingsContext({
+    windowObj: {
+      contextMeterAPI: {
+        accountsAction: async (payload) => {
+          assert.equal(payload.action, 'refresh_quota');
+          ipcStarted.push(payload.email);
+          ipcInFlight += 1;
+          if (ipcInFlight > ipcMaxInFlight) ipcMaxInFlight = ipcInFlight;
+          await ipcGates.get(payload.email).promise;
+          ipcInFlight -= 1;
+          return { ok: true };
+        }
+      }
+    }
+  });
+
+  const ipcCtrl = ipcCtx.createHostSettingsController({
+    getAccountsPageSnapshot: () => ({
+      lang: 'en',
+      hideEmail: false,
+      busy: false,
+      accounts: sixAccounts
+    }),
+    onAccountsPageAction: () => {
+      throw new Error('onAccountsPageAction fallback must not be used when IPC accountsAction is available');
+    }
+  });
+
+  const ipcPromise = ipcCtrl.refreshAllAccounts();
+  await waitForCondition(() => ipcStarted.length === 4, 'IPC transport starts 4 concurrent workers');
+  assert.equal(ipcMaxInFlight, 4, 'IPC transport must retain bounded parallelism of 4');
+  for (const acc of sixAccounts) {
+    ipcGates.get(acc.email).resolve();
+  }
+  const ipcRes = await ipcPromise;
+  assert.equal(ipcMaxInFlight, 4, 'IPC transport must cap concurrency at 4');
+  assert.equal(ipcRes.ok, true);
+  assert.equal(ipcRes.okCount, 6);
+  assert.equal(ipcRes.failCount, 0);
 });

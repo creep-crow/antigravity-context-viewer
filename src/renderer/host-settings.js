@@ -757,10 +757,19 @@ function createHostSettingsController(deps = {}) {
     refreshAllState.errors = [];
     syncAccountsTopPillButtons(acRoot, snap);
 
+    const hasRefreshHook = typeof refreshSingleAccountForAll === 'function';
+    const ipcAccountsAction = typeof window !== 'undefined'
+      && typeof window?.contextMeterAPI?.accountsAction === 'function'
+      ? (payload) => window.contextMeterAPI.accountsAction(payload)
+      : null;
+    const usesSerializedMainActionFallback = !hasRefreshHook
+      && !ipcAccountsAction
+      && typeof onAccountsPageAction === 'function';
     const rawConcurrency = Number(refreshAllConcurrency);
-    const workerLimit = Number.isFinite(rawConcurrency) && rawConcurrency >= 1
+    const configuredWorkerLimit = Number.isFinite(rawConcurrency) && rawConcurrency >= 1
       ? Math.floor(rawConcurrency)
       : 4;
+    const workerLimit = usesSerializedMainActionFallback ? 1 : configuredWorkerLimit;
     const workerCount = Math.min(ordered.length, Math.max(1, workerLimit));
     const errorSlots = new Array(ordered.length).fill(null);
     let nextIndex = 0;
@@ -785,26 +794,23 @@ function createHostSettingsController(deps = {}) {
             continue;
           }
 
-          const willUseMainAction = !(typeof refreshSingleAccountForAll === 'function')
-            && !(typeof window !== 'undefined' && typeof window?.contextMeterAPI?.accountsAction === 'function')
-            && typeof onAccountsPageAction === 'function';
-          if (!willUseMainAction && acRoot && typeof beginAccountQuotaRefreshMotion === 'function') {
+          if (!usesSerializedMainActionFallback && acRoot && typeof beginAccountQuotaRefreshMotion === 'function') {
             try { beginAccountQuotaRefreshMotion(acRoot, acc.email); } catch { }
           }
 
           let res = null;
           let usedMainAction = false;
           try {
-            if (typeof refreshSingleAccountForAll === 'function') {
+            if (hasRefreshHook) {
               res = await refreshSingleAccountForAll(acc);
-            } else if (typeof window !== 'undefined' && typeof window?.contextMeterAPI?.accountsAction === 'function') {
-              res = await window.contextMeterAPI.accountsAction({
+            } else if (ipcAccountsAction) {
+              res = await ipcAccountsAction({
                 action: 'refresh_quota',
                 email: acc.email,
                 force: true,
                 manual: true
               });
-            } else if (typeof onAccountsPageAction === 'function') {
+            } else if (usesSerializedMainActionFallback) {
               usedMainAction = true;
               const ret = onAccountsPageAction('refreshAccount', {
                 email: acc.email,
