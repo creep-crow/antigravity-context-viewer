@@ -45,13 +45,13 @@ function buildMockAccountsState() {
 
 function buildMinimalPe64Buffer(markerByte, textSize = 1024) {
   const peOffset = 0x80;
-  const optHeaderSize = 0xF0;
+  const optHeaderSize = 0xf0;
   const sectTableOffset = peOffset + 24 + optHeaderSize;
   const rawTextOffset = 0x400;
   const buf = Buffer.alloc(rawTextOffset + textSize, 0x00);
 
   buf.write('MZ', 0, 'ascii');
-  buf.writeUInt32LE(peOffset, 0x3C);
+  buf.writeUInt32LE(peOffset, 0x3c);
 
   buf.write('PE\0\0', peOffset, 'ascii');
   buf.writeUInt16LE(0x8664, peOffset + 4);
@@ -61,7 +61,7 @@ function buildMinimalPe64Buffer(markerByte, textSize = 1024) {
   buf.writeUInt16LE(0x0022, peOffset + 22);
 
   const optOffset = peOffset + 24;
-  buf.writeUInt16LE(0x020B, optOffset);
+  buf.writeUInt16LE(0x020b, optOffset);
   buf.writeBigUInt64LE(0x140000000n, optOffset + 24);
   buf.writeUInt32LE(0x2000, optOffset + 56);
 
@@ -116,7 +116,8 @@ test('R8-01.1: createMcpStdioTransport 支持超过 64B 的任意标准 Header-N
 
   try {
     const req1 = JSON.stringify({ jsonrpc: '2.0', id: 'hdr-over-64', method: 'ping' });
-    const longHeaderName = 'X-Very-Long-Custom-Correlation-Trace-Header-Name-Exceeding-Sixty-Four-Bytes';
+    const longHeaderName =
+      'X-Very-Long-Custom-Correlation-Trace-Header-Name-Exceeding-Sixty-Four-Bytes';
     assert.ok(longHeaderName.length > 64);
     const frame1 =
       `${longHeaderName}: trace-val-001\r\n` +
@@ -184,7 +185,9 @@ test('R8-01.2: createMcpStdioTransport 包体超过 maxFrameBytes * 4 时精确�
     const fullOversizedHeader = `X-Large-Test: yes\r\nContent-Length: ${hugeLen}\r\n\r\n`;
     const bodyBuf = Buffer.from(hugeBody, 'utf8');
 
-    input.write(Buffer.concat([Buffer.from(fullOversizedHeader, 'ascii'), bodyBuf.subarray(0, 200)]));
+    input.write(
+      Buffer.concat([Buffer.from(fullOversizedHeader, 'ascii'), bodyBuf.subarray(0, 200)])
+    );
     input.write(bodyBuf.subarray(200, 900));
     input.write(bodyBuf.subarray(900, 1500));
     input.write(Buffer.concat([bodyBuf.subarray(1500), Buffer.from(validFrame, 'utf8')]));
@@ -242,7 +245,7 @@ test('R8-01.3: launchIsolatedRemoteControlProcess 等待异步 spawn/error 微�
     _spawn: () => {
       const child = new EventEmitter();
       child.pid = undefined;
-      child.unref = () => { };
+      child.unref = () => {};
       setTimeout(() => {
         const err = new Error('spawn agy ENOENT');
         err.code = 'ENOENT';
@@ -260,7 +263,7 @@ test('R8-01.3: launchIsolatedRemoteControlProcess 等待异步 spawn/error 微�
     _spawn: () => {
       const child = new EventEmitter();
       child.pid = 0;
-      child.unref = () => { };
+      child.unref = () => {};
       setImmediate(() => child.emit('spawn'));
       return child;
     }
@@ -285,7 +288,9 @@ test('R8-01.3: launchIsolatedRemoteControlProcess 等待异步 spawn/error 微�
     _spawn: () => {
       const child = new EventEmitter();
       child.pid = 74561;
-      child.unref = () => { unrefCalled = true; };
+      child.unref = () => {
+        unrefCalled = true;
+      };
       setImmediate(() => child.emit('spawn'));
       return child;
     }
@@ -458,7 +463,9 @@ test('R8-02.1: Worker 线程串行 Promise 队列隔离并发任务的 process.e
     workerData: { agUnlockWorker: true }
   });
   t.after(async () => {
-    try { await worker.terminate(); } catch { }
+    try {
+      await worker.terminate();
+    } catch {}
   });
 
   const receivedOrder = [];
@@ -517,30 +524,46 @@ test('R8-02.2: 主线程 Worker 连续超时递增连续失败计数并触发熔
     if (cachedModule) require.cache[UNLOCK_MODULE_PATH] = cachedModule;
   });
 
-  const firstTimeout = await isolatedUnlock.runUnlockWorkerTask('analyze', {}, {
-    _unlockWorkerScript: hangWorker,
-    workerTimeoutMs: 80
-  });
+  const firstTimeout = await isolatedUnlock.runUnlockWorkerTask(
+    'analyze',
+    {},
+    {
+      _unlockWorkerScript: hangWorker,
+      workerTimeoutMs: 80
+    }
+  );
   assert.equal(firstTimeout, null);
 
-  const recoveredOnce = await isolatedUnlock.runUnlockWorkerTask('analyze', {}, {
-    _unlockWorkerScript: okWorker,
-    workerTimeoutMs: 1000
-  });
+  const recoveredOnce = await isolatedUnlock.runUnlockWorkerTask(
+    'analyze',
+    {},
+    {
+      _unlockWorkerScript: okWorker,
+      workerTimeoutMs: 1000
+    }
+  );
   assert.equal(recoveredOnce?._workerHandled, true);
 
   for (let i = 0; i < 3; i += 1) {
-    const res = await isolatedUnlock.runUnlockWorkerTask('analyze', {}, {
-      _unlockWorkerScript: hangWorker,
-      workerTimeoutMs: 80
-    });
+    const res = await isolatedUnlock.runUnlockWorkerTask(
+      'analyze',
+      {},
+      {
+        _unlockWorkerScript: hangWorker,
+        workerTimeoutMs: 80
+      }
+    );
     assert.equal(res, null);
   }
 
-  const afterCircuitOpen = await isolatedUnlock.runUnlockWorkerTask('analyze', {}, {
-    _unlockWorkerScript: okWorker,
-    workerTimeoutMs: 1000
-  });
+  const afterCircuitOpen = await isolatedUnlock.runUnlockWorkerTask(
+    'analyze',
+    {},
+    {
+      _unlockWorkerScript: okWorker,
+      workerTimeoutMs: 1000
+    }
+  );
   assert.equal(afterCircuitOpen, null);
 
   const dummyBin = path.join(sandbox, 'dummy.bin');
@@ -562,15 +585,17 @@ test('R8-02.3: Windows 下 unlockFileShaCache 读写键与 invalidateUnlockCache
 
   unlock.invalidateUnlockCache();
   const targetFile = path.join(sandbox, 'SampleTarget.EXE');
-  fs.writeFileSync(targetFile, Buffer.alloc(128, 0x5A));
+  fs.writeFileSync(targetFile, Buffer.alloc(128, 0x5a));
 
   const resolved = path.resolve(targetFile);
-  const upperPath = process.platform === 'win32'
-    ? resolved[0].toUpperCase() + resolved.slice(1).toUpperCase()
-    : resolved;
-  const lowerPath = process.platform === 'win32'
-    ? resolved[0].toLowerCase() + resolved.slice(1).toLowerCase()
-    : resolved;
+  const upperPath =
+    process.platform === 'win32'
+      ? resolved[0].toUpperCase() + resolved.slice(1).toUpperCase()
+      : resolved;
+  const lowerPath =
+    process.platform === 'win32'
+      ? resolved[0].toLowerCase() + resolved.slice(1).toLowerCase()
+      : resolved;
 
   const r1 = unlock.analyzeBinary(upperPath, { forceRefresh: false, skipProcessCheck: true });
   assert.equal(r1.status, 'unsupported');
@@ -579,7 +604,11 @@ test('R8-02.3: Windows 下 unlockFileShaCache 读写键与 invalidateUnlockCache
   const statsAfterFirst = unlock.getUnlockCacheStats();
   assert.equal(statsAfterFirst.fileShaEntries, 1);
 
-  const r2 = await unlock.analyzeBinaryAsync(lowerPath, { forceRefresh: true, skipProcessCheck: true, useMainThread: true });
+  const r2 = await unlock.analyzeBinaryAsync(lowerPath, {
+    forceRefresh: true,
+    skipProcessCheck: true,
+    useMainThread: true
+  });
   assert.equal(r2.sha256, r1.sha256);
 
   const statsAfterLowerRead = unlock.getUnlockCacheStats();

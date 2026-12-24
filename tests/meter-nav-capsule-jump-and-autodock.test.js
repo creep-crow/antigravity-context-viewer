@@ -10,15 +10,31 @@ const cmdkMod = require('../src/renderer/command-palette-and-nav.js');
 function createMiniDomEnv() {
   const storageMap = new Map();
   const localStorage = {
-    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
-    setItem(k, v) { storageMap.set(String(k), String(v)); },
-    removeItem(k) { storageMap.delete(String(k)); }
+    getItem(k) {
+      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
+    },
+    setItem(k, v) {
+      storageMap.set(String(k), String(v));
+    },
+    removeItem(k) {
+      storageMap.delete(String(k));
+    }
   };
 
   class ClassList {
-    constructor(el) { this.el = el; }
-    _set() { return new Set(String(this.el.className || '').split(/\s+/).filter(Boolean)); }
-    contains(tok) { return this._set().has(tok); }
+    constructor(el) {
+      this.el = el;
+    }
+    _set() {
+      return new Set(
+        String(this.el.className || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
+    contains(tok) {
+      return this._set().has(tok);
+    }
   }
 
   class El {
@@ -43,12 +59,15 @@ function createMiniDomEnv() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
+          return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -60,8 +79,12 @@ function createMiniDomEnv() {
       if (key === 'id') this.id = val;
       if (key === 'class') this.className = val;
     }
-    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
-    removeAttribute(k) { this.attributes.delete(String(k)); }
+    getAttribute(k) {
+      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
+    }
+    removeAttribute(k) {
+      this.attributes.delete(String(k));
+    }
     appendChild(ch) {
       if (!ch) return ch;
       ch.remove?.();
@@ -79,7 +102,9 @@ function createMiniDomEnv() {
       }
       return ch;
     }
-    remove() { if (this.parentElement) this.parentElement.removeChild(this); }
+    remove() {
+      if (this.parentElement) this.parentElement.removeChild(this);
+    }
     contains(target) {
       let cur = target;
       while (cur) {
@@ -92,38 +117,60 @@ function createMiniDomEnv() {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       if (!e.target) e.target = this;
-      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
-      if (!e.stopPropagation) e.stopPropagation = () => { e.stopped = true; };
+      if (!e.preventDefault)
+        e.preventDefault = () => {
+          e.defaultPrevented = true;
+        };
+      if (!e.stopPropagation)
+        e.stopPropagation = () => {
+          e.stopped = true;
+        };
       let cur = this;
       while (cur && !e.stopped) {
         const set = cur.listeners?.get?.(e.type);
-        if (set) { for (const fn of Array.from(set)) fn(e); }
+        if (set) {
+          for (const fn of Array.from(set)) fn(e);
+        }
         cur = cur.parentElement || cur.parentNode;
       }
       if (!e.stopped) {
         const docSet = this.ownerDocument?.listeners?.get?.(e.type);
-        if (docSet) { for (const fn of Array.from(docSet)) fn(e); }
+        if (docSet) {
+          for (const fn of Array.from(docSet)) fn(e);
+        }
       }
       return !e.defaultPrevented;
     }
-    click() { this.dispatchEvent({ type: 'click', target: this }); }
-    getBoundingClientRect() { return this._rect; }
+    click() {
+      this.dispatchEvent({ type: 'click', target: this });
+    }
+    getBoundingClientRect() {
+      return this._rect;
+    }
     matches(sel) {
-      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
-        if (!part) return false;
-        if (part.startsWith('#')) return this.id === part.slice(1);
-        if (part.startsWith('.')) return String(this.className || '').split(/\s+/).includes(part.slice(1));
-        const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-        if (attrM) {
-          const val = this.getAttribute(attrM[1]);
-          return attrM[2] !== undefined ? val === attrM[2] : val !== null;
-        }
-        return this.tagName === part.toUpperCase();
-      });
+      return String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .some((part) => {
+          if (!part) return false;
+          if (part.startsWith('#')) return this.id === part.slice(1);
+          if (part.startsWith('.'))
+            return String(this.className || '')
+              .split(/\s+/)
+              .includes(part.slice(1));
+          const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+          if (attrM) {
+            const val = this.getAttribute(attrM[1]);
+            return attrM[2] !== undefined ? val === attrM[2] : val !== null;
+          }
+          return this.tagName === part.toUpperCase();
+        });
     }
     closest(sel) {
       let cur = this;
@@ -144,7 +191,9 @@ function createMiniDomEnv() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
   }
 
   const timers = [];
@@ -168,15 +217,21 @@ function createMiniDomEnv() {
     body: null,
     documentElement: null,
     listeners: new Map(),
-    createElement(tag) { return new El(tag, doc); },
+    createElement(tag) {
+      return new El(tag, doc);
+    },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = this.listeners.get(ev.type);
-      if (set) { for (const fn of Array.from(set)) fn(ev); }
+      if (set) {
+        for (const fn of Array.from(set)) fn(ev);
+      }
     },
     getElementById(id) {
       const walk = (n) => {
@@ -190,8 +245,12 @@ function createMiniDomEnv() {
       };
       return walk(this.documentElement);
     },
-    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return this.documentElement.querySelector(sel); }
+    querySelectorAll(sel) {
+      return this.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return this.documentElement.querySelector(sel);
+    }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
@@ -205,8 +264,8 @@ function createMiniDomEnv() {
     document: doc,
     localStorage,
     location: { pathname: '/c/sess-1', hash: '' },
-    addEventListener() { },
-    removeEventListener() { }
+    addEventListener() {},
+    removeEventListener() {}
   };
   doc.defaultView = win;
 
@@ -252,7 +311,11 @@ test('nested user-input-step inside user-message is deduplicated with monotonic 
   ctrl.start();
   ctrl.enhanceMessageStars();
 
-  assert.equal(env.doc.querySelectorAll('.ag-msg-star').length, 2, 'nested user-input-step must not receive duplicate star');
+  assert.equal(
+    env.doc.querySelectorAll('.ag-msg-star').length,
+    2,
+    'nested user-input-step must not receive duplicate star'
+  );
   assert.equal(m0.outer.getAttribute('data-ag-step-index'), '0');
   assert.equal(m1.outer.getAttribute('data-ag-step-index'), '1');
   assert.equal(m0.inner.getAttribute('data-ag-step-index'), null);
@@ -312,7 +375,11 @@ test('collapsed nav capsule auto-expands on hover/proximity and collapses after 
   assert.equal(cap.getAttribute('data-ag-nav-collapsed'), 'true');
 
   cap.dispatchEvent({ type: 'mouseleave' });
-  assert.equal(ctrl.isNavCapsuleHoverExpanded(), true, 'grace timer should prevent immediate jitter collapse');
+  assert.equal(
+    ctrl.isNavCapsuleHoverExpanded(),
+    true,
+    'grace timer should prevent immediate jitter collapse'
+  );
   env.flushTimers();
   assert.equal(ctrl.isNavCapsuleHoverExpanded(), false);
   assert.equal(cap.getAttribute('data-ag-nav-hover-expanded'), 'false');
@@ -402,8 +469,16 @@ test('disabled nav capsule suppresses star click delegation & pointermove watche
   });
   ctrl.start();
 
-  assert.equal(env.doc.listeners.get('pointermove')?.size || 0, 0, '关闭开关时不得挂载 pointermove 监听');
-  assert.equal(env.doc.listeners.get('click')?.size || 0, 0, '关闭开关时不得挂载星标文档委托点击监听');
+  assert.equal(
+    env.doc.listeners.get('pointermove')?.size || 0,
+    0,
+    '关闭开关时不得挂载 pointermove 监听'
+  );
+  assert.equal(
+    env.doc.listeners.get('click')?.size || 0,
+    0,
+    '关闭开关时不得挂载星标文档委托点击监听'
+  );
   orphanStar.click();
   assert.equal(ctrl.getBookmarks('sess-1').length, 0, '关闭开关时星标点击委托不得生效');
 
@@ -431,9 +506,29 @@ test('disabled nav capsule suppresses star click delegation & pointermove watche
 
 test('src/renderer/main.js wires virtualizer-safe element-tracked scroll, nested dedup, and proper async rpJump signature', () => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.match(mainSrc, /elNode\.parentElement\.closest\(USER_MSG_SEL\)/, 'collectNativeDomUserMessages must deduplicate nested user-input-step');
-  assert.match(mainSrc, /resolveNavigationTarget:\s*\(direction,\s*turns,\s*session/, 'main.js must pass viewport-aware resolveNavigationTarget');
-  assert.match(mainSrc, /const STABILIZE_MS\s*=\s*900/, 'scrollElementIntoViewport must include virtualizer drift stabilization');
-  assert.match(mainSrc, /load-older-messages-button/, 'main.js must support auto-loading older messages at top boundary');
-  assert.match(mainSrc, /rpJump\(\s*\{\s*cascadeId:\s*targetCid,\s*stepIndex:\s*stepIdx\s*\},\s*\{\s*document,\s*activeSessionId:\s*targetCid\s*\}\s*\)/, 'locateAndJumpToNativeMessage must be called with 2-argument signature');
+  assert.match(
+    mainSrc,
+    /elNode\.parentElement\.closest\(USER_MSG_SEL\)/,
+    'collectNativeDomUserMessages must deduplicate nested user-input-step'
+  );
+  assert.match(
+    mainSrc,
+    /resolveNavigationTarget:\s*\(direction,\s*turns,\s*session/,
+    'main.js must pass viewport-aware resolveNavigationTarget'
+  );
+  assert.match(
+    mainSrc,
+    /const STABILIZE_MS\s*=\s*900/,
+    'scrollElementIntoViewport must include virtualizer drift stabilization'
+  );
+  assert.match(
+    mainSrc,
+    /load-older-messages-button/,
+    'main.js must support auto-loading older messages at top boundary'
+  );
+  assert.match(
+    mainSrc,
+    /rpJump\(\s*\{\s*cascadeId:\s*targetCid,\s*stepIndex:\s*stepIdx\s*\},\s*\{\s*document,\s*activeSessionId:\s*targetCid\s*\}\s*\)/,
+    'locateAndJumpToNativeMessage must be called with 2-argument signature'
+  );
 });

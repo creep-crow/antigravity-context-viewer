@@ -26,26 +26,46 @@ function createMockElement(tag, doc) {
     focused: false,
     classList: {
       add(c) {
-        const parts = String(el.className || '').split(/\s+/).filter(Boolean);
+        const parts = String(el.className || '')
+          .split(/\s+/)
+          .filter(Boolean);
         if (!parts.includes(c)) parts.push(c);
         el.className = parts.join(' ');
       },
       contains(c) {
-        return String(el.className || '').split(/\s+/).includes(c);
+        return String(el.className || '')
+          .split(/\s+/)
+          .includes(c);
       }
     },
-    get firstElementChild() { return this.children[0] || null; },
-    get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v || ''); },
-    get textContent() { return this._textContent; },
+    get firstElementChild() {
+      return this.children[0] || null;
+    },
+    get innerHTML() {
+      return this._innerHTML;
+    },
+    set innerHTML(v) {
+      this._innerHTML = String(v || '');
+    },
+    get textContent() {
+      return this._textContent;
+    },
     set textContent(v) {
       this._textContent = String(v || '');
       if (this._textContent === '') this.children = [];
     },
-    setAttribute(k, v) { this.attrs.set(String(k), String(v)); },
-    getAttribute(k) { return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null; },
-    hasAttribute(k) { return this.attrs.has(String(k)); },
-    removeAttribute(k) { this.attrs.delete(String(k)); },
+    setAttribute(k, v) {
+      this.attrs.set(String(k), String(v));
+    },
+    getAttribute(k) {
+      return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null;
+    },
+    hasAttribute(k) {
+      return this.attrs.has(String(k));
+    },
+    removeAttribute(k) {
+      this.attrs.delete(String(k));
+    },
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement && child.parentElement !== this) {
@@ -74,11 +94,16 @@ function createMockElement(tag, doc) {
       return false;
     },
     matches(sel) {
-      const parts = String(sel || '').split(',').map(s => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       for (const p of parts) {
         if (p.startsWith('#') && this.id === p.slice(1)) return true;
         if (p.startsWith('.') && this.classList.contains(p.slice(1))) return true;
-        const mTagAttr = p.match(/^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/);
+        const mTagAttr = p.match(
+          /^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/
+        );
         if (mTagAttr) {
           const [, tName, aKey, aVal, notAttr] = mTagAttr;
           if (tName && this.tagName !== tName.toUpperCase()) continue;
@@ -150,12 +175,18 @@ function createMockDoc() {
     head: null,
     body: null,
     activeElement: null,
-    createElement(tag) { return createMockElement(tag, doc); },
+    createElement(tag) {
+      return createMockElement(tag, doc);
+    },
     getElementById(id) {
       return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
     },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
-    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -178,7 +209,12 @@ function createMockDoc() {
 
 function attachFiberChain(tb, { steps, isLatest, conversationId, status = 1, service, router }) {
   const routerProvider = { tag: 10, type: {}, memoizedProps: { value: router }, return: null };
-  const serviceProvider = { tag: 10, type: {}, memoizedProps: { value: service }, return: routerProvider };
+  const serviceProvider = {
+    tag: 10,
+    type: {},
+    memoizedProps: { value: service },
+    return: routerProvider
+  };
   const cascadeProvider = {
     tag: 10,
     type: {},
@@ -212,27 +248,60 @@ test('中间历史轮次精准对齐到下一轮 userInput 前一步，且绝不
       return {
         trajectory: {
           steps: [
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 0 } }, step: { case: 'userInput' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } }, step: { case: 'plannerResponse' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 2 } }, step: { case: 'userInput' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 3 } }, step: { case: 'runCommand' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 4 } }, step: { case: 'plannerResponse' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 5 } }, step: { case: 'systemMessage' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 6 } }, step: { case: 'userInput' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 7 } }, step: { case: 'plannerResponse' } }
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 0 } },
+              step: { case: 'userInput' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } },
+              step: { case: 'plannerResponse' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 2 } },
+              step: { case: 'userInput' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 3 } },
+              step: { case: 'runCommand' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 4 } },
+              step: { case: 'plannerResponse' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 5 } },
+              step: { case: 'systemMessage' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 6 } },
+              step: { case: 'userInput' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 7 } },
+              step: { case: 'plannerResponse' }
+            }
           ]
         }
       };
     },
     async forkConversation(req) {
       forkCalls.push(req);
-      return { newCascadeId: 'forked-turn-2', newProjectId: 'proj-1', forkedAtStepIndex: req.forkAtStepIndex, warnings: [] };
+      return {
+        newCascadeId: 'forked-turn-2',
+        newProjectId: 'proj-1',
+        forkedAtStepIndex: req.forkAtStepIndex,
+        warnings: []
+      };
     },
-    async sendUserCascadeMessage(req) { sendCalls.push(req); }
+    async sendUserCascadeMessage(req) {
+      sendCalls.push(req);
+    }
   };
   const router = {
     buildRouteTree() {},
-    async navigate(opts) { navCalls.push(opts); }
+    async navigate(opts) {
+      navCalls.push(opts);
+    }
   };
 
   const doc = createMockDoc();
@@ -249,7 +318,10 @@ test('中间历史轮次精准对齐到下一轮 userInput 前一步，且绝不
   attachFiberChain(tb, {
     steps: [
       { metadata: { sourceTrajectoryStepInfo: { stepIndex: 3 } }, step: { case: 'runCommand' } },
-      { metadata: { sourceTrajectoryStepInfo: { stepIndex: 4 } }, step: { case: 'plannerResponse' } }
+      {
+        metadata: { sourceTrajectoryStepInfo: { stepIndex: 4 } },
+        step: { case: 'plannerResponse' }
+      }
     ],
     isLatest: false,
     conversationId: 'parent-session-123',
@@ -270,7 +342,9 @@ test('中间历史轮次精准对齐到下一轮 userInput 前一步，且绝不
   assert.equal(res.newCascadeId, 'forked-turn-2');
   assert.equal(res.selectedStepIndex, 4);
   assert.equal(res.requestedStepIndex, 5, '应包含本轮尾部 step 5 且严格排除第 3 轮 userInput(6)');
-  assert.deepEqual(forkCalls, [{ sourceCascadeId: 'parent-session-123', forkAtStepIndex: 5, targetForkWorkspace: 1 }]);
+  assert.deepEqual(forkCalls, [
+    { sourceCascadeId: 'parent-session-123', forkAtStepIndex: 5, targetForkWorkspace: 1 }
+  ]);
   assert.equal(sendCalls.length, 0, '建立分支本身不得发送模型消息');
   assert.equal(navCalls.length, 1);
   assert.equal(navCalls[0].params.cascadeId, 'forked-turn-2');
@@ -283,8 +357,14 @@ test('历史轮次轨迹不完整时绝不回退到 -1，未完成回复禁止�
       return {
         trajectory: {
           steps: [
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 0 } }, step: { case: 'userInput' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 4 } }, step: { case: 'plannerResponse' } }
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 0 } },
+              step: { case: 'userInput' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 4 } },
+              step: { case: 'plannerResponse' }
+            }
           ]
         }
       };
@@ -303,11 +383,20 @@ test('历史轮次轨迹不完整时绝不回退到 -1，未完成回复禁止�
   const tb = doc.createElement('div');
   tb.setAttribute('data-testid', 'cascade-system-message-toolbar');
   attachFiberChain(tb, {
-    steps: [{ metadata: { sourceTrajectoryStepInfo: { stepIndex: 8 } }, step: { case: 'plannerResponse' } }],
+    steps: [
+      {
+        metadata: { sourceTrajectoryStepInfo: { stepIndex: 8 } },
+        step: { case: 'plannerResponse' }
+      }
+    ],
     isLatest: true,
     conversationId: 'live-session-1',
     status: 2,
-    service: { forkConversation() { throw new Error('must not be called'); } },
+    service: {
+      forkConversation() {
+        throw new Error('must not be called');
+      }
+    },
     router: { buildRouteTree() {}, navigate() {} }
   });
   const target = turnBranch.resolveTurnTargetFromToolbar(tb);
@@ -319,7 +408,9 @@ test('双击只建一个分支 + 分屏仅替换点击所在窗格 + 导航失�
   let forkCount = 0;
   let releaseFork = null;
   let forkStarted = null;
-  const forkStartedPromise = new Promise(r => { forkStarted = r; });
+  const forkStartedPromise = new Promise((r) => {
+    forkStarted = r;
+  });
   let navShouldFail = true;
   const navCalls = [];
   const service = {
@@ -327,16 +418,29 @@ test('双击只建一个分支 + 分屏仅替换点击所在窗格 + 导航失�
       return {
         trajectory: {
           steps: [
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 2 } }, step: { case: 'plannerResponse' } },
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 3 } }, step: { case: 'userInput' } }
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 2 } },
+              step: { case: 'plannerResponse' }
+            },
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 3 } },
+              step: { case: 'userInput' }
+            }
           ]
         }
       };
     },
     async forkConversation(req) {
       forkCount += 1;
-      await new Promise(r => { releaseFork = r; forkStarted(); });
-      return { newCascadeId: `child-${forkCount}`, newProjectId: 'p1', forkedAtStepIndex: req.forkAtStepIndex };
+      await new Promise((r) => {
+        releaseFork = r;
+        forkStarted();
+      });
+      return {
+        newCascadeId: `child-${forkCount}`,
+        newProjectId: 'p1',
+        forkedAtStepIndex: req.forkAtStepIndex
+      };
     }
   };
   const router = {
@@ -352,7 +456,12 @@ test('双击只建一个分支 + 分屏仅替换点击所在窗格 + 导航失�
   tb.setAttribute('data-testid', 'cascade-system-message-toolbar');
   doc.body.appendChild(tb);
   attachFiberChain(tb, {
-    steps: [{ metadata: { sourceTrajectoryStepInfo: { stepIndex: 2 } }, step: { case: 'plannerResponse' } }],
+    steps: [
+      {
+        metadata: { sourceTrajectoryStepInfo: { stepIndex: 2 } },
+        step: { case: 'plannerResponse' }
+      }
+    ],
     isLatest: false,
     conversationId: 'pane-left-id',
     status: 1,
@@ -379,7 +488,11 @@ test('双击只建一个分支 + 分屏仅替换点击所在窗格 + 导航失�
   assert.equal(forkCount, 1, '双击只允许创建 1 个分支');
   assert.equal(r1.ok, true);
   assert.equal(r1.navigated, false);
-  assert.equal(navCalls[0].params.cascadeId, 'child-1+pane-right-id', '分屏下必须仅替换点击所在窗格');
+  assert.equal(
+    navCalls[0].params.cascadeId,
+    'child-1+pane-right-id',
+    '分屏下必须仅替换点击所在窗格'
+  );
   const searchAfter = navCalls[0].search({ tab: 'chat' });
   assert.equal(searchAfter.focused, 'child-1');
 
@@ -404,7 +517,12 @@ test('键盘打开菜单、Esc 关闭归还焦点、原生分支去重与尾部�
   doc.body.appendChild(tb);
 
   attachFiberChain(tb, {
-    steps: [{ metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } }, step: { case: 'plannerResponse' } }],
+    steps: [
+      {
+        metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } },
+        step: { case: 'plannerResponse' }
+      }
+    ],
     isLatest: true,
     conversationId: 'kbd-session',
     status: 1,
@@ -422,11 +540,23 @@ test('键盘打开菜单、Esc 关闭归还焦点、原生分支去重与尾部�
   const moreBtn = tb.querySelector('[data-ag-turn-more-btn="true"]');
   assert.ok(moreBtn, '无原生菜单时应补齐最小 ··· 入口');
 
-  doc.dispatchEvent({ type: 'keydown', key: 'Enter', target: moreBtn, preventDefault() {}, stopPropagation() {} });
+  doc.dispatchEvent({
+    type: 'keydown',
+    key: 'Enter',
+    target: moreBtn,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   assert.equal(ctrl.getState().menuOpen, true);
   assert.equal(moreBtn.getAttribute('aria-expanded'), 'true');
 
-  doc.dispatchEvent({ type: 'keydown', key: 'Escape', target: doc.body, preventDefault() {}, stopPropagation() {} });
+  doc.dispatchEvent({
+    type: 'keydown',
+    key: 'Escape',
+    target: doc.body,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   assert.equal(ctrl.getState().menuOpen, false);
   assert.equal(moreBtn.getAttribute('aria-expanded'), 'false');
   assert.equal(doc.activeElement, moreBtn, 'Esc 关闭后应把焦点归还给 ··· 按钮');
@@ -435,7 +565,11 @@ test('键盘打开菜单、Esc 关闭归还焦点、原生分支去重与尾部�
   nativeForkBtn.setAttribute('aria-label', 'Fork Conversation');
   row.appendChild(nativeForkBtn);
   ctrl.syncToolbars();
-  assert.equal(tb.querySelector('[data-ag-turn-more-btn="true"]'), null, '宿主已有原生回复级分支按钮时必须去重');
+  assert.equal(
+    tb.querySelector('[data-ag-turn-more-btn="true"]'),
+    null,
+    '宿主已有原生回复级分支按钮时必须去重'
+  );
   ctrl.dispose();
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
@@ -452,13 +586,18 @@ test('宿主不支持场景给出具体失败原因且绝不伪装成功', async
       return {
         trajectory: {
           steps: [
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } }, step: { case: 'plannerResponse' } }
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } },
+              step: { case: 'plannerResponse' }
+            }
           ]
         }
       };
     },
     async forkConversation() {
-      throw new Error('failed to create forked conversation: forking is not supported for conversations that have invoked subagents');
+      throw new Error(
+        'failed to create forked conversation: forking is not supported for conversations that have invoked subagents'
+      );
     }
   };
   const doc = createMockDoc();
@@ -466,7 +605,12 @@ test('宿主不支持场景给出具体失败原因且绝不伪装成功', async
   tb.setAttribute('data-testid', 'cascade-system-message-toolbar');
   doc.body.appendChild(tb);
   attachFiberChain(tb, {
-    steps: [{ metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } }, step: { case: 'plannerResponse' } }],
+    steps: [
+      {
+        metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } },
+        step: { case: 'plannerResponse' }
+      }
+    ],
     isLatest: true,
     conversationId: 'subagent-session-1',
     status: 1,

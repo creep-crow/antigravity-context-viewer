@@ -37,13 +37,21 @@ async function canConnectIpv6Loopback() {
     const addr = await listenServer(probe, '::1');
     await new Promise((resolve, reject) => {
       const c = net.connect({ host: '::1', port: addr.port });
-      c.once('connect', () => { c.destroy(); resolve(); });
-      c.once('error', (err) => { c.destroy(); reject(err); });
+      c.once('connect', () => {
+        c.destroy();
+        resolve();
+      });
+      c.once('error', (err) => {
+        c.destroy();
+        reject(err);
+      });
     });
     await closeServer(probe);
     return true;
   } catch {
-    try { await closeServer(probe); } catch { }
+    try {
+      await closeServer(probe);
+    } catch {}
     return false;
   }
 }
@@ -102,7 +110,9 @@ test('R5-09 (1): SOCKS5 IPv6 目标编码为 ATYP=0x04 16 字节二进制且代�
       const fake = new EventEmitter();
       fake.destroyed = false;
       fake.setTimeout = () => fake;
-      fake.destroy = () => { fake.destroyed = true; };
+      fake.destroy = () => {
+        fake.destroyed = true;
+      };
       setImmediate(() => fake.emit('connect'));
       return fake;
     }
@@ -120,7 +130,9 @@ test('R5-09 (1): SOCKS5 IPv6 目标编码为 ATYP=0x04 16 字节二进制且代�
     }
     return origNetConnect.call(net, opts, ...rest);
   };
-  t.after(() => { net.connect = origNetConnect; });
+  t.after(() => {
+    net.connect = origNetConnect;
+  });
 
   const bracketedIpv6Proxy = proxy.parseAndValidateProxyUrl(`socks5://[::1]:${addr.port}`);
   assert.equal(bracketedIpv6Proxy.ok, true);
@@ -189,7 +201,9 @@ test('R5-09 (2): HTTP CONNECT IPv6 目标补齐方括号且含裸百分号密码
     }
     return origHttpRequest.call(http, opts, ...rest);
   };
-  t.after(() => { http.request = origHttpRequest; });
+  t.after(() => {
+    http.request = origHttpRequest;
+  });
 
   const httpProxyUrl = `http://user:100%pass%20ok%zz@[::1]:${httpAddr.port}`;
   const parsedHttpProxy = proxy.parseAndValidateProxyUrl(httpProxyUrl);
@@ -268,17 +282,20 @@ test('R5-09 (3): SOCKS5 握手接收缓冲超过 4096 字节上限立即中止�
     sock.once('data', () => {
       sock.write(Buffer.from([0x05, 0x00]));
       sock.once('data', () => {
-        sock.write(Buffer.concat([
-          Buffer.from([0x05, 0x00, 0x00, 0x03, 0xff]),
-          Buffer.alloc(4200, 0x41)
-        ]));
+        sock.write(
+          Buffer.concat([Buffer.from([0x05, 0x00, 0x00, 0x03, 0xff]), Buffer.alloc(4200, 0x41)])
+        );
       });
     });
   });
 
   const addr = await listenServer(floodServer, '127.0.0.1');
   t.after(async () => {
-    for (const s of serverSockets) { try { s.destroy(); } catch { } }
+    for (const s of serverSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await closeServer(floodServer);
   });
 
@@ -318,7 +335,11 @@ test('R5-09 (4): requestWithProxyTunnel 按统一 deadline 扣减隧道后剩余
 
   const addr = await listenServer(slowConnectProxy, '127.0.0.1');
   t.after(async () => {
-    for (const s of openTunnelSockets) { try { s.destroy(); } catch { } }
+    for (const s of openTunnelSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await closeServer(slowConnectProxy);
   });
 
@@ -355,7 +376,11 @@ test('R5-09 (4): requestWithProxyTunnel 按统一 deadline 扣减隧道后剩余
   });
   const tlsProxyAddr = await listenServer(instantConnectProxy, '127.0.0.1');
   t.after(async () => {
-    for (const s of tlsHangSockets) { try { s.destroy(); } catch { } }
+    for (const s of tlsHangSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await closeServer(instantConnectProxy);
   });
 
@@ -380,7 +405,9 @@ test('R5-09 (5): requestViaElectronNet 在响应头后至 end 期间保持空闲
       const req = new EventEmitter();
       req.setHeader = () => {};
       req.write = () => {};
-      req.abort = () => { stalledAborted = true; };
+      req.abort = () => {
+        stalledAborted = true;
+      };
       req.end = () => {
         setTimeout(() => {
           const res = new EventEmitter();
@@ -415,7 +442,9 @@ test('R5-09 (5): requestViaElectronNet 在响应头后至 end 期间保持空闲
       const req = new EventEmitter();
       req.setHeader = () => {};
       req.write = () => {};
-      req.abort = () => { activeAborted = true; };
+      req.abort = () => {
+        activeAborted = true;
+      };
       req.end = () => {
         setTimeout(() => {
           const res = new EventEmitter();
@@ -547,8 +576,14 @@ test('R5-10 (1): sendWebhookNotification 失败不提前提交冷却与去重、
 
   mode = 'fail_slow';
   const [sf1, sf2] = await Promise.all([
-    webhook.sendWebhookNotification(cfg, switchFailedEvent, { maxRetries: 0, dedupeWindowMs: 10000 }),
-    webhook.sendWebhookNotification(cfg, switchFailedEvent, { maxRetries: 0, dedupeWindowMs: 10000 })
+    webhook.sendWebhookNotification(cfg, switchFailedEvent, {
+      maxRetries: 0,
+      dedupeWindowMs: 10000
+    }),
+    webhook.sendWebhookNotification(cfg, switchFailedEvent, {
+      maxRetries: 0,
+      dedupeWindowMs: 10000
+    })
   ]);
   assert.equal(sf1.ok, false);
   assert.equal(sf1.skipped, false);
@@ -597,7 +632,11 @@ test('R5-10 (2): maskWebhookUrl 完整脱敏关键段后短密钥、Slack 三段
   ];
   for (const [rawUrl, secret] of shortSecretUrls) {
     const masked = webhook.maskWebhookUrl(rawUrl);
-    assert.equal(masked.includes(secret), false, `URL ${rawUrl} 不得泄漏短密钥 ${secret}，实际 ${masked}`);
+    assert.equal(
+      masked.includes(secret),
+      false,
+      `URL ${rawUrl} 不得泄漏短密钥 ${secret}，实际 ${masked}`
+    );
     assert.ok(masked.includes(webhook.WEBHOOK_MASK_MARKER));
   }
   assert.ok(webhook.maskWebhookUrl('https://example.com/bot/botKey12345/send').endsWith('/send'));
@@ -615,7 +654,9 @@ test('R5-10 (2): maskWebhookUrl 完整脱敏关键段后短密钥、Slack 三段
   assert.equal(maskedCombined.includes('hashSecretXYZ'), false);
   assert.ok(maskedCombined.endsWith(`?foo=1#${webhook.WEBHOOK_MASK_MARKER}`));
 
-  const scrubbed = webhook.scrubSensitiveText('Failed https://example.com/notify#hashSecretXYZ due to 500');
+  const scrubbed = webhook.scrubSensitiveText(
+    'Failed https://example.com/notify#hashSecretXYZ due to 500'
+  );
   assert.equal(scrubbed.includes('hashSecretXYZ'), false);
   assert.ok(scrubbed.includes(`#${webhook.WEBHOOK_MASK_MARKER}`));
 });
@@ -635,8 +676,16 @@ test('R5-10 (3): isBlockedTargetIpAddress 与 validateWebhookTargetUrl 拦截 fe
     '0:0:0:0:0:ffff:00ff:ffff'
   ];
   for (const ip of blockedIpv6s) {
-    assert.equal(webhook.isBlockedTargetIpAddress(ip, false), true, `allowLoopback=false 必须拦截 ${ip}`);
-    assert.equal(webhook.isBlockedTargetIpAddress(ip, true), true, `allowLoopback=true 同样必须拦截 ${ip}`);
+    assert.equal(
+      webhook.isBlockedTargetIpAddress(ip, false),
+      true,
+      `allowLoopback=false 必须拦截 ${ip}`
+    );
+    assert.equal(
+      webhook.isBlockedTargetIpAddress(ip, true),
+      true,
+      `allowLoopback=true 同样必须拦截 ${ip}`
+    );
   }
 
   for (const badUrl of [

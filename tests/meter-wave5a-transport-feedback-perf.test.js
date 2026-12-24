@@ -47,9 +47,15 @@ function createFakeTimerHub() {
         item.fn();
       }
     },
-    get activeCount() { return active.size; },
-    get createdCount() { return createdCount; },
-    get clearedCount() { return clearedCount; }
+    get activeCount() {
+      return active.size;
+    },
+    get createdCount() {
+      return createdCount;
+    },
+    get clearedCount() {
+      return clearedCount;
+    }
   };
 }
 
@@ -63,7 +69,9 @@ function createLightDomMock({ width = 1280, height = 800 } = {}) {
       this.set = new Set();
     }
     add(...items) {
-      items.forEach((c) => { if (c) this.set.add(c); });
+      items.forEach((c) => {
+        if (c) this.set.add(c);
+      });
       this.el._className = Array.from(this.set).join(' ');
     }
     remove(...items) {
@@ -104,11 +112,21 @@ function createLightDomMock({ width = 1280, height = 800 } = {}) {
       this._rect = { left: 20, top: 20, right: 160, bottom: 46, width: 140, height: 26 };
       this._textContent = '';
     }
-    get id() { return this.attrs.get('id') || ''; }
-    set id(v) { this.attrs.set('id', String(v || '')); }
-    get className() { return this._className; }
+    get id() {
+      return this.attrs.get('id') || '';
+    }
+    set id(v) {
+      this.attrs.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
     set className(v) {
-      this.classList.set = new Set(String(v || '').split(/\s+/).filter(Boolean));
+      this.classList.set = new Set(
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
       this._className = Array.from(this.classList.set).join(' ');
     }
     get textContent() {
@@ -119,10 +137,18 @@ function createLightDomMock({ width = 1280, height = 800 } = {}) {
       this.children = [];
       this._textContent = v == null ? '' : String(v);
     }
-    setAttribute(k, v) { this.attrs.set(k, String(v)); }
-    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
-    removeAttribute(k) { this.attrs.delete(k); }
-    getBoundingClientRect() { return { ...this._rect }; }
+    setAttribute(k, v) {
+      this.attrs.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attrs.has(k) ? this.attrs.get(k) : null;
+    }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+    }
+    getBoundingClientRect() {
+      return { ...this._rect };
+    }
     getRootNode() {
       let cur = this;
       while (cur.parentNode) cur = cur.parentNode;
@@ -157,7 +183,10 @@ function createLightDomMock({ width = 1280, height = 800 } = {}) {
     removeEventListener(type, fn) {
       const list = this.listeners.get(type);
       if (!list) return;
-      this.listeners.set(type, list.filter((it) => it.fn !== fn));
+      this.listeners.set(
+        type,
+        list.filter((it) => it.fn !== fn)
+      );
     }
     dispatchEvent(ev) {
       const event = {
@@ -166,8 +195,12 @@ function createLightDomMock({ width = 1280, height = 800 } = {}) {
         target: ev.target || this,
         defaultPrevented: false,
         stopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.stopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.stopped = true;
+        },
         composedPath() {
           const p = [];
           let cur = this.target;
@@ -217,8 +250,12 @@ function createLightDomMock({ width = 1280, height = 800 } = {}) {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) { return new FakeElement(tag, doc, 1); },
-    createElementNS(_ns, tag) { return new FakeElement(tag, doc, 1); },
+    createElement(tag) {
+      return new FakeElement(tag, doc, 1);
+    },
+    createElementNS(_ns, tag) {
+      return new FakeElement(tag, doc, 1);
+    },
     getElementById(id) {
       return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
     },
@@ -239,8 +276,12 @@ function createLightDomMock({ width = 1280, height = 800 } = {}) {
         target: ev.target || doc.body,
         defaultPrevented: false,
         stopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.stopped = true; }
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.stopped = true;
+        }
       };
       for (const item of docListeners.slice()) {
         if (item.type === event.type) item.fn(event);
@@ -290,8 +331,14 @@ test('W5-A host-transport: 只读并发 Single-Flight 合并，不同签名与�
   };
 
   try {
-    const p1 = hostTransport.invokeHostTransport('/get-settings', { scope: 'panel', includeMeta: true });
-    const p2 = hostTransport.invokeHostTransport('/get-settings', { includeMeta: true, scope: 'panel' });
+    const p1 = hostTransport.invokeHostTransport('/get-settings', {
+      scope: 'panel',
+      includeMeta: true
+    });
+    const p2 = hostTransport.invokeHostTransport('/get-settings', {
+      includeMeta: true,
+      scope: 'panel'
+    });
     assert.equal(invokeLog.length, 1, '等价只读并发请求必须复用到同一次底层传输');
 
     const p3 = hostTransport.invokeHostTransport('/get-settings', { scope: 'host' });
@@ -304,8 +351,15 @@ test('W5-A host-transport: 只读并发 Single-Flight 合并，不同签名与�
     assert.deepEqual(r2, { ok: true, seq: 1 });
     assert.deepEqual(r3, { ok: true, seq: 2 });
 
-    assert.equal(hostTransport.getHostTransportSingleFlightStats().inFlightSize, 0, '完成后在途表必须清空');
-    const p4 = hostTransport.invokeHostTransport('/get-settings', { scope: 'panel', includeMeta: true });
+    assert.equal(
+      hostTransport.getHostTransportSingleFlightStats().inFlightSize,
+      0,
+      '完成后在途表必须清空'
+    );
+    const p4 = hostTransport.invokeHostTransport('/get-settings', {
+      scope: 'panel',
+      includeMeta: true
+    });
     assert.equal(invokeLog.length, 3, '在途请求完成后下一次相同只读请求必须发出新请求');
     pendingByCall[2].resolve({ ok: true, seq: 3 });
     assert.deepEqual(await p4, { ok: true, seq: 3 });
@@ -315,7 +369,10 @@ test('W5-A host-transport: 只读并发 Single-Flight 合并，不同签名与�
     assert.equal(invokeLog.length, 5, '写操作 /save-settings 并发时绝不能合并');
     pendingByCall[3].resolve({ ok: true, w: 1 });
     pendingByCall[4].resolve({ ok: true, w: 2 });
-    assert.deepEqual(await Promise.all([w1, w2]), [{ ok: true, w: 1 }, { ok: true, w: 2 }]);
+    assert.deepEqual(await Promise.all([w1, w2]), [
+      { ok: true, w: 1 },
+      { ok: true, w: 2 }
+    ]);
 
     const f1 = hostTransport.invokeHostTransport('/quota', { force: true });
     const f2 = hostTransport.invokeHostTransport('/quota', { force: true });
@@ -347,21 +404,29 @@ test('W5-A host-transport: 完成、异常、AbortController 与超时下 100% �
   };
 
   try {
-    const pOk = hostTransport.invokeHostTransport('/plugin-state', {}, {
-      timeoutMs: 3000,
-      setTimeout: timers.setTimeout,
-      clearTimeout: timers.clearTimeout
-    });
+    const pOk = hostTransport.invokeHostTransport(
+      '/plugin-state',
+      {},
+      {
+        timeoutMs: 3000,
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout
+      }
+    );
     assert.equal(timers.activeCount, 1);
     deferreds[0].resolve({ ok: true, enabled: true });
     assert.deepEqual(await pOk, { ok: true, enabled: true });
     assert.equal(timers.activeCount, 0, '请求完成后超时定时器必须清理');
 
-    const pErr = hostTransport.invokeHostTransport('/plugin-state', {}, {
-      timeoutMs: 3000,
-      setTimeout: timers.setTimeout,
-      clearTimeout: timers.clearTimeout
-    });
+    const pErr = hostTransport.invokeHostTransport(
+      '/plugin-state',
+      {},
+      {
+        timeoutMs: 3000,
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout
+      }
+    );
     assert.equal(timers.activeCount, 1);
     deferreds[1].reject(new Error('IPC_FAIL'));
     await assert.rejects(pErr, /IPC_FAIL/);
@@ -370,18 +435,26 @@ test('W5-A host-transport: 完成、异常、AbortController 与超时下 100% �
 
     const ac1 = new AbortController();
     const ac2 = new AbortController();
-    const shared1 = hostTransport.invokeHostTransport('/host-theme', { k: 1 }, {
-      signal: ac1.signal,
-      timeoutMs: 5000,
-      setTimeout: timers.setTimeout,
-      clearTimeout: timers.clearTimeout
-    });
-    const shared2 = hostTransport.invokeHostTransport('/host-theme', { k: 1 }, {
-      signal: ac2.signal,
-      timeoutMs: 5000,
-      setTimeout: timers.setTimeout,
-      clearTimeout: timers.clearTimeout
-    });
+    const shared1 = hostTransport.invokeHostTransport(
+      '/host-theme',
+      { k: 1 },
+      {
+        signal: ac1.signal,
+        timeoutMs: 5000,
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout
+      }
+    );
+    const shared2 = hostTransport.invokeHostTransport(
+      '/host-theme',
+      { k: 1 },
+      {
+        signal: ac2.signal,
+        timeoutMs: 5000,
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout
+      }
+    );
     assert.equal(deferreds.length, 3, '并发共享仅应创建 1 个底层调用');
     assert.equal(timers.activeCount, 2);
 
@@ -394,11 +467,15 @@ test('W5-A host-transport: 完成、异常、AbortController 与超时下 100% �
     assert.deepEqual(await shared2, { ok: true, theme: 'dark' });
     assert.equal(timers.activeCount, 0);
 
-    const pTimeout = hostTransport.invokeHostTransport('/accounts-overview', {}, {
-      timeoutMs: 1200,
-      setTimeout: timers.setTimeout,
-      clearTimeout: timers.clearTimeout
-    });
+    const pTimeout = hostTransport.invokeHostTransport(
+      '/accounts-overview',
+      {},
+      {
+        timeoutMs: 1200,
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout
+      }
+    );
     assert.equal(timers.activeCount, 1);
     timers.fireAll();
     await assert.rejects(pTimeout, (err) => err.name === 'TimeoutError');
@@ -428,8 +505,12 @@ test('W5-A plugin-gate & quota-scroll-guard: 被动监听、隐藏态静默与�
     }
   });
   gate.register('test-mod', {
-    mount: () => { mountCalls += 1; },
-    dispose: () => { disposeCalls += 1; }
+    mount: () => {
+      mountCalls += 1;
+    },
+    dispose: () => {
+      disposeCalls += 1;
+    }
   });
 
   const hiddenPoll = await gate.pollOnce();
@@ -466,7 +547,9 @@ test('W5-A plugin-gate & quota-scroll-guard: 被动监听、隐藏态静默与�
   const fakeScrollNode = {
     scrollHeight: 1200,
     clientHeight: 400,
-    get scrollTop() { return curScrollTop; },
+    get scrollTop() {
+      return curScrollTop;
+    },
     set scrollTop(v) {
       scrollTopWrites += 1;
       curScrollTop = v;
@@ -515,7 +598,10 @@ test('W5-A plugin-gate & quota-scroll-guard: 被动监听、隐藏态静默与�
     assert.ok(match, `quota-scroll-guard 必须绑定 ${requiredEvt} 监听`);
     assert.equal(match.opts?.passive, true, `${requiredEvt} 监听必须显式声明 { passive: true }`);
   }
-  assert.ok(listenerLog.every((x) => x.opts?.passive === true), 'quota-scroll-guard 所有非阻断监听均应显式开启 passive');
+  assert.ok(
+    listenerLog.every((x) => x.opts?.passive === true),
+    'quota-scroll-guard 所有非阻断监听均应显式开启 passive'
+  );
   assert.equal(docListenerLog[0]?.type, 'visibilitychange');
   assert.equal(docListenerLog[0]?.opts?.passive, true);
 
@@ -546,8 +632,14 @@ test('W5-A plugin-gate & quota-scroll-guard: 被动监听、隐藏态静默与�
   assert.equal(resolveCount, resolveBeforeHidden, '隐藏态期间不得触发容器 DOM 重扫');
 
   guard.destroy();
-  assert.ok(listenerLog.every((x) => x.removed), 'destroy 后必须清理全部容器监听器');
-  assert.ok(docListenerLog.every((x) => x.removed), 'destroy 后必须清理 visibilitychange 监听器');
+  assert.ok(
+    listenerLog.every((x) => x.removed),
+    'destroy 后必须清理全部容器监听器'
+  );
+  assert.ok(
+    docListenerLog.every((x) => x.removed),
+    'destroy 后必须清理 visibilitychange 监听器'
+  );
 });
 
 test('W5-A req-sort-dropdown: 视口底部/右侧防溢出自动翻转与全键盘无障碍（Arrow/Home/End/Escape 归还焦点）', () => {
@@ -596,8 +688,14 @@ test('W5-A req-sort-dropdown: 视口底部/右侧防溢出自动翻转与全键�
   assert.equal(menu.getAttribute('data-placement-x'), 'right');
   assert.equal(menu.classList.contains('is-flip-up'), true);
   assert.equal(menu.classList.contains('is-align-right'), true);
-  assert.ok(winListeners.some((l) => l.type === 'resize' && l.options?.passive === true), 'resize 重算监听必须开启 passive');
-  assert.ok(winListeners.some((l) => l.type === 'scroll' && l.options?.passive === true), 'scroll 重算监听必须开启 passive');
+  assert.ok(
+    winListeners.some((l) => l.type === 'resize' && l.options?.passive === true),
+    'resize 重算监听必须开启 passive'
+  );
+  assert.ok(
+    winListeners.some((l) => l.type === 'scroll' && l.options?.passive === true),
+    'scroll 重算监听必须开启 passive'
+  );
 
   trigger.dispatchEvent({ type: 'keydown', key: 'ArrowDown' });
   assert.equal(ctrl.getState().highlightedIndex, 1);
@@ -605,14 +703,21 @@ test('W5-A req-sort-dropdown: 视口底部/右侧防溢出自动翻转与全键�
 
   trigger.dispatchEvent({ type: 'keydown', key: 'End' });
   assert.equal(ctrl.getState().highlightedIndex, reqSortMod.REQ_SORT_EXTENDED_OPTIONS.length - 1);
-  assert.equal(trigger.getAttribute('aria-activedescendant'), `req-sort-menu-opt-${reqSortMod.REQ_SORT_EXTENDED_OPTIONS.length - 1}`);
+  assert.equal(
+    trigger.getAttribute('aria-activedescendant'),
+    `req-sort-menu-opt-${reqSortMod.REQ_SORT_EXTENDED_OPTIONS.length - 1}`
+  );
 
   trigger.dispatchEvent({ type: 'keydown', key: 'Home' });
   assert.equal(ctrl.getState().highlightedIndex, 0);
   assert.equal(trigger.getAttribute('aria-activedescendant'), 'req-sort-menu-opt-0');
 
   trigger.dispatchEvent({ type: 'keydown', key: 'ArrowUp' });
-  assert.equal(ctrl.getState().highlightedIndex, reqSortMod.REQ_SORT_EXTENDED_OPTIONS.length - 1, '首项按 ArrowUp 应循环到末项');
+  assert.equal(
+    ctrl.getState().highlightedIndex,
+    reqSortMod.REQ_SORT_EXTENDED_OPTIONS.length - 1,
+    '首项按 ArrowUp 应循环到末项'
+  );
 
   doc.activeElement = doc.body;
   const escEvent = menu.dispatchEvent({ type: 'keydown', key: 'Escape' });
@@ -637,15 +742,35 @@ test('W5-A GPU 合成层动效、prefers-reduced-motion 降级、隐藏态暂停
   const fbCss = uiFeedbackMod.AG_UI_FEEDBACK_CSS;
   assert.match(fbCss, /translate3d\(/, 'ui-feedback 必须采用 GPU 合成层 translate3d');
   assert.match(fbCss, /scale\(0\.97\)/, 'ui-feedback 按压态应使用 GPU scale');
-  assert.match(fbCss, /animation-play-state:\s*paused\s*!important/, 'ui-feedback 必须包含后台隐藏态动画暂停规则');
-  assert.match(fbCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/, 'ui-feedback 必须包含 prefers-reduced-motion 降级');
-  assert.match(fbCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:\s*none\s*!important/, 'reduced-motion 必须禁用旋转与浮层动画');
+  assert.match(
+    fbCss,
+    /animation-play-state:\s*paused\s*!important/,
+    'ui-feedback 必须包含后台隐藏态动画暂停规则'
+  );
+  assert.match(
+    fbCss,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)/,
+    'ui-feedback 必须包含 prefers-reduced-motion 降级'
+  );
+  assert.match(
+    fbCss,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:\s*none\s*!important/,
+    'reduced-motion 必须禁用旋转与浮层动画'
+  );
 
   const sortCss = reqSortMod.REQ_SORT_CSS;
   assert.match(sortCss, /translate3d\(/, 'req-sort-dropdown 必须采用 GPU 合成层 translate3d');
   assert.match(sortCss, /scale\(0\.98\)/, 'req-sort-dropdown 弹层动效应使用 GPU scale');
-  assert.match(sortCss, /animation-play-state:\s*paused\s*!important/, 'req-sort-dropdown 必须支持后台隐藏态动画暂停');
-  assert.match(sortCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:\s*none\s*!important/, 'req-sort-dropdown reduced-motion 必须禁用过渡与动画');
+  assert.match(
+    sortCss,
+    /animation-play-state:\s*paused\s*!important/,
+    'req-sort-dropdown 必须支持后台隐藏态动画暂停'
+  );
+  assert.match(
+    sortCss,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:\s*none\s*!important/,
+    'req-sort-dropdown reduced-motion 必须禁用过渡与动画'
+  );
 
   const { doc, docListeners } = createLightDomMock();
   assert.equal(uiFeedbackMod.syncUiFeedbackVisibilityState(doc), false);
@@ -653,7 +778,11 @@ test('W5-A GPU 合成层动效、prefers-reduced-motion 降级、隐藏态暂停
   assert.equal(doc.documentElement.classList.contains('ag-page-hidden'), false);
   const visListener = docListeners.find((l) => l.type === 'visibilitychange');
   assert.ok(visListener, '应自动注册 visibilitychange 监听');
-  assert.equal(visListener.options?.passive, true, 'ui-feedback visibilitychange 监听必须为 passive');
+  assert.equal(
+    visListener.options?.passive,
+    true,
+    'ui-feedback visibilitychange 监听必须为 passive'
+  );
 
   doc.hidden = true;
   doc.visibilityState = 'hidden';
@@ -670,8 +799,12 @@ test('W5-A GPU 合成层动效、prefers-reduced-motion 降级、隐藏态暂停
     animate(keyframes) {
       capturedKeyframes = keyframes;
       animObj = {
-        pause() { pausedCount += 1; },
-        play() { playedCount += 1; },
+        pause() {
+          pausedCount += 1;
+        },
+        play() {
+          playedCount += 1;
+        },
         onfinish: null,
         oncancel: null
       };
@@ -687,7 +820,10 @@ test('W5-A GPU 合成层动效、prefers-reduced-motion 降级、隐藏态暂停
   doc.hidden = false;
   doc.visibilityState = 'visible';
   const spinPromise = uiFeedbackMod.agSpinRefreshIcon(fakeBtn, null);
-  assert.ok(Array.isArray(capturedKeyframes) && capturedKeyframes[0].transform.includes('translate3d('), '刷新旋转关键帧必须使用 translate3d');
+  assert.ok(
+    Array.isArray(capturedKeyframes) && capturedKeyframes[0].transform.includes('translate3d('),
+    '刷新旋转关键帧必须使用 translate3d'
+  );
   doc.hidden = true;
   doc.visibilityState = 'hidden';
   doc.dispatchEvent({ type: 'visibilitychange' });

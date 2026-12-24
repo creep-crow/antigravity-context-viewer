@@ -52,17 +52,14 @@ fn has_byte_mask(word: u64, byte: u8) -> u64 {
 
 #[inline]
 fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
-    let chunks = haystack.chunks_exact(8);
-    let rem = chunks.remainder();
+    let (chunks, rem) = haystack.as_chunks::<8>();
     let rem_base = haystack.len() - rem.len();
     let mask = u64::from_ne_bytes([needle; 8]);
     const LO: u64 = 0x0101_0101_0101_0101;
     const HI: u64 = 0x8080_8080_8080_8080;
 
-    for (ci, chunk) in chunks.enumerate() {
-        let word = u64::from_ne_bytes([
-            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-        ]);
+    for (ci, chunk) in chunks.iter().enumerate() {
+        let word = u64::from_ne_bytes(*chunk);
         let x = word ^ mask;
         let hit = x.wrapping_sub(LO) & !x & HI;
         if hit != 0 {
@@ -161,10 +158,10 @@ impl LineScanState {
                     self.hit_tool_call = true;
                 }
             }
-            b'N' if !self.hit_tool_call => {
-                if match_at_anchor(slice, pos, NEEDLE_TOOL_NAME, ANCHOR_TOOL_NAME) {
-                    self.hit_tool_call = true;
-                }
+            b'N' if !self.hit_tool_call
+                && match_at_anchor(slice, pos, NEEDLE_TOOL_NAME, ANCHOR_TOOL_NAME) =>
+            {
+                self.hit_tool_call = true;
             }
             _ => {}
         }
@@ -175,14 +172,11 @@ impl LineScanState {
         if slice.len() < 10 || (self.hit_compaction && self.hit_tool_call && self.hit_subagent) {
             return;
         }
-        let chunks = slice.chunks_exact(8);
-        let rem = chunks.remainder();
+        let (chunks, rem) = slice.as_chunks::<8>();
         let rem_base = slice.len() - rem.len();
 
-        for (ci, chunk) in chunks.enumerate() {
-            let word = u64::from_ne_bytes([
-                chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-            ]);
+        for (ci, chunk) in chunks.iter().enumerate() {
+            let word = u64::from_ne_bytes(*chunk);
             let mut combined = 0u64;
             if !self.hit_compaction {
                 combined |= has_byte_mask(word, b'<')
@@ -251,39 +245,29 @@ impl LineScanState {
     }
 
     #[inline]
-    fn finish_line(
-        &mut self,
-        next_line_start: u64,
-        tail_limit: usize,
-        total_lines: &mut u64,
-        non_empty_lines: &mut u64,
-        compaction_count: &mut u64,
-        tool_call_count: &mut u64,
-        subagent_count: &mut u64,
-        tail_ring: &mut VecDeque<[u64; 2]>,
-    ) {
-        *total_lines += 1;
+    fn finish_line(&mut self, next_line_start: u64, accum: &mut DigestAccum) {
+        accum.total_lines += 1;
         if self.has_non_ws {
-            *non_empty_lines += 1;
+            accum.non_empty_lines += 1;
             if self.hit_compaction {
-                *compaction_count += 1;
+                accum.compaction_count += 1;
             }
             if self.hit_tool_call {
-                *tool_call_count += 1;
+                accum.tool_call_count += 1;
             }
             if self.hit_subagent {
-                *subagent_count += 1;
+                accum.subagent_count += 1;
             }
-            if tail_limit > 0 {
+            if accum.tail_limit > 0 {
                 let content_end = if self.last_byte == Some(b'\r') && self.line_len > 0 {
                     self.line_start + self.line_len - 1
                 } else {
                     self.line_start + self.line_len
                 };
-                if tail_ring.len() == tail_limit {
-                    tail_ring.pop_front();
+                if accum.tail_ring.len() == accum.tail_limit {
+                    accum.tail_ring.pop_front();
                 }
-                tail_ring.push_back([self.line_start, content_end]);
+                accum.tail_ring.push_back([self.line_start, content_end]);
             }
         }
         self.line_start = next_line_start;
@@ -297,17 +281,30 @@ impl LineScanState {
     }
 }
 
+struct DigestAccum {
+    tail_limit: usize,
+    total_lines: u64,
+    non_empty_lines: u64,
+    compaction_count: u64,
+    tool_call_count: u64,
+    subagent_count: u64,
+    tail_ring: VecDeque<[u64; 2]>,
+}
+
 pub fn scan_reader<R: Read>(mut reader: R, tail_lines: usize) -> io::Result<SessionDigest> {
     let started = Instant::now();
     let tail_limit = tail_lines.min(MAX_TAIL_LINES);
     let mut buf = vec![0u8; CHUNK_SIZE];
     let mut file_bytes: u64 = 0;
-    let mut total_lines: u64 = 0;
-    let mut non_empty_lines: u64 = 0;
-    let mut compaction_count: u64 = 0;
-    let mut tool_call_count: u64 = 0;
-    let mut subagent_count: u64 = 0;
-    let mut tail_ring: VecDeque<[u64; 2]> = VecDeque::with_capacity(tail_limit);
+    let mut accum = DigestAccum {
+        tail_limit,
+        total_lines: 0,
+        non_empty_lines: 0,
+        compaction_count: 0,
+        tool_call_count: 0,
+        subagent_count: 0,
+        tail_ring: VecDeque::with_capacity(tail_limit),
+    };
     let mut state = LineScanState::new();
 
     loop {
@@ -322,16 +319,7 @@ pub fn scan_reader<R: Read>(mut reader: R, tail_lines: usize) -> io::Result<Sess
                 let lf_idx = cursor + rel_lf;
                 state.feed_segment(&chunk[cursor..lf_idx], true);
                 let next_start = file_bytes + (lf_idx as u64) + 1;
-                state.finish_line(
-                    next_start,
-                    tail_limit,
-                    &mut total_lines,
-                    &mut non_empty_lines,
-                    &mut compaction_count,
-                    &mut tool_call_count,
-                    &mut subagent_count,
-                    &mut tail_ring,
-                );
+                state.finish_line(next_start, &mut accum);
                 cursor = lf_idx + 1;
             } else {
                 state.feed_segment(&chunk[cursor..], false);
@@ -342,27 +330,18 @@ pub fn scan_reader<R: Read>(mut reader: R, tail_lines: usize) -> io::Result<Sess
     }
 
     if state.line_len > 0 {
-        state.finish_line(
-            file_bytes,
-            tail_limit,
-            &mut total_lines,
-            &mut non_empty_lines,
-            &mut compaction_count,
-            &mut tool_call_count,
-            &mut subagent_count,
-            &mut tail_ring,
-        );
+        state.finish_line(file_bytes, &mut accum);
     }
 
     let elapsed_us = started.elapsed().as_micros().min(u64::MAX as u128) as u64;
     Ok(SessionDigest {
         file_bytes,
-        total_lines,
-        non_empty_lines,
-        compaction_count,
-        tool_call_count,
-        subagent_count,
-        tail_offsets: tail_ring.into_iter().collect(),
+        total_lines: accum.total_lines,
+        non_empty_lines: accum.non_empty_lines,
+        compaction_count: accum.compaction_count,
+        tool_call_count: accum.tool_call_count,
+        subagent_count: accum.subagent_count,
+        tail_offsets: accum.tail_ring.into_iter().collect(),
         elapsed_us,
     })
 }

@@ -16,7 +16,9 @@ test('Issue #516: main.js 单窗格切会话命中 sessionSnapshotCache、有界
     'tick() 路由切换必须对所有单窗格/多窗格历史会话读取 sessionSnapshotCache'
   );
   assert.ok(
-    !mainSrc.includes('const cachedSnap = (sameScreenSwitch && id) ? readSessionSnapshotFromCache(id) : null;'),
+    !mainSrc.includes(
+      'const cachedSnap = (sameScreenSwitch && id) ? readSessionSnapshotFromCache(id) : null;'
+    ),
     '严禁再以 sameScreenSwitch 拦截单窗格历史会话快照命中'
   );
   assert.ok(
@@ -32,12 +34,14 @@ test('Issue #516: main.js 单窗格切会话命中 sessionSnapshotCache、有界
     '压缩锚点检测必须使用 extractBoundedCompactBannerText 有界提取'
   );
   assert.ok(
-    !anchorSlice.includes('const blockTxt = String(node.textContent || \'\');'),
+    !anchorSlice.includes("const blockTxt = String(node.textContent || '');"),
     '严禁在消息块根容器上直接调用 node.textContent'
   );
 
   assert.ok(
-    mainSrc.includes('if (!turnFooterDomMutated && (hasTurnAnchorMutation(m.addedNodes) || hasTurnAnchorMutation(m.removedNodes)))'),
+    mainSrc.includes(
+      'if (!turnFooterDomMutated && (hasTurnAnchorMutation(m.addedNodes) || hasTurnAnchorMutation(m.removedNodes)))'
+    ),
     '同一批次置位 turnFooterDomMutated 后应短路后续全子树 querySelector'
   );
   assert.ok(
@@ -45,9 +49,18 @@ test('Issue #516: main.js 单窗格切会话命中 sessionSnapshotCache、有界
     'isUrgentSideOrWidthMutation 应对 conversation-view 内部节点 O(1) 短路跳过'
   );
 
-  assert.ok(mainSrc.includes('get alive() { return !state.disposed; },'), '应暴露轻量 alive 布尔只读属性');
-  assert.ok(mainSrc.includes('getRedactedSwitchProfile: () => getRedactedSwitchProfileSnapshot()'), '应暴露 getRedactedSwitchProfile');
-  assert.ok(mainSrc.includes('exportRedactedSwitchProfile: async'), '应暴露 exportRedactedSwitchProfile');
+  assert.ok(
+    mainSrc.includes('get alive() { return !state.disposed; },'),
+    '应暴露轻量 alive 布尔只读属性'
+  );
+  assert.ok(
+    mainSrc.includes('getRedactedSwitchProfile: () => getRedactedSwitchProfileSnapshot()'),
+    '应暴露 getRedactedSwitchProfile'
+  );
+  assert.ok(
+    mainSrc.includes('exportRedactedSwitchProfile: async'),
+    '应暴露 exportRedactedSwitchProfile'
+  );
 });
 
 test('Issue #516: Ctrl+K 命令面板注册 diagnostics.switchProfile 且触发脱敏采样导出回调', async () => {
@@ -56,7 +69,11 @@ test('Issue #516: Ctrl+K 命令面板注册 diagnostics.switchProfile 且触发�
     lang: 'zh-CN',
     onCopySwitchProfile: async () => {
       called += 1;
-      return { ok: true, copied: true, markdown: '### AGY-Context Redacted Session-Switch Timing Report' };
+      return {
+        ok: true,
+        copied: true,
+        markdown: '### AGY-Context Redacted Session-Switch Timing Report'
+      };
     }
   });
   const commands = CmdNav.COMMANDS || [];
@@ -79,7 +96,10 @@ test('Issue #516: 桌面与 IDE 双目标渲染构建通过且脱敏哈希绝不
     const dRes = buildRenderer({ target: 'desktop', targetFile: desktopOut });
     const iRes = buildRenderer({ target: 'ide', targetFile: ideOut });
     assert.ok(dRes.bytes > 100000, '桌面构建产物有效');
-    assert.ok(iRes.bytes > 50000 && iRes.bytes < 7.6 * 1024 * 1024, `IDE 精简包应在 7.6 MiB 门禁内，实际=${iRes.bytes}`);
+    assert.ok(
+      iRes.bytes > 50000 && iRes.bytes < 7.6 * 1024 * 1024,
+      `IDE 精简包应在 7.6 MiB 门禁内，实际=${iRes.bytes}`
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

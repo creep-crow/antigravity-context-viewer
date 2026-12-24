@@ -22,7 +22,10 @@ const {
 } = require('../src/renderer/host-settings-nav-align.js');
 
 function createClassList(node) {
-  const tokens = () => String(node.className || '').split(/\s+/).filter(Boolean);
+  const tokens = () =>
+    String(node.className || '')
+      .split(/\s+/)
+      .filter(Boolean);
   const save = (set) => {
     node.className = Array.from(set).join(' ');
   };
@@ -129,9 +132,15 @@ function createMiniDomEnv() {
       this.focused = false;
       this.style = {
         _props: new Map(),
-        setProperty(k, v) { this._props.set(k, String(v)); },
-        getPropertyValue(k) { return this._props.get(k) || ''; },
-        removeProperty(k) { this._props.delete(k); }
+        setProperty(k, v) {
+          this._props.set(k, String(v));
+        },
+        getPropertyValue(k) {
+          return this._props.get(k) || '';
+        },
+        removeProperty(k) {
+          this._props.delete(k);
+        }
       };
       this.classList = createClassList(this);
     }
@@ -154,7 +163,7 @@ function createMiniDomEnv() {
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
     }
     get options() {
       if (this.tagName !== 'SELECT') return undefined;
@@ -264,26 +273,38 @@ function createMiniDomEnv() {
     removeEventListener(type, fn, capture = false) {
       const cap = Boolean(capture);
       for (let i = this.listeners.length - 1; i >= 0; i -= 1) {
-        if (this.listeners[i].type === type && this.listeners[i].fn === fn && this.listeners[i].capture === cap) {
+        if (
+          this.listeners[i].type === type &&
+          this.listeners[i].fn === fn &&
+          this.listeners[i].capture === cap
+        ) {
           this.listeners.splice(i, 1);
         }
       }
     }
     dispatchEvent(ev) {
-      const eventObj = Object.assign({
-        target: this,
-        defaultPrevented: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() {},
-        stopImmediatePropagation() {}
-      }, ev || {});
+      const eventObj = Object.assign(
+        {
+          target: this,
+          defaultPrevented: false,
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {},
+          stopImmediatePropagation() {}
+        },
+        ev || {}
+      );
       for (const item of this.listeners.slice()) {
         if (item.type === eventObj.type) item.fn(eventObj);
       }
       return eventObj;
     }
     matches(selector) {
-      const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const groups = String(selector || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return groups.some((raw) => {
         const sel = raw.replace(/^:scope\s*>\s*/, '');
         const tagMatch = sel.match(/^([a-z0-9-]+)/i);
@@ -304,7 +325,10 @@ function createMiniDomEnv() {
             if (!this.hasAttribute(inner)) return false;
           } else {
             const k = inner.slice(0, eqIdx).trim();
-            const v = inner.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, '');
+            const v = inner
+              .slice(eqIdx + 1)
+              .trim()
+              .replace(/^["']|["']$/g, '');
             if (this.getAttribute(k) !== v) return false;
           }
         }
@@ -320,7 +344,9 @@ function createMiniDomEnv() {
       return null;
     }
     querySelectorAll(selector) {
-      const directOnly = String(selector || '').trim().startsWith(':scope >');
+      const directOnly = String(selector || '')
+        .trim()
+        .startsWith(':scope >');
       const out = [];
       const walk = (node, depth) => {
         for (const ch of node.children) {
@@ -370,7 +396,11 @@ function createMiniDomEnv() {
     removeEventListener(type, fn, capture = false) {
       const cap = Boolean(capture);
       for (let i = winListeners.length - 1; i >= 0; i -= 1) {
-        if (winListeners[i].type === type && winListeners[i].fn === fn && winListeners[i].capture === cap) {
+        if (
+          winListeners[i].type === type &&
+          winListeners[i].fn === fn &&
+          winListeners[i].capture === cap
+        ) {
           winListeners.splice(i, 1);
         }
       }
@@ -428,14 +458,28 @@ function createMiniDomEnv() {
 function createTrackWithTabs(doc, root, leftBase = 0) {
   const track = doc.createElement('nav');
   track.className = 'ag-ns-flat-tabs';
-  track._rect = { left: leftBase, top: 0, right: leftBase + 300, bottom: 36, width: 300, height: 36 };
+  track._rect = {
+    left: leftBase,
+    top: 0,
+    right: leftBase + 300,
+    bottom: 36,
+    width: 300,
+    height: 36
+  };
   track.offsetWidth = 300;
   track.offsetHeight = 36;
 
   const btnA = doc.createElement('button');
   btnA.className = 'ag-ns-flat-tab is-active';
   btnA.setAttribute('aria-selected', 'true');
-  btnA._rect = { left: leftBase + 4, top: 4, right: leftBase + 144, bottom: 32, width: 140, height: 28 };
+  btnA._rect = {
+    left: leftBase + 4,
+    top: 4,
+    right: leftBase + 144,
+    bottom: 32,
+    width: 140,
+    height: 28
+  };
   btnA.offsetWidth = 140;
   btnA.offsetHeight = 28;
   btnA.offsetLeft = 4;
@@ -444,7 +488,14 @@ function createTrackWithTabs(doc, root, leftBase = 0) {
   const btnB = doc.createElement('button');
   btnB.className = 'ag-ns-flat-tab';
   btnB.setAttribute('aria-selected', 'false');
-  btnB._rect = { left: leftBase + 152, top: 4, right: leftBase + 292, bottom: 32, width: 140, height: 28 };
+  btnB._rect = {
+    left: leftBase + 152,
+    top: 4,
+    right: leftBase + 292,
+    bottom: 32,
+    width: 140,
+    height: 28
+  };
   btnB.offsetWidth = 140;
   btnB.offsetHeight = 28;
   btnB.offsetLeft = 152;
@@ -459,43 +510,46 @@ function createTrackWithTabs(doc, root, leftBase = 0) {
 function makeMockNavStyle() {
   const priorities = new Map();
   const vars = new Map();
-  return new Proxy({ _priorities: priorities, _vars: vars, writeCount: 0 }, {
-    set(target, prop, val) {
-      target[prop] = val;
-      if (typeof prop === 'string' && !prop.startsWith('_') && prop !== 'writeCount') {
-        target.writeCount += 1;
-        priorities.set(prop, '');
-      }
-      return true;
-    },
-    get(target, prop) {
-      if (prop === 'setProperty') {
-        return (kebab, val, priority = '') => {
-          const strVal = String(val);
-          const camel = kebab.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-          target[camel] = strVal;
-          target[kebab] = strVal;
-          vars.set(kebab, strVal);
-          priorities.set(kebab, priority);
+  return new Proxy(
+    { _priorities: priorities, _vars: vars, writeCount: 0 },
+    {
+      set(target, prop, val) {
+        target[prop] = val;
+        if (typeof prop === 'string' && !prop.startsWith('_') && prop !== 'writeCount') {
           target.writeCount += 1;
-        };
+          priorities.set(prop, '');
+        }
+        return true;
+      },
+      get(target, prop) {
+        if (prop === 'setProperty') {
+          return (kebab, val, priority = '') => {
+            const strVal = String(val);
+            const camel = kebab.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            target[camel] = strVal;
+            target[kebab] = strVal;
+            vars.set(kebab, strVal);
+            priorities.set(kebab, priority);
+            target.writeCount += 1;
+          };
+        }
+        if (prop === 'getPropertyValue') {
+          return (kebab) => vars.get(kebab) || '';
+        }
+        if (prop === 'getPropertyPriority') {
+          return (kebab) => priorities.get(kebab) || '';
+        }
+        if (prop === 'removeProperty') {
+          return (kebab) => {
+            vars.delete(kebab);
+            delete target[kebab];
+            target.writeCount += 1;
+          };
+        }
+        return target[prop];
       }
-      if (prop === 'getPropertyValue') {
-        return (kebab) => vars.get(kebab) || '';
-      }
-      if (prop === 'getPropertyPriority') {
-        return (kebab) => priorities.get(kebab) || '';
-      }
-      if (prop === 'removeProperty') {
-        return (kebab) => {
-          vars.delete(kebab);
-          delete target[kebab];
-          target.writeCount += 1;
-        };
-      }
-      return target[prop];
     }
-  });
+  );
 }
 
 test('R8-10: bindLiquidGlassPillTabs 节点断连后在 window 全局捕获事件与 MutationObserver 中立即自毁零泄漏', (t) => {
@@ -523,7 +577,13 @@ test('R8-10: bindLiquidGlassPillTabs 节点断连后在 window 全局捕获事�
 
   track1.remove();
   track1.isConnected = false;
-  env.win.dispatchEvent({ type: 'pointerdown', isTrusted: true, button: 0, clientX: 5, clientY: 5 });
+  env.win.dispatchEvent({
+    type: 'pointerdown',
+    isTrusted: true,
+    button: 0,
+    clientX: 5,
+    clientY: 5
+  });
 
   assert.equal(ctrl1.isDestroyed(), true);
   assert.equal(track1._agGlassPillCtrl, undefined);
@@ -735,7 +795,9 @@ test('R8-10: enhanceNativeSelect 继承 aria-label / 关联 label 文本，分�
 
   ctrlWrapped.open();
   ctrlAnon2.open();
-  const wrappedIds = new Set(ctrlWrapped.menu.querySelectorAll('.ag-ns-dd-item').map((el) => el.id));
+  const wrappedIds = new Set(
+    ctrlWrapped.menu.querySelectorAll('.ag-ns-dd-item').map((el) => el.id)
+  );
   const anon2Ids = new Set(ctrlAnon2.menu.querySelectorAll('.ag-ns-dd-item').map((el) => el.id));
   for (const id of wrappedIds) {
     assert.equal(anon2Ids.has(id), false);
@@ -825,7 +887,9 @@ test('R8-11: alignHostSettingsNavTypography 缓存命中完全跳过 getBounding
   const rootEl = {
     className: 'dark',
     attrs: { 'data-theme': 'dark' },
-    getAttribute(k) { return this.attrs[k] || ''; },
+    getAttribute(k) {
+      return this.attrs[k] || '';
+    },
     style: makeMockNavStyle()
   };
   const doc = {
@@ -925,7 +989,9 @@ test('R8-11: alignHostSettingsNavTypography 统一时钟域，防止 performance
   const rootEl = {
     className: 'dark',
     attrs: { 'data-theme': 'dark' },
-    getAttribute(k) { return this.attrs[k] || ''; },
+    getAttribute(k) {
+      return this.attrs[k] || '';
+    },
     style: makeMockNavStyle()
   };
   const doc = {
@@ -975,7 +1041,9 @@ test('R8-11: alignHostSettingsNavTypography 统一时钟域，防止 performance
   const rPerfHit = alignHostSettingsNavTypography(nativeBtn, [pluginBtn], win);
   assert.equal(rPerfHit.fromCache, true);
 
-  const rOptsCrossDomain = alignHostSettingsNavTypography(nativeBtn, [pluginBtn], win, { nowMs: 950 });
+  const rOptsCrossDomain = alignHostSettingsNavTypography(nativeBtn, [pluginBtn], win, {
+    nowMs: 950
+  });
   assert.equal(rOptsCrossDomain.fromCache, false);
 
   const rOptsHit = alignHostSettingsNavTypography(nativeBtn, [pluginBtn], win, { nowMs: 1200 });
@@ -1000,27 +1068,39 @@ test('R8-11: hasForbiddenNavBoldOverride 完整覆盖 ${NAV_BILLING_ID}、billin
   assert.ok(HOST_SETTINGS_NAV_IDS.includes('ag-cm-host-settings-billing-nav'));
   assert.equal(hasForbiddenNavBoldOverride(buildAlignedHostSettingsNavCss()), false);
   assert.equal(
-    hasForbiddenNavBoldOverride('#${NAV_BILLING_ID}[data-active="true"] { font-weight: 600 !important; }'),
+    hasForbiddenNavBoldOverride(
+      '#${NAV_BILLING_ID}[data-active="true"] { font-weight: 600 !important; }'
+    ),
     true
   );
   assert.equal(
-    hasForbiddenNavBoldOverride('#ag-cm-host-settings-billing-nav[data-active="true"] { font-weight: bold; }'),
+    hasForbiddenNavBoldOverride(
+      '#ag-cm-host-settings-billing-nav[data-active="true"] { font-weight: bold; }'
+    ),
     true
   );
   assert.equal(
-    hasForbiddenNavBoldOverride('#${NAV_USAGE_BILLING_ID}[data-active="true"] { font-weight: 700; }'),
+    hasForbiddenNavBoldOverride(
+      '#${NAV_USAGE_BILLING_ID}[data-active="true"] { font-weight: 700; }'
+    ),
     true
   );
   assert.equal(
-    hasForbiddenNavBoldOverride('#ag-cm-host-settings-usage-billing-nav[data-active="true"] { font-weight: bolder; }'),
+    hasForbiddenNavBoldOverride(
+      '#ag-cm-host-settings-usage-billing-nav[data-active="true"] { font-weight: bolder; }'
+    ),
     true
   );
   assert.equal(
-    hasForbiddenNavBoldOverride('#${NAV_BILLING_ID}[data-active="true"] { font-weight: inherit !important; }'),
+    hasForbiddenNavBoldOverride(
+      '#${NAV_BILLING_ID}[data-active="true"] { font-weight: inherit !important; }'
+    ),
     false
   );
   assert.equal(
-    hasForbiddenNavBoldOverride('#ag-cm-host-settings-billing-nav[data-active="true"] { font-weight: 400; }'),
+    hasForbiddenNavBoldOverride(
+      '#ag-cm-host-settings-billing-nav[data-active="true"] { font-weight: 400; }'
+    ),
     false
   );
 });

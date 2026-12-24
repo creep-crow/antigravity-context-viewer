@@ -36,9 +36,15 @@ function createTinyDomForWorkSteps() {
       if (k === 'id') this.id = String(v);
       if (k === 'class') this.className = String(v);
     }
-    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
-    hasAttribute(k) { return this.attrs.has(k); }
-    removeAttribute(k) { this.attrs.delete(k); }
+    getAttribute(k) {
+      return this.attrs.has(k) ? this.attrs.get(k) : null;
+    }
+    hasAttribute(k) {
+      return this.attrs.has(k);
+    }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+    }
     appendChild(child) {
       child.parentElement = this.nodeType === 1 ? this : this.parentElement;
       child.parentNode = this;
@@ -47,25 +53,27 @@ function createTinyDomForWorkSteps() {
       return child;
     }
     matches(sel) {
-      return String(sel || '').split(',').some((raw) => {
-        const s = raw.trim();
-        if (!s) return false;
-        if (s.startsWith('#')) return this.id === s.slice(1);
-        if (s.startsWith('.')) return this.className.split(/\s+/).includes(s.slice(1));
-        const am = s.match(/^\[([^=\]]+?)(?:="([^"]*)")?(?:\s+i)?\]$/);
-        if (am) {
-          const attrVal = this.getAttribute(am[1]);
-          if (attrVal === null) return false;
-          if (am[2] === undefined) return true;
-          return attrVal.toLowerCase() === am[2].toLowerCase();
-        }
-        const containsAm = s.match(/^\[([^=\]]+)\*="([^"]*)"(?:\s+i)?\]$/);
-        if (containsAm) {
-          const attrVal = this.getAttribute(containsAm[1]);
-          return attrVal !== null && attrVal.toLowerCase().includes(containsAm[2].toLowerCase());
-        }
-        return this.tagName === s.toUpperCase();
-      });
+      return String(sel || '')
+        .split(',')
+        .some((raw) => {
+          const s = raw.trim();
+          if (!s) return false;
+          if (s.startsWith('#')) return this.id === s.slice(1);
+          if (s.startsWith('.')) return this.className.split(/\s+/).includes(s.slice(1));
+          const am = s.match(/^\[([^=\]]+?)(?:="([^"]*)")?(?:\s+i)?\]$/);
+          if (am) {
+            const attrVal = this.getAttribute(am[1]);
+            if (attrVal === null) return false;
+            if (am[2] === undefined) return true;
+            return attrVal.toLowerCase() === am[2].toLowerCase();
+          }
+          const containsAm = s.match(/^\[([^=\]]+)\*="([^"]*)"(?:\s+i)?\]$/);
+          if (containsAm) {
+            const attrVal = this.getAttribute(containsAm[1]);
+            return attrVal !== null && attrVal.toLowerCase().includes(containsAm[2].toLowerCase());
+          }
+          return this.tagName === s.toUpperCase();
+        });
     }
     closest(sel) {
       let cur = this.nodeType === 1 ? this : this.parentElement;
@@ -87,8 +95,8 @@ function createTinyDomForWorkSteps() {
       const list = [];
       const walk = (n) => {
         if (!n) return;
-        if (n.nodeType === 3 && (whatToShow & 4)) list.push(n);
-        for (const ch of (n.childNodes || [])) walk(ch);
+        if (n.nodeType === 3 && whatToShow & 4) list.push(n);
+        for (const ch of n.childNodes || []) walk(ch);
       };
       walk(root);
       let idx = -1;
@@ -102,9 +110,17 @@ function createTinyDomForWorkSteps() {
   };
 
   class MockMutationObserver {
-    constructor(cb) { this.cb = cb; this.active = false; observers.push(this); }
-    observe() { this.active = true; }
-    disconnect() { this.active = false; }
+    constructor(cb) {
+      this.cb = cb;
+      this.active = false;
+      observers.push(this);
+    }
+    observe() {
+      this.active = true;
+    }
+    disconnect() {
+      this.active = false;
+    }
   }
 
   return {
@@ -134,7 +150,9 @@ test('1. work-steps-translator: 已汉化工作步骤节点文本未变时 O(1) 
     row1.appendChild(txt1);
 
     const row2 = doc.createElement('div');
-    const txt2 = doc.createTextNode('Ran inspect src/renderer/host-settings.js and check nav alignment ›');
+    const txt2 = doc.createTextNode(
+      'Ran inspect src/renderer/host-settings.js and check nav alignment ›'
+    );
     row2.appendChild(txt2);
 
     const row3 = doc.createElement('div');
@@ -186,8 +204,15 @@ test('1. work-steps-translator: 已汉化工作步骤节点文本未变时 O(1) 
 
     const statsAfterRescans = ctrl.getStats();
     assert.equal(batchCallCount, 1, '已汉化历史节点文本未变时不得再次调用 translateBatch');
-    assert.equal(statsAfterRescans.regexEvalCount, regexAfterFirst, '历史节点重扫不得再进入正则匹配路径');
-    assert.ok(statsAfterRescans.fastSkipHits >= skipsAfterFirst + 60, `20 次重扫 3 节点应至少触发 60 次 O(1) 快速跳过，实际增量=${statsAfterRescans.fastSkipHits - skipsAfterFirst}`);
+    assert.equal(
+      statsAfterRescans.regexEvalCount,
+      regexAfterFirst,
+      '历史节点重扫不得再进入正则匹配路径'
+    );
+    assert.ok(
+      statsAfterRescans.fastSkipHits >= skipsAfterFirst + 60,
+      `20 次重扫 3 节点应至少触发 60 次 O(1) 快速跳过，实际增量=${statsAfterRescans.fastSkipHits - skipsAfterFirst}`
+    );
 
     const row4 = doc.createElement('div');
     const txt4 = doc.createTextNode('Thinking for 4s ›');
@@ -198,11 +223,18 @@ test('1. work-steps-translator: 已汉化工作步骤节点文本未变时 O(1) 
 
     assert.equal(txt4.nodeValue, '思考中 4 秒 ›');
     assert.equal(batchCallCount, 1);
-    assert.equal(ctrl.getStats().regexEvalCount, regexAfterFirst + 1, '新增单个节点时仅应对该新节点执行 1 次规则匹配');
+    assert.equal(
+      ctrl.getStats().regexEvalCount,
+      regexAfterFirst + 1,
+      '新增单个节点时仅应对该新节点执行 1 次规则匹配'
+    );
 
     ctrl.setEnabled(false);
     assert.equal(txt1.nodeValue, 'Thought for 12s ›');
-    assert.equal(txt2.nodeValue, 'Ran inspect src/renderer/host-settings.js and check nav alignment ›');
+    assert.equal(
+      txt2.nodeValue,
+      'Ran inspect src/renderer/host-settings.js and check nav alignment ›'
+    );
     ctrl.setEnabled(true);
     await new Promise((r) => setTimeout(r, 25));
     assert.equal(txt1.nodeValue, '已思考 12 秒 ›');
@@ -219,10 +251,21 @@ test('2. meter-step-translator: 并发相同/相似短语 Single-Flight 合并�
   stepTranslator.clearWorkStepsTranslationCacheForTest();
 
   try {
-    const techLine = 'Run npm run build:renderer to update syncModalMount in src/renderer/host-settings.js and verify host_settings_nav';
+    const techLine =
+      'Run npm run build:renderer to update syncModalMount in src/renderer/host-settings.js and verify host_settings_nav';
     const { maskedText, tokens } = stepTranslator.maskTechnicalTokens(techLine);
-    for (const expectedTok of ['npm', 'build:renderer', 'syncModalMount', 'src/renderer/host-settings.js', 'host_settings_nav']) {
-      assert.equal(tokens.includes(expectedTok), true, `应原样锁定技术实体 ${expectedTok}，实际 tokens=${JSON.stringify(tokens)}`);
+    for (const expectedTok of [
+      'npm',
+      'build:renderer',
+      'syncModalMount',
+      'src/renderer/host-settings.js',
+      'host_settings_nav'
+    ]) {
+      assert.equal(
+        tokens.includes(expectedTok),
+        true,
+        `应原样锁定技术实体 ${expectedTok}，实际 tokens=${JSON.stringify(tokens)}`
+      );
     }
     assert.match(maskedText, /ACVTK0X/);
 
@@ -243,11 +286,26 @@ test('2. meter-step-translator: 并发相同/相似短语 Single-Flight 合并�
 
     const phraseA = 'Inspect src/renderer/host-settings.js and verify syncModalMount with npm test';
     const concurrentResults = await Promise.all([
-      stepTranslator.translateWorkStepsBatchAsync({ texts: [phraseA], targetLang: 'zh-CN' }, { transportFn: delayedTransport, disableDiskCache: true }),
-      stepTranslator.translateWorkStepsBatchAsync({ texts: [phraseA], targetLang: 'zh-CN' }, { transportFn: delayedTransport, disableDiskCache: true }),
-      stepTranslator.translateWorkStepsBatchAsync({ texts: [phraseA], targetLang: 'zh-CN' }, { transportFn: delayedTransport, disableDiskCache: true }),
-      stepTranslator.translateWorkStepsBatchAsync({ texts: [phraseA], targetLang: 'zh-CN' }, { transportFn: delayedTransport, disableDiskCache: true }),
-      stepTranslator.translateWorkStepsBatchAsync({ texts: [phraseA], targetLang: 'zh-CN' }, { transportFn: delayedTransport, disableDiskCache: true })
+      stepTranslator.translateWorkStepsBatchAsync(
+        { texts: [phraseA], targetLang: 'zh-CN' },
+        { transportFn: delayedTransport, disableDiskCache: true }
+      ),
+      stepTranslator.translateWorkStepsBatchAsync(
+        { texts: [phraseA], targetLang: 'zh-CN' },
+        { transportFn: delayedTransport, disableDiskCache: true }
+      ),
+      stepTranslator.translateWorkStepsBatchAsync(
+        { texts: [phraseA], targetLang: 'zh-CN' },
+        { transportFn: delayedTransport, disableDiskCache: true }
+      ),
+      stepTranslator.translateWorkStepsBatchAsync(
+        { texts: [phraseA], targetLang: 'zh-CN' },
+        { transportFn: delayedTransport, disableDiskCache: true }
+      ),
+      stepTranslator.translateWorkStepsBatchAsync(
+        { texts: [phraseA], targetLang: 'zh-CN' },
+        { transportFn: delayedTransport, disableDiskCache: true }
+      )
     ]);
 
     assert.equal(transportCalls, 1, '5 路并发相同英文短语必须合并为单次上游翻译请求');
@@ -255,16 +313,29 @@ test('2. meter-step-translator: 并发相同/相似短语 Single-Flight 合并�
       assert.equal(r.ok, true);
       const zh = r.translations[phraseA];
       assert.ok(zh && zh.includes('检查'), `应返回中文译文，实际=${zh}`);
-      assert.equal(zh.includes('src/renderer/host-settings.js'), true, '文件路径必须 100% 原样保留');
+      assert.equal(
+        zh.includes('src/renderer/host-settings.js'),
+        true,
+        '文件路径必须 100% 原样保留'
+      );
       assert.equal(zh.includes('syncModalMount'), true, 'camelCase 标识符必须 100% 原样保留');
       assert.equal(zh.includes('npm'), true, '命令名必须 100% 原样保留');
     }
 
     const statsAfterConcurrent = stepTranslator.getWorkStepsTranslatorCacheStats();
-    assert.equal(statsAfterConcurrent.inFlightCount, 0, '并发请求完成后 inFlightByKey 必须清零无泄漏');
-    assert.equal(statsAfterConcurrent.singleFlightCoalesced, 4, '其余 4 路并发应走 Single-Flight 合并');
+    assert.equal(
+      statsAfterConcurrent.inFlightCount,
+      0,
+      '并发请求完成后 inFlightByKey 必须清零无泄漏'
+    );
+    assert.equal(
+      statsAfterConcurrent.singleFlightCoalesced,
+      4,
+      '其余 4 路并发应走 Single-Flight 合并'
+    );
 
-    const phraseB = 'Inspect lib/meter-step-translator.js and verify translateWorkStepsBatchAsync with npm test';
+    const phraseB =
+      'Inspect lib/meter-step-translator.js and verify translateWorkStepsBatchAsync with npm test';
     const resB = await stepTranslator.translateWorkStepsBatchAsync(
       { texts: [phraseB], targetLang: 'zh-CN' },
       { transportFn: delayedTransport, disableDiskCache: true }
@@ -272,9 +343,21 @@ test('2. meter-step-translator: 并发相同/相似短语 Single-Flight 合并�
     assert.equal(resB.ok, true);
     assert.equal(resB.source, 'cache', '相似结构短语应直接 0ms 命中模板 LRU 缓存');
     assert.equal(transportCalls, 1, '模板 LRU 命中不得发起新的上游翻译请求');
-    assert.equal(resB.translations[phraseB].includes('lib/meter-step-translator.js'), true, '新文件路径必须精准替换保留');
-    assert.equal(resB.translations[phraseB].includes('translateWorkStepsBatchAsync'), true, '新代码标识符必须精准替换保留');
-    assert.equal(resB.translations[phraseB].includes('src/renderer/host-settings.js'), false, '不得串用旧短语的文件路径');
+    assert.equal(
+      resB.translations[phraseB].includes('lib/meter-step-translator.js'),
+      true,
+      '新文件路径必须精准替换保留'
+    );
+    assert.equal(
+      resB.translations[phraseB].includes('translateWorkStepsBatchAsync'),
+      true,
+      '新代码标识符必须精准替换保留'
+    );
+    assert.equal(
+      resB.translations[phraseB].includes('src/renderer/host-settings.js'),
+      false,
+      '不得串用旧短语的文件路径'
+    );
 
     const statsAfterTpl = stepTranslator.getWorkStepsTranslatorCacheStats();
     assert.ok(statsAfterTpl.templateHits >= 1, '模板 LRU 命中计数应递增');
@@ -332,20 +415,60 @@ test('3. live-i18n: buildRuntimeI18nBundle 有界 LRU 缓存复用与单条淘�
 });
 
 test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫、外部噪声过滤与 reduced-motion 遵守', () => {
-  const hostSettingsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'host-settings.js'), 'utf8');
+  const hostSettingsSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'host-settings.js'),
+    'utf8'
+  );
   const navAlignCss = navAlign.buildAlignedHostSettingsNavCss();
 
-  assert.equal(hostSettingsSrc.includes('opacity: 0.72'), false, '严禁给原生未选中设置项加 opacity: 0.72');
-  assert.equal(navAlignCss.includes('opacity: 0.72'), false, 'nav-align CSS 严禁包含 opacity: 0.72');
-  assert.equal(navAlign.hasForbiddenNavBoldOverride(navAlignCss), false, '严禁出现 font-weight >= 600 加粗覆盖');
-  assert.equal(navAlignCss.includes('prefers-reduced-motion: reduce'), true, 'nav-align CSS 必须遵守 prefers-reduced-motion: reduce');
+  assert.equal(
+    hostSettingsSrc.includes('opacity: 0.72'),
+    false,
+    '严禁给原生未选中设置项加 opacity: 0.72'
+  );
+  assert.equal(
+    navAlignCss.includes('opacity: 0.72'),
+    false,
+    'nav-align CSS 严禁包含 opacity: 0.72'
+  );
+  assert.equal(
+    navAlign.hasForbiddenNavBoldOverride(navAlignCss),
+    false,
+    '严禁出现 font-weight >= 600 加粗覆盖'
+  );
+  assert.equal(
+    navAlignCss.includes('prefers-reduced-motion: reduce'),
+    true,
+    'nav-align CSS 必须遵守 prefers-reduced-motion: reduce'
+  );
   assert.equal(navAlignCss.includes(':active'), true, 'nav-align CSS 应提供导航项按压反馈');
-  assert.equal(hostSettingsSrc.includes('ag-hs-page-enter'), true, 'host-settings.js 应提供内容区 GPU opacity/translate3d 切页微过渡');
+  assert.equal(
+    hostSettingsSrc.includes('ag-hs-page-enter'),
+    true,
+    'host-settings.js 应提供内容区 GPU opacity/translate3d 切页微过渡'
+  );
   assert.equal(hostSettingsSrc.includes('translate3d('), true, '切页过渡必须使用 GPU translate3d');
-  assert.equal(hostSettingsSrc.includes('prefers-reduced-motion: reduce'), true, 'host-settings.js 必须遵守 prefers-reduced-motion: reduce');
-  for (const banned of ['\u9a7e\u9a76\u8231', '\u5168\u666f\u9a7e\u9a76\u8231', 'cock\x70it', '\u5723\u8bde']) {
-    assert.equal(hostSettingsSrc.toLowerCase().includes(banned.toLowerCase()), false, `host-settings.js 不得包含禁用词 ${banned}`);
-    assert.equal(navAlignCss.toLowerCase().includes(banned.toLowerCase()), false, `nav-align CSS 不得包含禁用词 ${banned}`);
+  assert.equal(
+    hostSettingsSrc.includes('prefers-reduced-motion: reduce'),
+    true,
+    'host-settings.js 必须遵守 prefers-reduced-motion: reduce'
+  );
+  for (const banned of [
+    '\u9a7e\u9a76\u8231',
+    '\u5168\u666f\u9a7e\u9a76\u8231',
+    'cock\x70it',
+    '\u5723\u8bde'
+  ]) {
+    assert.equal(
+      hostSettingsSrc.toLowerCase().includes(banned.toLowerCase()),
+      false,
+      `host-settings.js 不得包含禁用词 ${banned}`
+    );
+    assert.equal(
+      navAlignCss.toLowerCase().includes(banned.toLowerCase()),
+      false,
+      `nav-align CSS 不得包含禁用词 ${banned}`
+    );
   }
 
   let docQsaCount = 0;
@@ -356,30 +479,35 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
 
   function matchesSimple(el, sel) {
     if (!el || el.nodeType !== 1) return false;
-    return String(sel || '').split(',').some((raw) => {
-      const s = raw.trim();
-      if (!s) return false;
-      if (s.startsWith('#')) return el.id === s.slice(1);
-      if (s.startsWith('.')) return String(el.className || '').split(/\s+/).includes(s.slice(1));
-      const attrEq = s.match(/^([a-z0-9-]+)?\[([^=\]]+)="([^"]*)"(?:\s+i)?\]$/i);
-      if (attrEq) {
-        if (attrEq[1] && el.tagName !== attrEq[1].toUpperCase()) return false;
-        const v = el.getAttribute(attrEq[2]);
-        return v !== null && v.toLowerCase() === attrEq[3].toLowerCase();
-      }
-      const attrPrefix = s.match(/^([a-z0-9-]+)?\[([^=\]]+)\^="([^"]*)"\]$/i);
-      if (attrPrefix) {
-        if (attrPrefix[1] && el.tagName !== attrPrefix[1].toUpperCase()) return false;
-        const v = el.getAttribute(attrPrefix[2]);
-        return v !== null && v.startsWith(attrPrefix[3]);
-      }
-      const attrHas = s.match(/^([a-z0-9-]+)?\[([^=\]]+)\]$/i);
-      if (attrHas) {
-        if (attrHas[1] && el.tagName !== attrHas[1].toUpperCase()) return false;
-        return el.hasAttribute(attrHas[2]);
-      }
-      return el.tagName === s.toUpperCase();
-    });
+    return String(sel || '')
+      .split(',')
+      .some((raw) => {
+        const s = raw.trim();
+        if (!s) return false;
+        if (s.startsWith('#')) return el.id === s.slice(1);
+        if (s.startsWith('.'))
+          return String(el.className || '')
+            .split(/\s+/)
+            .includes(s.slice(1));
+        const attrEq = s.match(/^([a-z0-9-]+)?\[([^=\]]+)="([^"]*)"(?:\s+i)?\]$/i);
+        if (attrEq) {
+          if (attrEq[1] && el.tagName !== attrEq[1].toUpperCase()) return false;
+          const v = el.getAttribute(attrEq[2]);
+          return v !== null && v.toLowerCase() === attrEq[3].toLowerCase();
+        }
+        const attrPrefix = s.match(/^([a-z0-9-]+)?\[([^=\]]+)\^="([^"]*)"\]$/i);
+        if (attrPrefix) {
+          if (attrPrefix[1] && el.tagName !== attrPrefix[1].toUpperCase()) return false;
+          const v = el.getAttribute(attrPrefix[2]);
+          return v !== null && v.startsWith(attrPrefix[3]);
+        }
+        const attrHas = s.match(/^([a-z0-9-]+)?\[([^=\]]+)\]$/i);
+        if (attrHas) {
+          if (attrHas[1] && el.tagName !== attrHas[1].toUpperCase()) return false;
+          return el.hasAttribute(attrHas[2]);
+        }
+        return el.tagName === s.toUpperCase();
+      });
   }
 
   class FakeEl {
@@ -399,32 +527,66 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
       this._listeners = new Map();
       this.style = {
         _map: new Map(),
-        setProperty(k, v) { this._map.set(k, String(v)); this[k] = String(v); },
-        getPropertyValue(k) { return this._map.get(k) || ''; },
-        removeProperty(k) { this._map.delete(k); delete this[k]; }
+        setProperty(k, v) {
+          this._map.set(k, String(v));
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this._map.get(k) || '';
+        },
+        removeProperty(k) {
+          this._map.delete(k);
+          delete this[k];
+        }
       };
       this.classList = {
-        contains: (c) => String(this.className || '').split(/\s+/).includes(c),
+        contains: (c) =>
+          String(this.className || '')
+            .split(/\s+/)
+            .includes(c),
         add: (c) => {
-          const arr = String(this.className || '').split(/\s+/).filter(Boolean);
+          const arr = String(this.className || '')
+            .split(/\s+/)
+            .filter(Boolean);
           if (!arr.includes(c)) arr.push(c);
           this.className = arr.join(' ');
         },
         remove: (c) => {
-          this.className = String(this.className || '').split(/\s+/).filter((x) => x && x !== c).join(' ');
+          this.className = String(this.className || '')
+            .split(/\s+/)
+            .filter((x) => x && x !== c)
+            .join(' ');
         },
         toggle: (c, f) => {
-          if (f) this.classList.add(c); else this.classList.remove(c);
+          if (f) this.classList.add(c);
+          else this.classList.remove(c);
         }
       };
     }
-    get id() { return this.attrs.get('id') || ''; }
-    set id(v) { this.setAttribute('id', String(v || '')); }
-    get className() { return this.attrs.get('class') || ''; }
-    set className(v) { this.attrs.set('class', String(v || '')); }
-    get textContent() { return this.children.length ? this._text + this.children.map((c) => c.textContent).join('') : this._text; }
-    set textContent(v) { this._text = String(v ?? ''); this.children = []; }
-    get innerHTML() { return this._html || ''; }
+    get id() {
+      return this.attrs.get('id') || '';
+    }
+    set id(v) {
+      this.setAttribute('id', String(v || ''));
+    }
+    get className() {
+      return this.attrs.get('class') || '';
+    }
+    set className(v) {
+      this.attrs.set('class', String(v || ''));
+    }
+    get textContent() {
+      return this.children.length
+        ? this._text + this.children.map((c) => c.textContent).join('')
+        : this._text;
+    }
+    set textContent(v) {
+      this._text = String(v ?? '');
+      this.children = [];
+    }
+    get innerHTML() {
+      return this._html || '';
+    }
     set innerHTML(v) {
       this._html = String(v || '');
       this.children = [];
@@ -440,7 +602,12 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) return true;
+        if (
+          cur === this.ownerDocument.body ||
+          cur === this.ownerDocument.head ||
+          cur === this.ownerDocument.documentElement
+        )
+          return true;
         cur = cur.parentElement;
       }
       return false;
@@ -448,12 +615,22 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
-    setAttribute(k, v) { this.attrs.set(k, String(v)); if (k === 'hidden') this.hidden = true; }
-    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
-    hasAttribute(k) { return k === 'hidden' ? this.hidden : this.attrs.has(k); }
-    removeAttribute(k) { this.attrs.delete(k); if (k === 'hidden') this.hidden = false; }
+    setAttribute(k, v) {
+      this.attrs.set(k, String(v));
+      if (k === 'hidden') this.hidden = true;
+    }
+    getAttribute(k) {
+      return this.attrs.has(k) ? this.attrs.get(k) : null;
+    }
+    hasAttribute(k) {
+      return k === 'hidden' ? this.hidden : this.attrs.has(k);
+    }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+      if (k === 'hidden') this.hidden = false;
+    }
     appendChild(c) {
       if (c.parentElement) c.remove();
       c.parentElement = this;
@@ -464,7 +641,8 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
       if (c.parentElement) c.remove();
       c.parentElement = this;
       const idx = ref ? this.children.indexOf(ref) : -1;
-      if (idx === -1) this.children.push(c); else this.children.splice(idx, 0, c);
+      if (idx === -1) this.children.push(c);
+      else this.children.splice(idx, 0, c);
       return c;
     }
     after(...nodes) {
@@ -486,13 +664,21 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
     }
     contains(other) {
       let cur = other;
-      while (cur) { if (cur === this) return true; cur = cur.parentElement; }
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentElement;
+      }
       return false;
     }
-    matches(sel) { return matchesSimple(this, sel); }
+    matches(sel) {
+      return matchesSimple(this, sel);
+    }
     closest(sel) {
       let cur = this;
-      while (cur) { if (matchesSimple(cur, sel)) return cur; cur = cur.parentElement; }
+      while (cur) {
+        if (matchesSimple(cur, sel)) return cur;
+        cur = cur.parentElement;
+      }
       return null;
     }
     querySelectorAll(sel) {
@@ -506,13 +692,17 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, []);
       this._listeners.get(type).push(fn);
     }
-    removeEventListener() { }
-    getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 640, right: 960, bottom: 640 }; }
+    removeEventListener() {}
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 960, height: 640, right: 960, bottom: 640 };
+    }
   }
 
   const doc = {
@@ -592,9 +782,17 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
   doc.body.appendChild(modal);
 
   class FakeMutationObserver {
-    constructor(cb) { this.cb = cb; this.active = false; observers.push(this); }
-    observe() { this.active = true; }
-    disconnect() { this.active = false; }
+    constructor(cb) {
+      this.cb = cb;
+      this.active = false;
+      observers.push(this);
+    }
+    observe() {
+      this.active = true;
+    }
+    disconnect() {
+      this.active = false;
+    }
   }
 
   const sandbox = {
@@ -629,9 +827,11 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
     window: {
       document: doc,
       AGHostSettingsNavAlign: navAlign,
-      addEventListener() { },
-      removeEventListener() { },
-      matchMedia: (q) => ({ matches: q.includes('prefers-reduced-motion') ? reducedMotion : false }),
+      addEventListener() {},
+      removeEventListener() {},
+      matchMedia: (q) => ({
+        matches: q.includes('prefers-reduced-motion') ? reducedMotion : false
+      }),
       getComputedStyle: () => ({
         display: 'flex',
         visibility: 'visible',
@@ -644,7 +844,8 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
         opacity: '1',
         paddingLeft: '10px',
         gap: '6px',
-        getPropertyValue: (k) => (k === '--foreground' || k === '--secondary-foreground' ? '#ececef' : '')
+        getPropertyValue: (k) =>
+          k === '--foreground' || k === '--secondary-foreground' ? '#ececef' : ''
       })
     },
     buildNativeSettingsHtml: () => '<section id="ag-ns-root" class="ag-ns-page"></section>',
@@ -658,7 +859,10 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
   sandbox.window.requestAnimationFrame = sandbox.requestAnimationFrame;
   sandbox.window.cancelAnimationFrame = sandbox.cancelAnimationFrame;
 
-  vm.runInNewContext(`${hostSettingsSrc}\nglobalThis.__createHostSettingsController = createHostSettingsController;`, sandbox);
+  vm.runInNewContext(
+    `${hostSettingsSrc}\nglobalThis.__createHostSettingsController = createHostSettingsController;`,
+    sandbox
+  );
 
   const ctrl = sandbox.__createHostSettingsController({
     t: (k) => (k === 'hostSettings.navLabel' ? 'Context Viewer' : k),
@@ -715,11 +919,19 @@ test('4. host-settings: 观察器 rAF 微批合并、幂等 O(1) 短路零重扫
 
   reducedMotion = false;
   assert.equal(ctrl.activateHostPage({ page: 'settings' }), true);
-  assert.equal(ctrl.getPageHost().getAttribute('data-ag-hs-entering'), 'true', '常规模式下切入插件页应触发轻量 GPU 进入微过渡');
+  assert.equal(
+    ctrl.getPageHost().getAttribute('data-ag-hs-entering'),
+    'true',
+    '常规模式下切入插件页应触发轻量 GPU 进入微过渡'
+  );
 
   reducedMotion = true;
   assert.equal(ctrl.activateHostPage({ page: 'accounts' }), true);
-  assert.equal(ctrl.getAccountsPageHost().getAttribute('data-ag-hs-entering'), null, 'prefers-reduced-motion: reduce 模式下不得附加动画标记');
+  assert.equal(
+    ctrl.getAccountsPageHost().getAttribute('data-ag-hs-entering'),
+    null,
+    'prefers-reduced-motion: reduce 模式下不得附加动画标记'
+  );
 
   ctrl.dispose();
   assert.equal(rafQueue.length, 0);

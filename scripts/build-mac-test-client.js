@@ -19,23 +19,36 @@ function argValue(name, fallback) {
 
 function hash(file) {
   const bytes = fs.readFileSync(file);
-  return crypto.createHash('sha256')
-    .update(bytes.subarray(16, 16 + bytes.readUInt32LE(12))).digest('hex');
+  return crypto
+    .createHash('sha256')
+    .update(bytes.subarray(16, 16 + bytes.readUInt32LE(12)))
+    .digest('hex');
 }
 
 function patch(js) {
   const start = 'async function startLanguageServer(port, csrf, options = {}) {';
   const flag = "            '--enable_sidecars',";
-  if ([start, flag].some(x => js.split(x).length !== 2) || js.includes('--inference_api_server_url'))
+  if (
+    [start, flag].some((x) => js.split(x).length !== 2) ||
+    js.includes('--inference_api_server_url')
+  )
     throw Error('Unexpected host source');
-  const end = flag + "\n        ];";
+  const end = flag + '\n        ];';
   if (!js.includes(end)) throw Error('Unexpected host argument list');
-  return js.replace(start, start + "\n    const cvEndpoint = await require('./cv/test-inference-host').endpoint();")
-    .replace(end, flag + "\n            '--inference_api_server_url', cvEndpoint,\n        ];\n" +
-      "        for (const key of ['--cloud_code_endpoint', '--api_server_url']) {\n" +
-      "            const idx = args.indexOf(key);\n" +
-      "            if (idx >= 0) args[idx + 1] = cvEndpoint;\n" +
-      "        }");
+  return js
+    .replace(
+      start,
+      start + "\n    const cvEndpoint = await require('./cv/test-inference-host').endpoint();"
+    )
+    .replace(
+      end,
+      flag +
+        "\n            '--inference_api_server_url', cvEndpoint,\n        ];\n" +
+        "        for (const key of ['--cloud_code_endpoint', '--api_server_url']) {\n" +
+        '            const idx = args.indexOf(key);\n' +
+        '            if (idx >= 0) args[idx + 1] = cvEndpoint;\n' +
+        '        }'
+    );
 }
 
 function detectSigningIdentity() {
@@ -52,7 +65,9 @@ function detectSigningIdentity() {
 
 async function build(options = {}) {
   const replace = Boolean(options.replace || process.argv.includes('--replace'));
-  const unlockMode = String(options.unlockMode || argValue('--unlock-mode', 'dynamic')).toLowerCase();
+  const unlockMode = String(
+    options.unlockMode || argValue('--unlock-mode', 'dynamic')
+  ).toLowerCase();
   if (!['default', 'fixed', 'dynamic'].includes(unlockMode)) {
     throw Error(`Unsupported --unlock-mode: ${unlockMode}`);
   }
@@ -63,11 +78,13 @@ async function build(options = {}) {
   if (!Number.isInteger(enhanceTier) || enhanceTier < 0 || enhanceTier > 4) {
     throw Error(`Unsupported --enhance-tier: ${rawTier}`);
   }
-  const chineseTitle = options.chineseTitle === undefined
-    ? !process.argv.includes('--no-chinese-title')
-    : Boolean(options.chineseTitle);
+  const chineseTitle =
+    options.chineseTitle === undefined
+      ? !process.argv.includes('--no-chinese-title')
+      : Boolean(options.chineseTitle);
   if (process.platform !== 'darwin') throw Error('Requires macOS');
-  if (fs.existsSync(dest) && !replace) throw Error('Requires an unused destination (pass --replace to overwrite)');
+  if (fs.existsSync(dest) && !replace)
+    throw Error('Requires an unused destination (pass --replace to overwrite)');
   run('codesign', ['--verify', '--strict', source]);
   fs.mkdirSync(home, { recursive: true });
   const work = fs.mkdtempSync(path.join(home, '.cv-build-'));
@@ -77,9 +94,10 @@ async function build(options = {}) {
     const plist = path.join(copy, 'Contents/Info.plist');
     const file = path.join(copy, 'Contents/Resources/app.asar');
     const key = 'ElectronAsarIntegrity.Resources/app\\.asar.hash';
-    const get = k => run('plutil', ['-extract', k, 'raw', plist]).toString().trim();
+    const get = (k) => run('plutil', ['-extract', k, 'raw', plist]).toString().trim();
     const set = (k, v) => run('plutil', ['-replace', k, '-string', v, plist]);
-    if (!/^2\.4\d\.\d+$/.test(get('CFBundleShortVersionString')) || get(key) !== hash(file)) throw Error('Unexpected baseline');
+    if (!/^2\.4\d\.\d+$/.test(get('CFBundleShortVersionString')) || get(key) !== hash(file))
+      throw Error('Unexpected baseline');
     const result = await install({
       path: file,
       stateDir: path.join(work, 'state'),
@@ -102,7 +120,9 @@ async function build(options = {}) {
         targetPath: lsPath,
         backupDir: unlockBackupDir,
         mode: unlockMode,
-        ...(unlockLimit !== undefined && Number.isFinite(unlockLimit) ? { limitTokens: unlockLimit } : {}),
+        ...(unlockLimit !== undefined && Number.isFinite(unlockLimit)
+          ? { limitTokens: unlockLimit }
+          : {}),
         skipProcessCheck: true
       });
       if (unlockRes?.ok) {
@@ -133,18 +153,31 @@ async function build(options = {}) {
       } else {
         const msg = enhRes?.error || 'unknown';
         if (options.strictEnhance || process.argv.includes('--strict-enhance')) {
-          throw Error(`Failed to apply language_server enhance (tier=${enhanceTier}, chineseTitle=${chineseTitle}): ${msg}`);
+          throw Error(
+            `Failed to apply language_server enhance (tier=${enhanceTier}, chineseTitle=${chineseTitle}): ${msg}`
+          );
         }
-        console.warn(`[warn] Skipping language_server enhance (tier=${enhanceTier}, chineseTitle=${chineseTitle}): ${msg}`);
+        console.warn(
+          `[warn] Skipping language_server enhance (tier=${enhanceTier}, chineseTitle=${chineseTitle}): ${msg}`
+        );
       }
     }
     set(key, hash(file));
     set('CFBundleDisplayName', 'Antigravity (Context Viewer)');
     set('CFBundleIdentifier', 'local.contextviewer.app');
-    set('NSLocalNetworkUsageDescription', 'Antigravity (Context Viewer) needs local network access to connect to LAN proxy servers and local/LAN model endpoints.');
+    set(
+      'NSLocalNetworkUsageDescription',
+      'Antigravity (Context Viewer) needs local network access to connect to LAN proxy servers and local/LAN model endpoints.'
+    );
     const signIdentity = options.signIdentity || detectSigningIdentity();
     if (signIdentity !== '-') {
-      run('codesign', ['--force', '--sign', signIdentity, '--preserve-metadata=entitlements', lsPath]);
+      run('codesign', [
+        '--force',
+        '--sign',
+        signIdentity,
+        '--preserve-metadata=entitlements',
+        lsPath
+      ]);
     }
     run('codesign', ['--force', '--sign', signIdentity, '--preserve-metadata=entitlements', copy]);
     run('codesign', ['--verify', '--deep', '--strict', copy]);
@@ -158,7 +191,11 @@ async function build(options = {}) {
       sidecar.targetPath = path.join(dest, 'Contents/Resources/bin/language_server');
       const targetBackupDir = getUnlockBackupDir();
       fs.mkdirSync(targetBackupDir, { recursive: true });
-      fs.writeFileSync(path.join(targetBackupDir, 'gate3b.json'), JSON.stringify(sidecar, null, 2), 'utf8');
+      fs.writeFileSync(
+        path.join(targetBackupDir, 'gate3b.json'),
+        JSON.stringify(sidecar, null, 2),
+        'utf8'
+      );
     }
     const enhBakSrc = path.join(enhanceBackupDir, 'language_server.orig.bak');
     if (enhanceApplied && fs.existsSync(enhBakSrc)) {
@@ -167,7 +204,13 @@ async function build(options = {}) {
       fs.copyFileSync(enhBakSrc, path.join(targetEnhanceDir, 'language_server.orig.bak'));
     }
     console.log(dest);
-  } finally { fs.rmSync(work, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
 }
-if (require.main === module) build().catch(e => { console.error(e.message); process.exitCode = 1; });
+if (require.main === module)
+  build().catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
+  });
 module.exports = { patch, build };

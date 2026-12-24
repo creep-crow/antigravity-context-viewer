@@ -56,7 +56,7 @@ function createIsolatedBatchSandbox(t) {
   t.after(() => {
     try {
       fs.rmSync(rootDir, { recursive: true, force: true });
-    } catch { }
+    } catch {}
   });
 
   return {
@@ -82,12 +82,7 @@ function buildMockPngBuffer(seedText) {
 }
 
 function seedMockSession(sandbox, spec) {
-  const {
-    sessionId,
-    title,
-    projectDir,
-    assistantReply = '已完成模块架构设计与校验。'
-  } = spec;
+  const { sessionId, title, projectDir, assistantReply = '已完成模块架构设计与校验。' } = spec;
 
   const sessionDir = path.join(sandbox.appDataDir, 'brain', sessionId);
   const logsDir = path.join(sessionDir, '.system_generated', 'logs');
@@ -131,14 +126,18 @@ function seedMockSession(sandbox, spec) {
   const wsMetaPath = path.join(sessionDir, 'workspace.json');
   fs.writeFileSync(
     wsMetaPath,
-    JSON.stringify({
-      schemaVersion: 1,
-      sessionId,
-      projectUri: projectBinding.projectUri,
-      workspaceUri: projectBinding.projectUri,
-      workspaceRoot: projectBinding.workspaceRoot,
-      projectName: projectBinding.projectName
-    }, null, 2) + '\n',
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        sessionId,
+        projectUri: projectBinding.projectUri,
+        workspaceUri: projectBinding.projectUri,
+        workspaceRoot: projectBinding.workspaceRoot,
+        projectName: projectBinding.projectName
+      },
+      null,
+      2
+    ) + '\n',
     'utf8'
   );
 
@@ -293,7 +292,9 @@ function createLightweightDomHarness() {
       const attrs = Array.from(this.attributes.entries())
         .map(([k, v]) => `${k}="${v}"`)
         .join(' ');
-      const open = attrs ? `<${this.tagName.toLowerCase()} ${attrs}>` : `<${this.tagName.toLowerCase()}>`;
+      const open = attrs
+        ? `<${this.tagName.toLowerCase()} ${attrs}>`
+        : `<${this.tagName.toLowerCase()}>`;
       return `${open}${this.innerHTML}</${this.tagName.toLowerCase()}>`;
     }
 
@@ -393,8 +394,12 @@ function createLightweightDomHarness() {
         ...eventObj,
         type,
         target: eventObj.target || this,
-        preventDefault() { ev.defaultPrevented = true; },
-        stopPropagation() { stopped = true; }
+        preventDefault() {
+          ev.defaultPrevented = true;
+        },
+        stopPropagation() {
+          stopped = true;
+        }
       };
       let cur = this;
       while (cur && !stopped) {
@@ -476,7 +481,10 @@ function createLightweightDomHarness() {
   }
 
   function matchesSelectorList(el, selectorList) {
-    const parts = String(selectorList || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const parts = String(selectorList || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     return parts.some((part) => matchesSingleCompound(el, part));
   }
 
@@ -506,8 +514,12 @@ function createLightweightDomHarness() {
       const ev = {
         type: '',
         target: doc.body,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.stopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.stopped = true;
+        },
         ...eventObj
       };
       const set = docListeners.get(ev.type);
@@ -570,7 +582,10 @@ test('批量置顶/取消置顶、批量归档清理与 #tag 归一化及 9 态�
     projectDir: sandbox.project1Dir
   });
 
-  const pinRes = batchSetPinned({ sessionIds: [s1.sessionId, s2.sessionId], pinned: true }, sandbox.opts);
+  const pinRes = batchSetPinned(
+    { sessionIds: [s1.sessionId, s2.sessionId], pinned: true },
+    sandbox.opts
+  );
   assert.equal(pinRes.ok, true);
   assert.equal(pinRes.count, 2);
   let state = getSessionBatchState(sandbox.opts);
@@ -585,23 +600,31 @@ test('批量置顶/取消置顶、批量归档清理与 #tag 归一化及 9 态�
   assert.equal(undoUnpin.ok, true);
   assert.equal(getSessionBatchState(sandbox.opts).sessions[s2.sessionId].pinned, true);
 
-  const tagRes = batchUpdateTags({
-    sessionIds: [s1.sessionId, s2.sessionId],
-    mode: 'add',
-    tags: ['#Frontend', '  ##URGENT ', '#Bug Fix', 'frontend']
-  }, sandbox.opts);
+  const tagRes = batchUpdateTags(
+    {
+      sessionIds: [s1.sessionId, s2.sessionId],
+      mode: 'add',
+      tags: ['#Frontend', '  ##URGENT ', '#Bug Fix', 'frontend']
+    },
+    sandbox.opts
+  );
   assert.equal(tagRes.ok, true);
   assert.deepEqual(tagRes.tagsBySession[s1.sessionId], ['frontend', 'urgent', 'bug-fix']);
   assert.deepEqual(tagRes.tagIndex.frontend.sort(), [s1.sessionId, s2.sessionId].sort());
 
-  const rawUserTags = JSON.parse(fs.readFileSync(path.join(sandbox.stateDir, USER_TAGS_FILENAME), 'utf8'));
+  const rawUserTags = JSON.parse(
+    fs.readFileSync(path.join(sandbox.stateDir, USER_TAGS_FILENAME), 'utf8')
+  );
   assert.deepEqual(rawUserTags.sessions[s1.sessionId], ['frontend', 'urgent', 'bug-fix']);
 
-  const removeTagRes = batchUpdateTags({
-    sessionIds: [s1.sessionId],
-    mode: 'remove',
-    tags: '#urgent'
-  }, sandbox.opts);
+  const removeTagRes = batchUpdateTags(
+    {
+      sessionIds: [s1.sessionId],
+      mode: 'remove',
+      tags: '#urgent'
+    },
+    sandbox.opts
+  );
   assert.equal(removeTagRes.ok, true);
   assert.deepEqual(removeTagRes.tagsBySession[s1.sessionId], ['frontend', 'bug-fix']);
 
@@ -610,28 +633,40 @@ test('批量置顶/取消置顶、批量归档清理与 #tag 归一化及 9 态�
     assert.equal(stRes.ok, true);
     assert.equal(stRes.status, validStatus);
   }
-  const badSt = batchSetStatus({ sessionIds: [s1.sessionId], status: 'unknown_magic_state' }, sandbox.opts);
+  const badSt = batchSetStatus(
+    { sessionIds: [s1.sessionId], status: 'unknown_magic_state' },
+    sandbox.opts
+  );
   assert.equal(badSt.ok, false);
   assert.equal(badSt.code, 'INVALID_STATUS');
 
-  const unconfirmedCleanup = batchSetArchived({
-    sessionIds: [s2.sessionId],
-    archived: true,
-    cleanup: true
-  }, sandbox.opts);
+  const unconfirmedCleanup = batchSetArchived(
+    {
+      sessionIds: [s2.sessionId],
+      archived: true,
+      cleanup: true
+    },
+    sandbox.opts
+  );
   assert.equal(unconfirmedCleanup.ok, false);
   assert.equal(unconfirmedCleanup.code, 'CONFIRMATION_REQUIRED');
   assert.equal(fs.existsSync(s2.sessionDir), true);
 
-  const cleanupToken = issueBatchConfirmToken({ action: 'archive_cleanup', sessionIds: [s2.sessionId] });
-  const confirmedCleanup = batchSetArchived({
-    sessionIds: [s2.sessionId],
-    archived: true,
-    cleanup: true,
-    unpinOnArchive: true,
-    confirmed: true,
-    confirmToken: cleanupToken
-  }, sandbox.opts);
+  const cleanupToken = issueBatchConfirmToken({
+    action: 'archive_cleanup',
+    sessionIds: [s2.sessionId]
+  });
+  const confirmedCleanup = batchSetArchived(
+    {
+      sessionIds: [s2.sessionId],
+      archived: true,
+      cleanup: true,
+      unpinOnArchive: true,
+      confirmed: true,
+      confirmToken: cleanupToken
+    },
+    sandbox.opts
+  );
   assert.equal(confirmedCleanup.ok, true);
   assert.equal(fs.existsSync(s2.sessionDir), false);
   assert.equal(getSessionBatchState(sandbox.opts).sessions[s2.sessionId].archived, true);
@@ -666,13 +701,16 @@ test('批量多格式导出 (MD / HTML / JSON)：逐文件落盘字节数与 SHA
 
   for (const fmt of ['md', 'html', 'json']) {
     const fmtDir = path.join(sandbox.exportDir, fmt);
-    const expRes = await batchExportSessions({
-      sessionIds: [s1.sessionId, s2.sessionId],
-      format: fmt,
-      outputDir: fmtDir,
-      bundle: true,
-      includeThinking: true
-    }, sandbox.opts);
+    const expRes = await batchExportSessions(
+      {
+        sessionIds: [s1.sessionId, s2.sessionId],
+        format: fmt,
+        outputDir: fmtDir,
+        bundle: true,
+        includeThinking: true
+      },
+      sandbox.opts
+    );
 
     assert.equal(expRes.ok, true);
     assert.equal(expRes.exportedCount, 2);
@@ -697,11 +735,14 @@ test('批量多格式导出 (MD / HTML / JSON)：逐文件落盘字节数与 SHA
     assert.ok(bundleText.includes('#architecture'));
   }
 
-  const inlineRes = await dispatchSessionBatchAction({
-    action: 'export',
-    sessionIds: [s1.sessionId, s2.sessionId],
-    format: 'json'
-  }, sandbox.opts);
+  const inlineRes = await dispatchSessionBatchAction(
+    {
+      action: 'export',
+      sessionIds: [s1.sessionId, s2.sessionId],
+      format: 'json'
+    },
+    sandbox.opts
+  );
   assert.equal(inlineRes.ok, true);
   assert.equal(typeof inlineRes.content, 'string');
   assert.equal(Buffer.byteLength(inlineRes.content, 'utf8'), inlineRes.bundleByteLength);
@@ -727,31 +768,40 @@ test('跨项目会话批量迁移 (Project1 -> Project2)：令牌防篡改、SHA
     projectDir: sandbox.project1Dir
   });
 
-  const preview = previewBatchImpact({
-    action: 'migrate_project',
-    sessionIds: [s1.sessionId, s2.sessionId],
-    targetProject: sandbox.project2Dir
-  }, sandbox.opts);
+  const preview = previewBatchImpact(
+    {
+      action: 'migrate_project',
+      sessionIds: [s1.sessionId, s2.sessionId],
+      targetProject: sandbox.project2Dir
+    },
+    sandbox.opts
+  );
   assert.equal(preview.ok, true);
   assert.equal(preview.sessionCount, 2);
   assert.ok(preview.totalBytes > 8000);
 
-  const tamperedProjectRes = batchMigrateSessionsProject({
-    sessionIds: [s1.sessionId, s2.sessionId],
-    targetProject: sandbox.project3Dir,
-    confirmed: true,
-    confirmToken: preview.confirmToken
-  }, sandbox.opts);
+  const tamperedProjectRes = batchMigrateSessionsProject(
+    {
+      sessionIds: [s1.sessionId, s2.sessionId],
+      targetProject: sandbox.project3Dir,
+      confirmed: true,
+      confirmToken: preview.confirmToken
+    },
+    sandbox.opts
+  );
   assert.equal(tamperedProjectRes.ok, false);
   assert.equal(tamperedProjectRes.code, 'CONFIRM_TOKEN_MISMATCH');
 
-  const migRes = batchMigrateSessionsProject({
-    sessionIds: [s1.sessionId, s2.sessionId],
-    sourceProject: sandbox.project1Dir,
-    targetProject: sandbox.project2Dir,
-    confirmed: true,
-    confirmToken: preview.confirmToken
-  }, sandbox.opts);
+  const migRes = batchMigrateSessionsProject(
+    {
+      sessionIds: [s1.sessionId, s2.sessionId],
+      sourceProject: sandbox.project1Dir,
+      targetProject: sandbox.project2Dir,
+      confirmed: true,
+      confirmToken: preview.confirmToken
+    },
+    sandbox.opts
+  );
   assert.equal(migRes.ok, true);
   assert.equal(migRes.count, 2);
 
@@ -771,7 +821,9 @@ test('跨项目会话批量迁移 (Project1 -> Project2)：令牌防篡改、SHA
 
     for (const origFile of seeded.initialManifest.files) {
       if (origFile.relPath === 'workspace.json') continue;
-      const curDigest = computeFileSha256Sync(path.join(seeded.sessionDir, ...origFile.relPath.split('/')));
+      const curDigest = computeFileSha256Sync(
+        path.join(seeded.sessionDir, ...origFile.relPath.split('/'))
+      );
       assert.equal(curDigest.size, origFile.size);
       assert.equal(curDigest.sha256, origFile.sha256);
     }
@@ -780,7 +832,11 @@ test('跨项目会话批量迁移 (Project1 -> Project2)：令牌防篡改、SHA
   const s3Current = scanDirectoryManifestSync(s3Untouched.sessionDir);
   assert.deepEqual(
     s3Current.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-    s3Untouched.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
+    s3Untouched.initialManifest.files.map((f) => ({
+      relPath: f.relPath,
+      size: f.size,
+      sha256: f.sha256
+    }))
   );
 
   const undoMig = undoBatchTransaction(migRes.txId, sandbox.opts);
@@ -789,7 +845,11 @@ test('跨项目会话批量迁移 (Project1 -> Project2)：令牌防篡改、SHA
     const afterUndoScan = scanDirectoryManifestSync(seeded.sessionDir);
     assert.deepEqual(
       afterUndoScan.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-      seeded.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
+      seeded.initialManifest.files.map((f) => ({
+        relPath: f.relPath,
+        size: f.size,
+        sha256: f.sha256
+      }))
     );
   }
   assert.equal(getSessionBatchState(sandbox.opts).workspaceMap[s1.sessionId], undefined);
@@ -820,19 +880,22 @@ test('跨项目迁移中途故障注入与字节损坏模拟：触发 SHA-256 �
     targetProject: sandbox.project2Dir
   });
 
-  const corruptRes = batchMigrateSessionsProject({
-    sessionIds: ids,
-    targetProject: sandbox.project2Dir,
-    confirmed: true,
-    confirmToken: token
-  }, {
-    ...sandbox.opts,
-    faultHook(ctx) {
-      if (ctx.phase === 'after_migrate_session_write' && ctx.index === 1) {
-        fs.appendFileSync(path.join(ctx.sessionDir, 'artifact.md'), 'CORRUPTED_BYTE', 'utf8');
+  const corruptRes = batchMigrateSessionsProject(
+    {
+      sessionIds: ids,
+      targetProject: sandbox.project2Dir,
+      confirmed: true,
+      confirmToken: token
+    },
+    {
+      ...sandbox.opts,
+      faultHook(ctx) {
+        if (ctx.phase === 'after_migrate_session_write' && ctx.index === 1) {
+          fs.appendFileSync(path.join(ctx.sessionDir, 'artifact.md'), 'CORRUPTED_BYTE', 'utf8');
+        }
       }
     }
-  });
+  );
 
   assert.equal(corruptRes.ok, false);
   assert.equal(corruptRes.code, 'SHA256_INTEGRITY_MISMATCH');
@@ -842,25 +905,32 @@ test('跨项目迁移中途故障注入与字节损坏模拟：触发 SHA-256 �
     const scanAfterRollback = scanDirectoryManifestSync(seeded.sessionDir);
     assert.deepEqual(
       scanAfterRollback.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-      seeded.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
+      seeded.initialManifest.files.map((f) => ({
+        relPath: f.relPath,
+        size: f.size,
+        sha256: f.sha256
+      }))
     );
   }
 
-  const ioFailRes = batchMigrateSessionsProject({
-    sessionIds: ids,
-    targetProject: sandbox.project2Dir,
-    confirmed: true,
-    confirmToken: token
-  }, {
-    ...sandbox.opts,
-    faultHook(ctx) {
-      if (ctx.phase === 'before_commit_meta') {
-        const err = new Error('Simulated ENOSPC disk full during meta commit');
-        err.code = 'ENOSPC';
-        throw err;
+  const ioFailRes = batchMigrateSessionsProject(
+    {
+      sessionIds: ids,
+      targetProject: sandbox.project2Dir,
+      confirmed: true,
+      confirmToken: token
+    },
+    {
+      ...sandbox.opts,
+      faultHook(ctx) {
+        if (ctx.phase === 'before_commit_meta') {
+          const err = new Error('Simulated ENOSPC disk full during meta commit');
+          err.code = 'ENOSPC';
+          throw err;
+        }
       }
     }
-  });
+  );
 
   assert.equal(ioFailRes.ok, false);
   assert.equal(ioFailRes.code, 'ENOSPC');
@@ -870,7 +940,11 @@ test('跨项目迁移中途故障注入与字节损坏模拟：触发 SHA-256 �
     const scanAfterRollback = scanDirectoryManifestSync(seeded.sessionDir);
     assert.deepEqual(
       scanAfterRollback.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-      seeded.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
+      seeded.initialManifest.files.map((f) => ({
+        relPath: f.relPath,
+        size: f.size,
+        sha256: f.sha256
+      }))
     );
   }
 });
@@ -889,9 +963,15 @@ test('批量安全删除自动备份保险箱与 undoBatchTransaction 100% SHA-2
   });
 
   batchSetPinned({ sessionIds: [s1.sessionId], pinned: true }, sandbox.opts);
-  batchUpdateTags({ sessionIds: [s1.sessionId, s2.sessionId], tags: ['#important', '#vision'] }, sandbox.opts);
+  batchUpdateTags(
+    { sessionIds: [s1.sessionId, s2.sessionId], tags: ['#important', '#vision'] },
+    sandbox.opts
+  );
 
-  const blockedDel = batchDeleteSessionsWithBackup({ sessionIds: [s1.sessionId, s2.sessionId] }, sandbox.opts);
+  const blockedDel = batchDeleteSessionsWithBackup(
+    { sessionIds: [s1.sessionId, s2.sessionId] },
+    sandbox.opts
+  );
   assert.equal(blockedDel.ok, false);
   assert.equal(blockedDel.code, 'CONFIRMATION_REQUIRED');
   assert.equal(fs.existsSync(s1.sessionDir), true);
@@ -900,11 +980,14 @@ test('批量安全删除自动备份保险箱与 undoBatchTransaction 100% SHA-2
     action: 'delete',
     sessionIds: [s1.sessionId, s2.sessionId]
   });
-  const delRes = batchDeleteSessionsWithBackup({
-    sessionIds: [s1.sessionId, s2.sessionId],
-    confirmed: true,
-    confirmToken: delToken
-  }, sandbox.opts);
+  const delRes = batchDeleteSessionsWithBackup(
+    {
+      sessionIds: [s1.sessionId, s2.sessionId],
+      confirmed: true,
+      confirmToken: delToken
+    },
+    sandbox.opts
+  );
 
   assert.equal(delRes.ok, true);
   assert.equal(delRes.count, 2);
@@ -923,7 +1006,11 @@ test('批量安全删除自动备份保险箱与 undoBatchTransaction 100% SHA-2
     assert.deepEqual(restoredScan.emptyDirs, seeded.initialManifest.emptyDirs);
     assert.deepEqual(
       restoredScan.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 })),
-      seeded.initialManifest.files.map((f) => ({ relPath: f.relPath, size: f.size, sha256: f.sha256 }))
+      seeded.initialManifest.files.map((f) => ({
+        relPath: f.relPath,
+        size: f.size,
+        sha256: f.sha256
+      }))
     );
   }
 
@@ -942,26 +1029,37 @@ test('顶层路由分发器 (dispatchSessionBatchAction / handleSessionBatchActi
 
   const sessions = [];
   for (let i = 1; i <= 6; i += 1) {
-    sessions.push(seedMockSession(sandbox, {
-      sessionId: `f000000${i}-1111-4111-8111-111111111111`,
-      title: `并发路由会话 ${i}`,
-      projectDir: sandbox.project1Dir
-    }));
+    sessions.push(
+      seedMockSession(sandbox, {
+        sessionId: `f000000${i}-1111-4111-8111-111111111111`,
+        title: `并发路由会话 ${i}`,
+        projectDir: sandbox.project1Dir
+      })
+    );
   }
 
   const concurrentResults = await Promise.all(
-    sessions.map((s, idx) => dispatchSessionBatchAction({
-      action: idx % 2 === 0 ? 'pin' : 'tags',
-      sessionIds: [s.sessionId],
-      pinned: true,
-      tags: [`#worker-${idx + 1}`]
-    }, sandbox.opts))
+    sessions.map((s, idx) =>
+      dispatchSessionBatchAction(
+        {
+          action: idx % 2 === 0 ? 'pin' : 'tags',
+          sessionIds: [s.sessionId],
+          pinned: true,
+          tags: [`#worker-${idx + 1}`]
+        },
+        sandbox.opts
+      )
+    )
   );
   for (const r of concurrentResults) {
     assert.equal(r.ok, true);
   }
 
-  const finalState = await handleSessionBatchAction('/session-batch-action', { action: 'state' }, sandbox.opts);
+  const finalState = await handleSessionBatchAction(
+    '/session-batch-action',
+    { action: 'state' },
+    sandbox.opts
+  );
   assert.equal(finalState.ok, true);
   for (let idx = 0; idx < sessions.length; idx += 1) {
     const sid = sessions[idx].sessionId;
@@ -985,21 +1083,27 @@ test('顶层路由分发器 (dispatchSessionBatchAction / handleSessionBatchActi
   };
 
   const targetSid = sessions[0].sessionId;
-  const preview = await dispatchSessionBatchAction({
-    action: 'preview',
-    targetAction: 'migrate_project',
-    sessionIds: [targetSid],
-    targetProject: sandbox.project2Dir
-  }, sandbox.opts);
+  const preview = await dispatchSessionBatchAction(
+    {
+      action: 'preview',
+      targetAction: 'migrate_project',
+      sessionIds: [targetSid],
+      targetProject: sandbox.project2Dir
+    },
+    sandbox.opts
+  );
   assert.equal(preview.ok, true);
 
-  const migUnderFlakyLock = await dispatchSessionBatchAction({
-    action: 'migrate_project',
-    sessionIds: [targetSid],
-    targetProject: sandbox.project2Dir,
-    confirmed: true,
-    confirmToken: preview.confirmToken
-  }, { ...sandbox.opts, fs: flakyFs });
+  const migUnderFlakyLock = await dispatchSessionBatchAction(
+    {
+      action: 'migrate_project',
+      sessionIds: [targetSid],
+      targetProject: sandbox.project2Dir,
+      confirmed: true,
+      confirmToken: preview.confirmToken
+    },
+    { ...sandbox.opts, fs: flakyFs }
+  );
 
   assert.equal(migUnderFlakyLock.ok, true);
   assert.equal(transientRenameFails, 0);
@@ -1030,7 +1134,10 @@ test('前端组件静态契约审计：导出挂载契约、mount/start 双暴�
     const rawVal = m[1].replace(/!important/gi, '').trim();
     if (rawVal === 'none') continue;
     const strippedParens = rawVal.replace(/\([^)]*\)/g, '');
-    const segments = strippedParens.split(',').map((s) => s.trim()).filter(Boolean);
+    const segments = strippedParens
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     for (const seg of segments) {
       const propName = seg.split(/\s+/)[0].toLowerCase();
       assert.ok(
@@ -1153,17 +1260,23 @@ test('前端控制器端到端交互测试：多选切换、Shift 连选、筛�
   const tagInput = doc.querySelector('[data-testid="ag-batch-tag-input"]');
   tagInput.value = '#MigrationReady #BatchUI';
   await controller.executeTagUpdateBatch('add');
-  assert.deepEqual(
-    getSessionBatchState(sandbox.opts).userTags[s1.sessionId],
-    ['migrationready', 'batchui']
-  );
+  assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[s1.sessionId], [
+    'migrationready',
+    'batchui'
+  ]);
 
   await controller.openConfirmDialog('migrate');
   const confirmModal = doc.querySelector('[data-testid="ag-batch-confirm-dialog"]');
   assert.equal(confirmModal.hidden, false);
   assert.equal(confirmModal.getAttribute('data-open'), 'true');
-  assert.ok(doc.querySelector('[data-testid="ag-batch-impact-sessions"]').textContent.includes('3'));
-  assert.ok(doc.querySelector('[data-testid="ag-batch-impact-backup"]').textContent.includes('session_batch_backups'));
+  assert.ok(
+    doc.querySelector('[data-testid="ag-batch-impact-sessions"]').textContent.includes('3')
+  );
+  assert.ok(
+    doc
+      .querySelector('[data-testid="ag-batch-impact-backup"]')
+      .textContent.includes('session_batch_backups')
+  );
 
   const targetInput = doc.querySelector('[data-testid="ag-batch-migrate-target-input"]');
   targetInput.value = sandbox.project2Dir;
@@ -1209,7 +1322,8 @@ test('跨窗口多会话交接简报生成器 (buildBatchHandoffBrief & actHando
     sessionId: 'h1111111-1111-4111-8111-111111111111',
     title: '重构会话批量引擎与交接简报',
     projectDir: sandbox.project1Dir,
-    assistantReply: '已在 `lib/meter-session-batch.js` 完成只读流式解析，详情见 [check-locales.js](file:///D:/Repo/scripts/check-locales.js#L150-L180)。'
+    assistantReply:
+      '已在 `lib/meter-session-batch.js` 完成只读流式解析，详情见 [check-locales.js](file:///D:/Repo/scripts/check-locales.js#L150-L180)。'
   });
 
   const s2 = seedMockSession(sandbox, {
@@ -1222,7 +1336,8 @@ test('跨窗口多会话交接简报生成器 (buildBatchHandoffBrief & actHando
       type: 'USER_INPUT',
       step_index: 0,
       created_at: '2026-12-24T08:10:00.000Z',
-      content: '<USER_REQUEST>\n第一轮目标：排查 `src/renderer/locales/ja.json` 与 `scripts/check-locales.js` 的缺失键\n</USER_REQUEST>'
+      content:
+        '<USER_REQUEST>\n第一轮目标：排查 `src/renderer/locales/ja.json` 与 `scripts/check-locales.js` 的缺失键\n</USER_REQUEST>'
     }),
     JSON.stringify({
       type: 'PLANNER_RESPONSE',
@@ -1236,14 +1351,16 @@ test('跨窗口多会话交接简报生成器 (buildBatchHandoffBrief & actHando
       type: 'USER_INPUT',
       step_index: 2,
       created_at: '2026-12-24T08:15:00.000Z',
-      content: '<USER_REQUEST>\n最后一轮推进：补齐 18 语翻译并校验 `tests/meter-20-languages.test.js` 全绿\n</USER_REQUEST>'
+      content:
+        '<USER_REQUEST>\n最后一轮推进：补齐 18 语翻译并校验 `tests/meter-20-languages.test.js` 全绿\n</USER_REQUEST>'
     }),
     JSON.stringify({
       type: 'PLANNER_RESPONSE',
       step_index: 3,
       created_at: '2026-12-24T08:15:12.000Z',
       model: 'Gemini Carbon (High)',
-      content: '最终结论：21 语词典同步完毕，所有占位符与非拉丁字符占比均达标，详见 `src/renderer/session-batch-manager.js`。'
+      content:
+        '最终结论：21 语词典同步完毕，所有占位符与非拉丁字符占比均达标，详见 `src/renderer/session-batch-manager.js`。'
     })
   ];
   fs.writeFileSync(s2.transcriptPath, `${multiTurnLines.join('\n')}\n`, 'utf8');
@@ -1254,9 +1371,12 @@ test('跨窗口多会话交接简报生成器 (buildBatchHandoffBrief & actHando
   const beforeS1Scan = scanDirectoryManifestSync(s1.sessionDir);
   const beforeS2Scan = scanDirectoryManifestSync(s2.sessionDir);
 
-  const briefRes = await buildBatchHandoffBrief({
-    sessionIds: [s1.sessionId, s2.sessionId]
-  }, sandbox.opts);
+  const briefRes = await buildBatchHandoffBrief(
+    {
+      sessionIds: [s1.sessionId, s2.sessionId]
+    },
+    sandbox.opts
+  );
 
   assert.equal(briefRes.ok, true);
   assert.equal(briefRes.sessionCount, 2);
@@ -1328,7 +1448,11 @@ test('跨窗口多会话交接简报生成器 (buildBatchHandoffBrief & actHando
   const handoffBtn = doc.querySelector('[data-testid="ag-batch-act-handoff"]');
   assert.ok(handoffBtn, '批量操作动作坞必须渲染 actHandoff 按钮');
   assert.ok(handoffBtn.innerHTML.includes('<svg'), 'actHandoff 必须使用纯线性 SVG 图标');
-  assert.equal(/\p{Extended_Pictographic}/u.test(handoffBtn.outerHTML), false, '严禁含有彩色 Emoji');
+  assert.equal(
+    /\p{Extended_Pictographic}/u.test(handoffBtn.outerHTML),
+    false,
+    '严禁含有彩色 Emoji'
+  );
   assert.ok(handoffBtn.textContent.includes('交接简报'));
 
   controller.setLang('en');
@@ -1371,22 +1495,33 @@ test('批量修改会话状态双轨闭环：同步写入 session_status_v1.json
   const sUntouched = 'c4444444-4444-4444-8444-444444444444';
 
   const statusStorePath = path.join(sandbox.appDataDir, 'session_status_v1.json');
-  fs.writeFileSync(statusStorePath, JSON.stringify({
-    version: '1.0.0',
-    updatedAt: '2026-12-24T00:00:00.000Z',
-    entries: {
-      [s1.sessionId]: { status: 'in_progress', updatedAt: 1700000001000, source: 'manual' },
-      [s3.sessionId]: { status: 'blocked', updatedAt: 1700000002000, source: 'manual' },
-      [sUntouched]: { status: 'todo', updatedAt: 1700000003000, source: 'manual' }
-    }
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    statusStorePath,
+    JSON.stringify(
+      {
+        version: '1.0.0',
+        updatedAt: '2026-12-24T00:00:00.000Z',
+        entries: {
+          [s1.sessionId]: { status: 'in_progress', updatedAt: 1700000001000, source: 'manual' },
+          [s3.sessionId]: { status: 'blocked', updatedAt: 1700000002000, source: 'manual' },
+          [sUntouched]: { status: 'todo', updatedAt: 1700000003000, source: 'manual' }
+        }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const dualOpts = { ...sandbox.opts, statusStorePath };
 
-  const setRes = batchSetStatus({
-    sessionIds: [s1.sessionId, s2.sessionId, s3.sessionId],
-    status: 'completed'
-  }, dualOpts);
+  const setRes = batchSetStatus(
+    {
+      sessionIds: [s1.sessionId, s2.sessionId, s3.sessionId],
+      status: 'completed'
+    },
+    dualOpts
+  );
   assert.equal(setRes.ok, true);
   assert.equal(setRes.status, 'completed');
   assert.equal(setRes.statusStorePath, statusStorePath);
@@ -1413,14 +1548,21 @@ test('批量修改会话状态双轨闭环：同步写入 session_status_v1.json
 
   const storeAfterUndo = JSON.parse(fs.readFileSync(statusStorePath, 'utf8'));
   assert.equal(storeAfterUndo.entries[s1.sessionId].status, 'in_progress');
-  assert.equal(storeAfterUndo.entries[s2.sessionId], undefined, '原本无状态的会话撤销后应从 session_status_v1.json 移除');
+  assert.equal(
+    storeAfterUndo.entries[s2.sessionId],
+    undefined,
+    '原本无状态的会话撤销后应从 session_status_v1.json 移除'
+  );
   assert.equal(storeAfterUndo.entries[s3.sessionId].status, 'blocked');
   assert.equal(storeAfterUndo.entries[sUntouched].status, 'todo');
 
-  const clearRes = batchSetStatus({
-    sessionIds: [s1.sessionId, s3.sessionId],
-    status: null
-  }, dualOpts);
+  const clearRes = batchSetStatus(
+    {
+      sessionIds: [s1.sessionId, s3.sessionId],
+      status: null
+    },
+    dualOpts
+  );
   assert.equal(clearRes.ok, true);
   assert.equal(clearRes.status, null);
   const storeAfterClear = JSON.parse(fs.readFileSync(statusStorePath, 'utf8'));
@@ -1438,12 +1580,15 @@ test('批量修改会话状态双轨闭环：同步写入 session_status_v1.json
   assert.equal(storeAfterUndoClear.entries[s1.sessionId].status, 'in_progress');
   assert.equal(storeAfterUndoClear.entries[s3.sessionId].status, 'blocked');
 
-  const escapedRes = await dispatchSessionBatchAction({
-    action: 'set_status',
-    sessionIds: [s1.sessionId],
-    status: 'shipped',
-    statusStorePath: path.join(os.homedir(), '.gemini', 'antigravity', 'session_status_v1.json')
-  }, sandbox.opts);
+  const escapedRes = await dispatchSessionBatchAction(
+    {
+      action: 'set_status',
+      sessionIds: [s1.sessionId],
+      status: 'shipped',
+      statusStorePath: path.join(os.homedir(), '.gemini', 'antigravity', 'session_status_v1.json')
+    },
+    sandbox.opts
+  );
   assert.equal(escapedRes.ok, false);
   assert.equal(escapedRes.code, 'SANDBOX_VIOLATION');
 
@@ -1497,9 +1642,15 @@ test('批量修改会话状态双轨闭环：同步写入 session_status_v1.json
   assert.ok(statusPanel);
   assert.equal(statusPanel.hidden, false);
   for (const st of VALID_SESSION_STATUSES) {
-    assert.ok(doc.querySelector(`[data-testid="ag-batch-status-${st}"]`), `状态面板应包含 ${st} 按钮`);
+    assert.ok(
+      doc.querySelector(`[data-testid="ag-batch-status-${st}"]`),
+      `状态面板应包含 ${st} 按钮`
+    );
   }
-  assert.ok(doc.querySelector('[data-testid="ag-batch-status-clear"]'), '状态面板应包含清除状态按钮');
+  assert.ok(
+    doc.querySelector('[data-testid="ag-batch-status-clear"]'),
+    '状态面板应包含清除状态按钮'
+  );
   assert.equal(/\p{Extended_Pictographic}/u.test(statusPanel.outerHTML), false);
 
   doc.dispatchEvent({ type: 'keydown', key: 'Escape', target: doc.body, preventDefault() {} });
@@ -1542,38 +1693,59 @@ test('批量状态撤销元数据保真：保留 auto source 与原始 updatedAt
   const statusStorePath = path.join(sandbox.appDataDir, 'session_status_v1.json');
   const origAutoTs = 1700001234000;
   const origManualTs = 1700005678000;
-  fs.writeFileSync(statusStorePath, JSON.stringify({
-    version: '1.0.0',
-    updatedAt: '2026-12-24T00:00:00.000Z',
-    entries: {
-      [sAuto.sessionId]: { status: 'in_progress', updatedAt: origAutoTs, source: 'auto' },
-      [sManual.sessionId]: { status: 'todo', updatedAt: origManualTs, source: 'manual' }
-    }
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    statusStorePath,
+    JSON.stringify(
+      {
+        version: '1.0.0',
+        updatedAt: '2026-12-24T00:00:00.000Z',
+        entries: {
+          [sAuto.sessionId]: { status: 'in_progress', updatedAt: origAutoTs, source: 'auto' },
+          [sManual.sessionId]: { status: 'todo', updatedAt: origManualTs, source: 'manual' }
+        }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const dualOpts = { ...sandbox.opts, statusStorePath };
 
-  const setRes = batchSetStatus({
-    sessionIds: [sAuto.sessionId, sManual.sessionId],
-    status: 'completed',
-    prevStatuses: {
-      [sAuto.sessionId]: { status: 'in_progress', updatedAt: origAutoTs, source: 'auto' },
-      [sManual.sessionId]: { status: 'todo', updatedAt: null, source: 'manual' }
-    }
-  }, dualOpts);
+  const setRes = batchSetStatus(
+    {
+      sessionIds: [sAuto.sessionId, sManual.sessionId],
+      status: 'completed',
+      prevStatuses: {
+        [sAuto.sessionId]: { status: 'in_progress', updatedAt: origAutoTs, source: 'auto' },
+        [sManual.sessionId]: { status: 'todo', updatedAt: null, source: 'manual' }
+      }
+    },
+    dualOpts
+  );
   assert.equal(setRes.ok, true);
   assert.equal(setRes.statusEntriesBySession[sAuto.sessionId].status, 'completed');
   assert.equal(setRes.statusEntriesBySession[sAuto.sessionId].source, 'manual');
 
-  const setRes2 = batchSetStatus({
-    sessionIds: [sAuto.sessionId],
-    status: 'blocked'
-  }, dualOpts);
+  const setRes2 = batchSetStatus(
+    {
+      sessionIds: [sAuto.sessionId],
+      status: 'blocked'
+    },
+    dualOpts
+  );
   const diskBeforeSkipUndo = fs.readFileSync(statusStorePath, 'utf8');
-  const undoSkippedRes = undoBatchTransaction(setRes2.txId, { ...sandbox.opts, syncStatusStore: false });
+  const undoSkippedRes = undoBatchTransaction(setRes2.txId, {
+    ...sandbox.opts,
+    syncStatusStore: false
+  });
   assert.equal(undoSkippedRes.ok, true);
   assert.equal(undoSkippedRes.statusStorePath, undefined);
-  assert.equal(fs.readFileSync(statusStorePath, 'utf8'), diskBeforeSkipUndo, 'syncStatusStore:false 时撤销不得触碰磁盘 session_status_v1.json');
+  assert.equal(
+    fs.readFileSync(statusStorePath, 'utf8'),
+    diskBeforeSkipUndo,
+    'syncStatusStore:false 时撤销不得触碰磁盘 session_status_v1.json'
+  );
 
   const undoRes = undoBatchTransaction(setRes.txId, dualOpts);
   assert.equal(undoRes.ok, true);
@@ -1592,13 +1764,20 @@ test('批量状态撤销元数据保真：保留 auto source 与原始 updatedAt
   assert.equal(diskAfterUndo.entries[sAuto.sessionId].updatedAt, origAutoTs);
   assert.equal(diskAfterUndo.entries[sManual.sessionId].updatedAt, origManualTs);
 
-  const setFromColdFrontend = batchSetStatus({
-    sessionIds: [sAuto.sessionId],
-    status: 'shipped',
-    prevStatuses: { [sAuto.sessionId]: null }
-  }, dualOpts);
+  const setFromColdFrontend = batchSetStatus(
+    {
+      sessionIds: [sAuto.sessionId],
+      status: 'shipped',
+      prevStatuses: { [sAuto.sessionId]: null }
+    },
+    dualOpts
+  );
   assert.equal(setFromColdFrontend.ok, true);
-  assert.equal(setFromColdFrontend.prevStatuses[sAuto.sessionId], 'in_progress', '磁盘存在权威状态时不得被未水合前端的 null 抹零');
+  assert.equal(
+    setFromColdFrontend.prevStatuses[sAuto.sessionId],
+    'in_progress',
+    '磁盘存在权威状态时不得被未水合前端的 null 抹零'
+  );
   const undoColdRes = undoBatchTransaction(setFromColdFrontend.txId, dualOpts);
   assert.equal(undoColdRes.ok, true);
   assert.deepEqual(undoColdRes.restoredStatusEntries[sAuto.sessionId], {
@@ -1626,8 +1805,15 @@ test('批量状态撤销元数据保真：保留 auto source 与原始 updatedAt
     invokeBatchAction: async (payload) => {
       if (payload.action === 'set_status') {
         callCount += 1;
-        await new Promise((resolve) => { releaseFirst = resolve; });
-        return { ok: true, txId: 'tx_serial_1', status: payload.status, statusBySession: { [sAuto.sessionId]: payload.status } };
+        await new Promise((resolve) => {
+          releaseFirst = resolve;
+        });
+        return {
+          ok: true,
+          txId: 'tx_serial_1',
+          status: payload.status,
+          statusBySession: { [sAuto.sessionId]: payload.status }
+        };
       }
       return { ok: true, transactions: [] };
     }
@@ -1657,15 +1843,26 @@ test('Issue C: resolveSessionStatusStorePath 与 meter-collector getSessionStatu
   assert.equal(SESSION_STATUS_STORE_FILENAME, 'session_status_v1.json');
 
   const sandbox = createIsolatedBatchSandbox(t);
-  assert.equal(resolveSessionStatusStorePath(sandbox.opts), null, '测试态未显式配置状态存储路径时必须返回 null');
   assert.equal(
-    resolveSessionStatusStorePath({ ...sandbox.opts, statusStorePath: path.join(sandbox.appDataDir, 'session_status_v1.json'), syncStatusStore: false }),
+    resolveSessionStatusStorePath(sandbox.opts),
+    null,
+    '测试态未显式配置状态存储路径时必须返回 null'
+  );
+  assert.equal(
+    resolveSessionStatusStorePath({
+      ...sandbox.opts,
+      statusStorePath: path.join(sandbox.appDataDir, 'session_status_v1.json'),
+      syncStatusStore: false
+    }),
     null,
     'syncStatusStore:false 必须显式跳过状态存储同步'
   );
 
   const expectedDirPath = path.resolve(collector.getSessionStatusStorePath(sandbox.appDataDir));
-  assert.equal(resolveSessionStatusStorePath({ ...sandbox.opts, statusStoreDir: sandbox.appDataDir }), expectedDirPath);
+  assert.equal(
+    resolveSessionStatusStorePath({ ...sandbox.opts, statusStoreDir: sandbox.appDataDir }),
+    expectedDirPath
+  );
   const planJsonPath = path.join(sandbox.appDataDir, 'custom_plan_v1.json');
   assert.equal(
     resolveSessionStatusStorePath({ ...sandbox.opts, statusStoreDir: planJsonPath }),
@@ -1673,7 +1870,11 @@ test('Issue C: resolveSessionStatusStorePath 与 meter-collector getSessionStatu
     'statusStoreDir 传入 .json 文件路径时应取其目录，与 getSessionStatusStorePath 保持一致'
   );
   assert.equal(
-    resolveSessionStatusStorePath({ ...sandbox.opts, agDir: sandbox.appDataDir, syncStatusStore: true }),
+    resolveSessionStatusStorePath({
+      ...sandbox.opts,
+      agDir: sandbox.appDataDir,
+      syncStatusStore: true
+    }),
     expectedDirPath
   );
   assert.equal(
@@ -1683,26 +1884,51 @@ test('Issue C: resolveSessionStatusStorePath 与 meter-collector getSessionStatu
   );
 
   assert.throws(
-    () => resolveSessionStatusStorePath({ ...sandbox.opts, statusStoreDir: path.join(os.homedir(), '.gemini', 'antigravity') }),
+    () =>
+      resolveSessionStatusStorePath({
+        ...sandbox.opts,
+        statusStoreDir: path.join(os.homedir(), '.gemini', 'antigravity')
+      }),
     (err) => err && err.code === 'SANDBOX_VIOLATION'
   );
   assert.throws(
-    () => resolveSessionStatusStorePath({ ...sandbox.opts, statusStoreDir: path.parse(sandbox.rootDir).root }),
+    () =>
+      resolveSessionStatusStorePath({
+        ...sandbox.opts,
+        statusStoreDir: path.parse(sandbox.rootDir).root
+      }),
     (err) => err && err.code === 'UNSAFE_ROOT_DIRECTORY'
   );
 
   const customAg = path.join(sandbox.rootDir, 'custom-ag');
   const fakeHome = path.join(sandbox.rootDir, 'fake-home');
   assert.equal(
-    path.resolve(path.join(resolveDefaultSessionStatusStoreDir({ AG_DIR: customAg }, () => fakeHome), SESSION_STATUS_STORE_FILENAME)),
+    path.resolve(
+      path.join(
+        resolveDefaultSessionStatusStoreDir({ AG_DIR: customAg }, () => fakeHome),
+        SESSION_STATUS_STORE_FILENAME
+      )
+    ),
     path.resolve(path.join(customAg, 'session_status_v1.json'))
   );
   assert.equal(
-    path.resolve(path.join(resolveDefaultSessionStatusStoreDir({ USERPROFILE: fakeHome }, () => path.join(sandbox.rootDir, 'ignored')), SESSION_STATUS_STORE_FILENAME)),
+    path.resolve(
+      path.join(
+        resolveDefaultSessionStatusStoreDir({ USERPROFILE: fakeHome }, () =>
+          path.join(sandbox.rootDir, 'ignored')
+        ),
+        SESSION_STATUS_STORE_FILENAME
+      )
+    ),
     path.resolve(path.join(fakeHome, '.gemini', 'antigravity', 'session_status_v1.json'))
   );
   assert.equal(
-    path.resolve(path.join(resolveDefaultSessionStatusStoreDir({ USERPROFILE: '   ' }, () => fakeHome), SESSION_STATUS_STORE_FILENAME)),
+    path.resolve(
+      path.join(
+        resolveDefaultSessionStatusStoreDir({ USERPROFILE: '   ' }, () => fakeHome),
+        SESSION_STATUS_STORE_FILENAME
+      )
+    ),
     path.resolve(path.join(fakeHome, '.gemini', 'antigravity', 'session_status_v1.json'))
   );
 
@@ -1711,10 +1937,10 @@ test('Issue C: resolveSessionStatusStorePath 与 meter-collector getSessionStatu
     "const path = require('node:path');",
     "const batch = require('./lib/meter-session-batch');",
     "const collector = require('./lib/meter-collector');",
-    "const a = batch.resolveSessionStatusStorePath({});",
-    "const b = path.resolve(collector.getSessionStatusStorePath());",
+    'const a = batch.resolveSessionStatusStorePath({});',
+    'const b = path.resolve(collector.getSessionStatusStorePath());',
     "if (a !== b) { console.error('MISMATCH:', a, '!==', b); process.exit(2); }",
-    "console.log(JSON.stringify({ resolved: a }));"
+    'console.log(JSON.stringify({ resolved: a }));'
   ].join(' ');
 
   const baseEnv = { ...process.env };
@@ -1722,24 +1948,56 @@ test('Issue C: resolveSessionStatusStorePath 与 meter-collector getSessionStatu
   delete baseEnv.AG_METER_TEST_MODE;
 
   const envWithAgDir = { ...baseEnv, AG_DIR: customAg };
-  const outAg = JSON.parse(execFileSync(process.execPath, ['-e', probeScript], { cwd: repoRoot, env: envWithAgDir, encoding: 'utf8' }));
+  const outAg = JSON.parse(
+    execFileSync(process.execPath, ['-e', probeScript], {
+      cwd: repoRoot,
+      env: envWithAgDir,
+      encoding: 'utf8'
+    })
+  );
   assert.equal(outAg.resolved, path.resolve(path.join(customAg, 'session_status_v1.json')));
 
   const dotJsonAgDir = path.join(sandbox.rootDir, 'profile.json');
   const envWithDotJsonAgDir = { ...baseEnv, AG_DIR: dotJsonAgDir };
-  const outDotJsonAg = JSON.parse(execFileSync(process.execPath, ['-e', probeScript], { cwd: repoRoot, env: envWithDotJsonAgDir, encoding: 'utf8' }));
-  assert.equal(outDotJsonAg.resolved, path.resolve(path.join(dotJsonAgDir, 'session_status_v1.json')));
+  const outDotJsonAg = JSON.parse(
+    execFileSync(process.execPath, ['-e', probeScript], {
+      cwd: repoRoot,
+      env: envWithDotJsonAgDir,
+      encoding: 'utf8'
+    })
+  );
+  assert.equal(
+    outDotJsonAg.resolved,
+    path.resolve(path.join(dotJsonAgDir, 'session_status_v1.json'))
+  );
 
   const envWithUserProfile = { ...baseEnv, USERPROFILE: fakeHome };
   delete envWithUserProfile.AG_DIR;
-  const outProfile = JSON.parse(execFileSync(process.execPath, ['-e', probeScript], { cwd: repoRoot, env: envWithUserProfile, encoding: 'utf8' }));
-  assert.equal(outProfile.resolved, path.resolve(path.join(fakeHome, '.gemini', 'antigravity', 'session_status_v1.json')));
+  const outProfile = JSON.parse(
+    execFileSync(process.execPath, ['-e', probeScript], {
+      cwd: repoRoot,
+      env: envWithUserProfile,
+      encoding: 'utf8'
+    })
+  );
+  assert.equal(
+    outProfile.resolved,
+    path.resolve(path.join(fakeHome, '.gemini', 'antigravity', 'session_status_v1.json'))
+  );
 
   const envHomedirFallback = { ...baseEnv };
   delete envHomedirFallback.AG_DIR;
   delete envHomedirFallback.USERPROFILE;
-  const outFallback = JSON.parse(execFileSync(process.execPath, ['-e', probeScript], { cwd: repoRoot, env: envHomedirFallback, encoding: 'utf8' }));
-  assert.ok(outFallback.resolved.endsWith(path.join('.gemini', 'antigravity', 'session_status_v1.json')));
+  const outFallback = JSON.parse(
+    execFileSync(process.execPath, ['-e', probeScript], {
+      cwd: repoRoot,
+      env: envHomedirFallback,
+      encoding: 'utf8'
+    })
+  );
+  assert.ok(
+    outFallback.resolved.endsWith(path.join('.gemini', 'antigravity', 'session_status_v1.json'))
+  );
 });
 
 test('批量影响预览异步元数据遍历：零文件内容读取、忽略原子临时文件、拦截符号链接与自定义同步 fs 回退', async (t) => {
@@ -1757,8 +2015,15 @@ test('批量影响预览异步元数据遍历：零文件内容读取、忽略�
   const missingSid = 'f3333333-3333-4333-8333-333333333333';
 
   // Seed atomic temp files that must be ignored during preview
-  fs.writeFileSync(path.join(s1.sessionDir, '.workspace.json.deadbeef.tmp'), 'temporary-data-ignored', 'utf8');
-  fs.writeFileSync(path.join(s2.sessionDir, '.system_generated', '.transcript.jsonl.0123abcd.tmp'), Buffer.alloc(4096, 0xaa));
+  fs.writeFileSync(
+    path.join(s1.sessionDir, '.workspace.json.deadbeef.tmp'),
+    'temporary-data-ignored',
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(s2.sessionDir, '.system_generated', '.transcript.jsonl.0123abcd.tmp'),
+    Buffer.alloc(4096, 0xaa)
+  );
 
   const manifest1 = scanDirectoryManifestSync(s1.sessionDir, fs, { ignoreAtomicTmp: true });
   const manifest2 = scanDirectoryManifestSync(s2.sessionDir, fs, { ignoreAtomicTmp: true });
@@ -1807,28 +2072,42 @@ test('批量影响预览异步元数据遍历：零文件内容读取、忽略�
   });
 
   const sessionIds = [s1.sessionId, s2.sessionId, missingSid];
-  const syncPreview = previewBatchImpact({
-    action: 'migrate_project',
-    sessionIds,
-    targetProject: sandbox.project2Dir
-  }, { ...sandbox.opts, fs: spyFs });
+  const syncPreview = previewBatchImpact(
+    {
+      action: 'migrate_project',
+      sessionIds,
+      targetProject: sandbox.project2Dir
+    },
+    { ...sandbox.opts, fs: spyFs }
+  );
 
   assert.equal(syncPreview.ok, true);
   assert.equal(syncPreview.sessionCount, 3);
   assert.equal(syncPreview.existingDiskSessions, 2);
   assert.equal(syncPreview.totalFiles, expectedFiles);
   assert.equal(syncPreview.totalBytes, expectedBytes);
-  assert.equal(syncReadCalls, 0, '同步 previewBatchImpact 不得调用 openSync / readSync / readFileSync');
+  assert.equal(
+    syncReadCalls,
+    0,
+    '同步 previewBatchImpact 不得调用 openSync / readSync / readFileSync'
+  );
 
   for (const routeAction of ['preview', 'preview_impact', 'impact']) {
-    const asyncPreview = await dispatchSessionBatchAction({
-      action: routeAction,
-      targetAction: 'migrate_project',
-      sessionIds,
-      targetProject: sandbox.project2Dir
-    }, { ...sandbox.opts, fs: spyFs });
+    const asyncPreview = await dispatchSessionBatchAction(
+      {
+        action: routeAction,
+        targetAction: 'migrate_project',
+        sessionIds,
+        targetProject: sandbox.project2Dir
+      },
+      { ...sandbox.opts, fs: spyFs }
+    );
 
-    assert.deepEqual(asyncPreview, syncPreview, `action=${routeAction} 返回契约必须与同步 previewBatchImpact 完全一致`);
+    assert.deepEqual(
+      asyncPreview,
+      syncPreview,
+      `action=${routeAction} 返回契约必须与同步 previewBatchImpact 完全一致`
+    );
   }
 
   assert.equal(syncReadCalls, 0, '异步 preview 不得调用 openSync / readSync / readFileSync');
@@ -1843,12 +2122,19 @@ test('批量影响预览异步元数据遍历：零文件内容读取、忽略�
     readdirSync: fs.readdirSync.bind(fs),
     realpathSync: fs.realpathSync.bind(fs)
   };
-  const fallbackPreview = await previewBatchImpactAsync({
-    action: 'migrate_project',
-    sessionIds,
-    targetProject: sandbox.project2Dir
-  }, { ...sandbox.opts, fs: syncOnlyFs });
-  assert.deepEqual(fallbackPreview, syncPreview, '缺少 fs.promises 的自定义 fs 应安全回退并返回一致结果');
+  const fallbackPreview = await previewBatchImpactAsync(
+    {
+      action: 'migrate_project',
+      sessionIds,
+      targetProject: sandbox.project2Dir
+    },
+    { ...sandbox.opts, fs: syncOnlyFs }
+  );
+  assert.deepEqual(
+    fallbackPreview,
+    syncPreview,
+    '缺少 fs.promises 的自定义 fs 应安全回退并返回一致结果'
+  );
 
   // Verify symlink child inside a session directory is rejected with SYMLINK_BLOCKED
   const externalTarget = path.join(sandbox.rootDir, 'outside-secret.txt');
@@ -1856,10 +2142,13 @@ test('批量影响预览异步元数据遍历：零文件内容读取、忽略�
   const childSymlink = path.join(s1.sessionDir, 'linked-artifact.txt');
   fs.symlinkSync(externalTarget, childSymlink);
 
-  const childSymlinkRes = await dispatchSessionBatchAction({
-    action: 'preview',
-    sessionIds: [s1.sessionId]
-  }, sandbox.opts);
+  const childSymlinkRes = await dispatchSessionBatchAction(
+    {
+      action: 'preview',
+      sessionIds: [s1.sessionId]
+    },
+    sandbox.opts
+  );
   assert.equal(childSymlinkRes.ok, false);
   assert.equal(childSymlinkRes.code, 'SYMLINK_BLOCKED');
   fs.unlinkSync(childSymlink);
@@ -1869,10 +2158,13 @@ test('批量影响预览异步元数据遍历：零文件内容读取、忽略�
   const symlinkSessionDir = path.join(sandbox.appDataDir, 'brain', symlinkSid);
   fs.symlinkSync(sandbox.project1Dir, symlinkSessionDir);
 
-  const rootSymlinkRes = await dispatchSessionBatchAction({
-    action: 'preview',
-    sessionIds: [symlinkSid]
-  }, sandbox.opts);
+  const rootSymlinkRes = await dispatchSessionBatchAction(
+    {
+      action: 'preview',
+      sessionIds: [symlinkSid]
+    },
+    sandbox.opts
+  );
   assert.equal(rootSymlinkRes.ok, false);
   assert.equal(rootSymlinkRes.code, 'SYMLINK_BLOCKED');
 
@@ -1880,11 +2172,13 @@ test('批量影响预览异步元数据遍历：零文件内容读取、忽略�
   const fileSid = 'f5555555-5555-4555-8555-555555555555';
   fs.writeFileSync(path.join(sandbox.appDataDir, 'brain', fileSid), 'not-a-dir', 'utf8');
 
-  const notDirRes = await dispatchSessionBatchAction({
-    action: 'preview',
-    sessionIds: [fileSid]
-  }, sandbox.opts);
+  const notDirRes = await dispatchSessionBatchAction(
+    {
+      action: 'preview',
+      sessionIds: [fileSid]
+    },
+    sandbox.opts
+  );
   assert.equal(notDirRes.ok, false);
   assert.equal(notDirRes.code, 'NOT_A_DIRECTORY');
 });
-

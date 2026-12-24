@@ -22,18 +22,29 @@ function createMockCommunityEnv(opts = {}) {
 
   function makeStyleObj() {
     const props = new Map();
-    return new Proxy({
-      cssText: '',
-      setProperty(k, v) { props.set(String(k), String(v)); this[k] = String(v); },
-      getPropertyValue(k) { return props.has(String(k)) ? props.get(String(k)) : (this[k] || ''); },
-      removeProperty(k) { props.delete(String(k)); delete this[k]; }
-    }, {
-      set(target, prop, value) {
-        target[prop] = value;
-        if (typeof prop === 'string') props.set(prop, String(value ?? ''));
-        return true;
+    return new Proxy(
+      {
+        cssText: '',
+        setProperty(k, v) {
+          props.set(String(k), String(v));
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return props.has(String(k)) ? props.get(String(k)) : this[k] || '';
+        },
+        removeProperty(k) {
+          props.delete(String(k));
+          delete this[k];
+        }
+      },
+      {
+        set(target, prop, value) {
+          target[prop] = value;
+          if (typeof prop === 'string') props.set(prop, String(value ?? ''));
+          return true;
+        }
       }
-    });
+    );
   }
 
   function makeEl(tag, ownerDoc) {
@@ -46,7 +57,7 @@ function createMockCommunityEnv(opts = {}) {
     let explicitTabIndex = null;
 
     const el = {
-      nodeType: tagUpper === '#TEXT' ? 3 : (tagUpper === '#FRAGMENT' ? 11 : 1),
+      nodeType: tagUpper === '#TEXT' ? 3 : tagUpper === '#FRAGMENT' ? 11 : 1,
       tagName: tagUpper,
       ownerDocument: ownerDoc,
       parentElement: null,
@@ -68,7 +79,13 @@ function createMockCommunityEnv(opts = {}) {
       _textContent: '',
       get tabIndex() {
         if (explicitTabIndex !== null) return explicitTabIndex;
-        if (tagUpper === 'BUTTON' || tagUpper === 'INPUT' || tagUpper === 'TEXTAREA' || tagUpper === 'SELECT' || tagUpper === 'A') {
+        if (
+          tagUpper === 'BUTTON' ||
+          tagUpper === 'INPUT' ||
+          tagUpper === 'TEXTAREA' ||
+          tagUpper === 'SELECT' ||
+          tagUpper === 'A'
+        ) {
           return 0;
         }
         return -1;
@@ -78,28 +95,46 @@ function createMockCommunityEnv(opts = {}) {
         explicitTabIndex = Number.isFinite(n) ? Math.trunc(n) : -1;
         attrs.set('tabindex', String(explicitTabIndex));
       },
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const prev = attrs.get('id');
         if (prev && ownerDoc._byId.get(prev) === el) ownerDoc._byId.delete(prev);
         attrs.set('id', String(v || ''));
         if (v) ownerDoc._byId.set(String(v), el);
       },
-      get className() { return Array.from(classSet).join(' '); },
+      get className() {
+        return Array.from(classSet).join(' ');
+      },
       set className(v) {
         classSet.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classSet.add(c));
       },
       classList: {
-        add(...cs) { cs.forEach((c) => classSet.add(c)); },
-        remove(...cs) { cs.forEach((c) => classSet.delete(c)); },
-        contains(c) { return classSet.has(c); },
+        add(...cs) {
+          cs.forEach((c) => classSet.add(c));
+        },
+        remove(...cs) {
+          cs.forEach((c) => classSet.delete(c));
+        },
+        contains(c) {
+          return classSet.has(c);
+        },
         toggle(c, force) {
           if (force === undefined) {
-            if (classSet.has(c)) { classSet.delete(c); return false; }
-            classSet.add(c); return true;
+            if (classSet.has(c)) {
+              classSet.delete(c);
+              return false;
+            }
+            classSet.add(c);
+            return true;
           }
-          if (force) classSet.add(c); else classSet.delete(c);
+          if (force) classSet.add(c);
+          else classSet.delete(c);
           return Boolean(force);
         }
       },
@@ -111,8 +146,12 @@ function createMockCommunityEnv(opts = {}) {
         el._textContent = String(v ?? '');
         children.length = 0;
       },
-      get firstChild() { return children[0] || null; },
-      get childElementCount() { return children.length; },
+      get firstChild() {
+        return children[0] || null;
+      },
+      get childElementCount() {
+        return children.length;
+      },
       setAttribute(k, v) {
         const key = String(k);
         const val = String(v);
@@ -124,8 +163,12 @@ function createMockCommunityEnv(opts = {}) {
           explicitTabIndex = Number.isFinite(n) ? Math.trunc(n) : -1;
         }
       },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
       removeAttribute(k) {
         const key = String(k);
         attrs.delete(key);
@@ -180,7 +223,9 @@ function createMockCommunityEnv(opts = {}) {
         if (!listeners.has(ev)) listeners.set(ev, new Set());
         listeners.get(ev).add(fn);
       },
-      removeEventListener(ev, fn) { listeners.get(ev)?.delete(fn); },
+      removeEventListener(ev, fn) {
+        listeners.get(ev)?.delete(fn);
+      },
       dispatchEvent(ev) {
         const eventObj = ev && typeof ev === 'object' ? ev : { type: String(ev) };
         if (!eventObj.target) eventObj.target = el;
@@ -192,7 +237,9 @@ function createMockCommunityEnv(opts = {}) {
       click() {
         el.dispatchEvent({ type: 'click', target: el, stopPropagation() {}, preventDefault() {} });
       },
-      focus() { ownerDoc.activeElement = el; },
+      focus() {
+        ownerDoc.activeElement = el;
+      },
       blur() {},
       contains(node) {
         if (!node) return false;
@@ -234,7 +281,10 @@ function createMockCommunityEnv(opts = {}) {
         return true;
       },
       closest(sel) {
-        const parts = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean);
         let cur = el;
         while (cur) {
           if (parts.some((p) => cur.matches?.(p))) return cur;
@@ -244,7 +294,10 @@ function createMockCommunityEnv(opts = {}) {
       },
       querySelectorAll(sel) {
         const results = [];
-        const groups = String(sel || '').split(',').map((g) => g.trim()).filter(Boolean);
+        const groups = String(sel || '')
+          .split(',')
+          .map((g) => g.trim())
+          .filter(Boolean);
         const matchesChain = (node, chain) => {
           const tokens = chain.split(/\s+/).filter(Boolean);
           if (!tokens.length) return false;
@@ -273,11 +326,15 @@ function createMockCommunityEnv(opts = {}) {
         walk(el);
         return results;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
       getBoundingClientRect() {
         return { left: 0, top: 0, width: 1200, height: 800, right: 1200, bottom: 800 };
       },
-      getAnimations() { return []; }
+      getAnimations() {
+        return [];
+      }
     };
     return el;
   }
@@ -287,22 +344,36 @@ function createMockCommunityEnv(opts = {}) {
     visibilityState: 'visible',
     activeElement: null,
     _byId: new Map(),
-    createElement(tag) { return makeEl(tag, doc); },
-    createElementNS(_ns, tag) { return makeEl(tag, doc); },
+    createElement(tag) {
+      return makeEl(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return makeEl(tag, doc);
+    },
     createTextNode(text) {
       const n = makeEl('#TEXT', doc);
       n._textContent = String(text ?? '');
       return n;
     },
-    createDocumentFragment() { return makeEl('#FRAGMENT', doc); },
-    getElementById(id) { return doc._byId.get(id) || null; },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    createDocumentFragment() {
+      return makeEl('#FRAGMENT', doc);
+    },
+    getElementById(id) {
+      return doc._byId.get(id) || null;
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     addEventListener(ev, fn) {
       if (!docListeners.has(ev)) docListeners.set(ev, new Set());
       docListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) { docListeners.get(ev)?.delete(fn); },
+    removeEventListener(ev, fn) {
+      docListeners.get(ev)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = docListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -339,12 +410,16 @@ function createMockCommunityEnv(opts = {}) {
       const id = setTimeout(() => cb(Date.now()), 0);
       return id;
     },
-    cancelAnimationFrame(id) { clearTimeout(id); },
+    cancelAnimationFrame(id) {
+      clearTimeout(id);
+    },
     addEventListener(ev, fn) {
       if (!winListeners.has(ev)) winListeners.set(ev, new Set());
       winListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) { winListeners.get(ev)?.delete(fn); },
+    removeEventListener(ev, fn) {
+      winListeners.get(ev)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -506,15 +581,17 @@ test('R7-06A：按帖隔离 threadLoadSeqByNum，后台刷 #161 与筛选搜索�
     number: 161,
     syncedAt: Date.now(),
     thread: threads[0],
-    comments: [{
-      id: 'gh-161001',
-      commentId: 161001,
-      threadNumber: 161,
-      floor: 1,
-      author: 'elviscjn-cjn',
-      createdMs: Date.now(),
-      body: 'Background 161 reply'
-    }],
+    comments: [
+      {
+        id: 'gh-161001',
+        commentId: 161001,
+        threadNumber: 161,
+        floor: 1,
+        author: 'elviscjn-cjn',
+        createdMs: Date.now(),
+        body: 'Background 161 reply'
+      }
+    ],
     totalComments: 1
   });
   const bg161Res = await bg161Promise;
@@ -528,15 +605,17 @@ test('R7-06A：按帖隔离 threadLoadSeqByNum，后台刷 #161 与筛选搜索�
     number: 463,
     syncedAt: Date.now(),
     thread: threads[1],
-    comments: [{
-      id: 'gh-463001',
-      commentId: 463001,
-      threadNumber: 463,
-      floor: 1,
-      author: 'alice',
-      createdMs: Date.now(),
-      body: 'Loaded 463 floor 1'
-    }],
+    comments: [
+      {
+        id: 'gh-463001',
+        commentId: 463001,
+        threadNumber: 463,
+        floor: 1,
+        author: 'alice',
+        createdMs: Date.now(),
+        body: 'Loaded 463 floor 1'
+      }
+    ],
     totalComments: 1
   });
   await new Promise((r) => setTimeout(r, 20));
@@ -554,15 +633,17 @@ test('R7-06A：按帖隔离 threadLoadSeqByNum，后台刷 #161 与筛选搜索�
     number: 463,
     syncedAt: Date.now(),
     thread: threads[1],
-    comments: [{
-      id: 'gh-463002',
-      commentId: 463002,
-      threadNumber: 463,
-      floor: 2,
-      author: 'alice',
-      createdMs: Date.now(),
-      body: 'Newest 463 snapshot'
-    }],
+    comments: [
+      {
+        id: 'gh-463002',
+        commentId: 463002,
+        threadNumber: 463,
+        floor: 2,
+        author: 'alice',
+        createdMs: Date.now(),
+        body: 'Newest 463 snapshot'
+      }
+    ],
     totalComments: 1
   });
   const fastRes = await fast463;
@@ -574,15 +655,17 @@ test('R7-06A：按帖隔离 threadLoadSeqByNum，后台刷 #161 与筛选搜索�
     number: 463,
     syncedAt: Date.now() - 5000,
     thread: threads[1],
-    comments: [{
-      id: 'gh-463000',
-      commentId: 463000,
-      threadNumber: 463,
-      floor: 1,
-      author: 'alice',
-      createdMs: Date.now() - 5000,
-      body: 'Stale 463 snapshot'
-    }],
+    comments: [
+      {
+        id: 'gh-463000',
+        commentId: 463000,
+        threadNumber: 463,
+        floor: 1,
+        author: 'alice',
+        createdMs: Date.now() - 5000,
+        body: 'Stale 463 snapshot'
+      }
+    ],
     totalComments: 1
   });
   const slowRes = await slow463;
@@ -644,7 +727,15 @@ test('R7-06B：threadMutationEpochByNum 保护在途旧 loadThread 返回时不�
         staleLoadDeferred = createDeferred();
         return await staleLoadDeferred.promise;
       }
-      return { ok: true, mode: 'thread', number: payload.number, syncedAt: Date.now(), thread: threads[0], comments: [], totalComments: 0 };
+      return {
+        ok: true,
+        mode: 'thread',
+        number: payload.number,
+        syncedAt: Date.now(),
+        thread: threads[0],
+        comments: [],
+        totalComments: 0
+      };
     },
     postLoungeComment: async (payload) => {
       if (payload.action === 'react') {
@@ -675,7 +766,10 @@ test('R7-06B：threadMutationEpochByNum 保护在途旧 loadThread 返回时不�
   ctrl.selectThread(463, { force: true });
   assert.ok(staleLoadDeferred);
 
-  const postRes = await ctrl.postMessage({ number: 463, body: 'Fresh reply sent during inflight load' });
+  const postRes = await ctrl.postMessage({
+    number: 463,
+    body: 'Fresh reply sent during inflight load'
+  });
   assert.equal(postRes.ok, true);
 
   const reactCommentRes = await ctrl.sendReaction({
@@ -704,11 +798,13 @@ test('R7-06B：threadMutationEpochByNum 保护在途旧 loadThread 返回时不�
       reactions: { '+1': 1, heart: 0, hooray: 0, rocket: 0, eyes: 0 },
       reactionsCount: 1
     },
-    comments: [{
-      ...initialComment,
-      reactions: { '+1': 1, heart: 0, hooray: 0, rocket: 0, eyes: 0 },
-      reactionsCount: 1
-    }],
+    comments: [
+      {
+        ...initialComment,
+        reactions: { '+1': 1, heart: 0, hooray: 0, rocket: 0, eyes: 0 },
+        reactionsCount: 1
+      }
+    ],
     totalComments: 1
   });
 
@@ -930,7 +1026,10 @@ test('R7-07A & R7-07B：injectLiveDanmakuBubble 双点对称插入 + 单轨上�
   assert.ok(pageTrack);
   assertTrackSymmetricAndAccessible(pageTrack, 14);
 
-  const pendingFullDanmaku = ctrl.postMessage({ number: 161, body: 'Paired live shot #1', fromDanmaku: true }, pageEl);
+  const pendingFullDanmaku = ctrl.postMessage(
+    { number: 161, body: 'Paired live shot #1', fromDanmaku: true },
+    pageEl
+  );
   assertTrackSymmetricAndAccessible(pageTrack, 14, 'Paired live shot #1');
 
   commentDeferred.resolve({
@@ -954,7 +1053,10 @@ test('R7-07A & R7-07B：injectLiveDanmakuBubble 双点对称插入 + 单轨上�
   assert.ok(floatingTrack);
   assertTrackSymmetricAndAccessible(floatingTrack, 14);
 
-  const pendingFloatDanmaku = ctrl.postMessage({ number: 161, body: 'Paired floating shot #2', fromDanmaku: true }, floatingEl);
+  const pendingFloatDanmaku = ctrl.postMessage(
+    { number: 161, body: 'Paired floating shot #2', fromDanmaku: true },
+    floatingEl
+  );
   assertTrackSymmetricAndAccessible(floatingTrack, 14, 'Paired floating shot #2');
 
   commentDeferred.resolve({
@@ -981,7 +1083,13 @@ test('R7-07C：isCommunityDocHidden 将负坐标最小化阈值收紧至 <= -300
     document: env.doc,
     window: env.win,
     storage: env.storage,
-    fetchLoungeFeed: async () => ({ ok: true, mode: 'index', syncedAt: Date.now(), threads: [], recentComments: [] })
+    fetchLoungeFeed: async () => ({
+      ok: true,
+      mode: 'index',
+      syncedAt: Date.now(),
+      threads: [],
+      recentComments: []
+    })
   });
 
   ctrl.openFullPage();

@@ -198,7 +198,9 @@ function createHarness() {
     clearInterval: clearIntervalMock,
     tickAllIntervals,
     now: () => nowMs,
-    advanceNow: (delta) => { nowMs += delta; },
+    advanceNow: (delta) => {
+      nowMs += delta;
+    },
     stats() {
       return {
         rafScheduledCount,
@@ -217,7 +219,11 @@ function createHarness() {
   };
 }
 
-function createAuditedScrollNode({ scrollHeight = 1200, clientHeight = 400, scrollTop = 200 } = {}) {
+function createAuditedScrollNode({
+  scrollHeight = 1200,
+  clientHeight = 400,
+  scrollTop = 200
+} = {}) {
   let _sh = scrollHeight;
   let _ch = clientHeight;
   let _st = scrollTop;
@@ -361,7 +367,11 @@ test('W12-A 1/8 plugin-gate: 隐藏态挂起冗余 DOM 扫描与属性同步、�
   assert.equal(resolveTargetCalls, 0, '隐藏态不得执行任何 DOM 挂载目标扫描');
   assert.equal(target.writes.length, 0, '隐藏态不得执行任何 DOM 属性改写');
   assert.equal(fetchCalls, 0, '隐藏态不得发起状态轮询');
-  assert.equal(h.stats().activeIntervalCount, 0, '隐藏态且存在 document 时应暂停物理定时器实现零唤醒');
+  assert.equal(
+    h.stats().activeIntervalCount,
+    0,
+    '隐藏态且存在 document 时应暂停物理定时器实现零唤醒'
+  );
   assert.equal(h.stats().activeObserverCount, 0, '隐藏态下 MutationObserver 应处于挂起断开状态');
   assert.equal(h.stats().activeRafCount, 0, '隐藏态不得排队补刷 rAF');
 
@@ -420,7 +430,11 @@ test('W12-A 2/8 plugin-gate: visibilitychange 恢复可见时通过单帧 rAF �
   h.doc.dispatchVisibility('visible');
   assert.equal(h.stats().activeRafCount, 1, '重复可见事件必须合并到同一挂起帧');
   h.doc.dispatchVisibility('hidden');
-  assert.equal(h.stats().activeRafCount, 0, '未执行帧前再次隐藏必须 cancelAnimationFrame 清理挂起帧');
+  assert.equal(
+    h.stats().activeRafCount,
+    0,
+    '未执行帧前再次隐藏必须 cancelAnimationFrame 清理挂起帧'
+  );
   assert.equal(target.writes.length, writesBeforeHide, '被取消的帧不得写入 DOM');
 
   h.doc.dispatchVisibility('visible');
@@ -456,7 +470,9 @@ test('W12-A 3/8 plugin-gate: 紧凑签名脏检查跳过无变重复 DOM 属性�
     initialEnabled: true,
     document: h.doc,
     resolveSyncTarget: () => currentTarget,
-    onSyncDom: () => { onSyncCalls += 1; },
+    onSyncDom: () => {
+      onSyncCalls += 1;
+    },
     fetchState: async () => ({ enabled: true })
   });
 
@@ -537,7 +553,11 @@ test('W12-A 4/8 plugin-gate: 50 轮创建/隐藏/挂起帧/观察器/销毁循�
 
 test('W12-A 5/8 quota-scroll-guard: 滚动与触摸/滚轮守卫监听全部采用 { passive: true } 且绝不阻塞普通滚动', () => {
   const h = createHarness();
-  const scrollNode = createAuditedScrollNode({ scrollHeight: 1600, clientHeight: 400, scrollTop: 320 });
+  const scrollNode = createAuditedScrollNode({
+    scrollHeight: 1600,
+    clientHeight: 400,
+    scrollTop: 320
+  });
 
   const guard = quotaScrollGuardMod.createQuotaScrollGuard({
     document: h.doc,
@@ -555,12 +575,23 @@ test('W12-A 5/8 quota-scroll-guard: 滚动与触摸/滚轮守卫监听全部采�
   assert.equal(newlyBound, 1);
 
   const registered = scrollNode.getAllRegisteredListeners();
-  for (const evtName of ['scroll', 'wheel', 'touchstart', 'touchmove', 'mousedown', 'pointerdown', 'keydown']) {
+  for (const evtName of [
+    'scroll',
+    'wheel',
+    'touchstart',
+    'touchmove',
+    'mousedown',
+    'pointerdown',
+    'keydown'
+  ]) {
     const found = registered.find((x) => x.type === evtName);
     assert.ok(found, `必须绑定 ${evtName} 守卫监听`);
     assert.equal(found.options?.passive, true, `${evtName} 监听必须显式声明 { passive: true }`);
   }
-  assert.ok(registered.every((x) => x.options?.passive === true), '容器上所有守卫监听都必须是 passive: true');
+  assert.ok(
+    registered.every((x) => x.options?.passive === true),
+    '容器上所有守卫监听都必须是 passive: true'
+  );
   assert.equal(h.docListeners.length, 1);
   assert.equal(h.docListeners[0].type, 'visibilitychange');
   assert.equal(h.docListeners[0].options?.passive, true);
@@ -582,7 +613,11 @@ test('W12-A 5/8 quota-scroll-guard: 滚动与触摸/滚轮守卫监听全部采�
 
 test('W12-A 6/8 quota-scroll-guard: 后台隐藏态零边界几何测量回流，恢复可见单帧合并补刷', () => {
   const h = createHarness();
-  const scrollNode = createAuditedScrollNode({ scrollHeight: 1400, clientHeight: 400, scrollTop: 420 });
+  const scrollNode = createAuditedScrollNode({
+    scrollHeight: 1400,
+    clientHeight: 400,
+    scrollTop: 420
+  });
   let resolveCalls = 0;
 
   const guard = quotaScrollGuardMod.createQuotaScrollGuard({
@@ -622,7 +657,11 @@ test('W12-A 6/8 quota-scroll-guard: 后台隐藏态零边界几何测量回流�
   scrollNode.emit('touchmove');
 
   assert.equal(resolveCalls, resolvesBeforeHidden, '隐藏态不得重复调用 resolveContainers 扫描 DOM');
-  assert.equal(scrollNode.getTotalReflowReads(), 0, '隐藏态必须零 scrollHeight/clientHeight/scrollTop 边界几何测量回流');
+  assert.equal(
+    scrollNode.getTotalReflowReads(),
+    0,
+    '隐藏态必须零 scrollHeight/clientHeight/scrollTop 边界几何测量回流'
+  );
   assert.equal(scrollNode.getWrites(), 0, '隐藏态不得写入 scrollTop');
   assert.equal(h.stats().activeTimeoutCount, 0, '隐藏态不得创建延迟恢复定时器');
   assert.ok(guard.getState().skippedHiddenReflowCount >= 6, '应记录隐藏态跳过的几何回流次数');
@@ -677,13 +716,25 @@ test('W12-A 7/8 quota-scroll-guard: 批量读后写防布局抖动、定时自�
   assert.equal(inner.getRawScrollTop(), 500);
   assert.equal(outer.getRawScrollTop(), 220);
 
-  assert.deepEqual(inner.getReads(), { scrollHeight: 1, clientHeight: 1, scrollTop: 1 }, '单次恢复每个几何属性仅允许读取 1 次且写后不得回读');
-  assert.deepEqual(outer.getReads(), { scrollHeight: 1, clientHeight: 1, scrollTop: 1 }, '外层容器几何属性仅允许读取 1 次且写后不得回读');
+  assert.deepEqual(
+    inner.getReads(),
+    { scrollHeight: 1, clientHeight: 1, scrollTop: 1 },
+    '单次恢复每个几何属性仅允许读取 1 次且写后不得回读'
+  );
+  assert.deepEqual(
+    outer.getReads(),
+    { scrollHeight: 1, clientHeight: 1, scrollTop: 1 },
+    '外层容器几何属性仅允许读取 1 次且写后不得回读'
+  );
 
   guard.armRestoreAfterRedraw(snap, 'timer_autoclean');
   assert.equal(guard.getState().activeTimerCount, 1);
   h.fireAllTimeouts();
-  assert.equal(guard.getState().activeTimerCount, 0, '延迟恢复定时器执行后应自动清零 activeTimerCount');
+  assert.equal(
+    guard.getState().activeTimerCount,
+    0,
+    '延迟恢复定时器执行后应自动清零 activeTimerCount'
+  );
   guard.destroy();
 
   for (let i = 0; i < 50; i++) {

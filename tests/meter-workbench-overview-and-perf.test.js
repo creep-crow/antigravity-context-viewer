@@ -75,7 +75,11 @@ class MiniCdpClient {
     });
     this.ws.onmessage = (ev) => {
       let msg;
-      try { msg = JSON.parse(ev.data); } catch { return; }
+      try {
+        msg = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
       if (msg.id && this.pending.has(msg.id)) {
         const { resolve, reject } = this.pending.get(msg.id);
         this.pending.delete(msg.id);
@@ -99,12 +103,16 @@ class MiniCdpClient {
       returnByValue: true
     });
     if (res.exceptionDetails) {
-      throw new Error(`${res.exceptionDetails.text}: ${JSON.stringify(res.exceptionDetails.exception)}`);
+      throw new Error(
+        `${res.exceptionDetails.text}: ${JSON.stringify(res.exceptionDetails.exception)}`
+      );
     }
     return res.result ? res.result.value : undefined;
   }
   close() {
-    try { this.ws.close(); } catch { }
+    try {
+      this.ws.close();
+    } catch {}
   }
 }
 
@@ -119,7 +127,7 @@ function buildHeavy2614Payload() {
     if (compact) ctx = 42000;
     else ctx = Math.min(242000, ctx + 480 + (k % 7) * 140);
     const cr = Math.round(ctx * (compact ? 0.25 : 0.91));
-    const cw = compact ? Math.round(ctx * 0.4) : (k % 45 === 0 ? 12000 : 1200);
+    const cw = compact ? Math.round(ctx * 0.4) : k % 45 === 0 ? 12000 : 1200;
     const fresh = Math.max(200, ctx - cr - cw);
     const out = 180 + (k % 9) * 110;
     const think = Math.round(out * 0.45);
@@ -175,7 +183,7 @@ function buildHeavy2614Payload() {
       },
       contextChangeEvents: Array.from({ length: 14 }, (_, k) => ({
         stepIndex: (k + 1) * 350,
-        type: k % 3 === 0 ? 'compaction' : (k % 3 === 1 ? 'cache_break' : 'injection'),
+        type: k % 3 === 0 ? 'compaction' : k % 3 === 1 ? 'cache_break' : 'injection',
         summary: `Event ${k + 1}`,
         deltaTokens: k % 3 === 0 ? -145000 : 12000,
         tokensSaved: k % 3 === 0 ? 145000 : 0
@@ -203,7 +211,13 @@ function buildHeavy2614Payload() {
       }))
     },
     ipcLatencyMs: 2.0,
-    latest: { cascadeId: 'e2e-workbench-2614r', tokens: 184200, maxTokens: 256000, model: 'gemini-3.1-pro-high', isStreaming: false }
+    latest: {
+      cascadeId: 'e2e-workbench-2614r',
+      tokens: 184200,
+      maxTokens: 256000,
+      model: 'gemini-3.1-pro-high',
+      isStreaming: false
+    }
   };
 }
 
@@ -215,12 +229,15 @@ async function launchFspBrowserFixture(t, viewport = { width: 1440, height: 860 
   const stylesSrc = fs.readFileSync(STYLES_PATH, 'utf8');
   const triSrc = fs.readFileSync(TRI_PATH, 'utf8');
   const zhDict = JSON.parse(fs.readFileSync(ZH_DICT_PATH, 'utf8'));
-  const i18nSrc = fs.readFileSync(I18N_PATH, 'utf8')
+  const i18nSrc = fs
+    .readFileSync(I18N_PATH, 'utf8')
     .replace('/* @INSERT_PANEL_LOCALES */ {}', JSON.stringify({ 'zh-CN': zhDict }));
   const coreSrc = fs.readFileSync(CORE_PATH, 'utf8');
   const fspSrc = fs.readFileSync(FSP_PATH, 'utf8');
-  const fspHtml = templateSrc
-    .slice(templateSrc.indexOf('<div id="fsp-root"'), templateSrc.lastIndexOf('</div>', templateSrc.indexOf('<div id="pane-ctx-settings"')));
+  const fspHtml = templateSrc.slice(
+    templateSrc.indexOf('<div id="fsp-root"'),
+    templateSrc.lastIndexOf('</div>', templateSrc.indexOf('<div id="pane-ctx-settings"'))
+  );
 
   const server = http.createServer((req, res) => {
     const map = { '/core.js': coreSrc, '/i18n.js': i18nSrc, '/tri.js': triSrc, '/fsp.js': fspSrc };
@@ -245,19 +262,23 @@ async function launchFspBrowserFixture(t, viewport = { width: 1440, height: 860 
   });
   const port = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-wb-perf-e2e-'));
-  const child = spawn(browser, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-sandbox',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-extensions',
-    '--disable-background-timer-throttling',
-    `--window-size=${viewport.width},${viewport.height}`,
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+  const child = spawn(
+    browser,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+      '--disable-background-timer-throttling',
+      `--window-size=${viewport.width},${viewport.height}`,
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
+  );
 
   let wsUrl = '';
   await new Promise((resolve, reject) => {
@@ -281,17 +302,23 @@ async function launchFspBrowserFixture(t, viewport = { width: 1440, height: 860 
   const cdp = new MiniCdpClient(target.webSocketDebuggerUrl);
   await cdp.send('Page.enable');
   for (let i = 0; i < 60; i++) {
-    const ready = await cdp.eval('Boolean(window.__AGFullSessionPanel && window.__AGContextMeterCore)');
+    const ready = await cdp.eval(
+      'Boolean(window.__AGFullSessionPanel && window.__AGContextMeterCore)'
+    );
     if (ready) break;
     await new Promise((r) => setTimeout(r, 100));
   }
 
   t.after(async () => {
     cdp.close();
-    try { child.kill('SIGKILL'); } catch { }
+    try {
+      child.kill('SIGKILL');
+    } catch {}
     server.close();
     if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   });
 
   return { cdp };
@@ -306,7 +333,10 @@ test('1. Overview default min-height invariants: monotonic non-increasing, hyste
   for (let w = 320; w <= 2600; w += 1) {
     const h = fsp.computeOverviewRequiredMinH(w);
     assert.ok(h <= prev, `minH must be monotonic non-increasing at width=${w}: ${h} > ${prev}`);
-    assert.ok(h >= 254, `overview minH at width=${w} must be >= 254px to avoid KPI clipping, got ${h}`);
+    assert.ok(
+      h >= 254,
+      `overview minH at width=${w} must be >= 254px to avoid KPI clipping, got ${h}`
+    );
     prev = h;
   }
 
@@ -314,7 +344,10 @@ test('1. Overview default min-height invariants: monotonic non-increasing, hyste
   assert.equal(fsp.computeOverviewRequiredMinH(1440, { includePstrip: true }), 272);
   assert.equal(fsp.computeOverviewRequiredMinH(960), 258);
   assert.equal(fsp.computeOverviewRequiredMinH(420), 260);
-  assert.ok(fsp.computeOverviewRequiredMinH(420) < 262, 'narrow default must stay below 262px to avoid jumping to 4-row t-L');
+  assert.ok(
+    fsp.computeOverviewRequiredMinH(420) < 262,
+    'narrow default must stay below 262px to avoid jumping to 4-row t-L'
+  );
 
   assert.equal(fsp.computeOverviewRequiredMinH(1130, { prevOvTwoRow: true }), 258);
   assert.equal(fsp.computeOverviewRequiredMinH(1110, { prevOvTwoRow: false }), 254);
@@ -325,7 +358,11 @@ test('1. Overview default min-height invariants: monotonic non-increasing, hyste
     presetId: 'panorama',
     panCardH: { 'overview-kpi': 320 }
   });
-  assert.equal(panExpanded.boxes['overview-kpi'].h, 320, 'panorama user drag height (320px) must be honored');
+  assert.equal(
+    panExpanded.boxes['overview-kpi'].h,
+    320,
+    'panorama user drag height (320px) must be honored'
+  );
 
   const panClamped = fsp.computeFullPanelLayout({
     width: 1400,
@@ -333,7 +370,11 @@ test('1. Overview default min-height invariants: monotonic non-increasing, hyste
     presetId: 'panorama',
     panCardH: { 'overview-kpi': 140 }
   });
-  assert.equal(panClamped.boxes['overview-kpi'].h, 254, 'stale compressed height (140px) must clamp up to unclipped minH (254px)');
+  assert.equal(
+    panClamped.boxes['overview-kpi'].h,
+    254,
+    'stale compressed height (140px) must clamp up to unclipped minH (254px)'
+  );
 
   const g24 = fsp.computeFullPanelLayout({
     width: 1200,
@@ -348,7 +389,10 @@ test('1. Overview default min-height invariants: monotonic non-increasing, hyste
     ledgerCounts: { req: 0, step: 0, ev: 0, src: 0, file: 0, cmd: 0 }
   });
   assert.equal(g24.boxes['overview-kpi'].h, 336, 'grid24 customH override must be honored');
-  assert.ok(g24.boxes['trend-pulse'].h >= 290, 'adjacent cards must stay healthy when overview expands');
+  assert.ok(
+    g24.boxes['trend-pulse'].h >= 290,
+    'adjacent cards must stay healthy when overview expands'
+  );
 });
 
 test('2. Architecture regression guards: single atomic theme commit, studio tab pre-geometry sync, cache & safe max loops', () => {
@@ -356,37 +400,100 @@ test('2. Architecture regression guards: single atomic theme commit, studio tab 
   const fspSrc = fs.readFileSync(FSP_PATH, 'utf8');
   const colorsSrc = fs.readFileSync(COLORS_PATH, 'utf8');
 
-  assert.match(mainSrc, /let atomicCommitted = false;/, 'runMenuThemeSceneTransition must guard single atomic commit');
-  assert.match(mainSrc, /const commitOnce = \(\) => \{/, 'runMenuThemeSceneTransition must route watchdog and normal commit through commitOnce');
+  assert.match(
+    mainSrc,
+    /let atomicCommitted = false;/,
+    'runMenuThemeSceneTransition must guard single atomic commit'
+  );
+  assert.match(
+    mainSrc,
+    /const commitOnce = \(\) => \{/,
+    'runMenuThemeSceneTransition must route watchdog and normal commit through commitOnce'
+  );
 
-  assert.match(mainSrc, /const hasPopulatedFsp = Boolean\(/, 'showPanel(context) must define hasPopulatedFsp check');
-  assert.match(mainSrc, /fullSessionPanelCtrl\?\.getState\?\.\(\)\?\.mounted/, 'showPanel(context) must recognize mounted FSP controller for fast cache reuse');
-  assert.match(mainSrc, /function cancelDeferredContextReopenRender\(\)/, 'main.js must cancel both timeout and rAF reopen flushes');
-  assert.match(mainSrc, /render\(\{ skipSessionBody: activeContextTab === 'session' && !isContextSettingsView \}\)/, 'showPanel(context) must pass skipSessionBody to render() so deferredContextPanelRenderDirty does not bypass deferOffscreen/warm reuse');
-  assert.match(mainSrc, /const hasScheduledReopenFlush = deferredContextReopenRenderRaf != null \|\| deferredContextReopenRenderTimer != null;/, 'studio tab / compact overlay must not double-render over showPanel scheduled incremental flush');
-  assert.match(mainSrc, /fullSessionPanelCtrl\.resumeVisible\(/, 'showPanel(context) warm reuse must call resumeVisible() after panel unhides to flush hidden-period theme/geometry/deferred mounts');
+  assert.match(
+    mainSrc,
+    /const hasPopulatedFsp = Boolean\(/,
+    'showPanel(context) must define hasPopulatedFsp check'
+  );
+  assert.match(
+    mainSrc,
+    /fullSessionPanelCtrl\?\.getState\?\.\(\)\?\.mounted/,
+    'showPanel(context) must recognize mounted FSP controller for fast cache reuse'
+  );
+  assert.match(
+    mainSrc,
+    /function cancelDeferredContextReopenRender\(\)/,
+    'main.js must cancel both timeout and rAF reopen flushes'
+  );
+  assert.match(
+    mainSrc,
+    /render\(\{ skipSessionBody: activeContextTab === 'session' && !isContextSettingsView \}\)/,
+    'showPanel(context) must pass skipSessionBody to render() so deferredContextPanelRenderDirty does not bypass deferOffscreen/warm reuse'
+  );
+  assert.match(
+    mainSrc,
+    /const hasScheduledReopenFlush = deferredContextReopenRenderRaf != null \|\| deferredContextReopenRenderTimer != null;/,
+    'studio tab / compact overlay must not double-render over showPanel scheduled incremental flush'
+  );
+  assert.match(
+    mainSrc,
+    /fullSessionPanelCtrl\.resumeVisible\(/,
+    'showPanel(context) warm reuse must call resumeVisible() after panel unhides to flush hidden-period theme/geometry/deferred mounts'
+  );
 
-  assert.match(mainSrc, /showPanel\('context', \{ immediate: true, deferOffscreen: true, fromModeSwitch: true, fromStudioTab: true \}\)/, 'studio tab switch must enable progressive deferOffscreen mount');
+  assert.match(
+    mainSrc,
+    /showPanel\('context', \{ immediate: true, deferOffscreen: true, fromModeSwitch: true, fromStudioTab: true \}\)/,
+    'studio tab switch must enable progressive deferOffscreen mount'
+  );
 
-  assert.match(fspSrc, /__fspNormCache:\s*Object\.create\(null\)/, 'buildProtoLiveData must attach shared __fspNormCache');
-  assert.match(fspSrc, /st\.themePerfStats\.pureResizeHits \+= 1/, 'paintCard must route unchanged-data geometry changes to pure resize');
-  assert.match(fspSrc, /st\.themePerfStats\.coalescedCanvasDraws \+= 1/, 'refreshThemeOnly must coalesce rapid burst Canvas redraws');
-  assert.match(fspSrc, /\(nowThemeTs - st\.lastVisibleThemeDrawAt\) < 140/, 'refreshThemeOnly burst window must cover 140ms human rapid-click cadence');
-  assert.match(fspSrc, /function resumeVisible\(opts = \{\}\)/, 'FSP controller must expose resumeVisible() for warm-reopen catch-up');
+  assert.match(
+    fspSrc,
+    /__fspNormCache:\s*Object\.create\(null\)/,
+    'buildProtoLiveData must attach shared __fspNormCache'
+  );
+  assert.match(
+    fspSrc,
+    /st\.themePerfStats\.pureResizeHits \+= 1/,
+    'paintCard must route unchanged-data geometry changes to pure resize'
+  );
+  assert.match(
+    fspSrc,
+    /st\.themePerfStats\.coalescedCanvasDraws \+= 1/,
+    'refreshThemeOnly must coalesce rapid burst Canvas redraws'
+  );
+  assert.match(
+    fspSrc,
+    /\(nowThemeTs - st\.lastVisibleThemeDrawAt\) < 140/,
+    'refreshThemeOnly burst window must cover 140ms human rapid-click cadence'
+  );
+  assert.match(
+    fspSrc,
+    /function resumeVisible\(opts = \{\}\)/,
+    'FSP controller must expose resumeVisible() for warm-reopen catch-up'
+  );
 
-  assert.match(colorsSrc, /c\.classList\.contains\('th-light'\) !== effLight/, 'syncFspRootToneClassesFast must skip no-op classList toggles');
+  assert.match(
+    colorsSrc,
+    /c\.classList\.contains\('th-light'\) !== effLight/,
+    'syncFspRootToneClassesFast must skip no-op classList toggles'
+  );
 });
 
-test('3. Real Chromium E2E: unclipped overview-kpi across wide (1440), medium (960) & narrow (460) viewports, empty-to-heavy cache invalidation & drag override', { timeout: 90000 }, async (t) => {
-  const fixture = await launchFspBrowserFixture(t, { width: 1440, height: 860 });
-  if (!fixture) {
-    t.skip('No local Chrome/Edge executable found');
-    return;
-  }
-  const { cdp } = fixture;
-  const payload = buildHeavy2614Payload();
+test(
+  '3. Real Chromium E2E: unclipped overview-kpi across wide (1440), medium (960) & narrow (460) viewports, empty-to-heavy cache invalidation & drag override',
+  { timeout: 90000 },
+  async (t) => {
+    const fixture = await launchFspBrowserFixture(t, { width: 1440, height: 860 });
+    if (!fixture) {
+      t.skip('No local Chrome/Edge executable found');
+      return;
+    }
+    const { cdp } = fixture;
+    const payload = buildHeavy2614Payload();
 
-  const res = await cdp.eval(`(async () => {
+    const res = await cdp.eval(`(async () => {
     const hostWrap = document.getElementById('host-wrap');
     const host = document.createElement('div');
     host.id = 'ag-test-host';
@@ -486,36 +593,92 @@ test('3. Real Chromium E2E: unclipped overview-kpi across wide (1440), medium (9
     };
   })()`);
 
-  assert.equal(res.emptyChangedToPopulated, true, 'cache must invalidate cleanly when transitioning from empty session to 2614R session');
+    assert.equal(
+      res.emptyChangedToPopulated,
+      true,
+      'cache must invalidate cleanly when transitioning from empty session to 2614R session'
+    );
 
-  assert.equal(res.wide.ovHeight, 254, `wide default overview height must be 254px, got ${res.wide.ovHeight}`);
-  assert.equal(res.wide.ovTier, 't-M', `wide default overview tier must be t-M, got ${res.wide.ovTier}`);
-  assert.equal(res.wide.clippedVals, 0, `wide overview must have 0 clipped KPI values, got ${res.wide.clippedVals}`);
-  assert.equal(res.wide.hiddenSubs, 0, `wide overview must have 0 hidden/clipped sub-metrics, got ${res.wide.hiddenSubs}`);
-  assert.ok(res.wide.minSparkH >= 9, `wide sparkline height must be >= 9px, got ${res.wide.minSparkH}`);
-  assert.ok(res.wide.scrollOverflow <= 2, `wide overview scroll overflow must be <= 2px, got ${res.wide.scrollOverflow}`);
+    assert.equal(
+      res.wide.ovHeight,
+      254,
+      `wide default overview height must be 254px, got ${res.wide.ovHeight}`
+    );
+    assert.equal(
+      res.wide.ovTier,
+      't-M',
+      `wide default overview tier must be t-M, got ${res.wide.ovTier}`
+    );
+    assert.equal(
+      res.wide.clippedVals,
+      0,
+      `wide overview must have 0 clipped KPI values, got ${res.wide.clippedVals}`
+    );
+    assert.equal(
+      res.wide.hiddenSubs,
+      0,
+      `wide overview must have 0 hidden/clipped sub-metrics, got ${res.wide.hiddenSubs}`
+    );
+    assert.ok(
+      res.wide.minSparkH >= 9,
+      `wide sparkline height must be >= 9px, got ${res.wide.minSparkH}`
+    );
+    assert.ok(
+      res.wide.scrollOverflow <= 2,
+      `wide overview scroll overflow must be <= 2px, got ${res.wide.scrollOverflow}`
+    );
 
-  assert.ok(res.medium.ovHeight >= 258, `medium default overview height must be >= 258px, got ${res.medium.ovHeight}`);
-  assert.equal(res.medium.clippedVals, 0, `medium overview must have 0 clipped KPI values, got ${res.medium.clippedVals}`);
-  assert.equal(res.medium.hiddenSubs, 0, `medium overview must have 0 hidden sub-metrics, got ${res.medium.hiddenSubs}`);
+    assert.ok(
+      res.medium.ovHeight >= 258,
+      `medium default overview height must be >= 258px, got ${res.medium.ovHeight}`
+    );
+    assert.equal(
+      res.medium.clippedVals,
+      0,
+      `medium overview must have 0 clipped KPI values, got ${res.medium.clippedVals}`
+    );
+    assert.equal(
+      res.medium.hiddenSubs,
+      0,
+      `medium overview must have 0 hidden sub-metrics, got ${res.medium.hiddenSubs}`
+    );
 
-  assert.ok(res.narrow.ovHeight >= 260, `narrow default overview height must be >= 260px, got ${res.narrow.ovHeight}`);
-  assert.notEqual(res.narrow.ovTier, 't-L', 'narrow default overview must not jump into squeezed 4-row t-L tier');
-  assert.equal(res.narrow.clippedVals, 0, `narrow overview must have 0 clipped KPI values, got ${res.narrow.clippedVals}`);
+    assert.ok(
+      res.narrow.ovHeight >= 260,
+      `narrow default overview height must be >= 260px, got ${res.narrow.ovHeight}`
+    );
+    assert.notEqual(
+      res.narrow.ovTier,
+      't-L',
+      'narrow default overview must not jump into squeezed 4-row t-L tier'
+    );
+    assert.equal(
+      res.narrow.clippedVals,
+      0,
+      `narrow overview must have 0 clipped KPI values, got ${res.narrow.clippedVals}`
+    );
 
-  assert.equal(res.dragged.ovHeight, 316, `user drag height override (316px) must be honored, got ${res.dragged.ovHeight}`);
-});
-
-test('4. Real Chromium E2E (2,614 requests): progressive first-frame mount, shared data cache, pure geometry resize & 10x rapid light/dark theme burst coalescing with pixel parity', { timeout: 90000 }, async (t) => {
-  const fixture = await launchFspBrowserFixture(t, { width: 1440, height: 860 });
-  if (!fixture) {
-    t.skip('No local Chrome/Edge executable found');
-    return;
+    assert.equal(
+      res.dragged.ovHeight,
+      316,
+      `user drag height override (316px) must be honored, got ${res.dragged.ovHeight}`
+    );
   }
-  const { cdp } = fixture;
-  const payload = buildHeavy2614Payload();
+);
 
-  const res = await cdp.eval(`(async () => {
+test(
+  '4. Real Chromium E2E (2,614 requests): progressive first-frame mount, shared data cache, pure geometry resize & 10x rapid light/dark theme burst coalescing with pixel parity',
+  { timeout: 90000 },
+  async (t) => {
+    const fixture = await launchFspBrowserFixture(t, { width: 1440, height: 860 });
+    if (!fixture) {
+      t.skip('No local Chrome/Edge executable found');
+      return;
+    }
+    const { cdp } = fixture;
+    const payload = buildHeavy2614Payload();
+
+    const res = await cdp.eval(`(async () => {
     const hostWrap = document.getElementById('host-wrap');
     const host = document.createElement('div');
     host.id = 'ag-test-host';
@@ -647,36 +810,97 @@ test('4. Real Chromium E2E (2,614 requests): progressive first-frame mount, shar
     };
   })()`);
 
-  assert.equal(res.firstFrameMounted, 3, `deferOffscreen first frame must mount only top 3 cards synchronously, got ${res.firstFrameMounted}`);
-  assert.ok(res.settledMounted >= 7, `progressive rAF slices must hydrate remaining visible cards, got ${res.settledMounted}`);
-  assert.ok(res.statsAfterOpen.progressiveBatchMounts >= 4, `progressiveBatchMounts must be >= 4, got ${res.statsAfterOpen.progressiveBatchMounts}`);
-  assert.equal(res.statsAfterOpen.protoLiveDataBuilds, 1, `shared liveData must build exactly once for same ledgerSig, got ${res.statsAfterOpen.protoLiveDataBuilds}`);
-  assert.ok(res.statsAfterOpen.protoLiveDataCacheHits >= 6, `shared liveData cache must hit across cards (>=6), got ${res.statsAfterOpen.protoLiveDataCacheHits}`);
+    assert.equal(
+      res.firstFrameMounted,
+      3,
+      `deferOffscreen first frame must mount only top 3 cards synchronously, got ${res.firstFrameMounted}`
+    );
+    assert.ok(
+      res.settledMounted >= 7,
+      `progressive rAF slices must hydrate remaining visible cards, got ${res.settledMounted}`
+    );
+    assert.ok(
+      res.statsAfterOpen.progressiveBatchMounts >= 4,
+      `progressiveBatchMounts must be >= 4, got ${res.statsAfterOpen.progressiveBatchMounts}`
+    );
+    assert.equal(
+      res.statsAfterOpen.protoLiveDataBuilds,
+      1,
+      `shared liveData must build exactly once for same ledgerSig, got ${res.statsAfterOpen.protoLiveDataBuilds}`
+    );
+    assert.ok(
+      res.statsAfterOpen.protoLiveDataCacheHits >= 6,
+      `shared liveData cache must hit across cards (>=6), got ${res.statsAfterOpen.protoLiveDataCacheHits}`
+    );
 
-  assert.ok(res.ovWidthAfterResize < 1365, `overview width must shrink to <= 1360px viewport, got ${res.ovWidthAfterResize}`);
-  assert.ok(res.pureResizeHits >= 7, `pure geometry resize must hit direct handle.resize path (>=7 cards), got ${res.pureResizeHits}`);
-  assert.equal(res.buildsAfterResize, res.buildsBeforeResize, 'pure geometry resize must trigger 0 buildProtoLiveData rebuilds');
+    assert.ok(
+      res.ovWidthAfterResize < 1365,
+      `overview width must shrink to <= 1360px viewport, got ${res.ovWidthAfterResize}`
+    );
+    assert.ok(
+      res.pureResizeHits >= 7,
+      `pure geometry resize must hit direct handle.resize path (>=7 cards), got ${res.pureResizeHits}`
+    );
+    assert.equal(
+      res.buildsAfterResize,
+      res.buildsBeforeResize,
+      'pure geometry resize must trigger 0 buildProtoLiveData rebuilds'
+    );
 
-  assert.ok(res.coalescedCanvasDraws >= 9, `11x rapid flips must coalesce >= 9 intermediate redraws, got ${res.coalescedCanvasDraws}`);
-  assert.ok(res.coalescedFlipMaxMs < 12, `coalesced rapid flip calls must stay < 12ms (0 forced style recalc), got ${res.coalescedFlipMaxMs}ms (${JSON.stringify(res.flipTimes)})`);
-  assert.equal(res.rootIsLightAfterBurst, true, 'final winning polarity (light) must be applied to #fsp-root after burst');
-  assert.equal(res.rootIsDarkRestored, true, 'polarity must restore to dark on #fsp-root after flipping back');
-  assert.equal(res.allCardsLight, true, 'all visible cards must have th-light applied after burst');
-  assert.notEqual(res.lightSig['request-cost'], res.darkSig['request-cost'], 'Card 02 canvas pixels must reflect light palette after coalesced burst');
-  assert.notEqual(res.lightSig['file-radar'], res.darkSig['file-radar'], 'Card 09 canvas pixels must reflect light palette after coalesced burst');
-  assert.equal(res.darkRestoredSig['request-cost'], res.darkSig['request-cost'], 'Card 02 canvas must restore exact dark palette pixels when flipped back');
-});
-
-test('5. Real Chromium E2E (adversarial races): hidden-period theme sync, mid-mount hide/resume without 0x0 blank canvases, post-resize card interaction anti-snapback & 60ms human-cadence theme burst', { timeout: 90000 }, async (t) => {
-  const fixture = await launchFspBrowserFixture(t, { width: 1440, height: 860 });
-  if (!fixture) {
-    t.skip('No local Chrome/Edge executable found');
-    return;
+    assert.ok(
+      res.coalescedCanvasDraws >= 9,
+      `11x rapid flips must coalesce >= 9 intermediate redraws, got ${res.coalescedCanvasDraws}`
+    );
+    assert.ok(
+      res.coalescedFlipMaxMs < 12,
+      `coalesced rapid flip calls must stay < 12ms (0 forced style recalc), got ${res.coalescedFlipMaxMs}ms (${JSON.stringify(res.flipTimes)})`
+    );
+    assert.equal(
+      res.rootIsLightAfterBurst,
+      true,
+      'final winning polarity (light) must be applied to #fsp-root after burst'
+    );
+    assert.equal(
+      res.rootIsDarkRestored,
+      true,
+      'polarity must restore to dark on #fsp-root after flipping back'
+    );
+    assert.equal(
+      res.allCardsLight,
+      true,
+      'all visible cards must have th-light applied after burst'
+    );
+    assert.notEqual(
+      res.lightSig['request-cost'],
+      res.darkSig['request-cost'],
+      'Card 02 canvas pixels must reflect light palette after coalesced burst'
+    );
+    assert.notEqual(
+      res.lightSig['file-radar'],
+      res.darkSig['file-radar'],
+      'Card 09 canvas pixels must reflect light palette after coalesced burst'
+    );
+    assert.equal(
+      res.darkRestoredSig['request-cost'],
+      res.darkSig['request-cost'],
+      'Card 02 canvas must restore exact dark palette pixels when flipped back'
+    );
   }
-  const { cdp } = fixture;
-  const payload = buildHeavy2614Payload();
+);
 
-  const res = await cdp.eval(`(async () => {
+test(
+  '5. Real Chromium E2E (adversarial races): hidden-period theme sync, mid-mount hide/resume without 0x0 blank canvases, post-resize card interaction anti-snapback & 60ms human-cadence theme burst',
+  { timeout: 90000 },
+  async (t) => {
+    const fixture = await launchFspBrowserFixture(t, { width: 1440, height: 860 });
+    if (!fixture) {
+      t.skip('No local Chrome/Edge executable found');
+      return;
+    }
+    const { cdp } = fixture;
+    const payload = buildHeavy2614Payload();
+
+    const res = await cdp.eval(`(async () => {
     const hostWrap = document.getElementById('host-wrap');
     const createRig = (idSuffix) => {
       hostWrap.innerHTML = '';
@@ -863,95 +1087,209 @@ test('5. Real Chromium E2E (adversarial races): hidden-period theme sync, mid-mo
     };
   })()`);
 
-  assert.equal(res.hiddenRefreshRet, false, 'refreshThemeOnly while #panel hidden must return false and mark dirty');
-  assert.equal(res.dirtyWhileHidden, true, 'isThemeDirty() must be true after hidden-period theme flip');
-  assert.equal(res.resumed5A, true, 'resumeVisible() must perform theme catch-up after unhiding #panel');
-  assert.equal(res.dirtyAfterResume5A, false, 'isThemeDirty() must clear after resumeVisible()');
-  assert.equal(res.rootLightAfter5A, true, '#fsp-root must switch to th-light immediately on resumeVisible()');
-  assert.notEqual(res.lightSig02After5A, res.darkSig02, 'Card 02 canvas must repaint to light palette after hidden-period theme flip + resumeVisible()');
+    assert.equal(
+      res.hiddenRefreshRet,
+      false,
+      'refreshThemeOnly while #panel hidden must return false and mark dirty'
+    );
+    assert.equal(
+      res.dirtyWhileHidden,
+      true,
+      'isThemeDirty() must be true after hidden-period theme flip'
+    );
+    assert.equal(
+      res.resumed5A,
+      true,
+      'resumeVisible() must perform theme catch-up after unhiding #panel'
+    );
+    assert.equal(res.dirtyAfterResume5A, false, 'isThemeDirty() must clear after resumeVisible()');
+    assert.equal(
+      res.rootLightAfter5A,
+      true,
+      '#fsp-root must switch to th-light immediately on resumeVisible()'
+    );
+    assert.notEqual(
+      res.lightSig02After5A,
+      res.darkSig02,
+      'Card 02 canvas must repaint to light palette after hidden-period theme flip + resumeVisible()'
+    );
 
-  assert.equal(res.dirtyAfterHiddenRaf5B, true, 'pendingThemeCanvasRaf firing while hidden must mark dirtyThemePending=true rather than dropping update');
-  assert.equal(res.rootLightAfter5B, true, '#fsp-root must catch up to final light polarity after unhiding');
-  assert.equal(res.sigAfter5B, res.lightSig02After5A, 'Card 02 canvas must match light palette after burst-then-hide resume');
+    assert.equal(
+      res.dirtyAfterHiddenRaf5B,
+      true,
+      'pendingThemeCanvasRaf firing while hidden must mark dirtyThemePending=true rather than dropping update'
+    );
+    assert.equal(
+      res.rootLightAfter5B,
+      true,
+      '#fsp-root must catch up to final light polarity after unhiding'
+    );
+    assert.equal(
+      res.sigAfter5B,
+      res.lightSig02After5A,
+      'Card 02 canvas must match light palette after burst-then-hide resume'
+    );
 
-  assert.ok(res.pureHitsDelta5C >= 5, `1440->1340 resize must hit pure resize path, got delta=${res.pureHitsDelta5C}`);
-  assert.ok(res.c02CanvasCssWAfterClick > 100 && res.c02CardInnerWAfterClick <= res.c02HostBeforeClick + 2, `Card 02 internal render() after pure resize must not snap back to stale 1440px width (host=${res.c02HostBeforeClick}, inner=${res.c02CardInnerWAfterClick}, cv=${res.c02CanvasCssWAfterClick})`);
-  assert.ok(res.c03CanvasCssWAfterClick > 100 && res.c03CardInnerWAfterClick <= res.c03HostBeforeClick + 2, `Card 03 internal render() after pure resize must not snap back to stale 1440px width (host=${res.c03HostBeforeClick}, inner=${res.c03CardInnerWAfterClick}, cv=${res.c03CanvasCssWAfterClick})`);
+    assert.ok(
+      res.pureHitsDelta5C >= 5,
+      `1440->1340 resize must hit pure resize path, got delta=${res.pureHitsDelta5C}`
+    );
+    assert.ok(
+      res.c02CanvasCssWAfterClick > 100 &&
+        res.c02CardInnerWAfterClick <= res.c02HostBeforeClick + 2,
+      `Card 02 internal render() after pure resize must not snap back to stale 1440px width (host=${res.c02HostBeforeClick}, inner=${res.c02CardInnerWAfterClick}, cv=${res.c02CanvasCssWAfterClick})`
+    );
+    assert.ok(
+      res.c03CanvasCssWAfterClick > 100 &&
+        res.c03CardInnerWAfterClick <= res.c03HostBeforeClick + 2,
+      `Card 03 internal render() after pure resize must not snap back to stale 1440px width (host=${res.c03HostBeforeClick}, inner=${res.c03CardInnerWAfterClick}, cv=${res.c03CanvasCssWAfterClick})`
+    );
 
-  assert.equal(res.mountedSync5D, 3, `cold deferOffscreen open must mount 3 cards sync, got ${res.mountedSync5D}`);
-  assert.equal(res.mountedWhileHidden5D, 3, `hiding #panel must pause progressive rAF mounting instead of mounting into 0x0 hidden DOM, got ${res.mountedWhileHidden5D}`);
-  assert.ok(res.mountedAfterResume5D >= 7, `resumeVisible() must hydrate remaining visible cards cleanly, got ${res.mountedAfterResume5D}`);
-  assert.deepEqual(res.zeroCanvasCards5D, [], `resumed progressive cards must have 0 zero-sized blank canvases, got ${JSON.stringify(res.zeroCanvasCards5D)}`);
+    assert.equal(
+      res.mountedSync5D,
+      3,
+      `cold deferOffscreen open must mount 3 cards sync, got ${res.mountedSync5D}`
+    );
+    assert.equal(
+      res.mountedWhileHidden5D,
+      3,
+      `hiding #panel must pause progressive rAF mounting instead of mounting into 0x0 hidden DOM, got ${res.mountedWhileHidden5D}`
+    );
+    assert.ok(
+      res.mountedAfterResume5D >= 7,
+      `resumeVisible() must hydrate remaining visible cards cleanly, got ${res.mountedAfterResume5D}`
+    );
+    assert.deepEqual(
+      res.zeroCanvasCards5D,
+      [],
+      `resumed progressive cards must have 0 zero-sized blank canvases, got ${JSON.stringify(res.zeroCanvasCards5D)}`
+    );
 
-  assert.ok(res.coalescedDelta5E >= 4, `60ms human-cadence rapid theme flips must coalesce >=4 redraws under 140ms burst window, got ${res.coalescedDelta5E}`);
-  assert.equal(res.rootFinalLight5E, true, 'final winning polarity must hold after 60ms human-cadence rapid theme burst');
-  if (res.c02FilterClicked) {
-    assert.equal(res.c02SigChangedAfterFilter, true, 'Card 02 filter click must invalidate _pulseGeomCache and update canvas pixels');
+    assert.ok(
+      res.coalescedDelta5E >= 4,
+      `60ms human-cadence rapid theme flips must coalesce >=4 redraws under 140ms burst window, got ${res.coalescedDelta5E}`
+    );
+    assert.equal(
+      res.rootFinalLight5E,
+      true,
+      'final winning polarity must hold after 60ms human-cadence rapid theme burst'
+    );
+    if (res.c02FilterClicked) {
+      assert.equal(
+        res.c02SigChangedAfterFilter,
+        true,
+        'Card 02 filter click must invalidate _pulseGeomCache and update canvas pixels'
+      );
+    }
+    if (res.c05DimClicked) {
+      assert.equal(
+        res.c05SigChangedAfterDim,
+        true,
+        'Card 05 dimension click after rapid theme burst must invalidate _chartGeomCache and update canvas pixels'
+      );
+    }
   }
-  if (res.c05DimClicked) {
-    assert.equal(res.c05SigChangedAfterDim, true, 'Card 05 dimension click after rapid theme burst must invalidate _chartGeomCache and update canvas pixels');
-  }
-});
+);
 
-test('6. Real Chromium E2E (built lib/meter-renderer.js): full-mode studio warm-reopen theme/resize catch-up & compact-mode full workbench preserves data-panel-docked full width', { timeout: 90000 }, async (t) => {
-  const browser = findBrowserExecutable();
-  if (!browser) {
-    t.skip('No local Chrome/Edge executable found');
-    return;
-  }
+test(
+  '6. Real Chromium E2E (built lib/meter-renderer.js): full-mode studio warm-reopen theme/resize catch-up & compact-mode full workbench preserves data-panel-docked full width',
+  { timeout: 90000 },
+  async (t) => {
+    const browser = findBrowserExecutable();
+    if (!browser) {
+      t.skip('No local Chrome/Edge executable found');
+      return;
+    }
 
-  const coreCode = fs.readFileSync(CORE_PATH, 'utf8');
-  const bundleCode = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
-  const cid = 'a1032a10-32a1-4032-8a32-a1032a103200';
-  const now = Date.now();
-  const base = now - 3600000;
-  let ctx = 24000;
-  const calls = Array.from({ length: 400 }, (_, k) => {
-    const i = k + 1;
-    const comp = i % 160 === 0;
-    ctx = comp ? 40000 : Math.min(220000, ctx + 900);
-    const cr = Math.round(ctx * 0.9);
-    const cw = 1200;
-    const fresh = Math.max(200, ctx - cr - cw);
-    const out = 260 + (k % 7) * 90;
-    return {
-      callId: `req-${i}`, stepIndex: i * 2, turnIndex: Math.floor(k / 20) + 1, timestamp: base + i * 3000,
-      model: k % 4 === 0 ? 'claude-sonnet-4-6' : 'gemini-3.1-pro-high',
-      inputTokens: fresh + cw, cacheCreationInputTokens: cw, cacheReadTokens: cr,
-      outputTokens: out, thinkingTokens: Math.round(out * 0.3), contextWindowTokens: ctx,
-      ttftSec: +(0.6 + (k % 8) * 0.4).toFixed(2), streamingSec: 2.1, durationSec: 3.1,
-      streamingTps: +(out / 2.1).toFixed(1), status: k % 41 === 0 ? 'failed' : 'completed',
-      agentRole: k % 9 === 0 ? 'subagent' : 'main', subagentRole: k % 9 === 0 ? 'explorer' : null
+    const coreCode = fs.readFileSync(CORE_PATH, 'utf8');
+    const bundleCode = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
+    const cid = 'a1032a10-32a1-4032-8a32-a1032a103200';
+    const now = Date.now();
+    const base = now - 3600000;
+    let ctx = 24000;
+    const calls = Array.from({ length: 400 }, (_, k) => {
+      const i = k + 1;
+      const comp = i % 160 === 0;
+      ctx = comp ? 40000 : Math.min(220000, ctx + 900);
+      const cr = Math.round(ctx * 0.9);
+      const cw = 1200;
+      const fresh = Math.max(200, ctx - cr - cw);
+      const out = 260 + (k % 7) * 90;
+      return {
+        callId: `req-${i}`,
+        stepIndex: i * 2,
+        turnIndex: Math.floor(k / 20) + 1,
+        timestamp: base + i * 3000,
+        model: k % 4 === 0 ? 'claude-sonnet-4-6' : 'gemini-3.1-pro-high',
+        inputTokens: fresh + cw,
+        cacheCreationInputTokens: cw,
+        cacheReadTokens: cr,
+        outputTokens: out,
+        thinkingTokens: Math.round(out * 0.3),
+        contextWindowTokens: ctx,
+        ttftSec: +(0.6 + (k % 8) * 0.4).toFixed(2),
+        streamingSec: 2.1,
+        durationSec: 3.1,
+        streamingTps: +(out / 2.1).toFixed(1),
+        status: k % 41 === 0 ? 'failed' : 'completed',
+        agentRole: k % 9 === 0 ? 'subagent' : 'main',
+        subagentRole: k % 9 === 0 ? 'explorer' : null
+      };
+    });
+    const turns = Array.from({ length: 20 }, (_, ti) => ({
+      turnIndex: ti + 1,
+      stepIndex: (ti + 1) * 40,
+      userSummary: `Turn ${ti + 1}`,
+      calls: calls.slice(ti * 20, (ti + 1) * 20)
+    }));
+    const timeline = {
+      cascadeId: cid,
+      sessionTitle: 'Built Renderer Integration 400R',
+      turns,
+      requests: calls,
+      contextFromDb: {
+        source: 'host_db',
+        usedTokens: 168000,
+        maxTokens: 256000,
+        groups: [
+          { key: 'system', label: 'System', tokens: 18000 },
+          { key: 'tools', label: 'Tools', tokens: 24000 },
+          { key: 'dialogue', label: 'Dialogue', tokens: 64000 },
+          { key: 'files', label: 'Files', tokens: 38000 },
+          { key: 'thinking', label: 'Thinking', tokens: 24000 }
+        ]
+      },
+      contextChangeEvents: [
+        {
+          stepIndex: 320,
+          type: 'compaction',
+          summary: 'Compact 1',
+          deltaTokens: -120000,
+          tokensSaved: 120000
+        }
+      ],
+      fileActivities: Array.from({ length: 24 }, (_, k) => ({
+        path: `src/f${k}.js`,
+        basename: `f${k}.js`,
+        primaryKind: k % 3 === 0 ? 'write' : 'read',
+        readCount: 3,
+        writeCount: k % 3 === 0 ? 2 : 0,
+        totalCount: 4,
+        lastStepIndex: (k + 1) * 20
+      })),
+      commandExecutions: Array.from({ length: 16 }, (_, k) => ({
+        id: `c-${k}`,
+        stepIndex: (k + 1) * 30,
+        program: 'npm',
+        command: 'npm test',
+        exitCode: 0,
+        status: 'completed',
+        durationSec: 1.2,
+        timestamp: base + k * 60000
+      }))
     };
-  });
-  const turns = Array.from({ length: 20 }, (_, ti) => ({
-    turnIndex: ti + 1, stepIndex: (ti + 1) * 40, userSummary: `Turn ${ti + 1}`,
-    calls: calls.slice(ti * 20, (ti + 1) * 20)
-  }));
-  const timeline = {
-    cascadeId: cid, sessionTitle: 'Built Renderer Integration 400R', turns, requests: calls,
-    contextFromDb: {
-      source: 'host_db', usedTokens: 168000, maxTokens: 256000,
-      groups: [
-        { key: 'system', label: 'System', tokens: 18000 },
-        { key: 'tools', label: 'Tools', tokens: 24000 },
-        { key: 'dialogue', label: 'Dialogue', tokens: 64000 },
-        { key: 'files', label: 'Files', tokens: 38000 },
-        { key: 'thinking', label: 'Thinking', tokens: 24000 }
-      ]
-    },
-    contextChangeEvents: [{ stepIndex: 320, type: 'compaction', summary: 'Compact 1', deltaTokens: -120000, tokensSaved: 120000 }],
-    fileActivities: Array.from({ length: 24 }, (_, k) => ({
-      path: `src/f${k}.js`, basename: `f${k}.js`, primaryKind: k % 3 === 0 ? 'write' : 'read',
-      readCount: 3, writeCount: k % 3 === 0 ? 2 : 0, totalCount: 4, lastStepIndex: (k + 1) * 20
-    })),
-    commandExecutions: Array.from({ length: 16 }, (_, k) => ({
-      id: `c-${k}`, stepIndex: (k + 1) * 30, program: 'npm', command: 'npm test',
-      exitCode: 0, status: 'completed', durationSec: 1.2, timestamp: base + k * 60000
-    }))
-  };
 
-  const html = `<!doctype html>
+    const html = `<!doctype html>
 <html class="dark" data-theme="dark" data-ag-cs-home="studio">
 <head><meta charset="utf-8"><style>
   html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#1e1f24;color:#ececef;font-family:sans-serif}
@@ -1012,48 +1350,88 @@ test('6. Real Chromium E2E (built lib/meter-renderer.js): full-mode studio warm-
   <script src="/meter-renderer.js"></script>
 </body></html>`;
 
-  const srv = http.createServer((req, res) => {
-    if (req.url === '/meter-core.js') { res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' }); res.end(coreCode); return; }
-    if (req.url === '/meter-renderer.js') { res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' }); res.end(bundleCode); return; }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html);
-  });
-  await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(0, '127.0.0.1', resolve); });
-  const port = srv.address().port;
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-wb-built-e2e-'));
-  const child = spawn(browser, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
-    '--disable-extensions', '--disable-background-timer-throttling', '--window-size=1660,860',
-    '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
-
-  let wsUrl = '';
-  await new Promise((resolve, reject) => {
-    let buf = '';
-    const timer = setTimeout(() => reject(new Error('Chromium DevTools endpoint timeout')), 15000);
-    child.stderr.on('data', (chunk) => {
-      buf += chunk.toString();
-      const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) { clearTimeout(timer); wsUrl = m[1]; resolve(); }
+    const srv = http.createServer((req, res) => {
+      if (req.url === '/meter-core.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(coreCode);
+        return;
+      }
+      if (req.url === '/meter-renderer.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(bundleCode);
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
     });
-  });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    const port = srv.address().port;
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-wb-built-e2e-'));
+    const child = spawn(
+      browser,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-sandbox',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--disable-background-timer-throttling',
+        '--window-size=1660,860',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${userDataDir}`,
+        `http://127.0.0.1:${port}/`
+      ],
+      { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
+    );
 
-  const devPort = new URL(wsUrl).port;
-  const list = await (await fetch(`http://127.0.0.1:${devPort}/json/list`)).json();
-  const target = list.find((item) => item.type === 'page') || list[0];
-  const cdp = new MiniCdpClient(target.webSocketDebuggerUrl);
-  await cdp.send('Page.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1660, height: 860, deviceScaleFactor: 1, mobile: false });
-  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
+    let wsUrl = '';
+    await new Promise((resolve, reject) => {
+      let buf = '';
+      const timer = setTimeout(
+        () => reject(new Error('Chromium DevTools endpoint timeout')),
+        15000
+      );
+      child.stderr.on('data', (chunk) => {
+        buf += chunk.toString();
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) {
+          clearTimeout(timer);
+          wsUrl = m[1];
+          resolve();
+        }
+      });
+    });
 
-  t.after(async () => {
-    cdp.close();
-    try { child.kill('SIGKILL'); } catch { }
-    srv.close();
-    if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
-  });
+    const devPort = new URL(wsUrl).port;
+    const list = await (await fetch(`http://127.0.0.1:${devPort}/json/list`)).json();
+    const target = list.find((item) => item.type === 'page') || list[0];
+    const cdp = new MiniCdpClient(target.webSocketDebuggerUrl);
+    await cdp.send('Page.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1660,
+      height: 860,
+      deviceScaleFactor: 1,
+      mobile: false
+    });
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
-  const out = await cdp.eval(`(async () => {
+    t.after(async () => {
+      cdp.close();
+      try {
+        child.kill('SIGKILL');
+      } catch {}
+      srv.close();
+      if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true });
+      } catch {}
+    });
+
+    const out = await cdp.eval(`(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < 60; i++) {
       if (window.__AGContextMeter && document.getElementById('ag-om-session-tabs')) break;
@@ -1176,43 +1554,80 @@ test('6. Real Chromium E2E (built lib/meter-renderer.js): full-mode studio warm-
     return { fullColdDark, fullWarmLight, fullWarmNarrowDark, compactStudioLight, compactAfterClose, compactAuxOverlay };
   })()`);
 
-  assert.equal(out.fullColdDark.panelHidden, false);
-  assert.equal(out.fullColdDark.panelDocked, 'true');
-  assert.ok(out.fullColdDark.ovW >= 1300, `full cold open width must fill page stage, got ${out.fullColdDark.ovW}`);
-  assert.equal(out.fullColdDark.ovH, 254);
-  assert.equal(out.fullColdDark.clipped, 0);
-  assert.deepEqual(out.fullColdDark.zeroCanvases, []);
-  assert.notEqual(out.fullColdDark.c02Sig, 'empty', 'Card 02 canvas must render non-empty dark pixels');
+    assert.equal(out.fullColdDark.panelHidden, false);
+    assert.equal(out.fullColdDark.panelDocked, 'true');
+    assert.ok(
+      out.fullColdDark.ovW >= 1300,
+      `full cold open width must fill page stage, got ${out.fullColdDark.ovW}`
+    );
+    assert.equal(out.fullColdDark.ovH, 254);
+    assert.equal(out.fullColdDark.clipped, 0);
+    assert.deepEqual(out.fullColdDark.zeroCanvases, []);
+    assert.notEqual(
+      out.fullColdDark.c02Sig,
+      'empty',
+      'Card 02 canvas must render non-empty dark pixels'
+    );
 
-  assert.equal(out.fullWarmLight.fspRootLight, true);
-  assert.equal(out.fullWarmLight.allCardsLight, true);
-  assert.notEqual(out.fullWarmLight.c02Sig, 'empty');
-  assert.notEqual(out.fullWarmLight.c02Sig, out.fullColdDark.c02Sig, 'Card 02 canvas must repaint to light palette on warm reopen');
+    assert.equal(out.fullWarmLight.fspRootLight, true);
+    assert.equal(out.fullWarmLight.allCardsLight, true);
+    assert.notEqual(out.fullWarmLight.c02Sig, 'empty');
+    assert.notEqual(
+      out.fullWarmLight.c02Sig,
+      out.fullColdDark.c02Sig,
+      'Card 02 canvas must repaint to light palette on warm reopen'
+    );
 
-  assert.equal(out.fullWarmNarrowDark.fspRootDark, true);
-  assert.equal(out.fullWarmNarrowDark.allCardsDark, true);
-  assert.ok(out.fullWarmNarrowDark.ovW > 800 && out.fullWarmNarrowDark.ovW < 1050, `narrow reopen width must adapt, got ${out.fullWarmNarrowDark.ovW}`);
-  assert.equal(out.fullWarmNarrowDark.ovH, 258);
-  assert.equal(out.fullWarmNarrowDark.clipped, 0);
-  assert.notEqual(out.fullWarmNarrowDark.c02Sig, 'empty');
+    assert.equal(out.fullWarmNarrowDark.fspRootDark, true);
+    assert.equal(out.fullWarmNarrowDark.allCardsDark, true);
+    assert.ok(
+      out.fullWarmNarrowDark.ovW > 800 && out.fullWarmNarrowDark.ovW < 1050,
+      `narrow reopen width must adapt, got ${out.fullWarmNarrowDark.ovW}`
+    );
+    assert.equal(out.fullWarmNarrowDark.ovH, 258);
+    assert.equal(out.fullWarmNarrowDark.clipped, 0);
+    assert.notEqual(out.fullWarmNarrowDark.c02Sig, 'empty');
 
-  assert.equal(out.compactStudioLight.panelHidden, false);
-  assert.equal(out.compactStudioLight.hostDock, 'page');
-  assert.equal(out.compactStudioLight.studioStageAttr, 'true');
-  assert.equal(out.compactStudioLight.panelDocked, 'true', 'syncDockedPanelsAttribute must preserve data-panel-docked="true" when compactFullOverlayOpen is active');
-  assert.ok(out.compactStudioLight.ovW >= 1300, `compact-mode Full Workbench must expand to full stage width (>=1300px), not 416px popover (got ${out.compactStudioLight.ovW})`);
-  assert.equal(out.compactStudioLight.ovH, 254);
-  assert.equal(out.compactStudioLight.clipped, 0);
-  assert.ok(out.compactStudioLight.protoCardCount >= 7, `full-width compact workbench must mount >=7 visible cards, got ${out.compactStudioLight.protoCardCount}`);
-  assert.deepEqual(out.compactStudioLight.zeroCanvases, []);
-  assert.equal(out.compactStudioLight.fspRootLight, true);
-  assert.equal(out.compactStudioLight.allCardsLight, true);
-  assert.notEqual(out.compactStudioLight.c02Sig, 'empty', 'compact-mode Full Workbench Card 02 canvas must render non-empty light pixels');
+    assert.equal(out.compactStudioLight.panelHidden, false);
+    assert.equal(out.compactStudioLight.hostDock, 'page');
+    assert.equal(out.compactStudioLight.studioStageAttr, 'true');
+    assert.equal(
+      out.compactStudioLight.panelDocked,
+      'true',
+      'syncDockedPanelsAttribute must preserve data-panel-docked="true" when compactFullOverlayOpen is active'
+    );
+    assert.ok(
+      out.compactStudioLight.ovW >= 1300,
+      `compact-mode Full Workbench must expand to full stage width (>=1300px), not 416px popover (got ${out.compactStudioLight.ovW})`
+    );
+    assert.equal(out.compactStudioLight.ovH, 254);
+    assert.equal(out.compactStudioLight.clipped, 0);
+    assert.ok(
+      out.compactStudioLight.protoCardCount >= 7,
+      `full-width compact workbench must mount >=7 visible cards, got ${out.compactStudioLight.protoCardCount}`
+    );
+    assert.deepEqual(out.compactStudioLight.zeroCanvases, []);
+    assert.equal(out.compactStudioLight.fspRootLight, true);
+    assert.equal(out.compactStudioLight.allCardsLight, true);
+    assert.notEqual(
+      out.compactStudioLight.c02Sig,
+      'empty',
+      'compact-mode Full Workbench Card 02 canvas must render non-empty light pixels'
+    );
 
-  assert.equal(out.compactAfterClose.panelHidden, true);
-  assert.equal(out.compactAfterClose.panelDocked, null, 'closing compact overlay must clear stale data-panel-docked');
-  assert.equal(out.compactAuxOverlay.panelHidden, false);
-  assert.equal(out.compactAuxOverlay.hostDock, 'aux');
-  assert.equal(out.compactAuxOverlay.compactOverlayAttr, 'true');
-  assert.equal(out.compactAuxOverlay.panelDocked, 'true', 'compact plugins-menu aux overlay must preserve data-panel-docked="true"');
-});
+    assert.equal(out.compactAfterClose.panelHidden, true);
+    assert.equal(
+      out.compactAfterClose.panelDocked,
+      null,
+      'closing compact overlay must clear stale data-panel-docked'
+    );
+    assert.equal(out.compactAuxOverlay.panelHidden, false);
+    assert.equal(out.compactAuxOverlay.hostDock, 'aux');
+    assert.equal(out.compactAuxOverlay.compactOverlayAttr, 'true');
+    assert.equal(
+      out.compactAuxOverlay.panelDocked,
+      'true',
+      'compact plugins-menu aux overlay must preserve data-panel-docked="true"'
+    );
+  }
+);

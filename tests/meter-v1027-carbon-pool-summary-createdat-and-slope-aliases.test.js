@@ -141,7 +141,11 @@ test('Round 13-2: resolveLedgerCallTimestampMs 优先解析 created_at (snake_ca
     }
   ];
 
-  const summaryMap = collector.computeAccountApiUsageSummary(accounts, { nowMs, calls, tzOffsetMinutes: 0 });
+  const summaryMap = collector.computeAccountApiUsageSummary(accounts, {
+    nowMs,
+    calls,
+    tzOffsetMinutes: 0
+  });
   const acc = summaryMap[scopeKey];
   assert.equal(acc.poolWindows['shared_3p_pool::5h']?.windowLedgerTokens, 55_000);
   assert.equal(acc.poolWindows['shared_3p_pool::5h']?.windowCostUsd, 1.1);

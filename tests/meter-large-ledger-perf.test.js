@@ -11,11 +11,14 @@ const path = require('path');
 const storage = require('../lib/meter-storage');
 const collector = require('../lib/meter-collector');
 
-function buildSyntheticLargeLedger(filePath, {
-  cascadeCount = 60,
-  callsPerCascade = 200,
-  targetCascadeId = '11111111-1111-4111-8111-111111111111'
-} = {}) {
+function buildSyntheticLargeLedger(
+  filePath,
+  {
+    cascadeCount = 60,
+    callsPerCascade = 200,
+    targetCascadeId = '11111111-1111-4111-8111-111111111111'
+  } = {}
+) {
   const calls = {};
   const expectedTargetCalls = [];
   const baseTs = Date.UTC(2026, 10, 1, 8, 0, 0);
@@ -26,9 +29,8 @@ function buildSyntheticLargeLedger(filePath, {
   ];
 
   for (let c = 0; c < cascadeCount; c++) {
-    const cid = c === 0
-      ? targetCascadeId
-      : `22222222-2222-4222-8222-${String(c).padStart(12, '0')}`;
+    const cid =
+      c === 0 ? targetCascadeId : `22222222-2222-4222-8222-${String(c).padStart(12, '0')}`;
     for (let i = 0; i < callsPerCascade; i++) {
       const idx = c * callsPerCascade + i;
       const callId = `resp_${String(c).padStart(3, '0')}_${String(i).padStart(4, '0')}`;
@@ -89,10 +91,21 @@ test('大账本流式读取与按偏移切片查询：不整库常驻且单会�
 
   const ledgerPath = path.join(root, 'pricing_ledger_v1.json');
   const fixture = buildSyntheticLargeLedger(ledgerPath, { cascadeCount: 40, callsPerCascade: 150 });
-  assert.ok(fixture.sizeBytes >= 3 * 1024 * 1024, `构造账本应 >= 3MB，当前 ${(fixture.sizeBytes / 1048576).toFixed(2)}MB`);
+  assert.ok(
+    fixture.sizeBytes >= 3 * 1024 * 1024,
+    `构造账本应 >= 3MB，当前 ${(fixture.sizeBytes / 1048576).toFixed(2)}MB`
+  );
 
-  assert.equal(typeof storage.streamLedgerCallsSync, 'function', 'meter-storage 应导出 streamLedgerCallsSync');
-  assert.equal(typeof storage.readLedgerCallSlicesSync, 'function', 'meter-storage 应导出 readLedgerCallSlicesSync');
+  assert.equal(
+    typeof storage.streamLedgerCallsSync,
+    'function',
+    'meter-storage 应导出 streamLedgerCallsSync'
+  );
+  assert.equal(
+    typeof storage.readLedgerCallSlicesSync,
+    'function',
+    'meter-storage 应导出 readLedgerCallSlicesSync'
+  );
 
   let streamedCount = 0;
   const targetRanges = [];
@@ -124,7 +137,10 @@ test('大账本流式读取与按偏移切片查询：不整库常驻且单会�
     `单会话切片读盘应小于全账本 10%，实际 ${(sliceReadBytes / 1024).toFixed(1)}KB / ${(fixture.sizeBytes / 1024).toFixed(1)}KB`
   );
   assert.equal(slicedCalls[0].callId, fixture.expectedTargetCalls[0].callId);
-  assert.equal(slicedCalls[slicedCalls.length - 1].totalTokens, fixture.expectedTargetCalls[fixture.expectedTargetCalls.length - 1].totalTokens);
+  assert.equal(
+    slicedCalls[slicedCalls.length - 1].totalTokens,
+    fixture.expectedTargetCalls[fixture.expectedTargetCalls.length - 1].totalTokens
+  );
 });
 
 test('大账本不长期驻留内存缓存，且单会话时间线二次查询按索引切片零全库重读', async (t) => {
@@ -135,7 +151,11 @@ test('大账本不长期驻留内存缓存，且单会话时间线二次查询�
   const ledgerPath = path.join(agDir, 'pricing_ledger_v1.json');
   const fixture = buildSyntheticLargeLedger(ledgerPath, { cascadeCount: 40, callsPerCascade: 150 });
 
-  assert.equal(typeof collector.getLedgerMemoryCacheStats, 'function', 'meter-collector 应导出 getLedgerMemoryCacheStats');
+  assert.equal(
+    typeof collector.getLedgerMemoryCacheStats,
+    'function',
+    'meter-collector 应导出 getLedgerMemoryCacheStats'
+  );
   const loaded = collector.loadPricingLedger(agDir, { readOnly: true });
   assert.equal(Object.keys(loaded.calls).length, fixture.totalCalls);
   const cacheStats = collector.getLedgerMemoryCacheStats();
@@ -145,7 +165,11 @@ test('大账本不长期驻留内存缓存，且单会话时间线二次查询�
     `大账本 (>= 2MB) 不应常驻 ledgerCacheByPath，当前 largeEntriesCount=${cacheStats.largeEntriesCount}`
   );
 
-  assert.equal(typeof collector.loadLedgerCallsForCascadeSync, 'function', 'meter-collector 应导出 loadLedgerCallsForCascadeSync');
+  assert.equal(
+    typeof collector.loadLedgerCallsForCascadeSync,
+    'function',
+    'meter-collector 应导出 loadLedgerCallsForCascadeSync'
+  );
   const firstCalls = collector.loadLedgerCallsForCascadeSync(agDir, fixture.targetCascadeId);
   assert.equal(firstCalls.length, fixture.expectedTargetCalls.length);
 
@@ -159,7 +183,9 @@ test('大账本不长期驻留内存缓存，且单会话时间线二次查询�
   };
   fs.readFileSync = function (...args) {
     const out = origReadFileSync.apply(this, args);
-    secondReadBytes += Buffer.isBuffer(out) ? out.length : Buffer.byteLength(String(out || ''), 'utf8');
+    secondReadBytes += Buffer.isBuffer(out)
+      ? out.length
+      : Buffer.byteLength(String(out || ''), 'utf8');
     return out;
   };
   try {
@@ -184,10 +210,18 @@ test('遗留账本临时文件安全清理：仅清理比正式账本旧的匹�
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ledger-tmp-clean-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  assert.equal(typeof storage.cleanupStaleLedgerTempFiles, 'function', 'meter-storage 应导出 cleanupStaleLedgerTempFiles');
+  assert.equal(
+    typeof storage.cleanupStaleLedgerTempFiles,
+    'function',
+    'meter-storage 应导出 cleanupStaleLedgerTempFiles'
+  );
 
   const ledgerPath = path.join(root, 'pricing_ledger_v1.json');
-  fs.writeFileSync(ledgerPath, JSON.stringify({ version: '1.0.0', updatedAt: '', calls: {} }), 'utf8');
+  fs.writeFileSync(
+    ledgerPath,
+    JSON.stringify({ version: '1.0.0', updatedAt: '', calls: {} }),
+    'utf8'
+  );
   const nowSec = Math.floor(Date.now() / 1000);
   const ledgerMtime = nowSec - 120;
   fs.utimesSync(ledgerPath, ledgerMtime, ledgerMtime);
@@ -218,5 +252,8 @@ test('遗留账本临时文件安全清理：仅清理比正式账本旧的匹�
   assert.equal(fs.existsSync(oldTmp2), false);
   assert.equal(fs.existsSync(newerTmp), true);
   assert.equal(fs.existsSync(otherTmp), true);
-  assert.equal(res.totalFreedBytes, Buffer.byteLength('old-1-payload') + Buffer.byteLength('old-2-payload-longer'));
+  assert.equal(
+    res.totalFreedBytes,
+    Buffer.byteLength('old-1-payload') + Buffer.byteLength('old-2-payload-longer')
+  );
 });

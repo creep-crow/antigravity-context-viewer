@@ -9,8 +9,14 @@ const vm = require('node:vm');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const insightsMod = require(path.join(ROOT_DIR, 'src/renderer/insights-and-views.js'));
 const settingsUiMod = require(path.join(ROOT_DIR, 'src/renderer/context-settings-ui.js'));
-const billingSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/renderer/usage-billing-center.js'), 'utf8');
-const fullSessionSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/renderer/full-session-panel.js'), 'utf8');
+const billingSrc = fs.readFileSync(
+  path.join(ROOT_DIR, 'src/renderer/usage-billing-center.js'),
+  'utf8'
+);
+const fullSessionSrc = fs.readFileSync(
+  path.join(ROOT_DIR, 'src/renderer/full-session-panel.js'),
+  'utf8'
+);
 
 function createCollapseAwareMockDom({ hostBg = '' } = {}) {
   const docListeners = new Map();
@@ -68,41 +74,103 @@ function createCollapseAwareMockDom({ hostBg = '' } = {}) {
       _scrollWidth: 0,
       _clientWidth: 0,
       _collapseOnDescendantClear: false,
-      get scrollTop() { return el._scrollTop; },
-      set scrollTop(v) { el._scrollTop = Math.max(0, Number(v) || 0); },
-      get scrollLeft() { return el._scrollLeft; },
-      set scrollLeft(v) { el._scrollLeft = Math.max(0, Number(v) || 0); },
-      get scrollHeight() { return el._scrollHeight; },
-      set scrollHeight(v) { el._scrollHeight = Math.max(0, Number(v) || 0); },
-      get clientHeight() { return el._clientHeight; },
-      set clientHeight(v) { el._clientHeight = Math.max(0, Number(v) || 0); },
-      get scrollWidth() { return el._scrollWidth; },
-      set scrollWidth(v) { el._scrollWidth = Math.max(0, Number(v) || 0); },
-      get clientWidth() { return el._clientWidth; },
-      set clientWidth(v) { el._clientWidth = Math.max(0, Number(v) || 0); },
-      get offsetWidth() { return el._clientWidth || 100; },
-      get offsetHeight() { return el._clientHeight || 32; },
-      get offsetLeft() { return 0; },
-      get _innerHtmlWrites() { return _innerHtmlWriteCount; },
-      style: new Proxy({}, {
-        set(t, k, v) { t[k] = String(v); styleMap.set(k, String(v)); return true; },
-        get(t, k) {
-          if (k === 'setProperty') return (p, v) => { t[p] = String(v); const c = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase()); t[c] = String(v); styleMap.set(p, String(v)); };
-          if (k === 'removeProperty') return (p) => { delete t[p]; styleMap.delete(p); };
-          if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
-          return t[k] || '';
+      get scrollTop() {
+        return el._scrollTop;
+      },
+      set scrollTop(v) {
+        el._scrollTop = Math.max(0, Number(v) || 0);
+      },
+      get scrollLeft() {
+        return el._scrollLeft;
+      },
+      set scrollLeft(v) {
+        el._scrollLeft = Math.max(0, Number(v) || 0);
+      },
+      get scrollHeight() {
+        return el._scrollHeight;
+      },
+      set scrollHeight(v) {
+        el._scrollHeight = Math.max(0, Number(v) || 0);
+      },
+      get clientHeight() {
+        return el._clientHeight;
+      },
+      set clientHeight(v) {
+        el._clientHeight = Math.max(0, Number(v) || 0);
+      },
+      get scrollWidth() {
+        return el._scrollWidth;
+      },
+      set scrollWidth(v) {
+        el._scrollWidth = Math.max(0, Number(v) || 0);
+      },
+      get clientWidth() {
+        return el._clientWidth;
+      },
+      set clientWidth(v) {
+        el._clientWidth = Math.max(0, Number(v) || 0);
+      },
+      get offsetWidth() {
+        return el._clientWidth || 100;
+      },
+      get offsetHeight() {
+        return el._clientHeight || 32;
+      },
+      get offsetLeft() {
+        return 0;
+      },
+      get _innerHtmlWrites() {
+        return _innerHtmlWriteCount;
+      },
+      style: new Proxy(
+        {},
+        {
+          set(t, k, v) {
+            t[k] = String(v);
+            styleMap.set(k, String(v));
+            return true;
+          },
+          get(t, k) {
+            if (k === 'setProperty')
+              return (p, v) => {
+                t[p] = String(v);
+                const c = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase());
+                t[c] = String(v);
+                styleMap.set(p, String(v));
+              };
+            if (k === 'removeProperty')
+              return (p) => {
+                delete t[p];
+                styleMap.delete(p);
+              };
+            if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
+            return t[k] || '';
+          }
         }
-      }),
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      ),
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       get textContent() {
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
         return _text;
       },
-      set textContent(v) { el.children = []; _text = String(v ?? ''); },
-      get innerHTML() { return _html; },
+      set textContent(v) {
+        el.children = [];
+        _text = String(v ?? '');
+      },
+      get innerHTML() {
+        return _html;
+      },
       set innerHTML(v) {
         _innerHtmlWriteCount += 1;
         _html = String(v ?? '');
@@ -129,14 +197,20 @@ function createCollapseAwareMockDom({ hostBg = '' } = {}) {
           }
         }
       },
-      get firstChild() { return el.children[0] || null; },
-      get firstElementChild() { return el.children[0] || null; },
+      get firstChild() {
+        return el.children[0] || null;
+      },
+      get firstElementChild() {
+        return el.children[0] || null;
+      },
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
       },
-      get nextElementSibling() { return el.nextSibling; },
+      get nextElementSibling() {
+        return el.nextSibling;
+      },
       getRootNode() {
         let cur = el;
         while (cur.parentElement) cur = cur.parentElement;
@@ -153,22 +227,47 @@ function createCollapseAwareMockDom({ hostBg = '' } = {}) {
         return sr;
       },
       classList: {
-        add(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => c && s.add(c)); el.className = [...s].join(' '); },
-        remove(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => s.delete(c)); el.className = [...s].join(' '); },
-        toggle(c, f) { const on = f === undefined ? !this.contains(c) : Boolean(f); if (on) this.add(c); else this.remove(c); return on; },
-        contains(c) { return el.className.split(/\s+/).includes(c); }
+        add(...cs) {
+          const s = new Set(el.className.split(/\s+/).filter(Boolean));
+          cs.forEach((c) => c && s.add(c));
+          el.className = [...s].join(' ');
+        },
+        remove(...cs) {
+          const s = new Set(el.className.split(/\s+/).filter(Boolean));
+          cs.forEach((c) => s.delete(c));
+          el.className = [...s].join(' ');
+        },
+        toggle(c, f) {
+          const on = f === undefined ? !this.contains(c) : Boolean(f);
+          if (on) this.add(c);
+          else this.remove(c);
+          return on;
+        },
+        contains(c) {
+          return el.className.split(/\s+/).includes(c);
+        }
       },
-      setAttribute(k, v) { attrs.set(String(k), String(v)); },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      setAttribute(k, v) {
+        attrs.set(String(k), String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       toggleAttribute(k, f) {
         const on = f === undefined ? !attrs.has(String(k)) : Boolean(f);
         if (on) attrs.set(String(k), '');
         else attrs.delete(String(k));
         return on;
       },
-      getBoundingClientRect() { return { left: 260, top: 0, right: 1280, bottom: 800, width: 1020, height: 800 }; },
+      getBoundingClientRect() {
+        return { left: 260, top: 0, right: 1280, bottom: 800, width: 1020, height: 800 };
+      },
       appendChild(ch) {
         if (!ch) return ch;
         if (ch.parentElement) ch.remove();
@@ -203,47 +302,67 @@ function createCollapseAwareMockDom({ hostBg = '' } = {}) {
           if (n) el.appendChild(n);
         }
       },
-      remove() { if (el.parentElement) el.parentElement.removeChild(el); },
-      contains(node) { return node === el || el.children.some((c) => c.contains(node)); },
+      remove() {
+        if (el.parentElement) el.parentElement.removeChild(el);
+      },
+      contains(node) {
+        return node === el || el.children.some((c) => c.contains(node));
+      },
       matches(sel) {
-        return String(sel).split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
-          if (part === '*') return true;
-          let r = part;
-          const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
-          let m;
-          while ((m = attrRe.exec(part)) !== null) {
-            const [, k, op, val] = m;
-            const actual = el.getAttribute(k);
-            if (actual === null) return false;
-            if (op === '=' && actual !== val) return false;
-            if (op === '^=' && !actual.startsWith(val)) return false;
-            if (op === '*=' && !actual.includes(val)) return false;
-            r = r.replace(m[0], '');
-          }
-          const idM = r.match(/#([\w-]+)/);
-          if (idM) { if (el.id !== idM[1]) return false; r = r.replace(idM[0], ''); }
-          for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
-            if (!el.classList.contains(cm[1])) return false;
-            r = r.replace(cm[0], '');
-          }
-          const tagPart = r.trim();
-          if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
-          return true;
-        });
+        return String(sel)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .some((part) => {
+            if (part === '*') return true;
+            let r = part;
+            const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
+            let m;
+            while ((m = attrRe.exec(part)) !== null) {
+              const [, k, op, val] = m;
+              const actual = el.getAttribute(k);
+              if (actual === null) return false;
+              if (op === '=' && actual !== val) return false;
+              if (op === '^=' && !actual.startsWith(val)) return false;
+              if (op === '*=' && !actual.includes(val)) return false;
+              r = r.replace(m[0], '');
+            }
+            const idM = r.match(/#([\w-]+)/);
+            if (idM) {
+              if (el.id !== idM[1]) return false;
+              r = r.replace(idM[0], '');
+            }
+            for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
+              if (!el.classList.contains(cm[1])) return false;
+              r = r.replace(cm[0], '');
+            }
+            const tagPart = r.trim();
+            if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
+            return true;
+          });
       },
       closest(sel) {
         let cur = el;
-        while (cur) { if (cur.matches(sel)) return cur; cur = cur.parentElement; }
+        while (cur) {
+          if (cur.matches(sel)) return cur;
+          cur = cur.parentElement;
+        }
         return null;
       },
       querySelectorAll(sel) {
-        const parts = String(sel).split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = String(sel)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         const result = [];
         const seen = new Set();
         const collectSingle = (rootNode, simpleSel) => {
           const list = [];
           const walk = (n) => {
-            for (const c of n.children) { if (c.matches(simpleSel)) list.push(c); walk(c); }
+            for (const c of n.children) {
+              if (c.matches(simpleSel)) list.push(c);
+              walk(c);
+            }
           };
           walk(rootNode);
           return list;
@@ -257,13 +376,20 @@ function createCollapseAwareMockDom({ hostBg = '' } = {}) {
             curSet = next;
           }
           for (const hit of curSet) {
-            if (!seen.has(hit)) { seen.add(hit); result.push(hit); }
+            if (!seen.has(hit)) {
+              seen.add(hit);
+              result.push(hit);
+            }
           }
         }
         return result;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
-      getElementById(id) { return el.querySelector(`#${id}`); },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
+      getElementById(id) {
+        return el.querySelector(`#${id}`);
+      },
       focus() {
         const rn = el.getRootNode();
         if (rn && 'activeElement' in rn) rn.activeElement = el;
@@ -280,15 +406,28 @@ function createCollapseAwareMockDom({ hostBg = '' } = {}) {
         if (el.disabled) return;
         const chain = [];
         let cur = el;
-        while (cur) { chain.unshift(cur); cur = cur.parentElement || cur.host; }
-        const ev = { type: 'click', target: el, detail: 1, composedPath: () => [...chain].reverse(), stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
-        for (const fn of (docListeners.get('click:capture') || [])) fn(ev);
+        while (cur) {
+          chain.unshift(cur);
+          cur = cur.parentElement || cur.host;
+        }
+        const ev = {
+          type: 'click',
+          target: el,
+          detail: 1,
+          composedPath: () => [...chain].reverse(),
+          stopped: false,
+          preventDefault() {},
+          stopPropagation() {
+            this.stopped = true;
+          }
+        };
+        for (const fn of docListeners.get('click:capture') || []) fn(ev);
         for (const node of chain) {
-          for (const fn of (node._capListeners?.get('click') || [])) fn(ev);
+          for (const fn of node._capListeners?.get('click') || []) fn(ev);
           if (ev.stopped) return;
         }
         for (let i = chain.length - 1; i >= 0; i--) {
-          for (const fn of (chain[i]._listeners?.get('click') || [])) fn(ev);
+          for (const fn of chain[i]._listeners?.get('click') || []) fn(ev);
           if (ev.stopped) return;
         }
       },
@@ -312,8 +451,16 @@ function createCollapseAwareMockDom({ hostBg = '' } = {}) {
     activeElement: null,
     visibilityState: 'visible',
     hidden: false,
-    createElement: (tag) => { const n = mkEl(tag); n.ownerDocument = doc; return n; },
-    createElementNS: (_ns, tag) => { const n = mkEl(tag); n.ownerDocument = doc; return n; },
+    createElement: (tag) => {
+      const n = mkEl(tag);
+      n.ownerDocument = doc;
+      return n;
+    },
+    createElementNS: (_ns, tag) => {
+      const n = mkEl(tag);
+      n.ownerDocument = doc;
+      return n;
+    },
     getElementById: (id) => head.getElementById(id) || body.getElementById(id),
     querySelector: (sel) => body.querySelector(sel) || head.querySelector(sel),
     querySelectorAll: (sel) => [...head.querySelectorAll(sel), ...body.querySelectorAll(sel)],
@@ -371,7 +518,7 @@ function createCollapseAwareMockDom({ hostBg = '' } = {}) {
       winListeners.get(type)?.delete(fn);
     },
     dispatchEvent(ev) {
-      for (const fn of (winListeners.get(ev?.type) || [])) fn(ev);
+      for (const fn of winListeners.get(ev?.type) || []) fn(ev);
       return true;
     }
   };
@@ -466,10 +613,13 @@ test('1. 上下文汇总页：滚至底部(680)遇到后台数据刷新重绘后
     document: doc,
     window: win,
     lang: 'zh-CN',
-    get tokenData() { return curTokenData; },
-    onRefreshData: () => new Promise((resolve) => {
-      onRefreshHook = resolve;
-    })
+    get tokenData() {
+      return curTokenData;
+    },
+    onRefreshData: () =>
+      new Promise((resolve) => {
+        onRefreshHook = resolve;
+      })
   });
 
   ctrl.syncMount('zh-CN');
@@ -483,9 +633,19 @@ test('1. 上下文汇总页：滚至底部(680)遇到后台数据刷新重绘后
   const styleEl = doc.getElementById('ag-sidebar-insights-host-style');
   assert.ok(styleEl, '应注入样式表');
   assert.match(styleEl.textContent, /var\(--ag-custom-panel-bg,\s*var\(--ag-host-bg,/);
-  assert.match(styleEl.textContent, /--ag-ci-surface:\s*var\(--ag-host-card,\s*var\(--ag-host-surface,/);
-  assert.match(styleEl.textContent, /--ag-ci-surface-2:\s*var\(--ag-host-surface,\s*var\(--ag-host-card,/);
-  assert.equal(pageEl.style.getPropertyValue('--ag-si-page-bg'), '#1e293b', '页面背景变量必须优先同步宿主 --ag-host-bg');
+  assert.match(
+    styleEl.textContent,
+    /--ag-ci-surface:\s*var\(--ag-host-card,\s*var\(--ag-host-surface,/
+  );
+  assert.match(
+    styleEl.textContent,
+    /--ag-ci-surface-2:\s*var\(--ag-host-surface,\s*var\(--ag-host-card,/
+  );
+  assert.equal(
+    pageEl.style.getPropertyValue('--ag-si-page-bg'),
+    '#1e293b',
+    '页面背景变量必须优先同步宿主 --ag-host-bg'
+  );
 
   pageEl.scrollHeight = 1480;
   pageEl.clientHeight = 800;
@@ -504,29 +664,64 @@ test('1. 上下文汇总页：滚至底部(680)遇到后台数据刷新重绘后
   const topTabsBefore = pageEl.querySelector('[data-ag-ci-top-tabs="true"]');
   const metricSegBefore = pageEl.querySelector('[data-metric="tokens"]')?.parentElement;
   const sortSegBefore = pageEl.querySelector('[data-sort-by="recent"]')?.parentElement;
-  assert.ok(rangeSegBefore && srcSegBefore && topTabsBefore && metricSegBefore && sortSegBefore, '应存在全部 5 个分段滑块轨道');
+  assert.ok(
+    rangeSegBefore && srcSegBefore && topTabsBefore && metricSegBefore && sortSegBefore,
+    '应存在全部 5 个分段滑块轨道'
+  );
 
   curTokenData = makeInsightsSampleData(2, 5000);
   if (onRefreshHook) onRefreshHook();
   await new Promise((r) => setTimeout(r, 10));
 
-  assert.equal(pageEl.scrollTop, 680, '后台数据刷新重绘后同步帧 #ag-context-insights-page.scrollTop 必须精确保持 680，绝不回跳为 0');
+  assert.equal(
+    pageEl.scrollTop,
+    680,
+    '后台数据刷新重绘后同步帧 #ag-context-insights-page.scrollTop 必须精确保持 680，绝不回跳为 0'
+  );
   const sessionGridAfterRefresh = pageEl.querySelector('[data-om-session-grid="true"]');
   assert.equal(sessionGridAfterRefresh.scrollTop, 240, '内部归档会话容器 scrollTop 必须同步恢复');
   assert.equal(sessionGridAfterRefresh.scrollLeft, 45, '内部归档会话容器 scrollLeft 必须同步恢复');
 
-  assert.strictEqual(pageEl.querySelector('.ag-ci-range-seg'), rangeSegBefore, '刷新后日期分段轨道 DOM 必须原样保活');
-  assert.strictEqual(pageEl.querySelector('.ag-ci-source-seg'), srcSegBefore, '刷新后来源分段轨道 DOM 必须原样保活');
-  assert.strictEqual(pageEl.querySelector('[data-ag-ci-top-tabs="true"]'), topTabsBefore, '刷新后顶栏双标签轨道 DOM 必须原样保活');
-  assert.strictEqual(pageEl.querySelector('[data-metric="tokens"]')?.parentElement, metricSegBefore, '刷新后热力图指标分段轨道 DOM 必须原样保活');
-  assert.strictEqual(pageEl.querySelector('[data-sort-by="recent"]')?.parentElement, sortSegBefore, '刷新后会活排序分段轨道 DOM 必须原样保活');
+  assert.strictEqual(
+    pageEl.querySelector('.ag-ci-range-seg'),
+    rangeSegBefore,
+    '刷新后日期分段轨道 DOM 必须原样保活'
+  );
+  assert.strictEqual(
+    pageEl.querySelector('.ag-ci-source-seg'),
+    srcSegBefore,
+    '刷新后来源分段轨道 DOM 必须原样保活'
+  );
+  assert.strictEqual(
+    pageEl.querySelector('[data-ag-ci-top-tabs="true"]'),
+    topTabsBefore,
+    '刷新后顶栏双标签轨道 DOM 必须原样保活'
+  );
+  assert.strictEqual(
+    pageEl.querySelector('[data-metric="tokens"]')?.parentElement,
+    metricSegBefore,
+    '刷新后热力图指标分段轨道 DOM 必须原样保活'
+  );
+  assert.strictEqual(
+    pageEl.querySelector('[data-sort-by="recent"]')?.parentElement,
+    sortSegBefore,
+    '刷新后会活排序分段轨道 DOM 必须原样保活'
+  );
 
   pageEl.querySelector('[data-range="30d"]').click();
-  assert.strictEqual(pageEl.querySelector('.ag-ci-range-seg'), rangeSegBefore, '切换日期范围时滑块轨道 DOM 不得重建');
+  assert.strictEqual(
+    pageEl.querySelector('.ag-ci-range-seg'),
+    rangeSegBefore,
+    '切换日期范围时滑块轨道 DOM 不得重建'
+  );
   assert.equal(pageEl.scrollTop, 680, '局部切换日期范围后 scrollTop 必须保持 680');
 
   pageEl.querySelector('[data-sort-by="tokens"]').click();
-  assert.strictEqual(pageEl.querySelector('[data-sort-by="tokens"]')?.parentElement, sortSegBefore, '切换会话排序时滑块轨道 DOM 不得重建');
+  assert.strictEqual(
+    pageEl.querySelector('[data-sort-by="tokens"]')?.parentElement,
+    sortSegBefore,
+    '切换会话排序时滑块轨道 DOM 不得重建'
+  );
   assert.equal(pageEl.scrollTop, 680, '局部切换会话排序后 scrollTop 必须保持 680');
 
   ctrl.syncMount('zh-CN');
@@ -538,7 +733,11 @@ test('1. 上下文汇总页：滚至底部(680)遇到后台数据刷新重绘后
   assert.equal(pageEl.scrollTop, 320, '中段浏览遇后台刷新必须精确保持原位 320');
 
   pageEl.querySelector('[data-ag-ci-tab="compare"]').click();
-  assert.strictEqual(pageEl.querySelector('[data-ag-ci-top-tabs="true"]'), topTabsBefore, '切换顶部主标签时滑块轨道 DOM 不得重建');
+  assert.strictEqual(
+    pageEl.querySelector('[data-ag-ci-top-tabs="true"]'),
+    topTabsBefore,
+    '切换顶部主标签时滑块轨道 DOM 不得重建'
+  );
   assert.equal(pageEl.scrollTop, 0, '主动切换主 Tab 时应正常归顶');
 
   win.flushRaf();
@@ -554,10 +753,13 @@ test('2. 个人用量主页(#ag-profile-home-page)：滚至底部(680)后遇后�
     document: doc,
     window: win,
     lang: 'zh-CN',
-    get tokenData() { return curTokenData; },
-    onRefreshData: () => new Promise((resolve) => {
-      onRefreshHook = resolve;
-    })
+    get tokenData() {
+      return curTokenData;
+    },
+    onRefreshData: () =>
+      new Promise((resolve) => {
+        onRefreshHook = resolve;
+      })
   });
 
   ctrl.syncMount('zh-CN');
@@ -576,7 +778,11 @@ test('2. 个人用量主页(#ag-profile-home-page)：滚至底部(680)后遇后�
   if (onRefreshHook) onRefreshHook();
   await new Promise((r) => setTimeout(r, 10));
 
-  assert.equal(profileEl.scrollTop, 680, '个人主页后台账本刷新重绘后 scrollTop 必须精确保持 680 不回跳为 0');
+  assert.equal(
+    profileEl.scrollTop,
+    680,
+    '个人主页后台账本刷新重绘后 scrollTop 必须精确保持 680 不回跳为 0'
+  );
 
   profileEl.scrollTop = 0;
   win.flushRaf();
@@ -596,35 +802,35 @@ test('3. usage-billing-center.js：无变化轮询脏检查短路，数据变更
   scrollAncestor.appendChild(host);
   body.appendChild(scrollAncestor);
 
-  const createUsageBillingCenter = vm.runInNewContext(
-    `${billingSrc}\n;createUsageBillingCenter;`,
-    {
-      window: win,
-      document: doc,
-      globalThis: { window: win, document: doc },
-      CSS: { escape: (s) => String(s) },
-      Intl,
-      Date,
-      Math,
-      Number,
-      String,
-      Array,
-      Object,
-      Map,
-      Set,
-      Promise,
-      JSON,
-      setTimeout,
-      clearTimeout,
-      setInterval: () => 0,
-      clearInterval: () => {},
-      queueMicrotask,
-      requestAnimationFrame: win.requestAnimationFrame,
-      cancelAnimationFrame: win.cancelAnimationFrame,
-      ResizeObserver: class { observe() {} disconnect() {} },
-      matchMedia: () => ({ matches: true })
-    }
-  );
+  const createUsageBillingCenter = vm.runInNewContext(`${billingSrc}\n;createUsageBillingCenter;`, {
+    window: win,
+    document: doc,
+    globalThis: { window: win, document: doc },
+    CSS: { escape: (s) => String(s) },
+    Intl,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    Promise,
+    JSON,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    queueMicrotask,
+    requestAnimationFrame: win.requestAnimationFrame,
+    cancelAnimationFrame: win.cancelAnimationFrame,
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    matchMedia: () => ({ matches: true })
+  });
 
   let remainingFrac = 0.84;
   let fetchedAt = 1766448000000;
@@ -637,13 +843,19 @@ test('3. usage-billing-center.js：无变化轮询脏检查短路，数据变更
     persist: async () => ({ ok: true }),
     read: () => ({
       scope: 'acct_0123456789abcdef',
-      accounts: [{ isActive: true, accountScopeKey: 'acct_0123456789abcdef', email: 'elvis@example.com' }],
+      accounts: [
+        { isActive: true, accountScopeKey: 'acct_0123456789abcdef', email: 'elvis@example.com' }
+      ],
       snapshot: {
         fetchedAtMs: fetchedAt,
-        pools: [{
-          poolKey: 'shared_gemini_main',
-          buckets: [{ windowKey: '5h', remainingFraction: remainingFrac, resetAtMs: nowMs + 3600000 }]
-        }]
+        pools: [
+          {
+            poolKey: 'shared_gemini_main',
+            buckets: [
+              { windowKey: '5h', remainingFraction: remainingFrac, resetAtMs: nowMs + 3600000 }
+            ]
+          }
+        ]
       },
       raw: { usageBilling: { labels: [], calls: [] } },
       intervals: []
@@ -658,14 +870,22 @@ test('3. usage-billing-center.js：无变化轮询脏检查短路，数据变更
   const writesBeforePoll = ubRoot._innerHtmlWrites;
 
   inst.render();
-  assert.equal(ubRoot._innerHtmlWrites, writesBeforePoll, '数据未变轮询必须短路跳过 root.innerHTML 重建');
+  assert.equal(
+    ubRoot._innerHtmlWrites,
+    writesBeforePoll,
+    '数据未变轮询必须短路跳过 root.innerHTML 重建'
+  );
   assert.equal(scrollAncestor.scrollTop, 680, '无变化轮询后外层 scrollTop 保持 680');
 
   remainingFrac = 0.72;
   fetchedAt += 15000;
   inst.render();
   assert.equal(ubRoot._innerHtmlWrites, writesBeforePoll + 1, '数据真实变化时应执行一次重绘');
-  assert.equal(scrollAncestor.scrollTop, 680, '数据变化重绘后外层滚动容器 scrollTop 必须同步精确恢复为 680');
+  assert.equal(
+    scrollAncestor.scrollTop,
+    680,
+    '数据变化重绘后外层滚动容器 scrollTop 必须同步精确恢复为 680'
+  );
 
   inst.destroy();
 });
@@ -697,14 +917,23 @@ test('4. full-session-panel.js：__AGFspScrollGuard 与卡片重绘点脏检查 
     cancelAnimationFrame: win.cancelAnimationFrame,
     performance: { now: () => Date.now() },
     matchMedia: () => ({ matches: true }),
-    ResizeObserver: class { observe() {} disconnect() {} },
-    MutationObserver: class { observe() {} disconnect() {} }
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    }
   };
   sandboxGlobal.globalThis = sandboxGlobal;
   vm.runInNewContext(fullSessionSrc, sandboxGlobal);
 
   const guard = sandboxGlobal.__AGFspScrollGuard;
-  assert.ok(guard && typeof guard.capture === 'function' && typeof guard.restore === 'function', '应导出 __AGFspScrollGuard 滚动守卫');
+  assert.ok(
+    guard && typeof guard.capture === 'function' && typeof guard.restore === 'function',
+    '应导出 __AGFspScrollGuard 滚动守卫'
+  );
 
   const cardEl = doc.createElement('section');
   cardEl.className = 'fsp-card';
@@ -742,9 +971,18 @@ test('4. full-session-panel.js：__AGFspScrollGuard 与卡片重绘点脏检查 
   assert.equal(nextTb.scrollLeft, 36, '重绘后 .tb 列表 scrollLeft 必须同步精确恢复为 36');
   assert.equal(nextBd.scrollTop, 320, '重绘后 .fsp-bd 列表 scrollTop 必须同步精确恢复为 320');
 
-  assert.match(fullSessionSrc, /function setCardHtmlKeepRz[\s\S]{0,600}el\._fspLastHtml === html[\s\S]{0,600}__AGFspScrollGuard\.capture/);
-  assert.match(fullSessionSrc, /function setCardHtmlKeepRzC[\s\S]{0,600}el\._fspLastHtml === html[\s\S]{0,600}__AGFspScrollGuard\.capture/);
-  assert.match(fullSessionSrc, /const panelScrollSnap = \(!isLightResize && !st\.fsId && panelEl\)/);
+  assert.match(
+    fullSessionSrc,
+    /function setCardHtmlKeepRz[\s\S]{0,600}el\._fspLastHtml === html[\s\S]{0,600}__AGFspScrollGuard\.capture/
+  );
+  assert.match(
+    fullSessionSrc,
+    /function setCardHtmlKeepRzC[\s\S]{0,600}el\._fspLastHtml === html[\s\S]{0,600}__AGFspScrollGuard\.capture/
+  );
+  assert.match(
+    fullSessionSrc,
+    /const panelScrollSnap = \(!isLightResize && !st\.fsId && panelEl\)/
+  );
   assert.match(fullSessionSrc, /__AGFspScrollGuard\.restore\(st\.cardEl, sc11Sync\)/);
 });
 
@@ -790,7 +1028,12 @@ test('5. context-settings-ui.js：压缩进度页与账号与额度页滚至底�
         tierCode: 'pro',
         lastQuotaUpdatedAtMs: 1766448500000,
         quotaSnapshot: {
-          pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: pct }] }]
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              buckets: [{ windowKey: '5h', remainingFraction: pct }]
+            }
+          ]
         }
       },
       {
@@ -801,7 +1044,12 @@ test('5. context-settings-ui.js：压缩进度页与账号与额度页滚至底�
         tierCode: 'ultra',
         lastQuotaUpdatedAtMs: 1766448500000,
         quotaSnapshot: {
-          pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.9 }] }]
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              buckets: [{ windowKey: '5h', remainingFraction: 0.9 }]
+            }
+          ]
         }
       }
     ],
@@ -814,8 +1062,12 @@ test('5. context-settings-ui.js：压缩进度页与账号与额度页滚至底�
   hostScrollPage.scrollTop = 680;
   rowsBox.scrollTop = 260;
 
-  settingsUiMod.renderHostAccountsPage(sr, makeAccountsPayload(0.60));
-  assert.equal(hostScrollPage.scrollTop, 680, '账号列表后台轮询重建后，外层设置页 scrollTop 必须精确保持 680 不回跳为 0');
+  settingsUiMod.renderHostAccountsPage(sr, makeAccountsPayload(0.6));
+  assert.equal(
+    hostScrollPage.scrollTop,
+    680,
+    '账号列表后台轮询重建后，外层设置页 scrollTop 必须精确保持 680 不回跳为 0'
+  );
   assert.equal(rowsBox.scrollTop, 260, '账号列表自身 scrollTop 必须精确保持 260');
 
   const cpRoot = doc.createElement('section');
@@ -841,7 +1093,11 @@ test('5. context-settings-ui.js：压缩进度页与账号与额度页滚至底�
       { label: 'Step 2', time: '07:10:05' }
     ]
   });
-  assert.equal(hostScrollPage.scrollTop, 680, '压缩进度事件刷新后，外层设置页 scrollTop 必须精确保持 680');
+  assert.equal(
+    hostScrollPage.scrollTop,
+    680,
+    '压缩进度事件刷新后，外层设置页 scrollTop 必须精确保持 680'
+  );
   assert.equal(evBox.scrollTop, 180, '阶段事件容器 scrollTop 必须精确保持 180');
 
   const nsRoot = doc.createElement('section');
@@ -870,7 +1126,15 @@ test('5. context-settings-ui.js：压缩进度页与账号与额度页滚至底�
       visualExplain: { disabled: false, message: '' },
       visualExplainEnv: {
         supported: true,
-        environments: [{ executable: 'python', name: 'Python', version: '3.12', tier: 1, packages: { matplotlib: true, pillow: true, numpy: numpyOk, seaborn: false } }]
+        environments: [
+          {
+            executable: 'python',
+            name: 'Python',
+            version: '3.12',
+            tier: 1,
+            packages: { matplotlib: true, pillow: true, numpy: numpyOk, seaborn: false }
+          }
+        ]
       }
     }
   });
@@ -883,5 +1147,9 @@ test('5. context-settings-ui.js：压缩进度页与账号与额度页滚至底�
   assert.equal(hostScrollPage.scrollTop, 680, '无变化轮询后设置页外层 scrollTop 必须保持 680');
   settingsUiMod.renderContextSettingsUI(sr, makeSettingsPayload(false));
   assert.equal(depsReplaceCalls, 2, '依赖签名变化时应执行重建');
-  assert.equal(hostScrollPage.scrollTop, 680, '主设置页依赖区重建后外层 scrollTop 必须精确保持 680 不回跳为 0');
+  assert.equal(
+    hostScrollPage.scrollTop,
+    680,
+    '主设置页依赖区重建后外层 scrollTop 必须精确保持 680 不回跳为 0'
+  );
 });

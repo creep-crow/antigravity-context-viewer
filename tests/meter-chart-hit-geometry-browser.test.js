@@ -212,7 +212,10 @@ function buildCustomFixtureHtml(createAntigravityHostFixtureHtml, opts = {}) {
 }
 
 async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir = '' }) {
-  const customHtml = buildCustomFixtureHtml(verifyMod.createAntigravityHostFixtureHtml, { width, height });
+  const customHtml = buildCustomFixtureHtml(verifyMod.createAntigravityHostFixtureHtml, {
+    width,
+    height
+  });
   const session = await verifyMod.launchReworkBrowserSession({ width, height, customHtml });
   const { cdp } = session;
   const report = {
@@ -301,21 +304,40 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     const nTok = barGeo.neighborBar.tokRect;
 
     const ptShortInside = { x: sTok.left + sTok.width / 2, y: sTok.top + sTok.height / 2 };
-    const ptShortAbove = { x: sTok.left + sTok.width / 2, y: Math.max(sCol.top + 8, sTok.top - 16) };
+    const ptShortAbove = {
+      x: sTok.left + sTok.width / 2,
+      y: Math.max(sCol.top + 8, sTok.top - 16)
+    };
     const ptBetweenPair = { x: (sTok.right + sCost.left) / 2, y: sTok.bottom - 2 };
     const ptNeighborInside = { x: nTok.left + nTok.width / 2, y: nTok.top + nTok.height / 2 };
 
-    await smoothMove({ x: ptShortInside.x - 60, y: ptShortInside.y }, ptShortInside, 4, `[${width}x${height}] 详细页柱图：短柱内部（贴合高亮 + 显示提示）`);
+    await smoothMove(
+      { x: ptShortInside.x - 60, y: ptShortInside.y },
+      ptShortInside,
+      4,
+      `[${width}x${height}] 详细页柱图：短柱内部（贴合高亮 + 显示提示）`
+    );
     const pShortIn = await probePoint(cdp, ptShortInside.x, ptShortInside.y);
     await captureFrame(`[${width}x${height}] 详细页柱图：短柱内部（命中 ${pShortIn.hitDate}）`, 6);
     await clickMouse(cdp, ptShortInside.x, ptShortInside.y);
-    const activeAfterBarClick = await cdp.evaluate(`Boolean(document.getElementById('ag-context-insights-page') && !document.getElementById('ag-context-insights-page').hidden)`);
-    assert.equal(pShortIn.hitClass.includes('ag-ci-usage-bar'), true, '短柱内部必须直接命中柱体元素');
+    const activeAfterBarClick = await cdp.evaluate(
+      `Boolean(document.getElementById('ag-context-insights-page') && !document.getElementById('ag-context-insights-page').hidden)`
+    );
+    assert.equal(
+      pShortIn.hitClass.includes('ag-ci-usage-bar'),
+      true,
+      '短柱内部必须直接命中柱体元素'
+    );
     assert.equal(pShortIn.tipVisible, true, '短柱内部必须显示提示框');
     assert.ok(pShortIn.tipText.includes(barGeo.shortBar.date), '短柱提示必须包含当天日期');
     assert.equal(activeAfterBarClick, true, '只读柱体点击后页面保持稳定，不新增动作');
 
-    await smoothMove(ptShortInside, ptShortAbove, 5, `[${width}x${height}] 详细页柱图：短柱上方空白（立即消失）`);
+    await smoothMove(
+      ptShortInside,
+      ptShortAbove,
+      5,
+      `[${width}x${height}] 详细页柱图：短柱上方空白（立即消失）`
+    );
     const pShortAbove = await probePoint(cdp, ptShortAbove.x, ptShortAbove.y);
     await captureFrame(`[${width}x${height}] 详细页柱图：同柱上方空白（无高亮、无提示）`, 6);
     assert.equal(pShortAbove.tipHostTag, null, '短柱上方空白不得命中任何 data-tip');
@@ -326,9 +348,17 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     assert.equal(pBetween.tipHostTag, null, '同日两柱之间空白不得命中 data-tip');
     assert.equal(pBetween.tipVisible, false, '同日两柱之间空白不得显示提示框');
 
-    await smoothMove(ptShortAbove, ptNeighborInside, 5, `[${width}x${height}] 详细页柱图：移入相邻柱（切换数据）`);
+    await smoothMove(
+      ptShortAbove,
+      ptNeighborInside,
+      5,
+      `[${width}x${height}] 详细页柱图：移入相邻柱（切换数据）`
+    );
     const pNeighbor = await probePoint(cdp, ptNeighborInside.x, ptNeighborInside.y);
-    await captureFrame(`[${width}x${height}] 详细页柱图：相邻柱内部（命中 ${pNeighbor.hitDate}）`, 6);
+    await captureFrame(
+      `[${width}x${height}] 详细页柱图：相邻柱内部（命中 ${pNeighbor.hitDate}）`,
+      6
+    );
     assert.equal(pNeighbor.hitClass.includes('ag-ci-usage-bar'), true, '相邻柱内部必须命中柱体');
     assert.equal(pNeighbor.tipVisible, true, '相邻柱内部必须显示提示框');
     assert.ok(pNeighbor.tipText.includes(barGeo.neighborBar.date), '相邻柱提示必须切换为相邻日期');
@@ -390,7 +420,12 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     const tokArc1 = tokGeo.segPoints[0];
     const tokArc2 = tokGeo.segPoints[1];
 
-    await smoothMove(ptNeighborInside, tokArc1, 5, `[${width}x${height}] Token 光谱：轨段 1（无白方框，沿轨反馈）`);
+    await smoothMove(
+      ptNeighborInside,
+      tokArc1,
+      5,
+      `[${width}x${height}] Token 光谱：轨段 1（无白方框，沿轨反馈）`
+    );
     const pTok1 = await probePoint(cdp, tokArc1.x, tokArc1.y);
     await clickMouse(cdp, tokArc1.x, tokArc1.y);
     const pTok1AfterClick = await probePoint(cdp, tokArc1.x, tokArc1.y);
@@ -400,7 +435,12 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     assert.equal(pTok1AfterClick.outlineStyle, 'none', 'Token 光谱点击聚焦后不得出现白色外接方框');
     assert.equal(pTok1.tipVisible, true);
 
-    await smoothMove(tokArc1, tokGeo.center, 4, `[${width}x${height}] Token 光谱：移入轨道上方留白（清除提示）`);
+    await smoothMove(
+      tokArc1,
+      tokGeo.center,
+      4,
+      `[${width}x${height}] Token 光谱：移入轨道上方留白（清除提示）`
+    );
     const pTokCenter = await probePoint(cdp, tokGeo.center.x, tokGeo.center.y);
     await captureFrame(`[${width}x${height}] Token 光谱：轨道上方留白（提示已清除）`, 5);
     assert.equal(pTokCenter.tipHostTag, null, 'Token 光谱轨道上方留白不得命中轨段');
@@ -411,7 +451,12 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     assert.equal(pTokCorner.tipHostTag, null, 'Token 光谱外接矩形四角不得命中轨段');
     assert.equal(pTokCorner.tipVisible, false, 'Token 光谱外接矩形四角必须清除提示');
 
-    await smoothMove(tokGeo.center, tokArc2, 4, `[${width}x${height}] Token 光谱：移入相邻轨段（切换数据）`);
+    await smoothMove(
+      tokGeo.center,
+      tokArc2,
+      4,
+      `[${width}x${height}] Token 光谱：移入相邻轨段（切换数据）`
+    );
     const pTok2 = await probePoint(cdp, tokArc2.x, tokArc2.y);
     await captureFrame(`[${width}x${height}] Token 光谱：切换至 ${tokArc2.label}`, 6);
     assert.equal(pTok2.hitTag, 'i');
@@ -420,7 +465,11 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     assert.notEqual(pTok2.tipText, pTok1.tipText, '移到相邻轨段必须切换提示数据');
 
     report.tokenSpectrum = {
-      arc1: { ...pTok1, outlineAfterClick: pTok1AfterClick.outlineStyle, clickActionTriggered: false },
+      arc1: {
+        ...pTok1,
+        outlineAfterClick: pTok1AfterClick.outlineStyle,
+        clickActionTriggered: false
+      },
       centerHole: pTokCenter,
       cornerBlank: pTokCorner,
       arc2: pTok2
@@ -431,18 +480,34 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     const timeArc1 = timeGeo.segPoints[0];
     const timeArc2 = timeGeo.segPoints[1];
 
-    await smoothMove(tokArc2, timeArc1, 5, `[${width}x${height}] 耗时光谱：${timeArc1.label} 轨段（核对时长与占比单位）`);
+    await smoothMove(
+      tokArc2,
+      timeArc1,
+      5,
+      `[${width}x${height}] 耗时光谱：${timeArc1.label} 轨段（核对时长与占比单位）`
+    );
     const pTime1 = await probePoint(cdp, timeArc1.x, timeArc1.y);
     await clickMouse(cdp, timeArc1.x, timeArc1.y);
     const pTime1Click = await probePoint(cdp, timeArc1.x, timeArc1.y);
-    await captureFrame(`[${width}x${height}] 耗时光谱：${pTime1.tipText.replace(/\n/g, ' ')}（无白方框）`, 7);
+    await captureFrame(
+      `[${width}x${height}] 耗时光谱：${pTime1.tipText.replace(/\n/g, ' ')}（无白方框）`,
+      7
+    );
     assert.equal(pTime1.hitTag, 'i');
     assert.equal(pTime1.outlineStyle, 'none', '耗时光谱不得出现白色外接方框');
     assert.equal(pTime1Click.outlineStyle, 'none', '耗时光谱点击后不得出现白色外接方框');
     assert.equal(pTime1.tipVisible, true);
-    assert.match(pTime1.tipText, /\d+(?:\.\d+)?\s*(?:h|m|s)/i, `耗时光谱提示应使用时长单位，实际: ${pTime1.tipText}`);
+    assert.match(
+      pTime1.tipText,
+      /\d+(?:\.\d+)?\s*(?:h|m|s)/i,
+      `耗时光谱提示应使用时长单位，实际: ${pTime1.tipText}`
+    );
     assert.match(pTime1.tipText, /\d+%/, `耗时光谱提示应包含占比百分比，实际: ${pTime1.tipText}`);
-    assert.doesNotMatch(pTime1.tipText, /\d+(?:\.\d+)?[MBK]\b/, `耗时光谱提示绝不能把毫秒格式化成 M/B/K，实际: ${pTime1.tipText}`);
+    assert.doesNotMatch(
+      pTime1.tipText,
+      /\d+(?:\.\d+)?[MBK]\b/,
+      `耗时光谱提示绝不能把毫秒格式化成 M/B/K，实际: ${pTime1.tipText}`
+    );
 
     const matchedLegend = timeGeo.legendRows.find((r) => r.label === timeArc1.label);
     assert.ok(matchedLegend, '耗时统计右侧图例应包含对应指标');
@@ -451,7 +516,12 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
       `耗时光谱提示(${pTime1.tipText})必须与右侧图例(${matchedLegend.valText})使用一致的时长和占比`
     );
 
-    await smoothMove(timeArc1, timeGeo.center, 4, `[${width}x${height}] 耗时光谱：移入轨道上方留白（清除提示）`);
+    await smoothMove(
+      timeArc1,
+      timeGeo.center,
+      4,
+      `[${width}x${height}] 耗时光谱：移入轨道上方留白（清除提示）`
+    );
     const pTimeCenter = await probePoint(cdp, timeGeo.center.x, timeGeo.center.y);
     await captureFrame(`[${width}x${height}] 耗时光谱：轨道上方留白（提示已清除）`, 5);
     assert.equal(pTimeCenter.tipHostTag, null);
@@ -462,16 +532,29 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     assert.equal(pTimeCorner.tipHostTag, null);
     assert.equal(pTimeCorner.tipVisible, false);
 
-    await smoothMove(timeGeo.center, timeArc2, 4, `[${width}x${height}] 耗时光谱：移入相邻轨段（切换数据）`);
+    await smoothMove(
+      timeGeo.center,
+      timeArc2,
+      4,
+      `[${width}x${height}] 耗时光谱：移入相邻轨段（切换数据）`
+    );
     const pTime2 = await probePoint(cdp, timeArc2.x, timeArc2.y);
-    await captureFrame(`[${width}x${height}] 耗时光谱：切换至 ${pTime2.tipText.replace(/\n/g, ' ')}`, 6);
+    await captureFrame(
+      `[${width}x${height}] 耗时光谱：切换至 ${pTime2.tipText.replace(/\n/g, ' ')}`,
+      6
+    );
     assert.equal(pTime2.hitTag, 'i');
     assert.equal(pTime2.hitSegLabel, timeArc2.label);
     assert.equal(pTime2.tipVisible, true);
     assert.notEqual(pTime2.tipText, pTime1.tipText);
 
     report.timingSpectrum = {
-      arc1: { ...pTime1, outlineAfterClick: pTime1Click.outlineStyle, legendValueText: matchedLegend.valText, clickActionTriggered: false },
+      arc1: {
+        ...pTime1,
+        outlineAfterClick: pTime1Click.outlineStyle,
+        legendValueText: matchedLegend.valText,
+        clickActionTriggered: false
+      },
       centerHole: pTimeCenter,
       cornerBlank: pTimeCorner,
       arc2: pTime2
@@ -480,32 +563,76 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     const legRow = timeGeo.legendRows[0];
     assert.equal(legRow.rowHasTip, false, '图例整行容器 .ag-ci-legend-item 不得绑定 data-tip');
     const gapWidth = legRow.valRect.left - legRow.lblRect.right;
-    assert.ok(gapWidth > 20, `图例名称与右侧数值之间应存在明确空白区域，当前宽 ${gapWidth.toFixed(1)}px`);
+    assert.ok(
+      gapWidth > 20,
+      `图例名称与右侧数值之间应存在明确空白区域，当前宽 ${gapWidth.toFixed(1)}px`
+    );
 
-    const ptLegName = { x: legRow.lblRect.left + legRow.lblRect.width / 2, y: legRow.lblRect.top + legRow.lblRect.height / 2 };
-    const ptLegBlank = { x: legRow.lblRect.right + gapWidth / 2, y: legRow.rowRect.top + legRow.rowRect.height / 2 };
-    const ptLegVal = { x: legRow.valRect.left + legRow.valRect.width / 2, y: legRow.valRect.top + legRow.valRect.height / 2 };
+    const ptLegName = {
+      x: legRow.lblRect.left + legRow.lblRect.width / 2,
+      y: legRow.lblRect.top + legRow.lblRect.height / 2
+    };
+    const ptLegBlank = {
+      x: legRow.lblRect.right + gapWidth / 2,
+      y: legRow.rowRect.top + legRow.rowRect.height / 2
+    };
+    const ptLegVal = {
+      x: legRow.valRect.left + legRow.valRect.width / 2,
+      y: legRow.valRect.top + legRow.valRect.height / 2
+    };
 
-    await smoothMove(timeArc2, ptLegName, 5, `[${width}x${height}] 耗时图例：图例名称（仅包住色点与文字）`);
+    await smoothMove(
+      timeArc2,
+      ptLegName,
+      5,
+      `[${width}x${height}] 耗时图例：图例名称（仅包住色点与文字）`
+    );
     const pLegName = await probePoint(cdp, ptLegName.x, ptLegName.y);
     await clickMouse(cdp, ptLegName.x, ptLegName.y);
-    await captureFrame(`[${width}x${height}] 耗时图例：名称命中（宽 ${Math.round(legRow.lblRect.width)}px / 整行 ${Math.round(legRow.rowRect.width)}px）`, 7);
-    assert.equal(pLegName.tipHostClass.includes('ag-ci-legend-label'), true, '图例名称必须命中 .ag-ci-legend-label');
+    await captureFrame(
+      `[${width}x${height}] 耗时图例：名称命中（宽 ${Math.round(legRow.lblRect.width)}px / 整行 ${Math.round(legRow.rowRect.width)}px）`,
+      7
+    );
+    assert.equal(
+      pLegName.tipHostClass.includes('ag-ci-legend-label'),
+      true,
+      '图例名称必须命中 .ag-ci-legend-label'
+    );
     assert.equal(pLegName.tipVisible, true);
     assert.ok(legRow.lblRect.width < legRow.rowRect.width * 0.6, '标签高亮范围不得横跨整行');
 
-    await smoothMove(ptLegName, ptLegBlank, 5, `[${width}x${height}] 耗时图例：移入行中空白（不响应、反馈消失）`);
+    await smoothMove(
+      ptLegName,
+      ptLegBlank,
+      5,
+      `[${width}x${height}] 耗时图例：移入行中空白（不响应、反馈消失）`
+    );
     const pLegBlank = await probePoint(cdp, ptLegBlank.x, ptLegBlank.y);
     await clickMouse(cdp, ptLegBlank.x, ptLegBlank.y);
-    await captureFrame(`[${width}x${height}] 耗时图例：行中空白（空白宽 ${Math.round(gapWidth)}px，无高亮无提示）`, 7);
+    await captureFrame(
+      `[${width}x${height}] 耗时图例：行中空白（空白宽 ${Math.round(gapWidth)}px，无高亮无提示）`,
+      7
+    );
     assert.equal(pLegBlank.tipHostTag, null, '图例行中空白不得命中任何 data-tip');
     assert.equal(pLegBlank.tipVisible, false, '移到图例行中空白后提示框必须立即消失');
 
-    await smoothMove(ptLegBlank, ptLegVal, 5, `[${width}x${height}] 耗时图例：移入右侧数值（仅包住数值自身）`);
+    await smoothMove(
+      ptLegBlank,
+      ptLegVal,
+      5,
+      `[${width}x${height}] 耗时图例：移入右侧数值（仅包住数值自身）`
+    );
     const pLegVal = await probePoint(cdp, ptLegVal.x, ptLegVal.y);
     await clickMouse(cdp, ptLegVal.x, ptLegVal.y);
-    await captureFrame(`[${width}x${height}] 耗时图例：右侧数值命中（宽 ${Math.round(legRow.valRect.width)}px）`, 7);
-    assert.equal(pLegVal.tipHostClass.includes('ag-ci-legend-val'), true, '右侧数值必须命中 .ag-ci-legend-val');
+    await captureFrame(
+      `[${width}x${height}] 耗时图例：右侧数值命中（宽 ${Math.round(legRow.valRect.width)}px）`,
+      7
+    );
+    assert.equal(
+      pLegVal.tipHostClass.includes('ag-ci-legend-val'),
+      true,
+      '右侧数值必须命中 .ag-ci-legend-val'
+    );
     assert.equal(pLegVal.tipVisible, true);
     assert.ok(pLegVal.tipText.includes(legRow.valText));
 
@@ -521,7 +648,10 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
 
     const tokLegRow = tokGeo.legendRows[0];
     const tokGapW = tokLegRow.valRect.left - tokLegRow.lblRect.right;
-    const ptTokLegBlank = { x: tokLegRow.lblRect.right + tokGapW / 2, y: tokLegRow.rowRect.top + tokLegRow.rowRect.height / 2 };
+    const ptTokLegBlank = {
+      x: tokLegRow.lblRect.right + tokGapW / 2,
+      y: tokLegRow.rowRect.top + tokLegRow.rowRect.height / 2
+    };
     await moveMouse(cdp, ptTokLegBlank.x, ptTokLegBlank.y);
     const pTokLegBlank = await probePoint(cdp, ptTokLegBlank.x, ptTokLegBlank.y);
     assert.equal(pTokLegBlank.tipVisible, false, 'Token 统计图例行中空白同样不得触发提示');
@@ -590,17 +720,29 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     })()`);
 
     assert.ok(phBarGeo && phBarGeo.shortBar, '个人用量主页应渲染近 7 天用量与估算费用柱状图');
-    assert.equal(phBarGeo.shortBar.colHasTip, false, '个人主页整列 .ag-ph-7d-col 不得绑定 data-tip');
+    assert.equal(
+      phBarGeo.shortBar.colHasTip,
+      false,
+      '个人主页整列 .ag-ph-7d-col 不得绑定 data-tip'
+    );
 
     const psTok = phBarGeo.shortBar.tokRect;
     const psCol = phBarGeo.shortBar.colRect;
     const pnTok = phBarGeo.neighborBar.tokRect;
 
     const ptPhShortIn = { x: psTok.left + psTok.width / 2, y: psTok.top + psTok.height / 2 };
-    const ptPhShortAbove = { x: psTok.left + psTok.width / 2, y: Math.max(psCol.top + 8, psTok.top - 18) };
+    const ptPhShortAbove = {
+      x: psTok.left + psTok.width / 2,
+      y: Math.max(psCol.top + 8, psTok.top - 18)
+    };
     const ptPhNeighborIn = { x: pnTok.left + pnTok.width / 2, y: pnTok.top + pnTok.height / 2 };
 
-    await smoothMove({ x: ptPhShortIn.x - 60, y: ptPhShortIn.y }, ptPhShortIn, 4, `[${width}x${height}] 个人主页柱图：短柱内部（贴合高亮 + 显示提示）`);
+    await smoothMove(
+      { x: ptPhShortIn.x - 60, y: ptPhShortIn.y },
+      ptPhShortIn,
+      4,
+      `[${width}x${height}] 个人主页柱图：短柱内部（贴合高亮 + 显示提示）`
+    );
     const pPhIn = await probePoint(cdp, ptPhShortIn.x, ptPhShortIn.y);
     await clickMouse(cdp, ptPhShortIn.x, ptPhShortIn.y);
     await captureFrame(`[${width}x${height}] 个人主页柱图：短柱内部（命中 ${pPhIn.hitDate}）`, 6);
@@ -608,15 +750,28 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
     assert.equal(pPhIn.tipVisible, true);
     assert.ok(pPhIn.tipText.includes(phBarGeo.shortBar.date));
 
-    await smoothMove(ptPhShortIn, ptPhShortAbove, 5, `[${width}x${height}] 个人主页柱图：短柱上方空白（立即消失）`);
+    await smoothMove(
+      ptPhShortIn,
+      ptPhShortAbove,
+      5,
+      `[${width}x${height}] 个人主页柱图：短柱上方空白（立即消失）`
+    );
     const pPhAbove = await probePoint(cdp, ptPhShortAbove.x, ptPhShortAbove.y);
     await captureFrame(`[${width}x${height}] 个人主页柱图：短柱上方空白（无高亮无提示）`, 6);
     assert.equal(pPhAbove.tipHostTag, null, '个人主页短柱上方空白不得命中 data-tip');
     assert.equal(pPhAbove.tipVisible, false, '个人主页短柱上方空白必须隐藏提示框');
 
-    await smoothMove(ptPhShortAbove, ptPhNeighborIn, 5, `[${width}x${height}] 个人主页柱图：相邻柱内部（切换数据）`);
+    await smoothMove(
+      ptPhShortAbove,
+      ptPhNeighborIn,
+      5,
+      `[${width}x${height}] 个人主页柱图：相邻柱内部（切换数据）`
+    );
     const pPhNeighbor = await probePoint(cdp, ptPhNeighborIn.x, ptPhNeighborIn.y);
-    await captureFrame(`[${width}x${height}] 个人主页柱图：相邻柱内部（命中 ${pPhNeighbor.hitDate}）`, 7);
+    await captureFrame(
+      `[${width}x${height}] 个人主页柱图：相邻柱内部（命中 ${pPhNeighbor.hitDate}）`,
+      7
+    );
     assert.equal(pPhNeighbor.hitClass.includes('ag-ph-7d-tok'), true);
     assert.equal(pPhNeighbor.tipVisible, true);
     assert.ok(pPhNeighbor.tipText.includes(phBarGeo.neighborBar.date));
@@ -633,11 +788,16 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
         'ffmpeg',
         [
           '-y',
-          '-framerate', '8',
-          '-i', path.join(framesDir, 'frame_%04d.png'),
-          '-c:v', 'libx264',
-          '-pix_fmt', 'yuv420p',
-          '-movflags', '+faststart',
+          '-framerate',
+          '8',
+          '-i',
+          path.join(framesDir, 'frame_%04d.png'),
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-movflags',
+          '+faststart',
           videoOut
         ],
         { stdio: 'pipe' }
@@ -654,31 +814,51 @@ async function runGeometryAuditAtViewport(verifyMod, { width, height, recordDir 
   return report;
 }
 
-test('真 Chromium 双窗口宽度验证：柱状图/光谱/图例悬浮与点击命中区域严格贴合实际图形', { timeout: 120000 }, async () => {
-  const verifyMod = await import(pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href);
-  const recordDir = process.env.AG_CHART_RECORD_DIR || '';
-  if (recordDir) fs.mkdirSync(recordDir, { recursive: true });
-
-  const r1280 = await runGeometryAuditAtViewport(verifyMod, { width: 1280, height: 860, recordDir: '' });
-  const r1920 = await runGeometryAuditAtViewport(verifyMod, { width: 1920, height: 1080, recordDir });
-
-  assert.ok(
-    r1920.timingLegend.middleGapWidth > r1280.timingLegend.middleGapWidth,
-    `1920 宽窗下图例中间空白(${r1920.timingLegend.middleGapWidth}px)应大于 1280(${r1280.timingLegend.middleGapWidth}px)`
-  );
-  assert.equal(r1920.timingLegend.middleBlankHit.tipVisible, false);
-
-  if (recordDir) {
-    fs.writeFileSync(
-      path.join(recordDir, 'chart-hit-geometry-evidence.json'),
-      JSON.stringify({ buildMeta: verifyMod.getRendererBuildMeta(), viewport1280: r1280, viewport1920: r1920 }, null, 2),
-      'utf8'
+test(
+  '真 Chromium 双窗口宽度验证：柱状图/光谱/图例悬浮与点击命中区域严格贴合实际图形',
+  { timeout: 120000 },
+  async () => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href
     );
+    const recordDir = process.env.AG_CHART_RECORD_DIR || '';
+    if (recordDir) fs.mkdirSync(recordDir, { recursive: true });
+
+    const r1280 = await runGeometryAuditAtViewport(verifyMod, {
+      width: 1280,
+      height: 860,
+      recordDir: ''
+    });
+    const r1920 = await runGeometryAuditAtViewport(verifyMod, {
+      width: 1920,
+      height: 1080,
+      recordDir
+    });
+
+    assert.ok(
+      r1920.timingLegend.middleGapWidth > r1280.timingLegend.middleGapWidth,
+      `1920 宽窗下图例中间空白(${r1920.timingLegend.middleGapWidth}px)应大于 1280(${r1280.timingLegend.middleGapWidth}px)`
+    );
+    assert.equal(r1920.timingLegend.middleBlankHit.tipVisible, false);
+
+    if (recordDir) {
+      fs.writeFileSync(
+        path.join(recordDir, 'chart-hit-geometry-evidence.json'),
+        JSON.stringify(
+          { buildMeta: verifyMod.getRendererBuildMeta(), viewport1280: r1280, viewport1920: r1920 },
+          null,
+          2
+        ),
+        'utf8'
+      );
+    }
   }
-});
+);
 
 test('会话检视台切换主题、跨步拖选与收起辅助栏后打开独立工作台', { timeout: 45000 }, async () => {
-  const verify = await import(pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href);
+  const verify = await import(
+    pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href
+  );
   const session = await verify.launchReworkBrowserSession({ width: 1440, height: 960 });
   const { cdp } = session;
   try {
@@ -702,19 +882,30 @@ test('会话检视台切换主题、跨步拖选与收起辅助栏后打开独�
     }
     await cdp.evaluate("document.querySelector('[data-om-tab=stream]').click()");
     await sleep(300);
-    const points = await cdp.evaluate(`Array.from(document.querySelectorAll('[data-om-session-view=stream] .om-pulse'), node => {
+    const points =
+      await cdp.evaluate(`Array.from(document.querySelectorAll('[data-om-session-view=stream] .om-pulse'), node => {
       const r = node.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     })`);
     assert.equal(points.length, 3);
-    const mouse = (type, pt) => cdp.send('Input.dispatchMouseEvent', {
-      type, ...pt, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1
-    });
+    const mouse = (type, pt) =>
+      cdp.send('Input.dispatchMouseEvent', {
+        type,
+        ...pt,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1
+      });
     await mouse('mousePressed', points[0]);
     await mouse('mouseMoved', points[1]);
     await mouse('mouseMoved', points[2]);
     await mouse('mouseReleased', points[2]);
-    assert.equal(await cdp.evaluate(`document.querySelectorAll('[data-om-session-view=stream] .om-pulse[aria-pressed=true]').length`), 3);
+    assert.equal(
+      await cdp.evaluate(
+        `document.querySelectorAll('[data-om-session-view=stream] .om-pulse[aria-pressed=true]').length`
+      ),
+      3
+    );
     await cdp.evaluate("document.querySelector('[data-om-tab=studio]').click()");
     await sleep(650);
     const studio = await cdp.evaluate(`(() => {

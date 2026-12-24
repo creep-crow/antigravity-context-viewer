@@ -28,7 +28,9 @@ test('v1.0.29 切片 4-1: daily-usage-compare 免疫 tokens:null 检查点失真
     pools: {
       shared_gemini_main: {
         poolKey: 'shared_gemini_main',
-        buckets: { '5h': { windowKey: '5h', remainingFraction: 0.90, resetAtMs: at(2026, 12, 14, 15, 0) } }
+        buckets: {
+          '5h': { windowKey: '5h', remainingFraction: 0.9, resetAtMs: at(2026, 12, 14, 15, 0) }
+        }
       }
     }
   });
@@ -42,7 +44,9 @@ test('v1.0.29 切片 4-1: daily-usage-compare 免疫 tokens:null 检查点失真
     pools: {
       shared_gemini_main: {
         poolKey: 'shared_gemini_main',
-        buckets: { '5h': { windowKey: '5h', remainingFraction: 0.80, resetAtMs: at(2026, 12, 14, 15, 0) } }
+        buckets: {
+          '5h': { windowKey: '5h', remainingFraction: 0.8, resetAtMs: at(2026, 12, 14, 15, 0) }
+        }
       }
     }
   });
@@ -53,7 +57,11 @@ test('v1.0.29 切片 4-1: daily-usage-compare 免疫 tokens:null 检查点失真
   };
 
   const cmpEarly = D.buildDailyComparison(s, 'acct_daily', at(2026, 12, 14, 9, 30), tokensByDay);
-  assert.equal(cmpEarly.yesterdaySameTime.tokens, null, 'tokens:null 检查点绝不可被 Number(null) 当 0 参与插值');
+  assert.equal(
+    cmpEarly.yesterdaySameTime.tokens,
+    null,
+    'tokens:null 检查点绝不可被 Number(null) 当 0 参与插值'
+  );
 
   const cmp = D.buildDailyComparison(s, 'acct_daily', at(2026, 12, 14, 11, 0), tokensByDay);
   assert.equal(cmp.today.tokens, 5000, '应将 cacheWrite 计入今日总 Token');
@@ -79,7 +87,7 @@ test('v1.0.29 切片 4-2: daily-usage-compare 跨过 prev.resetAtMs（即使 cur
       shared_gemini_main: {
         poolKey: 'shared_gemini_main',
         buckets: {
-          '5h': { windowKey: '5h', remainingFraction: 0.80, resetAtMs: at(2026, 12, 14, 12, 0) }
+          '5h': { windowKey: '5h', remainingFraction: 0.8, resetAtMs: at(2026, 12, 14, 12, 0) }
         }
       }
     }
@@ -93,12 +101,16 @@ test('v1.0.29 切片 4-2: daily-usage-compare 跨过 prev.resetAtMs（即使 cur
       shared_gemini_main: {
         poolKey: 'shared_gemini_main',
         buckets: {
-          '5h': { windowKey: '5h', remainingFraction: 0.70, resetAtMs: null }
+          '5h': { windowKey: '5h', remainingFraction: 0.7, resetAtMs: null }
         }
       }
     }
   });
-  assert.equal(applied.length, 0, '跨过 prev.resetAtMs 后不可把旧周期 80% 减新周期 70% 误记为 10pp 消耗');
+  assert.equal(
+    applied.length,
+    0,
+    '跨过 prev.resetAtMs 后不可把旧周期 80% 减新周期 70% 误记为 10pp 消耗'
+  );
   assert.equal(D.sumQuota(s.accounts.acct_rst.days['2026-12-14'], '5h').pp, 0);
 });
 
@@ -120,36 +132,50 @@ test('v1.0.29 切片 4-3: AccountsManager.recordQuotaComparisonSample 识别 res
       accessToken: 'tok-rc',
       refreshToken: 'ref-rc'
     });
-    mgr.syncActiveHostQuotaSnapshot({
-      fetchedAtMs: t0,
-      snapshot: {
-        pools: [{
-          poolKey: 'shared_gemini_main',
-          title: 'Gemini',
-          remainingFraction: 0.80,
-          primaryBucket: { windowKey: '5h', remainingFraction: 0.80, resetAtMs: resetAt },
-          buckets: [{ windowKey: '5h', remainingFraction: 0.80, resetAtMs: resetAt }]
-        }]
-      }
-    }, 'reset.cross@example.com');
+    mgr.syncActiveHostQuotaSnapshot(
+      {
+        fetchedAtMs: t0,
+        snapshot: {
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.8,
+              primaryBucket: { windowKey: '5h', remainingFraction: 0.8, resetAtMs: resetAt },
+              buckets: [{ windowKey: '5h', remainingFraction: 0.8, resetAtMs: resetAt }]
+            }
+          ]
+        }
+      },
+      'reset.cross@example.com'
+    );
 
-    mgr.syncActiveHostQuotaSnapshot({
-      fetchedAtMs: t1,
-      snapshot: {
-        pools: [{
-          poolKey: 'shared_gemini_main',
-          title: 'Gemini',
-          remainingFraction: 0.70,
-          primaryBucket: { windowKey: '5h', remainingFraction: 0.70 },
-          buckets: [{ windowKey: '5h', remainingFraction: 0.70 }]
-        }]
-      }
-    }, 'reset.cross@example.com');
+    mgr.syncActiveHostQuotaSnapshot(
+      {
+        fetchedAtMs: t1,
+        snapshot: {
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.7,
+              primaryBucket: { windowKey: '5h', remainingFraction: 0.7 },
+              buckets: [{ windowKey: '5h', remainingFraction: 0.7 }]
+            }
+          ]
+        }
+      },
+      'reset.cross@example.com'
+    );
 
     const overview = mgr.getOverviewState();
     const intervals = overview.quotaIntervals || [];
     assert.equal(intervals.length, 1);
-    assert.equal(intervals[0].isReliableContinuous, false, '跨过 prev.resetAtMs 的区间必须标记不可靠，不得污染斜率回归');
+    assert.equal(
+      intervals[0].isReliableContinuous,
+      false,
+      '跨过 prev.resetAtMs 的区间必须标记不可靠，不得污染斜率回归'
+    );
     assert.ok(intervals[0].splitReason, '应记录切段原因（quota_reset 或 rolling_recovery）');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -18,7 +18,8 @@ const PACK_ORDER = ['proto-pack-a', 'proto-pack-b', 'proto-pack-c'];
 const OPTIONAL_PACK_D = 'proto-pack-d';
 
 const BANNED_WORD_RE = /驾驶舱|全景驾驶舱|cockpit|圣诞|火焰尺|存储舱|元凶/i;
-const BANNED_PURPLE_RE = /#(?:7c5cff|8b5cf6|a855f7|8c72d8|9b82e0|b7a2f0|7a5ac8|c76293|d56c9e)\b|--ag-host-accent\b|--primary\b/i;
+const BANNED_PURPLE_RE =
+  /#(?:7c5cff|8b5cf6|a855f7|8c72d8|9b82e0|b7a2f0|7a5ac8|c76293|d56c9e)\b|--ag-host-accent\b|--primary\b/i;
 
 const AUX_ZH_TO_EN = new Map([
   ['主代理', 'Main Agent'],
@@ -126,17 +127,47 @@ function fallbackEnForZh(zh) {
   if (AUX_ZH_TO_EN.has(trimmed)) return AUX_ZH_TO_EN.get(trimmed);
   let s = String(zh || '');
   const pairs = [
-    ['用户提示词与工具结果 + 助手输出与思考，压缩后还包含历史摘要.', 'User prompts, tool outputs, assistant replies & thinking, plus compaction summaries.'],
-    ['本会话读取过的 SKILL.md 正文，读取后持续常驻.', 'SKILL.md bodies loaded during this session, resident once read.'],
-    ['GEMINI.md / AGENTS.md 等记忆文件正文，会话启动时载入.', 'Memory files (GEMINI.md / AGENTS.md) loaded at session start.'],
-    ['服务端计入但无法归属到具体来源的 Token.', 'Server-counted tokens not attributed to a specific source.'],
-    ['内置系统工具的 JSON Schema 定义，会话内常驻.', 'Built-in system tool JSON Schema definitions, always resident.'],
-    ['用户规则、工作区规则与 Hook 注入的上下文片段.', 'User rules, workspace rules, and Hook-injected context fragments.'],
+    [
+      '用户提示词与工具结果 + 助手输出与思考，压缩后还包含历史摘要.',
+      'User prompts, tool outputs, assistant replies & thinking, plus compaction summaries.'
+    ],
+    [
+      '本会话读取过的 SKILL.md 正文，读取后持续常驻.',
+      'SKILL.md bodies loaded during this session, resident once read.'
+    ],
+    [
+      'GEMINI.md / AGENTS.md 等记忆文件正文，会话启动时载入.',
+      'Memory files (GEMINI.md / AGENTS.md) loaded at session start.'
+    ],
+    [
+      '服务端计入但无法归属到具体来源的 Token.',
+      'Server-counted tokens not attributed to a specific source.'
+    ],
+    [
+      '内置系统工具的 JSON Schema 定义，会话内常驻.',
+      'Built-in system tool JSON Schema definitions, always resident.'
+    ],
+    [
+      '用户规则、工作区规则与 Hook 注入的上下文片段.',
+      'User rules, workspace rules, and Hook-injected context fragments.'
+    ],
     ['系统提示词正文，每次请求都会完整携带.', 'System prompt body, sent with every request.'],
-    ['已连接 MCP 服务器暴露的工具定义，会话内常驻.', 'Tool schemas exposed by connected MCP servers, always resident.'],
-    ['点击定位到表格行并展开详情，按住左右拖拽框选请求区间.', 'Click to inspect row details; drag horizontally to brush a request range.'],
-    ['松开鼠标锁定区间，表格与底部汇总按该子集实时重算.', 'Release to lock range; table and summary recalculate live for this subset.'],
-    ['松开鼠标锁定区间，下方双台账按该区间实时重算.', 'Release to lock range; ledgers below recalculate live.'],
+    [
+      '已连接 MCP 服务器暴露的工具定义，会话内常驻.',
+      'Tool schemas exposed by connected MCP servers, always resident.'
+    ],
+    [
+      '点击定位到表格行并展开详情，按住左右拖拽框选请求区间.',
+      'Click to inspect row details; drag horizontally to brush a request range.'
+    ],
+    [
+      '松开鼠标锁定区间，表格与底部汇总按该子集实时重算.',
+      'Release to lock range; table and summary recalculate live for this subset.'
+    ],
+    [
+      '松开鼠标锁定区间，下方双台账按该区间实时重算.',
+      'Release to lock range; ledgers below recalculate live.'
+    ],
     ['已压缩', 'Compacted'],
     ['阈值', 'Cap'],
     ['次断缓', 'cache breaks'],
@@ -181,7 +212,10 @@ function fallbackEnForZh(zh) {
     ['点击行查看解剖详情', 'Click row to inspect details'],
     ['暂无请求 · 发送提示词后开始记录', 'No requests yet · Send a prompt to begin'],
     ['内部构成', 'Internal structure'],
-    ['零碎条目已按最小像素面积阈值聚合 · 点击下钻细分', 'small items grouped by min-area threshold · click to expand'],
+    [
+      '零碎条目已按最小像素面积阈值聚合 · 点击下钻细分',
+      'small items grouped by min-area threshold · click to expand'
+    ],
     ['个分类', 'categories'],
     ['个条目', 'items'],
     ['个细项', 'sub-items'],
@@ -219,7 +253,10 @@ function fallbackEnForZh(zh) {
     if (s.includes(k)) s = s.split(k).join(v);
   }
   if (/[\u4e00-\u9fff]/.test(s)) {
-    const cleaned = s.replace(/[\u4e00-\u9fff]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleaned = s
+      .replace(/[\u4e00-\u9fff]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     return cleaned || 'Info';
   }
   return s;
@@ -239,12 +276,22 @@ function locateDictDeclaration(code, dictName) {
   for (; i < code.length; i++) {
     const ch = code[i];
     if (inStr) {
-      if (esc) { esc = false; continue; }
-      if (ch === '\\') { esc = true; continue; }
+      if (esc) {
+        esc = false;
+        continue;
+      }
+      if (ch === '\\') {
+        esc = true;
+        continue;
+      }
       if (ch === q) inStr = false;
       continue;
     }
-    if (ch === '"' || ch === "'" || ch === '`') { inStr = true; q = ch; continue; }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      inStr = true;
+      q = ch;
+      continue;
+    }
     if (ch === '/' && code[i + 1] === '/') {
       const nl = code.indexOf('\n', i);
       if (nl === -1) break;
@@ -299,7 +346,10 @@ function internationalizeJsLiterals(code, enDict) {
           if (/[A-Za-z0-9_$]/.test(ch)) {
             let word = ch;
             let p = j - 1;
-            while (p >= 0 && /[A-Za-z0-9_$]/.test(s[p])) { word = s[p] + word; p--; }
+            while (p >= 0 && /[A-Za-z0-9_$]/.test(s[p])) {
+              word = s[p] + word;
+              p--;
+            }
             return word;
           }
           return ch;
@@ -313,7 +363,8 @@ function internationalizeJsLiterals(code, enDict) {
     const tok = prevNonWsToken(out);
     if (!tok) return true;
     if ('([{:;,=!?&|+-*%^~<>'.includes(tok)) return true;
-    if (/^(return|case|throw|in|of|typeof|void|delete|new|else|do|yield|await)$/.test(tok)) return true;
+    if (/^(return|case|throw|in|of|typeof|void|delete|new|else|do|yield|await)$/.test(tok))
+      return true;
     return false;
   }
 
@@ -330,10 +381,13 @@ function internationalizeJsLiterals(code, enDict) {
           if (!pt) continue;
           if ((pt.startsWith('<') && pt.endsWith('>')) || !/[\u4e00-\u9fff]/.test(pt)) {
             if (pt.startsWith('<') && /[\u4e00-\u9fff]/.test(pt)) {
-              const attrFixed = pt.replace(/(\b(?:aria-label|title|placeholder|alt)\s*=\s*")([^"]*[\u4e00-\u9fff][^"]*)"/g, (_, pre, zhVal) => {
-                const enVal = fallbackEnForZh(zhVal);
-                return `${pre}\${__AG_TR__(null,${JSON.stringify(zhVal)},${JSON.stringify(zhVal)},${JSON.stringify(enVal)})}"`;
-              });
+              const attrFixed = pt.replace(
+                /(\b(?:aria-label|title|placeholder|alt)\s*=\s*")([^"]*[\u4e00-\u9fff][^"]*)"/g,
+                (_, pre, zhVal) => {
+                  const enVal = fallbackEnForZh(zhVal);
+                  return `${pre}\${__AG_TR__(null,${JSON.stringify(zhVal)},${JSON.stringify(zhVal)},${JSON.stringify(enVal)})}"`;
+                }
+              );
               res += attrFixed;
             } else {
               res += pt;
@@ -368,14 +422,29 @@ function internationalizeJsLiterals(code, enDict) {
         let ep = p + 2;
         while (ep < len && depth > 0) {
           const ec = code[ep];
-          if (ec === '{') { depth++; ep++; continue; }
-          if (ec === '}') { depth--; if (depth === 0) break; ep++; continue; }
+          if (ec === '{') {
+            depth++;
+            ep++;
+            continue;
+          }
+          if (ec === '}') {
+            depth--;
+            if (depth === 0) break;
+            ep++;
+            continue;
+          }
           if (ec === "'" || ec === '"') {
             const q = ec;
             ep++;
             while (ep < len) {
-              if (code[ep] === '\\') { ep += 2; continue; }
-              if (code[ep] === q) { ep++; break; }
+              if (code[ep] === '\\') {
+                ep += 2;
+                continue;
+              }
+              if (code[ep] === q) {
+                ep++;
+                break;
+              }
               ep++;
             }
             continue;
@@ -398,7 +467,9 @@ function internationalizeJsLiterals(code, enDict) {
           ep++;
         }
         const exprSrc = code.slice(p + 2, ep);
-        const exprTrans = /[\u4e00-\u9fff]/.test(exprSrc) ? internationalizeJsLiterals(exprSrc, enDict) : exprSrc;
+        const exprTrans = /[\u4e00-\u9fff]/.test(exprSrc)
+          ? internationalizeJsLiterals(exprSrc, enDict)
+          : exprSrc;
         res += '${' + exprTrans + '}';
         p = ep + 1;
         continue;
@@ -430,11 +501,16 @@ function internationalizeJsLiterals(code, enDict) {
       let p = i + 1;
       let inClass = false;
       while (p < len) {
-        if (code[p] === '\\') { p += 2; continue; }
+        if (code[p] === '\\') {
+          p += 2;
+          continue;
+        }
         if (code[p] === '[') inClass = true;
         else if (code[p] === ']') inClass = false;
-        else if (code[p] === '/' && !inClass) { p++; break; }
-        else if (code[p] === '\n') break;
+        else if (code[p] === '/' && !inClass) {
+          p++;
+          break;
+        } else if (code[p] === '\n') break;
         p++;
       }
       while (p < len && /[a-z]/i.test(code[p])) p++;
@@ -446,8 +522,14 @@ function internationalizeJsLiterals(code, enDict) {
       const q = ch;
       let p = i + 1;
       while (p < len) {
-        if (code[p] === '\\') { p += 2; continue; }
-        if (code[p] === q) { p++; break; }
+        if (code[p] === '\\') {
+          p += 2;
+          continue;
+        }
+        if (code[p] === q) {
+          p++;
+          break;
+        }
         p++;
       }
       const lit = code.slice(i, p);
@@ -456,7 +538,11 @@ function internationalizeJsLiterals(code, enDict) {
       const isObjKey = code[look] === ':' && prevNonWsToken(out) !== '?';
       if (/[\u4e00-\u9fff]/.test(lit)) {
         let val;
-        try { val = vm.runInNewContext(lit); } catch { val = lit.slice(1, -1); }
+        try {
+          val = vm.runInNewContext(lit);
+        } catch {
+          val = lit.slice(1, -1);
+        }
         const enVal = fallbackEnForZh(val);
         const trExpr = `__AG_TR__(null,${JSON.stringify(val)},${JSON.stringify(val)},${JSON.stringify(enVal)})`;
         out.push(isObjKey ? `[${trExpr}]` : trExpr);
@@ -627,9 +713,10 @@ function upsertManagedSection(src, beginMark, endMark, payload, insertAtEnd = tr
 }
 
 function assembleFspProtos(opts = {}) {
-  const includeD = opts.includeD !== undefined
-    ? Boolean(opts.includeD)
-    : !(typeof process !== 'undefined' && process.argv.includes('--without-d'));
+  const includeD =
+    opts.includeD !== undefined
+      ? Boolean(opts.includeD)
+      : !(typeof process !== 'undefined' && process.argv.includes('--without-d'));
   const packsToLoad = includeD ? [...PACK_ORDER, OPTIONAL_PACK_D] : PACK_ORDER;
   const foundPacks = [];
   const cssParts = [];
@@ -645,15 +732,18 @@ function assembleFspProtos(opts = {}) {
     if (fs.existsSync(cssFile)) {
       const rawCss = fs.readFileSync(cssFile, 'utf8').replace(/\r\n/g, '\n');
       if (BANNED_WORD_RE.test(rawCss)) throw new Error(`[红线阻断] ${pack}.css 命中禁用词`);
-      if (BANNED_PURPLE_RE.test(rawCss)) throw new Error(`[红线阻断] ${pack}.css 命中禁用紫色或宿主强调变量`);
-      if (/cursor\s*:\s*crosshair/i.test(rawCss)) throw new Error(`[红线阻断] ${pack}.css 禁止使用 cursor: crosshair`);
+      if (BANNED_PURPLE_RE.test(rawCss))
+        throw new Error(`[红线阻断] ${pack}.css 命中禁用紫色或宿主强调变量`);
+      if (/cursor\s*:\s*crosshair/i.test(rawCss))
+        throw new Error(`[红线阻断] ${pack}.css 禁止使用 cursor: crosshair`);
       cssParts.push(`/* --- Embedded ${pack}.css --- */\n${rawCss.trim()}`);
     }
 
     if (fs.existsSync(jsFile)) {
       const rawJs = fs.readFileSync(jsFile, 'utf8').replace(/\r\n/g, '\n');
       if (BANNED_WORD_RE.test(rawJs)) throw new Error(`[红线阻断] ${pack}.js 命中禁用词`);
-      if (BANNED_PURPLE_RE.test(rawJs)) throw new Error(`[红线阻断] ${pack}.js 命中禁用紫色或宿主强调变量`);
+      if (BANNED_PURPLE_RE.test(rawJs))
+        throw new Error(`[红线阻断] ${pack}.js 命中禁用紫色或宿主强调变量`);
       jsParts.push(buildEmbeddedPackJs(pack, rawJs));
     }
   }
@@ -684,12 +774,18 @@ function assembleFspProtos(opts = {}) {
   new vm.Script(fspAfter, { filename: 'full-session-panel.js' });
   fs.writeFileSync(FSP_JS_PATH, fspAfter, 'utf8');
 
-  console.log(JSON.stringify({
-    ok: true,
-    packs: foundPacks,
-    stylesBytes: Buffer.byteLength(stylesAfter, 'utf8'),
-    fspJsBytes: Buffer.byteLength(fspAfter, 'utf8')
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        packs: foundPacks,
+        stylesBytes: Buffer.byteLength(stylesAfter, 'utf8'),
+        fspJsBytes: Buffer.byteLength(fspAfter, 'utf8')
+      },
+      null,
+      2
+    )
+  );
 }
 
 if (require.main === module) {

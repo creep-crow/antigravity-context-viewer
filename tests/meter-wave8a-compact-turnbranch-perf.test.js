@@ -27,7 +27,12 @@ function createTrackedDom(opts = {}) {
       this._set = new Set();
     }
     _syncFrom(s) {
-      this._set = new Set(String(s || '').trim().split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(s || '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncTo() {
       this._el._className = Array.from(this._set).join(' ');
@@ -48,24 +53,29 @@ function createTrackedDom(opts = {}) {
       this._syncTo();
       return next;
     }
-    contains(c) { return this._set.has(c); }
+    contains(c) {
+      return this._set.has(c);
+    }
   }
 
   function makeDataset(el) {
-    return new Proxy({}, {
-      get(_t, prop) {
-        if (typeof prop !== 'string') return undefined;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
-        const val = el.getAttribute(attr);
-        return val === null ? undefined : val;
-      },
-      set(_t, prop, val) {
-        if (typeof prop !== 'string') return true;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
-        el.setAttribute(attr, String(val ?? ''));
-        return true;
+    return new Proxy(
+      {},
+      {
+        get(_t, prop) {
+          if (typeof prop !== 'string') return undefined;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          const val = el.getAttribute(attr);
+          return val === null ? undefined : val;
+        },
+        set(_t, prop, val) {
+          if (typeof prop !== 'string') return true;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          el.setAttribute(attr, String(val ?? ''));
+          return true;
+        }
       }
-    });
+    );
   }
 
   class MockElement {
@@ -93,9 +103,16 @@ function createTrackedDom(opts = {}) {
       this.classList = new MockClassList(this);
       this.dataset = makeDataset(this);
     }
-    get id() { return this._id; }
-    set id(v) { this._id = String(v || ''); this._attrs.set('id', this._id); }
-    get className() { return this._className; }
+    get id() {
+      return this._id;
+    }
+    set id(v) {
+      this._id = String(v || '');
+      this._attrs.set('id', this._id);
+    }
+    get className() {
+      return this._className;
+    }
     set className(v) {
       this._className = String(v || '');
       this.classList._syncFrom(this._className);
@@ -104,26 +121,40 @@ function createTrackedDom(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) {
+        if (
+          cur === this.ownerDocument.documentElement ||
+          cur === this.ownerDocument.body ||
+          cur === this.ownerDocument.head
+        ) {
           return true;
         }
         cur = cur.parentElement;
       }
       return false;
     }
-    get firstElementChild() { return this.children[0] || null; }
-    get lastElementChild() { return this.children.length ? this.children[this.children.length - 1] : null; }
-    get childElementCount() { return this.children.length; }
+    get firstElementChild() {
+      return this.children[0] || null;
+    }
+    get lastElementChild() {
+      return this.children.length ? this.children[this.children.length - 1] : null;
+    }
+    get childElementCount() {
+      return this.children.length;
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return this._textContent + this.children.map(c => c.textContent ?? c.nodeValue ?? '').join('');
+      return (
+        this._textContent + this.children.map((c) => c.textContent ?? c.nodeValue ?? '').join('')
+      );
     }
     set textContent(v) {
       for (const ch of this.children) ch.parentElement = null;
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       for (const ch of this.children) ch.parentElement = null;
@@ -141,8 +172,12 @@ function createTrackedDom(opts = {}) {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) { return this._attrs.has(String(k)); }
-    removeAttribute(k) { this._attrs.delete(String(k)); }
+    hasAttribute(k) {
+      return this._attrs.has(String(k));
+    }
+    removeAttribute(k) {
+      this._attrs.delete(String(k));
+    }
     _notifyDirectObservers(record) {
       for (const ob of observers) {
         if (!ob.active) continue;
@@ -166,7 +201,12 @@ function createTrackedDom(opts = {}) {
       child.parentElement = this;
       this.children.push(child);
       if (opts.autoNotifyObservers) {
-        this._notifyDirectObservers({ type: 'childList', target: this, addedNodes: [child], removedNodes: [] });
+        this._notifyDirectObservers({
+          type: 'childList',
+          target: this,
+          addedNodes: [child],
+          removedNodes: []
+        });
       }
       return child;
     }
@@ -182,7 +222,12 @@ function createTrackedDom(opts = {}) {
       if (idx >= 0) p.children.splice(idx, 1);
       this.parentElement = null;
       if (opts.autoNotifyObservers) {
-        p._notifyDirectObservers({ type: 'childList', target: p, addedNodes: [], removedNodes: [this] });
+        p._notifyDirectObservers({
+          type: 'childList',
+          target: p,
+          addedNodes: [],
+          removedNodes: [this]
+        });
       }
     }
     contains(other) {
@@ -194,11 +239,16 @@ function createTrackedDom(opts = {}) {
       return false;
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map(s => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       for (const p of parts) {
         if (p.startsWith('#') && this._id === p.slice(1)) return true;
         if (p.startsWith('.') && this.classList.contains(p.slice(1))) return true;
-        const m = p.match(/^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/);
+        const m = p.match(
+          /^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/
+        );
         if (m) {
           const [, tName, aKey, aVal, notAttr] = m;
           if (tName && this.tagName !== tName.toUpperCase()) continue;
@@ -236,22 +286,30 @@ function createTrackedDom(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, new Set());
       this._listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this._listeners.get(type)?.delete(fn);
+    }
     dispatchEvent(ev) {
       const evt = { type: ev.type, target: this, preventDefault() {}, stopPropagation() {}, ...ev };
       for (const fn of Array.from(this._listeners.get(evt.type) || [])) fn(evt);
     }
-    focus() { this.ownerDocument.activeElement = this; }
+    focus() {
+      this.ownerDocument.activeElement = this;
+    }
     getBoundingClientRect() {
       rectReadCount += 1;
       return { ...this._rect };
     }
-    getClientRects() { return this.hidden ? [] : [{ ...this._rect }]; }
+    getClientRects() {
+      return this.hidden ? [] : [{ ...this._rect }];
+    }
   }
 
   class MockMutationObserver {
@@ -289,24 +347,48 @@ function createTrackedDom(opts = {}) {
     body: null,
     activeElement: null,
     _qsaCalls: 0,
-    get visibilityState() { return visState; },
-    set visibilityState(v) { visState = String(v); },
-    get hidden() { return visState === 'hidden'; },
-    set hidden(v) { visState = v ? 'hidden' : 'visible'; },
-    createElement(tag) { return new MockElement(tag, doc); },
-    createTextNode(txt) { return { nodeType: 3, nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null }; },
+    get visibilityState() {
+      return visState;
+    },
+    set visibilityState(v) {
+      visState = String(v);
+    },
+    get hidden() {
+      return visState === 'hidden';
+    },
+    set hidden(v) {
+      visState = v ? 'hidden' : 'visible';
+    },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createTextNode(txt) {
+      return {
+        nodeType: 3,
+        nodeValue: String(txt ?? ''),
+        textContent: String(txt ?? ''),
+        parentElement: null
+      };
+    },
     createDocumentFragment() {
       return {
         _isFrag: true,
         children: [],
-        appendChild(c) { this.children.push(c); return c; }
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
       };
     },
     getElementById(id) {
       return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
     },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
-    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
     addEventListener(type, fn, options) {
       const rec = { type, fn, options, capture: normalizeCapture(options), removed: false };
       docListenerLog.push(rec);
@@ -314,7 +396,9 @@ function createTrackedDom(opts = {}) {
     },
     removeEventListener(type, fn, options) {
       const cap = normalizeCapture(options);
-      const idx = activeDocListeners.findIndex(r => r.type === type && r.fn === fn && r.capture === cap);
+      const idx = activeDocListeners.findIndex(
+        (r) => r.type === type && r.fn === fn && r.capture === cap
+      );
       if (idx >= 0) {
         activeDocListeners[idx].removed = true;
         activeDocListeners.splice(idx, 1);
@@ -322,15 +406,18 @@ function createTrackedDom(opts = {}) {
     },
     dispatchEvent(ev) {
       const type = typeof ev === 'string' ? ev : ev.type;
-      const evt = typeof ev === 'string'
-        ? { type, target: doc, preventDefault() {}, stopPropagation() {} }
-        : { target: doc, preventDefault() {}, stopPropagation() {}, ...ev };
+      const evt =
+        typeof ev === 'string'
+          ? { type, target: doc, preventDefault() {}, stopPropagation() {} }
+          : { target: doc, preventDefault() {}, stopPropagation() {}, ...ev };
       for (const rec of activeDocListeners.slice()) {
         if (rec.type === type) rec.fn(evt);
       }
     },
     getActiveListenerCount(type) {
-      return type ? activeDocListeners.filter(r => r.type === type).length : activeDocListeners.length;
+      return type
+        ? activeDocListeners.filter((r) => r.type === type).length
+        : activeDocListeners.length;
     }
   };
   doc.documentElement = new MockElement('html', doc);
@@ -360,14 +447,18 @@ function createTrackedDom(opts = {}) {
     },
     removeEventListener(type, fn, options) {
       const cap = normalizeCapture(options);
-      const idx = activeWinListeners.findIndex(r => r.type === type && r.fn === fn && r.capture === cap);
+      const idx = activeWinListeners.findIndex(
+        (r) => r.type === type && r.fn === fn && r.capture === cap
+      );
       if (idx >= 0) {
         activeWinListeners[idx].removed = true;
         activeWinListeners.splice(idx, 1);
       }
     },
     getActiveListenerCount(type) {
-      return type ? activeWinListeners.filter(r => r.type === type).length : activeWinListeners.length;
+      return type
+        ? activeWinListeners.filter((r) => r.type === type).length
+        : activeWinListeners.length;
     }
   };
   doc.defaultView = win;
@@ -397,7 +488,9 @@ function createTrackedDom(opts = {}) {
       rafCancelCount = 0;
     },
     getRectReadCount: () => rectReadCount,
-    resetRectReadCount: () => { rectReadCount = 0; }
+    resetRectReadCount: () => {
+      rectReadCount = 0;
+    }
   };
 }
 
@@ -422,7 +515,7 @@ test('W8A-1: turn-branch 在 hidden 态收到连续 20 次 childList 变更严�
   const ctrl = turnBranch.createTurnBranchController({
     document: env.doc,
     window: env.win,
-    t: k => k
+    t: (k) => k
   });
   const obs = ctrl.observe(chatRoot);
   assert.ok(obs, '应成功挂载 MutationObserver');
@@ -434,10 +527,15 @@ test('W8A-1: turn-branch 在 hidden 态收到连续 20 次 childList 变更严�
     obs.trigger([{ type: 'childList', target: chatRoot, addedNodes: [tb], removedNodes: [] }]);
   }
 
-  assert.equal(env.getRafStats().requested, 0, 'visibilityState === hidden 时 20 次 childList 变更必须严格 0 次 requestAnimationFrame');
+  assert.equal(
+    env.getRafStats().requested,
+    0,
+    'visibilityState === hidden 时 20 次 childList 变更必须严格 0 次 requestAnimationFrame'
+  );
   assert.equal(env.getRafStats().pending, 0, 'hidden 态下不得有挂起的 rAF 回调');
   assert.equal(
-    toolbars.filter(tb => Boolean(tb.querySelector(`[${turnBranch.MORE_BTN_ATTR}="true"]`))).length,
+    toolbars.filter((tb) => Boolean(tb.querySelector(`[${turnBranch.MORE_BTN_ATTR}="true"]`)))
+      .length,
     0,
     'hidden 态休眠期间不应提前挂载更多按钮'
   );
@@ -450,7 +548,8 @@ test('W8A-1: turn-branch 在 hidden 态收到连续 20 次 childList 变更严�
   const flushed = env.flushRaf();
   assert.equal(flushed, 1);
   assert.equal(
-    toolbars.filter(tb => Boolean(tb.querySelector(`[${turnBranch.MORE_BTN_ATTR}="true"]`))).length,
+    toolbars.filter((tb) => Boolean(tb.querySelector(`[${turnBranch.MORE_BTN_ATTR}="true"]`)))
+      .length,
     20,
     '单帧合并补刷后全部 20 个工具栏均应挂载更多按钮'
   );
@@ -466,7 +565,7 @@ test('W8A-2: turn-branch scheduleSyncToolbars 在 hidden 态零唤醒，且挂�
   const ctrl = turnBranch.createTurnBranchController({
     document: env.doc,
     window: env.win,
-    t: k => k
+    t: (k) => k
   });
 
   const tb1 = createToolbarNode(env.doc, chatRoot);
@@ -559,7 +658,11 @@ test('W8A-3: findHostService 与 findHostRouter 5000ms WeakMap 缓存 O(1) 命�
     fakeNow += 4999;
     assert.equal(turnBranch.findHostService(elA, env.doc), serviceA);
     assert.equal(turnBranch.findHostRouter(elA, env.doc), routerA);
-    assert.equal(returnReads, 0, 'TTL 内二次调用 findHostService/findHostRouter 不得再遍历 Fiber 链表');
+    assert.equal(
+      returnReads,
+      0,
+      'TTL 内二次调用 findHostService/findHostRouter 不得再遍历 Fiber 链表'
+    );
     assert.equal(fiberKeyReads, 0, 'TTL 内二次调用不得再读取 __reactFiber 属性');
 
     assert.equal(turnBranch.findHostService(elA, null), serviceA);
@@ -589,7 +692,7 @@ test('W8A-4: turn-branch 样式表门禁：仅 opacity/transform 过渡、无 tr
   const ctrl = turnBranch.createTurnBranchController({
     document: env.doc,
     window: env.win,
-    t: k => k
+    t: (k) => k
   });
   ctrl.syncToolbars();
 
@@ -598,17 +701,45 @@ test('W8A-4: turn-branch 样式表门禁：仅 opacity/transform 过渡、无 tr
   const css = styleEl.textContent;
 
   assert.doesNotMatch(css, /transition\s*:\s*all\b/i, '严禁使用 transition: all');
-  assert.doesNotMatch(css, /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i, '严禁使用 font-weight >= 600 或 bold');
-  assert.doesNotMatch(css, /#(?:8b5cf6|a855f7|9333ea|7c3aed|c084fc|d946ef|ff00ff)\b/i, '严禁使用刺眼紫色');
+  assert.doesNotMatch(
+    css,
+    /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i,
+    '严禁使用 font-weight >= 600 或 bold'
+  );
+  assert.doesNotMatch(
+    css,
+    /#(?:8b5cf6|a855f7|9333ea|7c3aed|c084fc|d946ef|ff00ff)\b/i,
+    '严禁使用刺眼紫色'
+  );
 
   const menuRule = css.match(/#ag-turn-branch-menu\{[^}]+\}/)?.[0] || '';
   const toastRule = css.match(/#ag-turn-branch-toast\{[^}]+\}/)?.[0] || '';
-  assert.match(menuRule, /transition\s*:\s*opacity[^;]*,\s*transform[^;]*;/, '#ag-turn-branch-menu 过渡应仅使用 opacity 和 transform');
-  assert.match(toastRule, /transition\s*:\s*opacity[^;]*,\s*transform[^;]*;/, '#ag-turn-branch-toast 过渡应仅使用 opacity 和 transform');
+  assert.match(
+    menuRule,
+    /transition\s*:\s*opacity[^;]*,\s*transform[^;]*;/,
+    '#ag-turn-branch-menu 过渡应仅使用 opacity 和 transform'
+  );
+  assert.match(
+    toastRule,
+    /transition\s*:\s*opacity[^;]*,\s*transform[^;]*;/,
+    '#ag-turn-branch-toast 过渡应仅使用 opacity 和 transform'
+  );
 
-  assert.match(css, /#ag-turn-branch-menu\s+\.ag-tb-item:active/, '菜单按钮必须具备 :active 按压态');
-  assert.match(css, /#ag-turn-branch-menu\s+\.ag-tb-item:focus-visible/, '菜单按钮必须具备 :focus-visible 键盘态');
-  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/, '必须补齐 prefers-reduced-motion: reduce 无动画降级规则');
+  assert.match(
+    css,
+    /#ag-turn-branch-menu\s+\.ag-tb-item:active/,
+    '菜单按钮必须具备 :active 按压态'
+  );
+  assert.match(
+    css,
+    /#ag-turn-branch-menu\s+\.ag-tb-item:focus-visible/,
+    '菜单按钮必须具备 :focus-visible 键盘态'
+  );
+  assert.match(
+    css,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)/,
+    '必须补齐 prefers-reduced-motion: reduce 无动画降级规则'
+  );
 
   ctrl.dispose();
 });
@@ -622,7 +753,7 @@ test('W8A-5: turn-branch scroll 监听带 passive+capture 标记，dispose() 后
   const ctrl = turnBranch.createTurnBranchController({
     document: env.doc,
     window: env.win,
-    t: k => k
+    t: (k) => k
   });
   const obs = ctrl.observe(chatRoot);
   ctrl.syncToolbars();
@@ -632,23 +763,39 @@ test('W8A-5: turn-branch scroll 监听带 passive+capture 标记，dispose() 后
   ctrl.openMenuForButton(moreBtn, tb);
   assert.ok(env.doc.getElementById(turnBranch.MENU_ID));
 
-  const scrollRec = env.docListenerLog.find(r => r.type === 'scroll');
+  const scrollRec = env.docListenerLog.find((r) => r.type === 'scroll');
   assert.ok(scrollRec, '应注册 document scroll 监听器');
   assert.equal(scrollRec.options?.capture, true, 'scroll 监听必须设置 capture: true');
   assert.equal(scrollRec.options?.passive, true, 'scroll 监听必须设置 passive: true');
 
-  const visRec = env.docListenerLog.find(r => r.type === 'visibilitychange');
+  const visRec = env.docListenerLog.find((r) => r.type === 'visibilitychange');
   assert.ok(visRec, '应注册 document visibilitychange 监听器');
 
   ctrl.dispose();
-  assert.equal(env.doc.getActiveListenerCount(), 0, 'dispose 后 document 上所有事件监听（含 scroll 与 visibilitychange）必须严格归零');
+  assert.equal(
+    env.doc.getActiveListenerCount(),
+    0,
+    'dispose 后 document 上所有事件监听（含 scroll 与 visibilitychange）必须严格归零'
+  );
   assert.equal(env.win.getActiveListenerCount(), 0, 'dispose 后 window 上 resize 监听必须严格归零');
   assert.equal(obs.active, false, 'dispose 后 MutationObserver 必须 disconnect');
   assert.equal(env.doc.getElementById(turnBranch.MENU_ID), null, 'dispose 后菜单节点必须移除');
   assert.equal(env.doc.getElementById(turnBranch.TOAST_ID), null, 'dispose 后提示条节点必须移除');
-  assert.equal(env.doc.getElementById('ag-turn-branch-styles'), null, 'dispose 后样式表节点必须移除');
-  assert.equal(env.doc.querySelectorAll(`[${turnBranch.MORE_BTN_ATTR}="true"]`).length, 0, 'dispose 后所有更多按钮必须移除');
-  assert.equal(tb.getAttribute('data-ag-turn-branch-state'), null, 'dispose 后工具栏状态标记必须清理');
+  assert.equal(
+    env.doc.getElementById('ag-turn-branch-styles'),
+    null,
+    'dispose 后样式表节点必须移除'
+  );
+  assert.equal(
+    env.doc.querySelectorAll(`[${turnBranch.MORE_BTN_ATTR}="true"]`).length,
+    0,
+    'dispose 后所有更多按钮必须移除'
+  );
+  assert.equal(
+    tb.getAttribute('data-ag-turn-branch-state'),
+    null,
+    'dispose 后工具栏状态标记必须清理'
+  );
 });
 
 test('W8A-6: compact-right-pane 在 hidden 态宿主 DOM 突变 0 回流/0 rAF，恢复 visible 后自动单帧合并补刷尾序与尺寸', () => {
@@ -675,14 +822,24 @@ test('W8A-6: compact-right-pane 在 hidden 态宿主 DOM 突变 0 回流/0 rAF�
     const ctxModel = compactMod.buildCompactContextModel({
       lang: 'zh-CN',
       theme: 'dark',
-      rpDetail: { sessionId: 's-w8a', usedTokens: 120000, usedSource: 'reported', limitTokens: 512000, recentTurns: [] }
+      rpDetail: {
+        sessionId: 's-w8a',
+        usedTokens: 120000,
+        usedSource: 'reported',
+        limitTokens: 512000,
+        recentTurns: []
+      }
     });
     const qModel = compactMod.buildCompactQuotaModel({
       lang: 'zh-CN',
       quotaView: {
         syncState: 'ok',
         fetchedAtMs: Date.now(),
-        activePool: { key: 'gemini', title: 'Gemini', buckets: [{ windowKey: '5h', remainingFraction: 0.8 }] }
+        activePool: {
+          key: 'gemini',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingFraction: 0.8 }]
+        }
       }
     });
 
@@ -708,9 +865,17 @@ test('W8A-6: compact-right-pane 在 hidden 态宿主 DOM 突变 0 回流/0 rAF�
     }
 
     assert.equal(env.getRafStats().requested, 0, 'hidden 态宿主 DOM 突变不得调度 rAF');
-    assert.equal(env.getRectReadCount(), 0, 'hidden 态宿主 DOM 突变不得触发 getBoundingClientRect 回流测量');
+    assert.equal(
+      env.getRectReadCount(),
+      0,
+      'hidden 态宿主 DOM 突变不得触发 getBoundingClientRect 回流测量'
+    );
     assert.equal(env.doc._qsaCalls, 0, 'hidden 态宿主 DOM 突变不得触发 querySelectorAll DOM 扫描');
-    assert.notEqual(scrollBox.lastElementChild.id, compactMod.COMPACT_ROOT_ID, 'hidden 态期间跳过同步重排');
+    assert.notEqual(
+      scrollBox.lastElementChild.id,
+      compactMod.COMPACT_ROOT_ID,
+      'hidden 态期间跳过同步重排'
+    );
 
     env.doc.visibilityState = 'visible';
     env.doc.dispatchEvent({ type: 'visibilitychange' });
@@ -718,15 +883,27 @@ test('W8A-6: compact-right-pane 在 hidden 态宿主 DOM 突变 0 回流/0 rAF�
     assert.equal(env.getRafStats().pending, 1);
 
     env.flushRaf();
-    assert.equal(scrollBox.lastElementChild.id, compactMod.COMPACT_ROOT_ID, '单帧补刷后精简面板必须回到自然文档流末尾');
-    assert.equal(env.doc.getElementById(compactMod.COMPACT_ROOT_ID).getAttribute('data-wide'), 'true', '恢复可见补刷后应同步更新宽栏状态');
+    assert.equal(
+      scrollBox.lastElementChild.id,
+      compactMod.COMPACT_ROOT_ID,
+      '单帧补刷后精简面板必须回到自然文档流末尾'
+    );
+    assert.equal(
+      env.doc.getElementById(compactMod.COMPACT_ROOT_ID).getAttribute('data-wide'),
+      'true',
+      '恢复可见补刷后应同步更新宽栏状态'
+    );
     assert.equal(ctrl.getListenerStats().timerCount, 0, '单帧补刷完成后无残留 rAF 句柄');
 
     ctrl.unmount();
     assert.equal(ctrl.getListenerStats().observerCount, 0);
     assert.equal(ctrl.getListenerStats().listenerCount, 0);
     assert.equal(ctrl.getListenerStats().timerCount, 0);
-    assert.equal(env.doc.getActiveListenerCount(), 0, 'unmount 后 document 上含 visibilitychange 的全部监听器必须严格归零');
+    assert.equal(
+      env.doc.getActiveListenerCount(),
+      0,
+      'unmount 后 document 上含 visibilitychange 的全部监听器必须严格归零'
+    );
   } finally {
     global.MutationObserver = prevMO;
     global.requestAnimationFrame = prevRaf;
@@ -755,7 +932,13 @@ test('W8A-7: compact-right-pane 隐藏态 nudgeRemount 零定时器/零 rAF 唤�
     const ctxModel = compactMod.buildCompactContextModel({
       lang: 'zh-CN',
       theme: 'dark',
-      rpDetail: { sessionId: 's-w8a-2', usedTokens: 64000, usedSource: 'reported', limitTokens: 512000, recentTurns: [] }
+      rpDetail: {
+        sessionId: 's-w8a-2',
+        usedTokens: 64000,
+        usedSource: 'reported',
+        limitTokens: 512000,
+        recentTurns: []
+      }
     });
     const qModel = compactMod.buildCompactQuotaModel({ lang: 'zh-CN', quotaView: null });
     ctrl.render(ctxModel, qModel, { force: true });
@@ -766,14 +949,22 @@ test('W8A-7: compact-right-pane 隐藏态 nudgeRemount 零定时器/零 rAF 唤�
 
     ctrl.nudgeRemount();
     assert.equal(env.getRafStats().requested, 0, 'hidden 态 nudgeRemount 不得请求 rAF');
-    assert.equal(ctrl.getListenerStats().timerCount, 0, 'hidden 态 nudgeRemount 不得启动任何定时器或 rAF');
+    assert.equal(
+      ctrl.getListenerStats().timerCount,
+      0,
+      'hidden 态 nudgeRemount 不得启动任何定时器或 rAF'
+    );
 
     ctrl.dispose();
     const stats = ctrl.getListenerStats();
     assert.equal(stats.observerCount, 0);
     assert.equal(stats.listenerCount, 0);
     assert.equal(stats.timerCount, 0);
-    assert.equal(env.doc.getActiveListenerCount('visibilitychange'), 0, 'dispose 后 visibilitychange 必须完全移除');
+    assert.equal(
+      env.doc.getActiveListenerCount('visibilitychange'),
+      0,
+      'dispose 后 visibilitychange 必须完全移除'
+    );
     assert.equal(env.doc.getActiveListenerCount(), 0, 'dispose 后 document 监听器计数必须归零');
   } finally {
     global.MutationObserver = prevMO;

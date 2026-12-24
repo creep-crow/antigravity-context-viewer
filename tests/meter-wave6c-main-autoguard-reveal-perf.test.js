@@ -9,10 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const {
-  parseLocalFileTarget,
-  revealLocalFileInManager
-} = require('../lib/meter-file-reveal');
+const { parseLocalFileTarget, revealLocalFileInManager } = require('../lib/meter-file-reveal');
 const {
   presets,
   derive,
@@ -91,7 +88,10 @@ test('1. meter-file-reveal 拦截空字节、控制字符、危险协议与远�
     assert.equal(parsed.ok, false, `必须拦截危险输入: ${JSON.stringify(input)}`);
   }
 
-  const okLocalhost = parseLocalFileTarget('file://localhost/D:/demo/%E6%96%87%E6%A1%A3/readme.md#L12', { platform: 'win32' });
+  const okLocalhost = parseLocalFileTarget(
+    'file://localhost/D:/demo/%E6%96%87%E6%A1%A3/readme.md#L12',
+    { platform: 'win32' }
+  );
   assert.equal(okLocalhost.ok, true);
   assert.equal(okLocalhost.localPath, 'D:\\demo\\文档\\readme.md');
   assert.equal(okLocalhost.anchor, '#L12');
@@ -107,7 +107,10 @@ test('1. meter-file-reveal 拦截空字节、控制字符、危险协议与远�
       return { on() {}, unref() {} };
     };
 
-    const resFile = revealLocalFileInManager(targetFile, { platform: 'win32', spawnProcess: spySpawn });
+    const resFile = revealLocalFileInManager(targetFile, {
+      platform: 'win32',
+      spawnProcess: spySpawn
+    });
     assert.equal(resFile.ok, true);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].cmd, 'explorer.exe');
@@ -123,7 +126,10 @@ test('1. meter-file-reveal 拦截空字节、控制字符、危险协议与远�
     assert.equal(calls[1].opts.windowsHide, false);
     assert.deepEqual(calls[1].args, [tmpDir]);
 
-    const blocked = revealLocalFileInManager('ms-msdt:/id PCWDiagnostic', { platform: 'win32', spawnProcess: spySpawn });
+    const blocked = revealLocalFileInManager('ms-msdt:/id PCWDiagnostic', {
+      platform: 'win32',
+      spawnProcess: spySpawn
+    });
     assert.equal(blocked.ok, false);
     assert.equal(calls.length, 2);
   } finally {
@@ -136,9 +142,15 @@ test('2. provider-catalog O(1) 查表索引与线性目录 100% 一致且受不�
   assert.equal(Object.isFrozen(catalogIndex), true);
   assert.equal(catalogIndex.presetCount, presets.length);
 
-  assert.throws(() => { presets.push({ preset: 'evil', models: [] }); }, TypeError);
-  assert.throws(() => { presets[0].name = 'Tampered'; }, TypeError);
-  assert.throws(() => { presets[0].models[0].levels.push('tampered'); }, TypeError);
+  assert.throws(() => {
+    presets.push({ preset: 'evil', models: [] });
+  }, TypeError);
+  assert.throws(() => {
+    presets[0].name = 'Tampered';
+  }, TypeError);
+  assert.throws(() => {
+    presets[0].models[0].levels.push('tampered');
+  }, TypeError);
 
   let totalModels = 0;
   for (const preset of presets) {
@@ -169,8 +181,19 @@ test('2. provider-catalog O(1) 查表索引与线性目录 100% 一致且受不�
   assert.equal(getKnownModelById('nonexistent'), null);
   assert.equal(getProviderIdForModel('nonexistent'), null);
 
-  assert.deepEqual(inferDefaultThinkingLevels('deepseek-v4-custom')?.levels, ['none', 'low', 'high', 'max']);
-  assert.deepEqual(inferDefaultThinkingLevels('claude-sonnet-5-custom')?.levels, ['none', 'low', 'medium', 'high', 'max']);
+  assert.deepEqual(inferDefaultThinkingLevels('deepseek-v4-custom')?.levels, [
+    'none',
+    'low',
+    'high',
+    'max'
+  ]);
+  assert.deepEqual(inferDefaultThinkingLevels('claude-sonnet-5-custom')?.levels, [
+    'none',
+    'low',
+    'medium',
+    'high',
+    'max'
+  ]);
   assert.equal(inferDefaultThinkingLevels('text-embedding-3-large'), null);
 });
 
@@ -186,13 +209,20 @@ test('3. role-picker 自包含防污染快照与原生角色/思考档位族 O(1
   rolesInput.executors.length = 0;
 
   const parse = vm.runInContext('JSON.parse', ctx);
-  const parsed = parse(JSON.stringify({ orchestrators: ['native-orch'], executors: ['native-exec'] }));
+  const parsed = parse(
+    JSON.stringify({ orchestrators: ['native-orch'], executors: ['native-exec'] })
+  );
   assert.deepEqual([...parsed.orchestrators], ['native-orch', 'cv-orch-1']);
   assert.deepEqual([...parsed.executors], ['native-exec', 'cv-exec-1']);
 
-  vm.runInContext('(' + installRolePicker.toString() + ')({ orchestrators: ["cv-orch-2"], executors: [] })', ctx);
+  vm.runInContext(
+    '(' + installRolePicker.toString() + ')({ orchestrators: ["cv-orch-2"], executors: [] })',
+    ctx
+  );
   const parse2 = vm.runInContext('JSON.parse', ctx);
-  const parsed2 = parse2(JSON.stringify({ orchestrators: ['native-orch'], executors: ['native-exec'] }));
+  const parsed2 = parse2(
+    JSON.stringify({ orchestrators: ['native-orch'], executors: ['native-exec'] })
+  );
   assert.deepEqual([...parsed2.orchestrators], ['native-orch', 'cv-orch-2']);
   assert.deepEqual([...parsed2.executors], ['native-exec']);
 
@@ -200,22 +230,27 @@ test('3. role-picker 自包含防污染快照与原生角色/思考档位族 O(1
   assert.equal(Object.isFrozen(snap), true);
   assert.deepEqual([...snap.orchestrators], ['a', 'b']);
   assert.deepEqual([...snap.executors], ['x']);
-  assert.throws(() => { snap.orchestrators.push('z'); }, TypeError);
+  assert.throws(() => {
+    snap.orchestrators.push('z');
+  }, TypeError);
 
-  const index = createRoleFamilyIndex([
-    {
-      family: 'cv-family-gpt',
-      slot: 1610,
-      defaultEffort: 'high',
-      levels: ['low', 'medium', 'high'],
-      roles: ['orchestrators', 'executors'],
-      variants: [
-        { id: 'cv-family-gpt-low', effort: 'low', slot: 1610 },
-        { id: 'cv-family-gpt-medium', effort: 'medium', slot: 1611 },
-        { id: 'cv-family-gpt-high', effort: 'high', slot: 1612 }
-      ]
-    }
-  ], { orchestrators: ['native-orch'], executors: ['native-exec'] });
+  const index = createRoleFamilyIndex(
+    [
+      {
+        family: 'cv-family-gpt',
+        slot: 1610,
+        defaultEffort: 'high',
+        levels: ['low', 'medium', 'high'],
+        roles: ['orchestrators', 'executors'],
+        variants: [
+          { id: 'cv-family-gpt-low', effort: 'low', slot: 1610 },
+          { id: 'cv-family-gpt-medium', effort: 'medium', slot: 1611 },
+          { id: 'cv-family-gpt-high', effort: 'high', slot: 1612 }
+        ]
+      }
+    ],
+    { orchestrators: ['native-orch'], executors: ['native-exec'] }
+  );
 
   assert.equal(index.size, 1);
   assert.equal(Object.isFrozen(index), true);
@@ -227,7 +262,9 @@ test('3. role-picker 自包含防污染快照与原生角色/思考档位族 O(1
   assert.equal(index.hasRoleId('orchestrators', 'native-orch'), true);
   assert.equal(index.hasRoleId('orchestrators', 'cv-family-gpt'), true);
   assert.deepEqual([...index.getRoleIds('orchestrators')], ['native-orch', 'cv-family-gpt']);
-  assert.throws(() => { index.getFamily('cv-family-gpt').levels.push('bad'); }, TypeError);
+  assert.throws(() => {
+    index.getFamily('cv-family-gpt').levels.push('bad');
+  }, TypeError);
 });
 
 test('4. meter-autoguard 文件元数据哈希缓存避免重复读盘，且预编译工具匹配与命令生成一致', () => {
@@ -261,7 +298,11 @@ test('4. meter-autoguard 文件元数据哈希缓存避免重复读盘，且预�
       assert.equal(r2.sha256, r3.sha256);
       assert.equal(bundledReads, 1, '未变动的随包脚本仅应读盘 1 次');
 
-      fs.writeFileSync(customBundled, '// v2-updated-content\nmodule.exports = { runCliHook() {} };\n', 'utf8');
+      fs.writeFileSync(
+        customBundled,
+        '// v2-updated-content\nmodule.exports = { runCliHook() {} };\n',
+        'utf8'
+      );
       const r4 = resolveBundledAutoGuardScript({ bundledScriptPath: customBundled });
       assert.notEqual(r4.sha256, r1.sha256);
       assert.equal(bundledReads, 2);
@@ -307,9 +348,17 @@ test('4. meter-autoguard 文件元数据哈希缓存避免重复读盘，且预�
     assert.equal(restored.ok, true);
     assert.equal(getAutoGuardStatus(opts).status, 'not_installed');
 
-    const cmdWin = buildAutoGuardHookCommand('C:\\Program Files\\nodejs\\node.exe', 'D:\\my dir\\auto_guard_hook.js', 'win32');
+    const cmdWin = buildAutoGuardHookCommand(
+      'C:\\Program Files\\nodejs\\node.exe',
+      'D:\\my dir\\auto_guard_hook.js',
+      'win32'
+    );
     assert.ok(cmdWin.includes('set PATH=') && cmdWin.includes('Buffer.from('));
-    const cmdPosix = buildAutoGuardHookCommand('/usr/local/bin/node', "/tmp/a'b/auto_guard_hook.js", 'darwin');
+    const cmdPosix = buildAutoGuardHookCommand(
+      '/usr/local/bin/node',
+      "/tmp/a'b/auto_guard_hook.js",
+      'darwin'
+    );
     assert.equal(cmdPosix, "/usr/local/bin/node '/tmp/a'\\''b/auto_guard_hook.js'");
   } finally {
     clearAutoGuardCachesForTest();
@@ -342,7 +391,15 @@ test('5. meter-main 窗口关闭/热重载卸载零残留且只读同步桥接�
   for (const ev of ['show', 'restore', 'focus', 'unmaximize', 'close', 'closed']) {
     assert.equal(mockWin.listenerCount(ev), 0, `窗口关闭后 ${ev} 监听器必须归零`);
   }
-  for (const ev of ['did-finish-load', 'dom-ready', 'did-navigate', 'did-navigate-in-page', 'zoom-changed', 'console-message', 'destroyed']) {
+  for (const ev of [
+    'did-finish-load',
+    'dom-ready',
+    'did-navigate',
+    'did-navigate-in-page',
+    'zoom-changed',
+    'console-message',
+    'destroyed'
+  ]) {
     assert.equal(mockWc.listenerCount(ev), 0, `窗口关闭后 webContents.${ev} 监听器必须归零`);
   }
   assert.equal(detachWindowMeter(mockWin), false, '重复 detach 必须幂等');
@@ -357,8 +414,12 @@ test('5. meter-main 窗口关闭/热重载卸载零残留且只读同步桥接�
 
   const fakeIpc = new EventEmitter();
   fakeIpc._invokeHandlers = new Map();
-  fakeIpc.handle = function (ch, fn) { this._invokeHandlers.set(ch, fn); };
-  fakeIpc.removeHandler = function (ch) { this._invokeHandlers.delete(ch); };
+  fakeIpc.handle = function (ch, fn) {
+    this._invokeHandlers.set(ch, fn);
+  };
+  fakeIpc.removeHandler = function (ch) {
+    this._invokeHandlers.delete(ch);
+  };
 
   const origHostCtxHandler = async () => 'native-item';
   fakeIpc.handle('window:show-context-menu', origHostCtxHandler);
@@ -391,36 +452,66 @@ test('5. meter-main 窗口关闭/热重载卸载零残留且只读同步桥接�
     return { modules: { chinese: { enabled: true, language: 'zh-CN', brandTitle: 'english' } } };
   };
   for (let i = 0; i < 15; i++) {
-    const res = readChineseConfigBridgeThrottled({ loadModulesConfig: fakeLoader, now: () => clockMs, ttlMs: 350 });
+    const res = readChineseConfigBridgeThrottled({
+      loadModulesConfig: fakeLoader,
+      now: () => clockMs,
+      ttlMs: 350
+    });
     assert.equal(res.enabled, true);
     res.language = 'tampered';
   }
   assert.equal(zhLoadCount, 1, 'TTL 内连续 15 次只读同步桥接仅应读盘 1 次');
-  assert.equal(readChineseConfigBridgeThrottled({ loadModulesConfig: fakeLoader, now: () => clockMs, ttlMs: 350 }).language, 'zh-CN');
+  assert.equal(
+    readChineseConfigBridgeThrottled({
+      loadModulesConfig: fakeLoader,
+      now: () => clockMs,
+      ttlMs: 350
+    }).language,
+    'zh-CN'
+  );
 
   invalidateReadOnlyBridgeCache('chinese');
-  readChineseConfigBridgeThrottled({ loadModulesConfig: fakeLoader, now: () => clockMs, ttlMs: 350 });
+  readChineseConfigBridgeThrottled({
+    loadModulesConfig: fakeLoader,
+    now: () => clockMs,
+    ttlMs: 350
+  });
   assert.equal(zhLoadCount, 2);
 
   clockMs += 500;
-  readChineseConfigBridgeThrottled({ loadModulesConfig: fakeLoader, now: () => clockMs, ttlMs: 350 });
+  readChineseConfigBridgeThrottled({
+    loadModulesConfig: fakeLoader,
+    now: () => clockMs,
+    ttlMs: 350
+  });
   assert.equal(zhLoadCount, 3);
 
   let cmReadCount = 0;
   const fakeCmMod = {
     resolveCustomModelsConfigPath: () => '/virtual/custom-models.json',
-    readConfig: () => { cmReadCount++; return { enabled: true }; },
+    readConfig: () => {
+      cmReadCount++;
+      return { enabled: true };
+    },
     extractCustomModelBrandMeta: () => [{ id: 'm1', label: 'M1' }],
     extractCustomRoleIds: () => ({ orchestrators: ['o1'], executors: ['e1'] })
   };
   for (let i = 0; i < 10; i++) {
-    const snap = readCustomModelsBridgeThrottled({ customModelsMod: fakeCmMod, now: () => clockMs, ttlMs: 350 });
+    const snap = readCustomModelsBridgeThrottled({
+      customModelsMod: fakeCmMod,
+      now: () => clockMs,
+      ttlMs: 350
+    });
     assert.equal(snap.brandMeta[0].id, 'm1');
     assert.deepEqual(snap.roleIds.orchestrators, ['o1']);
     snap.roleIds.orchestrators.push('mutated');
   }
   assert.equal(cmReadCount, 1, 'TTL 内连续 10 次外部模型只读同步桥接仅应读盘 1 次');
-  const cleanSnap = readCustomModelsBridgeThrottled({ customModelsMod: fakeCmMod, now: () => clockMs, ttlMs: 350 });
+  const cleanSnap = readCustomModelsBridgeThrottled({
+    customModelsMod: fakeCmMod,
+    now: () => clockMs,
+    ttlMs: 350
+  });
   assert.deepEqual(cleanSnap.roleIds.orchestrators, ['o1']);
   invalidateReadOnlyBridgeCache('all');
 });

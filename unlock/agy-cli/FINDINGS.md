@@ -26,27 +26,27 @@ pcHeader (at some file offset B), 72 bytes:
 
 For 1.4.12: `B = 68,344,992`, `nfunc = 173,378`, `pcln = B + 0x1EB3AB8`.
 
-* **functab** lives at `pcln`, entries are **8 bytes**: `{entryoff u32, funcoff u32}`,
+- **functab** lives at `pcln`, entries are **8 bytes**: `{entryoff u32, funcoff u32}`,
   `nfunc + 1` of them.
-* **`_func` record** at `pcln + funcoff`. Its fields:
+- **`_func` record** at `pcln + funcoff`. Its fields:
   `+0 entryoff u32`, `+4 nameOff int32`, `+8 args`, `+12 deferreturn`,
   `+16 pcsp`, `+20 pcfile`, `+24 pcln`, `+28 npcdata`, `+32 cuOffset`, `+36 startLine`.
-* **name** = NUL-terminated string at `B + funcnameOffset + nameOff`.
-* **address of the function** = `text_section_vmaddr + entryoff`.
+- **name** = NUL-terminated string at `B + funcnameOffset + nameOff`.
+- **address of the function** = `text_section_vmaddr + entryoff`.
   `entryoff` is relative to the `__text` **section**, not the `__TEXT` segment —
   getting this wrong shifts every address by `0x11c0` on this build and is the
   single easiest way to patch the wrong bytes.
 
 Resolved for 1.4.12 (`__text` vmaddr `0x1000011c0`, file offset `0x11c0`):
 
-| symbol | address | file offset |
-|---|---|---|
+| symbol                                    | address       | file offset |
+| ----------------------------------------- | ------------- | ----------- |
 | `model.SelectorModel.offersContextWindow` | `0x102c532f0` | `0x2c532f0` |
-| `store.AutoCompactOverride` | `0x102a51b90` | `0x2a51b90` |
-| `strings.TrimSpace` | `0x10012a7f0` | |
-| `os.Getenv` | `0x100101af0` | |
-| `runtime.memequal` | `0x10000c510` | |
-| `strconv.FormatUint` | `0x100011560` | |
+| `store.AutoCompactOverride`               | `0x102a51b90` | `0x2a51b90` |
+| `strings.TrimSpace`                       | `0x10012a7f0` |             |
+| `os.Getenv`                               | `0x100101af0` |             |
+| `runtime.memequal`                        | `0x10000c510` |             |
+| `strconv.FormatUint`                      | `0x100011560` |             |
 
 These addresses are informational only — `agy-patch.py` recomputes them by name.
 
@@ -142,23 +142,23 @@ already covers the interactive use case.
 Measured against `gemini-3.8-flash-high` in print/stream mode, using
 `usage.input_tokens + usage.cache_read_tokens` as the ground truth.
 
-| test | tokens reaching the model | outcome |
-|---|---|---|
-| single 600 KB document | **594 K** (518 K cached + 75 K new) | returned normally |
+| test                                        | tokens reaching the model           | outcome                   |
+| ------------------------------------------- | ----------------------------------- | ------------------------- |
+| single 600 KB document                      | **594 K** (518 K cached + 75 K new) | returned normally         |
 | multi-turn, 301 KB doc, needle mid-document | turn 1 **475 K** → turn 2 **536 K** | needle recalled correctly |
-| single 1.2 MB document | turn 1 only 47.8 K | content mostly dropped |
+| single 1.2 MB document                      | turn 1 only 47.8 K                  | content mostly dropped    |
 
 Conclusions:
 
-* A single request carrying ~594 K tokens is accepted — **there is no client-side
+- A single request carrying ~594 K tokens is accepted — **there is no client-side
   256 K clamp on request size.**
-* In the multi-turn run the second turn's input *grew* (475 K → 536 K) instead of
+- In the multi-turn run the second turn's input _grew_ (475 K → 536 K) instead of
   shrinking, i.e. **no compaction fired** even though `contextWindow` was set to
   `256K`. Setting the selector does not cap the request; it appears to govern
   auto-compaction timing, and in this test nothing compacted.
-* There is a separate ceiling somewhere between 600 KB and 1.2 MB for a **single**
+- There is a separate ceiling somewhere between 600 KB and 1.2 MB for a **single**
   message; beyond it the content is heavily reduced before it reaches the model.
-* Behavioural warning, more relevant in practice than the token limit: with very
+- Behavioural warning, more relevant in practice than the token limit: with very
   large pasted blobs the agent sometimes ignores the instruction entirely (one
   1.2 MB run came back as a Gemini filter block; one 600 KB run answered with an
   unrelated plugin-configuration message).
@@ -170,11 +170,11 @@ location of the single-message ceiling.
 
 ## 6. Packaging pitfalls (macOS)
 
-* Any byte edit invalidates the code signature → the kernel SIGKILLs the process
+- Any byte edit invalidates the code signature → the kernel SIGKILLs the process
   (`exit=137`, no output). `codesign --force --sign - --options runtime PATH`.
-* Overwriting a signed binary **in place at the same path** can leave a stale
+- Overwriting a signed binary **in place at the same path** can leave a stale
   per-path signature cache; re-sign at the destination path after copying.
-* `agy update` replaces the binary; the `contextWindow` value in
+- `agy update` replaces the binary; the `contextWindow` value in
   `~/.gemini/antigravity-cli/settings.json` survives, but an unpatched build
   hides the row again (it does not reset the stored value).
-* Ad-hoc signing drops the original Team ID (`EQHXZ8M8AV`) — local use only.
+- Ad-hoc signing drops the original Team ID (`EQHXZ8M8AV`) — local use only.

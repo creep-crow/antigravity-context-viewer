@@ -37,7 +37,8 @@ function createMockGoBinary(options = {}) {
   const peSizeOfImage = options.peSizeOfImage ?? 0x10000;
 
   const buf = Buffer.alloc(1024 * 64, 0);
-  buf[0] = 0x4d; buf[1] = 0x5a;
+  buf[0] = 0x4d;
+  buf[1] = 0x5a;
   buf.writeUInt32LE(0x80, 0x3c);
 
   const pe = 0x80;
@@ -89,7 +90,8 @@ function createMockGoBinary(options = {}) {
   const fn3bOff = textOff + (options.wideFn3a ? 0x3200 : 0x300);
   const fnSelOff = textOff + (options.wideFn3a ? 0x3400 : 0x500);
 
-  const callDisp = (options.wideFn3a ? 0x3400 : 0x500) - ((options.wideFn3a ? 0x3200 : 0x300) + 0x10 + 5);
+  const callDisp =
+    (options.wideFn3a ? 0x3400 : 0x500) - ((options.wideFn3a ? 0x3200 : 0x300) + 0x10 + 5);
   buf[fn3bOff + 0x10] = 0xe8;
   buf.writeInt32LE(callDisp, fn3bOff + 0x11);
   buf[fn3bOff + 0x15] = 0x84;
@@ -122,7 +124,9 @@ function createMockGoBinary(options = {}) {
 
   const fnstart = pclnBase + 0x80;
   const name1 = breakSymbols ? 'broken.func1\0' : 'cortex/utils.GetCheckpointConfig\0';
-  const name2 = breakSymbols ? 'broken.func2\0' : 'cortex/config.applyFeatureProviderCheckpointOverrideConfig\0';
+  const name2 = breakSymbols
+    ? 'broken.func2\0'
+    : 'cortex/config.applyFeatureProviderCheckpointOverrideConfig\0';
   const name3 = breakSymbols ? 'broken.func3\0' : 'cortex/config.selectCheckpointExperimentKey\0';
 
   const off1 = 0;
@@ -264,7 +268,10 @@ test('完整生命周期：解锁 -> 幂等防重入 -> 恢复原版 -> 重复�
   assert.ok(fs.existsSync(applyRes.backupPath));
 
   const postAnalysis = analyzeBinary(testFile, { backupDir });
-  assert.ok(postAnalysis.status === 'patched_runtime_unconfirmed' || postAnalysis.status === 'patched_pending_restart');
+  assert.ok(
+    postAnalysis.status === 'patched_runtime_unconfirmed' ||
+      postAnalysis.status === 'patched_pending_restart'
+  );
   assert.equal(postAnalysis.gate3a.status, 'patched');
   assert.equal(postAnalysis.gate3b.status, 'patched');
 
@@ -352,9 +359,10 @@ test('状态流转细分：预算验证、已重启清除待重启标记与状�
 
 test('runtime context unlock preserves host ASAR module resolution', () => {
   const { execFileSync } = require('node:child_process');
-  const script = "const before=process.noAsar;require('./lib/meter-context-unlock');require('./lib/asar-engine');require('node:assert/strict').equal(process.noAsar,before)";
+  const script =
+    "const before=process.noAsar;require('./lib/meter-context-unlock');require('./lib/asar-engine');require('node:assert/strict').equal(process.noAsar,before)";
   execFileSync(process.execPath, ['-e', script], { cwd: path.resolve(__dirname, '..') });
-  const installer=fs.readFileSync(path.join(__dirname,'..', 'lib', 'install.js'),'utf8');
+  const installer = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
   assert.match(installer.slice(installer.indexOf('const additions = [')), /'asar-engine\.js'/);
 });
 
@@ -427,11 +435,20 @@ test('PR #3 算法融合：ORIG / CONST(512000/524288/自定义) / DYN 任意互
   try {
     const testFile = path.join(tmpDir, 'language_server.exe');
     const backupDir = path.join(tmpDir, 'backups');
-    const origBuf = createMockGoBinary({ isPatched: false, withDefaultSite: true, jccType: 'rel32' });
+    const origBuf = createMockGoBinary({
+      isPatched: false,
+      withDefaultSite: true,
+      jccType: 'rel32'
+    });
     fs.writeFileSync(testFile, origBuf);
     const origSha = crypto.createHash('sha256').update(origBuf).digest('hex');
 
-    const r512 = applyUnlock({ targetPath: testFile, backupDir, mode: 'fixed', limitTokens: 512000 });
+    const r512 = applyUnlock({
+      targetPath: testFile,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 512000
+    });
     assert.equal(r512.ok, true);
     assert.equal(r512.configuredMode, 'fixed');
     assert.equal(r512.configuredLimitTokens, 512000);
@@ -447,18 +464,33 @@ test('PR #3 算法融合：ORIG / CONST(512000/524288/自定义) / DYN 任意互
     assert.equal(sidecar.origHex, '0f8512000000');
     assert.equal(sidecar.length, 6);
 
-    const r512Repeat = applyUnlock({ targetPath: testFile, backupDir, mode: 'fixed', limitTokens: 512000 });
+    const r512Repeat = applyUnlock({
+      targetPath: testFile,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 512000
+    });
     assert.equal(r512Repeat.ok, true);
     assert.equal(r512Repeat.alreadyMatched, true);
 
-    const r524 = applyUnlock({ targetPath: testFile, backupDir, mode: 'fixed', limitTokens: 524288 });
+    const r524 = applyUnlock({
+      targetPath: testFile,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 524288
+    });
     assert.equal(r524.ok, true);
     assert.equal(r524.configuredLimitTokens, 524288);
     const st524 = analyzeBinary(testFile, { backupDir });
     assert.equal(st524.configuredLimitTokens, 524288);
     assert.equal(st524.gate3a.defaultLimit, 524288);
 
-    const r300 = applyUnlock({ targetPath: testFile, backupDir, mode: 'fixed', limitTokens: '300000' });
+    const r300 = applyUnlock({
+      targetPath: testFile,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: '300000'
+    });
     assert.equal(r300.ok, true);
     const st300 = analyzeBinary(testFile, { backupDir, expectedLimit: 300000 });
     assert.equal(st300.configuredMode, 'fixed');
@@ -499,33 +531,60 @@ test('边界输入校验、部分匹配拒绝、多候选收窄与拒绝写入',
 
     const overflowLimit = validateContextLimit(524288, { serviceLimit: 256000 });
     assert.equal(overflowLimit.ok, true);
-    assert.ok(overflowLimit.warnings.some(w => w.includes('256,000')));
+    assert.ok(overflowLimit.warnings.some((w) => w.includes('256,000')));
 
     const partialFile = path.join(tmpDir, 'partial.exe');
-    fs.writeFileSync(partialFile, createMockGoBinary({ isPatched: false, withDefaultSite: true, partialDefLimit: 524288 }));
+    fs.writeFileSync(
+      partialFile,
+      createMockGoBinary({ isPatched: false, withDefaultSite: true, partialDefLimit: 524288 })
+    );
     const partialRes = analyzeBinary(partialFile);
     assert.equal(partialRes.status, 'partial_match');
-    const applyPartial = applyUnlock({ targetPath: partialFile, backupDir: path.join(tmpDir, 'bak1'), mode: 'fixed', limitTokens: 512000 });
+    const applyPartial = applyUnlock({
+      targetPath: partialFile,
+      backupDir: path.join(tmpDir, 'bak1'),
+      mode: 'fixed',
+      limitTokens: 512000
+    });
     assert.equal(applyPartial.ok, false);
     assert.equal(applyPartial.code, 'PARTIAL_MATCH');
 
     const mixedFile = path.join(tmpDir, 'mixed.exe');
     fs.writeFileSync(mixedFile, createMockGoBinary({ isPatched: true, gate3bPatched: false }));
     assert.equal(analyzeBinary(mixedFile).status, 'partial_match');
-    assert.equal(applyUnlock({ targetPath: mixedFile, backupDir: path.join(tmpDir, 'bak2'), mode: 'dynamic' }).ok, false);
+    assert.equal(
+      applyUnlock({ targetPath: mixedFile, backupDir: path.join(tmpDir, 'bak2'), mode: 'dynamic' })
+        .ok,
+      false
+    );
 
     const ambFile = path.join(tmpDir, 'ambiguous.exe');
-    fs.writeFileSync(ambFile, createMockGoBinary({ isPatched: false, withDefaultSite: true, extraClampNear: true }));
+    fs.writeFileSync(
+      ambFile,
+      createMockGoBinary({ isPatched: false, withDefaultSite: true, extraClampNear: true })
+    );
     const ambAnalysis = analyzeBinary(ambFile);
     assert.equal(ambAnalysis.gate3a.status, 'unknown');
     assert.match(ambAnalysis.gate3a.reason, /\d+\s*个\s*Gate 3A clamp 候选/);
-    assert.equal(applyUnlock({ targetPath: ambFile, backupDir: path.join(tmpDir, 'bak3'), mode: 'dynamic' }).ok, false);
+    assert.equal(
+      applyUnlock({ targetPath: ambFile, backupDir: path.join(tmpDir, 'bak3'), mode: 'dynamic' })
+        .ok,
+      false
+    );
 
     const narrowFile = path.join(tmpDir, 'narrow.exe');
     fs.writeFileSync(narrowFile, createMockGoBinary({ isPatched: false, wideFn3a: true }));
-    const narrowRes = applyUnlock({ targetPath: narrowFile, backupDir: path.join(tmpDir, 'bak4'), mode: 'fixed', limitTokens: 524288 });
+    const narrowRes = applyUnlock({
+      targetPath: narrowFile,
+      backupDir: path.join(tmpDir, 'bak4'),
+      mode: 'fixed',
+      limitTokens: 524288
+    });
     assert.equal(narrowRes.ok, true);
-    assert.equal(analyzeBinary(narrowFile, { backupDir: path.join(tmpDir, 'bak4') }).configuredLimitTokens, 524288);
+    assert.equal(
+      analyzeBinary(narrowFile, { backupDir: path.join(tmpDir, 'bak4') }).configuredLimitTokens,
+      524288
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -537,11 +596,27 @@ test('版本漂移安全拦截：宿主升级导致 PE 指纹变更后拒绝还�
     const testFile = path.join(tmpDir, 'language_server.exe');
     const backupDir = path.join(tmpDir, 'backups');
 
-    fs.writeFileSync(testFile, createMockGoBinary({ isPatched: false, withDefaultSite: true, peTimeDateStamp: 0x11111111, peSizeOfImage: 0x10000 }));
+    fs.writeFileSync(
+      testFile,
+      createMockGoBinary({
+        isPatched: false,
+        withDefaultSite: true,
+        peTimeDateStamp: 0x11111111,
+        peSizeOfImage: 0x10000
+      })
+    );
     const r1 = applyUnlock({ targetPath: testFile, backupDir, mode: 'dynamic' });
     assert.equal(r1.ok, true);
 
-    fs.writeFileSync(testFile, createMockGoBinary({ isPatched: true, withDefaultSite: true, peTimeDateStamp: 0x22222222, peSizeOfImage: 0x12000 }));
+    fs.writeFileSync(
+      testFile,
+      createMockGoBinary({
+        isPatched: true,
+        withDefaultSite: true,
+        peTimeDateStamp: 0x22222222,
+        peSizeOfImage: 0x12000
+      })
+    );
 
     const driftStatus = analyzeBinary(testFile, { backupDir });
     assert.equal(driftStatus.hasBackup, true);
@@ -580,15 +655,23 @@ test('handleRestartHost: 正常触发 app.relaunch + app.quit，无能力时返�
   };
   try {
     setAppQuitting(false);
-    const okRes = await handleRestartHost(localEvent, { appOverride: fakeApp, args: ['--test'], delayMs: 0 });
+    const okRes = await handleRestartHost(localEvent, {
+      appOverride: fakeApp,
+      args: ['--test'],
+      delayMs: 0
+    });
     assert.deepEqual(okRes, { ok: true, supported: true });
     assert.equal(getAppQuitting(), true);
-    assert.deepEqual(calls, [
-      ['relaunch', { args: ['--test'] }],
-      ['quit']
-    ]);
+    assert.deepEqual(calls, [['relaunch', { args: ['--test'] }], ['quit']]);
     const refusal = await handleRestartHost(localEvent, {
-      appOverride: { relaunch() { throw new Error('restart denied'); }, quit() { assert.fail('failed restart must not quit'); } }
+      appOverride: {
+        relaunch() {
+          throw new Error('restart denied');
+        },
+        quit() {
+          assert.fail('failed restart must not quit');
+        }
+      }
     });
     assert.deepEqual(refusal, { ok: false, supported: true, error: 'restart denied' });
   } finally {
@@ -611,16 +694,33 @@ test('1M 应用回归：函数体内存在额外 1000000 干扰常量时仍准�
     mockBuf.set(noiseBuf, defIdx + 0x20);
     fs.writeFileSync(binPath, mockBuf);
 
-    const res1M = await applyUnlock({ targetPath: binPath, backupDir, homeDir: tmpDir, mode: 'fixed', limitTokens: 1000000 });
+    const res1M = await applyUnlock({
+      targetPath: binPath,
+      backupDir,
+      homeDir: tmpDir,
+      mode: 'fixed',
+      limitTokens: 1000000
+    });
     assert.equal(res1M.ok, true, `1M 应用应成功，实际错误: ${res1M.error}`);
     assert.equal(res1M.configuredMode, 'fixed');
     assert.equal(res1M.configuredLimitTokens, 1000000);
 
-    const res512 = await applyUnlock({ targetPath: binPath, backupDir, homeDir: tmpDir, mode: 'fixed', limitTokens: 512000 });
+    const res512 = await applyUnlock({
+      targetPath: binPath,
+      backupDir,
+      homeDir: tmpDir,
+      mode: 'fixed',
+      limitTokens: 512000
+    });
     assert.equal(res512.ok, true);
     assert.equal(res512.configuredLimitTokens, 512000);
 
-    const resDyn = await applyUnlock({ targetPath: binPath, backupDir, homeDir: tmpDir, mode: 'dynamic' });
+    const resDyn = await applyUnlock({
+      targetPath: binPath,
+      backupDir,
+      homeDir: tmpDir,
+      mode: 'dynamic'
+    });
     assert.equal(resDyn.ok, true);
     assert.equal(resDyn.configuredMode, 'dynamic');
 
@@ -657,7 +757,13 @@ test('PR #3 CLI serializer 门禁互切及外部配置文件 / context-mode.json
     serStock.copy(mockBuf, serOffset);
     fs.writeFileSync(binPath, mockBuf);
 
-    const rFixed = await applyUnlock({ targetPath: binPath, backupDir, mode: 'fixed', limitTokens: 1000000, homeDir: fakeHome });
+    const rFixed = await applyUnlock({
+      targetPath: binPath,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 1000000,
+      homeDir: fakeHome
+    });
     assert.equal(rFixed.ok, true);
     const patchedSerSlice = fs.readFileSync(binPath).subarray(serOffset + 5, serOffset + 11);
     assert.equal(patchedSerSlice.toString('hex'), 'c70040420f00');
@@ -668,9 +774,20 @@ test('PR #3 CLI serializer 门禁互切及外部配置文件 / context-mode.json
     assert.equal(extFixed.contextModeBridge.effectiveMode, 'fixed');
     assert.equal(extFixed.contextModeBridge.limitTokens, 1000000);
 
-    const rDyn = await applyUnlock({ targetPath: binPath, backupDir, mode: 'dynamic', homeDir: fakeHome });
+    const rDyn = await applyUnlock({
+      targetPath: binPath,
+      backupDir,
+      mode: 'dynamic',
+      homeDir: fakeHome
+    });
     assert.equal(rDyn.ok, true);
-    assert.equal(Buffer.compare(fs.readFileSync(binPath).subarray(serOffset, serOffset + serStock.length), serStock), 0);
+    assert.equal(
+      Buffer.compare(
+        fs.readFileSync(binPath).subarray(serOffset, serOffset + serStock.length),
+        serStock
+      ),
+      0
+    );
     const extDyn = readExternalContextConfig({ homeDir: fakeHome });
     assert.equal(extDyn.configContextWindow, null);
     assert.equal(extDyn.contextModeBridge.effectiveMode, 'dynamic');
@@ -708,7 +825,11 @@ test('安全隔离回归：测试下缺失或拼错 targetPath 绝对禁止探�
     assert.equal(missingRestore.code, 'MISSING_TARGET_PATH');
 
     const fakeHome = path.join(tmpDir, 'home');
-    const syncedNoHome = syncExternalContextConfigs('fixed', 512000, { backupDir, targetPath: mockExe, syncConfigFiles: true });
+    const syncedNoHome = syncExternalContextConfigs('fixed', 512000, {
+      backupDir,
+      targetPath: mockExe,
+      syncConfigFiles: true
+    });
     assert.deepEqual(syncedNoHome, [], '隔离上下文缺失 homeDir 时不得写入真实主目录');
     assert.equal(fs.existsSync(fakeHome), false);
   } finally {
@@ -757,9 +878,21 @@ test('macOS Mach-O arm64 适配：Gate 3A (clamp + default) 与 Gate 3B (bl + tb
 
   const pcBase = 0x10000;
   const funcNames = [
-    { name: 'google3/third_party/jetski/cortex/utils/utils.GetCheckpointConfig', entry: 0x0, size: 0x300 },
-    { name: 'google3/third_party/jetski/cortex/config/config.selectCheckpointExperimentKey', entry: 0x300, size: 0x100 },
-    { name: 'google3/third_party/jetski/cortex/config/config.applyFeatureProviderCheckpointOverrideConfig', entry: 0x400, size: 0x100 }
+    {
+      name: 'google3/third_party/jetski/cortex/utils/utils.GetCheckpointConfig',
+      entry: 0x0,
+      size: 0x300
+    },
+    {
+      name: 'google3/third_party/jetski/cortex/config/config.selectCheckpointExperimentKey',
+      entry: 0x300,
+      size: 0x100
+    },
+    {
+      name: 'google3/third_party/jetski/cortex/config/config.applyFeatureProviderCheckpointOverrideConfig',
+      entry: 0x400,
+      size: 0x100
+    }
   ];
   const fnNameOff = 0x100;
   const pclnOff = 0x400;
@@ -797,7 +930,13 @@ test('macOS Mach-O arm64 适配：Gate 3A (clamp + default) 与 Gate 3B (bl + tb
     assert.equal(a0.gate3b.status, 'unpatched');
     assert.equal(a0.gate3b.origHex, '60000037');
 
-    const rFixed = applyUnlock({ targetPath: binPath, backupDir, mode: 'fixed', limitTokens: 512000, skipCodesign: true });
+    const rFixed = applyUnlock({
+      targetPath: binPath,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 512000,
+      skipCodesign: true
+    });
     assert.equal(rFixed.ok, true);
     assert.equal(rFixed.defaultSitePatched, true);
     const aFixed = analyzeBinary(binPath, { backupDir, skipProcessCheck: true });
@@ -806,7 +945,12 @@ test('macOS Mach-O arm64 适配：Gate 3A (clamp + default) 与 Gate 3B (bl + tb
     assert.equal(aFixed.gate3a.defaultLimit, 512000);
     assert.equal(aFixed.gate3b.status, 'patched');
 
-    const rDyn = applyUnlock({ targetPath: binPath, backupDir, mode: 'dynamic', skipCodesign: true });
+    const rDyn = applyUnlock({
+      targetPath: binPath,
+      backupDir,
+      mode: 'dynamic',
+      skipCodesign: true
+    });
     assert.equal(rDyn.ok, true);
     const aDyn = analyzeBinary(binPath, { backupDir, skipProcessCheck: true });
     assert.equal(aDyn.configuredMode, 'dynamic');
@@ -815,7 +959,11 @@ test('macOS Mach-O arm64 适配：Gate 3A (clamp + default) 与 Gate 3B (bl + tb
     fs.rmSync(rFixed.backupPath, { force: true });
     const rRev = restoreUnlock({ targetPath: binPath, backupDir, skipCodesign: true });
     assert.equal(rRev.ok, true);
-    assert.equal(Buffer.compare(fs.readFileSync(binPath), buf), 0, 'ARM64 sidecar 逆向还原后必须一字节不差');
+    assert.equal(
+      Buffer.compare(fs.readFileSync(binPath), buf),
+      0,
+      'ARM64 sidecar 逆向还原后必须一字节不差'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -834,7 +982,13 @@ test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat 
     fatBuf.writeUInt32BE(2, 4);
     fs.writeFileSync(fatPath, fatBuf);
     const fatSha = sha(fatPath);
-    const fatApply = applyUnlock({ targetPath: fatPath, backupDir, mode: 'fixed', limitTokens: 512000, skipCodesign: true });
+    const fatApply = applyUnlock({
+      targetPath: fatPath,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 512000,
+      skipCodesign: true
+    });
     assert.equal(fatApply.ok, false);
     assert.equal(sha(fatPath), fatSha);
 
@@ -857,7 +1011,13 @@ test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat 
     const badSha = sha(badPath);
     const badInfo = analyzeBinary(badPath, { backupDir, skipProcessCheck: true });
     assert.equal(badInfo.status, 'unsupported');
-    const badApply = applyUnlock({ targetPath: badPath, backupDir, mode: 'fixed', limitTokens: 512000, skipCodesign: true });
+    const badApply = applyUnlock({
+      targetPath: badPath,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 512000,
+      skipCodesign: true
+    });
     assert.equal(badApply.ok, false);
     assert.equal(sha(badPath), badSha);
 
@@ -883,8 +1043,18 @@ test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat 
     const intelInfo = analyzeBinary(intelPath, { backupDir, skipProcessCheck: true });
     assert.equal(intelInfo.format, 'Mach-O');
     assert.equal(intelInfo.arch, 'x86-64');
-    assert.doesNotMatch(String(intelInfo.reason || ''), /Intel Mac|暂未开放/, 'Intel Mac 不应再被架构策略拒绝');
-    const intelApply = applyUnlock({ targetPath: intelPath, backupDir, mode: 'fixed', limitTokens: 512000, skipCodesign: true });
+    assert.doesNotMatch(
+      String(intelInfo.reason || ''),
+      /Intel Mac|暂未开放/,
+      'Intel Mac 不应再被架构策略拒绝'
+    );
+    const intelApply = applyUnlock({
+      targetPath: intelPath,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 512000,
+      skipCodesign: true
+    });
     assert.equal(intelApply.ok, false);
     assert.equal(intelApply.code, 'UNSUPPORTED_OR_UNKNOWN');
     assert.equal(sha(intelPath), intelSha);
@@ -910,8 +1080,18 @@ test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat 
     const weirdSha = sha(weirdPath);
     const weirdInfo = analyzeBinary(weirdPath, { backupDir, skipProcessCheck: true });
     assert.equal(weirdInfo.status, 'unsupported');
-    assert.match(String(weirdInfo.reason || ''), /不支持|未在 Mach-O/, '未开放 cputype 必须被安全拒绝');
-    const weirdApply = applyUnlock({ targetPath: weirdPath, backupDir, mode: 'fixed', limitTokens: 512000, skipCodesign: true });
+    assert.match(
+      String(weirdInfo.reason || ''),
+      /不支持|未在 Mach-O/,
+      '未开放 cputype 必须被安全拒绝'
+    );
+    const weirdApply = applyUnlock({
+      targetPath: weirdPath,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 512000,
+      skipCodesign: true
+    });
     assert.equal(weirdApply.ok, false);
     assert.equal(weirdApply.code, 'UNSUPPORTED_OR_UNKNOWN');
     assert.equal(sha(weirdPath), weirdSha);
@@ -939,7 +1119,10 @@ test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat 
     armBuf.writeBigUInt64LE(vmBase + 0x1000n, 160);
     armBuf.writeBigUInt64LE(0x8000n, 168);
     armBuf.writeUInt32LE(textOff, 176);
-    Buffer.from('04009dd26400a0f27f00046b04009dd26400a0f26330849a', 'hex').copy(armBuf, textOff + 0x100);
+    Buffer.from('04009dd26400a0f27f00046b04009dd26400a0f26330849a', 'hex').copy(
+      armBuf,
+      textOff + 0x100
+    );
     armBuf.writeUInt32LE(0x7100007f, textOff + 0x1f8);
     armBuf.writeUInt32LE(0x5400008c, textOff + 0x1fc);
     Buffer.from('03009dd26300a0f2030c00b9', 'hex').copy(armBuf, textOff + 0x200);
@@ -948,8 +1131,14 @@ test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat 
     const pcBase = 0x10000;
     const funcNames = [
       { name: 'google3/third_party/jetski/cortex/utils/utils.GetCheckpointConfig', entry: 0x0 },
-      { name: 'google3/third_party/jetski/cortex/config/config.selectCheckpointExperimentKey', entry: 0x300 },
-      { name: 'google3/third_party/jetski/cortex/config/config.applyFeatureProviderCheckpointOverrideConfig', entry: 0x400 }
+      {
+        name: 'google3/third_party/jetski/cortex/config/config.selectCheckpointExperimentKey',
+        entry: 0x300
+      },
+      {
+        name: 'google3/third_party/jetski/cortex/config/config.applyFeatureProviderCheckpointOverrideConfig',
+        entry: 0x400
+      }
     ];
     armBuf.writeUInt32LE(0xfffffff1, pcBase);
     armBuf[pcBase + 6] = 4;
@@ -989,9 +1178,9 @@ test('macOS Mach-O 安全边界：Intel Mac(x86-64) 放行与 stub 拒绝、Fat 
     });
     assert.equal(csFailApply.ok, false);
     assert.equal(csFailApply.code, 'MACOS_CODESIGN_OR_WRITE_FAILED');
-    assert.ok(csCalls.some(a => a.includes('--force')));
+    assert.ok(csCalls.some((a) => a.includes('--force')));
     assert.equal(sha(armPath), armOrigSha, 'codesign 失败后原文件 SHA256 必须毫发无损');
-    const leftovers = fs.readdirSync(tmpDir).filter(f => f.includes('.tmp'));
+    const leftovers = fs.readdirSync(tmpDir).filter((f) => f.includes('.tmp'));
     assert.deepEqual(leftovers, [], 'codesign 失败后不得遗留临时文件');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -1021,21 +1210,36 @@ test('agy CLI (128K ecx/edx clamp) 识别、固定/动态互切及无备份 side
     assert.equal(initial.gate3a.origLimit, 128000);
     assert.equal(initial.gate3a.limit, 128000);
 
-    const rFixed = await applyUnlockAsync({ targetPath: agyPath, backupDir, mode: 'fixed', limitTokens: 512000, skipProcessCheck: true });
+    const rFixed = await applyUnlockAsync({
+      targetPath: agyPath,
+      backupDir,
+      mode: 'fixed',
+      limitTokens: 512000,
+      skipProcessCheck: true
+    });
     assert.equal(rFixed.ok, true, rFixed.error);
     const patchedFixedSlice = fs.readFileSync(agyPath).subarray(clampOff, clampOff + 14);
     assert.equal(patchedFixedSlice[0], 0xba);
     assert.equal(patchedFixedSlice.readUInt32LE(1), 512000);
     assert.ok(patchedFixedSlice.subarray(5, 14).every((b) => b === 0x90));
 
-    const rDyn = await applyUnlockAsync({ targetPath: agyPath, backupDir, mode: 'dynamic', skipProcessCheck: true });
+    const rDyn = await applyUnlockAsync({
+      targetPath: agyPath,
+      backupDir,
+      mode: 'dynamic',
+      skipProcessCheck: true
+    });
     assert.equal(rDyn.ok, true, rDyn.error);
     const patchedDynSlice = fs.readFileSync(agyPath).subarray(clampOff, clampOff + 14);
     assert.equal(patchedDynSlice.subarray(0, 2).toString('hex'), '89ca');
     assert.ok(patchedDynSlice.subarray(2, 14).every((b) => b === 0x90));
 
     fs.unlinkSync(rFixed.backupPath);
-    const rSidecarRestore = await restoreUnlockAsync({ targetPath: agyPath, backupDir, skipProcessCheck: true });
+    const rSidecarRestore = await restoreUnlockAsync({
+      targetPath: agyPath,
+      backupDir,
+      skipProcessCheck: true
+    });
     assert.equal(rSidecarRestore.ok, true, rSidecarRestore.error);
     const restoredBuf = fs.readFileSync(agyPath);
     assert.equal(Buffer.compare(restoredBuf.subarray(clampOff, clampOff + 14), orig128), 0);
@@ -1122,7 +1326,8 @@ test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x6
 
   function createMock2411X64(jccBytes) {
     const buf = Buffer.alloc(1024 * 64, 0);
-    buf[0] = 0x4d; buf[1] = 0x5a;
+    buf[0] = 0x4d;
+    buf[1] = 0x5a;
     buf.writeUInt32LE(0x80, 0x3c);
     const pe = 0x80;
     buf.write('PE\0\0', pe, 'ascii');
@@ -1178,7 +1383,7 @@ test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x6
       buf.write(names[i].name + '\0', strPos, 'ascii');
       strPos += names[i].name.length + 1;
       buf.writeUInt32LE(names[i].entry, pclnArray + i * 8);
-      buf.writeUInt32LE((0x800 + i * 0x20) - 0x400, pclnArray + i * 8 + 4);
+      buf.writeUInt32LE(0x800 + i * 0x20 - 0x400, pclnArray + i * 8 + 4);
       buf.writeInt32LE(0, recBase + i * 0x20);
       buf.writeInt32LE(relStr, recBase + i * 0x20 + 4);
     }
@@ -1211,7 +1416,10 @@ test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x6
     armBuf.writeBigUInt64LE(0x8000n, 168);
     armBuf.writeUInt32LE(textOff, 176);
 
-    Buffer.from('04009dd26400a0f27f00046b04009dd26400a0f26330849a', 'hex').copy(armBuf, textOff + 0x100);
+    Buffer.from('04009dd26400a0f27f00046b04009dd26400a0f26330849a', 'hex').copy(
+      armBuf,
+      textOff + 0x100
+    );
     armBuf.writeUInt32LE(0x7100007f, textOff + 0x1f8);
     armBuf.writeUInt32LE(0x5400008c, textOff + 0x1fc);
     Buffer.from('03009dd26300a0f2030c00b9', 'hex').copy(armBuf, textOff + 0x200);
@@ -1222,9 +1430,18 @@ test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x6
     const pcBase = 0x10000;
     const funcNames = [
       { name: 'google3/third_party/jetski/cortex/utils/utils.GetCheckpointConfig', entry: 0x0 },
-      { name: 'google3/third_party/jetski/cortex/config/config.selectCheckpointExperimentKey', entry: 0x300 },
-      { name: 'google3/third_party/jetski/cortex/config/config.applyFeatureProviderCheckpointOverrideConfig', entry: 0x400 },
-      { name: 'google3/third_party/jetski/cortex/config/config.applyCheckpointExperimentOverride', entry: 0x500 }
+      {
+        name: 'google3/third_party/jetski/cortex/config/config.selectCheckpointExperimentKey',
+        entry: 0x300
+      },
+      {
+        name: 'google3/third_party/jetski/cortex/config/config.applyFeatureProviderCheckpointOverrideConfig',
+        entry: 0x400
+      },
+      {
+        name: 'google3/third_party/jetski/cortex/config/config.applyCheckpointExperimentOverride',
+        entry: 0x500
+      }
     ];
     armBuf.writeUInt32LE(0xfffffff1, pcBase);
     armBuf[pcBase + 6] = 4;
@@ -1260,27 +1477,74 @@ test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x6
     assert.equal(st0.gate3b.jumpType, 'rel8_jz');
     assert.deepEqual(st0.gate3b.patchBytes, [0xeb, 0x63]);
 
-    const rDyn = await applyUnlockAsync({ targetPath: pRel8, backupDir: bkRel8, mode: 'dynamic', skipProcessCheck: true });
+    const rDyn = await applyUnlockAsync({
+      targetPath: pRel8,
+      backupDir: bkRel8,
+      mode: 'dynamic',
+      skipProcessCheck: true
+    });
     assert.equal(rDyn.ok, true, rDyn.error);
-    assert.equal(fs.readFileSync(pRel8).subarray(x64Rel8.gate3bOff, x64Rel8.gate3bOff + 2).toString('hex'), 'eb63');
+    assert.equal(
+      fs
+        .readFileSync(pRel8)
+        .subarray(x64Rel8.gate3bOff, x64Rel8.gate3bOff + 2)
+        .toString('hex'),
+      'eb63'
+    );
 
-    const st1 = await analyzeBinaryAsync(pRel8, { backupDir: bkRel8, skipProcessCheck: true, forceRefresh: true });
+    const st1 = await analyzeBinaryAsync(pRel8, {
+      backupDir: bkRel8,
+      skipProcessCheck: true,
+      forceRefresh: true
+    });
     assert.equal(st1.status, 'patched_runtime_unconfirmed');
     assert.equal(st1.gate3b.status, 'patched');
     assert.equal(st1.gate3b.jumpType, 'rel8_jmp');
 
-    const rFix = await applyUnlockAsync({ targetPath: pRel8, backupDir: bkRel8, mode: 'fixed', limitTokens: 524288, skipProcessCheck: true });
+    const rFix = await applyUnlockAsync({
+      targetPath: pRel8,
+      backupDir: bkRel8,
+      mode: 'fixed',
+      limitTokens: 524288,
+      skipProcessCheck: true
+    });
     assert.equal(rFix.ok, true, rFix.error);
-    assert.equal(fs.readFileSync(pRel8).subarray(x64Rel8.gate3bOff, x64Rel8.gate3bOff + 2).toString('hex'), 'eb63');
+    assert.equal(
+      fs
+        .readFileSync(pRel8)
+        .subarray(x64Rel8.gate3bOff, x64Rel8.gate3bOff + 2)
+        .toString('hex'),
+      'eb63'
+    );
 
-    const rDef = await applyUnlockAsync({ targetPath: pRel8, backupDir: bkRel8, mode: 'default', skipProcessCheck: true });
+    const rDef = await applyUnlockAsync({
+      targetPath: pRel8,
+      backupDir: bkRel8,
+      mode: 'default',
+      skipProcessCheck: true
+    });
     assert.equal(rDef.ok, true, rDef.error);
-    assert.equal(fs.readFileSync(pRel8).subarray(x64Rel8.gate3bOff, x64Rel8.gate3bOff + 2).toString('hex'), '7463');
+    assert.equal(
+      fs
+        .readFileSync(pRel8)
+        .subarray(x64Rel8.gate3bOff, x64Rel8.gate3bOff + 2)
+        .toString('hex'),
+      '7463'
+    );
     assert.equal(sha(pRel8), origSha8);
 
-    const rDyn2 = await applyUnlockAsync({ targetPath: pRel8, backupDir: bkRel8, mode: 'dynamic', skipProcessCheck: true });
+    const rDyn2 = await applyUnlockAsync({
+      targetPath: pRel8,
+      backupDir: bkRel8,
+      mode: 'dynamic',
+      skipProcessCheck: true
+    });
     assert.equal(rDyn2.ok, true, rDyn2.error);
-    const rRes = await restoreUnlockAsync({ targetPath: pRel8, backupDir: bkRel8, skipProcessCheck: true });
+    const rRes = await restoreUnlockAsync({
+      targetPath: pRel8,
+      backupDir: bkRel8,
+      skipProcessCheck: true
+    });
     assert.equal(rRes.ok, true, rRes.error);
     assert.equal(sha(pRel8), origSha8);
 
@@ -1294,13 +1558,29 @@ test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x6
     assert.equal(st32_0.gate3b.jumpType, 'rel32_jz');
     assert.deepEqual(st32_0.gate3b.patchBytes, [0xe9, 0x41, 0x00, 0x00, 0x00, 0x90]);
 
-    const r32 = applyUnlock({ targetPath: pRel32, backupDir: bkRel32, mode: 'dynamic', skipProcessCheck: true });
+    const r32 = applyUnlock({
+      targetPath: pRel32,
+      backupDir: bkRel32,
+      mode: 'dynamic',
+      skipProcessCheck: true
+    });
     assert.equal(r32.ok, true, r32.error);
-    assert.equal(fs.readFileSync(pRel32).subarray(x64Rel32.gate3bOff, x64Rel32.gate3bOff + 6).toString('hex'), 'e94100000090');
+    assert.equal(
+      fs
+        .readFileSync(pRel32)
+        .subarray(x64Rel32.gate3bOff, x64Rel32.gate3bOff + 6)
+        .toString('hex'),
+      'e94100000090'
+    );
     const st32_1 = analyzeBinary(pRel32, { backupDir: bkRel32, skipProcessCheck: true });
     assert.equal(st32_1.gate3b.status, 'patched');
     assert.equal(st32_1.gate3b.jumpType, 'rel32_jmp');
-    const r32Def = applyUnlock({ targetPath: pRel32, backupDir: bkRel32, mode: 'default', skipProcessCheck: true });
+    const r32Def = applyUnlock({
+      targetPath: pRel32,
+      backupDir: bkRel32,
+      mode: 'default',
+      skipProcessCheck: true
+    });
     assert.equal(r32Def.ok, true, r32Def.error);
     assert.equal(sha(pRel32), origSha32);
 
@@ -1314,13 +1594,25 @@ test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x6
     assert.equal(stCbz0.status, 'not_patched');
     assert.equal(stCbz0.gate3b.jumpType, 'arm64-cbz');
 
-    const rCbz = applyUnlock({ targetPath: pCbz, backupDir: bkCbz, mode: 'dynamic', skipCodesign: true, skipProcessCheck: true });
+    const rCbz = applyUnlock({
+      targetPath: pCbz,
+      backupDir: bkCbz,
+      mode: 'dynamic',
+      skipCodesign: true,
+      skipProcessCheck: true
+    });
     assert.equal(rCbz.ok, true, rCbz.error);
     assert.equal(fs.readFileSync(pCbz).readUInt32LE(armCbz.gate3bOff), 0x14000008);
     const stCbz1 = analyzeBinary(pCbz, { backupDir: bkCbz, skipProcessCheck: true });
     assert.equal(stCbz1.gate3b.status, 'patched');
     assert.equal(stCbz1.gate3b.jumpType, 'arm64-b');
-    const rCbzDef = applyUnlock({ targetPath: pCbz, backupDir: bkCbz, mode: 'default', skipCodesign: true, skipProcessCheck: true });
+    const rCbzDef = applyUnlock({
+      targetPath: pCbz,
+      backupDir: bkCbz,
+      mode: 'default',
+      skipCodesign: true,
+      skipProcessCheck: true
+    });
     assert.equal(rCbzDef.ok, true, rCbzDef.error);
     assert.equal(sha(pCbz), origCbzSha);
 
@@ -1331,7 +1623,13 @@ test('Antigravity 2.41.1 Gate 3B (applyCheckpointExperimentOverride + jz->jmp x6
 
     const stTbz0 = analyzeBinary(pTbz, { backupDir: bkTbz, skipProcessCheck: true });
     assert.equal(stTbz0.gate3b.jumpType, 'arm64-tbz');
-    const rTbz = applyUnlock({ targetPath: pTbz, backupDir: bkTbz, mode: 'dynamic', skipCodesign: true, skipProcessCheck: true });
+    const rTbz = applyUnlock({
+      targetPath: pTbz,
+      backupDir: bkTbz,
+      mode: 'dynamic',
+      skipCodesign: true,
+      skipProcessCheck: true
+    });
     assert.equal(rTbz.ok, true, rTbz.error);
     assert.equal(fs.readFileSync(pTbz).readUInt32LE(armTbz.gate3bOff), 0x14000008);
     const stTbz1 = analyzeBinary(pTbz, { backupDir: bkTbz, skipProcessCheck: true });

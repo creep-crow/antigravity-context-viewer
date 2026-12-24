@@ -71,7 +71,11 @@ test('Round 21-1: models.dev / LiteLLM 双源动态价格目录完整提取并�
     const merged = core.mergePricingCatalogs(modelsDevMap, liteLlmMap);
     assert.equal(merged['claude-future-v9'][0].cacheWritePerMillion, 3.75);
     assert.equal(merged['claude-future-v9'][1].cacheWritePerMillion, 7.5);
-    assert.equal(merged['claude-merged-v9'][0].cacheWritePerMillion, 5, 'mergePricingCatalogs 应从备源补齐缺失的 cacheWritePerMillion');
+    assert.equal(
+      merged['claude-merged-v9'][0].cacheWritePerMillion,
+      5,
+      'mergePricingCatalogs 应从备源补齐缺失的 cacheWritePerMillion'
+    );
     assert.equal(merged['claude-lite-v9'][0].cacheWritePerMillion, 2.5);
     assert.equal(merged['claude-lite-v9'][1].cacheWritePerMillion, 5);
 
@@ -139,7 +143,12 @@ test('Round 21-3: parseTranscriptForSessionTimeline 无损发射纯写缓存事�
     const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
     const createdAt = '2026-12-14T11:00:00.000Z';
     const lines = [
-      { type: 'USER_INPUT', step_index: 0, created_at: createdAt, content: 'Test pure cache write in timeline' },
+      {
+        type: 'USER_INPUT',
+        step_index: 0,
+        created_at: createdAt,
+        content: 'Test pure cache write in timeline'
+      },
       {
         type: 'MODEL_RESPONSE',
         step_index: 1,

@@ -33,7 +33,11 @@ test('切片19-1: resolveAccountForTimestamp 与 redactAccountDiagnosticEntry �
       source: 'desktop',
       accountSessions: sessions
     });
-    assert.equal(res.confidence, 'verified_session_window', `reqEndMs=${String(badEnd)} 应回退到 reqStartMs 并命中窗口`);
+    assert.equal(
+      res.confidence,
+      'verified_session_window',
+      `reqEndMs=${String(badEnd)} 应回退到 reqStartMs 并命中窗口`
+    );
     assert.equal(res.email, 'alice@example.com');
   }
 
@@ -108,19 +112,29 @@ test('切片19-3: AccountsManager 同步/停用/概览在 nowMs:null/空串/布�
             title: 'Gemini Pro',
             remainingFraction: 0.75,
             resetTimeIso: new Date(fixedNow + 3600000).toISOString(),
-            buckets: [{ windowShort: '5H', remainingFraction: 0.75, resetTimeIso: new Date(fixedNow + 3600000).toISOString() }]
+            buckets: [
+              {
+                windowShort: '5H',
+                remainingFraction: 0.75,
+                resetTimeIso: new Date(fixedNow + 3600000).toISOString()
+              }
+            ]
           }
         }
       },
       fetchedAtMs: fixedNow
     };
 
-    const syncedNull = mgr.syncActiveHostQuotaSnapshot(hostSnap, 'alpha@example.com', { nowMs: null });
+    const syncedNull = mgr.syncActiveHostQuotaSnapshot(hostSnap, 'alpha@example.com', {
+      nowMs: null
+    });
     assert.ok(syncedNull);
     assert.equal(syncedNull.lastQuotaUpdatedAtMs, fixedNow);
 
     const secTarget = Math.floor((fixedNow + 60000) / 1000);
-    const syncedSec = mgr.syncActiveHostQuotaSnapshot(hostSnap, 'alpha@example.com', { nowMs: secTarget });
+    const syncedSec = mgr.syncActiveHostQuotaSnapshot(hostSnap, 'alpha@example.com', {
+      nowMs: secTarget
+    });
     assert.equal(syncedSec.lastQuotaUpdatedAtMs, secTarget * 1000);
 
     const susRes = mgr.markAccountSuspended('alpha@example.com', 'TEST_SUSPEND', { nowMs: null });
@@ -130,7 +144,10 @@ test('切片19-3: AccountsManager 同步/停用/概览在 nowMs:null/空串/布�
     const acc = overview.accounts.find((a) => a.email === 'alpha@example.com');
     assert.ok(acc);
     assert.equal(acc.suspended, true);
-    assert.ok(Number(acc.suspendedAtMs) > 1e12, `suspendedAtMs 不得为 0/1970，实得 ${acc.suspendedAtMs}`);
+    assert.ok(
+      Number(acc.suspendedAtMs) > 1e12,
+      `suspendedAtMs 不得为 0/1970，实得 ${acc.suspendedAtMs}`
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -140,11 +157,15 @@ test('切片19-4: custom_plan_v1.json 清洗拒绝空白/布尔价、大小写�
   const dir = makeSandboxDir('custom-plan');
   try {
     assert.equal(
-      collectorMod.setCustomPlanForAccount('Alice@Example.com', {
-        region: '日本',
-        actualPricePaid: false,
-        customActualPrice: true
-      }, dir),
+      collectorMod.setCustomPlanForAccount(
+        'Alice@Example.com',
+        {
+          region: '日本',
+          actualPricePaid: false,
+          customActualPrice: true
+        },
+        dir
+      ),
       true
     );
     const loaded1 = collectorMod.loadCustomPlanSettings(dir);
@@ -153,11 +174,15 @@ test('切片19-4: custom_plan_v1.json 清洗拒绝空白/布尔价、大小写�
     assert.equal(loaded1.lastAccount, 'alice@example.com');
 
     assert.equal(
-      collectorMod.setCustomPlanForAccount('alice@example.com', {
-        region: '日本',
-        actualPricePaid: '   ',
-        customActualPrice: '   '
-      }, dir),
+      collectorMod.setCustomPlanForAccount(
+        'alice@example.com',
+        {
+          region: '日本',
+          actualPricePaid: '   ',
+          customActualPrice: '   '
+        },
+        dir
+      ),
       true
     );
     const loaded1b = collectorMod.loadCustomPlanSettings(dir);
@@ -165,17 +190,25 @@ test('切片19-4: custom_plan_v1.json 清洗拒绝空白/布尔价、大小写�
     assert.equal(loaded1b.accounts['alice@example.com'].customActualPrice, undefined);
 
     assert.equal(
-      collectorMod.setCustomPlanForAccount('bob@example.com', {
-        region: '美国',
-        actualPricePaid: 10
-      }, dir),
+      collectorMod.setCustomPlanForAccount(
+        'bob@example.com',
+        {
+          region: '美国',
+          actualPricePaid: 10
+        },
+        dir
+      ),
       true
     );
     assert.equal(
-      collectorMod.setCustomPlanForAccount('alice@example.com', {
-        region: '日本',
-        actualPricePaid: 20
-      }, dir),
+      collectorMod.setCustomPlanForAccount(
+        'alice@example.com',
+        {
+          region: '日本',
+          actualPricePaid: 20
+        },
+        dir
+      ),
       true
     );
     assert.equal(collectorMod.clearCustomPlanForAccount('bob@example.com', dir), true);
@@ -185,24 +218,32 @@ test('切片19-4: custom_plan_v1.json 清洗拒绝空白/布尔价、大小写�
     assert.equal(afterClearBob.accounts['default']?.actualPricePaid, 20);
 
     const planPath = collectorMod.getCustomPlanPath(dir);
-    fs.writeFileSync(planPath, JSON.stringify({
-      version: '1.1.0',
-      lastAccount: 'ALICE@Example.com',
-      accounts: {
-        'alice@example.com': {
-          account: 'alice@example.com',
-          region: '日本',
-          actualPricePaid: 25,
-          updatedAt: '2026-12-15T06:00:00.000Z'
+    fs.writeFileSync(
+      planPath,
+      JSON.stringify(
+        {
+          version: '1.1.0',
+          lastAccount: 'ALICE@Example.com',
+          accounts: {
+            'alice@example.com': {
+              account: 'alice@example.com',
+              region: '日本',
+              actualPricePaid: 25,
+              updatedAt: '2026-12-15T06:00:00.000Z'
+            },
+            'ALICE@EXAMPLE.COM': {
+              account: 'ALICE@EXAMPLE.COM',
+              region: '美国',
+              actualPricePaid: 15,
+              updatedAt: '2026-12-10T06:00:00.000Z'
+            }
+          }
         },
-        'ALICE@EXAMPLE.COM': {
-          account: 'ALICE@EXAMPLE.COM',
-          region: '美国',
-          actualPricePaid: 15,
-          updatedAt: '2026-12-10T06:00:00.000Z'
-        }
-      }
-    }, null, 2), 'utf8');
+        null,
+        2
+      ),
+      'utf8'
+    );
     const mergedCase = collectorMod.loadCustomPlanSettings(dir);
     assert.equal(mergedCase.lastAccount, 'alice@example.com');
     assert.equal(mergedCase.accounts['alice@example.com'].actualPricePaid, 25);
@@ -215,9 +256,18 @@ test('切片19-4: custom_plan_v1.json 清洗拒绝空白/布尔价、大小写�
         default: { account: 'default', actualPricePaid: 25 }
       }
     };
-    assert.equal(collectorMod.resolveAccountCustomPlan(rawMixedSettings, 'alice@example.com')?.actualPricePaid, 25);
-    assert.equal(collectorMod.resolveAccountCustomPlan(rawMixedSettings, 'DEFAULT')?.actualPricePaid, 25);
-    assert.equal(collectorMod.resolveAccountCustomPlan(rawMixedSettings, 'charlie@example.com'), null);
+    assert.equal(
+      collectorMod.resolveAccountCustomPlan(rawMixedSettings, 'alice@example.com')?.actualPricePaid,
+      25
+    );
+    assert.equal(
+      collectorMod.resolveAccountCustomPlan(rawMixedSettings, 'DEFAULT')?.actualPricePaid,
+      25
+    );
+    assert.equal(
+      collectorMod.resolveAccountCustomPlan(rawMixedSettings, 'charlie@example.com'),
+      null
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

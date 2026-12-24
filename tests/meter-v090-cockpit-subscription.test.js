@@ -15,8 +15,14 @@ const {
 } = require('../lib/meter-collector');
 
 const rendererPath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
-const stylesSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
-const templateSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
+const stylesSrc = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
+  'utf8'
+);
+const templateSrc = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+  'utf8'
+);
 const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
 
 function createDomHarness(options = {}) {
@@ -84,9 +90,17 @@ function createDomHarness(options = {}) {
         bottom: '',
         right: '',
         top: '',
-        setProperty(k, v) { props.set(k, v); this[k] = v; },
-        removeProperty(k) { props.delete(k); delete this[k]; },
-        getPropertyValue(k) { return this[k] || props.get(k) || ''; }
+        setProperty(k, v) {
+          props.set(k, v);
+          this[k] = v;
+        },
+        removeProperty(k) {
+          props.delete(k);
+          delete this[k];
+        },
+        getPropertyValue(k) {
+          return this[k] || props.get(k) || '';
+        }
       },
       addEventListener(type, fn) {
         if (!listeners.has(node)) listeners.set(node, new Map());
@@ -103,7 +117,13 @@ function createDomHarness(options = {}) {
       trigger(type, ev = {}) {
         const list = listeners.get(node)?.get(type) || [];
         for (const fn of list.slice()) {
-          fn({ target: node, currentTarget: node, stopPropagation() {}, preventDefault() {}, ...ev });
+          fn({
+            target: node,
+            currentTarget: node,
+            stopPropagation() {},
+            preventDefault() {},
+            ...ev
+          });
         }
       },
       click() {
@@ -210,9 +230,17 @@ function createDomHarness(options = {}) {
   bentoGrid.appendChild(timingCard);
 
   for (const wid of [
-    'overview-kpi', 'token-breakdown', 'trend-pulse', 'context-inspector',
-    'execution-trace', 'context-events', 'file-radar', 'command-audit',
-    'agent-collab', 'tech-drawer', 'request-cost'
+    'overview-kpi',
+    'token-breakdown',
+    'trend-pulse',
+    'context-inspector',
+    'execution-trace',
+    'context-events',
+    'file-radar',
+    'command-audit',
+    'agent-collab',
+    'tech-drawer',
+    'request-cost'
   ]) {
     if (wid === 'timing-speed') continue;
     const card = makeEl('section', `ctx-w-${wid}`);
@@ -247,7 +275,11 @@ function createDomHarness(options = {}) {
   const pending = [];
   const scans = [];
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    },
     document: {
       createElement: (tag) => makeEl(tag),
       createElementNS: (_ns, tag) => makeEl(tag),
@@ -265,17 +297,24 @@ function createDomHarness(options = {}) {
       innerWidth: 1440,
       innerHeight: 900,
       contextMeterAPI: {
-        scan: (id) => new Promise(resolve => scans.push({ id, resolve })),
+        scan: (id) => new Promise((resolve) => scans.push({ id, resolve })),
         getSettings: async () => restoredSettings,
         saveSettings: async (req) => {
           savedSettingsCalls.push(req);
           if (req?.sessionCockpitLayout) {
-            restoredSettings = { ...restoredSettings, sessionCockpitLayout: req.sessionCockpitLayout };
+            restoredSettings = {
+              ...restoredSettings,
+              sessionCockpitLayout: req.sessionCockpitLayout
+            };
           }
           if (req?.customPlan) {
             restoredSettings = { ...restoredSettings, customPlan: req.customPlan };
           }
-          return { ok: true, customPlan: restoredSettings.customPlan || null, sessionCockpitLayout: restoredSettings.sessionCockpitLayout || null };
+          return {
+            ok: true,
+            customPlan: restoredSettings.customPlan || null,
+            sessionCockpitLayout: restoredSettings.sessionCockpitLayout || null
+          };
         }
       }
     },
@@ -284,11 +323,14 @@ function createDomHarness(options = {}) {
     AbortController: global.AbortController,
     ...(options.scheduler || {}),
     Date,
-    setTimeout: (cb) => { if (typeof cb === 'function') global.setTimeout(cb, 0); return 1; },
+    setTimeout: (cb) => {
+      if (typeof cb === 'function') global.setTimeout(cb, 0);
+      return 1;
+    },
     clearTimeout: () => {},
     setInterval: () => 1,
     clearInterval: () => {},
-    fetch: (url, opts) => new Promise(resolve => pending.push({ url, opts, resolve }))
+    fetch: (url, opts) => new Promise((resolve) => pending.push({ url, opts, resolve }))
   };
   let hostCreated = false;
   const origCreate = sandbox.document.createElement;
@@ -310,12 +352,27 @@ function createDomHarness(options = {}) {
     pending,
     savedSettingsCalls,
     getSettingsSnapshot: () => restoredSettings,
-    flush: () => new Promise(resolve => setImmediate(resolve))
+    flush: () => new Promise((resolve) => setImmediate(resolve))
   };
 }
 
 test('v0.9.0 模块五: 14 地区 × 6 套餐二维价格矩阵与权益规格完整精确', () => {
-  const expectedRegions = ['US', 'JP', 'KR', 'TW', 'HK', 'EU', 'GB', 'AU', 'SG', 'CA', 'IN', 'TR', 'BR', 'EG'];
+  const expectedRegions = [
+    'US',
+    'JP',
+    'KR',
+    'TW',
+    'HK',
+    'EU',
+    'GB',
+    'AU',
+    'SG',
+    'CA',
+    'IN',
+    'TR',
+    'BR',
+    'EG'
+  ];
   for (const rId of expectedRegions) {
     assert.ok(core.SUBSCRIPTION_TIER_REGION_PRICES[rId], `矩阵缺少地区 ${rId}`);
     for (const sk of ['plus', 'pro', 'ultra_5x', 'ultra_20x']) {
@@ -353,13 +410,19 @@ test('personal presets persist independently without truncation and retain card 
         { id: 'timing-speed', visible: false }
       ]
     }));
-    assert.equal(savePluginSettings({
-      sessionCockpitLayout: {
-        ...customPresets[7],
-        customPresets,
-        activeCustomId: 'custom-7'
-      }
-    }, { agDir: tmpDir }).ok, true);
+    assert.equal(
+      savePluginSettings(
+        {
+          sessionCockpitLayout: {
+            ...customPresets[7],
+            customPresets,
+            activeCustomId: 'custom-7'
+          }
+        },
+        { agDir: tmpDir }
+      ).ok,
+      true
+    );
     const layout = getPluginSettings({ agDir: tmpDir }).sessionCockpitLayout;
     assert.equal(layout.activeCustomId, 'custom-7');
     assert.equal(layout.customPresets.length, 8);
@@ -381,7 +444,14 @@ test('v0.9.0 模块一: 12 列驾驶舱 5 预设 / 顺序调整 / Span / Height 
       version: 1,
       presetId: 'debug',
       widgets: [
-        { id: 'execution-trace', span: 9, height: 'expanded', visible: true, customHeightPx: 2400, customWidth: true },
+        {
+          id: 'execution-trace',
+          span: 9,
+          height: 'expanded',
+          visible: true,
+          customHeightPx: 2400,
+          customWidth: true
+        },
         { id: 'invalid-widget', span: 99, height: 'bogus', visible: true }
       ]
     };
@@ -391,9 +461,9 @@ test('v0.9.0 模块一: 12 列驾驶舱 5 预设 / 顺序调整 / Span / Height 
     assert.equal(sanitized.widgets[0].span, 9);
     assert.equal(sanitized.widgets[0].customWidth, true);
     assert.equal(sanitized.widgets[0].customHeightPx, 1600);
-    assert.ok(!sanitized.widgets.some(w => w.id === 'invalid-widget'));
+    assert.ok(!sanitized.widgets.some((w) => w.id === 'invalid-widget'));
     assert.equal(sanitized.widgets.length, 12, '自动补齐包括请求费用在内的全部模块');
-    assert.equal(sanitized.widgets.find(w => w.id === 'request-cost').visible, false);
+    assert.equal(sanitized.widgets.find((w) => w.id === 'request-cost').visible, false);
 
     const saveRes = savePluginSettings({ sessionCockpitLayout: sanitized }, { agDir: tmpDir });
     assert.equal(saveRes.ok, true);
@@ -446,24 +516,52 @@ test('v0.9.0 模块一: 12 列驾驶舱 5 预设 / 顺序调整 / Span / Height 
 test('v0.9.0 模块三: 六大深度分析模块与热力图选日联动', async () => {
   const sampleCalls = [
     {
-      index: 1, stepIndex: 1, turnIndex: 1, callId: 'c1',
-      model: 'gemini-4-neon', modelLabel: 'Gemini 4 Neon',
-      inputTokens: 12000, cacheReadTokens: 8000, outputTokens: 600, thinkingTokens: 200,
-      totalTokens: 12600, totalInputTokens: 20000, contextWindowTokens: 20000,
-      ttftSec: 0.9, streamingSec: 1.5, durationSec: 2.4, toolExecSeconds: 0.6,
+      index: 1,
+      stepIndex: 1,
+      turnIndex: 1,
+      callId: 'c1',
+      model: 'gemini-4-neon',
+      modelLabel: 'Gemini 4 Neon',
+      inputTokens: 12000,
+      cacheReadTokens: 8000,
+      outputTokens: 600,
+      thinkingTokens: 200,
+      totalTokens: 12600,
+      totalInputTokens: 20000,
+      contextWindowTokens: 20000,
+      ttftSec: 0.9,
+      streamingSec: 1.5,
+      durationSec: 2.4,
+      toolExecSeconds: 0.6,
       timestamp: Date.parse('2026-11-22T08:00:00.000Z'),
-      agentRole: 'main', costUSD: 0.042,
+      agentRole: 'main',
+      costUSD: 0.042,
       toolNames: ['read_file', 'mcp_github_search']
     },
     {
-      index: 2, stepIndex: 2, turnIndex: 1, callId: 'c2',
-      model: 'gemini-4-flash', modelLabel: 'Gemini 4 Flash',
-      inputTokens: 3000, cacheReadTokens: 2000, outputTokens: 350, thinkingTokens: 50,
-      totalTokens: 3350, totalInputTokens: 5000, contextWindowTokens: 5000,
-      ttftSec: 0.4, streamingSec: 0.8, durationSec: 1.2,
+      index: 2,
+      stepIndex: 2,
+      turnIndex: 1,
+      callId: 'c2',
+      model: 'gemini-4-flash',
+      modelLabel: 'Gemini 4 Flash',
+      inputTokens: 3000,
+      cacheReadTokens: 2000,
+      outputTokens: 350,
+      thinkingTokens: 50,
+      totalTokens: 3350,
+      totalInputTokens: 5000,
+      contextWindowTokens: 5000,
+      ttftSec: 0.4,
+      streamingSec: 0.8,
+      durationSec: 1.2,
       timestamp: Date.parse('2026-11-22T08:00:05.000Z'),
-      agentRole: 'subagent', subagentType: 'research', parentStepIndex: 1, childCid: 'sub-1',
-      costUSD: 0.008, toolNames: ['run_command']
+      agentRole: 'subagent',
+      subagentType: 'research',
+      parentStepIndex: 1,
+      childCid: 'sub-1',
+      costUSD: 0.008,
+      toolNames: ['run_command']
     }
   ];
   const sampleSteps = [
@@ -474,25 +572,61 @@ test('v0.9.0 模块三: 六大深度分析模块与热力图选日联动', async
     },
     {
       stepIndex: 1,
-      plannerResponse: { thinking: 'Checking trace & tools', modifiedResponse: '### Done\n- Updated **grid**' },
-      tool_calls: [{ name: 'edit_file', args: { Path: 'src/renderer/main.js', Target: 'a', Replacement: 'b\nc' }, durationSec: 0.4 }],
+      plannerResponse: {
+        thinking: 'Checking trace & tools',
+        modifiedResponse: '### Done\n- Updated **grid**'
+      },
+      tool_calls: [
+        {
+          name: 'edit_file',
+          args: { Path: 'src/renderer/main.js', Target: 'a', Replacement: 'b\nc' },
+          durationSec: 0.4
+        }
+      ],
       timestamp: '2026-11-22T08:00:02.000Z'
     }
   ];
 
   const trace = core.buildExecutionTrace(sampleSteps, sampleCalls, {
-    turns: [{ turnIndex: 1, stepIndex: 0, calls: sampleCalls, timestamp: Date.parse('2026-11-22T08:00:00.000Z') }]
+    turns: [
+      {
+        turnIndex: 1,
+        stepIndex: 0,
+        calls: sampleCalls,
+        timestamp: Date.parse('2026-11-22T08:00:00.000Z')
+      }
+    ]
   });
   assert.ok(trace.nodes.length >= 3);
   assert.ok(Array.isArray(trace.ganttTracks.subagent));
   assert.ok(trace.ganttTracks.subagent.length >= 1);
   assert.ok(trace.stepQuickSummaries.length >= 2);
 
-  const insights = extractSessionToolInsights([
-    { name: 'read_file', args: { Path: 'd:/sample-workspace/app.js' }, stepIndex: 1, timestamp: 1700000001000 },
-    { name: 'edit_file', args: { Path: 'd:/sample-workspace/app.js', Target: 'x', Replacement: 'y\nz' }, stepIndex: 2, timestamp: 1700000002000 },
-    { name: 'run_command', args: { CommandLine: 'npm test', toolSummary: 'Run tests' }, stepIndex: 3, durationSec: 6.2, output: 'exited with code 1', timestamp: 1700000003000 }
-  ], []);
+  const insights = extractSessionToolInsights(
+    [
+      {
+        name: 'read_file',
+        args: { Path: 'd:/sample-workspace/app.js' },
+        stepIndex: 1,
+        timestamp: 1700000001000
+      },
+      {
+        name: 'edit_file',
+        args: { Path: 'd:/sample-workspace/app.js', Target: 'x', Replacement: 'y\nz' },
+        stepIndex: 2,
+        timestamp: 1700000002000
+      },
+      {
+        name: 'run_command',
+        args: { CommandLine: 'npm test', toolSummary: 'Run tests' },
+        stepIndex: 3,
+        durationSec: 6.2,
+        output: 'exited with code 1',
+        timestamp: 1700000003000
+      }
+    ],
+    []
+  );
   assert.equal(insights.fileActivitySummary.uniqueFiles, 1);
   assert.equal(insights.fileActivities[0].addedLines, 2);
   assert.equal(insights.commandSummary.failedCount, 1);
@@ -503,25 +637,96 @@ test('v0.9.0 模块三: 六大深度分析模块与热力图选日联动', async
   const api = h.sandbox.__AGContextMeter;
 
   const timelinePayload = {
-    turns: [{
-      turnIndex: 1,
-      stepIndex: 0,
-      turnKey: 'turn-1-0',
-      calls: sampleCalls,
-      lastContextTokens: 20000
-    }],
+    turns: [
+      {
+        turnIndex: 1,
+        stepIndex: 0,
+        turnKey: 'turn-1-0',
+        calls: sampleCalls,
+        lastContextTokens: 20000
+      }
+    ],
     totalCalls: 2,
-    sessionTokenTotals: { freshInputTokens: 15000, cacheReadTokens: 10000, outputTokens: 950, thinkingTokens: 250, totalTokens: 25950 },
+    sessionTokenTotals: {
+      freshInputTokens: 15000,
+      cacheReadTokens: 10000,
+      outputTokens: 950,
+      thinkingTokens: 250,
+      totalTokens: 25950
+    },
     cacheSummary: { cacheStatus: 'ok', cacheReadPct: 40 },
-    contextChangeEvents: [{ type: 'compaction', stepIndex: 1, tokensSaved: 3200, label: 'Auto compact' }],
-    attachmentsDetail: [{ id: 'att-1', name: 'preview.png', mime: 'image/png', width: 1280, height: 720, dimensions: '1280×720', sizeBytes: 40960, estimatedTokens: 258 }],
+    contextChangeEvents: [
+      { type: 'compaction', stepIndex: 1, tokensSaved: 3200, label: 'Auto compact' }
+    ],
+    attachmentsDetail: [
+      {
+        id: 'att-1',
+        name: 'preview.png',
+        mime: 'image/png',
+        width: 1280,
+        height: 720,
+        dimensions: '1280×720',
+        sizeBytes: 40960,
+        estimatedTokens: 258
+      }
+    ],
     executionTrace: trace,
     agentCollabHub: {
-      mainAgent: { modelLabel: 'Gemini 4 Neon', callCount: 1, totalTokens: 12600, inputTokens: 12000, cacheReadTokens: 8000, outputTokens: 600, durationSec: 2.4, status: 'completed' },
-      subagents: [{ childCid: 'sub-1', role: 'research', type: 'research', modelLabel: 'Gemini 4 Flash', callCount: 1, totalTokens: 3350, inputTokens: 3000, cacheReadTokens: 2000, outputTokens: 350, durationSec: 1.2, status: 'completed' }],
-      collaborationTimeline: [{ stepIndex: 2, role: 'research', status: 'completed', totalTokens: 3350, detail: 'Subagent finished' }],
-      delegatedTasks: [{ id: 'dt-1', role: 'research', type: 'research', summary: 'Run tests', status: 'completed', stepIndex: 2 }],
-      interactionReceipts: [{ id: 'rcpt-1', stepIndex: 2, fromAgent: 'main', toAgent: 'research', kind: 'task', summary: 'Delegated verify', detail: 'Verify exit code' }]
+      mainAgent: {
+        modelLabel: 'Gemini 4 Neon',
+        callCount: 1,
+        totalTokens: 12600,
+        inputTokens: 12000,
+        cacheReadTokens: 8000,
+        outputTokens: 600,
+        durationSec: 2.4,
+        status: 'completed'
+      },
+      subagents: [
+        {
+          childCid: 'sub-1',
+          role: 'research',
+          type: 'research',
+          modelLabel: 'Gemini 4 Flash',
+          callCount: 1,
+          totalTokens: 3350,
+          inputTokens: 3000,
+          cacheReadTokens: 2000,
+          outputTokens: 350,
+          durationSec: 1.2,
+          status: 'completed'
+        }
+      ],
+      collaborationTimeline: [
+        {
+          stepIndex: 2,
+          role: 'research',
+          status: 'completed',
+          totalTokens: 3350,
+          detail: 'Subagent finished'
+        }
+      ],
+      delegatedTasks: [
+        {
+          id: 'dt-1',
+          role: 'research',
+          type: 'research',
+          summary: 'Run tests',
+          status: 'completed',
+          stepIndex: 2
+        }
+      ],
+      interactionReceipts: [
+        {
+          id: 'rcpt-1',
+          stepIndex: 2,
+          fromAgent: 'main',
+          toAgent: 'research',
+          kind: 'task',
+          summary: 'Delegated verify',
+          detail: 'Verify exit code'
+        }
+      ]
     },
     fileActivities: insights.fileActivities,
     fileActivitySummary: insights.fileActivitySummary,
@@ -548,12 +753,52 @@ test('v0.9.0 模块三: 六大深度分析模块与热力图选日联动', async
           summaries: core.empty()
         },
         stepCompositionItems: {
-          user: [{ stepIndex: 0, seqOrder: 1, sourceTag: 'builtin', label: 'User', tokens: 200, preview: '<script>alert(1)</script>' }],
-          assistant: [{ stepIndex: 1, seqOrder: 2, sourceTag: 'mcp', label: 'Assistant', tokens: 300, preview: '### Heading\n- safe line' }]
+          user: [
+            {
+              stepIndex: 0,
+              seqOrder: 1,
+              sourceTag: 'builtin',
+              label: 'User',
+              tokens: 200,
+              preview: '<script>alert(1)</script>'
+            }
+          ],
+          assistant: [
+            {
+              stepIndex: 1,
+              seqOrder: 2,
+              sourceTag: 'mcp',
+              label: 'Assistant',
+              tokens: 300,
+              preview: '### Heading\n- safe line'
+            }
+          ]
         },
         sequentialSlices: [
-          { id: 'slice-1', seqOrder: 1, stepIndex: 0, category: 'user', sourceTag: 'builtin', label: 'User Input', tokens: 200, lineCount: 1, preview: '<script>alert(1)</script>', fullSnippet: '<script>alert(1)</script>' },
-          { id: 'slice-2', seqOrder: 2, stepIndex: 1, category: 'assistant', sourceTag: 'mcp', label: 'mcp_github_search', tokens: 300, lineCount: 2, preview: '### Heading\n- safe line', fullSnippet: '### Heading\n- safe line' }
+          {
+            id: 'slice-1',
+            seqOrder: 1,
+            stepIndex: 0,
+            category: 'user',
+            sourceTag: 'builtin',
+            label: 'User Input',
+            tokens: 200,
+            lineCount: 1,
+            preview: '<script>alert(1)</script>',
+            fullSnippet: '<script>alert(1)</script>'
+          },
+          {
+            id: 'slice-2',
+            seqOrder: 2,
+            stepIndex: 1,
+            category: 'assistant',
+            sourceTag: 'mcp',
+            label: 'mcp_github_search',
+            tokens: 300,
+            lineCount: 2,
+            preview: '### Heading\n- safe line',
+            fullSnippet: '### Heading\n- safe line'
+          }
         ],
         total: { chars: 10000, low: 2500, high: 3000 },
         attachmentsDetail: timelinePayload.attachmentsDetail
@@ -563,7 +808,12 @@ test('v0.9.0 模块三: 六大深度分析模块与热力图选日联动', async
   await h.flush();
   api.setSessionTimelineForTest?.(timelinePayload);
   h.elements.get('csb-group-context').click();
-  api.setContextLatestForTest({ model: 'Gemini 4 Neon', actual: 20000, budget: 512000, percent: 3.9 });
+  api.setContextLatestForTest({
+    model: 'Gemini 4 Neon',
+    actual: 20000,
+    budget: 512000,
+    percent: 3.9
+  });
 
   const m3 = api.getModule3WidgetsStateForTest();
   assert.ok(m3.traceRows >= 3, '执行轨迹流必须渲染节点');
@@ -591,15 +841,57 @@ test('v0.9.0 模块三: 六大深度分析模块与热力图选日联动', async
     },
     crossSessionInsights: {
       dailyInsights: {
-        '2026-11-21': { tokens: 50000, input: 20000, cache: 25000, output: 5000, costUSD: 0.12, calls: 10, sessions: 1, cacheReadPct: 55.6 },
-        '2026-11-22': { tokens: 80000, input: 30000, cache: 40000, output: 10000, costUSD: 0.25, calls: 14, sessions: 2, cacheReadPct: 57.1 }
+        '2026-11-21': {
+          tokens: 50000,
+          input: 20000,
+          cache: 25000,
+          output: 5000,
+          costUSD: 0.12,
+          calls: 10,
+          sessions: 1,
+          cacheReadPct: 55.6
+        },
+        '2026-11-22': {
+          tokens: 80000,
+          input: 30000,
+          cache: 40000,
+          output: 10000,
+          costUSD: 0.25,
+          calls: 14,
+          sessions: 2,
+          cacheReadPct: 57.1
+        }
       },
       topTools: [{ name: 'read_file', count: 9, pct: 60, byDate: { '2026-11-22': 5 } }],
       topCommands: [{ program: 'npm', count: 4, byDate: { '2026-11-22': 4 } }],
       topSkills: [{ name: 'tdd', count: 2, byDate: { '2026-11-22': 2 } }],
       sessionArchives: [
-        { cascadeId: 'arch-1', title: 'Alpha Task', date: '2026-11-21', updatedAt: 100, workspaceTag: 'RepoA', modelLabel: 'Gemini 4 Neon', totalTokens: 50000, costUSD: 0.12, cacheReadPct: 55.6, callCount: 10, compositionRatios: { inputPct: 40, cachePct: 50, outputPct: 10 } },
-        { cascadeId: 'arch-2', title: 'Beta Task', date: '2026-11-22', updatedAt: 200, workspaceTag: 'RepoB', modelLabel: 'Gemini 4 Flash', totalTokens: 80000, costUSD: 0.25, cacheReadPct: 57.1, callCount: 14, compositionRatios: { inputPct: 37.5, cachePct: 50, outputPct: 12.5 } }
+        {
+          cascadeId: 'arch-1',
+          title: 'Alpha Task',
+          date: '2026-11-21',
+          updatedAt: 100,
+          workspaceTag: 'RepoA',
+          modelLabel: 'Gemini 4 Neon',
+          totalTokens: 50000,
+          costUSD: 0.12,
+          cacheReadPct: 55.6,
+          callCount: 10,
+          compositionRatios: { inputPct: 40, cachePct: 50, outputPct: 10 }
+        },
+        {
+          cascadeId: 'arch-2',
+          title: 'Beta Task',
+          date: '2026-11-22',
+          updatedAt: 200,
+          workspaceTag: 'RepoB',
+          modelLabel: 'Gemini 4 Flash',
+          totalTokens: 80000,
+          costUSD: 0.25,
+          cacheReadPct: 57.1,
+          callCount: 14,
+          compositionRatios: { inputPct: 37.5, cachePct: 50, outputPct: 12.5 }
+        }
       ]
     }
   });
@@ -612,7 +904,11 @@ test('v0.9.0 模块三: 六大深度分析模块与热力图选日联动', async
   assert.equal(csiState.selectedDate, '2026-11-22');
   assert.equal(csiState.archiveCount, 1);
   assert.ok(csiState.dateFilterText.includes('2026-11-22'), '日期筛选胶囊应包含选中日期');
-  assert.equal(csiState.dateFilterText.includes('{date}'), false, '日期筛选胶囊不得残留未插值 {date}');
+  assert.equal(
+    csiState.dateFilterText.includes('{date}'),
+    false,
+    '日期筛选胶囊不得残留未插值 {date}'
+  );
   h.elements.get('btn-csi-clear-date').click();
   assert.equal(api.getCrossSessionInsightsStateForTest().archiveCount, 2);
   api.dispose();
@@ -621,7 +917,10 @@ test('v0.9.0 模块三: 六大深度分析模块与热力图选日联动', async
 test('v0.9.0 模块四: 全局强调色自定义矢量复选框 CSS 与候选项高亮契约', () => {
   assert.match(stylesSrc, /input\[type="checkbox"\][\s\S]*appearance:\s*none;/);
   assert.match(stylesSrc, /input\[type="checkbox"\]:checked[\s\S]*--ag-host-accent/);
-  assert.match(stylesSrc, /:host\(\[data-theme="light"\]\)[\s\S]*input\[type="checkbox"\]:checked[\s\S]*--ag-host-accent/);
+  assert.match(
+    stylesSrc,
+    /:host\(\[data-theme="light"\]\)[\s\S]*input\[type="checkbox"\]:checked[\s\S]*--ag-host-accent/
+  );
   assert.match(stylesSrc, /\.auto-switch-cand-chip\.is-checked/);
   assert.doesNotMatch(templateSrc, /<input[^>]*type="checkbox"[^>]*accent-color/);
 });
@@ -665,7 +964,11 @@ test('v0.9.0 模块五: 套餐切换全链路清旧价 + Prompt/Flow 胶囊 + �
   assert.match(snap.priceDetail, /\$99\.99/);
   assert.doesNotMatch(snap.priceDetail, /19\.99/);
   assert.match(snap.specsText, /5x/);
-  assert.match(snap.regionLabel, /\$99\.99/, 'ultra_5x 下订阅地区触发器应显示 $99.99 而非回落 $19.99');
+  assert.match(
+    snap.regionLabel,
+    /\$99\.99/,
+    'ultra_5x 下订阅地区触发器应显示 $99.99 而非回落 $19.99'
+  );
 
   selTier.value = 'ultra_20x';
   selTier.trigger('change', { target: { value: 'ultra_20x' } });
@@ -695,8 +998,12 @@ test('v0.9.0 模块五: 套餐切换全链路清旧价 + Prompt/Flow 胶囊 + �
   for (const regKw of ['日本', '台湾']) {
     h.elements.get('direct-region-trigger').click();
     const menu = h.elements.get('direct-region-menu');
-    const items = menu.children.find(c => c.className === 'ag-dropdown-list-container')?.children || [];
-    const target = items.find(it => it.textContent?.includes(regKw) || it.children?.some(c => c.textContent?.includes(regKw)));
+    const items =
+      menu.children.find((c) => c.className === 'ag-dropdown-list-container')?.children || [];
+    const target = items.find(
+      (it) =>
+        it.textContent?.includes(regKw) || it.children?.some((c) => c.textContent?.includes(regKw))
+    );
     assert.ok(target, `地区下拉必须包含 ${regKw}`);
     target.click();
     await h.flush();
@@ -708,14 +1015,30 @@ test('v0.9.0 模块五: 套餐切换全链路清旧价 + Prompt/Flow 胶囊 + �
     await api.setPanelLanguage(lang, { persist: false });
     const txt = api.getPlanDetailTextStateForTest();
     for (const [field, val] of Object.entries(txt)) {
-      assert.equal(/[()（）]/.test(String(val || '')), false, `${lang} 下 ${field} 含禁用括号: ${val}`);
-      assert.equal(/子档未知|子檔未知|Sub-tier unknown/i.test(String(val || '')), false, `${lang} 下 ${field} 含禁用文案: ${val}`);
+      assert.equal(
+        /[()（）]/.test(String(val || '')),
+        false,
+        `${lang} 下 ${field} 含禁用括号: ${val}`
+      );
+      assert.equal(
+        /子档未知|子檔未知|Sub-tier unknown/i.test(String(val || '')),
+        false,
+        `${lang} 下 ${field} 含禁用文案: ${val}`
+      );
       if (lang === 'en') {
-        assert.equal(/[\u4e00-\u9fff]/.test(String(val || '')), false, `en 下 ${field} 不得残留汉字: ${val}`);
+        assert.equal(
+          /[\u4e00-\u9fff]/.test(String(val || '')),
+          false,
+          `en 下 ${field} 不得残留汉字: ${val}`
+        );
       }
     }
   }
-  assert.equal(/子档未知|子檔未知|Sub-tier unknown/.test(i18nSrc), false, 'i18n 字典不得保留子档未知文案');
+  assert.equal(
+    /子档未知|子檔未知|Sub-tier unknown/.test(i18nSrc),
+    false,
+    'i18n 字典不得保留子档未知文案'
+  );
   api.dispose();
 });
 
@@ -761,7 +1084,11 @@ test('v0.9.0 阶段 2: 会话总览状态行 data-usage-tier 6 档按档变色�
 
   api.setCustomThresholdsForTest({ warning: 50, critical: 80 });
   api.setContextLatestForTest({ actual: 550, budget: 1000, percent: 55 });
-  assert.equal(summaryEl.getAttribute('data-usage-tier'), 'warn', '自定义 50% 警告线生效后 55% 应当属于 warn 档');
+  assert.equal(
+    summaryEl.getAttribute('data-usage-tier'),
+    'warn',
+    '自定义 50% 警告线生效后 55% 应当属于 warn 档'
+  );
   api.setCustomThresholdsForTest({ warning: 75, critical: 90 });
 
   api.setContextLatestForTest({ actual: 1200, budget: 1000, percent: 100, exceeded: true });
@@ -772,8 +1099,15 @@ test('v0.9.0 阶段 2: 会话总览状态行 data-usage-tier 6 档按档变色�
     ['en', 'Limit reached']
   ]) {
     await api.setPanelLanguage(lang, { persist: false });
-    assert.ok(summaryEl.textContent.includes(expectedWord), `期望包含 ${expectedWord}，实际为 ${summaryEl.textContent}`);
-    assert.equal(/[()（）]/.test(summaryEl.textContent), false, `${lang} 下超限状态行包含中英文括号: ${summaryEl.textContent}`);
+    assert.ok(
+      summaryEl.textContent.includes(expectedWord),
+      `期望包含 ${expectedWord}，实际为 ${summaryEl.textContent}`
+    );
+    assert.equal(
+      /[()（）]/.test(summaryEl.textContent),
+      false,
+      `${lang} 下超限状态行包含中英文括号: ${summaryEl.textContent}`
+    );
   }
 
   api.setContextLatestForTest(null);
@@ -791,9 +1125,15 @@ test('v0.9.0 阶段 2: 会话总览状态行 data-usage-tier 6 档按档变色�
   assert.match(css, /data-usage-tier="danger"\][\s\S]*?--ag-viz-status-error,\s*#C53030/);
   assert.match(css, /data-usage-tier="full"\][\s\S]*?--ag-viz-status-error,\s*#F08A8A/);
   assert.match(css, /data-usage-tier="full"\][\s\S]*?--ag-viz-status-error,\s*#C53030/);
-  assert.match(css, /data-usage-tier="full"\][\s\S]*?--ag-viz-status-error-tint,\s*rgba\(208,\s*85,\s*85,\s*0\.16\)/);
+  assert.match(
+    css,
+    /data-usage-tier="full"\][\s\S]*?--ag-viz-status-error-tint,\s*rgba\(208,\s*85,\s*85,\s*0\.16\)/
+  );
   assert.match(css, /data-usage-tier="full"\][\s\S]*?--ag-viz-status-error-tint,\s*#FDECEC/);
-  assert.doesNotMatch(css, /#pane-ctx-session \.ctx-ov-hero-pct\s*\{\s*font-weight:\s*700;\s*color:\s*#E11D74;\s*\}/);
+  assert.doesNotMatch(
+    css,
+    /#pane-ctx-session \.ctx-ov-hero-pct\s*\{\s*font-weight:\s*700;\s*color:\s*#E11D74;\s*\}/
+  );
 
   api.dispose();
 });
@@ -820,10 +1160,19 @@ test('v0.9.0 阶段 3 / 补充任务 A: 底栏四组按钮悬停浮卡居中(<=2
   assert.equal(btnContext.title || '', '', '上下文按钮 title 必须清空');
   assert.equal(btnQuota.title || '', '', '额度按钮 title 必须清空');
 
-  btnSpeed.getBoundingClientRect = () => ({ left: 400, top: 750, width: 80, height: 26, right: 480, bottom: 776 });
+  btnSpeed.getBoundingClientRect = () => ({
+    left: 400,
+    top: 750,
+    width: 80,
+    height: 26,
+    right: 480,
+    bottom: 776
+  });
   btnSpeed.trigger('mouseenter');
   assert.equal(cardSpeed.hidden, false, '悬停速度项时浮卡必须可见');
-  const cardLeft = parseFloat(cardSpeed.style.left || cardSpeed.style.getPropertyValue('left') || '0');
+  const cardLeft = parseFloat(
+    cardSpeed.style.left || cardSpeed.style.getPropertyValue('left') || '0'
+  );
   const cardW = 228;
   const idealCenter = 400 + 40;
   const actualCenter = cardLeft + cardW / 2;
@@ -834,10 +1183,19 @@ test('v0.9.0 阶段 3 / 补充任务 A: 底栏四组按钮悬停浮卡居中(<=2
   assert.equal(cardSpeed.hidden, true, '移开鼠标后浮卡必须立即隐藏');
 
   const screenW = h.sandbox.window ? h.sandbox.window.innerWidth : 1440;
-  btnQuota.getBoundingClientRect = () => ({ left: screenW - 80, top: 750, width: 70, height: 26, right: screenW - 10, bottom: 776 });
+  btnQuota.getBoundingClientRect = () => ({
+    left: screenW - 80,
+    top: 750,
+    width: 70,
+    height: 26,
+    right: screenW - 10,
+    bottom: 776
+  });
   btnQuota.trigger('mouseenter');
   assert.equal(cardQuota.hidden, false, '悬停额度项时浮卡必须可见');
-  const clampedQuotaLeft = parseFloat(cardQuota.style.left || cardQuota.style.getPropertyValue('left') || '0');
+  const clampedQuotaLeft = parseFloat(
+    cardQuota.style.left || cardQuota.style.getPropertyValue('left') || '0'
+  );
   assert.ok(clampedQuotaLeft + cardW <= screenW - 8, '浮卡右侧必须留有安全边界，严禁向右溢出');
   assert.ok(clampedQuotaLeft >= 8, '浮卡左侧必须大于等于安全边距');
   btnQuota.trigger('mouseleave');
@@ -848,25 +1206,49 @@ test('v0.9.0 阶段 3 / 补充任务 A: 底栏四组按钮悬停浮卡居中(<=2
     configurable: true,
     get() {
       if (cardQuota.hidden || cardQuota.style.display === 'none') return 0;
-      return cardQuota.style.maxWidth === 'none' ? 356 : Math.min(356, parseFloat(cardQuota.style.maxWidth || '356') || 356);
+      return cardQuota.style.maxWidth === 'none'
+        ? 356
+        : Math.min(356, parseFloat(cardQuota.style.maxWidth || '356') || 356);
     }
   });
   cardQuota.getBoundingClientRect = () => {
-    if (cardQuota.hidden || cardQuota.style.display === 'none') return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
-    const w = cardQuota.style.maxWidth === 'none' ? 356 : Math.min(356, parseFloat(cardQuota.style.maxWidth || '356') || 356);
+    if (cardQuota.hidden || cardQuota.style.display === 'none')
+      return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+    const w =
+      cardQuota.style.maxWidth === 'none'
+        ? 356
+        : Math.min(356, parseFloat(cardQuota.style.maxWidth || '356') || 356);
     return { left: 0, top: 0, width: w, height: 80, right: w, bottom: 80 };
   };
-  btnQuota.getBoundingClientRect = () => ({ left: 500, top: 750, width: 70, height: 26, right: 570, bottom: 776 });
+  btnQuota.getBoundingClientRect = () => ({
+    left: 500,
+    top: 750,
+    width: 70,
+    height: 26,
+    right: 570,
+    bottom: 776
+  });
   btnQuota.trigger('mouseenter');
   assert.equal(cardQuota.hidden, false);
   assert.equal(cardQuota.style.visibility, '', '测量后必须恢复可见');
-  assert.equal(cardQuota.style.maxWidth, '360px', '首次悬停必须按真实自然宽度 356+4=360px 放宽，不得误用 268px');
+  assert.equal(
+    cardQuota.style.maxWidth,
+    '360px',
+    '首次悬停必须按真实自然宽度 356+4=360px 放宽，不得误用 268px'
+  );
   assert.equal(cardQuota.getAttribute('data-csb-wrap'), null, '空间足够时无需强制换行');
   btnQuota.trigger('mouseleave');
 
   const prevWinW = h.sandbox.window.innerWidth;
   h.sandbox.window.innerWidth = 264;
-  btnQuota.getBoundingClientRect = () => ({ left: 100, top: 750, width: 60, height: 26, right: 160, bottom: 776 });
+  btnQuota.getBoundingClientRect = () => ({
+    left: 100,
+    top: 750,
+    width: 60,
+    height: 26,
+    right: 160,
+    bottom: 776
+  });
   btnQuota.trigger('mouseenter');
   assert.equal(cardQuota.getAttribute('data-csb-wrap'), 'true', '可用空间不足时必须开启换行标记');
   assert.equal(cardQuota.style.maxWidth, '240px', '窄空间下必须受限于可用宽度');
@@ -902,29 +1284,48 @@ test('v0.9.0 阶段 3 / 补充任务 B: 12 列驾驶舱 Pointer Events 拖拽换
   const frames = new Map();
   const observers = [];
   let nextFrame = 0;
-  const h = createDomHarness({ scheduler: {
-    requestAnimationFrame: fn => { frames.set(++nextFrame, fn); return nextFrame; },
-    cancelAnimationFrame: id => frames.delete(id),
-    ResizeObserver: class {
-      constructor(callback) { this.callback = callback; this.targets = new Set(); observers.push(this); }
-      observe(target) { this.targets.add(target); }
-      disconnect() { this.targets.clear(); }
+  const h = createDomHarness({
+    scheduler: {
+      requestAnimationFrame: (fn) => {
+        frames.set(++nextFrame, fn);
+        return nextFrame;
+      },
+      cancelAnimationFrame: (id) => frames.delete(id),
+      ResizeObserver: class {
+        constructor(callback) {
+          this.callback = callback;
+          this.targets = new Set();
+          observers.push(this);
+        }
+        observe(target) {
+          this.targets.add(target);
+        }
+        disconnect() {
+          this.targets.clear();
+        }
+      }
     }
-  } });
+  });
   const tickFrame = () => {
     const batch = [...frames.values()];
     frames.clear();
-    batch.forEach(fn => fn());
+    batch.forEach((fn) => fn());
   };
   const api = h.sandbox.__AGContextMeter;
   const grid = h.elements.get('ctx-bento-grid');
   grid.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 1400 });
   grid.clientWidth = 800;
   h.elements.get('panel').setAttribute('data-ctx-width-tier', 'wide');
-  assert.ok(observers.some(o => o.targets.has(h.elements.get('ctx-w-trend-pulse'))));
+  assert.ok(observers.some((o) => o.targets.has(h.elements.get('ctx-w-trend-pulse'))));
 
-  const tpl = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
-  const fspSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+  const tpl = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+    'utf8'
+  );
+  const fspSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
   assert.match(tpl, /id="fsp-grid"/, 'template.html 必须包含新完整面板画布 #fsp-grid');
   assert.match(fspSrc, /data-fsp-drag/, 'full-session-panel.js 必须提供卡片拖拽句柄');
   assert.match(fspSrc, /fsp-rh\b|data-fsp-rz/, 'full-session-panel.js 必须提供边缘缩放句柄');
@@ -932,16 +1333,28 @@ test('v0.9.0 阶段 3 / 补充任务 B: 12 列驾驶舱 Pointer Events 拖拽换
   const card1 = h.elements.get('ctx-widget-timing-speed');
   const card2 = h.elements.get('ctx-w-token-breakdown');
   card1.getBoundingClientRect = () => ({
-    left: 20, top: 100, width: parseFloat(card1.style.width) || (card1.getAttribute('data-span') === '12' ? 800 : 400),
-    height: parseFloat(card1.style.height) || 260, right: 420, bottom: 360
+    left: 20,
+    top: 100,
+    width: parseFloat(card1.style.width) || (card1.getAttribute('data-span') === '12' ? 800 : 400),
+    height: parseFloat(card1.style.height) || 260,
+    right: 420,
+    bottom: 360
   });
-  card2.getBoundingClientRect = () => ({ left: 20, top: 400, width: 400, height: 260, right: 420, bottom: 660 });
+  card2.getBoundingClientRect = () => ({
+    left: 20,
+    top: 400,
+    width: 400,
+    height: 260,
+    right: 420,
+    bottom: 660
+  });
 
   const fakeHeader = { closest: () => card1 };
   const fakeHandle = {
     closest: (sel) => {
       if (sel === '.ctx-widget-hdr') return fakeHeader;
-      if (sel.includes('ag-widget-drag-handle') || sel.includes('ctx-widget-drag-handle')) return fakeHandle;
+      if (sel.includes('ag-widget-drag-handle') || sel.includes('ctx-widget-drag-handle'))
+        return fakeHandle;
       if (sel.includes('widget-id')) return card1;
       return null;
     },
@@ -963,23 +1376,35 @@ test('v0.9.0 阶段 3 / 补充任务 B: 12 列驾驶舱 Pointer Events 拖拽换
 
   const fakeResizeHandle = {
     closest: (sel) => {
-      if (sel.includes('ag-widget-resize-handle') || sel.includes('ctx-widget-resize-handle')) return fakeResizeHandle;
+      if (sel.includes('ag-widget-resize-handle') || sel.includes('ctx-widget-resize-handle'))
+        return fakeResizeHandle;
       if (sel.includes('widget-id')) return card1;
       return null;
     },
     setPointerCapture: () => {}
   };
 
-  const resizeWidget = api.getCockpitLayoutForTest().widgets.find(widget => widget.id === 'timing-speed');
+  const resizeWidget = api
+    .getCockpitLayoutForTest()
+    .widgets.find((widget) => widget.id === 'timing-speed');
   resizeWidget.widthRatio = 0.5;
   api.applyCockpitLayoutForTest();
   assert.equal(card1.getBoundingClientRect().width, 400);
   const body = h.sandbox.document.createElement('div');
   body.getBoundingClientRect = () => ({ height: 260 });
   const queryCard = card1.querySelector.bind(card1);
-  card1.querySelector = selector => selector === '.ctx-widget-body' ? body : queryCard(selector);
-  Object.defineProperty(card1, 'offsetHeight', { configurable: true, get: () => (card1.style.height === 'auto' ? 600 : (Number.parseFloat(card1.style.height) || 260)) });
-  grid.trigger('pointerdown', { target: fakeResizeHandle, clientX: 415, clientY: 355, pointerId: 2 });
+  card1.querySelector = (selector) =>
+    selector === '.ctx-widget-body' ? body : queryCard(selector);
+  Object.defineProperty(card1, 'offsetHeight', {
+    configurable: true,
+    get: () => (card1.style.height === 'auto' ? 600 : Number.parseFloat(card1.style.height) || 260)
+  });
+  grid.trigger('pointerdown', {
+    target: fakeResizeHandle,
+    clientX: 415,
+    clientY: 355,
+    pointerId: 2
+  });
   const resizeMove = {
     clientX: 495,
     clientY: 420,
@@ -989,28 +1414,45 @@ test('v0.9.0 阶段 3 / 补充任务 B: 12 列驾驶舱 Pointer Events 拖拽换
   tickFrame();
   assert.equal(card1.style.height, '325px');
   assert.equal(card1.style.width, '480px');
-  assert.equal(grid.children.some(child => child && typeof child.className === 'string' && /resize-snap-ghost|resize-slot|ctx-widget-placeholder/.test(child.className)), false,
-    '缩放与拖拽期间严禁再渲染虚框或占位槽');
+  assert.equal(
+    grid.children.some(
+      (child) =>
+        child &&
+        typeof child.className === 'string' &&
+        /resize-snap-ghost|resize-slot|ctx-widget-placeholder/.test(child.className)
+    ),
+    false,
+    '缩放与拖拽期间严禁再渲染虚框或占位槽'
+  );
   h.sandbox.window.trigger('pointercancel', resizeMove);
   assert.equal(card1.style.height, '');
   await h.flush();
-  assert.equal(h.savedSettingsCalls.filter(call => call.sessionCockpitLayout).length, 0);
+  assert.equal(h.savedSettingsCalls.filter((call) => call.sessionCockpitLayout).length, 0);
 
   const animations = [];
   card1.animate = (frames, options) => {
     animations.push({ frames, options });
     return { cancel() {}, finished: Promise.resolve() };
   };
-  grid.trigger('pointerdown', { target: fakeResizeHandle, clientX: 1100, clientY: 355, pointerId: 3 });
+  grid.trigger('pointerdown', {
+    target: fakeResizeHandle,
+    clientX: 1100,
+    clientY: 355,
+    pointerId: 3
+  });
   h.sandbox.window.trigger('pointermove', { clientX: 1410, clientY: 0, pointerId: 3 });
   tickFrame();
   assert.equal(card1.style.height, '48px');
   const dragWidthPx = parseFloat(card1.style.width);
   assert.ok(dragWidthPx > 600, `拖动期宽度必须跟手放大，实际 ${dragWidthPx}`);
   assert.ok(dragWidthPx <= 715, `拖动期宽度不得超过容器宽度，实际 ${dragWidthPx}`);
-  const badge = h.shadow.children.find(child => child.className === 'ag-widget-resize-badge');
+  const badge = h.shadow.children.find((child) => child.className === 'ag-widget-resize-badge');
   assert.ok(badge && parseFloat(badge.style.left) + 112 <= 1432);
-  assert.match(String(badge.textContent || ''), /^\d+ × \d+px$/, '尺寸胶囊只显示简洁中性像素，严禁括号');
+  assert.match(
+    String(badge.textContent || ''),
+    /^\d+ × \d+px$/,
+    '尺寸胶囊只显示简洁中性像素，严禁括号'
+  );
   h.sandbox.window.trigger('pointerup', { pointerId: 3 });
   assert.equal(card1.style.height, '48px');
   const settledWidthPx = parseFloat(card1.style.width);
@@ -1042,12 +1484,23 @@ test('模块管理折行到最左侧时保持 8px 边距，窗口变化后重新
     const button = h.elements.get('btn-ctx-widget-mgr');
     const panel = h.elements.get('panel');
     const popover = h.elements.get('ctx-widget-mgr-popover');
-    const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+    const rect = (left, top, width, height) => ({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height
+    });
     panel.getBoundingClientRect = () => rect(100, 40, 340, 400);
     button.getBoundingClientRect = () => rect(117, 104, 72, 22);
-    popover.getBoundingClientRect = () => rect(parseFloat(popover.style.left), parseFloat(popover.style.top),
-      Math.min(268, parseFloat(popover.style.getPropertyValue('--ctx-widget-mgr-max-width'))),
-      Math.min(310, parseFloat(popover.style.getPropertyValue('--ctx-widget-mgr-max-height'))));
+    popover.getBoundingClientRect = () =>
+      rect(
+        parseFloat(popover.style.left),
+        parseFloat(popover.style.top),
+        Math.min(268, parseFloat(popover.style.getPropertyValue('--ctx-widget-mgr-max-width'))),
+        Math.min(310, parseFloat(popover.style.getPropertyValue('--ctx-widget-mgr-max-height')))
+      );
 
     toolbar.trigger('click', { target: button });
     assert.equal(button.getAttribute('aria-expanded'), 'true');
@@ -1073,28 +1526,46 @@ test('模块管理 Pointer Events 浮起实体行，实时移动空槽并同步�
   try {
     await h.flush();
     let clearedSelection = 0;
-    h.sandbox.window.getSelection = () => ({ removeAllRanges: () => { clearedSelection += 1; } });
+    h.sandbox.window.getSelection = () => ({
+      removeAllRanges: () => {
+        clearedSelection += 1;
+      }
+    });
     const toolbar = h.elements.get('ctx-cockpit-toolbar');
     toolbar.trigger('click', { target: h.elements.get('btn-ctx-widget-mgr') });
     const list = h.elements.get('ctx-widget-mgr-list');
     const popover = h.elements.get('ctx-widget-mgr-popover');
     const grid = h.elements.get('ctx-bento-grid');
-    const orderOf = (parent, key) => Array.from(parent.children, child => child.getAttribute(key));
+    const orderOf = (parent, key) =>
+      Array.from(parent.children, (child) => child.getAttribute(key));
     const before = orderOf(list, 'data-mgr-order-id');
     const initial = Array.from(list.children);
     const floating = () => popover.querySelector('.ctx-widget-mgr-float');
-    const slotIndex = () => list.children.findIndex(child => child.classList.contains('ctx-widget-mgr-slot'));
-    const press = (target, clientY) => list.trigger('pointerdown', { target, button: 0, pointerId: 1, clientX: 10, clientY });
-    const pointer = (type, clientY) => h.sandbox.window.trigger(type, { pointerId: 1, clientX: 10, clientY });
+    const slotIndex = () =>
+      list.children.findIndex((child) => child.classList.contains('ctx-widget-mgr-slot'));
+    const press = (target, clientY) =>
+      list.trigger('pointerdown', { target, button: 0, pointerId: 1, clientX: 10, clientY });
+    const pointer = (type, clientY) =>
+      h.sandbox.window.trigger(type, { pointerId: 1, clientX: 10, clientY });
     const animations = [];
     assert.equal(before.length, 12);
     const lastRowY = (before.length - 1) * 30 + 6;
     list.getBoundingClientRect = () => ({ left: 0, top: 0, width: 268, height: 330, bottom: 330 });
     initial.forEach((row, index) => {
-      Object.defineProperty(row, 'offsetTop', { get: () => Math.max(0, list.children.indexOf(row)) * 30 });
+      Object.defineProperty(row, 'offsetTop', {
+        get: () => Math.max(0, list.children.indexOf(row)) * 30
+      });
       row.offsetHeight = 26;
-      row.getBoundingClientRect = () => ({ left: 0, top: list.children.includes(row) ? row.offsetTop : index * 30, width: 268, height: 26 });
-      row.animate = (frames, options) => { animations.push({ frames, options }); return { cancel() {} }; };
+      row.getBoundingClientRect = () => ({
+        left: 0,
+        top: list.children.includes(row) ? row.offsetTop : index * 30,
+        width: 268,
+        height: 26
+      });
+      row.animate = (frames, options) => {
+        animations.push({ frames, options });
+        return { cancel() {} };
+      };
     });
 
     const [grip, label, arrows] = initial.at(-1).children;
@@ -1119,20 +1590,23 @@ test('模块管理 Pointer Events 浮起实体行，实时移动空槽并同步�
 
     press(label.children[1], lastRowY);
     assert.equal(floating(), null, '点在文字上时先等待长按');
-    await new Promise(resolve => setTimeout(resolve, 15));
+    await new Promise((resolve) => setTimeout(resolve, 15));
     assert.equal(floating().children[0], initial.at(-1));
     assert.equal(slotIndex(), before.length - 1);
     pointer('pointermove', 2);
     assert.equal(slotIndex(), 0, '跨越行中线时空槽已移动');
     assert.match(floating().style.transform, /^translate3d/);
-    assert.ok(animations.some(animation => animation.options.duration === 220));
+    assert.ok(animations.some((animation) => animation.options.duration === 220));
     assert.equal(clearedSelection, 2);
     pointer('pointerup', 2);
     const expected = [before.at(-1), ...before.slice(0, -1)];
     assert.equal(floating(), null);
     assert.deepEqual(orderOf(list, 'data-mgr-order-id'), expected);
     assert.deepEqual(orderOf(grid, 'data-widget-id'), expected);
-    assert.deepEqual(Array.from(h.getSettingsSnapshot().sessionCockpitLayout.widgets, item => item.id), expected);
+    assert.deepEqual(
+      Array.from(h.getSettingsSnapshot().sessionCockpitLayout.widgets, (item) => item.id),
+      expected
+    );
   } finally {
     h.sandbox.__AGContextMeter.dispose();
   }
@@ -1142,17 +1616,25 @@ test('Phase 4B (图 4): 预设栏扁平混合轨迹、presetOrder 长按拖拽�
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-preset-order-'));
   try {
     const customPresets = [
-      { id: 'custom-alpha', name: 'Alpha Flow', presetId: 'cockpit', widgets: [{ id: 'overview-kpi', visible: true }] }
+      {
+        id: 'custom-alpha',
+        name: 'Alpha Flow',
+        presetId: 'cockpit',
+        widgets: [{ id: 'overview-kpi', visible: true }]
+      }
     ];
     const desiredOrder = ['custom-alpha', 'debug', 'cockpit', 'speed_cost', 'collab', 'minimal'];
-    const saved = savePluginSettings({
-      sessionCockpitLayout: {
-        presetId: 'debug',
-        customPresets,
-        presetOrder: desiredOrder,
-        widgets: []
-      }
-    }, { agDir: tmpDir });
+    const saved = savePluginSettings(
+      {
+        sessionCockpitLayout: {
+          presetId: 'debug',
+          customPresets,
+          presetOrder: desiredOrder,
+          widgets: []
+        }
+      },
+      { agDir: tmpDir }
+    );
     assert.equal(saved.ok, true);
     const loaded = getPluginSettings({ agDir: tmpDir }).sessionCockpitLayout;
     assert.deepEqual(loaded.presetOrder, desiredOrder, '自定义与系统预设顺序必须完整保存与读取');
@@ -1170,7 +1652,10 @@ test('Phase 4B (图 4): 预设栏扁平混合轨迹、presetOrder 长按拖拽�
 
     api.reorderCockpitPresetsForTest(customId, 'debug', false);
     let trackState = api.getPresetTrackStateForTest();
-    assert.ok(trackState.presetOrder.indexOf(customId) < trackState.presetOrder.indexOf('debug'), '长按拖拽应能将个人预设移到系统预设之前');
+    assert.ok(
+      trackState.presetOrder.indexOf(customId) < trackState.presetOrder.indexOf('debug'),
+      '长按拖拽应能将个人预设移到系统预设之前'
+    );
 
     const beforeSwap = Array.from(trackState.presetOrder);
     const firstId = beforeSwap[0];
@@ -1178,7 +1663,11 @@ test('Phase 4B (图 4): 预设栏扁平混合轨迹、presetOrder 长按拖拽�
     api.swapCockpitPresetsForTest(firstId, lastId);
     trackState = api.getPresetTrackStateForTest();
     assert.equal(trackState.presetOrder[0], lastId, '直接交换后目标项应落入首槽');
-    assert.equal(trackState.presetOrder[trackState.presetOrder.length - 1], firstId, '直接交换后来源项应落入末槽');
+    assert.equal(
+      trackState.presetOrder[trackState.presetOrder.length - 1],
+      firstId,
+      '直接交换后来源项应落入末槽'
+    );
     assert.deepEqual(
       Array.from(trackState.presetOrder.slice(1, -1)),
       Array.from(beforeSwap.slice(1, -1)),

@@ -31,12 +31,16 @@ function createMiniDom() {
       }
       return false;
     }
-    get firstChild() { return this.children[0] || null; }
-    get firstElementChild() { return this.children[0] || null; }
+    get firstChild() {
+      return this.children[0] || null;
+    }
+    get firstElementChild() {
+      return this.children[0] || null;
+    }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
@@ -46,7 +50,9 @@ function createMiniDom() {
       this._textContent = String(v ?? '');
       this.children = [];
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       if (v === '') this.children = [];
@@ -62,7 +68,9 @@ function createMiniDom() {
       if (k === 'class' && this.className) return this.className;
       return this.attrs.has(k) ? this.attrs.get(k) : null;
     }
-    removeAttribute(k) { this.attrs.delete(k); }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+    }
     appendChild(child) {
       if (child.parentElement) child.remove();
       child.parentElement = this;
@@ -110,11 +118,19 @@ function createMiniDom() {
         if (p.startsWith('.') && this.className.split(/\s+/).includes(p.slice(1))) return true;
         const mEq = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
         if (mEq) {
-          if ((!mEq[1] || this.tagName.toLowerCase() === mEq[1]) && this.getAttribute(mEq[2]) === mEq[3]) return true;
+          if (
+            (!mEq[1] || this.tagName.toLowerCase() === mEq[1]) &&
+            this.getAttribute(mEq[2]) === mEq[3]
+          )
+            return true;
         }
         const mHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
         if (mHas) {
-          if ((!mHas[1] || this.tagName.toLowerCase() === mHas[1]) && this.getAttribute(mHas[2]) != null) return true;
+          if (
+            (!mHas[1] || this.tagName.toLowerCase() === mHas[1]) &&
+            this.getAttribute(mHas[2]) != null
+          )
+            return true;
         }
         if (p === this.tagName.toLowerCase()) return true;
       }
@@ -131,7 +147,9 @@ function createMiniDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -149,7 +167,11 @@ function createMiniDom() {
     hidden: false,
     listeners: new Map(),
     createElement: (tag) => new MiniElement(tag),
-    getElementById: (id) => doc.head.querySelectorAll('*').concat(doc.body.querySelectorAll('*')).find((el) => el.id === id) || null,
+    getElementById: (id) =>
+      doc.head
+        .querySelectorAll('*')
+        .concat(doc.body.querySelectorAll('*'))
+        .find((el) => el.id === id) || null,
     querySelector: (sel) => doc.body.querySelector(sel),
     querySelectorAll: (sel) => doc.body.querySelectorAll(sel),
     addEventListener(type, fn) {
@@ -193,7 +215,9 @@ test('1. status-pill 抽离共用 SVG 与动画 CSS，right-pane-session 渲染�
   AGRightPaneSession.renderRightPaneSessionCard(container, detail, {
     document: doc,
     lang: 'zh-CN',
-    onExportSession: (info) => { exported = info; }
+    onExportSession: (info) => {
+      exported = info;
+    }
   });
   const btn = container.querySelector('[data-testid="ag-rp-export-session"]');
   assert.ok(btn, '右栏会话卡片必须包含导出会话按钮');
@@ -240,7 +264,10 @@ test('2. 侧栏动态状态图标：未设状态不占空位、设状态即显�
   sidebar.appendChild(normalSection);
   doc.body.appendChild(sidebar);
 
-  const quickPinCtrl = AGSidebarQuickPin.createSidebarQuickPinController({ document: doc, window: win });
+  const quickPinCtrl = AGSidebarQuickPin.createSidebarQuickPinController({
+    document: doc,
+    window: win
+  });
   quickPinCtrl.start();
 
   const ctrl = AGSidebarStatus.createSidebarStatusController({
@@ -260,11 +287,14 @@ test('2. 侧栏动态状态图标：未设状态不占空位、设状态即显�
   ctrl.setConfig({ reserveEmptySpace: false });
   assert.equal(doc.querySelectorAll('[data-ag-sidebar-status="spacer"]').length, 0);
 
-  storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    s1: { status: 'in_review', updatedAt: Date.now() },
-    s2: { status: 'blocked', updatedAt: Date.now() },
-    s4_folded: { status: 'in_progress', updatedAt: Date.now() }
-  }));
+  storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      s1: { status: 'in_review', updatedAt: Date.now() },
+      s2: { status: 'blocked', updatedAt: Date.now() },
+      s4_folded: { status: 'in_progress', updatedAt: Date.now() }
+    })
+  );
   ctrl.refresh();
 
   const s1Icon = row1.querySelector('[data-ag-sidebar-status="icon"]');
@@ -283,8 +313,15 @@ test('2. 侧栏动态状态图标：未设状态不占空位、设状态即显�
   const attBtn = filterBar.querySelector('[data-testid="ag-sb-filter-needs-attention"]');
   assert.ok(attBtn);
   assert.ok(attBtn.textContent.includes('2'));
-  assert.ok(filterBar.querySelector('[data-testid="ag-sb-filter-chip-in_progress"]'), '折叠分组内的会话也计入全量计数');
-  assert.equal(filterBar.querySelector('[data-testid="ag-sb-filter-chip-shipped"]'), null, '计数为 0 的状态不展示');
+  assert.ok(
+    filterBar.querySelector('[data-testid="ag-sb-filter-chip-in_progress"]'),
+    '折叠分组内的会话也计入全量计数'
+  );
+  assert.equal(
+    filterBar.querySelector('[data-testid="ag-sb-filter-chip-shipped"]'),
+    null,
+    '计数为 0 的状态不展示'
+  );
 
   ctrl.toggleStatusSelection('in_review', false);
   assert.equal(row1.getAttribute('data-ag-sb-filtered-out'), null);
@@ -399,22 +436,31 @@ test('3. 宿主虚拟列表折叠态独立筛选面板：不触碰折叠按钮�
     const pinnedBtn = doc.createElement('button');
     pinnedBtn.setAttribute('aria-expanded', pinnedExpanded ? 'true' : 'false');
     pinnedBtn.textContent = '已置顶';
-    pinnedBtn.addEventListener('click', () => { pinnedExpanded = !pinnedExpanded; renderHostSidebar(); });
+    pinnedBtn.addEventListener('click', () => {
+      pinnedExpanded = !pinnedExpanded;
+      renderHostSidebar();
+    });
     inner.appendChild(pinnedBtn);
 
     const projectsBtn = doc.createElement('button');
     projectsBtn.setAttribute('aria-expanded', projectsExpanded ? 'true' : 'false');
     projectsBtn.textContent = '项目列表';
-    projectsBtn.addEventListener('click', () => { projectsExpanded = !projectsExpanded; renderHostSidebar(); });
+    projectsBtn.addEventListener('click', () => {
+      projectsExpanded = !projectsExpanded;
+      renderHostSidebar();
+    });
     inner.appendChild(projectsBtn);
   };
   renderHostSidebar();
 
-  storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    s1: { status: 'in_progress', updatedAt: 200, source: 'auto' },
-    s2: { status: 'in_progress', updatedAt: 100, source: 'auto' },
-    s3_archived: { status: 'completed', updatedAt: 50, source: 'manual' }
-  }));
+  storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      s1: { status: 'in_progress', updatedAt: 200, source: 'auto' },
+      s2: { status: 'in_progress', updatedAt: 100, source: 'auto' },
+      s3_archived: { status: 'completed', updatedAt: 50, source: 'manual' }
+    })
+  );
 
   const ctrl = AGSidebarStatus.createSidebarStatusController({
     document: doc,
@@ -425,18 +471,33 @@ test('3. 宿主虚拟列表折叠态独立筛选面板：不触碰折叠按钮�
     ctrl.start();
 
     const filterBar = ctrl.getFilterBarEl();
-    assert.ok(filterBar && filterBar.hidden === false, '折叠态下有未归档标记会话时筛选条必须正常显示');
+    assert.ok(
+      filterBar && filterBar.hidden === false,
+      '折叠态下有未归档标记会话时筛选条必须正常显示'
+    );
     assert.equal(filterBar.parentElement, hostWrap, '筛选条须挂在虚拟滚动容器外层避免偏移误差');
-    assert.equal(filterBar.querySelector('[data-testid="ag-sb-filter-chip-completed"]'), null, '已归档会话不得再残留在状态筛选胶囊中');
+    assert.equal(
+      filterBar.querySelector('[data-testid="ag-sb-filter-chip-completed"]'),
+      null,
+      '已归档会话不得再残留在状态筛选胶囊中'
+    );
     const inProgChip = filterBar.querySelector('[data-testid="ag-sb-filter-chip-in_progress"]');
     assert.ok(inProgChip && inProgChip.textContent.includes('2'), '未归档进行中计数应为 2');
 
     inProgChip.click();
-    assert.equal(pinnedExpanded, false, '不得模拟点击展开宿主折叠分组，避免触发虚拟列表吸顶索引越界黑屏');
+    assert.equal(
+      pinnedExpanded,
+      false,
+      '不得模拟点击展开宿主折叠分组，避免触发虚拟列表吸顶索引越界黑屏'
+    );
     assert.equal(projectsExpanded, false);
     assert.equal(projAExpanded, false);
     assert.equal(projBExpanded, false);
-    assert.equal(sidebar.getAttribute('data-ag-sb-covered'), 'true', '筛选激活时原虚拟列表保持原尺寸退居覆盖层下方');
+    assert.equal(
+      sidebar.getAttribute('data-ag-sb-covered'),
+      'true',
+      '筛选激活时原虚拟列表保持原尺寸退居覆盖层下方'
+    );
 
     let filterRebuildCount = 0;
     const origReplaceChildren = filterBar.replaceChildren.bind(filterBar);
@@ -451,16 +512,27 @@ test('3. 宿主虚拟列表折叠态独立筛选面板：不触碰折叠按钮�
     const resultsEl = ctrl.getFilterResultsEl();
     assert.ok(resultsEl && resultsEl.hidden === false, '应显示独立筛选结果面板');
     const resultRows1 = Array.from(resultsEl.querySelectorAll('[data-ag-sb-result-row="true"]'));
-    assert.deepEqual(resultRows1.map((r) => r.getAttribute('data-cascade-id')), ['s1', 's2'], '折叠分组中的匹配会话须按最新排序完整列出且无重复');
-    assert.ok(resultRows1[0].textContent.includes('置顶会话一'), '结果行须展示来自宿主摘要的真实标题');
+    assert.deepEqual(
+      resultRows1.map((r) => r.getAttribute('data-cascade-id')),
+      ['s1', 's2'],
+      '折叠分组中的匹配会话须按最新排序完整列出且无重复'
+    );
+    assert.ok(
+      resultRows1[0].textContent.includes('置顶会话一'),
+      '结果行须展示来自宿主摘要的真实标题'
+    );
 
     const fsMod = require('fs');
     const pathMod = require('path');
     const vmMod = require('vm');
-    const ctxHubCode = fsMod.readFileSync(pathMod.join(__dirname, '..', 'src/renderer/context-menu-hub.js'), 'utf8');
+    const ctxHubCode = fsMod.readFileSync(
+      pathMod.join(__dirname, '..', 'src/renderer/context-menu-hub.js'),
+      'utf8'
+    );
     const ctxScope = {};
     vmMod.runInNewContext(ctxHubCode, ctxScope);
-    const titleSpan = resultRows1[0].querySelector('[data-testid="conversation-title"]') || resultRows1[0];
+    const titleSpan =
+      resultRows1[0].querySelector('[data-testid="conversation-title"]') || resultRows1[0];
     const hitRow = ctxScope.AGContextMenuHub.extractSidebarRowFromEvent(titleSpan);
     assert.ok(hitRow && hitRow.sessionId === 's1', '独立筛选结果行右键必须命中对应会话 ID');
 
@@ -468,20 +540,32 @@ test('3. 宿主虚拟列表折叠态独立筛选面板：不触碰折叠按钮�
     assert.equal(navigatedCalls.length, 1);
     assert.deepEqual(navigatedCalls[0], { to: '/c/$cascadeId', params: { cascadeId: 's1' } });
 
-    storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-      s1: { status: 'in_review', updatedAt: 300, source: 'manual' },
-      s2: { status: 'in_progress', updatedAt: 100, source: 'auto' }
-    }));
+    storage.setItem(
+      AGStatusPill.STATUS_STORAGE_KEY,
+      JSON.stringify({
+        s1: { status: 'in_review', updatedAt: 300, source: 'manual' },
+        s2: { status: 'in_progress', updatedAt: 100, source: 'auto' }
+      })
+    );
     ctrl.refresh();
-    const afterSwitchInProg = Array.from(resultsEl.querySelectorAll('[data-ag-sb-result-row="true"]')).map((r) => r.getAttribute('data-cascade-id'));
+    const afterSwitchInProg = Array.from(
+      resultsEl.querySelectorAll('[data-ag-sb-result-row="true"]')
+    ).map((r) => r.getAttribute('data-cascade-id'));
     assert.deepEqual(afterSwitchInProg, ['s2'], 's1 改状态后不得再残留于进行中列表');
 
     const inReviewChip = filterBar.querySelector('[data-testid="ag-sb-filter-chip-in_review"]');
     assert.ok(inReviewChip);
     inReviewChip.click();
-    assert.deepEqual(ctrl.getActiveFilterStatuses(), ['in_review'], '单选切换筛选须替换先前筛选状态');
+    assert.deepEqual(
+      ctrl.getActiveFilterStatuses(),
+      ['in_review'],
+      '单选切换筛选须替换先前筛选状态'
+    );
     const inReviewRows = Array.from(resultsEl.querySelectorAll('[data-ag-sb-result-row="true"]'));
-    assert.deepEqual(inReviewRows.map((r) => r.getAttribute('data-cascade-id')), ['s1']);
+    assert.deepEqual(
+      inReviewRows.map((r) => r.getAttribute('data-cascade-id')),
+      ['s1']
+    );
     inReviewRows[0].click();
     assert.equal(navigatedCalls.length, 2);
     assert.deepEqual(navigatedCalls[1], { to: '/c/$cascadeId', params: { cascadeId: 's1' } });
@@ -494,11 +578,18 @@ test('3. 宿主虚拟列表折叠态独立筛选面板：不触碰折叠按钮�
 
     filterBar.querySelector('[data-testid="ag-sb-filter-chip-in_progress"]').click();
     assert.deepEqual(ctrl.getActiveFilterStatuses(), ['in_progress']);
-    storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-      s1: { status: 'in_review', updatedAt: 300, source: 'manual' }
-    }));
+    storage.setItem(
+      AGStatusPill.STATUS_STORAGE_KEY,
+      JSON.stringify({
+        s1: { status: 'in_review', updatedAt: 300, source: 'manual' }
+      })
+    );
     ctrl.refresh();
-    assert.deepEqual(ctrl.getActiveFilterStatuses(), [], '当前筛选条件匹配归零后应自动退出空筛选恢复完整侧栏');
+    assert.deepEqual(
+      ctrl.getActiveFilterStatuses(),
+      [],
+      '当前筛选条件匹配归零后应自动退出空筛选恢复完整侧栏'
+    );
     assert.equal(resultsEl.hidden, true);
   } finally {
     ctrl.dispose();
@@ -512,9 +603,22 @@ test('4. Issue #211 回归：annotations/*.pbtxt 归档解析、getArchivedSessi
   const { DatabaseSync } = require('node:sqlite');
   const collector = require('../lib/meter-collector.js');
 
-  assert.equal(collector.parseAnnotationPbtxtArchived('title:"普通标题" archived:true archival_status_timestamp:{seconds:1}'), true);
-  assert.equal(collector.parseAnnotationPbtxtArchived('title:"讨论 archived:true 写法" archived:false'), false);
-  assert.equal(collector.parseAnnotationPbtxtArchived('title:"包含 archived:true 的标题" last_user_view_time:{seconds:1}'), null);
+  assert.equal(
+    collector.parseAnnotationPbtxtArchived(
+      'title:"普通标题" archived:true archival_status_timestamp:{seconds:1}'
+    ),
+    true
+  );
+  assert.equal(
+    collector.parseAnnotationPbtxtArchived('title:"讨论 archived:true 写法" archived:false'),
+    false
+  );
+  assert.equal(
+    collector.parseAnnotationPbtxtArchived(
+      'title:"包含 archived:true 的标题" last_user_view_time:{seconds:1}'
+    ),
+    null
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue211-ann-'));
   try {
@@ -522,12 +626,28 @@ test('4. Issue #211 回归：annotations/*.pbtxt 归档解析、getArchivedSessi
     const annDir = path.join(tmpDir, 'annotations');
     fs.mkdirSync(annDir, { recursive: true });
     const db = new DatabaseSync(dbPath);
-    db.exec('CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, preview TEXT, workspace_uris TEXT, project_id TEXT, step_count INTEGER, status TEXT, killed INTEGER);');
-    db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-      'aaaa1111-1111-4111-8111-111111111111', 'Manual Archived Session', '', '', '', 4, 'idle', 0
+    db.exec(
+      'CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, preview TEXT, workspace_uris TEXT, project_id TEXT, step_count INTEGER, status TEXT, killed INTEGER);'
     );
     db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-      'bbbb2222-2222-4222-8222-222222222222', 'Active Session', '', '', '', 2, 'idle', 0
+      'aaaa1111-1111-4111-8111-111111111111',
+      'Manual Archived Session',
+      '',
+      '',
+      '',
+      4,
+      'idle',
+      0
+    );
+    db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+      'bbbb2222-2222-4222-8222-222222222222',
+      'Active Session',
+      '',
+      '',
+      '',
+      2,
+      'idle',
+      0
     );
     db.close();
 
@@ -543,11 +663,27 @@ test('4. Issue #211 回归：annotations/*.pbtxt 归档解析、getArchivedSessi
     );
 
     const idx = collector.loadConversationSummariesIndex([tmpDir]);
-    assert.equal(idx.get('aaaa1111-1111-4111-8111-111111111111')?.archived, true, 'pbtxt 标记 archived:true 须覆盖 killed=0');
-    assert.equal(idx.get('bbbb2222-2222-4222-8222-222222222222')?.archived, false, '未归档会话应保持 archived=false');
-    assert.equal(idx.has('cccc3333-3333-4333-8333-333333333333'), false, '无 DB 行的孤儿 annotation 不应凭空构造摘要条目');
+    assert.equal(
+      idx.get('aaaa1111-1111-4111-8111-111111111111')?.archived,
+      true,
+      'pbtxt 标记 archived:true 须覆盖 killed=0'
+    );
+    assert.equal(
+      idx.get('bbbb2222-2222-4222-8222-222222222222')?.archived,
+      false,
+      '未归档会话应保持 archived=false'
+    );
+    assert.equal(
+      idx.has('cccc3333-3333-4333-8333-333333333333'),
+      false,
+      '无 DB 行的孤儿 annotation 不应凭空构造摘要条目'
+    );
     const annIdx = collector.loadAnnotationsArchivedIndex([tmpDir]);
-    assert.equal(annIdx.get('cccc3333-3333-4333-8333-333333333333'), true, 'annotations 索引应收录所有已归档会话 ID');
+    assert.equal(
+      annIdx.get('cccc3333-3333-4333-8333-333333333333'),
+      true,
+      'annotations 索引应收录所有已归档会话 ID'
+    );
 
     fs.writeFileSync(
       path.join(annDir, 'bbbb2222-2222-4222-8222-222222222222.pbtxt'),
@@ -555,13 +691,22 @@ test('4. Issue #211 回归：annotations/*.pbtxt 归档解析、getArchivedSessi
       'utf8'
     );
     const idxAfter = collector.loadConversationSummariesIndex([tmpDir]);
-    assert.equal(idxAfter.get('bbbb2222-2222-4222-8222-222222222222')?.archived, true, '首次加载后新归档必须立即被识别');
+    assert.equal(
+      idxAfter.get('bbbb2222-2222-4222-8222-222222222222')?.archived,
+      true,
+      '首次加载后新归档必须立即被识别'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
   const { doc } = createMiniDom();
-  const win = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
+  const win = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+    removeEventListener() {}
+  };
   const storage = createMemoryStorage();
   const sidebar = doc.createElement('div');
   sidebar.setAttribute('data-testid', 'conversation-list-sidebar');
@@ -577,11 +722,14 @@ test('4. Issue #211 回归：annotations/*.pbtxt 归档解析、getArchivedSessi
   sidebar.appendChild(groupWrap);
   doc.body.appendChild(sidebar);
 
-  storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    'sess-visible-1': { status: 'todo', updatedAt: 1 },
-    'sess-hidden-unloaded': { status: 'in_review', updatedAt: 2 },
-    'SESS-ARCHIVED-UPPER': { status: 'blocked', updatedAt: 3 }
-  }));
+  storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      'sess-visible-1': { status: 'todo', updatedAt: 1 },
+      'sess-hidden-unloaded': { status: 'in_review', updatedAt: 2 },
+      'SESS-ARCHIVED-UPPER': { status: 'blocked', updatedAt: 3 }
+    })
+  );
 
   const ctrl = AGSidebarStatus.createSidebarStatusController({
     document: doc,
@@ -593,14 +741,25 @@ test('4. Issue #211 回归：annotations/*.pbtxt 归档解析、getArchivedSessi
   try {
     ctrl.start();
     const filterBar = ctrl.getFilterBarEl();
-    assert.equal(filterBar.querySelector('[data-testid="ag-sb-filter-chip-blocked"]'), null, 'archivedSessionIds 须忽略大小写剔除已归档会话');
+    assert.equal(
+      filterBar.querySelector('[data-testid="ag-sb-filter-chip-blocked"]'),
+      null,
+      'archivedSessionIds 须忽略大小写剔除已归档会话'
+    );
     const attBtn = filterBar.querySelector('[data-testid="ag-sb-filter-needs-attention"]');
-    assert.ok(attBtn && attBtn.textContent.includes('1'), '待我处理应仅统计未归档的 1 条 in_review');
+    assert.ok(
+      attBtn && attBtn.textContent.includes('1'),
+      '待我处理应仅统计未归档的 1 条 in_review'
+    );
     attBtn.click();
     const banner = filterBar.querySelector('[data-testid="ag-sb-filter-banner"]');
     assert.ok(banner && banner.hidden === false);
     assert.match(banner.textContent, /显示 0\/1/, '当前 DOM 0 条匹配时应显示 0/1');
-    assert.match(banner.textContent, /另有 1 条在折叠或未加载分组中/, '存在折叠或未加载匹配项时横幅必须提示原因');
+    assert.match(
+      banner.textContent,
+      /另有 1 条在折叠或未加载分组中/,
+      '存在折叠或未加载匹配项时横幅必须提示原因'
+    );
     assert.doesNotMatch(banner.textContent, /[()（）]/, '横幅三语文案不得包含中英文括号');
   } finally {
     ctrl.dispose();
@@ -640,20 +799,27 @@ test('5. Issue #210 回归：5 项用户状态/偏好与首次引导标记跨重
     for (let i = 0; i < 1005; i++) {
       bigStatusMap[`sess-old-${i}`] = { status: 'todo', updatedAt: i + 1 };
     }
-    const saveRes = collector.savePluginSettings({
-      sessionStatusMap: bigStatusMap,
-      autoSessionStatusEnabled: false,
-      sidebarStatusFilter: ['in_review', 'blocked', 'invalid_st', 'blocked'],
-      hideAccountEmail: true,
-      quotaBoardColorMode: 'progressive',
-      compactModeToggleGuideSeen: true,
-      showTopbarThemeSwitch: false
-    }, { settingsPath });
+    const saveRes = collector.savePluginSettings(
+      {
+        sessionStatusMap: bigStatusMap,
+        autoSessionStatusEnabled: false,
+        sidebarStatusFilter: ['in_review', 'blocked', 'invalid_st', 'blocked'],
+        hideAccountEmail: true,
+        quotaBoardColorMode: 'progressive',
+        compactModeToggleGuideSeen: true,
+        showTopbarThemeSwitch: false
+      },
+      { settingsPath }
+    );
     assert.equal(saveRes.ok, true);
 
     const reloaded = collector.getPluginSettings({ settingsPath });
     assert.equal(reloaded.sessionStatusMapPersisted, true);
-    assert.equal(Object.keys(reloaded.sessionStatusMap).length, 1000, '会话状态表上限应提升至 1000 条并按 updatedAt 淘汰最旧');
+    assert.equal(
+      Object.keys(reloaded.sessionStatusMap).length,
+      1000,
+      '会话状态表上限应提升至 1000 条并按 updatedAt 淘汰最旧'
+    );
     assert.equal(reloaded.sessionStatusMap['sess-a']?.status, 'in_review');
     assert.equal(reloaded.sessionStatusMap['sess-b']?.status, 'blocked');
     assert.equal(reloaded.sessionStatusMap['sess-bad'], undefined);
@@ -669,10 +835,22 @@ test('5. Issue #210 回归：5 项用户状态/偏好与首次引导标记跨重
     assert.equal(reloaded.compactModeToggleGuideSeen, true);
     assert.equal(reloaded.showTopbarThemeSwitch, false);
 
-    const settingsUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
-    assert.ok(settingsUiSrc.includes('data-ag-ns-switch="showTopbarThemeSwitch"'), '设置页须提供左上角主题切换显示开关');
-    const mainSrc215 = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-    assert.ok(mainSrc215.includes('if (!showTopbarThemeSwitch)') && mainSrc215.includes('unmountMenuBarThemeSwitch()'));
+    const settingsUiSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
+      'utf8'
+    );
+    assert.ok(
+      settingsUiSrc.includes('data-ag-ns-switch="showTopbarThemeSwitch"'),
+      '设置页须提供左上角主题切换显示开关'
+    );
+    const mainSrc215 = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
+      'utf8'
+    );
+    assert.ok(
+      mainSrc215.includes('if (!showTopbarThemeSwitch)') &&
+        mainSrc215.includes('unmountMenuBarThemeSwitch()')
+    );
 
     const mainCfg = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
     assert.equal(mainCfg.uiPreferences?.sessionStatusMap, undefined);
@@ -685,7 +863,12 @@ test('5. Issue #210 回归：5 项用户状态/偏好与首次引导标记跨重
   }
 
   const { doc } = createMiniDom();
-  const win = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
+  const win = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+    removeEventListener() {}
+  };
   const emptyStorage = createMemoryStorage();
   const sidebar = doc.createElement('div');
   sidebar.setAttribute('data-testid', 'conversation-list-sidebar');
@@ -707,9 +890,17 @@ test('5. Issue #210 回归：5 项用户状态/偏好与首次引导标记跨重
   });
   try {
     ctrl.start();
-    assert.deepEqual(ctrl.getActiveFilterStatuses(), ['blocked'], '冷重启换端口空 localStorage 时须由磁盘 initialSelectedStatuses 恢复筛选');
+    assert.deepEqual(
+      ctrl.getActiveFilterStatuses(),
+      ['blocked'],
+      '冷重启换端口空 localStorage 时须由磁盘 initialSelectedStatuses 恢复筛选'
+    );
     ctrl.clearFilter();
-    assert.deepEqual(persistedLog[persistedLog.length - 1], [], '清空筛选须通过 onFilterChange 通知写盘');
+    assert.deepEqual(
+      persistedLog[persistedLog.length - 1],
+      [],
+      '清空筛选须通过 onFilterChange 通知写盘'
+    );
     ctrl.setSelectedStatuses(['in_review'], { persist: false });
     assert.deepEqual(ctrl.getActiveFilterStatuses(), ['in_review']);
   } finally {
@@ -720,22 +911,50 @@ test('5. Issue #210 回归：5 项用户状态/偏好与首次引导标记跨重
 test('6. 单会话唯一状态规范化去重、同时间戳 manual 优先与 reduxStore 降级提取校验', async () => {
   const collector = require('../lib/meter-collector.js');
   const rawMap = {
-    'AAAA1111-1111-4111-8111-111111111111': { status: 'in_progress', updatedAt: 100, source: 'auto' },
-    'aaaa1111-1111-4111-8111-111111111111': { status: 'in_review', updatedAt: 250, source: 'manual' },
-    'bbbb2222-2222-4222-8222-222222222222': { status: 'in_progress', updatedAt: 180, source: 'auto' },
-    'cccc3333-3333-4333-8333-333333333333': { status: 'completed', updatedAt: 500, source: 'manual' },
-    'CCCC3333-3333-4333-8333-333333333333': { status: 'in_progress', updatedAt: 500, source: 'auto' }
+    'AAAA1111-1111-4111-8111-111111111111': {
+      status: 'in_progress',
+      updatedAt: 100,
+      source: 'auto'
+    },
+    'aaaa1111-1111-4111-8111-111111111111': {
+      status: 'in_review',
+      updatedAt: 250,
+      source: 'manual'
+    },
+    'bbbb2222-2222-4222-8222-222222222222': {
+      status: 'in_progress',
+      updatedAt: 180,
+      source: 'auto'
+    },
+    'cccc3333-3333-4333-8333-333333333333': {
+      status: 'completed',
+      updatedAt: 500,
+      source: 'manual'
+    },
+    'CCCC3333-3333-4333-8333-333333333333': {
+      status: 'in_progress',
+      updatedAt: 500,
+      source: 'auto'
+    }
   };
   const sanitized = collector.sanitizeSessionStatusMap(rawMap);
-  assert.deepEqual(Object.keys(sanitized).sort(), [
-    'aaaa1111-1111-4111-8111-111111111111',
-    'bbbb2222-2222-4222-8222-222222222222',
-    'cccc3333-3333-4333-8333-333333333333'
-  ], '同 UUID 大小写重复键须归一化合并为单条唯一状态');
+  assert.deepEqual(
+    Object.keys(sanitized).sort(),
+    [
+      'aaaa1111-1111-4111-8111-111111111111',
+      'bbbb2222-2222-4222-8222-222222222222',
+      'cccc3333-3333-4333-8333-333333333333'
+    ],
+    '同 UUID 大小写重复键须归一化合并为单条唯一状态'
+  );
   assert.equal(sanitized['aaaa1111-1111-4111-8111-111111111111'].status, 'in_review');
   assert.equal(sanitized['aaaa1111-1111-4111-8111-111111111111'].source, 'manual');
   assert.equal(sanitized['bbbb2222-2222-4222-8222-222222222222'].source, 'auto');
-  assert.equal(sanitized['cccc3333-3333-4333-8333-333333333333'].status, 'completed', '同时间戳下 manual 优先级高于 auto');
+  assert.equal(
+    sanitized['cccc3333-3333-4333-8333-333333333333'].status,
+    'completed',
+    '同时间戳下 manual 优先级高于 auto'
+  );
   assert.equal(sanitized['cccc3333-3333-4333-8333-333333333333'].source, 'manual');
 
   const countRes = AGSidebarStatus.computeStatusCounts(rawMap, {
@@ -755,7 +974,12 @@ test('6. 单会话唯一状态规范化去重、同时间戳 manual 优先与 re
   const pushedPaths = [];
   const win = {
     location: { pathname: '/' },
-    history: { pushState(_s, _t, u) { pushedPaths.push(u); win.location.pathname = u; } },
+    history: {
+      pushState(_s, _t, u) {
+        pushedPaths.push(u);
+        win.location.pathname = u;
+      }
+    },
     dispatchEvent() {},
     addEventListener() {},
     removeEventListener() {},
@@ -791,14 +1015,23 @@ test('6. 单会话唯一状态规范化去重、同时间戳 manual 优先与 re
   };
   wrap.appendChild(sb);
   doc.body.appendChild(wrap);
-  storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    rx1: { status: 'in_progress', updatedAt: 100, source: 'auto' },
-    rx2: { status: 'completed', updatedAt: 90, source: 'manual' }
-  }));
-  const ctrl = AGSidebarStatus.createSidebarStatusController({ document: doc, window: win, storage });
+  storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      rx1: { status: 'in_progress', updatedAt: 100, source: 'auto' },
+      rx2: { status: 'completed', updatedAt: 90, source: 'manual' }
+    })
+  );
+  const ctrl = AGSidebarStatus.createSidebarStatusController({
+    document: doc,
+    window: win,
+    storage
+  });
   try {
     ctrl.start();
-    const chip = ctrl.getFilterBarEl()?.querySelector('[data-testid="ag-sb-filter-chip-in_progress"]');
+    const chip = ctrl
+      .getFilterBarEl()
+      ?.querySelector('[data-testid="ag-sb-filter-chip-in_progress"]');
     assert.ok(chip && chip.textContent.includes('1'), '仅命中 reduxStore 时也须统计出未归档会话');
     chip.click();
     const row = ctrl.getFilterResultsEl()?.querySelector('[data-ag-sb-result-row="true"]');
@@ -847,24 +1080,57 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
   assert.notEqual(rightBtn.getAttribute('aria-label'), 'Scroll right');
   doc.documentElement.removeAttribute('data-theme');
 
-  const frag = { nodeType: 11, children: [], appendChild(n) { this.children.push(n); }, insertBefore(n) { this.children.push(n); } };
+  const frag = {
+    nodeType: 11,
+    children: [],
+    appendChild(n) {
+      this.children.push(n);
+    },
+    insertBefore(n) {
+      this.children.push(n);
+    }
+  };
   const fragStrip = doc.createElement('div');
   fragStrip.ownerDocument = doc;
   fragStrip.parentNode = frag;
   fragStrip.getRootNode = () => frag;
   const fragHandle = AGHStripNav.enhanceHorizontalStrip(fragStrip, { showButtons: true, doc });
-  assert.equal(frag.children.filter((n) => n.tagName === 'STYLE').length, 0, 'must not inject <style> into DocumentFragment');
+  assert.equal(
+    frag.children.filter((n) => n.tagName === 'STYLE').length,
+    0,
+    'must not inject <style> into DocumentFragment'
+  );
   fragHandle.dispose();
 
   let prevented = false;
-  strip.dispatchEvent({ type: 'wheel', deltaY: 120, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() { prevented = true; }, stopPropagation() {} });
+  strip.dispatchEvent({
+    type: 'wheel',
+    deltaY: 120,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {
+      prevented = true;
+    },
+    stopPropagation() {}
+  });
   assert.equal(prevented, true);
   assert.equal(strip.scrollLeft, 120);
   assert.equal(strip.getAttribute('data-overflow-left'), 'true');
   assert.equal(strip.getAttribute('data-overflow-right'), 'true');
 
   let ctrlPrevented = false;
-  strip.dispatchEvent({ type: 'wheel', deltaY: 120, deltaX: 0, ctrlKey: true, metaKey: false, preventDefault() { ctrlPrevented = true; }, stopPropagation() {} });
+  strip.dispatchEvent({
+    type: 'wheel',
+    deltaY: 120,
+    deltaX: 0,
+    ctrlKey: true,
+    metaKey: false,
+    preventDefault() {
+      ctrlPrevented = true;
+    },
+    stopPropagation() {}
+  });
   assert.equal(ctrlPrevented, false);
   assert.equal(strip.scrollLeft, 120);
 
@@ -881,37 +1147,100 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
   assert.equal(nativeStrip.getAttribute('data-native-scrollbar'), 'true');
   assert.equal(nativeStrip.className.split(/\s+/).includes('scrollbar-none'), false);
   let wheelPrevented = false;
-  nativeStrip.dispatchEvent({ type: 'wheel', deltaY: 90, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() { wheelPrevented = true; }, stopPropagation() {} });
+  nativeStrip.dispatchEvent({
+    type: 'wheel',
+    deltaY: 90,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {
+      wheelPrevented = true;
+    },
+    stopPropagation() {}
+  });
   assert.equal(wheelPrevented, true);
   assert.equal(nativeStrip.scrollLeft, 90);
   nativeStrip.scrollLeft = 0;
   let boundaryPrevented = false;
-  nativeStrip.dispatchEvent({ type: 'wheel', deltaY: -60, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() { boundaryPrevented = true; }, stopPropagation() {} });
+  nativeStrip.dispatchEvent({
+    type: 'wheel',
+    deltaY: -60,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {
+      boundaryPrevented = true;
+    },
+    stopPropagation() {}
+  });
   assert.equal(boundaryPrevented, false);
 
   nativeStrip.setAttribute('dir', 'rtl');
   nativeStrip.scrollLeft = 0;
   let rtlDownPrevented = false;
-  nativeStrip.dispatchEvent({ type: 'wheel', deltaY: 90, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() { rtlDownPrevented = true; }, stopPropagation() {} });
+  nativeStrip.dispatchEvent({
+    type: 'wheel',
+    deltaY: 90,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {
+      rtlDownPrevented = true;
+    },
+    stopPropagation() {}
+  });
   assert.equal(rtlDownPrevented, true);
   assert.equal(nativeStrip.scrollLeft, -90);
   nativeStrip.scrollLeft = 0;
   let rtlStartUpPrevented = false;
-  nativeStrip.dispatchEvent({ type: 'wheel', deltaY: -60, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() { rtlStartUpPrevented = true; }, stopPropagation() {} });
+  nativeStrip.dispatchEvent({
+    type: 'wheel',
+    deltaY: -60,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {
+      rtlStartUpPrevented = true;
+    },
+    stopPropagation() {}
+  });
   assert.equal(rtlStartUpPrevented, false);
   nativeStrip.scrollLeft = -320;
   let rtlEndDownPrevented = false;
-  nativeStrip.dispatchEvent({ type: 'wheel', deltaY: 60, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() { rtlEndDownPrevented = true; }, stopPropagation() {} });
+  nativeStrip.dispatchEvent({
+    type: 'wheel',
+    deltaY: 60,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {
+      rtlEndDownPrevented = true;
+    },
+    stopPropagation() {}
+  });
   assert.equal(rtlEndDownPrevented, false);
   let rtlEndUpPrevented = false;
-  nativeStrip.dispatchEvent({ type: 'wheel', deltaY: -100, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() { rtlEndUpPrevented = true; }, stopPropagation() {} });
+  nativeStrip.dispatchEvent({
+    type: 'wheel',
+    deltaY: -100,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {
+      rtlEndUpPrevented = true;
+    },
+    stopPropagation() {}
+  });
   assert.equal(rtlEndUpPrevented, true);
   assert.equal(nativeStrip.scrollLeft, -220);
   disposeWheel();
 
   const rafQueue = [];
   const winStub = {
-    requestAnimationFrame(cb) { rafQueue.push(cb); return rafQueue.length; },
+    requestAnimationFrame(cb) {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    },
     cancelAnimationFrame() {},
     addEventListener() {},
     removeEventListener() {}
@@ -921,12 +1250,36 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
   clampStrip.scrollWidth = 350;
   clampStrip.clientWidth = 200;
   clampStrip.scrollLeft = 0;
-  const clampHandle = AGHStripNav.enhanceHorizontalStrip(clampStrip, { doc, win: winStub, showButtons: false });
+  const clampHandle = AGHStripNav.enhanceHorizontalStrip(clampStrip, {
+    doc,
+    win: winStub,
+    showButtons: false
+  });
   while (rafQueue.length) rafQueue.shift()();
-  clampStrip.dispatchEvent({ type: 'wheel', deltaY: 400, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {} });
-  clampStrip.dispatchEvent({ type: 'wheel', deltaY: -80, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {} });
+  clampStrip.dispatchEvent({
+    type: 'wheel',
+    deltaY: 400,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {},
+    stopPropagation() {}
+  });
+  clampStrip.dispatchEvent({
+    type: 'wheel',
+    deltaY: -80,
+    deltaX: 0,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   while (rafQueue.length) rafQueue.shift()();
-  assert.equal(clampStrip.scrollLeft, 70, 'same-frame reverse wheel after overshoot must clamp at maxScroll (150 - 80 = 70)');
+  assert.equal(
+    clampStrip.scrollLeft,
+    70,
+    'same-frame reverse wheel after overshoot must clamp at maxScroll (150 - 80 = 70)'
+  );
   clampHandle.dispose();
 
   const visListeners = [];
@@ -936,7 +1289,9 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
     documentElement: doc.documentElement,
     getElementById: (id) => doc.getElementById(id),
     createElement: (tag) => doc.createElement(tag),
-    addEventListener(type, fn) { if (type === 'visibilitychange') visListeners.push(fn); },
+    addEventListener(type, fn) {
+      if (type === 'visibilitychange') visListeners.push(fn);
+    },
     removeEventListener(type, fn) {
       if (type !== 'visibilitychange') return;
       const i = visListeners.indexOf(fn);
@@ -948,7 +1303,11 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
   hiddenStrip.scrollWidth = 360;
   hiddenStrip.clientWidth = 180;
   hiddenStrip.scrollLeft = 0;
-  const hiddenHandle = AGHStripNav.enhanceHorizontalStrip(hiddenStrip, { doc: hiddenDoc, win: winStub, showButtons: false });
+  const hiddenHandle = AGHStripNav.enhanceHorizontalStrip(hiddenStrip, {
+    doc: hiddenDoc,
+    win: winStub,
+    showButtons: false
+  });
   while (rafQueue.length) rafQueue.shift()();
   const beforeHiddenStats = hiddenHandle.getPerfStats();
   hiddenDoc.hidden = true;
@@ -958,7 +1317,11 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
   assert.equal(hiddenHandle.getPerfStats().rafScheduled, beforeHiddenStats.rafScheduled);
   hiddenDoc.hidden = false;
   for (const fn of [...visListeners]) fn();
-  assert.equal(rafQueue.length, 1, 'visibilitychange back to visible must flush deferred repaint once');
+  assert.equal(
+    rafQueue.length,
+    1,
+    'visibilitychange back to visible must flush deferred repaint once'
+  );
   while (rafQueue.length) rafQueue.shift()();
   assert.equal(hiddenStrip.getAttribute('data-overflow-left'), 'true');
   hiddenStrip.scrollLeft = 0;
@@ -967,20 +1330,38 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
   const statsBeforeMidFlightHide = hiddenHandle.getPerfStats();
   hiddenDoc.hidden = true;
   while (rafQueue.length) rafQueue.shift()();
-  assert.equal(hiddenHandle.getPerfStats().attrWrites, statsBeforeMidFlightHide.attrWrites, 'in-flight rAF firing after doc.hidden=true must not write DOM attributes');
-  assert.equal(hiddenStrip.getAttribute('data-overflow-left'), 'true', 'DOM attribute must stay untouched while hidden');
+  assert.equal(
+    hiddenHandle.getPerfStats().attrWrites,
+    statsBeforeMidFlightHide.attrWrites,
+    'in-flight rAF firing after doc.hidden=true must not write DOM attributes'
+  );
+  assert.equal(
+    hiddenStrip.getAttribute('data-overflow-left'),
+    'true',
+    'DOM attribute must stay untouched while hidden'
+  );
   hiddenDoc.hidden = false;
   for (const fn of [...visListeners]) fn();
   while (rafQueue.length) rafQueue.shift()();
-  assert.equal(hiddenStrip.getAttribute('data-overflow-left'), null, 'visibility restore must flush mid-flight deferred update');
+  assert.equal(
+    hiddenStrip.getAttribute('data-overflow-left'),
+    null,
+    'visibility restore must flush mid-flight deferred update'
+  );
   hiddenHandle.dispose();
   assert.equal(visListeners.length, 0, 'dispose must remove visibilitychange listener');
   const mainSrc = fs.readFileSync(path.join(rootDir, 'src/renderer/main.js'), 'utf8');
   assert.match(mainSrc, /findWatchRoot\.querySelector\?\.\(FIND_BAR_SEL\)/);
-  assert.match(mainSrc, /sessionViewsFindBarObserver\s*=\s*new MutationObserver[\s\S]{0,420}markHiddenVisualSyncPending\('sessionViews'\)/);
+  assert.match(
+    mainSrc,
+    /sessionViewsFindBarObserver\s*=\s*new MutationObserver[\s\S]{0,420}markHiddenVisualSyncPending\('sessionViews'\)/
+  );
   const sidebarSrc = fs.readFileSync(path.join(rootDir, 'src/renderer/sidebar-status.js'), 'utf8');
   assert.match(sidebarSrc, /if\s*\(\s*prevScrollLeft\s*!==\s*0\s*\)/);
-  assert.match(sidebarSrc, /function removeFilterBar\(\)[\s\S]{0,240}__agHStripWheelDispose\?\.\(\)/);
+  assert.match(
+    sidebarSrc,
+    /function removeFilterBar\(\)[\s\S]{0,240}__agHStripWheelDispose\?\.\(\)/
+  );
 
   const checks = [
     ['src/renderer/hstrip-nav.js', /#ffffff/],
@@ -989,20 +1370,50 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
     ['src/renderer/hstrip-nav.js', /top:\s*0;\s*bottom:\s*0;\s*margin:\s*auto 0;/],
     ['src/renderer/hstrip-nav.js', /function bindHorizontalWheelScroll\(/],
     ['scripts/build-renderer.js', /hstrip-nav\.js/],
-    ['src/renderer/sidebar-status.js', /\.ag-sb-filter-strip\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/],
+    [
+      'src/renderer/sidebar-status.js',
+      /\.ag-sb-filter-strip\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/
+    ],
     ['src/renderer/sidebar-status.js', /strip\.setAttribute\('data-native-scrollbar', 'true'\)/],
-    ['src/renderer/plan-page-redesign.js', /\.ag-pw-chips\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/],
+    [
+      'src/renderer/plan-page-redesign.js',
+      /\.ag-pw-chips\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/
+    ],
     ['src/renderer/plan-page-redesign.js', /class="ag-pw-chips" data-native-scrollbar="true"/],
-    ['src/renderer/execution-trace.js', /\.om-kx-pipeline\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/],
+    [
+      'src/renderer/execution-trace.js',
+      /\.om-kx-pipeline\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/
+    ],
     ['src/renderer/execution-trace.js', /pipe\.setAttribute\('data-native-scrollbar', 'true'\)/],
-    ['src/renderer/styles.css', /\.fsp-fsbar\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/],
-    ['src/renderer/styles.css', /\.fsp-pstrip\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/],
+    [
+      'src/renderer/styles.css',
+      /\.fsp-fsbar\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/
+    ],
+    [
+      'src/renderer/styles.css',
+      /\.fsp-pstrip\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/
+    ],
     ['src/renderer/full-session-panel.js', /class="fsp-pstrip" data-native-scrollbar="true"/],
-    ['src/renderer/full-session-panel.js', /fb\.setAttribute\?\.\('data-native-scrollbar', 'true'\)/],
-    ['src/renderer/model-speed-compare.js', /\.ag-spd-hstrip\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/],
-    ['src/renderer/model-speed-compare.js', /ag-spd-seg ag-spd-hstrip" role="group" data-native-scrollbar="true"/],
-    ['src/renderer/model-speed-compare.js', /ag-spd-chips ag-spd-hstrip" data-native-scrollbar="true"/],
-    ['src/renderer/model-speed-compare.js', /class="ag-spd-hstrip" data-native-scrollbar="true" data-spd-hstrip="true"/]
+    [
+      'src/renderer/full-session-panel.js',
+      /fb\.setAttribute\?\.\('data-native-scrollbar', 'true'\)/
+    ],
+    [
+      'src/renderer/model-speed-compare.js',
+      /\.ag-spd-hstrip\[data-native-scrollbar="true"\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px\s*!important/
+    ],
+    [
+      'src/renderer/model-speed-compare.js',
+      /ag-spd-seg ag-spd-hstrip" role="group" data-native-scrollbar="true"/
+    ],
+    [
+      'src/renderer/model-speed-compare.js',
+      /ag-spd-chips ag-spd-hstrip" data-native-scrollbar="true"/
+    ],
+    [
+      'src/renderer/model-speed-compare.js',
+      /class="ag-spd-hstrip" data-native-scrollbar="true" data-spd-hstrip="true"/
+    ]
   ];
   for (const [rel, rx] of checks) {
     const src = fs.readFileSync(path.join(rootDir, rel), 'utf8');
@@ -1016,12 +1427,24 @@ test('7. hstrip-nav: shared enhanceHorizontalStrip adapts light fallback, avoids
     'src/renderer/model-speed-compare.js'
   ]) {
     const src = fs.readFileSync(path.join(rootDir, rel), 'utf8');
-    assert.doesNotMatch(src, /enhanceHorizontalStrip/, `${rel} must keep zero-wrapper native strip layout without AGHStripNav floating arrow buttons`);
-    assert.doesNotMatch(src, /scrollbar-width:\s*thin/, `${rel} must never set scrollbar-width: thin (breaks ::-webkit-scrollbar in Chromium 121+)`);
+    assert.doesNotMatch(
+      src,
+      /enhanceHorizontalStrip/,
+      `${rel} must keep zero-wrapper native strip layout without AGHStripNav floating arrow buttons`
+    );
+    assert.doesNotMatch(
+      src,
+      /scrollbar-width:\s*thin/,
+      `${rel} must never set scrollbar-width: thin (breaks ::-webkit-scrollbar in Chromium 121+)`
+    );
   }
   const hstripSrc = fs.readFileSync(path.join(rootDir, 'src/renderer/hstrip-nav.js'), 'utf8');
   assert.doesNotMatch(hstripSrc, /'Scroll left'|'Scroll right'|"Scroll left"|"Scroll right"/);
-  assert.doesNotMatch(hstripSrc, /translateY\(-50%\)/, 'hstrip-nav buttons must not use translateY(-50%) that gets overridden into a downward sink by ui-feedback button:active');
+  assert.doesNotMatch(
+    hstripSrc,
+    /translateY\(-50%\)/,
+    'hstrip-nav buttons must not use translateY(-50%) that gets overridden into a downward sink by ui-feedback button:active'
+  );
 });
 
 test('状态筛选结果面板 (.ag-sb-filter-results) × 批量管理联动：可勾选/全选/反选/Shift连选且不误跳会话，批量改态后自动清理离筛选中项', async (t) => {
@@ -1032,7 +1455,9 @@ test('状态筛选结果面板 (.ag-sb-filter-results) × 批量管理联动：�
   const win = {
     location: { pathname: '/c/s1' },
     history: {
-      pushState() { navTriggered += 1; }
+      pushState() {
+        navTriggered += 1;
+      }
     },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
@@ -1103,7 +1528,9 @@ test('状态筛选结果面板 (.ag-sb-filter-results) × 批量管理联动：�
 
   let filterUpdatedEvents = 0;
   let customEventFired = 0;
-  win.addEventListener('ag-sidebar-filter-rendered', () => { customEventFired += 1; });
+  win.addEventListener('ag-sidebar-filter-rendered', () => {
+    customEventFired += 1;
+  });
 
   let batchCtrl = null;
   const sidebarCtrl = AGSidebarStatus.createSidebarStatusController({
@@ -1142,7 +1569,13 @@ test('状态筛选结果面板 (.ag-sb-filter-results) × 批量管理联动：�
       if (payload.action === 'set_status') {
         const statusBySession = {};
         for (const sid of payload.sessionIds || []) statusBySession[sid] = payload.status;
-        return { ok: true, txId: 'tx_filter_status_1', status: payload.status, statusBySession, count: payload.sessionIds.length };
+        return {
+          ok: true,
+          txId: 'tx_filter_status_1',
+          status: payload.status,
+          statusBySession,
+          count: payload.sessionIds.length
+        };
       }
       if (payload.action === 'transactions') return { ok: true, transactions: [] };
       return { ok: true };
@@ -1154,7 +1587,10 @@ test('状态筛选结果面板 (.ag-sb-filter-results) × 批量管理联动：�
   sidebarCtrl.setSelectedStatuses(['completed']);
   const resultsPanel = doc.querySelector('[data-testid="ag-sidebar-status-filter-results"]');
   assert.ok(resultsPanel && resultsPanel.hidden === false, '筛选结果面板应处于可见态');
-  assert.ok(filterUpdatedEvents >= 1 && customEventFired >= 1, '渲染筛选结果面板后应触发同步回调与自定义事件');
+  assert.ok(
+    filterUpdatedEvents >= 1 && customEventFired >= 1,
+    '渲染筛选结果面板后应触发同步回调与自定义事件'
+  );
   const resultRows = Array.from(resultsPanel.querySelectorAll('[data-ag-sb-result-row="true"]'));
   assert.equal(resultRows.length, 3);
 
@@ -1195,7 +1631,10 @@ test('状态筛选结果面板 (.ag-sb-filter-results) × 批量管理联动：�
   const remainRows = Array.from(resultsPanel.querySelectorAll('[data-ag-sb-result-row="true"]'));
   assert.equal(remainRows.length, 1);
   assert.equal(remainRows[0].getAttribute('data-cascade-id'), 's3');
-  assert.ok(remainRows[0].querySelector('[data-ag-batch-checkbox="true"]'), '刷新后剩余筛选结果行应自动保留复选框');
+  assert.ok(
+    remainRows[0].querySelector('[data-ag-batch-checkbox="true"]'),
+    '刷新后剩余筛选结果行应自动保留复选框'
+  );
   assert.deepEqual(batchCtrl.getSelectedIds(), [], '离开当前筛选结果的已选项应自动清理避免脏计数');
 
   remainRows[0].click();
@@ -1203,7 +1642,11 @@ test('状态筛选结果面板 (.ag-sb-filter-results) × 批量管理联动：�
   const batchClearLastRes = await batchCtrl.executeStatusUpdateBatch('shipped');
   assert.equal(batchClearLastRes.ok, true);
   assert.equal(resultsPanel.hidden, true, '所有匹配项移出筛选状态后应自动退出空筛选恢复完整侧栏');
-  assert.deepEqual(batchCtrl.getSelectedIds(), [], '空筛选自动关闭时原离筛会话应同步清理，不得残留幽灵选中');
+  assert.deepEqual(
+    batchCtrl.getSelectedIds(),
+    [],
+    '空筛选自动关闭时原离筛会话应同步清理，不得残留幽灵选中'
+  );
 
   sidebarCtrl.clearFilter();
   assert.equal(resultsPanel.hidden, true);

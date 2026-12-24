@@ -63,7 +63,9 @@ test('企业与团队订阅识别：standard-tier / Team Standard 绝不误判�
     userStatus: {
       email: 'arch@enterprise.example.com',
       userTier: { id: 'enterprise-tier', name: 'Gemini Enterprise' },
-      planStatus: { planInfo: { teamsTier: 'TEAMS_TIER_ENTERPRISE', planName: 'Gemini Enterprise' } }
+      planStatus: {
+        planInfo: { teamsTier: 'TEAMS_TIER_ENTERPRISE', planName: 'Gemini Enterprise' }
+      }
     }
   });
   assert.equal(parsedEnt.tierKey, 'enterprise');
@@ -71,10 +73,17 @@ test('企业与团队订阅识别：standard-tier / Team Standard 绝不误判�
   assert.equal(parsedEnt.tierName, 'Gemini Enterprise');
   assert.equal(parsedEnt.officialPriceMonthly, 45);
 
-  const effEntJp = core.resolveEffectivePlanStatus(parsedEnt, { region: 'JP' }, { currentEmail: 'arch@enterprise.example.com' });
+  const effEntJp = core.resolveEffectivePlanStatus(
+    parsedEnt,
+    { region: 'JP' },
+    { currentEmail: 'arch@enterprise.example.com' }
+  );
   assert.equal(effEntJp.tierSpecKey, 'enterprise');
   assert.equal(effEntJp.currency, 'JPY');
-  assert.ok(effEntJp.actualPricePaid > 4000, 'Enterprise 参考月价可正常按订阅国家汇率换算以支持 ROI 计算');
+  assert.ok(
+    effEntJp.actualPricePaid > 4000,
+    'Enterprise 参考月价可正常按订阅国家汇率换算以支持 ROI 计算'
+  );
 
   const parsedPayg = core.parseUserPlanStatus({
     userStatus: {
@@ -94,18 +103,24 @@ test('企业模型权限与多样化配额字段解析：allowedTiers 放行企�
       userTier: { id: 'enterprise-tier', name: 'Gemini Enterprise' }
     }
   });
-  const availCarbon = core.classifyModelQuotaAvailability({
-    modelId: 'gemini-4-carbon',
-    label: 'Gemini 4 Carbon',
-    allowedTiers: ['g1-ultra-tier', 'enterprise-tier']
-  }, entPlan);
+  const availCarbon = core.classifyModelQuotaAvailability(
+    {
+      modelId: 'gemini-4-carbon',
+      label: 'Gemini 4 Carbon',
+      allowedTiers: ['g1-ultra-tier', 'enterprise-tier']
+    },
+    entPlan
+  );
   assert.equal(availCarbon.noPermission, false);
   assert.equal(availCarbon.unavailable, false);
 
   assert.equal(core.parseQuotaFraction({ remainingPercentage: '62.5' }).fraction, 0.625);
   assert.equal(core.parseQuotaFraction({ usedFraction: 0.25 }).fraction, 0.75);
   assert.equal(core.parseQuotaFraction({ usedAmount: '3000', limit: '10000' }).fraction, 0.7);
-  assert.equal(core.parseQuotaFraction({ availableCredits: 40000, monthlyCredits: 50000 }).fraction, 0.8);
+  assert.equal(
+    core.parseQuotaFraction({ availableCredits: 40000, monthlyCredits: 50000 }).fraction,
+    0.8
+  );
 });
 
 test('企业共享池无个人 5H/7D remainingFraction 时：快照状态为 fresh/available，并基于本机 7D 账本精确核算已用 Token 与 API 价值', () => {
@@ -117,9 +132,24 @@ test('企业共享池无个人 5H/7D remainingFraction 时：快照状态为 fre
       planStatus: { planInfo: { teamsTier: 'TEAMS_TIER_STANDARD', planName: 'Team Standard' } },
       cascadeModelConfigData: {
         clientModelConfigs: [
-          { modelId: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' }, quotaInfo: {} },
-          { modelId: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M530' }, quotaInfo: {} },
-          { modelId: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', modelOrAlias: { model: 'claude-sonnet-5-5' }, quotaInfo: {} }
+          {
+            modelId: 'gemini-4-neon-high',
+            label: 'Gemini 4 Neon (High)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' },
+            quotaInfo: {}
+          },
+          {
+            modelId: 'gemini-4-hydrogen-high',
+            label: 'Gemini 4 Hydrogen (High)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M530' },
+            quotaInfo: {}
+          },
+          {
+            modelId: 'claude-sonnet-5-5',
+            label: 'Claude Sonnet 5.5',
+            modelOrAlias: { model: 'claude-sonnet-5-5' },
+            quotaInfo: {}
+          }
         ]
       }
     }
@@ -147,16 +177,20 @@ test('企业共享池无个人 5H/7D remainingFraction 时：快照状态为 fre
   assert.equal(snap.activeStatus, 'available');
   assert.equal(snap.badge.text, '共享池');
 
-  const gemPool = snap.pools.find(p => p.poolKey === 'shared_gemini_main');
+  const gemPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_main');
   assert.ok(gemPool);
   assert.equal(gemPool.isEnterpriseShared, true);
   assert.equal(gemPool.status, 'available');
   assert.equal(gemPool.percentText, '共享池');
 
-  const p3Pool = snap.pools.find(p => p.poolKey === 'shared_3p_pool');
+  const p3Pool = snap.pools.find((p) => p.poolKey === 'shared_3p_pool');
   assert.ok(p3Pool);
   assert.equal(p3Pool.isEnterpriseShared, true);
-  assert.equal(p3Pool.quotaModel, 'payg_usage', 'Team 套餐下的第三方模型按官方规则归为组织 PAYG 计费池');
+  assert.equal(
+    p3Pool.quotaModel,
+    'payg_usage',
+    'Team 套餐下的第三方模型按官方规则归为组织 PAYG 计费池'
+  );
 
   const applied = core.applyQuotaTokenEstimates(snap, {
     accountScopeKey: 'member@company.com',
@@ -184,13 +218,15 @@ test('企业共享池无个人 5H/7D remainingFraction 时：快照状态为 fre
     ]
   });
 
-  const estGem = applied.snapshot.pools.find(p => p.poolKey === 'shared_gemini_main').tokenEstimate;
+  const estGem = applied.snapshot.pools.find(
+    (p) => p.poolKey === 'shared_gemini_main'
+  ).tokenEstimate;
   assert.ok(estGem);
   assert.equal(estGem.estSource, 'enterprise_shared');
   assert.equal(estGem.cycleTokensUsed, 2000000);
   assert.ok(estGem.cycleCostUsd > 0, '应计算出 Gemini 共享池本机 7D API 等效消耗金额');
 
-  const est3p = applied.snapshot.pools.find(p => p.poolKey === 'shared_3p_pool').tokenEstimate;
+  const est3p = applied.snapshot.pools.find((p) => p.poolKey === 'shared_3p_pool').tokenEstimate;
   assert.ok(est3p);
   assert.equal(est3p.estSource, 'enterprise_payg');
   assert.equal(est3p.cycleTokensUsed, 500000);
@@ -241,13 +277,19 @@ test('企业订阅若宿主返回有效 promptCredits 上限与余额，自动�
   assert.equal(snap.syncState, 'fresh');
   assert.equal(snap.activeStatus, 'available');
   assert.equal(snap.badge.text, '75%');
-  const gemPool = snap.pools.find(p => p.poolKey === 'shared_gemini_main');
+  const gemPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_main');
   assert.equal(gemPool.remainingFraction, 0.75);
 });
 
 test('前端套餐视觉徽标与账号管理页 buildAccountQuotaBarsSpec 完整渲染企业共享池与 7D 账本额度', () => {
-  const planRedesignSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'plan-page-redesign.js'), 'utf8');
-  const settingsUiSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const planRedesignSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'plan-page-redesign.js'),
+    'utf8'
+  );
+  const settingsUiSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
 
   const sandbox = { globalThis: {}, window: {}, console };
   sandbox.globalThis = sandbox;
@@ -258,21 +300,29 @@ test('前端套餐视觉徽标与账号管理页 buildAccountQuotaBarsSpec 完�
   const redesign = sandbox.AGPlanPageRedesign;
   assert.ok(redesign);
 
-  const teamStdMeta = redesign.resolveAccountVisualTierMeta({
-    email: 'dev@company.com',
-    tierCode: 'TEAM_STANDARD',
-    tierSpecKey: 'team_standard',
-    tierName: 'Team Standard'
-  }, null, core);
+  const teamStdMeta = redesign.resolveAccountVisualTierMeta(
+    {
+      email: 'dev@company.com',
+      tierCode: 'TEAM_STANDARD',
+      tierSpecKey: 'team_standard',
+      tierName: 'Team Standard'
+    },
+    null,
+    core
+  );
   assert.equal(teamStdMeta.specKey, 'team_standard');
   assert.equal(teamStdMeta.badgeLabel, 'TEAM');
   assert.equal(teamStdMeta.isPaid, true);
 
-  const entMeta = redesign.resolveAccountVisualTierMeta({
-    email: 'cto@company.com',
-    tierId: 'enterprise-tier',
-    tierName: 'Gemini Enterprise'
-  }, null, core);
+  const entMeta = redesign.resolveAccountVisualTierMeta(
+    {
+      email: 'cto@company.com',
+      tierId: 'enterprise-tier',
+      tierName: 'Gemini Enterprise'
+    },
+    null,
+    core
+  );
   assert.equal(entMeta.specKey, 'enterprise');
   assert.equal(entMeta.badgeLabel, 'ENTERPRISE');
   assert.equal(entMeta.isPaid, true);

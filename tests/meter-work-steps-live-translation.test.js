@@ -22,7 +22,10 @@ const { getPluginSettings, savePluginSettings } = require('../lib/meter-collecto
 
 function makeIsolatedDir(prefix) {
   fs.mkdirSync(TMP_BASE, { recursive: true });
-  const dir = path.join(TMP_BASE, `${prefix}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const dir = path.join(
+    TMP_BASE,
+    `${prefix}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  );
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -43,7 +46,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -71,10 +74,12 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.readyPromise; }
+  async connect() {
+    await this.readyPromise;
+  }
   async send(method, params = {}) {
     const id = ++this.seq;
     const p = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
@@ -82,11 +87,20 @@ class CdpClient {
     return p;
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    if (res?.exceptionDetails) throw new Error(`Page eval error: ${JSON.stringify(res.exceptionDetails)}`);
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
+    if (res?.exceptionDetails)
+      throw new Error(`Page eval error: ${JSON.stringify(res.exceptionDetails)}`);
     return res?.result?.value;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
 async function waitFor(cdp, expr, timeoutMs = 10000) {
@@ -95,7 +109,7 @@ async function waitFor(cdp, expr, timeoutMs = 10000) {
     try {
       const ok = await cdp.evaluate(expr);
       if (ok) return true;
-    } catch { }
+    } catch {}
     await new Promise((r) => setTimeout(r, 80));
   }
   throw new Error(`Timed out waiting for: ${expr} | exceptions=${JSON.stringify(cdp.exceptions)}`);
@@ -126,11 +140,21 @@ test('1. maskTechnicalTokens / unmaskTechnicalTokens 精确保护全部技术实
     .replace('and', '并执行')
     .replace('ACVTK0X', 'acvtk 0 x');
   const restored = stepTranslator.unmaskTechnicalTokens(simulatedTranslated, tokens);
-  for (const tok of ['21.06.25.02', '21:06:25', 'launcher.log', 'LARP_*', '#3271/#3836/#3270', 'vodka.exe', '--headless', '`git status`']) {
+  for (const tok of [
+    '21.06.25.02',
+    '21:06:25',
+    'launcher.log',
+    'LARP_*',
+    '#3271/#3836/#3270',
+    'vodka.exe',
+    '--headless',
+    '`git status`'
+  ]) {
     assert.equal(restored.includes(tok), true, `还原后缺失技术实体: ${tok} -> ${restored}`);
   }
 
-  const secretInput = 'curl -H "Authorization: Bearer abcdef1234567890" with sk-test1234567890abcdef and AIzaSyA1234567890abcdefghijk';
+  const secretInput =
+    'curl -H "Authorization: Bearer abcdef1234567890" with sk-test1234567890abcdef and AIzaSyA1234567890abcdefghijk';
   const redacted = stepTranslator.redactSensitiveSecrets(secretInput);
   assert.equal(redacted.includes('abcdef1234567890'), false);
   assert.equal(redacted.includes('sk-test1234567890abcdef'), false);
@@ -151,14 +175,17 @@ test('2. translateWorkStepsBatchAsync：GTX 微批、外部模型回退、LRU �
       const q = u.searchParams.get('q') || '';
       const parts = q.split(/\n\[\[ACVSEP\]\]\n/);
       const zhParts = parts.map((p) => {
-        if (p.includes('exact')) return `从 ${p.match(/ACVTK\d+X/g)?.[1] || ''} 获取精确的 ${p.match(/ACVTK\d+X/g)?.[0] || ''} 环境变量绕过方案并在 ${p.match(/ACVTK\d+X/g)?.[2] || ''} 中验证`;
+        if (p.includes('exact'))
+          return `从 ${p.match(/ACVTK\d+X/g)?.[1] || ''} 获取精确的 ${p.match(/ACVTK\d+X/g)?.[0] || ''} 环境变量绕过方案并在 ${p.match(/ACVTK\d+X/g)?.[2] || ''} 中验证`;
         return `搜索 VODKA 服装闪烁问题并检查精确日志行 ${p.match(/ACVTK\d+X/g)?.[0] || ''}`;
       });
       const joined = zhParts.join('\n[[ACVSEP]]\n');
       return {
         ok: true,
         status: 200,
-        async text() { return JSON.stringify([[[joined, q]]]); }
+        async text() {
+          return JSON.stringify([[[joined, q]]]);
+        }
       };
     };
 
@@ -191,13 +218,21 @@ test('2. translateWorkStepsBatchAsync：GTX 微批、外部模型回退、LRU �
     let seenExternalUrl = '';
     const fallbackMockFetch = async (urlStr, init) => {
       if (urlStr.includes('translate.googleapis.com')) {
-        return { ok: false, status: 503, async text() { return 'Service Unavailable'; } };
+        return {
+          ok: false,
+          status: 503,
+          async text() {
+            return 'Service Unavailable';
+          }
+        };
       }
       seenExternalUrl = urlStr;
       const body = JSON.parse(init.body);
       const userArr = JSON.parse(body.messages[1].content);
       assert.equal(userArr.length, 1);
-      const translatedArr = userArr.map((s) => `读取 VODKA GitHub 中 ${s.match(/ACVTK\d+X/g).join(' 与 ')} 的完整绕过方案`);
+      const translatedArr = userArr.map(
+        (s) => `读取 VODKA GitHub 中 ${s.match(/ACVTK\d+X/g).join(' 与 ')} 的完整绕过方案`
+      );
       return {
         ok: true,
         status: 200,
@@ -261,9 +296,21 @@ test('3. GEMINI.md 源头中文步骤规则标记块读写、共存与移除（�
 
     const afterOn = fs.readFileSync(geminiMdPath, 'utf8');
     assert.equal(afterOn.includes('# 我的自定义规则'), true, '不得破坏用户自定义规则');
-    assert.equal(afterOn.includes(rehydrate.GEMINI_MD_BEGIN_MARKER), true, '不得破坏 ANTI-SILENCE-NUDGE 块');
-    assert.equal(afterOn.includes(rehydrate.WORK_STEPS_GEMINI_MD_BEGIN_MARKER), true, '应写入 CHINESE-WORK-STEPS 起始标记');
-    assert.equal(afterOn.includes(rehydrate.WORK_STEPS_GEMINI_MD_END_MARKER), true, '应写入 CHINESE-WORK-STEPS 结束标记');
+    assert.equal(
+      afterOn.includes(rehydrate.GEMINI_MD_BEGIN_MARKER),
+      true,
+      '不得破坏 ANTI-SILENCE-NUDGE 块'
+    );
+    assert.equal(
+      afterOn.includes(rehydrate.WORK_STEPS_GEMINI_MD_BEGIN_MARKER),
+      true,
+      '应写入 CHINESE-WORK-STEPS 起始标记'
+    );
+    assert.equal(
+      afterOn.includes(rehydrate.WORK_STEPS_GEMINI_MD_END_MARKER),
+      true,
+      '应写入 CHINESE-WORK-STEPS 结束标记'
+    );
 
     const syncOnAgain = await rehydrate.syncWorkStepsGeminiRuleAsync({ enabled: true, configDir });
     assert.equal(syncOnAgain.ok, true);
@@ -275,17 +322,36 @@ test('3. GEMINI.md 源头中文步骤规则标记块读写、共存与移除（�
     assert.equal(syncOff.changed, true);
 
     const afterOff = fs.readFileSync(geminiMdPath, 'utf8');
-    assert.equal(afterOff.includes(rehydrate.WORK_STEPS_GEMINI_MD_BEGIN_MARKER), false, '关闭后不得残留起始标记');
-    assert.equal(afterOff.includes(rehydrate.WORK_STEPS_GEMINI_MD_END_MARKER), false, '关闭后不得残留结束标记');
+    assert.equal(
+      afterOff.includes(rehydrate.WORK_STEPS_GEMINI_MD_BEGIN_MARKER),
+      false,
+      '关闭后不得残留起始标记'
+    );
+    assert.equal(
+      afterOff.includes(rehydrate.WORK_STEPS_GEMINI_MD_END_MARKER),
+      false,
+      '关闭后不得残留结束标记'
+    );
     assert.equal(afterOff.includes('# 我的自定义规则'), true, '移除后用户自定义规则必须完整保留');
-    assert.equal(afterOff.includes(rehydrate.GEMINI_MD_BEGIN_MARKER), true, '移除后 ANTI-SILENCE-NUDGE 块必须完整保留');
+    assert.equal(
+      afterOff.includes(rehydrate.GEMINI_MD_BEGIN_MARKER),
+      true,
+      '移除后 ANTI-SILENCE-NUDGE 块必须完整保留'
+    );
 
-    const sanitized = rehydrate.sanitizeRehydrateRendererOptions({ enabled: true, configDir: '/evil/path', geminiMdPath: '/etc/passwd' }, 'work-steps');
+    const sanitized = rehydrate.sanitizeRehydrateRendererOptions(
+      { enabled: true, configDir: '/evil/path', geminiMdPath: '/etc/passwd' },
+      'work-steps'
+    );
     assert.deepEqual(sanitized, { enabled: true });
 
     const settingsDir = path.join(isoDir, 'state');
     fs.mkdirSync(settingsDir, { recursive: true });
-    assert.equal(getPluginSettings(settingsDir).workStepsTranslateEnabled, true, '默认启用 workStepsTranslateEnabled');
+    assert.equal(
+      getPluginSettings(settingsDir).workStepsTranslateEnabled,
+      true,
+      '默认启用 workStepsTranslateEnabled'
+    );
     savePluginSettings({ workStepsTranslateEnabled: false }, settingsDir);
     assert.equal(getPluginSettings(settingsDir).workStepsTranslateEnabled, false);
     savePluginSettings({ workStepsTranslateEnabled: true }, settingsDir);
@@ -315,10 +381,7 @@ const RAW_SAMPLE_PAIRS = [
     'locate 21.06.25.02 video, extract 4-frame grid, and inspect 21:06 launcher.log',
     '定位 21.06.25.02 视频、提取 4 帧网格图，并检查 21:06 的 launcher.log'
   ],
-  [
-    'Video Frame Diagnostician',
-    '视频帧诊断员'
-  ],
+  ['Video Frame Diagnostician', '视频帧诊断员'],
   [
     'fetch exact LARP_* env var workaround from #3270 and verify inside vodka.exe',
     '从 #3270 获取精确的 LARP_* 环境变量绕过方案，并在 vodka.exe 中验证'
@@ -364,7 +427,9 @@ function buildMockGtxFetchForE2E() {
     return {
       ok: true,
       status: 200,
-      async text() { return JSON.stringify([[[joined, q]]]); }
+      async text() {
+        return JSON.stringify([[[joined, q]]]);
+      }
     };
   };
 }
@@ -820,141 +885,170 @@ function buildE2EHtml(workStepsScript, settingsUiCssAndCardHtml) {
 </html>`;
 }
 
-test('5. 真无头 Chromium E2E：12 行实机步骤 + 展开思考 + Markdown 禁区 + 设置开关 + 无损还原 + 4 张高清截图', { timeout: 60000 }, async (t) => {
-  const browserBin = findBrowserExecutable();
-  if (!browserBin) {
-    t.skip('未检测到本机 Chrome/Edge 可执行文件，跳过真浏览器 E2E');
-    return;
-  }
-
-  const workStepsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'work-steps-translator.js'), 'utf8');
-  const settingsUiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
-  const i18nCardMatch = settingsUiSrc.match(/<div id="ag-ns-sec-i18n"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
-  assert.ok(i18nCardMatch, '必须从 context-settings-ui.js 提取到真实的 #ag-ns-sec-i18n 卡片 HTML');
-  assert.equal(i18nCardMatch[0].includes('ag-ns-row-work-steps-i18n'), true, '#ag-ns-sec-i18n 必须包含新增的实时步骤汉化开关行');
-  assert.equal(i18nCardMatch[0].includes('ag-ns-sw-workStepsTranslateEnabled'), true);
-
-  const html = buildE2EHtml(workStepsSrc, i18nCardMatch[0].replace(' hidden>', '>'));
-  const isoProfileDir = makeIsolatedDir('ws-chromium-profile');
-  const isoTmpDir = makeIsolatedDir('ws-chromium-tmp');
-  const mockGtxFetch = buildMockGtxFetchForE2E();
-  stepTranslator.clearWorkStepsTranslationCacheForTest();
-
-  let server = null;
-  let browserProc = null;
-  let cdp = null;
-
-  try {
-    server = http.createServer(async (req, res) => {
-      if (req.url === '/' && req.method === 'GET') {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(html);
-        return;
-      }
-      if (req.url === '/api/translate-work-steps' && req.method === 'POST') {
-        let body = '';
-        req.on('data', (c) => { body += c; });
-        req.on('end', async () => {
-          try {
-            const payload = JSON.parse(body || '{}');
-            const out = await stepTranslator.translateWorkStepsBatchAsync(payload, {
-              fetch: mockGtxFetch,
-              disableDiskCache: true
-            });
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify(out));
-          } catch (err) {
-            res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ ok: false, error: err.message }));
-          }
-        });
-        return;
-      }
-      res.writeHead(404);
-      res.end('Not Found');
-    });
-
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const port = server.address().port;
-    const pageUrl = `http://127.0.0.1:${port}/`;
-
-    const debugPort = await new Promise((resolve) => {
-      const s = http.createServer();
-      s.listen(0, '127.0.0.1', () => {
-        const p = s.address().port;
-        s.close(() => resolve(p));
-      });
-    });
-
-    const childEnv = { ...process.env, TEMP: isoTmpDir, TMP: isoTmpDir };
-    for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
-      delete childEnv[k];
+test(
+  '5. 真无头 Chromium E2E：12 行实机步骤 + 展开思考 + Markdown 禁区 + 设置开关 + 无损还原 + 4 张高清截图',
+  { timeout: 60000 },
+  async (t) => {
+    const browserBin = findBrowserExecutable();
+    if (!browserBin) {
+      t.skip('未检测到本机 Chrome/Edge 可执行文件，跳过真浏览器 E2E');
+      return;
     }
 
-    browserProc = spawn(
-      browserBin,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-sandbox',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--no-proxy-server',
-        '--window-size=1440,900',
-        `--remote-debugging-port=${debugPort}`,
-        `--user-data-dir=${isoProfileDir}`,
-        pageUrl
-      ],
-      { env: childEnv, stdio: 'ignore', windowsHide: true }
+    const workStepsSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'renderer', 'work-steps-translator.js'),
+      'utf8'
     );
+    const settingsUiSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+      'utf8'
+    );
+    const i18nCardMatch = settingsUiSrc.match(
+      /<div id="ag-ns-sec-i18n"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/
+    );
+    assert.ok(
+      i18nCardMatch,
+      '必须从 context-settings-ui.js 提取到真实的 #ag-ns-sec-i18n 卡片 HTML'
+    );
+    assert.equal(
+      i18nCardMatch[0].includes('ag-ns-row-work-steps-i18n'),
+      true,
+      '#ag-ns-sec-i18n 必须包含新增的实时步骤汉化开关行'
+    );
+    assert.equal(i18nCardMatch[0].includes('ag-ns-sw-workStepsTranslateEnabled'), true);
 
-    let targetWs = null;
-    const deadline = Date.now() + 15000;
-    while (Date.now() < deadline && !targetWs) {
-      try {
-        const resp = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
-        if (resp.ok) {
-          const list = await resp.json();
-          const pageTarget = list.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
-          if (pageTarget) targetWs = pageTarget.webSocketDebuggerUrl;
+    const html = buildE2EHtml(workStepsSrc, i18nCardMatch[0].replace(' hidden>', '>'));
+    const isoProfileDir = makeIsolatedDir('ws-chromium-profile');
+    const isoTmpDir = makeIsolatedDir('ws-chromium-tmp');
+    const mockGtxFetch = buildMockGtxFetchForE2E();
+    stepTranslator.clearWorkStepsTranslationCacheForTest();
+
+    let server = null;
+    let browserProc = null;
+    let cdp = null;
+
+    try {
+      server = http.createServer(async (req, res) => {
+        if (req.url === '/' && req.method === 'GET') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(html);
+          return;
         }
-      } catch { }
-      if (!targetWs) await new Promise((r) => setTimeout(r, 120));
-    }
-    assert.ok(targetWs, '必须成功连接无头 Chromium CDP');
+        if (req.url === '/api/translate-work-steps' && req.method === 'POST') {
+          let body = '';
+          req.on('data', (c) => {
+            body += c;
+          });
+          req.on('end', async () => {
+            try {
+              const payload = JSON.parse(body || '{}');
+              const out = await stepTranslator.translateWorkStepsBatchAsync(payload, {
+                fetch: mockGtxFetch,
+                disableDiskCache: true
+              });
+              res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+              res.end(JSON.stringify(out));
+            } catch (err) {
+              res.writeHead(500, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ ok: false, error: err.message }));
+            }
+          });
+          return;
+        }
+        res.writeHead(404);
+        res.end('Not Found');
+      });
 
-    cdp = new CdpClient(targetWs);
-    await cdp.connect();
-    await cdp.send('Page.enable');
-    await cdp.send('Runtime.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1440,
-      height: 900,
-      deviceScaleFactor: 2,
-      mobile: false
-    });
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const port = server.address().port;
+      const pageUrl = `http://127.0.0.1:${port}/`;
 
-    await waitFor(cdp, 'Boolean(window.__e2e && document.getElementById("step-12"))');
+      const debugPort = await new Promise((resolve) => {
+        const s = http.createServer();
+        s.listen(0, '127.0.0.1', () => {
+          const p = s.address().port;
+          s.close(() => resolve(p));
+        });
+      });
 
-    const saveShot = async (fileName) => {
-      if (!SCREENSHOT_DIR) return;
-      fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
-      const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
-      const targetPath = path.join(SCREENSHOT_DIR, fileName);
-      fs.writeFileSync(targetPath, Buffer.from(shot.data, 'base64'));
-      assert.ok(fs.statSync(targetPath).size > 15000, `截图 ${fileName} 大小异常偏小`);
-    };
+      const childEnv = { ...process.env, TEMP: isoTmpDir, TMP: isoTmpDir };
+      for (const k of [
+        'HTTP_PROXY',
+        'HTTPS_PROXY',
+        'ALL_PROXY',
+        'http_proxy',
+        'https_proxy',
+        'all_proxy'
+      ]) {
+        delete childEnv[k];
+      }
 
-    await cdp.evaluate('window.__e2e.init(false)');
-    const beforeSnap = await cdp.evaluate('window.__e2e.getSnapshot()');
-    assert.equal(beforeSnap['step-01'], 'Thought for 20s ›');
-    assert.equal(beforeSnap['step-12'], 'Working');
-    await saveShot('01-before-english-work-steps.png');
+      browserProc = spawn(
+        browserBin,
+        [
+          '--headless=new',
+          '--disable-gpu',
+          '--no-sandbox',
+          '--no-first-run',
+          '--no-default-browser-check',
+          '--no-proxy-server',
+          '--window-size=1440,900',
+          `--remote-debugging-port=${debugPort}`,
+          `--user-data-dir=${isoProfileDir}`,
+          pageUrl
+        ],
+        { env: childEnv, stdio: 'ignore', windowsHide: true }
+      );
 
-    await cdp.evaluate('window.__e2e.setEnabled(true)');
-    await waitFor(
-      cdp,
-      `(() => {
+      let targetWs = null;
+      const deadline = Date.now() + 15000;
+      while (Date.now() < deadline && !targetWs) {
+        try {
+          const resp = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
+          if (resp.ok) {
+            const list = await resp.json();
+            const pageTarget = list.find(
+              (item) => item.type === 'page' && item.webSocketDebuggerUrl
+            );
+            if (pageTarget) targetWs = pageTarget.webSocketDebuggerUrl;
+          }
+        } catch {}
+        if (!targetWs) await new Promise((r) => setTimeout(r, 120));
+      }
+      assert.ok(targetWs, '必须成功连接无头 Chromium CDP');
+
+      cdp = new CdpClient(targetWs);
+      await cdp.connect();
+      await cdp.send('Page.enable');
+      await cdp.send('Runtime.enable');
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 2,
+        mobile: false
+      });
+
+      await waitFor(cdp, 'Boolean(window.__e2e && document.getElementById("step-12"))');
+
+      const saveShot = async (fileName) => {
+        if (!SCREENSHOT_DIR) return;
+        fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+        const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        const targetPath = path.join(SCREENSHOT_DIR, fileName);
+        fs.writeFileSync(targetPath, Buffer.from(shot.data, 'base64'));
+        assert.ok(fs.statSync(targetPath).size > 15000, `截图 ${fileName} 大小异常偏小`);
+      };
+
+      await cdp.evaluate('window.__e2e.init(false)');
+      const beforeSnap = await cdp.evaluate('window.__e2e.getSnapshot()');
+      assert.equal(beforeSnap['step-01'], 'Thought for 20s ›');
+      assert.equal(beforeSnap['step-12'], 'Working');
+      await saveShot('01-before-english-work-steps.png');
+
+      await cdp.evaluate('window.__e2e.setEnabled(true)');
+      await waitFor(
+        cdp,
+        `(() => {
         const s = window.__e2e.getSnapshot();
         return s['step-01'].includes('已思考 20 秒')
           && s['thought-para-01'].includes('首先')
@@ -967,84 +1061,117 @@ test('5. 真无头 Chromium E2E：12 行实机步骤 + 展开思考 + Markdown �
           && s['step-10'].includes('来自 视频帧诊断员 (研究代理) 的消息')
           && s['step-12'] === '工作中';
       })()`,
-      10000
-    );
+        10000
+      );
 
-    const afterSnap = await cdp.evaluate('window.__e2e.getSnapshot()');
-    assert.equal(afterSnap['step-01'], '已思考 20 秒 ›');
-    assert.equal(afterSnap['thought-para-01'].includes('launcher.log'), true);
-    assert.equal(afterSnap['thought-para-01'].includes('21:06:25'), true);
-    assert.equal(afterSnap['thought-para-01'].includes('LARP_DISABLE_CACHE'), true);
-    assert.equal(afterSnap['thought-para-01'].includes('vodka.exe'), true);
+      const afterSnap = await cdp.evaluate('window.__e2e.getSnapshot()');
+      assert.equal(afterSnap['step-01'], '已思考 20 秒 ›');
+      assert.equal(afterSnap['thought-para-01'].includes('launcher.log'), true);
+      assert.equal(afterSnap['thought-para-01'].includes('21:06:25'), true);
+      assert.equal(afterSnap['thought-para-01'].includes('LARP_DISABLE_CACHE'), true);
+      assert.equal(afterSnap['thought-para-01'].includes('vodka.exe'), true);
 
-    assert.equal(afterSnap['step-02'].includes('21.06.25.02'), true);
-    assert.equal(afterSnap['step-02'].includes('21:06'), true);
-    assert.equal(afterSnap['step-02'].includes('launcher.log'), true);
-    assert.equal(afterSnap['step-02'].endsWith('›'), true);
+      assert.equal(afterSnap['step-02'].includes('21.06.25.02'), true);
+      assert.equal(afterSnap['step-02'].includes('21:06'), true);
+      assert.equal(afterSnap['step-02'].includes('launcher.log'), true);
+      assert.equal(afterSnap['step-02'].endsWith('›'), true);
 
-    assert.equal(afterSnap['step-03'], '已思考 13 秒 ›');
-    assert.equal(afterSnap['step-04'].includes('已启动'), true);
-    assert.equal(afterSnap['step-04'].includes('视频帧诊断员'), true);
-    assert.equal(afterSnap.sunSvgIntact, true, '☉ SVG 图标必须完整保留');
+      assert.equal(afterSnap['step-03'], '已思考 13 秒 ›');
+      assert.equal(afterSnap['step-04'].includes('已启动'), true);
+      assert.equal(afterSnap['step-04'].includes('视频帧诊断员'), true);
+      assert.equal(afterSnap.sunSvgIntact, true, '☉ SVG 图标必须完整保留');
 
-    assert.equal(afterSnap['step-05'].includes('正在运行'), true);
-    assert.equal(afterSnap['step-05'].includes('LARP_*'), true);
-    assert.equal(afterSnap['step-05'].includes('#3270'), true);
-    assert.equal(afterSnap['step-05'].includes('vodka.exe'), true);
-    assert.equal(afterSnap['step-05'].includes('1 分 7 秒'), true);
-    assert.equal(afterSnap.chevSvgIntact, true, '⌄ 箭头 SVG 必须完整保留');
+      assert.equal(afterSnap['step-05'].includes('正在运行'), true);
+      assert.equal(afterSnap['step-05'].includes('LARP_*'), true);
+      assert.equal(afterSnap['step-05'].includes('#3270'), true);
+      assert.equal(afterSnap['step-05'].includes('vodka.exe'), true);
+      assert.equal(afterSnap['step-05'].includes('1 分 7 秒'), true);
+      assert.equal(afterSnap.chevSvgIntact, true, '⌄ 箭头 SVG 必须完整保留');
 
-    assert.equal(afterSnap['step-06'].includes('21:06:25'), true);
-    assert.equal(afterSnap['step-07'].includes('#3271/#3836/#3270'), true);
-    assert.equal(afterSnap['step-08'], '已思考 12 秒 ›');
-    assert.equal(afterSnap['step-09'].includes('#3836'), true);
-    assert.equal(afterSnap['step-09'].includes('#3270'), true);
-    assert.equal(afterSnap['step-10'], '来自 视频帧诊断员 (研究代理) 的消息 ›');
-    assert.equal(afterSnap['step-11'], '已思考 16 秒 ›');
-    assert.equal(afterSnap['step-12'], '工作中');
+      assert.equal(afterSnap['step-06'].includes('21:06:25'), true);
+      assert.equal(afterSnap['step-07'].includes('#3271/#3836/#3270'), true);
+      assert.equal(afterSnap['step-08'], '已思考 12 秒 ›');
+      assert.equal(afterSnap['step-09'].includes('#3836'), true);
+      assert.equal(afterSnap['step-09'].includes('#3270'), true);
+      assert.equal(afterSnap['step-10'], '来自 视频帧诊断员 (研究代理) 的消息 ›');
+      assert.equal(afterSnap['step-11'], '已思考 16 秒 ›');
+      assert.equal(afterSnap['step-12'], '工作中');
 
-    assert.equal(afterSnap['protected-md-p'], beforeSnap['protected-md-p'], '正式 Markdown 回复正文绝不得被误翻译');
-    assert.equal(afterSnap['protected-code-block'], beforeSnap['protected-code-block'], '代码块绝不得被误翻译');
+      assert.equal(
+        afterSnap['protected-md-p'],
+        beforeSnap['protected-md-p'],
+        '正式 Markdown 回复正文绝不得被误翻译'
+      );
+      assert.equal(
+        afterSnap['protected-code-block'],
+        beforeSnap['protected-code-block'],
+        '代码块绝不得被误翻译'
+      );
 
-    await saveShot('02-after-chinese-work-steps-and-thought.png');
+      await saveShot('02-after-chinese-work-steps-and-thought.png');
 
-    await cdp.evaluate('window.__e2e.showSettingsView(true)');
-    await new Promise((r) => setTimeout(r, 120));
-    await saveShot('03-settings-work-steps-switch-ui.png');
+      await cdp.evaluate('window.__e2e.showSettingsView(true)');
+      await new Promise((r) => setTimeout(r, 120));
+      await saveShot('03-settings-work-steps-switch-ui.png');
 
-    const nextState = await cdp.evaluate('window.__e2e.clickSettingsSwitch()');
-    assert.equal(nextState, false, '点击已开启开关后应切换为关闭');
-    await cdp.evaluate('window.__e2e.showSettingsView(false)');
-    await new Promise((r) => setTimeout(r, 120));
+      const nextState = await cdp.evaluate('window.__e2e.clickSettingsSwitch()');
+      assert.equal(nextState, false, '点击已开启开关后应切换为关闭');
+      await cdp.evaluate('window.__e2e.showSettingsView(false)');
+      await new Promise((r) => setTimeout(r, 120));
 
-    const restoredSnap = await cdp.evaluate('window.__e2e.getSnapshot()');
-    for (const id of [
-      'step-01', 'thought-para-01', 'step-02', 'step-03', 'step-04',
-      'step-05', 'step-06', 'step-07', 'step-08', 'step-09', 'step-10', 'step-11', 'step-12',
-      'protected-md-p', 'protected-code-block'
-    ]) {
-      assert.equal(restoredSnap[id], beforeSnap[id], `关闭开关后节点 ${id} 必须 100% 还原为原始英文`);
-    }
-    await saveShot('04-toggled-off-lossless-restored.png');
-    assert.equal(cdp.exceptions.length, 0, `页面不得存在未捕获异常: ${JSON.stringify(cdp.exceptions)}`);
-  } finally {
-    try { cdp?.close(); } catch { }
-    try {
-      if (browserProc && !browserProc.killed) {
-        browserProc.kill();
+      const restoredSnap = await cdp.evaluate('window.__e2e.getSnapshot()');
+      for (const id of [
+        'step-01',
+        'thought-para-01',
+        'step-02',
+        'step-03',
+        'step-04',
+        'step-05',
+        'step-06',
+        'step-07',
+        'step-08',
+        'step-09',
+        'step-10',
+        'step-11',
+        'step-12',
+        'protected-md-p',
+        'protected-code-block'
+      ]) {
+        assert.equal(
+          restoredSnap[id],
+          beforeSnap[id],
+          `关闭开关后节点 ${id} 必须 100% 还原为原始英文`
+        );
       }
-    } catch { }
-    try { server?.close(); } catch { }
-    await new Promise((r) => setTimeout(r, 400));
-    for (const dir of [isoProfileDir, isoTmpDir]) {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        try {
-          fs.rmSync(dir, { recursive: true, force: true });
-          break;
-        } catch {
-          await new Promise((r) => setTimeout(r, 250));
+      await saveShot('04-toggled-off-lossless-restored.png');
+      assert.equal(
+        cdp.exceptions.length,
+        0,
+        `页面不得存在未捕获异常: ${JSON.stringify(cdp.exceptions)}`
+      );
+    } finally {
+      try {
+        cdp?.close();
+      } catch {}
+      try {
+        if (browserProc && !browserProc.killed) {
+          browserProc.kill();
+        }
+      } catch {}
+      try {
+        server?.close();
+      } catch {}
+      await new Promise((r) => setTimeout(r, 400));
+      for (const dir of [isoProfileDir, isoTmpDir]) {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          try {
+            fs.rmSync(dir, { recursive: true, force: true });
+            break;
+          } catch {
+            await new Promise((r) => setTimeout(r, 250));
+          }
         }
       }
     }
   }
-});
+);

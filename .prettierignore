@@ -6,3 +6,8 @@ node_modules/
 package-lock.json
 *.png
 *.jpg
+lib/meter-renderer.js
+# src/renderer/*.js uses single-line __AG_TR__ and allowlist patterns audited by scripts/check-i18n-strict.js
+src/renderer/*.js
+native/acv-native/target/
+native/bin/

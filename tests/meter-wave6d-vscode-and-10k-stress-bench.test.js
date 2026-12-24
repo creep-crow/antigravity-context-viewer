@@ -62,21 +62,58 @@ function createInstrumentedStatusBarItem() {
   };
   const item = {
     counts,
-    get text() { return state.text; },
-    set text(v) { counts.textWrites += 1; state.text = v; },
-    get tooltip() { return state.tooltip; },
-    set tooltip(v) { counts.tooltipWrites += 1; state.tooltip = v; },
-    get color() { return state.color; },
-    set color(v) { counts.colorWrites += 1; state.color = v; },
-    get backgroundColor() { return state.backgroundColor; },
-    set backgroundColor(v) { counts.backgroundColorWrites += 1; state.backgroundColor = v; },
-    get command() { return state.command; },
-    set command(v) { state.command = v; },
-    get visible() { return state.visible; },
-    get disposed() { return state.disposed; },
-    show() { counts.showCalls += 1; state.visible = true; },
-    hide() { counts.hideCalls += 1; state.visible = false; },
-    dispose() { counts.disposeCalls += 1; state.disposed = true; }
+    get text() {
+      return state.text;
+    },
+    set text(v) {
+      counts.textWrites += 1;
+      state.text = v;
+    },
+    get tooltip() {
+      return state.tooltip;
+    },
+    set tooltip(v) {
+      counts.tooltipWrites += 1;
+      state.tooltip = v;
+    },
+    get color() {
+      return state.color;
+    },
+    set color(v) {
+      counts.colorWrites += 1;
+      state.color = v;
+    },
+    get backgroundColor() {
+      return state.backgroundColor;
+    },
+    set backgroundColor(v) {
+      counts.backgroundColorWrites += 1;
+      state.backgroundColor = v;
+    },
+    get command() {
+      return state.command;
+    },
+    set command(v) {
+      state.command = v;
+    },
+    get visible() {
+      return state.visible;
+    },
+    get disposed() {
+      return state.disposed;
+    },
+    show() {
+      counts.showCalls += 1;
+      state.visible = true;
+    },
+    hide() {
+      counts.hideCalls += 1;
+      state.visible = false;
+    },
+    dispose() {
+      counts.disposeCalls += 1;
+      state.disposed = true;
+    }
   };
   return item;
 }
@@ -103,7 +140,10 @@ test('W6-D status-bar: 签名脏检查跳过重复属性赋值、细粒度更新
     backgroundColor: undefined
   });
 
-  const firstRes = applyStatusBarState(item, formatted, { visible: true, ThemeColor: MockThemeColor });
+  const firstRes = applyStatusBarState(item, formatted, {
+    visible: true,
+    ThemeColor: MockThemeColor
+  });
   assert.equal(firstRes.updated, true);
   assert.equal(firstRes.visibilityChanged, true);
   assert.equal(firstRes.signature, sigA);
@@ -119,7 +159,10 @@ test('W6-D status-bar: 签名脏检查跳过重复属性赋值、细粒度更新
   assert.equal(item.counts.showCalls, 1);
 
   const textOnlyChanged = { ...formatted, text: '$(pulse) AGY: 121K (12%) · 68%' };
-  const textRes = applyStatusBarState(item, textOnlyChanged, { visible: true, ThemeColor: MockThemeColor });
+  const textRes = applyStatusBarState(item, textOnlyChanged, {
+    visible: true,
+    ThemeColor: MockThemeColor
+  });
   assert.equal(textRes.updated, true);
   assert.equal(item.counts.textWrites, 2);
   assert.equal(item.counts.tooltipWrites, 1, 'tooltip 未变时不应重写 tooltip');
@@ -130,19 +173,28 @@ test('W6-D status-bar: 签名脏检查跳过重复属性赋值、细粒度更新
     ...formatStatusBarState(warnSummary, { lowQuotaThresholdPct: 20, lang: 'en' }),
     color: new MockThemeColor('statusBarItem.warningForeground')
   };
-  const warnRes = applyStatusBarState(item, warnState, { visible: true, ThemeColor: MockThemeColor });
+  const warnRes = applyStatusBarState(item, warnState, {
+    visible: true,
+    ThemeColor: MockThemeColor
+  });
   assert.equal(warnRes.updated, true);
   assert.equal(item.backgroundColor?.id, 'statusBarItem.warningBackground');
   assert.equal(item.color?.id, 'statusBarItem.warningForeground');
   assert.equal(item.counts.backgroundColorWrites, 2);
   assert.equal(item.counts.colorWrites, 1);
 
-  const warnDup = applyStatusBarState(item, warnState, { visible: true, ThemeColor: MockThemeColor });
+  const warnDup = applyStatusBarState(item, warnState, {
+    visible: true,
+    ThemeColor: MockThemeColor
+  });
   assert.equal(warnDup.updated, false);
   assert.equal(item.counts.backgroundColorWrites, 2);
   assert.equal(item.counts.colorWrites, 1);
 
-  const recoverRes = applyStatusBarState(item, formatted, { visible: true, ThemeColor: MockThemeColor });
+  const recoverRes = applyStatusBarState(item, formatted, {
+    visible: true,
+    ThemeColor: MockThemeColor
+  });
   assert.equal(recoverRes.updated, true);
   assert.equal(item.backgroundColor, undefined);
   assert.equal(item.color, undefined);
@@ -154,7 +206,10 @@ test('W6-D status-bar: 签名脏检查跳过重复属性赋值、细粒度更新
   assert.equal(item.counts.hideCalls, 1);
 
   const writesBeforeReshow = item.counts.tooltipWrites;
-  const reshow = applyStatusBarState(item, formatted, { visible: true, ThemeColor: MockThemeColor });
+  const reshow = applyStatusBarState(item, formatted, {
+    visible: true,
+    ThemeColor: MockThemeColor
+  });
   assert.equal(reshow.updated, false);
   assert.equal(reshow.visibilityChanged, true);
   assert.equal(item.counts.showCalls, 2);
@@ -169,7 +224,11 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
   const trackDisp = (name) => {
     const rec = { name, disposed: false };
     disposablesLog.push(rec);
-    return { dispose() { rec.disposed = true; } };
+    return {
+      dispose() {
+        rec.disposed = true;
+      }
+    };
   };
 
   const activeIntervals = new Map();
@@ -208,7 +267,9 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
       options: null,
       html: '',
       posted,
-      asWebviewUri: uri => ({ toString: () => `vscode-webview://wave6d-test/${path.basename(uri.fsPath)}` }),
+      asWebviewUri: (uri) => ({
+        toString: () => `vscode-webview://wave6d-test/${path.basename(uri.fsPath)}`
+      }),
       postMessage(msg) {
         posted.push(msg);
         return Promise.resolve(true);
@@ -217,7 +278,9 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
         msgHandler = fn;
         return trackDisp('webview.onDidReceiveMessage');
       },
-      triggerMessage: async msg => { if (msgHandler) await msgHandler(msg); }
+      triggerMessage: async (msg) => {
+        if (msgHandler) await msgHandler(msg);
+      }
     };
   };
 
@@ -228,27 +291,30 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
     ViewColumn: { Active: 1, Beside: 2 },
     ThemeColor: MockThemeColor,
     Uri: {
-      file: p => ({ fsPath: p, toString: () => `file://${p}` }),
-      parse: u => ({ toString: () => u })
+      file: (p) => ({ fsPath: p, toString: () => `file://${p}` }),
+      parse: (u) => ({ toString: () => u })
     },
     env: { language: 'en' },
     workspace: {
       workspaceFolders: [{ uri: { fsPath: 'C:\\Work\\Wave6D' } }],
       getConfiguration: () => ({
-        get: (k, def) => ({
-          refreshIntervalMs: 5000,
-          showStatusBar: true,
-          defaultPanel: 'context',
-          lowQuotaThresholdPct: 20
-        }[k] ?? def)
+        get: (k, def) =>
+          ({
+            refreshIntervalMs: 5000,
+            showStatusBar: true,
+            defaultPanel: 'context',
+            lowQuotaThresholdPct: 20
+          })[k] ?? def
       }),
       onDidChangeConfiguration: () => trackDisp('workspace.onDidChangeConfiguration')
     },
     window: {
       createStatusBarItem: () => statusBarItem,
       createOutputChannel: () => ({
-        appendLine: line => outputChannelRec.lines.push(line),
-        dispose: () => { outputChannelRec.disposed = true; }
+        appendLine: (line) => outputChannelRec.lines.push(line),
+        dispose: () => {
+          outputChannelRec.disposed = true;
+        }
       }),
       registerWebviewViewProvider: (_id, provider) => {
         registeredProvider = provider;
@@ -262,7 +328,9 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
           title,
           visible: true,
           webview: wv,
-          reveal() { this.visible = true; },
+          reveal() {
+            this.visible = true;
+          },
           onDidChangeViewState(fn) {
             viewStateHandler = fn;
             return trackDisp('panel.onDidChangeViewState');
@@ -303,12 +371,14 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
             return {
               ok: true,
               connected: true,
-              sessions: [{
-                id: `sess-rev-${sessionRevision}`,
-                title: `Session Revision ${sessionRevision}`,
-                workspaceMatched: true,
-                stepCount: sessionRevision * 10
-              }],
+              sessions: [
+                {
+                  id: `sess-rev-${sessionRevision}`,
+                  title: `Session Revision ${sessionRevision}`,
+                  workspaceMatched: true,
+                  stepCount: sessionRevision * 10
+                }
+              ],
               activeSessionId: `sess-rev-${sessionRevision}`,
               workspaceUnmatched: false,
               noWorkspaceFolder: false
@@ -329,7 +399,9 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
           }
           return { ok: true };
         },
-        dispose() { bridgeDisposed = true; }
+        dispose() {
+          bridgeDisposed = true;
+        }
       })
     }
   });
@@ -341,7 +413,11 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
   for (let i = 0; i < 8; i++) {
     await ctrl.refreshAll({ force: false });
   }
-  assert.equal(statusBarItem.counts.tooltipWrites, tooltipWritesAfterConnect, '相同状态栏指标轮询不应重写 tooltip');
+  assert.equal(
+    statusBarItem.counts.tooltipWrites,
+    tooltipWritesAfterConnect,
+    '相同状态栏指标轮询不应重写 tooltip'
+  );
   assert.ok(ctrl.getStateForTest().statusBarSkippedCount >= 8);
 
   const sidebarWv = makeMockWebview();
@@ -363,24 +439,40 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
 
   mockSidebarView.visible = false;
   visHandler();
-  assert.equal(ctrl.getStateForTest().currentPollingIntervalMs, 15000, '侧边栏折叠后应降频至 3x (15000ms)');
+  assert.equal(
+    ctrl.getStateForTest().currentPollingIntervalMs,
+    15000,
+    '侧边栏折叠后应降频至 3x (15000ms)'
+  );
 
   sidebarWv.posted.length = 0;
   for (let rev = 2; rev <= 6; rev++) {
     sessionRevision = rev;
     await ctrl.refreshAll({ force: true });
   }
-  assert.equal(sidebarWv.posted.length, 0, '侧边栏不可见期间不应向 Webview 推送任何 sessions-update');
+  assert.equal(
+    sidebarWv.posted.length,
+    0,
+    '侧边栏不可见期间不应向 Webview 推送任何 sessions-update'
+  );
   assert.equal(ctrl.getStateForTest().sidebarPendingSessionsDirty, true);
   assert.ok(ctrl.getStateForTest().skippedHiddenPosts >= 5);
 
   mockSidebarView.visible = true;
   visHandler();
-  const immediateSessionsMsg = sidebarWv.posted.find(m => m.type === 'sessions-update');
+  const immediateSessionsMsg = sidebarWv.posted.find((m) => m.type === 'sessions-update');
   assert.ok(immediateSessionsMsg, '侧边栏变为 visible 后必须 0ms 同步补推最新一帧 sessions-update');
-  assert.equal(immediateSessionsMsg.activeSessionId, 'sess-rev-6', '补推的应为最新第 6 帧而非陈旧快照');
+  assert.equal(
+    immediateSessionsMsg.activeSessionId,
+    'sess-rev-6',
+    '补推的应为最新第 6 帧而非陈旧快照'
+  );
   assert.equal(ctrl.getStateForTest().sidebarPendingSessionsDirty, false);
-  assert.equal(ctrl.getStateForTest().currentPollingIntervalMs, 5000, '侧边栏恢复可见后应立即恢复正常轮询间隔');
+  assert.equal(
+    ctrl.getStateForTest().currentPollingIntervalMs,
+    5000,
+    '侧边栏恢复可见后应立即恢复正常轮询间隔'
+  );
 
   ctrl.openDashboardPanel('quota');
   assert.ok(createdEditorPanel);
@@ -389,14 +481,20 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
   sessionRevision = 7;
   await ctrl.refreshAll({ force: true });
   assert.equal(
-    createdEditorPanel.webview.posted.filter(m => m.type === 'sessions-update').length,
+    createdEditorPanel.webview.posted.filter((m) => m.type === 'sessions-update').length,
     0,
     '不可见 editorPanel 不应推送 sessions-update'
   );
   assert.equal(ctrl.getStateForTest().editorPanelPendingSessionsDirty, true);
   createdEditorPanel.emitViewState(true);
-  const flushedPanelMsg = createdEditorPanel.webview.posted.find(m => m.type === 'sessions-update');
-  assert.equal(flushedPanelMsg?.activeSessionId, 'sess-rev-7', 'editorPanel 恢复可见后应立即补推最新帧');
+  const flushedPanelMsg = createdEditorPanel.webview.posted.find(
+    (m) => m.type === 'sessions-update'
+  );
+  assert.equal(
+    flushedPanelMsg?.activeSessionId,
+    'sess-rev-7',
+    'editorPanel 恢复可见后应立即补推最新帧'
+  );
 
   ctrl.dispose();
   assert.equal(activeIntervals.size, 0, 'dispose 后不应残留任何 setInterval');
@@ -404,7 +502,7 @@ test('W6-D extension: 侧边栏折叠跳过 postMessage + 智能降频 + 可见 
   assert.equal(statusBarItem.disposed, true);
   assert.equal(outputChannelRec.disposed, true);
   assert.equal(bridgeDisposed, true);
-  const leakedDisposables = disposablesLog.filter(d => !d.disposed).map(d => d.name);
+  const leakedDisposables = disposablesLog.filter((d) => !d.disposed).map((d) => d.name);
   assert.deepEqual(leakedDisposables, [], `存在未释放事件句柄: ${leakedDisposables.join(', ')}`);
 });
 
@@ -443,7 +541,9 @@ test('W6-D i18n & webview-html: 21 语内存缓存复用、恶意路径穿越拦
     readFileCalls += 1;
     return origReadFileSync.apply(this, args);
   };
-  tCtx.after(() => { fs.readFileSync = origReadFileSync; });
+  tCtx.after(() => {
+    fs.readFileSync = origReadFileSync;
+  });
 
   const ja1 = loadPanelLocaleBundle('ja', runtimeDir);
   assert.ok(ja1 && typeof ja1 === 'object');
@@ -457,7 +557,9 @@ test('W6-D i18n & webview-html: 21 语内存缓存复用、恶意路径穿越拦
   assert.strictEqual(ja4, ja1, '大小写/下划线变体 JA_jp 应规范化命中 ja 缓存');
   assert.equal(readFileCalls, 1, '缓存命中期间读盘次数应保持为 1');
 
-  const extraLocales = SUPPORTED_VSCODE_LOCALES.filter(c => !['en', 'zh-CN', 'zh-TW'].includes(c));
+  const extraLocales = SUPPORTED_VSCODE_LOCALES.filter(
+    (c) => !['en', 'zh-CN', 'zh-TW'].includes(c)
+  );
   assert.equal(extraLocales.length, 18);
   for (const code of extraLocales) {
     const bundleA = loadPanelLocaleBundle(code, runtimeDir);
@@ -508,7 +610,10 @@ test('W6-D i18n & webview-html: 21 语内存缓存复用、恶意路径穿越拦
   }
   const htmlBenchMs = performance.now() - t0;
   assert.ok(lastHtmlLen > 100000);
-  assert.ok(htmlBenchMs < 2000, `50 次大语言包 Webview HTML 构建耗时过长: ${htmlBenchMs.toFixed(2)}ms`);
+  assert.ok(
+    htmlBenchMs < 2000,
+    `50 次大语言包 Webview HTML 构建耗时过长: ${htmlBenchMs.toFixed(2)}ms`
+  );
 
   const escaped = serializeBootConfigJson({ a: '</script>&\u2028\u2029' });
   assert.equal(escaped, '{"a":"\\u003c/script\\u003e\\u0026\\u2028\\u2029"}');
@@ -533,15 +638,16 @@ test('W6-D 10,000 轮全栈压测: transcript.jsonl 流式增量采集 + 零未�
   const INCR_BATCH_SIZE = 10;
   const baseEpochMs = Date.UTC(2026, 11, 1, 0, 0, 0);
 
-  const makeTurnLine = (idx) => JSON.stringify({
-    created_at: new Date(baseEpochMs + idx * 1000).toISOString(),
-    stepIndex: idx + 1,
-    model: idx % 2 === 0 ? 'gemini-3.5-pro' : 'claude-sonnet-4-6',
-    input_tokens: 1200 + (idx % 500),
-    output_tokens: 240 + (idx % 120),
-    cache_read_tokens: 800 + (idx % 300),
-    note: `第${idx + 1}轮上下文增量基准验证 payload-${idx}`
-  }) + '\n';
+  const makeTurnLine = (idx) =>
+    JSON.stringify({
+      created_at: new Date(baseEpochMs + idx * 1000).toISOString(),
+      stepIndex: idx + 1,
+      model: idx % 2 === 0 ? 'gemini-3.5-pro' : 'claude-sonnet-4-6',
+      input_tokens: 1200 + (idx % 500),
+      output_tokens: 240 + (idx % 120),
+      cache_read_tokens: 800 + (idx % 300),
+      note: `第${idx + 1}轮上下文增量基准验证 payload-${idx}`
+    }) + '\n';
 
   const baseChunks = new Array(BASE_TURNS);
   for (let i = 0; i < BASE_TURNS; i++) {
@@ -618,9 +724,16 @@ test('W6-D 10,000 轮全栈压测: transcript.jsonl 流式增量采集 + 零未�
     incrTotalBytes < finalSize * 0.05,
     `10 批增量续读总字节 (${incrTotalBytes}) 应远小于全文件 (${finalSize})`
   );
-  assert.ok(incrTotalMs < 1000, `10 批增量续读总耗时应处于毫秒级预算内: ${incrTotalMs.toFixed(2)}ms`);
+  assert.ok(
+    incrTotalMs < 1000,
+    `10 批增量续读总耗时应处于毫秒级预算内: ${incrTotalMs.toFixed(2)}ms`
+  );
   assert.equal(openFds.size, 0, '压测结束后未关闭句柄数必须为 0');
-  assert.equal(openCount, closeCount, `openSync (${openCount}) 与 closeSync (${closeCount}) 必须完全配对`);
+  assert.equal(
+    openCount,
+    closeCount,
+    `openSync (${openCount}) 与 closeSync (${closeCount}) 必须完全配对`
+  );
 
   const QUOTA_SAMPLES = 10000;
   const thirtyDaysMs = 30 * 86400000;
@@ -637,7 +750,7 @@ test('W6-D 10,000 轮全栈压测: transcript.jsonl 流式增量采集 + 零未�
       accountScopeKey: accounts[i & 1],
       poolKey: pools[(i >> 1) & 1],
       windowKey: i % 3 === 0 ? '5h' : 'weekly',
-      deltaPp: 0.1 + ((i % 7) * 0.05)
+      deltaPp: 0.1 + (i % 7) * 0.05
     };
   }
 
@@ -684,7 +797,10 @@ test('W6-D 10,000 轮全栈压测: transcript.jsonl 流式增量采集 + 零未�
   assert.equal(q5h.stats.strategy, 'binary_search');
   assert.equal(q7d.stats.strategy, 'binary_search');
   assert.equal(q30d.stats.strategy, 'binary_search');
-  assert.ok(q5h.stats.skippedHeadCount > 9800, `5h 窗口应通过二分跳过绝大多数历史样本: skipped=${q5h.stats.skippedHeadCount}`);
+  assert.ok(
+    q5h.stats.skippedHeadCount > 9800,
+    `5h 窗口应通过二分跳过绝大多数历史样本: skipped=${q5h.stats.skippedHeadCount}`
+  );
   assert.equal(q30d.matchedCount, QUOTA_SAMPLES);
   assert.ok(totalTransitionsDelta > 0);
   assert.ok(quotaBenchMs < 500, `10,000 条配额账本聚合耗时过长: ${quotaBenchMs.toFixed(2)}ms`);
@@ -715,25 +831,35 @@ test('W6-D 10,000 轮全栈压测: transcript.jsonl 流式增量采集 + 零未�
 
   const localesDir = path.join(__dirname, '..', 'src', 'renderer', 'locales');
   for (const langSpec of checkLocales.EXTRA_LANGUAGES) {
-    const bundle = JSON.parse(fs.readFileSync(path.join(localesDir, `${langSpec.code}.json`), 'utf8'));
-    const actualKeys = Object.keys(bundle).filter(k => k !== '__phrases__').sort();
-    assert.deepEqual(actualKeys, requiredKeys, `${langSpec.code}.json 键集合与基准目录存在错位或遗漏`);
+    const bundle = JSON.parse(
+      fs.readFileSync(path.join(localesDir, `${langSpec.code}.json`), 'utf8')
+    );
+    const actualKeys = Object.keys(bundle)
+      .filter((k) => k !== '__phrases__')
+      .sort();
+    assert.deepEqual(
+      actualKeys,
+      requiredKeys,
+      `${langSpec.code}.json 键集合与基准目录存在错位或遗漏`
+    );
   }
 
-  console.log(JSON.stringify({
-    bench: 'wave6d-10k-stress',
-    transcriptTurns: TOTAL_TURNS,
-    transcriptBytes: finalSize,
-    coldReadMs: Number(coldReadMs.toFixed(2)),
-    incr10BatchesTotalMs: Number(incrTotalMs.toFixed(2)),
-    incrAvgPerBatchMs: Number((incrTotalMs / INCR_BATCHES).toFixed(3)),
-    incrBytesRead: incrTotalBytes,
-    openCloseFdPairs: `${openCount}/${closeCount}`,
-    unclosedFds: openFds.size,
-    quotaSamples: QUOTA_SAMPLES,
-    quotaAggregateMs: Number(quotaBenchMs.toFixed(2)),
-    localesLanguages: localeReport.totalLanguages,
-    localesTotalKeys: localeReport.totalKeys,
-    localesAuditMs: Number(localeBenchMs.toFixed(2))
-  }));
+  console.log(
+    JSON.stringify({
+      bench: 'wave6d-10k-stress',
+      transcriptTurns: TOTAL_TURNS,
+      transcriptBytes: finalSize,
+      coldReadMs: Number(coldReadMs.toFixed(2)),
+      incr10BatchesTotalMs: Number(incrTotalMs.toFixed(2)),
+      incrAvgPerBatchMs: Number((incrTotalMs / INCR_BATCHES).toFixed(3)),
+      incrBytesRead: incrTotalBytes,
+      openCloseFdPairs: `${openCount}/${closeCount}`,
+      unclosedFds: openFds.size,
+      quotaSamples: QUOTA_SAMPLES,
+      quotaAggregateMs: Number(quotaBenchMs.toFixed(2)),
+      localesLanguages: localeReport.totalLanguages,
+      localesTotalKeys: localeReport.totalKeys,
+      localesAuditMs: Number(localeBenchMs.toFixed(2))
+    })
+  );
 });

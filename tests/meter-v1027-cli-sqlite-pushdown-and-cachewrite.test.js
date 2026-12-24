@@ -69,7 +69,12 @@ test('Round 14-1: scanCliSessions 走 SQLite source 索引下推零全表读，�
     assert.equal(wRes.ok, true);
 
     const streamed = [];
-    const bySrc = storage.forEachSqliteLedgerCallsBySourceSync(ledgerPath, 'cli', (c, k) => streamed.push(k), { requireHot: true });
+    const bySrc = storage.forEachSqliteLedgerCallsBySourceSync(
+      ledgerPath,
+      'cli',
+      (c, k) => streamed.push(k),
+      { requireHot: true }
+    );
     assert.equal(bySrc.ok, true);
     assert.equal(bySrc.scanned, 2);
     assert.equal(streamed.length, 2);
@@ -81,8 +86,12 @@ test('Round 14-1: scanCliSessions 走 SQLite source 索引下推零全表读，�
       stateDir: tmpDir,
       nowMs: baseMs + 130_000
     });
-    assert.equal(collector.getIncrementalReadStatsForTest().ledgerFullReads, 0, 'SQLite source 下推后不应触发 loadPricingLedger 全表反序列化');
-    const sess = snap.sessions.find(s => s.sessionId === 'cli-sess-alpha');
+    assert.equal(
+      collector.getIncrementalReadStatsForTest().ledgerFullReads,
+      0,
+      'SQLite source 下推后不应触发 loadPricingLedger 全表反序列化'
+    );
+    const sess = snap.sessions.find((s) => s.sessionId === 'cli-sess-alpha');
     assert.ok(sess, '应扫描出 cli-sess-alpha 会话');
     assert.equal(sess.sessionInputTokens, 30_000);
     assert.equal(sess.sessionCacheCreationTokens, 120_000);
@@ -130,7 +139,7 @@ test('Round 14-2: CLI transcript.jsonl 尾解析完整透传 cache_creation_toke
       stateDir: tmpDir,
       nowMs: Date.parse(nowIso) + 5000
     });
-    const sess = snap.sessions.find(s => s.sessionId === 'cli-tail-sess');
+    const sess = snap.sessions.find((s) => s.sessionId === 'cli-tail-sess');
     assert.ok(sess);
     assert.equal(sess.sessionInputTokens, 20_000);
     assert.equal(sess.sessionCacheCreationTokens, 80_000);
@@ -183,7 +192,9 @@ test('Round 14-3: archiveColdPricingLedger 迁出冷记录后自动失效 API �
     });
 
     const accountsList = [{ email: 'archive-cache@example.com', accountScopeKey: scopeKey }];
-    const before = collector.computeAccountApiUsageSummary(accountsList, { agDir: tmpDir, nowMs })[scopeKey];
+    const before = collector.computeAccountApiUsageSummary(accountsList, { agDir: tmpDir, nowMs })[
+      scopeKey
+    ];
     assert.equal(before.totalApiCostUsd, 5);
     assert.equal(before.tokenBreakdown.cacheCreationTokens, 50_000);
 
@@ -192,7 +203,9 @@ test('Round 14-3: archiveColdPricingLedger 迁出冷记录后自动失效 API �
     assert.equal(archRes.archivedCount, 1);
     assert.equal(archRes.remainingCount, 1);
 
-    const after = collector.computeAccountApiUsageSummary(accountsList, { agDir: tmpDir, nowMs })[scopeKey];
+    const after = collector.computeAccountApiUsageSummary(accountsList, { agDir: tmpDir, nowMs })[
+      scopeKey
+    ];
     assert.equal(after.totalApiCostUsd, 5);
     assert.equal(after.tokenBreakdown.cacheCreationTokens, 50_000);
     assert.equal(after.callCount, 2);

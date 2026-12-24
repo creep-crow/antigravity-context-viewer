@@ -23,7 +23,9 @@ function createTempSettingsPath() {
     dir,
     settingsPath: path.join(dir, 'custom_plan_v1.json'),
     cleanup() {
-      try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+      } catch {}
     }
   };
 }
@@ -70,28 +72,46 @@ function createMiniDom() {
         type: '',
         style: {},
         _textContent: '',
-        get id() { return attrs.get('id') || ''; },
+        get id() {
+          return attrs.get('id') || '';
+        },
         set id(v) {
           const prev = attrs.get('id');
           if (prev && doc.elementsById.get(prev) === el) doc.elementsById.delete(prev);
           attrs.set('id', String(v || ''));
           if (v) doc.elementsById.set(String(v), el);
         },
-        get className() { return Array.from(classes).join(' '); },
+        get className() {
+          return Array.from(classes).join(' ');
+        },
         set className(v) {
           classes.clear();
-          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+          String(v || '')
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) { cs.forEach((c) => classes.add(c)); },
-          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-          contains(c) { return classes.has(c); },
+          add(...cs) {
+            cs.forEach((c) => classes.add(c));
+          },
+          remove(...cs) {
+            cs.forEach((c) => classes.delete(c));
+          },
+          contains(c) {
+            return classes.has(c);
+          },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) { classes.delete(c); return false; }
-              classes.add(c); return true;
+              if (classes.has(c)) {
+                classes.delete(c);
+                return false;
+              }
+              classes.add(c);
+              return true;
             }
-            if (force) classes.add(c); else classes.delete(c);
+            if (force) classes.add(c);
+            else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -103,7 +123,9 @@ function createMiniDom() {
           el._textContent = String(v ?? '');
           el.children = [];
         },
-        get innerHTML() { return el._innerHTML || ''; },
+        get innerHTML() {
+          return el._innerHTML || '';
+        },
         set innerHTML(v) {
           el._innerHTML = String(v ?? '');
           el.children = [];
@@ -112,15 +134,21 @@ function createMiniDom() {
         get nextSibling() {
           if (!el.parentElement) return null;
           const idx = el.parentElement.children.indexOf(el);
-          return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+          return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
         },
         setAttribute(k, v) {
           attrs.set(String(k), String(v));
           if (k === 'id' && v) doc.elementsById.set(String(v), el);
         },
-        getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-        hasAttribute(k) { return attrs.has(String(k)); },
-        removeAttribute(k) { attrs.delete(String(k)); },
+        getAttribute(k) {
+          return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+        },
+        hasAttribute(k) {
+          return attrs.has(String(k));
+        },
+        removeAttribute(k) {
+          attrs.delete(String(k));
+        },
         appendChild(child) {
           if (!child) return child;
           if (child.parentElement) child.remove();
@@ -152,9 +180,13 @@ function createMiniDom() {
           const fns = listeners.get('click') || [];
           fns.forEach((fn) => fn({ target: el, stopPropagation() {}, preventDefault() {} }));
         },
-        focus() { doc.activeElement = el; },
+        focus() {
+          doc.activeElement = el;
+        },
         select() {},
-        scrollIntoView() { el._scrolledIntoView = true; },
+        scrollIntoView() {
+          el._scrolledIntoView = true;
+        },
         querySelectorAll(sel) {
           const all = [];
           const walk = (n) => {
@@ -169,7 +201,8 @@ function createMiniDom() {
             if (s.startsWith('.')) return node.classList.contains(s.slice(1));
             const attrMatch = s.match(/^\[([^=\]]+)="([^"]*)"\]$/);
             if (attrMatch) return node.getAttribute(attrMatch[1]) === attrMatch[2];
-            if (s === 'input.ag-star-input') return node.tagName === 'INPUT' && node.classList.contains('ag-star-input');
+            if (s === 'input.ag-star-input')
+              return node.tagName === 'INPUT' && node.classList.contains('ag-star-input');
             if (/^[a-zA-Z]+$/.test(s)) return node.tagName === s.toUpperCase();
             return false;
           };
@@ -203,10 +236,12 @@ test('1. 未 Star 账号验证被拒并返回仓库引导，且拒绝非法用�
     });
     if (req.url.startsWith('/users/unstarred-user/starred')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        { starred_at: '2026-12-20T00:00:00Z', repo: { full_name: 'other/repo-a' } },
-        { starred_at: '2026-12-19T00:00:00Z', repo: { full_name: 'other/repo-b' } }
-      ]));
+      res.end(
+        JSON.stringify([
+          { starred_at: '2026-12-20T00:00:00Z', repo: { full_name: 'other/repo-a' } },
+          { starred_at: '2026-12-19T00:00:00Z', repo: { full_name: 'other/repo-b' } }
+        ])
+      );
       return;
     }
     if (req.url.startsWith('/users/ghost-missing/starred')) {
@@ -246,10 +281,13 @@ test('1. 未 Star 账号验证被拒并返回仓库引导，且拒绝非法用�
     assert.equal(starredReq.accept, 'application/vnd.github.star+json');
     assert.equal(starredReq.ua, 'Antigravity-Context-Viewer');
 
-    collector.savePluginSettings({
-      starBadge: { founderThemeActive: true },
-      composerGlow: { enabled: true, colorPreset: 'founders-gold' }
-    }, { settingsPath: tmp.settingsPath });
+    collector.savePluginSettings(
+      {
+        starBadge: { founderThemeActive: true },
+        composerGlow: { enabled: true, colorPreset: 'founders-gold' }
+      },
+      { settingsPath: tmp.settingsPath }
+    );
     const afterSave = collector.getPluginSettings({ settingsPath: tmp.settingsPath });
     assert.equal(afterSave.starBadge.claimed, false);
     assert.equal(afterSave.starBadge.founderThemeActive, false);
@@ -273,9 +311,14 @@ test('2. 已 Star 新账号领取成功、编号锁定、<=5000 创始金徽章�
     }
     if (req.url.startsWith('/users/elvis-founder/starred')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        { starred_at: recentStarIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
-      ]));
+      res.end(
+        JSON.stringify([
+          {
+            starred_at: recentStarIso,
+            repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' }
+          }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -303,12 +346,18 @@ test('2. 已 Star 新账号领取成功、编号锁定、<=5000 创始金徽章�
     assert.equal(vm.mode, 'claimed');
     assert.equal(vm.isFounder, true);
     assert.equal(vm.badgeLabel, '✦ 创世铭牌 NO.3201');
-    assert.equal(fs.existsSync(path.join(tmp.dir, starBadgeBackend.CYBER_NAMEPLATE_SEAL_FILENAME)), true);
+    assert.equal(
+      fs.existsSync(path.join(tmp.dir, starBadgeBackend.CYBER_NAMEPLATE_SEAL_FILENAME)),
+      true
+    );
 
-    collector.savePluginSettings({
-      starBadge: { founderThemeActive: true },
-      composerGlow: { enabled: true, colorPreset: 'founders-gold' }
-    }, { settingsPath: tmp.settingsPath });
+    collector.savePluginSettings(
+      {
+        starBadge: { founderThemeActive: true },
+        composerGlow: { enabled: true, colorPreset: 'founders-gold' }
+      },
+      { settingsPath: tmp.settingsPath }
+    );
     const loadedOn = collector.getPluginSettings({ settingsPath: tmp.settingsPath });
     assert.equal(loadedOn.starBadge.founderThemeActive, true);
     assert.equal(loadedOn.starBadge.badgeNumber, 3201);
@@ -317,24 +366,42 @@ test('2. 已 Star 新账号领取成功、编号锁定、<=5000 创始金徽章�
     const doc = createMiniDom();
     const hostNode = doc.createElement('div');
     const panelNode = doc.createElement('section');
-    assert.equal(starBadgeUi.applyFounderGoldThemeAttrs([hostNode, panelNode], loadedOn.starBadge, { document: doc }), true);
+    assert.equal(
+      starBadgeUi.applyFounderGoldThemeAttrs([hostNode, panelNode], loadedOn.starBadge, {
+        document: doc
+      }),
+      true
+    );
     assert.equal(hostNode.getAttribute('data-founder-gold-theme'), 'true');
     assert.equal(panelNode.getAttribute('data-founder-gold-theme'), 'true');
     assert.equal(hostNode.hasAttribute('data-founder-gold-paused'), false);
 
     doc.hidden = true;
-    starBadgeUi.applyFounderGoldThemeAttrs([hostNode, panelNode], loadedOn.starBadge, { document: doc });
+    starBadgeUi.applyFounderGoldThemeAttrs([hostNode, panelNode], loadedOn.starBadge, {
+      document: doc
+    });
     assert.equal(hostNode.getAttribute('data-founder-gold-paused'), 'true');
 
-    collector.savePluginSettings({ starBadge: { founderThemeActive: false } }, { settingsPath: tmp.settingsPath });
+    collector.savePluginSettings(
+      { starBadge: { founderThemeActive: false } },
+      { settingsPath: tmp.settingsPath }
+    );
     const loadedOff = collector.getPluginSettings({ settingsPath: tmp.settingsPath });
     assert.equal(loadedOff.starBadge.founderThemeActive, false);
     assert.equal(loadedOff.starBadge.claimed, true);
     assert.equal(loadedOff.starBadge.badgeNumber, 3201);
-    assert.equal(starBadgeUi.applyFounderGoldThemeAttrs([hostNode, panelNode], loadedOff.starBadge, { document: doc }), false);
+    assert.equal(
+      starBadgeUi.applyFounderGoldThemeAttrs([hostNode, panelNode], loadedOff.starBadge, {
+        document: doc
+      }),
+      false
+    );
     assert.equal(hostNode.hasAttribute('data-founder-gold-theme'), false);
 
-    const glowCfg = composerGlowMod.normalizeComposerGlowConfig({ enabled: true, colorPreset: 'founders-gold' });
+    const glowCfg = composerGlowMod.normalizeComposerGlowConfig({
+      enabled: true,
+      colorPreset: 'founders-gold'
+    });
     assert.equal(glowCfg.colorPreset, 'founders-gold');
     const goldSpec = composerGlowMod.buildSpectrumGradientCss(glowCfg.weights, 'founders-gold');
     assert.ok(goldSpec.includes('#F5C451') && goldSpec.includes('#A86B14'));
@@ -358,9 +425,11 @@ test('3. 历史早期 starred_at 老用户按幂次曲线估算编号且永久�
     }
     if (req.url.startsWith('/users/early-og/starred')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        { starred_at: oldStarIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
-      ]));
+      res.end(
+        JSON.stringify([
+          { starred_at: oldStarIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -413,9 +482,14 @@ test('4. 超过 5,000 Star 后新领取用户分档为 early 普通早期成员�
     }
     if (req.url.startsWith('/users/late-early-user/starred')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        { starred_at: recentStarIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
-      ]));
+      res.end(
+        JSON.stringify([
+          {
+            starred_at: recentStarIso,
+            repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' }
+          }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -455,9 +529,14 @@ test('5. 重启后（重新加载 collector 与 renderer）徽章编号与专属
     }
     if (req.url.startsWith('/users/persist-hero/starred')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        { starred_at: recentStarIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
-      ]));
+      res.end(
+        JSON.stringify([
+          {
+            starred_at: recentStarIso,
+            repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' }
+          }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -492,7 +571,10 @@ test('5. 重启后（重新加载 collector 与 renderer）徽章编号与专属
 
     const doc = createMiniDom();
     const hostNode = doc.createElement('div');
-    assert.equal(reloadedUi.applyFounderGoldThemeAttrs([hostNode], restored.starBadge, { document: doc }), true);
+    assert.equal(
+      reloadedUi.applyFounderGoldThemeAttrs([hostNode], restored.starBadge, { document: doc }),
+      true
+    );
     assert.equal(hostNode.getAttribute('data-founder-gold-theme'), 'true');
   } finally {
     await srv.close();
@@ -570,7 +652,11 @@ test('6. 6 小时缓存命中零请求；离线断网与 403 限流静默降级�
 
     const verify403 = await collector.verifyStarBadgeAsync(
       { username: 'rate-limited-user' },
-      { settingsPath: tmpWithCache.settingsPath, apiBaseUrl: srv.baseUrl, nowMs: t0 + 7 * 3600 * 1000 }
+      {
+        settingsPath: tmpWithCache.settingsPath,
+        apiBaseUrl: srv.baseUrl,
+        nowMs: t0 + 7 * 3600 * 1000
+      }
     );
     assert.equal(verify403.ok, false);
     assert.equal(verify403.reason, 'rate_limited');
@@ -578,7 +664,9 @@ test('6. 6 小时缓存命中零请求；离线断网与 403 限流静默降级�
 
     const sOffline = await collector.getStarBadgeStatusAsync({
       settingsPath: tmpEmpty.settingsPath,
-      fetchImpl: async () => { throw new Error('ECONNREFUSED'); },
+      fetchImpl: async () => {
+        throw new Error('ECONNREFUSED');
+      },
       nowMs: t0
     });
     assert.equal(sOffline.ok, true);
@@ -639,9 +727,15 @@ test('7. 顶栏紧凑胶囊、内联领取条与设置页“跳转有返回”�
       return s;
     },
     initialBadge: { cachedStars: 3200, cachedAt: Date.now() },
-    onOpenRepo: () => { openedRepoCount += 1; },
-    onVerify: (p) => { verifyUser = p.username; },
-    onToggleTheme: () => { toggledThemeCount += 1; }
+    onOpenRepo: () => {
+      openedRepoCount += 1;
+    },
+    onVerify: (p) => {
+      verifyUser = p.username;
+    },
+    onToggleTheme: () => {
+      toggledThemeCount += 1;
+    }
   });
 
   ctrl.render({ cachedStars: 3200, cachedAt: Date.now() });
@@ -717,15 +811,23 @@ test('7. 顶栏紧凑胶囊、内联领取条与设置页“跳转有返回”�
   let jumpedFrom = null;
   let returnedCount = 0;
   starBadgeUi.initStarBadgeSettings(sRoot, {
-    onJumpToClaim: (p) => { jumpedFrom = p.from; },
-    onBackToPrevious: () => { returnedCount += 1; }
+    onJumpToClaim: (p) => {
+      jumpedFrom = p.from;
+    },
+    onBackToPrevious: () => {
+      returnedCount += 1;
+    }
   });
   lockedBtn.click();
   assert.equal(jumpedFrom, 'appearance-theme');
 
-  starBadgeUi.renderStarBadgeSettings(sRoot, { claimed: false, cachedStars: 3200, cachedAt: Date.now() }, {
-    returnSource: { from: 'composer-glow' }
-  });
+  starBadgeUi.renderStarBadgeSettings(
+    sRoot,
+    { claimed: false, cachedStars: 3200, cachedAt: Date.now() },
+    {
+      returnSource: { from: 'composer-glow' }
+    }
+  );
   assert.equal(backBtn.hidden, false);
   backBtn.click();
   assert.equal(returnedCount, 1);
@@ -737,8 +839,14 @@ test('8. 双端桥接路由、Preload 暴露与严格禁用词/无括号红线�
   assert.equal(liveHost.LIVE_CAPABILITIES.starBadge, true);
 
   assert.equal(hostTransport.DEFAULT_DESKTOP_HOST_CAPABILITIES.starBadge, true);
-  assert.equal(hostTransport.HOST_TRANSPORT_ROUTE_CAPABILITY_MAP['/star-badge-status'], 'starBadge');
-  assert.equal(hostTransport.HOST_TRANSPORT_ROUTE_CAPABILITY_MAP['/star-badge-verify'], 'starBadge');
+  assert.equal(
+    hostTransport.HOST_TRANSPORT_ROUTE_CAPABILITY_MAP['/star-badge-status'],
+    'starBadge'
+  );
+  assert.equal(
+    hostTransport.HOST_TRANSPORT_ROUTE_CAPABILITY_MAP['/star-badge-verify'],
+    'starBadge'
+  );
   assert.equal(hostTransport.HOST_TRANSPORT_READONLY_ROUTES.has('/star-badge-status'), true);
 
   const preloadSrc = modularInstaller.generateMeterPreloadCode();
@@ -756,7 +864,8 @@ test('8. 双端桥接路由、Preload 暴露与严格禁用词/无括号红线�
   assert.ok(sidecarSrc.includes("'/star-badge-verify'"));
 
   const forbiddenRe = /全景驾驶舱|驾驶舱|武器库/;
-  const forbiddenFreeRe = /免费|免費|永久自由可用|自由可用|\bfree\b|gratis|gratuit|kostenlos|無料|무료|бесплатн|безкоштовн|مجان|निःशुल्क|मुफ्त|miễn phí|ฟรี|ücretsiz|bezpłatn|darmow/i;
+  const forbiddenFreeRe =
+    /免费|免費|永久自由可用|自由可用|\bfree\b|gratis|gratuit|kostenlos|無料|무료|бесплатн|безкоштовн|مجان|निःशुल्क|मुफ्त|miễn phí|ฟรี|ücretsiz|bezpłatn|darmow/i;
   for (const rel of ['lib/meter-star-badge.js', 'src/renderer/star-founder-badge.js']) {
     const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.equal(forbiddenRe.test(content), false, `禁止在 ${rel} 中出现禁用词`);
@@ -794,8 +903,16 @@ test('8. 双端桥接路由、Preload 暴露与严格禁用词/无括号红线�
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json'))) {
     const json = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
-    assert.equal(Object.prototype.hasOwnProperty.call(json, 'starBadge.card.switchUser'), false, `${lf} 不得保留 switchUser`);
-    assert.equal(Object.prototype.hasOwnProperty.call(json, 'starBadge.card.reverify'), false, `${lf} 不得保留 reverify`);
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(json, 'starBadge.card.switchUser'),
+      false,
+      `${lf} 不得保留 switchUser`
+    );
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(json, 'starBadge.card.reverify'),
+      false,
+      `${lf} 不得保留 reverify`
+    );
     for (const [k, v] of Object.entries(json)) {
       if (k.startsWith('starBadge.') || k.startsWith('composerGlow.preset.foundersGold')) {
         assert.equal(typeof v, 'string', `${lf}:${k} 必须为字符串`);
@@ -822,54 +939,76 @@ test('9. live-host HTTP 桥接真实支持 GET/POST /star-badge-status 与 POST 
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const port = srv.address().port;
 
-  const sendReq = (method, reqPath, body = null, headers = {}) => new Promise((resolve, reject) => {
-    const raw = body !== null ? JSON.stringify(body) : null;
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: reqPath,
-      method,
-      headers: {
-        Origin: origin,
-        ...(raw !== null ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(raw) } : {}),
-        ...headers
-      }
-    }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
-        let json = null;
-        try { json = text ? JSON.parse(text) : null; } catch { }
-        resolve({ status: res.statusCode, json, text });
-      });
+  const sendReq = (method, reqPath, body = null, headers = {}) =>
+    new Promise((resolve, reject) => {
+      const raw = body !== null ? JSON.stringify(body) : null;
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: reqPath,
+          method,
+          headers: {
+            Origin: origin,
+            ...(raw !== null
+              ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(raw) }
+              : {}),
+            ...headers
+          }
+        },
+        (res) => {
+          const chunks = [];
+          res.on('data', (c) => chunks.push(c));
+          res.on('end', () => {
+            const text = Buffer.concat(chunks).toString('utf8');
+            let json = null;
+            try {
+              json = text ? JSON.parse(text) : null;
+            } catch {}
+            resolve({ status: res.statusCode, json, text });
+          });
+        }
+      );
+      req.on('error', reject);
+      if (raw !== null) req.write(raw);
+      req.end();
     });
-    req.on('error', reject);
-    if (raw !== null) req.write(raw);
-    req.end();
-  });
 
   try {
     const unauth = await sendReq('GET', '/star-badge-status?offlineOnly=1');
     assert.equal(unauth.status, 403);
 
-    const getRes = await sendReq('GET', '/star-badge-status?offlineOnly=1', null, { 'X-AG-Context-Token': secret });
+    const getRes = await sendReq('GET', '/star-badge-status?offlineOnly=1', null, {
+      'X-AG-Context-Token': secret
+    });
     assert.equal(getRes.status, 200);
     assert.equal(getRes.json?.ok, true);
     assert.equal(getRes.json?.founderLimit, 5000);
     assert.equal(typeof getRes.json?.starBadge?.claimed, 'boolean');
 
-    const postRes = await sendReq('POST', '/star-badge-status', { offlineOnly: true }, { 'X-AG-Context-Token': secret });
+    const postRes = await sendReq(
+      'POST',
+      '/star-badge-status',
+      { offlineOnly: true },
+      { 'X-AG-Context-Token': secret }
+    );
     assert.equal(postRes.status, 200);
     assert.equal(postRes.json?.ok, true);
     assert.equal(postRes.json?.founderLimit, 5000);
 
-    const verifyRes = await sendReq('POST', '/star-badge-verify', { username: '--bad--' }, { 'X-AG-Context-Token': secret });
+    const verifyRes = await sendReq(
+      'POST',
+      '/star-badge-verify',
+      { username: '--bad--' },
+      { 'X-AG-Context-Token': secret }
+    );
     assert.equal(verifyRes.status, 200);
     assert.equal(verifyRes.json?.ok, false);
     assert.equal(verifyRes.json?.reason, 'invalid_username');
   } finally {
-    try { handler.dispose?.(); } catch { }
+    try {
+      handler.dispose?.();
+    } catch {}
     await new Promise((resolve) => srv.close(() => resolve()));
     if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
     else process.env.AG_METER_STATE_DIR = prevStateDir;
@@ -888,11 +1027,16 @@ test('10. 一机单次永久绑定锁死：禁止改绑其他账号且 savePlugi
       res.end(JSON.stringify({ stargazers_count: 11 }));
       return;
     }
-    if (req.url.startsWith('/users/first-owner/starred') || req.url.startsWith('/users/second-attacker/starred')) {
+    if (
+      req.url.startsWith('/users/first-owner/starred') ||
+      req.url.startsWith('/users/second-attacker/starred')
+    ) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        { starred_at: recentIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
-      ]));
+      res.end(
+        JSON.stringify([
+          { starred_at: recentIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -900,9 +1044,18 @@ test('10. 一机单次永久绑定锁死：禁止改绑其他账号且 savePlugi
   });
 
   try {
-    collector.savePluginSettings({
-      starBadge: { claimed: true, username: 'fake-spoof', badgeNumber: 1, tier: 'founder', founderThemeActive: true }
-    }, { settingsPath: tmp.settingsPath });
+    collector.savePluginSettings(
+      {
+        starBadge: {
+          claimed: true,
+          username: 'fake-spoof',
+          badgeNumber: 1,
+          tier: 'founder',
+          founderThemeActive: true
+        }
+      },
+      { settingsPath: tmp.settingsPath }
+    );
     const afterSpoof = collector.getPluginSettings({ settingsPath: tmp.settingsPath });
     assert.equal(afterSpoof.starBadge.claimed, false);
     assert.equal(afterSpoof.starBadge.badgeNumber, null);
@@ -925,21 +1078,24 @@ test('10. 一机单次永久绑定锁死：禁止改绑其他账号且 savePlugi
     assert.equal(rebindAttempt.badgeNumber, 11);
 
     collector.savePluginSettings({ starBadge: null }, { settingsPath: tmp.settingsPath });
-    collector.savePluginSettings({
-      starBadge: {
-        username: 'hack-user',
-        claimed: false,
-        badgeNumber: 1,
-        tier: 'early',
-        starredAt: '2020-01-01T00:00:00Z',
-        claimedAt: '2020-01-01T00:00:00Z',
-        _allowReplaceClaim: true,
-        founderThemeActive: true,
-        hideCornerProgress: true,
-        cachedStars: 99,
-        cachedAt: nowMs + 1000
-      }
-    }, { settingsPath: tmp.settingsPath });
+    collector.savePluginSettings(
+      {
+        starBadge: {
+          username: 'hack-user',
+          claimed: false,
+          badgeNumber: 1,
+          tier: 'early',
+          starredAt: '2020-01-01T00:00:00Z',
+          claimedAt: '2020-01-01T00:00:00Z',
+          _allowReplaceClaim: true,
+          founderThemeActive: true,
+          hideCornerProgress: true,
+          cachedStars: 99,
+          cachedAt: nowMs + 1000
+        }
+      },
+      { settingsPath: tmp.settingsPath }
+    );
 
     const locked = collector.getPluginSettings({ settingsPath: tmp.settingsPath });
     assert.equal(locked.starBadge.claimed, true);
@@ -971,9 +1127,11 @@ test('11. 机器指纹封条 cyber-nameplate-seal.json 防跨机拷贝传播校�
     }
     if (req.url.startsWith('/users/alice-dev/starred')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        { starred_at: recentIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
-      ]));
+      res.end(
+        JSON.stringify([
+          { starred_at: recentIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -994,7 +1152,11 @@ test('11. 机器指纹封条 cyber-nameplate-seal.json 防跨机拷贝传播校�
     assert.equal(claimA.ok, true);
     assert.equal(claimA.badgeNumber, 11);
 
-    const expectedFpA = crypto.createHash('sha256').update('WORKSTATION-ALPHA|alice').digest('hex').slice(0, 16);
+    const expectedFpA = crypto
+      .createHash('sha256')
+      .update('WORKSTATION-ALPHA|alice')
+      .digest('hex')
+      .slice(0, 16);
     const sealPathA = path.join(tmpMachineA.dir, starBadgeBackend.CYBER_NAMEPLATE_SEAL_FILENAME);
     assert.equal(fs.existsSync(sealPathA), true);
     const sealJsonA = JSON.parse(fs.readFileSync(sealPathA, 'utf8'));
@@ -1026,7 +1188,10 @@ test('11. 机器指纹封条 cyber-nameplate-seal.json 防跨机拷贝传播校�
     assert.equal(readBNoSeal.starBadge.founderThemeActive, false);
     assert.notEqual(readBNoSeal.composerGlow.colorPreset, 'founders-gold');
 
-    fs.copyFileSync(sealPathA, path.join(tmpMachineB.dir, starBadgeBackend.CYBER_NAMEPLATE_SEAL_FILENAME));
+    fs.copyFileSync(
+      sealPathA,
+      path.join(tmpMachineB.dir, starBadgeBackend.CYBER_NAMEPLATE_SEAL_FILENAME)
+    );
     const readBWrongFp = collector.getPluginSettings({
       settingsPath: tmpMachineB.settingsPath,
       hostname: 'LAPTOP-BETA',
@@ -1068,9 +1233,11 @@ test('12. 非作者机器严禁冒填仓库作者保留账号 elviscjn-cjn，作
     }
     if (req.url.toLowerCase().startsWith('/users/elviscjn-cjn/starred')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        { starred_at: recentIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
-      ]));
+      res.end(
+        JSON.stringify([
+          { starred_at: recentIso, repo: { full_name: 'elviscjn-cjn/antigravity-context-viewer' } }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -1133,7 +1300,12 @@ test('13. 探测本机已登录 gh CLI 并支持插件内一键真点 Star 铸�
     if (args[0] === 'api' && args[1] === 'user') {
       return { ok: true, stdout: 'cyber-pilot\n', stderr: '', code: 0 };
     }
-    if (args[0] === 'api' && args[1] === '-X' && args[2] === 'PUT' && args[3] === '/user/starred/elviscjn-cjn/antigravity-context-viewer') {
+    if (
+      args[0] === 'api' &&
+      args[1] === '-X' &&
+      args[2] === 'PUT' &&
+      args[3] === '/user/starred/elviscjn-cjn/antigravity-context-viewer'
+    ) {
       return { ok: true, stdout: '', stderr: '', code: 0 };
     }
     return { ok: false, stdout: '', stderr: 'unexpected command', code: 1 };
@@ -1176,7 +1348,9 @@ test('13. 探测本机已登录 gh CLI 并支持插件内一键真点 Star 铸�
       },
       oneClickStarAvailable: status.oneClickStarAvailable,
       detectedGithubUser: status.detectedGithubUser,
-      onOneClickStar: () => { compactOneClickTriggered += 1; }
+      onOneClickStar: () => {
+        compactOneClickTriggered += 1;
+      }
     });
     const compactGhLogo = compactUnclaimed.querySelector('[data-testid="ag-star-gh-logo"]');
     assert.ok(compactGhLogo);
@@ -1269,7 +1443,9 @@ test('14. 前端已绑定态彻底净化：无切换用户名按钮、无输入�
     initialBadge: { cachedStars: 11, cachedAt: Date.now() },
     oneClickStarAvailable: true,
     detectedGithubUser: 'cyber-pilot',
-    onOneClickStar: () => { oneClickCalls += 1; }
+    onOneClickStar: () => {
+      oneClickCalls += 1;
+    }
   });
 
   ctrl.setInlineOpen(true);
@@ -1293,7 +1469,11 @@ test('14. 前端已绑定态彻底净化：无切换用户名按钮、无输入�
   assert.equal(inlineBar.querySelectorAll('input').length, 0, '已绑定态严禁出现任何用户名输入框');
   const buttons = inlineBar.querySelectorAll('button');
   for (const b of buttons) {
-    assert.equal(/切换|重新验证|Switch|Re-verify/i.test(b.textContent), false, `已绑定态不得出现改绑或重新验证按钮: ${b.textContent}`);
+    assert.equal(
+      /切换|重新验证|Switch|Re-verify/i.test(b.textContent),
+      false,
+      `已绑定态不得出现改绑或重新验证按钮: ${b.textContent}`
+    );
   }
   const nameplate = inlineBar.querySelector('[data-testid="ag-star-inline-nameplate"]');
   assert.ok(nameplate);
@@ -1332,7 +1512,10 @@ test('14. 前端已绑定态彻底净化：无切换用户名按钮、无输入�
 });
 
 test('15. hideCornerProgress 视图模型、顶栏/内联/精简视图一键关闭卸载 DOM 及设置页开关持久化闭环', () => {
-  const vmDefault = starBadgeUi.buildStarBadgeViewModel({ cachedStars: 2410, cachedAt: Date.now() });
+  const vmDefault = starBadgeUi.buildStarBadgeViewModel({
+    cachedStars: 2410,
+    cachedAt: Date.now()
+  });
   assert.equal(vmDefault.hideCornerProgress, false);
 
   const vmHiddenProgress = starBadgeUi.buildStarBadgeViewModel({
@@ -1387,7 +1570,9 @@ test('15. hideCornerProgress 视图模型、顶栏/内联/精简视图一键关�
     document: doc,
     shadow,
     initialBadge: { cachedStars: 2410, cachedAt: Date.now(), hideCornerProgress: false },
-    onDismiss: () => { dismissCount += 1; }
+    onDismiss: () => {
+      dismissCount += 1;
+    }
   });
 
   ctrl.render({ cachedStars: 2410, cachedAt: Date.now(), hideCornerProgress: false });
@@ -1404,7 +1589,11 @@ test('15. hideCornerProgress 视图模型、顶栏/内联/精简视图一键关�
   assert.equal(inlineBar.hidden, false);
   dismissBtn.click();
   assert.equal(dismissCount, 1);
-  assert.equal(panel.querySelector('#ag-star-corner-pill'), null, '关闭后必须从 DOM 卸载 #ag-star-corner-pill');
+  assert.equal(
+    panel.querySelector('#ag-star-corner-pill'),
+    null,
+    '关闭后必须从 DOM 卸载 #ag-star-corner-pill'
+  );
   assert.equal(pill.parentElement, null);
   assert.equal(inlineBar.hidden, true, '关闭后必须收起内联条');
 
@@ -1428,15 +1617,23 @@ test('15. hideCornerProgress 视图模型、顶栏/内联/精简视图一键关�
 
   // Compact view: dismiss button & null suppression when hideCornerProgress is true
   let compactDismissCount = 0;
-  const compactVisible = starBadgeUi.buildCompactCornerBadgeEl(doc, {
-    cachedStars: 2410,
-    cachedAt: Date.now(),
-    hideCornerProgress: false
-  }, {
-    onDismiss: () => { compactDismissCount += 1; }
-  });
+  const compactVisible = starBadgeUi.buildCompactCornerBadgeEl(
+    doc,
+    {
+      cachedStars: 2410,
+      cachedAt: Date.now(),
+      hideCornerProgress: false
+    },
+    {
+      onDismiss: () => {
+        compactDismissCount += 1;
+      }
+    }
+  );
   assert.ok(compactVisible);
-  const compactDismissBtn = compactVisible.querySelector('[data-testid="ag-compact-star-dismiss-btn"]');
+  const compactDismissBtn = compactVisible.querySelector(
+    '[data-testid="ag-compact-star-dismiss-btn"]'
+  );
   assert.ok(compactDismissBtn);
   assert.equal(compactDismissBtn.getAttribute('aria-label'), 'Dismiss star prompt');
   compactDismissBtn.click();
@@ -1480,7 +1677,9 @@ test('15. hideCornerProgress 视图模型、顶栏/内联/精简视图一键关�
       onToggleHeaderPrompt: () => {
         toggleCalls += 1;
         const saved = collector.savePluginSettings(
-          { starBadge: { ...persistedBadge, hideCornerProgress: !persistedBadge.hideCornerProgress } },
+          {
+            starBadge: { ...persistedBadge, hideCornerProgress: !persistedBadge.hideCornerProgress }
+          },
           { settingsPath: tmp.settingsPath }
         );
         persistedBadge = saved.starBadge || saved.uiPreferences?.starBadge;

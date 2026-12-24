@@ -23,13 +23,23 @@ function createDomHarness() {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncToString() {
       this._el._className = Array.from(this._set).join(' ');
     }
-    add(...cls) { cls.forEach((c) => c && this._set.add(c)); this._syncToString(); }
-    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._syncToString(); }
+    add(...cls) {
+      cls.forEach((c) => c && this._set.add(c));
+      this._syncToString();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this._set.delete(c));
+      this._syncToString();
+    }
     toggle(c, force) {
       const next = force === undefined ? !this._set.has(c) : Boolean(force);
       if (next) this._set.add(c);
@@ -37,7 +47,9 @@ function createDomHarness() {
       this._syncToString();
       return next;
     }
-    contains(c) { return this._set.has(c); }
+    contains(c) {
+      return this._set.has(c);
+    }
   }
 
   class MockElement {
@@ -75,15 +87,27 @@ function createDomHarness() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body) return true;
+        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body)
+          return true;
         cur = cur.parentNode || cur.host || null;
       }
       return false;
     }
-    get id() { return this._id; }
-    set id(v) { this._id = String(v || ''); this.setAttribute('id', this._id); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._syncFromString(this._className); this.attributes.set('class', this._className); }
+    get id() {
+      return this._id;
+    }
+    set id(v) {
+      this._id = String(v || '');
+      this.setAttribute('id', this._id);
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._syncFromString(this._className);
+      this.attributes.set('class', this._className);
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this._textContent + this.children.map((c) => c.textContent).join('');
@@ -92,7 +116,9 @@ function createDomHarness() {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       this.children = [];
@@ -121,8 +147,12 @@ function createDomHarness() {
       const key = String(k);
       return this.attributes.has(key) ? this.attributes.get(key) : null;
     }
-    hasAttribute(k) { return this.attributes.has(String(k)); }
-    removeAttribute(k) { this.attributes.delete(String(k)); }
+    hasAttribute(k) {
+      return this.attributes.has(String(k));
+    }
+    removeAttribute(k) {
+      this.attributes.delete(String(k));
+    }
     appendChild(child) {
       if (!child) return child;
       child.remove();
@@ -191,7 +221,10 @@ function createDomHarness() {
       return this.tagName.toLowerCase() === s.toLowerCase();
     }
     querySelectorAll(sel) {
-      const parts = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
       const out = [];
       const visit = (node) => {
         for (const ch of node.children || []) {
@@ -213,7 +246,9 @@ function createDomHarness() {
     documentElement: null,
     body: null,
     listeners: new Map(),
-    createElement(tag) { return new MockElement(tag, doc); },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
     addEventListener(type, fn) {
       if (!doc.listeners.has(type)) doc.listeners.set(type, new Set());
       doc.listeners.get(type).add(fn);
@@ -224,8 +259,12 @@ function createDomHarness() {
     dispatchEvent(ev) {
       for (const fn of Array.from(doc.listeners.get(ev.type) || [])) fn(ev);
     },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); }
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    }
   };
   doc.documentElement = new MockElement('html', doc);
   doc.body = new MockElement('body', doc);
@@ -259,7 +298,13 @@ test('状态胶囊支持全部 9 态切换、变形动画类、深浅主题与�
   doc.body.appendChild(ctrl.host);
 
   assert.equal(AGStatusPill.STATUS_ORDER.length, 9);
-  ctrl.sync({ sessionId: 'sess-alpha', status: 'draft', theme: 'dark', langPref: 'zh', pluginLang: 'en' });
+  ctrl.sync({
+    sessionId: 'sess-alpha',
+    status: 'draft',
+    theme: 'dark',
+    langPref: 'zh',
+    pluginLang: 'en'
+  });
   assert.equal(ctrl.getState().label, '草稿');
 
   for (const st of AGStatusPill.STATUS_ORDER) {
@@ -269,9 +314,18 @@ test('状态胶囊支持全部 9 态切换、变形动画类、深浅主题与�
     assert.equal(s.label, AGStatusPill.STATUS_LABELS['zh-CN'][st]);
   }
   const rootEl = ctrl.host.shadowRoot.querySelector('#ag-status-pill-root');
-  assert.ok(rootEl.classList.contains('ag-status-pill-is-morphing'), '切换状态时应触发平滑形变动画类名');
+  assert.ok(
+    rootEl.classList.contains('ag-status-pill-is-morphing'),
+    '切换状态时应触发平滑形变动画类名'
+  );
 
-  ctrl.sync({ sessionId: 'sess-alpha', status: 'in_review', theme: 'light', langPref: 'en', pluginLang: 'zh-CN' });
+  ctrl.sync({
+    sessionId: 'sess-alpha',
+    status: 'in_review',
+    theme: 'light',
+    langPref: 'en',
+    pluginLang: 'zh-CN'
+  });
   assert.equal(ctrl.getState().theme, 'light');
   assert.equal(ctrl.getState().lang, 'en');
   assert.equal(ctrl.getState().label, 'In review');
@@ -306,7 +360,10 @@ test('状态胶囊顶层菜单包含 9 项状态及直接归档动作并反馈�
   ctrl.openMenu();
   assert.equal(ctrl.getState().menuOpen, true);
   const menuHost = ctrl.getMenuHost();
-  assert.ok(menuHost && menuHost.parentNode === doc.body, '下拉菜单必须挂载至顶层 body 防止被顶栏 overflow 裁切');
+  assert.ok(
+    menuHost && menuHost.parentNode === doc.body,
+    '下拉菜单必须挂载至顶层 body 防止被顶栏 overflow 裁切'
+  );
 
   const opts = menuHost.shadowRoot.querySelectorAll('.ag-sp-item');
   assert.equal(opts.length, 9);
@@ -334,7 +391,13 @@ test('状态胶囊支持单击主区顺序切换下一状态、右侧箭头展�
     onStatusChange: (status, sid, src) => events.push({ status, sid, src })
   });
   doc.body.appendChild(ctrl.host);
-  ctrl.sync({ sessionId: 'sess-cycle-1', status: 'draft', theme: 'dark', langPref: 'zh', pluginLang: 'zh-CN' });
+  ctrl.sync({
+    sessionId: 'sess-cycle-1',
+    status: 'draft',
+    theme: 'dark',
+    langPref: 'zh',
+    pluginLang: 'zh-CN'
+  });
 
   const mainBtn = ctrl.host.shadowRoot.querySelector('#ag-status-pill-button');
   const caretBtn = ctrl.host.shadowRoot.querySelector('#ag-status-pill-caret-btn');
@@ -356,7 +419,13 @@ test('状态胶囊支持单击主区顺序切换下一状态、右侧箭头展�
   assert.equal(firstOptsBefore.length, 9);
 
   for (let k = 0; k < 20; k++) {
-    ctrl.sync({ sessionId: 'sess-cycle-1', status: 'draft', theme: 'dark', langPref: 'zh', pluginLang: 'zh-CN' });
+    ctrl.sync({
+      sessionId: 'sess-cycle-1',
+      status: 'draft',
+      theme: 'dark',
+      langPref: 'zh',
+      pluginLang: 'zh-CN'
+    });
   }
   const firstOptsAfterSync = menuHost.shadowRoot.querySelectorAll('.ag-sp-item');
   assert.strictEqual(firstOptsAfterSync[0], firstOptsBefore[0], '重复 sync 不得销毁重建菜单 DOM');
@@ -364,7 +433,11 @@ test('状态胶囊支持单击主区顺序切换下一状态、右侧箭头展�
   mainBtn.click();
   assert.equal(ctrl.getState().status, 'todo');
   const firstOptsAfterClick = menuHost.shadowRoot.querySelectorAll('.ag-sp-item');
-  assert.strictEqual(firstOptsAfterClick[1], firstOptsBefore[1], '主区切态应原地同步菜单选中项，避免整菜单闪烁');
+  assert.strictEqual(
+    firstOptsAfterClick[1],
+    firstOptsBefore[1],
+    '主区切态应原地同步菜单选中项，避免整菜单闪烁'
+  );
   assert.equal(firstOptsAfterClick[1].getAttribute('aria-selected'), 'true');
 
   caretBtn.click();
@@ -402,11 +475,27 @@ test('main.js、双设置页与构建配置已完整接线状态胶囊（含每�
 test('状态胶囊外层焦点环仅响应键盘 :focus-visible（不残留鼠标点击外框且不调用 blur）', () => {
   const pillSrc = readUtf8('src/renderer/status-pill.js');
   const stylesSrc = readUtf8('src/renderer/styles.css');
-  assert.doesNotMatch(pillSrc, /\.ag-status-pill-shell:focus-within\b/, '不得使用 :focus-within 导致鼠标点击后残留外框');
-  assert.match(pillSrc, /\.ag-status-pill-shell:has\(:focus-visible\)\s*\{\s*box-shadow:\s*0 0 0 2px var\(--ag-status-pill-focus-ring\);/, '外层容器应改用 :has(:focus-visible) 仅在键盘聚焦时显示焦点环');
-  assert.match(pillSrc, /\.ag-status-pill-btn:active\s*\{\s*transform:\s*scale\(0\.965\);/, '须保留鼠标按下时的即时缩放反馈');
+  assert.doesNotMatch(
+    pillSrc,
+    /\.ag-status-pill-shell:focus-within\b/,
+    '不得使用 :focus-within 导致鼠标点击后残留外框'
+  );
+  assert.match(
+    pillSrc,
+    /\.ag-status-pill-shell:has\(:focus-visible\)\s*\{\s*box-shadow:\s*0 0 0 2px var\(--ag-status-pill-focus-ring\);/,
+    '外层容器应改用 :has(:focus-visible) 仅在键盘聚焦时显示焦点环'
+  );
+  assert.match(
+    pillSrc,
+    /\.ag-status-pill-btn:active\s*\{\s*transform:\s*scale\(0\.965\);/,
+    '须保留鼠标按下时的即时缩放反馈'
+  );
   assert.doesNotMatch(pillSrc, /\.blur\(\)/, '不得用 blur() 强行移走焦点');
-  assert.doesNotMatch(stylesSrc, /\.cp-row:focus-within\b/, '同类复用容器 .cp-row 也应改为 :has(:focus-visible)');
+  assert.doesNotMatch(
+    stylesSrc,
+    /\.cp-row:focus-within\b/,
+    '同类复用容器 .cp-row 也应改为 :has(:focus-visible)'
+  );
   assert.match(stylesSrc, /\.cp-row:has\(:focus-visible\)/);
 });
 
@@ -463,7 +552,11 @@ test('状态胶囊支持无状态态、清除状态选项、自动监测开关�
   const bracketRe = /[()（）]/;
   for (const lang of ['zh-CN', 'zh-TW', 'en']) {
     for (const [k, v] of Object.entries(AGStatusPill.UI_COPY[lang])) {
-      assert.equal(bracketRe.test(String(v)), false, `statusPill UI_COPY.${lang}.${k} 不得含括号: ${v}`);
+      assert.equal(
+        bracketRe.test(String(v)),
+        false,
+        `statusPill UI_COPY.${lang}.${k} 不得含括号: ${v}`
+      );
     }
   }
   const mainSrc = readUtf8('src/renderer/main.js');
@@ -472,9 +565,21 @@ test('状态胶囊支持无状态态、清除状态选项、自动监测开关�
   assert.match(mainSrc, /function evaluateSessionRunningTruth\(/);
   assert.match(mainSrc, /function readHostLiveTrajectoryState\(/);
   assert.match(mainSrc, /function syncAutoSessionStatusForCurrentRoute\(/);
-  assert.doesNotMatch(mainSrc, /syncAutoSessionStatusForCurrentRoute\([^)]*liveSig/, '悬浮球或动态背景派生信号不得再传入自动会话状态机造成闪烁');
-  assert.doesNotMatch(mainSrc, /getLiveHostSignalForDynamicBg/, '不得残留不存在的函数名 getLiveHostSignalForDynamicBg');
-  assert.match(mainSrc, /dynamicBgConfig\?\.dynamicBgKeepInSettings !== false/, '打开设置时应按 dynamicBgKeepInSettings 开关决定是否保持动态背景');
+  assert.doesNotMatch(
+    mainSrc,
+    /syncAutoSessionStatusForCurrentRoute\([^)]*liveSig/,
+    '悬浮球或动态背景派生信号不得再传入自动会话状态机造成闪烁'
+  );
+  assert.doesNotMatch(
+    mainSrc,
+    /getLiveHostSignalForDynamicBg/,
+    '不得残留不存在的函数名 getLiveHostSignalForDynamicBg'
+  );
+  assert.match(
+    mainSrc,
+    /dynamicBgConfig\?\.dynamicBgKeepInSettings !== false/,
+    '打开设置时应按 dynamicBgKeepInSettings 开关决定是否保持动态背景'
+  );
   assert.match(mainSrc, /function detectHostSessionPausedDom\(/);
   assert.match(mainSrc, /onClearStatus:/);
   assert.match(mainSrc, /onAutoToggle:/);
@@ -536,7 +641,10 @@ function createIssue212RendererSandbox(initialPathname) {
   }
 
   function matchComplexSelector(el, rawSelector) {
-    const groups = String(rawSelector || '').split(',').map((g) => g.trim()).filter(Boolean);
+    const groups = String(rawSelector || '')
+      .split(',')
+      .map((g) => g.trim())
+      .filter(Boolean);
     return groups.some((group) => {
       const normalized = group.replace(/^:scope\s*>\s*/, '');
       const parts = normalized.split(/\s+/).filter(Boolean);
@@ -567,18 +675,39 @@ function createIssue212RendererSandbox(initialPathname) {
   }
 
   class SandboxClassList {
-    constructor(el) { this._el = el; this._set = new Set(); }
-    _syncFrom(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
-    _syncTo() { this._el._className = Array.from(this._set).join(' '); this._el._attrs.set('class', this._el._className); }
-    add(...cs) { cs.forEach((c) => c && this._set.add(c)); this._syncTo(); }
-    remove(...cs) { cs.forEach((c) => this._set.delete(c)); this._syncTo(); }
+    constructor(el) {
+      this._el = el;
+      this._set = new Set();
+    }
+    _syncFrom(s) {
+      this._set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
+    _syncTo() {
+      this._el._className = Array.from(this._set).join(' ');
+      this._el._attrs.set('class', this._el._className);
+    }
+    add(...cs) {
+      cs.forEach((c) => c && this._set.add(c));
+      this._syncTo();
+    }
+    remove(...cs) {
+      cs.forEach((c) => this._set.delete(c));
+      this._syncTo();
+    }
     toggle(c, f) {
       const next = f === undefined ? !this._set.has(c) : Boolean(f);
-      if (next) this._set.add(c); else this._set.delete(c);
+      if (next) this._set.add(c);
+      else this._set.delete(c);
       this._syncTo();
       return next;
     }
-    contains(c) { return this._set.has(c); }
+    contains(c) {
+      return this._set.has(c);
+    }
   }
 
   const shadowElements = new Map();
@@ -611,30 +740,62 @@ function createIssue212RendererSandbox(initialPathname) {
           if (p === 'removeProperty') return (k) => t.delete(String(k));
           return t.get(String(p)) || '';
         },
-        set(t, p, v) { t.set(String(p), v == null ? '' : String(v)); return true; }
+        set(t, p, v) {
+          t.set(String(p), v == null ? '' : String(v));
+          return true;
+        }
       });
     }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) return true;
+        if (
+          cur === this.ownerDocument.documentElement ||
+          cur === this.ownerDocument.body ||
+          cur === this.ownerDocument.head
+        )
+          return true;
         cur = cur.parentNode || cur.host || null;
       }
       return false;
     }
-    get id() { return this._id; }
-    set id(v) { this._id = String(v || ''); this.setAttribute('id', this._id); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._syncFrom(this._className); this._attrs.set('class', this._className); }
+    get id() {
+      return this._id;
+    }
+    set id(v) {
+      this._id = String(v || '');
+      this.setAttribute('id', this._id);
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._syncFrom(this._className);
+      this._attrs.set('class', this._className);
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this._textContent + this.children.map((c) => c.textContent).join('');
     }
-    set textContent(v) { this.children = []; this._textContent = String(v ?? ''); }
-    get innerHTML() { return this._innerHTML; }
-    set innerHTML(v) { this._innerHTML = String(v ?? ''); this.children = []; this._textContent = ''; }
-    get firstChild() { return this.children[0] || null; }
-    get firstElementChild() { return this.children[0] || null; }
+    set textContent(v) {
+      this.children = [];
+      this._textContent = String(v ?? '');
+    }
+    get innerHTML() {
+      return this._innerHTML;
+    }
+    set innerHTML(v) {
+      this._innerHTML = String(v ?? '');
+      this.children = [];
+      this._textContent = '';
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
+    get firstElementChild() {
+      return this.children[0] || null;
+    }
     get nextElementSibling() {
       const p = this.parentNode;
       if (!p || !Array.isArray(p.children)) return null;
@@ -654,9 +815,16 @@ function createIssue212RendererSandbox(initialPathname) {
       if (key === 'id') this._id = val;
       if (key === 'class') this.classList._syncFrom(val);
     }
-    getAttribute(k) { const key = String(k); return this._attrs.has(key) ? this._attrs.get(key) : null; }
-    hasAttribute(k) { return this._attrs.has(String(k)); }
-    removeAttribute(k) { this._attrs.delete(String(k)); }
+    getAttribute(k) {
+      const key = String(k);
+      return this._attrs.has(key) ? this._attrs.get(key) : null;
+    }
+    hasAttribute(k) {
+      return this._attrs.has(String(k));
+    }
+    removeAttribute(k) {
+      this._attrs.delete(String(k));
+    }
     appendChild(child) {
       if (!child) return child;
       child.remove();
@@ -687,7 +855,10 @@ function createIssue212RendererSandbox(initialPathname) {
       return this.appendChild(child);
     }
     replaceChildren(...nodes) {
-      for (const c of this.children) { c.parentNode = null; c.parentElement = null; }
+      for (const c of this.children) {
+        c.parentNode = null;
+        c.parentElement = null;
+      }
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
@@ -709,7 +880,9 @@ function createIssue212RendererSandbox(initialPathname) {
       }
       return false;
     }
-    matches(sel) { return matchComplexSelector(this, sel); }
+    matches(sel) {
+      return matchComplexSelector(this, sel);
+    }
     closest(sel) {
       let cur = this;
       while (cur) {
@@ -729,7 +902,9 @@ function createIssue212RendererSandbox(initialPathname) {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     attachShadow() {
       const sr = new SandboxElement('#shadow-root', this.ownerDocument);
       sr.host = this;
@@ -750,15 +925,27 @@ function createIssue212RendererSandbox(initialPathname) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
     dispatchEvent(ev) {
-      const evt = { type: ev.type, target: ev.target || this, preventDefault() {}, stopPropagation() {}, composedPath: () => [this] };
+      const evt = {
+        type: ev.type,
+        target: ev.target || this,
+        preventDefault() {},
+        stopPropagation() {},
+        composedPath: () => [this]
+      };
       for (const fn of Array.from(this.listeners.get(ev.type) || [])) fn(evt);
       return true;
     }
-    click() { this.dispatchEvent({ type: 'click', target: this }); }
+    click() {
+      this.dispatchEvent({ type: 'click', target: this });
+    }
     focus() {}
-    getBoundingClientRect() { return { ...this._rect }; }
+    getBoundingClientRect() {
+      return { ...this._rect };
+    }
   }
 
   const doc = {
@@ -768,17 +955,25 @@ function createIssue212RendererSandbox(initialPathname) {
     body: null,
     activeElement: null,
     listeners: new Map(),
-    createElement(tag) { return new SandboxElement(tag, doc); },
+    createElement(tag) {
+      return new SandboxElement(tag, doc);
+    },
     getElementById(id) {
       return doc.documentElement.querySelector(`#${id}`);
     },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
     addEventListener(type, fn) {
       if (!doc.listeners.has(type)) doc.listeners.set(type, new Set());
       doc.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { doc.listeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      doc.listeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(doc.listeners.get(ev.type) || [])) fn(ev);
       return true;
@@ -796,8 +991,12 @@ function createIssue212RendererSandbox(initialPathname) {
   ]);
   const localStorage = {
     getItem: (k) => (storageMap.has(String(k)) ? storageMap.get(String(k)) : null),
-    setItem: (k, v) => { storageMap.set(String(k), String(v)); },
-    removeItem: (k) => { storageMap.delete(String(k)); }
+    setItem: (k, v) => {
+      storageMap.set(String(k), String(v));
+    },
+    removeItem: (k) => {
+      storageMap.delete(String(k));
+    }
   };
 
   let tickFn = null;
@@ -807,7 +1006,9 @@ function createIssue212RendererSandbox(initialPathname) {
       if (args.length === 0) super(fakeNowMs);
       else super(...args);
     }
-    static now() { return fakeNowMs; }
+    static now() {
+      return fakeNowMs;
+    }
   };
 
   const loc = {
@@ -828,31 +1029,85 @@ function createIssue212RendererSandbox(initialPathname) {
     localStorage,
     location: loc,
     history: { pushState() {}, replaceState() {} },
-    navigator: { userAgent: 'Mozilla/5.0', language: 'zh-CN', clipboard: { writeText: async () => {} } },
+    navigator: {
+      userAgent: 'Mozilla/5.0',
+      language: 'zh-CN',
+      clipboard: { writeText: async () => {} }
+    },
     Date: FakeDate,
     console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
-    getComputedStyle: () => ({ display: 'flex', visibility: 'visible', opacity: '1', flexDirection: 'column', color: 'rgb(255,255,255)', backgroundColor: 'rgb(24,24,27)', fontFamily: 'sans-serif', position: 'relative' }),
+    getComputedStyle: () => ({
+      display: 'flex',
+      visibility: 'visible',
+      opacity: '1',
+      flexDirection: 'column',
+      color: 'rgb(255,255,255)',
+      backgroundColor: 'rgb(24,24,27)',
+      fontFamily: 'sans-serif',
+      position: 'relative'
+    }),
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     setInterval(fn, ms) {
       if (ms === 500 && !tickFn) tickFn = fn;
       return 1;
     },
     clearInterval() {},
-    setTimeout() { return 1; },
+    setTimeout() {
+      return 1;
+    },
     clearTimeout() {},
-    requestAnimationFrame() { return 1; },
+    requestAnimationFrame() {
+      return 1;
+    },
     cancelAnimationFrame() {},
-    MutationObserver: class { observe() {} disconnect() {} },
-    ResizeObserver: class { observe() {} disconnect() {} },
-    IntersectionObserver: class { observe() {} disconnect() {} },
-    CustomEvent: class { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } },
-    Event: class { constructor(type) { this.type = type; } },
-    KeyboardEvent: class { constructor(type, init = {}) { this.type = type; this.key = init.key || ''; } },
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    IntersectionObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    CustomEvent: class {
+      constructor(type, init = {}) {
+        this.type = type;
+        this.detail = init.detail;
+      }
+    },
+    Event: class {
+      constructor(type) {
+        this.type = type;
+      }
+    },
+    KeyboardEvent: class {
+      constructor(type, init = {}) {
+        this.type = type;
+        this.key = init.key || '';
+      }
+    },
     AbortController: globalThis.AbortController,
     URL: globalThis.URL,
     URLSearchParams: globalThis.URLSearchParams,
     Intl: globalThis.Intl,
-    Map, Set, WeakMap, WeakSet, Promise, Array, Object, Number, String, Boolean, RegExp, Math, JSON, Error, TypeError,
+    Map,
+    Set,
+    WeakMap,
+    WeakSet,
+    Promise,
+    Array,
+    Object,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    Math,
+    JSON,
+    Error,
+    TypeError,
     innerWidth: 1440,
     innerHeight: 900,
     screenX: 0,
@@ -863,7 +1118,9 @@ function createIssue212RendererSandbox(initialPathname) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      winListeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(winListeners.get(ev.type) || [])) fn(ev);
       return true;
@@ -884,7 +1141,15 @@ function createIssue212RendererSandbox(initialPathname) {
   appShell.appendChild(titlebar);
   doc.body.appendChild(appShell);
 
-  function buildConversationPane({ sid, focused = true, running = false, paused = false, resumePaused = false, omitCascadeAttr = false, left = 240 }) {
+  function buildConversationPane({
+    sid,
+    focused = true,
+    running = false,
+    paused = false,
+    resumePaused = false,
+    omitCascadeAttr = false,
+    left = 240
+  }) {
     const view = doc.createElement('div');
     view.setAttribute('data-testid', 'conversation-view');
     if (!omitCascadeAttr && sid) view.setAttribute('data-cascade-id', sid);
@@ -900,29 +1165,64 @@ function createIssue212RendererSandbox(initialPathname) {
       const stopBtn = doc.createElement('button');
       stopBtn.setAttribute('data-testid', 'input-cancel-button');
       stopBtn.textContent = 'Stop';
-      stopBtn._rect = { left: left + 460, top: 760, width: 32, height: 32, right: left + 492, bottom: 792 };
+      stopBtn._rect = {
+        left: left + 460,
+        top: 760,
+        width: 32,
+        height: 32,
+        right: left + 492,
+        bottom: 792
+      };
       view.appendChild(stopBtn);
     }
     if (paused) {
       const approveBtn = doc.createElement('button');
       approveBtn.setAttribute('data-testid', 'permission-allow-once');
       approveBtn.textContent = 'Approve';
-      approveBtn._rect = { left: left + 20, top: 300, width: 88, height: 30, right: left + 108, bottom: 330 };
+      approveBtn._rect = {
+        left: left + 20,
+        top: 300,
+        width: 88,
+        height: 30,
+        right: left + 108,
+        bottom: 330
+      };
       view.appendChild(approveBtn);
     }
     if (resumePaused) {
       const resumeBtn = doc.createElement('button');
       resumeBtn.setAttribute('data-testid', 'resume-generation');
       resumeBtn.textContent = 'Continue generation';
-      resumeBtn._rect = { left: left + 20, top: 340, width: 132, height: 30, right: left + 152, bottom: 370 };
+      resumeBtn._rect = {
+        left: left + 20,
+        top: 340,
+        width: 132,
+        height: 30,
+        right: left + 152,
+        bottom: 370
+      };
       view.appendChild(resumeBtn);
     }
 
     const composer = doc.createElement('form');
     composer.className = 'surface-composer';
-    composer._rect = { left: left + 12, top: 720, width: 516, height: 76, right: left + 528, bottom: 796 };
+    composer._rect = {
+      left: left + 12,
+      top: 720,
+      width: 516,
+      height: 76,
+      right: left + 528,
+      bottom: 796
+    };
     const ta = doc.createElement('textarea');
-    ta._rect = { left: left + 16, top: 730, width: 460, height: 48, right: left + 476, bottom: 778 };
+    ta._rect = {
+      left: left + 16,
+      top: 730,
+      width: 460,
+      height: 48,
+      right: left + 476,
+      bottom: 778
+    };
     composer.appendChild(ta);
     const sendBtn = doc.createElement('button');
     sendBtn.setAttribute('type', 'submit');
@@ -943,8 +1243,12 @@ function createIssue212RendererSandbox(initialPathname) {
       vm.runInNewContext(rendererSrc, sandbox, { filename: 'meter-renderer.js' });
       return sandbox.window.__AGContextMeter;
     },
-    tick() { if (tickFn) tickFn(); },
-    advanceTime(ms) { fakeNowMs += ms; },
+    tick() {
+      if (tickFn) tickFn();
+    },
+    advanceTime(ms) {
+      fakeNowMs += ms;
+    },
     getStoredStatus(sid) {
       try {
         const raw = JSON.parse(localStorage.getItem('ag_session_status_map_v1') || '{}');
@@ -976,7 +1280,11 @@ test('Issue #212 回归：跨会话切换、回首页、分屏审批、后台结
   const api = h.boot();
   try {
     h.tick();
-    assert.equal(h.getStoredStatus(SID_A), 'in_progress', '前台运行中的会话 A 应自动标为 in_progress');
+    assert.equal(
+      h.getStoredStatus(SID_A),
+      'in_progress',
+      '前台运行中的会话 A 应自动标为 in_progress'
+    );
     assert.equal(api.getSessionStatusPillStateForTest().state?.sessionId, SID_A);
 
     paneA.remove();
@@ -985,9 +1293,17 @@ test('Issue #212 回归：跨会话切换、回首页、分屏审批、后台结
     h.breadcrumb.textContent = 'Session B';
     api.syncSessionStatusPillForTest();
 
-    assert.equal(h.getStoredStatus(SID_A), 'in_progress', 'DOM 先切到空闲会话 B 时，旧运行中会话 A 不得被误改为 in_review');
+    assert.equal(
+      h.getStoredStatus(SID_A),
+      'in_progress',
+      'DOM 先切到空闲会话 B 时，旧运行中会话 A 不得被误改为 in_review'
+    );
     assert.equal(h.getStoredStatus(SID_B), null, '路由过渡期不得对新会话 B 执行错误自动写回');
-    assert.equal(api.getSessionStatusPillStateForTest().state?.sessionId, SID_B, '快速路径退出后状态胶囊须立即重绑至新会话 B');
+    assert.equal(
+      api.getSessionStatusPillStateForTest().state?.sessionId,
+      SID_B,
+      '快速路径退出后状态胶囊须立即重绑至新会话 B'
+    );
 
     paneB.remove();
     const homeEl = h.doc.createElement('div');
@@ -996,36 +1312,69 @@ test('Issue #212 回归：跨会话切换、回首页、分屏审批、后台结
     h.appShell.appendChild(homeEl);
     h.loc.pathname = '/';
     api.syncSessionStatusPillForTest();
-    assert.equal(api.getSessionStatusPillStateForTest().mounted, false, '切回首页时状态胶囊须立即卸载');
-    assert.equal(h.getStoredStatus(SID_A), 'in_progress', '切回首页时运行中会话 A 不得被空 DOM 提前改为 in_review');
+    assert.equal(
+      api.getSessionStatusPillStateForTest().mounted,
+      false,
+      '切回首页时状态胶囊须立即卸载'
+    );
+    assert.equal(
+      h.getStoredStatus(SID_A),
+      'in_progress',
+      '切回首页时运行中会话 A 不得被空 DOM 提前改为 in_review'
+    );
     h.tick();
-    assert.equal(h.getStoredStatus(SID_A), 'in_progress', '首页执行 tick() 后会话 A 仍须保持 in_progress');
+    assert.equal(
+      h.getStoredStatus(SID_A),
+      'in_progress',
+      '首页执行 tick() 后会话 A 仍须保持 in_progress'
+    );
 
     homeEl.remove();
     paneA = h.buildConversationPane({ sid: SID_A, focused: true, running: true, paused: true });
     h.appShell.appendChild(paneA);
     h.loc.pathname = `/c/${SID_B}`;
     h.tick();
-    assert.equal(h.getStoredStatus(SID_B), null, '旧会话 A 的停止/审批 DOM 未卸载前，新会话 B 不得被误标为 in_progress 或 paused');
+    assert.equal(
+      h.getStoredStatus(SID_B),
+      null,
+      '旧会话 A 的停止/审批 DOM 未卸载前，新会话 B 不得被误标为 in_progress 或 paused'
+    );
 
     paneA.remove();
-    const unlabeledStalePane = h.buildConversationPane({ sid: '', focused: true, running: true, omitCascadeAttr: true });
+    const unlabeledStalePane = h.buildConversationPane({
+      sid: '',
+      focused: true,
+      running: true,
+      omitCascadeAttr: true
+    });
     h.appShell.appendChild(unlabeledStalePane);
     api.syncSessionStatusPillForTest();
-    assert.equal(h.getStoredStatus(SID_B), null, '无 data-cascade-id 的残留 DOM 在路由切换过渡窗口内不得误写新会话 B');
+    assert.equal(
+      h.getStoredStatus(SID_B),
+      null,
+      '无 data-cascade-id 的残留 DOM 在路由切换过渡窗口内不得误写新会话 B'
+    );
 
     unlabeledStalePane.remove();
     paneB = h.buildConversationPane({ sid: SID_B, focused: true, running: true });
     h.appShell.appendChild(paneB);
     h.advanceTime(500);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_B), 'in_progress', 'DOM 确实切换到会话 B 后应正常识别其运行态');
+    assert.equal(
+      h.getStoredStatus(SID_B),
+      'in_progress',
+      'DOM 确实切换到会话 B 后应正常识别其运行态'
+    );
 
     paneB.remove();
     paneB = h.buildConversationPane({ sid: SID_B, focused: true, running: false, paused: true });
     h.appShell.appendChild(paneB);
     api.syncSessionStatusPillForTest();
-    assert.equal(h.getStoredStatus(SID_B), 'in_review', '存在权限审批按钮时应标为待确认 in_review 而非 paused');
+    assert.equal(
+      h.getStoredStatus(SID_B),
+      'in_review',
+      '存在权限审批按钮时应标为待确认 in_review 而非 paused'
+    );
     assert.equal(h.getStoredEntry(SID_B)?.reason, 'awaiting_user_action');
     assert.equal(api.getSessionStatusPillStateForTest().state?.sessionId, SID_B);
     assert.equal(api.getSessionStatusPillStateForTest().state?.status, 'in_review');
@@ -1034,7 +1383,11 @@ test('Issue #212 回归：跨会话切换、回首页、分屏审批、后台结
     paneB = h.buildConversationPane({ sid: SID_B, focused: true, running: false, paused: false });
     h.appShell.appendChild(paneB);
     api.syncSessionStatusPillForTest();
-    assert.equal(h.getStoredStatus(SID_B), 'completed', '审批控件消失后前景会话 B 应自动流转为 completed');
+    assert.equal(
+      h.getStoredStatus(SID_B),
+      'completed',
+      '审批控件消失后前景会话 B 应自动流转为 completed'
+    );
     assert.equal(h.getStoredEntry(SID_B)?.reason, 'completed');
 
     api.setSessionStatusForTest('in_review', SID_B, { source: 'manual' });
@@ -1047,35 +1400,72 @@ test('Issue #212 回归：跨会话切换、回首页、分屏审批、后台结
       isBackground: true,
       foregroundRoute: SID_B
     });
-    assert.equal(bgRes.stored, 'in_review', '后台结束的会话 A 应自动流转为待确认(后台未读)等待用户回访验收');
+    assert.equal(
+      bgRes.stored,
+      'in_review',
+      '后台结束的会话 A 应自动流转为待确认(后台未读)等待用户回访验收'
+    );
     assert.equal(h.getStoredEntry(SID_A)?.reason, 'bg_completed_unread');
-    assert.equal(api.getSessionStatusPillStateForTest().state?.sessionId, SID_B, '后台会话更新不得劫持前台状态胶囊绑定的会话 ID');
-    assert.equal(api.getSessionStatusPillStateForTest().state?.status, 'in_review', '后台会话更新不得篡改前台已手动选定的状态');
+    assert.equal(
+      api.getSessionStatusPillStateForTest().state?.sessionId,
+      SID_B,
+      '后台会话更新不得劫持前台状态胶囊绑定的会话 ID'
+    );
+    assert.equal(
+      api.getSessionStatusPillStateForTest().state?.status,
+      'in_review',
+      '后台会话更新不得篡改前台已手动选定的状态'
+    );
 
     const SID_A_UPPER = SID_A.toUpperCase();
     api.setSessionStatusForTest('in_progress', SID_A, { source: 'auto' });
     api.setSessionStatusForTest('completed', SID_A_UPPER, { source: 'manual' });
     const mapAfterSwitch = api.getSessionStatusPillStateForTest().storedMap;
-    const keysForA = Object.keys(mapAfterSwitch).filter((k) => k.toLowerCase() === SID_A.toLowerCase());
+    const keysForA = Object.keys(mapAfterSwitch).filter(
+      (k) => k.toLowerCase() === SID_A.toLowerCase()
+    );
     assert.equal(keysForA.length, 1, '同一会话切换状态后必须取消先前状态，存储中仅保留 1 个键');
     assert.equal(mapAfterSwitch[keysForA[0]].status, 'completed');
     assert.equal(mapAfterSwitch[keysForA[0]].source, 'manual');
 
     const SID_C = '33333333-3333-4333-8333-333333333333';
     const SID_D = '44444444-4444-4444-8444-444444444444';
-    api.setSessionStatusForTest('in_review', SID_C, { source: 'auto', reason: 'bg_completed_unread' });
+    api.setSessionStatusForTest('in_review', SID_C, {
+      source: 'auto',
+      reason: 'bg_completed_unread'
+    });
     api.setSessionStatusForTest('in_progress', SID_D, { source: 'auto', reason: 'running' });
     const recRes = api.reconcileAutoSessionStatusesForTest({ force: true });
     assert.equal(recRes.changed, true);
-    assert.equal(h.getStoredStatus(SID_C), 'in_review', '已落地的自动终态 in_review 巡检时应持久保留');
-    assert.equal(h.getStoredStatus(SID_D), 'in_review', '后台结束的自动 in_progress 应迁移为待确认(后台未读)而非清空消失');
+    assert.equal(
+      h.getStoredStatus(SID_C),
+      'in_review',
+      '已落地的自动终态 in_review 巡检时应持久保留'
+    );
+    assert.equal(
+      h.getStoredStatus(SID_D),
+      'in_review',
+      '后台结束的自动 in_progress 应迁移为待确认(后台未读)而非清空消失'
+    );
     assert.equal(h.getStoredEntry(SID_D)?.reason, 'bg_completed_unread');
     assert.equal(h.getStoredStatus(SID_A), 'completed', '用户手动选定的 completed 状态须保留');
     assert.equal(h.getStoredStatus(SID_B), 'in_review', '用户手动选定的 in_review 状态须保留');
 
     paneB.remove();
-    const splitLeftA = h.buildConversationPane({ sid: SID_A, focused: false, running: false, paused: true, left: 240 });
-    const splitRightB = h.buildConversationPane({ sid: SID_B, focused: true, running: false, paused: false, left: 820 });
+    const splitLeftA = h.buildConversationPane({
+      sid: SID_A,
+      focused: false,
+      running: false,
+      paused: true,
+      left: 240
+    });
+    const splitRightB = h.buildConversationPane({
+      sid: SID_B,
+      focused: true,
+      running: false,
+      paused: false,
+      left: 820
+    });
     h.appShell.appendChild(splitLeftA);
     h.appShell.appendChild(splitRightB);
     h.loc.pathname = `/c/${SID_A}+${SID_B}`;
@@ -1098,7 +1488,11 @@ test('Issue #212 回归：跨会话切换、回首页、分屏审批、后台结
     h.loc.search = `?focused=${SID_B}`;
     h.advanceTime(500);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_B), 'completed', '同屏切回恢复缓存快照时，过期的 streaming 阶段不得把手动已完成会话 B 改回 in_progress');
+    assert.equal(
+      h.getStoredStatus(SID_B),
+      'completed',
+      '同屏切回恢复缓存快照时，过期的 streaming 阶段不得把手动已完成会话 B 改回 in_progress'
+    );
   } finally {
     api.dispose();
   }
@@ -1133,16 +1527,27 @@ test('防乒乓闪变与升级兼容回归：已完成短回复带假阳性速�
   }
   paneOk.__reactFiber$mock = deepFiber;
 
-  h.localStorage.setItem('ag_session_status_map_v1', JSON.stringify({
-    [SID_LEGACY_REVIEW]: { status: 'in_review', updatedAt: 1000 },
-    [SID_LEGACY_INPROG]: { status: 'in_progress', updatedAt: 1000 }
-  }));
+  h.localStorage.setItem(
+    'ag_session_status_map_v1',
+    JSON.stringify({
+      [SID_LEGACY_REVIEW]: { status: 'in_review', updatedAt: 1000 },
+      [SID_LEGACY_INPROG]: { status: 'in_progress', updatedAt: 1000 }
+    })
+  );
 
   const api = h.boot();
   try {
     api.reconcileAutoSessionStatusesForTest({ force: true });
-    assert.equal(h.getStoredStatus(SID_LEGACY_REVIEW), 'in_review', '老版本无 source 的待确认状态升级后应保留');
-    assert.equal(h.getStoredStatus(SID_LEGACY_INPROG), null, '老版本无 source 的非运行态进行中残留应自动清理');
+    assert.equal(
+      h.getStoredStatus(SID_LEGACY_REVIEW),
+      'in_review',
+      '老版本无 source 的待确认状态升级后应保留'
+    );
+    assert.equal(
+      h.getStoredStatus(SID_LEGACY_INPROG),
+      null,
+      '老版本无 source 的非运行态进行中残留应自动清理'
+    );
 
     api.setComposerStateForTest({
       allTurns: [1],
@@ -1158,7 +1563,11 @@ test('防乒乓闪变与升级兼容回归：已完成短回复带假阳性速�
         pill: api.getSessionStatusPillStateForTest().state?.status || null
       });
     }
-    assert.equal(observed.every((o) => o.stored === null && o.pill === 'none'), true, `已完成会话不得因假阳性速度信号闪烁进行中: ${JSON.stringify(observed)}`);
+    assert.equal(
+      observed.every((o) => o.stored === null && o.pill === 'none'),
+      true,
+      `已完成会话不得因假阳性速度信号闪烁进行中: ${JSON.stringify(observed)}`
+    );
 
     mockStoreState = {
       trajectorySummaries: {
@@ -1190,9 +1599,17 @@ test('防乒乓闪变与升级兼容回归：已完成短回复带假阳性速�
       h.advanceTime(500);
       h.tick();
     }
-    assert.equal(h.getStoredStatus(SID_OK), 'completed', '前景任务正常结束后应自动转为已完成 completed 并保留');
+    assert.equal(
+      h.getStoredStatus(SID_OK),
+      'completed',
+      '前景任务正常结束后应自动转为已完成 completed 并保留'
+    );
     assert.equal(h.getStoredEntry(SID_OK)?.reason, 'completed');
-    assert.equal(h.getStoredStatus(SID_BG), 'in_review', '后台任务正常结束后应自动转为待确认 in_review(后台未读) 等待查看');
+    assert.equal(
+      h.getStoredStatus(SID_BG),
+      'in_review',
+      '后台任务正常结束后应自动转为待确认 in_review(后台未读) 等待查看'
+    );
     assert.equal(h.getStoredEntry(SID_BG)?.reason, 'bg_completed_unread');
     assert.equal(api.getSessionStatusPillStateForTest().state?.status, 'completed');
 
@@ -1204,7 +1621,9 @@ test('防乒乓闪变与升级兼容回归：已完成短回复带假阳性速�
     }
     api.setSessionStatusForTest('completed', SID_OK.toUpperCase(), { source: 'manual' });
     assert.equal(h.getStoredStatus(SID_OK), 'completed');
-    const keysForOk = Object.keys(api.getSessionStatusPillStateForTest().storedMap).filter((k) => k.toLowerCase() === SID_OK);
+    const keysForOk = Object.keys(api.getSessionStatusPillStateForTest().storedMap).filter(
+      (k) => k.toLowerCase() === SID_OK
+    );
     assert.equal(keysForOk.length, 1, '手动切换状态后单会话仅保留唯一状态键');
 
     api.setSessionStatusForTest('in_progress', SID_BG, { source: 'auto' });
@@ -1220,13 +1639,40 @@ test('防乒乓闪变与升级兼容回归：已完成短回复带假阳性速�
 test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 续跑(paused) vs 取消(canceled) vs 报错(blocked)、后台回访消解与手动保护(G3/G4/G5)', () => {
   const collector = require('../lib/meter-collector.js');
   const sanitized = collector.sanitizeSessionStatusMap({
-    'aaaa1111-1111-4111-8111-111111111111': { status: 'in_review', updatedAt: 1000, source: 'auto', reason: 'bg_completed_unread' },
-    'bbbb2222-2222-4222-8222-222222222222': { status: 'in_review', updatedAt: 1000, source: 'manual', reason: 'bg_completed_unread' },
-    'cccc3333-3333-4333-8333-333333333333': { status: 'completed', updatedAt: 1000, source: 'auto', reason: 'bogus_reason' }
+    'aaaa1111-1111-4111-8111-111111111111': {
+      status: 'in_review',
+      updatedAt: 1000,
+      source: 'auto',
+      reason: 'bg_completed_unread'
+    },
+    'bbbb2222-2222-4222-8222-222222222222': {
+      status: 'in_review',
+      updatedAt: 1000,
+      source: 'manual',
+      reason: 'bg_completed_unread'
+    },
+    'cccc3333-3333-4333-8333-333333333333': {
+      status: 'completed',
+      updatedAt: 1000,
+      source: 'auto',
+      reason: 'bogus_reason'
+    }
   });
-  assert.equal(sanitized['aaaa1111-1111-4111-8111-111111111111'].reason, 'bg_completed_unread', '合法 auto reason 须持久化透传');
-  assert.equal(sanitized['bbbb2222-2222-4222-8222-222222222222'].reason, undefined, 'manual 状态不得保留 auto reason');
-  assert.equal(sanitized['cccc3333-3333-4333-8333-333333333333'].reason, undefined, '非法 reason 须被白名单过滤');
+  assert.equal(
+    sanitized['aaaa1111-1111-4111-8111-111111111111'].reason,
+    'bg_completed_unread',
+    '合法 auto reason 须持久化透传'
+  );
+  assert.equal(
+    sanitized['bbbb2222-2222-4222-8222-222222222222'].reason,
+    undefined,
+    'manual 状态不得保留 auto reason'
+  );
+  assert.equal(
+    sanitized['cccc3333-3333-4333-8333-333333333333'].reason,
+    undefined,
+    '非法 reason 须被白名单过滤'
+  );
 
   const SID_FG = 'f1111111-1111-4111-8111-111111111111';
   const SID_BG = 'f2222222-2222-4222-8222-222222222222';
@@ -1256,7 +1702,11 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     mockStoreState = {
       trajectorySummaries: {
         summaries: {
-          [SID_FG]: { summary: 'FG Task', status: 2, waitingSteps: [{ stepIndex: 4, step: { status: 9 } }] },
+          [SID_FG]: {
+            summary: 'FG Task',
+            status: 2,
+            waitingSteps: [{ stepIndex: 4, step: { status: 9 } }]
+          },
           [SID_BG]: { summary: 'BG Task', status: 2, waitingSteps: [] },
           [SID_SHIP]: { summary: 'Shipped Task', status: 1, waitingSteps: [] }
         },
@@ -1265,7 +1715,11 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     };
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_FG), 'in_review', 'waitingSteps 非空时即使 status=2 也应优先标为待确认');
+    assert.equal(
+      h.getStoredStatus(SID_FG),
+      'in_review',
+      'waitingSteps 非空时即使 status=2 也应优先标为待确认'
+    );
     assert.equal(h.getStoredEntry(SID_FG)?.reason, 'awaiting_user_action');
     assert.equal(h.getStoredStatus(SID_BG), 'in_progress', '后台运行会话应自动标为进行中');
 
@@ -1297,7 +1751,11 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     };
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_FG), 'in_progress', '正在取消中暂维持 in_progress 避免中途闪跳');
+    assert.equal(
+      h.getStoredStatus(SID_FG),
+      'in_progress',
+      '正在取消中暂维持 in_progress 避免中途闪跳'
+    );
     mockStoreState = {
       trajectorySummaries: {
         summaries: {
@@ -1310,11 +1768,20 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     };
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_FG), 'canceled', '经历 CANCELING(3) 后落入 IDLE 应精准标为已取消 canceled');
+    assert.equal(
+      h.getStoredStatus(SID_FG),
+      'canceled',
+      '经历 CANCELING(3) 后落入 IDLE 应精准标为已取消 canceled'
+    );
     assert.equal(h.getStoredEntry(SID_FG)?.reason, 'user_canceled');
 
     paneFg.remove();
-    paneFg = h.buildConversationPane({ sid: SID_FG, focused: true, running: false, resumePaused: true });
+    paneFg = h.buildConversationPane({
+      sid: SID_FG,
+      focused: true,
+      running: false,
+      resumePaused: true
+    });
     paneFg.__reactFiber$mock = { memoizedProps: { value: { store: mockStore } }, return: null };
     h.appShell.appendChild(paneFg);
     mockStoreState = {
@@ -1342,20 +1809,37 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     };
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_FG), 'paused', '纯 Continue generation 续跑控件应精准标为已暂停 paused 而非 in_review');
+    assert.equal(
+      h.getStoredStatus(SID_FG),
+      'paused',
+      '纯 Continue generation 续跑控件应精准标为已暂停 paused 而非 in_review'
+    );
     assert.equal(h.getStoredEntry(SID_FG)?.reason, 'paused_resume');
 
     paneFg.remove();
     paneFg = h.buildConversationPane({ sid: SID_FG, focused: true, running: false });
     paneFg.__reactFiber$mock = { memoizedProps: { value: { store: mockStore } }, return: null };
     h.appShell.appendChild(paneFg);
-    api.syncAutoSessionStatusForTest(SID_FG, { route: SID_FG, phase: 'streaming', isGenerating: true });
+    api.syncAutoSessionStatusForTest(SID_FG, {
+      route: SID_FG,
+      phase: 'streaming',
+      isGenerating: true
+    });
     assert.equal(h.getStoredStatus(SID_FG), 'in_progress');
     api.syncAutoSessionStatusForTest(SID_FG, { route: SID_FG, phase: 'idle', isGenerating: false });
     assert.equal(h.getStoredStatus(SID_FG), 'completed');
     h.advanceTime(600);
-    api.syncAutoSessionStatusForTest(SID_FG, { route: SID_FG, phase: 'failed', isGenerating: false, failed: true });
-    assert.equal(h.getStoredStatus(SID_FG), 'blocked', '3s 短纠偏窗内后到报错应将 completed 修正为 blocked');
+    api.syncAutoSessionStatusForTest(SID_FG, {
+      route: SID_FG,
+      phase: 'failed',
+      isGenerating: false,
+      failed: true
+    });
+    assert.equal(
+      h.getStoredStatus(SID_FG),
+      'blocked',
+      '3s 短纠偏窗内后到报错应将 completed 修正为 blocked'
+    );
     assert.equal(h.getStoredEntry(SID_FG)?.reason, 'error_blocked');
 
     paneFg.remove();
@@ -1368,7 +1852,11 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     assert.equal(h.getStoredStatus(SID_BG), 'in_review', '刚切回不足 1.5s 防路过，暂维持待确认');
     h.advanceTime(1600);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_BG), 'completed', '前台停留满 1.5s 后后台未读待确认应自动消解为已完成');
+    assert.equal(
+      h.getStoredStatus(SID_BG),
+      'completed',
+      '前台停留满 1.5s 后后台未读待确认应自动消解为已完成'
+    );
     assert.equal(h.getStoredEntry(SID_BG)?.reason, 'completed');
 
     api.setSessionStatusForTest('todo', SID_BG, { source: 'manual' });
@@ -1389,13 +1877,25 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     };
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_BG), 'in_progress', '非 shipped 手动状态(todo)在新一轮真实启动时应自动转回进行中');
-    assert.equal(h.getStoredStatus(SID_SHIP), 'shipped', '手动已交付 shipped 享受 G3 强保护，新运行不得自动降级');
+    assert.equal(
+      h.getStoredStatus(SID_BG),
+      'in_progress',
+      '非 shipped 手动状态(todo)在新一轮真实启动时应自动转回进行中'
+    );
+    assert.equal(
+      h.getStoredStatus(SID_SHIP),
+      'shipped',
+      '手动已交付 shipped 享受 G3 强保护，新运行不得自动降级'
+    );
 
     api.setSessionStatusForTest('paused', SID_BG, { source: 'manual' });
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_BG), 'paused', '同一轮运行中手动改态为 paused 后不得立刻弹回 in_progress');
+    assert.equal(
+      h.getStoredStatus(SID_BG),
+      'paused',
+      '同一轮运行中手动改态为 paused 后不得立刻弹回 in_progress'
+    );
     mockStoreState = {
       trajectorySummaries: {
         summaries: {
@@ -1408,7 +1908,11 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     };
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_BG), 'paused', '同一轮运行结束时也不得覆写用户在该轮内手动选定的 paused');
+    assert.equal(
+      h.getStoredStatus(SID_BG),
+      'paused',
+      '同一轮运行结束时也不得覆写用户在该轮内手动选定的 paused'
+    );
 
     api.clearSessionStatusForTest(SID_BG);
     assert.equal(h.getStoredStatus(SID_BG), null);
@@ -1427,7 +1931,11 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     };
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_BG), 'in_progress', '下一轮全新运行启动后应重新解锁并自动标为进行中');
+    assert.equal(
+      h.getStoredStatus(SID_BG),
+      'in_progress',
+      '下一轮全新运行启动后应重新解锁并自动标为进行中'
+    );
 
     const stopBtn = h.doc.createElement('button');
     stopBtn.setAttribute('data-testid', 'input-cancel-button');
@@ -1446,10 +1954,17 @@ test('PR2 自动状态机完整门卫矩阵：waitingSteps/审批(in_review) vs 
     };
     h.advanceTime(1200);
     h.tick();
-    assert.equal(h.getStoredStatus(SID_BG), 'canceled', '点击宿主停止按钮后落入 IDLE 应标为 canceled');
+    assert.equal(
+      h.getStoredStatus(SID_BG),
+      'canceled',
+      '点击宿主停止按钮后落入 IDLE 应标为 canceled'
+    );
     assert.equal(h.getStoredEntry(SID_BG)?.reason, 'user_canceled');
 
-    api.setSessionStatusForTest('in_review', SID_BG, { source: 'auto', reason: 'bg_completed_unread' });
+    api.setSessionStatusForTest('in_review', SID_BG, {
+      source: 'auto',
+      reason: 'bg_completed_unread'
+    });
     h.doc.dispatchEvent({ type: 'pointerdown', target: paneBg });
     assert.equal(h.getStoredStatus(SID_BG), 'completed', '前台会话区交互应立即消解后台未读待确认');
     assert.equal(h.getStoredEntry(SID_BG)?.reason, 'completed');

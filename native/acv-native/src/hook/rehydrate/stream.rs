@@ -129,7 +129,7 @@ pub fn tool_args(tc: &Map<String, Value>) -> Result<Map<String, Value>, Abort> {
     }
 }
 
-fn resolve_tool_name<'a>(tc: &'a Map<String, Value>) -> Result<Option<&'a Value>, Abort> {
+fn resolve_tool_name(tc: &Map<String, Value>) -> Result<Option<&Value>, Abort> {
     if let Some(v) = tc.get("name") {
         if py_truthy(v) {
             return Ok(Some(v));
@@ -385,7 +385,8 @@ pub fn stream_full(
             let prompt = redact(py_strip(&txt))?;
             if !prompt.is_empty() {
                 res.prompts.push(prompt.clone());
-                res.entries.push(format!("[User | step {}]\n{}", si, prompt));
+                res.entries
+                    .push(format!("[User | step {}]\n{}", si, prompt));
             }
         } else if rtype == Some("PLANNER_RESPONSE") {
             batch.clear();
@@ -461,13 +462,11 @@ pub fn stream_full(
                     .push(format!("[Assistant | step {}]\n{}", si, combined));
             }
         } else if !matches!(rtype, Some("CHECKPOINT") | Some("SYSTEM_MESSAGE")) {
-            let mut cid_opt: Option<String> = match first_truthy(
-                &rec,
-                &["tool_call_id", "call_id", "toolCallId", "callId"],
-            ) {
-                Some(Value::String(s)) => Some(s.clone()),
-                _ => None,
-            };
+            let mut cid_opt: Option<String> =
+                match first_truthy(&rec, &["tool_call_id", "call_id", "toolCallId", "callId"]) {
+                    Some(Value::String(s)) => Some(s.clone()),
+                    _ => None,
+                };
             if cid_opt.is_none() {
                 let any_truthy_cid =
                     first_truthy(&rec, &["tool_call_id", "call_id", "toolCallId", "callId"])

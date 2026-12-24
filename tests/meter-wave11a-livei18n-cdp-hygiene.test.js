@@ -59,7 +59,14 @@ function makeStatefulCdpFactory(envByWs, hooks = {}) {
         stats.evals++;
         env.evalCalls++;
         if (typeof hooks.onEvaluate === 'function') {
-          const override = await hooks.onEvaluate({ wsUrl, expression, evalOpts, env, client, stats });
+          const override = await hooks.onEvaluate({
+            wsUrl,
+            expression,
+            evalOpts,
+            env,
+            client,
+            stats
+          });
           if (override !== undefined) return override;
         }
         if (expression.includes('isHostPage:')) {
@@ -74,7 +81,8 @@ function makeStatefulCdpFactory(envByWs, hooks = {}) {
         }
         if (expression.includes('i18nActive:')) {
           const chineseActive = Boolean(
-            env.init && (!env.config || (env.config.enabled !== false && env.config.language !== 'en'))
+            env.init &&
+              (!env.config || (env.config.enabled !== false && env.config.language !== 'en'))
           );
           return {
             i18nActive: env.init,
@@ -148,7 +156,11 @@ test('1. 内置 plugin:// 白名单放行、第三方插件隔离与回环 WS �
       `内置前缀 ${prefix} 必须被白名单放行`
     );
   }
-  assert.equal(liveI18n.isAllowedPluginIframeUrl('PLUGIN://SWARM--Board-1/'), true, '白名单判断应大小写不敏感');
+  assert.equal(
+    liveI18n.isAllowedPluginIframeUrl('PLUGIN://SWARM--Board-1/'),
+    true,
+    '白名单判断应大小写不敏感'
+  );
 
   for (const thirdParty of [
     'plugin://figma--canvas/',
@@ -181,20 +193,59 @@ test('1. 内置 plugin:// 白名单放行、第三方插件隔离与回环 WS �
 
   const collected = liveI18n.collectLocalizationTargets({
     pages: [
-      { id: 'host-1', type: 'page', url: 'http://127.0.0.1:5000/chat?token=secret#top', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/host-1' },
-      { id: 'host-dup', type: 'page', url: 'http://127.0.0.1:5000/chat', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/host-1' },
-      { id: 'remote-bad', type: 'page', url: 'https://example.com/', webSocketDebuggerUrl: 'ws://10.0.0.8:58321/devtools/page/remote-bad' },
-      { id: 'wss-bad', type: 'page', url: 'https://127.0.0.1/', webSocketDebuggerUrl: 'wss://127.0.0.1:58321/devtools/page/wss-bad' }
+      {
+        id: 'host-1',
+        type: 'page',
+        url: 'http://127.0.0.1:5000/chat?token=secret#top',
+        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/host-1'
+      },
+      {
+        id: 'host-dup',
+        type: 'page',
+        url: 'http://127.0.0.1:5000/chat',
+        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/host-1'
+      },
+      {
+        id: 'remote-bad',
+        type: 'page',
+        url: 'https://example.com/',
+        webSocketDebuggerUrl: 'ws://10.0.0.8:58321/devtools/page/remote-bad'
+      },
+      {
+        id: 'wss-bad',
+        type: 'page',
+        url: 'https://127.0.0.1/',
+        webSocketDebuggerUrl: 'wss://127.0.0.1:58321/devtools/page/wss-bad'
+      }
     ],
     allPages: [
-      { id: 'iframe-ok', type: 'iframe', url: 'plugin://agy--inspector/?secret=1#h', webSocketDebuggerUrl: 'ws://localhost:58321/devtools/page/iframe-ok' },
-      { id: 'iframe-3p', type: 'iframe', url: 'plugin://marketplace--ext/', webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/iframe-3p' }
+      {
+        id: 'iframe-ok',
+        type: 'iframe',
+        url: 'plugin://agy--inspector/?secret=1#h',
+        webSocketDebuggerUrl: 'ws://localhost:58321/devtools/page/iframe-ok'
+      },
+      {
+        id: 'iframe-3p',
+        type: 'iframe',
+        url: 'plugin://marketplace--ext/',
+        webSocketDebuggerUrl: 'ws://127.0.0.1:58321/devtools/page/iframe-3p'
+      }
     ]
   });
 
-  assert.deepEqual(collected.map(t => t.id), ['host-1', 'iframe-ok']);
-  assert.equal(liveI18n.sanitizeTargetUrl('http://127.0.0.1:5000/chat?token=secret#top'), 'http://127.0.0.1:5000/chat');
-  assert.equal(liveI18n.sanitizeTargetUrl('plugin://agy--inspector/?secret=1#h'), 'plugin://agy--inspector/');
+  assert.deepEqual(
+    collected.map((t) => t.id),
+    ['host-1', 'iframe-ok']
+  );
+  assert.equal(
+    liveI18n.sanitizeTargetUrl('http://127.0.0.1:5000/chat?token=secret#top'),
+    'http://127.0.0.1:5000/chat'
+  );
+  assert.equal(
+    liveI18n.sanitizeTargetUrl('plugin://agy--inspector/?secret=1#h'),
+    'plugin://agy--inspector/'
+  );
 });
 
 test('2. Bundle 与 Asset 有界 LRU 缓存命中、文件改写即时失效与单条淘汰', (t) => {
@@ -208,7 +259,11 @@ test('2. Bundle 与 Asset 有界 LRU 缓存命中、文件改写即时失效与�
   const dictPath = path.join(tmpDir, 'zh-CN.json');
   const runtimePath = path.join(tmpDir, 'i18n-runtime.js');
   fs.writeFileSync(dictPath, JSON.stringify({ exact: { Settings: '设置', Save: '保存' } }), 'utf8');
-  fs.writeFileSync(runtimePath, 'window.__AGY_I18N_INITIALIZED__ = true; window.__AGY_I18N_HOT_UPDATE__ = function(){};', 'utf8');
+  fs.writeFileSync(
+    runtimePath,
+    'window.__AGY_I18N_INITIALIZED__ = true; window.__AGY_I18N_HOT_UPDATE__ = function(){};',
+    'utf8'
+  );
 
   const pastDate = new Date(Date.now() - 10_000);
   fs.utimesSync(dictPath, pastDate, pastDate);
@@ -226,7 +281,11 @@ test('2. Bundle 与 Asset 有界 LRU 缓存命中、文件改写即时失效与�
   assert.equal(s1.bundleMisses, 1);
   assert.equal(s1.bundleHits, 1);
 
-  fs.writeFileSync(dictPath, JSON.stringify({ exact: { Settings: '设置', Save: '保存', Close: '关闭' } }), 'utf8');
+  fs.writeFileSync(
+    dictPath,
+    JSON.stringify({ exact: { Settings: '设置', Save: '保存', Close: '关闭' } }),
+    'utf8'
+  );
   const b3 = liveI18n.buildRuntimeI18nBundle({ dictPath, runtimePath, chineseConfig: cfg });
   assert.notEqual(b3.buildHash, b1.buildHash, '词典改写后必须产出新的 buildHash');
   assert.equal(b3.dictEntries, 3);
@@ -250,13 +309,22 @@ test('3. CDP 注入抛错（pre-check / hot-update / full-inject / close 二次�
     chineseConfig: { enabled: true, language: 'zh-CN', brandTitle: 'english' }
   });
   const wsUrl = 'ws://127.0.0.1:58321/devtools/page/err-page';
-  const target = { id: 'err-page', type: 'page', url: 'http://127.0.0.1:41000/c/err', webSocketDebuggerUrl: wsUrl };
+  const target = {
+    id: 'err-page',
+    type: 'page',
+    url: 'http://127.0.0.1:41000/c/err',
+    webSocketDebuggerUrl: wsUrl
+  };
 
   {
     const env = createMockRuntimeEnv();
     const { factory, stats } = makeStatefulCdpFactory(new Map([[wsUrl, env]]), {
-      onEvaluate: () => { throw new Error('pre_check_boom'); },
-      onClose: () => { throw new Error('close_secondary_boom'); }
+      onEvaluate: () => {
+        throw new Error('pre_check_boom');
+      },
+      onClose: () => {
+        throw new Error('close_secondary_boom');
+      }
     });
     await assert.rejects(
       () => liveI18n.injectRuntimeI18nTarget(target, bundle, { _createCdpClient: factory }),
@@ -303,7 +371,12 @@ test('3. CDP 注入抛错（pre-check / hot-update / full-inject / close 二次�
       }
     });
     const res = await liveI18n.injectRuntimeI18nIntoTargets({
-      chineseConfig: { enabled: true, language: 'zh-CN', brandTitle: 'english', shouldInject: true },
+      chineseConfig: {
+        enabled: true,
+        language: 'zh-CN',
+        brandTitle: 'english',
+        shouldInject: true
+      },
       _discoverCdp: async () => ({
         port: 58321,
         pages: [target],
@@ -337,11 +410,17 @@ test('4. CDP 求值超时与连接迟到竞态均触发确定性关闭且不阻�
     });
     const t0 = Date.now();
     await assert.rejects(
-      () => liveI18n.injectRuntimeI18nTarget(
-        { id: 'hang-eval', type: 'page', url: 'http://127.0.0.1:41000/hang', webSocketDebuggerUrl: wsHangEval },
-        bundle,
-        { _createCdpClient: factory, evalTimeoutMs: 40 }
-      ),
+      () =>
+        liveI18n.injectRuntimeI18nTarget(
+          {
+            id: 'hang-eval',
+            type: 'page',
+            url: 'http://127.0.0.1:41000/hang',
+            webSocketDebuggerUrl: wsHangEval
+          },
+          bundle,
+          { _createCdpClient: factory, evalTimeoutMs: 40 }
+        ),
       /timeout/i
     );
     assert.ok(Date.now() - t0 < 500, '求值超时应快速触发而不能长时间挂起');
@@ -359,11 +438,17 @@ test('4. CDP 求值超时与连接迟到竞态均触发确定性关闭且不阻�
       }
     });
     await assert.rejects(
-      () => liveI18n.injectRuntimeI18nTarget(
-        { id: 'hang-inject', type: 'page', url: 'http://127.0.0.1:41000/hang-inj', webSocketDebuggerUrl: wsHangInject },
-        bundle,
-        { _createCdpClient: factory, evalTimeoutMs: 200, injectTimeoutMs: 40 }
-      ),
+      () =>
+        liveI18n.injectRuntimeI18nTarget(
+          {
+            id: 'hang-inject',
+            type: 'page',
+            url: 'http://127.0.0.1:41000/hang-inj',
+            webSocketDebuggerUrl: wsHangInject
+          },
+          bundle,
+          { _createCdpClient: factory, evalTimeoutMs: 200, injectTimeoutMs: 40 }
+        ),
       /inject timeout/i
     );
     assert.equal(stats.opened, 1);
@@ -373,20 +458,29 @@ test('4. CDP 求值超时与连接迟到竞态均触发确定性关闭且不阻�
 
   {
     let lateClientClosed = 0;
-    const lateFactory = () => new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          evaluateValue: async () => ({}),
-          close() { lateClientClosed++; }
-        });
-      }, 90);
-    });
+    const lateFactory = () =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            evaluateValue: async () => ({}),
+            close() {
+              lateClientClosed++;
+            }
+          });
+        }, 90);
+      });
     await assert.rejects(
-      () => liveI18n.injectRuntimeI18nTarget(
-        { id: 'late-conn', type: 'page', url: 'http://127.0.0.1:41000/late', webSocketDebuggerUrl: wsLateConn },
-        bundle,
-        { _createCdpClient: lateFactory, connectTimeoutMs: 35 }
-      ),
+      () =>
+        liveI18n.injectRuntimeI18nTarget(
+          {
+            id: 'late-conn',
+            type: 'page',
+            url: 'http://127.0.0.1:41000/late',
+            webSocketDebuggerUrl: wsLateConn
+          },
+          bundle,
+          { _createCdpClient: lateFactory, connectTimeoutMs: 35 }
+        ),
       /connect timeout/i
     );
     await new Promise((r) => setTimeout(r, 110));
@@ -397,25 +491,43 @@ test('4. CDP 求值超时与连接迟到竞态均触发确定性关闭且不阻�
     const hangEnv = createMockRuntimeEnv();
     const okEnv = createMockRuntimeEnv({
       init: true,
-      meta: { mode: 'cdp-runtime', buildHash: bundle.buildHash, configSig: bundle.configSig, dictEntries: bundle.dictEntries },
+      meta: {
+        mode: 'cdp-runtime',
+        buildHash: bundle.buildHash,
+        configSig: bundle.configSig,
+        dictEntries: bundle.dictEntries
+      },
       config: { enabled: true, language: 'zh-CN', brandTitle: 'english' }
     });
-    const { factory, stats } = makeStatefulCdpFactory(new Map([
-      [wsHangEval, hangEnv],
-      [wsHealthy, okEnv]
-    ]), {
-      onEvaluate: ({ wsUrl }) => {
-        if (wsUrl === wsHangEval) return new Promise(() => {});
-        return undefined;
+    const { factory, stats } = makeStatefulCdpFactory(
+      new Map([
+        [wsHangEval, hangEnv],
+        [wsHealthy, okEnv]
+      ]),
+      {
+        onEvaluate: ({ wsUrl }) => {
+          if (wsUrl === wsHangEval) return new Promise(() => {});
+          return undefined;
+        }
       }
-    });
+    );
     const probe = await liveI18n.probeRuntimeI18nTargets({
       evalTimeoutMs: 40,
       _discoverCdp: async () => ({
         port: 58321,
         pages: [
-          { id: 'hang', type: 'page', url: 'http://127.0.0.1:41000/hang', webSocketDebuggerUrl: wsHangEval },
-          { id: 'ok', type: 'page', url: 'http://127.0.0.1:41000/ok', webSocketDebuggerUrl: wsHealthy }
+          {
+            id: 'hang',
+            type: 'page',
+            url: 'http://127.0.0.1:41000/hang',
+            webSocketDebuggerUrl: wsHangEval
+          },
+          {
+            id: 'ok',
+            type: 'page',
+            url: 'http://127.0.0.1:41000/ok',
+            webSocketDebuggerUrl: wsHealthy
+          }
         ],
         allPages: []
       }),
@@ -437,7 +549,12 @@ test('4. CDP 求值超时与连接迟到竞态均触发确定性关闭且不阻�
 test('5. 目标页面短窗口注入签名记忆化命中时零 CDP 连接与零 Runtime.evaluate，且返回结构 100% 一致', async () => {
   liveI18n.clearRuntimeI18nCacheForTest();
   const wsUrl = 'ws://127.0.0.1:58321/devtools/page/memo-1';
-  const target = { id: 'memo-1', type: 'page', url: 'http://127.0.0.1:41000/c/memo?tab=1', webSocketDebuggerUrl: wsUrl };
+  const target = {
+    id: 'memo-1',
+    type: 'page',
+    url: 'http://127.0.0.1:41000/c/memo?tab=1',
+    webSocketDebuggerUrl: wsUrl
+  };
   const env = createMockRuntimeEnv({ init: false });
   const { factory, stats } = makeStatefulCdpFactory(new Map([[wsUrl, env]]));
   const cfg = { enabled: true, language: 'zh-CN', brandTitle: 'english', shouldInject: true };
@@ -500,8 +617,18 @@ test('6. 目标导航/URL 变化、配置变更、TTL 过期、force:true 与 cl
     allPages: []
   });
 
-  const cfgEnBrand = { enabled: true, language: 'zh-CN', brandTitle: 'english', shouldInject: true };
-  const cfgZhBrand = { enabled: true, language: 'zh-CN', brandTitle: 'translated', shouldInject: true };
+  const cfgEnBrand = {
+    enabled: true,
+    language: 'zh-CN',
+    brandTitle: 'english',
+    shouldInject: true
+  };
+  const cfgZhBrand = {
+    enabled: true,
+    language: 'zh-CN',
+    brandTitle: 'translated',
+    shouldInject: true
+  };
 
   await liveI18n.injectRuntimeI18nIntoTargets({
     chineseConfig: cfgEnBrand,

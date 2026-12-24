@@ -12,7 +12,11 @@ const { setTimeout: delay } = require('node:timers/promises');
 const core = require('../lib/meter-core');
 const { checkUpdateAsync } = require('../lib/meter-collector');
 const { installNativePlugin } = require('../lib/native-plugin-installer');
-const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
+const {
+  CdpClient,
+  findBrowserExecutable,
+  waitForPageReady
+} = require('./host-settings-browser-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const PKG_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
@@ -36,7 +40,11 @@ test('1. computeStrictUpdateState 区分原生插件更新与纯免改盘暂存�
       replugRequired: true
     }
   });
-  assert.equal(nativePending.stage, 'pending_restart', '原生插件更新不得误判为 downloaded（免改盘暂存）');
+  assert.equal(
+    nativePending.stage,
+    'pending_restart',
+    '原生插件更新不得误判为 downloaded（免改盘暂存）'
+  );
   assert.equal(nativePending.nativePluginUpdated, true);
   assert.equal(nativePending.activeConfirmed, false);
 
@@ -77,7 +85,11 @@ test('1. computeStrictUpdateState 区分原生插件更新与纯免改盘暂存�
       replugRequired: true
     }
   });
-  assert.equal(nativeHotActive.stage, 'active', '前后端对齐目标版本后必须自动切为 active（更新完成）');
+  assert.equal(
+    nativeHotActive.stage,
+    'active',
+    '前后端对齐目标版本后必须自动切为 active（更新完成）'
+  );
   assert.equal(nativeHotActive.activeConfirmed, true);
   assert.equal(nativeHotActive.nativePluginUpdated, true);
 
@@ -102,7 +114,11 @@ test('1. computeStrictUpdateState 区分原生插件更新与纯免改盘暂存�
 
 test('2. checkUpdateAsync 在 nativePlugin + liveOnly 模式下已安装新版待重载时返回 nativePluginUpdated 而非 livePendingReload', async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-native-upd-chk-'));
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { } });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
   const pluginDir = path.join(tmpDir, 'plugins', 'context-viewer');
   const stateDir = path.join(tmpDir, 'state');
   const homeDir = path.join(tmpDir, 'home');
@@ -147,7 +163,11 @@ test('2. checkUpdateAsync 在 nativePlugin + liveOnly 模式下已安装新版�
   assert.equal(checkRes.ok, true);
   assert.equal(checkRes.hasUpdate, false);
   assert.equal(checkRes.installedVersion, PKG_VERSION);
-  assert.equal(checkRes.livePendingReload, undefined, '原生插件模式不得返回免改盘 livePendingReload');
+  assert.equal(
+    checkRes.livePendingReload,
+    undefined,
+    '原生插件模式不得返回免改盘 livePendingReload'
+  );
   assert.equal(checkRes.nativePluginUpdated, true);
   assert.equal(checkRes.replugRequired, true);
   assert.equal(checkRes.mode, 'native-plugin');
@@ -163,7 +183,10 @@ test('2. checkUpdateAsync 在 nativePlugin + liveOnly 模式下已安装新版�
 });
 
 test('3. 宿主设置页在原生插件更新待重载态展示 update.nativeUpdatedRestart，热重载完成后切为 update.doneHotFull', () => {
-  const hostSettingsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'host-settings.js'), 'utf8');
+  const hostSettingsSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'host-settings.js'),
+    'utf8'
+  );
   assert.match(
     hostSettingsSrc,
     /upd\.nativePluginUpdated\s*\?\s*'update\.nativeUpdatedRestart'\s*:\s*'update\.doneDisk'/,
@@ -229,7 +252,11 @@ test('4. 真实 Headless Chromium：原生插件热重注新版渲染层后通�
   const localAppDataDir = path.join(tmpDir, 'AppData', 'Local');
   fs.mkdirSync(profileDir, { recursive: true });
   fs.mkdirSync(localAppDataDir, { recursive: true });
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { } });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
   const server = http.createServer((req, res) => {
     if (req.url === '/meter-core.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
@@ -259,22 +286,28 @@ test('4. 真实 Headless Chromium：原生插件热重注新版渲染层后通�
     browserEnv.USERPROFILE = tmpDir;
     browserEnv.LOCALAPPDATA = localAppDataDir;
   }
-  const proc = spawn(browser, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-port=0',
-    '--user-data-dir=' + profileDir,
-    '--window-size=1200,800',
-    `http://127.0.0.1:${port}/c/${cid}`
-  ], { stdio: 'ignore', windowsHide: true, env: browserEnv });
+  const proc = spawn(
+    browser,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=0',
+      '--user-data-dir=' + profileDir,
+      '--window-size=1200,800',
+      `http://127.0.0.1:${port}/c/${cid}`
+    ],
+    { stdio: 'ignore', windowsHide: true, env: browserEnv }
+  );
 
   let cdp = null;
   const closed = new Promise((resolve) => proc.once('close', resolve));
   t.after(async () => {
     if (cdp) {
-      try { await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]); } catch { }
+      try {
+        await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]);
+      } catch {}
       cdp.close();
     }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) proc.kill();
@@ -285,17 +318,28 @@ test('4. 真实 Headless Chromium：原生插件热重注新版渲染层后通�
   while (!cdp && Date.now() < deadline) {
     await delay(75);
     try {
-      const dbgPort = Number(fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
-      const tabs = await (await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
-      const tab = tabs.find((entry) => entry.type === 'page' && String(entry.url || '').startsWith(`http://127.0.0.1:${port}`));
+      const dbgPort = Number(
+        fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
+      );
+      const tabs = await (
+        await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })
+      ).json();
+      const tab = tabs.find(
+        (entry) =>
+          entry.type === 'page' && String(entry.url || '').startsWith(`http://127.0.0.1:${port}`)
+      );
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch { }
+    } catch {}
   }
   assert.ok(cdp, 'Chromium DevToolsActivePort 应就绪');
   await cdp.connect();
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
-  await waitForPageReady(cdp, 'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)', 12000);
+  await waitForPageReady(
+    cdp,
+    'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)',
+    12000
+  );
 
   const out = await cdp.evaluate(`(async () => {
     await new Promise((r) => setTimeout(r, 500));
@@ -327,12 +371,32 @@ test('4. 真实 Headless Chromium：原生插件热重注新版渲染层后通�
   })()`);
 
   assert.equal(out.handoffRemaining, null, '热重载确认后必须消费并清除 sessionStorage 交接标记');
-  assert.equal(out.strict?.stage, 'active', `前后端均对齐 ${ver} 后应自动切为 active，实测=${JSON.stringify(out.strict)}`);
+  assert.equal(
+    out.strict?.stage,
+    'active',
+    `前后端均对齐 ${ver} 后应自动切为 active，实测=${JSON.stringify(out.strict)}`
+  );
   assert.equal(out.strict?.activeConfirmed, true);
   assert.equal(out.strict?.nativePluginUpdated, true);
-  assert.equal(out.popTitleAfterAuto, '更新已完成', '后台自动自检在热重载刚确认后应保留更新已完成提示');
-  assert.match(out.popBody, /免重启热加载|hot-reloaded/i, `更新完成提示语应展示免重启热加载生效文案，实测=${out.popBody}`);
+  assert.equal(
+    out.popTitleAfterAuto,
+    '更新已完成',
+    '后台自动自检在热重载刚确认后应保留更新已完成提示'
+  );
+  assert.match(
+    out.popBody,
+    /免重启热加载|hot-reloaded/i,
+    `更新完成提示语应展示免重启热加载生效文案，实测=${out.popBody}`
+  );
   assert.doesNotMatch(out.popBody, /免改盘更新目录|cli\.js live/, '不得出现过时的免改盘暂存提示');
-  assert.equal(out.strictAfterManual?.stage, 'latest', '用户随后再次手动检查更新且无新版本时应恢复为 latest');
-  assert.equal(out.popTitleAfterManual, '已是最新版本', '用户随后再次手动检查更新时应呈现已是最新版本');
+  assert.equal(
+    out.strictAfterManual?.stage,
+    'latest',
+    '用户随后再次手动检查更新且无新版本时应恢复为 latest'
+  );
+  assert.equal(
+    out.popTitleAfterManual,
+    '已是最新版本',
+    '用户随后再次手动检查更新时应呈现已是最新版本'
+  );
 });

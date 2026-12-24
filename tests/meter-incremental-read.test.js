@@ -91,7 +91,11 @@ test('parseTranscriptForSessionTimeline: 按字节偏移增量读取，未变时
     const st3 = getIncrementalReadStatsForTest();
     assert.equal(st3.transcriptFullReads, 1, '尾部追加不应触发全量重读');
     assert.equal(st3.transcriptIncrementalReads, 1);
-    assert.equal(st3.transcriptLastBytesRead, Buffer.byteLength(appendChunk, 'utf8'), '本次只应读取新增字节数');
+    assert.equal(
+      st3.transcriptLastBytesRead,
+      Buffer.byteLength(appendChunk, 'utf8'),
+      '本次只应读取新增字节数'
+    );
     assert.equal(res3.turns.length, 2);
     assert.equal(res3.calls.length, 2);
     assert.equal(res3.calls[1].outputTokens, 450);
@@ -116,7 +120,10 @@ test('collect(): 无变化时仅走 verbosity:0 探针不拉全量；尾部新�
 
   const allSteps = [
     { status: 'DONE', userInput: { userResponse: '第一个问题：请分析内存曲线' } },
-    { status: 'DONE', plannerResponse: { response: '收到，开始采样分析。', thinking: '先检查主进程 RSS 分布' } },
+    {
+      status: 'DONE',
+      plannerResponse: { response: '收到，开始采样分析。', thinking: '先检查主进程 RSS 分布' }
+    },
     { status: 'DONE', runCommand: { commandLine: 'node bench.js', output: 'rss=210MB' } }
   ];
   const allGm = [
@@ -179,7 +186,10 @@ test('collect(): 无变化时仅走 verbosity:0 探针不拉全量；尾部新�
     return okJson({});
   };
 
-  const r1 = await collect(origin, cid, { csrfToken: 'test-csrf', sessionFetch: makeSessionFetch() });
+  const r1 = await collect(origin, cid, {
+    csrfToken: 'test-csrf',
+    sessionFetch: makeSessionFetch()
+  });
   assert.equal(r1.session.steps, 3);
   assert.equal(getIncrementalReadStatsForTest().collectFullRuns, 1);
 
@@ -187,12 +197,21 @@ test('collect(): 无变化时仅走 verbosity:0 探针不拉全量；尾部新�
   const origNow = Date.now;
   Date.now = () => origNow() + 30000;
   try {
-    const r2 = await collect(origin, cid, { csrfToken: 'test-csrf', sessionFetch: makeSessionFetch() });
+    const r2 = await collect(origin, cid, {
+      csrfToken: 'test-csrf',
+      sessionFetch: makeSessionFetch()
+    });
     assert.equal(r2.session.steps, 3);
     assert.equal(getIncrementalReadStatsForTest().collectProbeHits, 1);
     assert.equal(getIncrementalReadStatsForTest().collectFullRuns, 1, '静止会话不应再次全量拉取');
-    assert.ok(rpcLog.some(x => x.method === 'GetAllCascadeTrajectories'), '二次轮询应走轻量 GetAllCascadeTrajectories 探针');
-    assert.ok(!rpcLog.some(x => x.method === 'GetCascadeTrajectory'), '绝不能再次调用会返回数十 MB 的 GetCascadeTrajectory');
+    assert.ok(
+      rpcLog.some((x) => x.method === 'GetAllCascadeTrajectories'),
+      '二次轮询应走轻量 GetAllCascadeTrajectories 探针'
+    );
+    assert.ok(
+      !rpcLog.some((x) => x.method === 'GetCascadeTrajectory'),
+      '绝不能再次调用会返回数十 MB 的 GetCascadeTrajectory'
+    );
   } finally {
     Date.now = origNow;
   }
@@ -200,7 +219,13 @@ test('collect(): 无变化时仅走 verbosity:0 探针不拉全量；尾部新�
   rpcLog.length = 0;
   allSteps.push(
     { status: 'DONE', userInput: { userResponse: '第二轮追问：增量读取如何验证？' } },
-    { status: 'DONE', plannerResponse: { response: '增量结果与全量 analyzeSteps 逐项比对一致。', thinking: '比对 groups 与 total' } }
+    {
+      status: 'DONE',
+      plannerResponse: {
+        response: '增量结果与全量 analyzeSteps 逐项比对一致。',
+        thinking: '比对 groups 与 total'
+      }
+    }
   );
   allGm.push({
     stepIndices: [4],
@@ -212,16 +237,26 @@ test('collect(): 无变化时仅走 verbosity:0 探针不拉全量；尾部新�
   });
   Date.now = () => origNow() + 60000;
   try {
-    const r3 = await collect(origin, cid, { csrfToken: 'test-csrf', sessionFetch: makeSessionFetch() });
+    const r3 = await collect(origin, cid, {
+      csrfToken: 'test-csrf',
+      sessionFetch: makeSessionFetch()
+    });
     assert.equal(r3.session.steps, 5);
     assert.equal(r3.session.userMessages, 2);
     assert.equal(r3.session.assistantMessages, 2);
-    assert.equal(getIncrementalReadStatsForTest().collectFullRuns, 1, '尾部普通追加不应触发全量拉取');
+    assert.equal(
+      getIncrementalReadStatsForTest().collectFullRuns,
+      1,
+      '尾部普通追加不应触发全量拉取'
+    );
     assert.equal(getIncrementalReadStatsForTest().collectIncrementalRuns, 1);
-    const stepReq = rpcLog.find(x => x.method === 'GetCascadeTrajectorySteps');
+    const stepReq = rpcLog.find((x) => x.method === 'GetCascadeTrajectorySteps');
     assert.ok(stepReq, '应调用 GetCascadeTrajectorySteps 增量拉取');
     assert.equal(stepReq.body.stepOffset, 3, 'stepOffset 必须从上次已读步数 3 开始');
-    assert.ok(!rpcLog.some(x => x.method === 'GetCascadeTrajectory' && x.body.trajectoryVerbosity === 3), '不应发 verbosity:3 全量拉取');
+    assert.ok(
+      !rpcLog.some((x) => x.method === 'GetCascadeTrajectory' && x.body.trajectoryVerbosity === 3),
+      '不应发 verbosity:3 全量拉取'
+    );
 
     const fullExpected = core.analyzeSteps(allSteps);
     assert.equal(r3.session.groups.user.chars, fullExpected.groups.user.chars);
@@ -239,9 +274,16 @@ test('collect(): 无变化时仅走 verbosity:0 探针不拉全量；尾部新�
   });
   Date.now = () => origNow() + 90000;
   try {
-    const r4 = await collect(origin, cid, { csrfToken: 'test-csrf', sessionFetch: makeSessionFetch() });
+    const r4 = await collect(origin, cid, {
+      csrfToken: 'test-csrf',
+      sessionFetch: makeSessionFetch()
+    });
     assert.equal(r4.session.steps, 6);
-    assert.equal(getIncrementalReadStatsForTest().collectFullRuns, 2, '遇到新 checkpoint 必须安全回退全量重算');
+    assert.equal(
+      getIncrementalReadStatsForTest().collectFullRuns,
+      2,
+      '遇到新 checkpoint 必须安全回退全量重算'
+    );
     assert.equal(r4.session.checkpointCount, 1);
   } finally {
     Date.now = origNow;
@@ -256,16 +298,44 @@ test('collectSessionTimelineCoreAsync: 磁盘文件与 liveCalls 未变时命中
   fs.mkdirSync(trDir, { recursive: true });
   const trPath = path.join(trDir, 'transcript.jsonl');
   try {
-    fs.writeFileSync(trPath, [
-      JSON.stringify({ step_index: 0, type: 'USER_INPUT', source: 'USER_EXPLICIT', created_at: '2026-12-01T11:00:00Z', content: '测试缓存命中' }),
-      JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-01T11:00:04Z', model: 'gemini-4-neon', input_tokens: 500, cache_read_tokens: 400, output_tokens: 100, content: '已收到' })
-    ].join('\n') + '\n', 'utf8');
+    fs.writeFileSync(
+      trPath,
+      [
+        JSON.stringify({
+          step_index: 0,
+          type: 'USER_INPUT',
+          source: 'USER_EXPLICIT',
+          created_at: '2026-12-01T11:00:00Z',
+          content: '测试缓存命中'
+        }),
+        JSON.stringify({
+          step_index: 1,
+          type: 'PLANNER_RESPONSE',
+          status: 'DONE',
+          created_at: '2026-12-01T11:00:04Z',
+          model: 'gemini-4-neon',
+          input_tokens: 500,
+          cache_read_tokens: 400,
+          output_tokens: 100,
+          content: '已收到'
+        })
+      ].join('\n') + '\n',
+      'utf8'
+    );
 
-    const tl1 = await collectSessionTimelineCoreAsync(cid, { agDir: root, agCliDir: path.join(root, '_cli'), skipWsl: true });
+    const tl1 = await collectSessionTimelineCoreAsync(cid, {
+      agDir: root,
+      agCliDir: path.join(root, '_cli'),
+      skipWsl: true
+    });
     assert.equal(tl1.turns.length, 1);
     assert.equal(getIncrementalReadStatsForTest().timelineCacheHits, 0);
 
-    const tl2 = await collectSessionTimelineCoreAsync(cid, { agDir: root, agCliDir: path.join(root, '_cli'), skipWsl: true });
+    const tl2 = await collectSessionTimelineCoreAsync(cid, {
+      agDir: root,
+      agCliDir: path.join(root, '_cli'),
+      skipWsl: true
+    });
     assert.equal(tl2.turns.length, 1);
     assert.equal(getIncrementalReadStatsForTest().timelineCacheHits, 1);
     assert.ok(tl1 === tl2, '命中签名缓存时应直接复用对象');
@@ -283,24 +353,42 @@ test('collectTokenHistoryAsync: 超过 15s TTL 但磁盘账本与会话目录无
   fs.mkdirSync(trDir, { recursive: true });
   fs.mkdirSync(path.join(root, 'conversations'), { recursive: true });
   fs.mkdirSync(cliRoot, { recursive: true });
-  fs.writeFileSync(path.join(trDir, 'transcript.jsonl'), JSON.stringify({
-    step_index: 0,
-    type: 'PLANNER_RESPONSE',
-    status: 'DONE',
-    created_at: '2026-12-01T12:00:00Z',
-    model: 'gemini-4-neon',
-    input_tokens: 600,
-    cache_read_tokens: 400,
-    output_tokens: 120
-  }) + '\n', 'utf8');
+  fs.writeFileSync(
+    path.join(trDir, 'transcript.jsonl'),
+    JSON.stringify({
+      step_index: 0,
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: '2026-12-01T12:00:00Z',
+      model: 'gemini-4-neon',
+      input_tokens: 600,
+      cache_read_tokens: 400,
+      output_tokens: 120
+    }) + '\n',
+    'utf8'
+  );
   const origNow = Date.now;
   try {
-    const h1 = await collector.collectTokenHistoryAsync({ agDir: root, agCliDir: cliRoot, skipWsl: true, disableWorker: true, allowHostOriginFallback: false, allowDaemonFallback: false });
+    const h1 = await collector.collectTokenHistoryAsync({
+      agDir: root,
+      agCliDir: cliRoot,
+      skipWsl: true,
+      disableWorker: true,
+      allowHostOriginFallback: false,
+      allowDaemonFallback: false
+    });
     assert.ok(h1 && h1.summary);
     assert.equal(getIncrementalReadStatsForTest().tokenHistoryDiskSigHits, 0);
 
     Date.now = () => origNow() + 65000;
-    const h2 = await collector.collectTokenHistoryAsync({ agDir: root, agCliDir: cliRoot, skipWsl: true, disableWorker: true, allowHostOriginFallback: false, allowDaemonFallback: false });
+    const h2 = await collector.collectTokenHistoryAsync({
+      agDir: root,
+      agCliDir: cliRoot,
+      skipWsl: true,
+      disableWorker: true,
+      allowHostOriginFallback: false,
+      allowDaemonFallback: false
+    });
     assert.equal(getIncrementalReadStatsForTest().tokenHistoryDiskSigHits, 1);
     assert.ok(h1 === h2, '磁盘指纹未变时应直接复用缓存历史结果');
   } finally {
@@ -324,19 +412,34 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
       style: {
         display: '',
         opacity: '',
-        setProperty(k, v) { props.set(k, v); },
-        removeProperty(k) { props.delete(k); },
-        getPropertyValue(k) { return props.get(k) || ''; }
+        setProperty(k, v) {
+          props.set(k, v);
+        },
+        removeProperty(k) {
+          props.delete(k);
+        },
+        getPropertyValue(k) {
+          return props.get(k) || '';
+        }
       },
       children: [],
       hidden: false,
       textContent: '',
       title: '',
       tabIndex: 0,
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); if (v) docElements.set(String(v), el); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+        if (v) docElements.set(String(v), el);
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(c) {
           const arr = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -344,14 +447,17 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
           attrs.set('class', arr.join(' '));
         },
         remove(c) {
-          const arr = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
+          const arr = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
           attrs.set('class', arr.join(' '));
         },
         toggle(c, on) {
           const flag = on === undefined ? !this.contains(c) : Boolean(on);
-          if (flag) this.add(c); else this.remove(c);
+          if (flag) this.add(c);
+          else this.remove(c);
         },
-        contains(c) { return (attrs.get('class') || '').split(/\s+/).includes(c); }
+        contains(c) {
+          return (attrs.get('class') || '').split(/\s+/).includes(c);
+        }
       },
       addEventListener() {},
       removeEventListener() {},
@@ -359,8 +465,12 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
         attrs.set(k, String(v));
         if (k === 'id' && v) docElements.set(String(v), el);
       },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       remove() {
         if (this.parentElement && Array.isArray(this.parentElement.children)) {
           const idx = this.parentElement.children.indexOf(this);
@@ -368,11 +478,17 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
         }
       },
       appendChild(child) {
-        if (child) { child.parentElement = el; el.children.push(child); }
+        if (child) {
+          child.parentElement = el;
+          el.children.push(child);
+        }
         return child;
       },
       prepend(child) {
-        if (child) { child.parentElement = el; el.children.unshift(child); }
+        if (child) {
+          child.parentElement = el;
+          el.children.unshift(child);
+        }
         return child;
       },
       replaceChildren(...nodes) {
@@ -380,13 +496,29 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
         for (const n of nodes) el.appendChild(n);
       },
       querySelector(sel) {
-        if (sel === '.ag-cm-turn-footer') return el.children.find(c => String(c.className || '').includes('ag-cm-turn-footer')) || null;
+        if (sel === '.ag-cm-turn-footer')
+          return (
+            el.children.find((c) => String(c.className || '').includes('ag-cm-turn-footer')) || null
+          );
         return null;
       },
-      querySelectorAll() { return []; },
-      closest() { return null; },
-      contains() { return false; },
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 24, right: 600, bottom: 24 })
+      querySelectorAll() {
+        return [];
+      },
+      closest() {
+        return null;
+      },
+      contains() {
+        return false;
+      },
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 600,
+        height: 24,
+        right: 600,
+        bottom: 24
+      })
     };
     return el;
   };
@@ -396,7 +528,9 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
     row.clientWidth = 600;
     return {
       row,
-      get firstElementChild() { return row; },
+      get firstElementChild() {
+        return row;
+      },
       getAttribute: () => null,
       querySelector: (sel) => row.querySelector(sel),
       closest: () => null,
@@ -429,7 +563,9 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
       if (args.length === 0) super(nowMs);
       else super(...args);
     }
-    static now() { return nowMs; }
+    static now() {
+      return nowMs;
+    }
   };
 
   const fakeSetTimeout = (fn, delay = 0) => {
@@ -437,13 +573,21 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
     timers.set(id, { fn, at: nowMs + Math.max(0, Number(delay) || 0), interval: 0 });
     return id;
   };
-  const fakeClearTimeout = (id) => { timers.delete(id); };
+  const fakeClearTimeout = (id) => {
+    timers.delete(id);
+  };
   const fakeSetInterval = (fn, delay = 1000) => {
     const id = ++timerIdSeq;
-    timers.set(id, { fn, at: nowMs + Math.max(10, Number(delay) || 1000), interval: Math.max(10, Number(delay) || 1000) });
+    timers.set(id, {
+      fn,
+      at: nowMs + Math.max(10, Number(delay) || 1000),
+      interval: Math.max(10, Number(delay) || 1000)
+    });
     return id;
   };
-  const fakeClearInterval = (id) => { timers.delete(id); };
+  const fakeClearInterval = (id) => {
+    timers.delete(id);
+  };
 
   const timelineCalls = [];
   let timelineRevision = 1;
@@ -452,33 +596,66 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
     data: {
       cascadeId: '11111111-1111-1111-1111-111111111111',
       revision: rev,
-      turns: rev === 1
-        ? [{ turnKey: 'turn-rev-1', preview: '第一轮', calls: [{ callId: 'c1', status: 'completed', inputTokens: 1200, outputTokens: 200 }] }]
-        : [
-            { turnKey: 'turn-rev-1', preview: '第一轮', calls: [{ callId: 'c1', status: 'completed', inputTokens: 1200, outputTokens: 200 }] },
-            { turnKey: 'turn-rev-2', preview: '第二轮', calls: [{ callId: 'c2', status: 'completed', inputTokens: 2400, outputTokens: 350 }] },
-            { turnKey: 'turn-rev-3', preview: '最新第三轮', calls: [{ callId: 'c3', status: 'completed', inputTokens: 3600, outputTokens: 480 }] }
-          ]
+      turns:
+        rev === 1
+          ? [
+              {
+                turnKey: 'turn-rev-1',
+                preview: '第一轮',
+                calls: [{ callId: 'c1', status: 'completed', inputTokens: 1200, outputTokens: 200 }]
+              }
+            ]
+          : [
+              {
+                turnKey: 'turn-rev-1',
+                preview: '第一轮',
+                calls: [{ callId: 'c1', status: 'completed', inputTokens: 1200, outputTokens: 200 }]
+              },
+              {
+                turnKey: 'turn-rev-2',
+                preview: '第二轮',
+                calls: [{ callId: 'c2', status: 'completed', inputTokens: 2400, outputTokens: 350 }]
+              },
+              {
+                turnKey: 'turn-rev-3',
+                preview: '最新第三轮',
+                calls: [{ callId: 'c3', status: 'completed', inputTokens: 3600, outputTokens: 480 }]
+              }
+            ]
     }
   });
 
   const localStorage = {
-    getItem: k => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => { store.set(k, String(v)); },
-    removeItem: k => { store.delete(k); }
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => {
+      store.set(k, String(v));
+    },
+    removeItem: (k) => {
+      store.delete(k);
+    }
   };
 
   const sandbox = {
     Date: FakeDate,
     AbortController,
     URL,
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111', search: '' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-1111-1111-111111111111',
+      search: ''
+    },
     localStorage,
     window: {
       Date: FakeDate,
       AbortController,
       URL,
-      location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111', search: '' },
+      location: {
+        protocol: 'https:',
+        hostname: '127.0.0.1',
+        pathname: '/c/11111111-1111-1111-1111-111111111111',
+        search: ''
+      },
       localStorage,
       addEventListener() {},
       removeEventListener() {},
@@ -486,7 +663,12 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
         saveSettings: async () => ({ ok: true }),
         getSettings: async () => ({ ok: true, uiPreferences: {} }),
         getSessionTimeline: async (id, opts = {}) => {
-          timelineCalls.push({ id, force: Boolean(opts.force), atMs: nowMs, rev: timelineRevision });
+          timelineCalls.push({
+            id,
+            force: Boolean(opts.force),
+            atMs: nowMs,
+            rev: timelineRevision
+          });
           return makeTimelinePayload(timelineRevision);
         }
       }
@@ -496,16 +678,20 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
       head: makeEl(),
       documentElement: makeEl(),
       createElement() {
-        if (firstCreate) { firstCreate = false; return hostEl; }
+        if (firstCreate) {
+          firstCreate = false;
+          return hostEl;
+        }
         return makeEl();
       },
-      getElementById: id => docElements.get(id) || null,
-      querySelectorAll: sel => {
+      getElementById: (id) => docElements.get(id) || null,
+      querySelectorAll: (sel) => {
         if (sel && sel.includes('cascade-system-message-toolbar')) return toolbars.slice();
-        if (sel && sel.includes('.ag-cm-turn-footer')) return toolbars.map(t => t.row.children[0]).filter(Boolean);
+        if (sel && sel.includes('.ag-cm-turn-footer'))
+          return toolbars.map((t) => t.row.children[0]).filter(Boolean);
         return [];
       },
-      querySelector: sel => {
+      querySelector: (sel) => {
         if (sel && sel.includes('.ag-cm-turn-footer')) return toolbars[0]?.row.children[0] || null;
         return null;
       },
@@ -543,7 +729,9 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
       } else {
         timers.delete(id);
       }
-      try { t.fn(); } catch { }
+      try {
+        t.fn();
+      } catch {}
       await flushMicrotasks();
     }
   };
@@ -553,7 +741,18 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
     try {
       api.seedSessionSnapshotForTest(
         '11111111-1111-1111-1111-111111111111',
-        { sessionCalls: [{ callId: 'c1', status: 'completed', inputTokens: 1200, outputTokens: 200, durationMs: 800, ttftMs: 120 }] },
+        {
+          sessionCalls: [
+            {
+              callId: 'c1',
+              status: 'completed',
+              inputTokens: 1200,
+              outputTokens: 200,
+              durationMs: 800,
+              ttftMs: 120
+            }
+          ]
+        },
         { applyToActiveState: true }
       );
       await flushMicrotasks();
@@ -570,7 +769,9 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
       }
       const countAfterIdlePolls = timelineCalls.length;
       const idleDelta = countAfterIdlePolls - countAfterInitial;
-      const boundTurnKeysBeforeRefresh = toolbars.map(tb => tb.row.querySelector('.ag-cm-turn-footer')?.getAttribute('data-turn-key') || null);
+      const boundTurnKeysBeforeRefresh = toolbars.map(
+        (tb) => tb.row.querySelector('.ag-cm-turn-footer')?.getAttribute('data-turn-key') || null
+      );
 
       timelineRevision = 2;
       toolbars.push(makeToolbar());
@@ -580,7 +781,9 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
       api.renderTurnFooterStatsForTest();
       await flushMicrotasks();
       const countAfterValidRefresh = timelineCalls.length;
-      const boundTurnKeysAfterRefresh = toolbars.map(tb => tb.row.querySelector('.ag-cm-turn-footer')?.getAttribute('data-turn-key') || null);
+      const boundTurnKeysAfterRefresh = toolbars.map(
+        (tb) => tb.row.querySelector('.ag-cm-turn-footer')?.getAttribute('data-turn-key') || null
+      );
 
       return {
         countAfterInitial,
@@ -594,24 +797,46 @@ function runTurnFooterPollingWithFakeClock(rendererSource) {
         boundTurnKeysAfterRefresh
       };
     } finally {
-      try { api?.dispose?.(); } catch { }
+      try {
+        api?.dispose?.();
+      } catch {}
       timers.clear();
     }
   })();
 }
 
 test('renderTurnFooterStats: 静止会话跨多轮询周期重复请求增量为 0，有效刷新可取新时间线，且移除去重可检出回归', async () => {
-  const prodSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const prodSource = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
 
   const normal = await runTurnFooterPollingWithFakeClock(prodSource);
-  assert.equal(normal.countAfterInitial, 1, `首次应发起 1 次时间线请求，实际=${normal.countAfterInitial}`);
-  assert.equal(normal.idleDelta, 0, `静止会话跨越 ${normal.idleCycles} 个轮询周期后重复请求增量必须为 0，实际=${normal.idleDelta}`);
-  assert.equal(normal.refreshDelta, 1, `触发有效刷新后应新增 1 次时间线请求，实际=${normal.refreshDelta}`);
+  assert.equal(
+    normal.countAfterInitial,
+    1,
+    `首次应发起 1 次时间线请求，实际=${normal.countAfterInitial}`
+  );
+  assert.equal(
+    normal.idleDelta,
+    0,
+    `静止会话跨越 ${normal.idleCycles} 个轮询周期后重复请求增量必须为 0，实际=${normal.idleDelta}`
+  );
+  assert.equal(
+    normal.refreshDelta,
+    1,
+    `触发有效刷新后应新增 1 次时间线请求，实际=${normal.refreshDelta}`
+  );
   assert.equal(normal.lastCallRev, 2, '有效刷新必须拉取到修订版 2 的最新时间线');
   assert.deepEqual(normal.boundTurnKeysBeforeRefresh, ['turn-0', null], '刷新前仅 1 条轮次命中');
-  assert.deepEqual(normal.boundTurnKeysAfterRefresh, ['turn-0', 'turn-1', 'turn-2'], '有效刷新后 3 条工具栏全部绑定到最新时间线轮次');
+  assert.deepEqual(
+    normal.boundTurnKeysAfterRefresh,
+    ['turn-0', 'turn-1', 'turn-2'],
+    '有效刷新后 3 条工具栏全部绑定到最新时间线轮次'
+  );
 
-  const dedupStmt = 'if (attemptSig && state.lastTurnFooterTimelineAttemptSig === attemptSig) return;';
+  const dedupStmt =
+    'if (attemptSig && state.lastTurnFooterTimelineAttemptSig === attemptSig) return;';
   assert.ok(prodSource.includes(dedupStmt), '生产构建中应存在签名去重门控语句');
   const tmpDir = makeTempDir('ag-inc-nodedup-');
   try {
@@ -663,25 +888,32 @@ test('1MB 滑动块流式扫描：跨块边界行、CRLF 混排与被截断多�
       chunks.push(JSON.stringify(lineObj) + eol);
     }
     const basePayload = Buffer.from(chunks.join(''), 'utf8');
-    assert.ok(basePayload.length > 1300 * 1024, `测试文件应大于 1.3MB 以跨越 1MB 块边界，实际 ${basePayload.length}`);
+    assert.ok(
+      basePayload.length > 1300 * 1024,
+      `测试文件应大于 1.3MB 以跨越 1MB 块边界，实际 ${basePayload.length}`
+    );
     fs.writeFileSync(trPath, basePayload);
 
     const tl1 = parseTranscriptForSessionTimeline(trPath, cid, null, 'desktop');
     assert.equal(tl1.calls.length, lineCount);
-    assert.equal(tl1.calls.reduce((s, c) => s + c.outputTokens, 0), expectedTotalOutput);
+    assert.equal(
+      tl1.calls.reduce((s, c) => s + c.outputTokens, 0),
+      expectedTotalOutput
+    );
 
-    const tailLineStr = JSON.stringify({
-      step_index: lineCount + 1,
-      callId: 'call_stream_split_utf8',
-      type: 'PLANNER_RESPONSE',
-      status: 'DONE',
-      created_at: new Date(Date.UTC(2026, 11, 10, 9, 0, 0)).toISOString(),
-      model: 'gemini-4-neon',
-      input_tokens: 3000,
-      cache_read_tokens: 2000,
-      output_tokens: 777,
-      content: '跨字节汉字完整性校验'
-    }) + '\n';
+    const tailLineStr =
+      JSON.stringify({
+        step_index: lineCount + 1,
+        callId: 'call_stream_split_utf8',
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: new Date(Date.UTC(2026, 11, 10, 9, 0, 0)).toISOString(),
+        model: 'gemini-4-neon',
+        input_tokens: 3000,
+        cache_read_tokens: 2000,
+        output_tokens: 777,
+        content: '跨字节汉字完整性校验'
+      }) + '\n';
     const tailBuf = Buffer.from(tailLineStr, 'utf8');
     const hanIdx = tailLineStr.indexOf('汉');
     const byteSplitPos = Buffer.byteLength(tailLineStr.slice(0, hanIdx), 'utf8') + 2;

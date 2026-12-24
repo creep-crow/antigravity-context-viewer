@@ -45,13 +45,43 @@ test('Issue #224: WSL2 下 getStateDir 自动桥接到 Windows 侧 AntigravityCo
   const sandbox = makeSandboxDir('ag-issue224-state-');
   wslUtils.clearWslPathCaches();
   try {
-    const winStateReal = path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Local', 'AntigravityContextMeter');
-    const winAppDataReal = path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Roaming', 'Antigravity');
-    const wslPluginReal = path.join(sandbox, 'home', 'alice', '.gemini', 'config', 'plugins', 'context-viewer');
+    const winStateReal = path.join(
+      sandbox,
+      'mnt',
+      'c',
+      'Users',
+      'Alice',
+      'AppData',
+      'Local',
+      'AntigravityContextMeter'
+    );
+    const winAppDataReal = path.join(
+      sandbox,
+      'mnt',
+      'c',
+      'Users',
+      'Alice',
+      'AppData',
+      'Roaming',
+      'Antigravity'
+    );
+    const wslPluginReal = path.join(
+      sandbox,
+      'home',
+      'alice',
+      '.gemini',
+      'config',
+      'plugins',
+      'context-viewer'
+    );
     fs.mkdirSync(winStateReal, { recursive: true });
     fs.mkdirSync(winAppDataReal, { recursive: true });
     fs.mkdirSync(wslPluginReal, { recursive: true });
-    fs.writeFileSync(path.join(winStateReal, 'accounts_v1.json'), JSON.stringify({ accounts: [{ email: 'alice@example.com' }] }), 'utf8');
+    fs.writeFileSync(
+      path.join(winStateReal, 'accounts_v1.json'),
+      JSON.stringify({ accounts: [{ email: 'alice@example.com' }] }),
+      'utf8'
+    );
 
     const vfs = createVirtualPosixFs(sandbox);
     const bridgedVirtual = asarEngine.getStateDir({
@@ -89,7 +119,10 @@ test('Issue #224: WSL2 下 getStateDir 自动桥接到 Windows 侧 AntigravityCo
       fs: vfs
     });
     assert.equal(bridgedBob, '/mnt/d/Users/Bob/AppData/Local/AntigravityContextMeter');
-    assert.equal(fs.existsSync(path.join(bobProfileReal, 'AppData', 'Local', 'AntigravityContextMeter')), true);
+    assert.equal(
+      fs.existsSync(path.join(bobProfileReal, 'AppData', 'Local', 'AntigravityContextMeter')),
+      true
+    );
   } finally {
     wslUtils.clearWslPathCaches();
     fs.rmSync(sandbox, { recursive: true, force: true });
@@ -101,8 +134,23 @@ test('Issue #224: WSL2 下 probeWindowsHostPathsFromWsl 自动发现自定义盘
   wslUtils.clearWslPathCaches();
   try {
     fs.mkdirSync(path.join(sandbox, 'mnt', 'c', 'Users', 'Public'), { recursive: true });
-    fs.mkdirSync(path.join(sandbox, 'mnt', 'd', 'Users', 'Carol', 'AppData', 'Local', 'AntigravityContextMeter'), { recursive: true });
-    fs.mkdirSync(path.join(sandbox, 'mnt', 'd', 'Users', 'Carol', 'AppData', 'Roaming', 'Antigravity'), { recursive: true });
+    fs.mkdirSync(
+      path.join(
+        sandbox,
+        'mnt',
+        'd',
+        'Users',
+        'Carol',
+        'AppData',
+        'Local',
+        'AntigravityContextMeter'
+      ),
+      { recursive: true }
+    );
+    fs.mkdirSync(
+      path.join(sandbox, 'mnt', 'd', 'Users', 'Carol', 'AppData', 'Roaming', 'Antigravity'),
+      { recursive: true }
+    );
     fs.mkdirSync(path.join(sandbox, 'home', 'carol'), { recursive: true });
 
     const vfs = createVirtualPosixFs(sandbox);
@@ -141,7 +189,21 @@ test('Issue #224: WSL2 下 getAppDataDir 在 Linux ~/.config/Antigravity 缺失�
   const sandbox = makeSandboxDir('ag-issue224-appdata-');
   wslUtils.clearWslPathCaches();
   try {
-    fs.mkdirSync(path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Roaming', 'Antigravity', 'User', 'globalStorage'), { recursive: true });
+    fs.mkdirSync(
+      path.join(
+        sandbox,
+        'mnt',
+        'c',
+        'Users',
+        'Alice',
+        'AppData',
+        'Roaming',
+        'Antigravity',
+        'User',
+        'globalStorage'
+      ),
+      { recursive: true }
+    );
     fs.mkdirSync(path.join(sandbox, 'home', 'alice'), { recursive: true });
 
     const vfs = createVirtualPosixFs(sandbox);
@@ -169,7 +231,9 @@ test('Issue #224: WSL2 下 getAppDataDir 在 Linux ~/.config/Antigravity 缺失�
     });
     assert.equal(explicitXdg, '/home/alice/.custom-config');
 
-    fs.mkdirSync(path.join(sandbox, 'home', 'alice', '.config', 'Antigravity'), { recursive: true });
+    fs.mkdirSync(path.join(sandbox, 'home', 'alice', '.config', 'Antigravity'), {
+      recursive: true
+    });
     const localConfig = asarEngine.getAppDataDir({
       enableWslBridge: true,
       platform: 'linux',
@@ -190,8 +254,28 @@ test('Issue #224: WSL2 下 resolveAsarTarget 在 Linux 路径均未命中时自�
   const sandbox = makeSandboxDir('ag-issue224-asar-');
   wslUtils.clearWslPathCaches();
   try {
-    const userAsarReal = path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Local', 'Programs', 'antigravity', 'resources', 'app.asar');
-    const pfAsarReal = path.join(sandbox, 'mnt', 'c', 'Program Files', 'Antigravity', 'resources', 'app.asar');
+    const userAsarReal = path.join(
+      sandbox,
+      'mnt',
+      'c',
+      'Users',
+      'Alice',
+      'AppData',
+      'Local',
+      'Programs',
+      'antigravity',
+      'resources',
+      'app.asar'
+    );
+    const pfAsarReal = path.join(
+      sandbox,
+      'mnt',
+      'c',
+      'Program Files',
+      'Antigravity',
+      'resources',
+      'app.asar'
+    );
     fs.mkdirSync(path.dirname(userAsarReal), { recursive: true });
     fs.mkdirSync(path.dirname(pfAsarReal), { recursive: true });
     fs.mkdirSync(path.join(sandbox, 'home', 'alice'), { recursive: true });
@@ -213,7 +297,10 @@ test('Issue #224: WSL2 下 resolveAsarTarget 在 Linux 路径均未命中时自�
     });
     assert.equal(resUser.ok, true);
     assert.equal(resUser.source, 'wsl_windows_host');
-    assert.equal(resUser.asarPath, '/mnt/c/Users/Alice/AppData/Local/Programs/antigravity/resources/app.asar');
+    assert.equal(
+      resUser.asarPath,
+      '/mnt/c/Users/Alice/AppData/Local/Programs/antigravity/resources/app.asar'
+    );
 
     fs.unlinkSync(userAsarReal);
     const resPf = asarEngine.resolveAsarTarget(null, {
@@ -241,8 +328,23 @@ test('Issue #224: 纯 Linux 桌面与显式 AG_METER_STATE_DIR / XDG_STATE_HOME 
   const sandbox = makeSandboxDir('ag-issue224-linux-pure-');
   wslUtils.clearWslPathCaches();
   try {
-    fs.mkdirSync(path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Local', 'AntigravityContextMeter'), { recursive: true });
-    fs.mkdirSync(path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Roaming', 'Antigravity'), { recursive: true });
+    fs.mkdirSync(
+      path.join(
+        sandbox,
+        'mnt',
+        'c',
+        'Users',
+        'Alice',
+        'AppData',
+        'Local',
+        'AntigravityContextMeter'
+      ),
+      { recursive: true }
+    );
+    fs.mkdirSync(
+      path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Roaming', 'Antigravity'),
+      { recursive: true }
+    );
     fs.mkdirSync(path.join(sandbox, 'home', 'linuxuser'), { recursive: true });
 
     const vfs = createVirtualPosixFs(sandbox);
@@ -300,8 +402,23 @@ test('Issue #224: 测试隔离安全门禁在 NODE_ENV=test / NODE_TEST_CONTEXT 
   const sandbox = makeSandboxDir('ag-issue224-isolation-');
   wslUtils.clearWslPathCaches();
   try {
-    fs.mkdirSync(path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Local', 'AntigravityContextMeter'), { recursive: true });
-    fs.mkdirSync(path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Roaming', 'Antigravity'), { recursive: true });
+    fs.mkdirSync(
+      path.join(
+        sandbox,
+        'mnt',
+        'c',
+        'Users',
+        'Alice',
+        'AppData',
+        'Local',
+        'AntigravityContextMeter'
+      ),
+      { recursive: true }
+    );
+    fs.mkdirSync(
+      path.join(sandbox, 'mnt', 'c', 'Users', 'Alice', 'AppData', 'Roaming', 'Antigravity'),
+      { recursive: true }
+    );
     fs.mkdirSync(path.join(sandbox, 'home', 'alice'), { recursive: true });
 
     const touchedPaths = [];
@@ -332,22 +449,29 @@ test('Issue #224: 测试隔离安全门禁在 NODE_ENV=test / NODE_TEST_CONTEXT 
 
     const subHome = path.join(sandbox, 'isolated-home');
     fs.mkdirSync(subHome, { recursive: true });
-    const subOut = execFileSync(process.execPath, ['-e', `
+    const subOut = execFileSync(
+      process.execPath,
+      [
+        '-e',
+        `
       const { getStateDir } = require('./lib/asar-engine');
       process.stdout.write(JSON.stringify({ stateDir: getStateDir() }));
-    `], {
-      cwd: ROOT,
-      env: {
-        ...process.env,
-        NODE_ENV: 'test',
-        NODE_TEST_CONTEXT: '',
-        AG_METER_TEST_MODE: '',
-        AG_METER_STATE_DIR: path.join(sandbox, 'isolated-state'),
-        WSL_DISTRO_NAME: 'Ubuntu-24.04',
-        WSL_INTEROP: '/run/WSL/999_interop'
-      },
-      encoding: 'utf8'
-    });
+    `
+      ],
+      {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          NODE_ENV: 'test',
+          NODE_TEST_CONTEXT: '',
+          AG_METER_TEST_MODE: '',
+          AG_METER_STATE_DIR: path.join(sandbox, 'isolated-state'),
+          WSL_DISTRO_NAME: 'Ubuntu-24.04',
+          WSL_INTEROP: '/run/WSL/999_interop'
+        },
+        encoding: 'utf8'
+      }
+    );
     const parsed = JSON.parse(subOut);
     assert.equal(path.resolve(parsed.stateDir), path.resolve(path.join(sandbox, 'isolated-state')));
     assert.ok(!parsed.stateDir.replace(/\\/g, '/').includes('/mnt/c/Users/'));
@@ -362,7 +486,13 @@ test('Issue #224: buildWslSyncDiagnosticSummary 在 wsl_windows_host_auto 自动
   wslUtils.clearWslPathCaches();
   try {
     const fakeUsers = path.join(sandbox, 'mnt', 'c', 'Users');
-    const winStateDir = path.join(fakeUsers, 'SecretWinOwner', 'AppData', 'Local', 'AntigravityContextMeter');
+    const winStateDir = path.join(
+      fakeUsers,
+      'SecretWinOwner',
+      'AppData',
+      'Local',
+      'AntigravityContextMeter'
+    );
     const winAppData = path.join(fakeUsers, 'SecretWinOwner', 'AppData', 'Roaming', 'Antigravity');
     const fakeHome = path.join(sandbox, 'home', 'dev');
     const wslPlugin = path.join(fakeHome, '.gemini', 'config', 'plugins', 'context-viewer');
@@ -386,7 +516,10 @@ test('Issue #224: buildWslSyncDiagnosticSummary 在 wsl_windows_host_auto 自动
     assert.equal(diagAuto.stateDirBridged, true);
     assert.equal(diagAuto.stateDirBridgeSource, 'wsl_windows_host_auto');
     assert.equal(diagAuto.ready, true);
-    assert.ok(!JSON.stringify(diagAuto).includes('SecretWinOwner'), '诊断摘要不得暴露 Windows 用户名');
+    assert.ok(
+      !JSON.stringify(diagAuto).includes('SecretWinOwner'),
+      '诊断摘要不得暴露 Windows 用户名'
+    );
 
     const planAuto = wslUtils.buildWslPluginSyncPlan(null, baseOpts);
     assert.equal(planAuto.action, 'synced');
@@ -423,13 +556,21 @@ test('Issue #224: install-plugin.sh 与中英文 README 包含 WSL2 远程模式
 
   const readmeZh = fs.readFileSync(path.join(ROOT, 'docs', 'readme', 'README.zh-CN.md'), 'utf8');
   assert.ok(readmeZh.includes('WSL2 远程模式') && readmeZh.includes('install-plugin.sh'));
-  assert.ok(readmeZh.includes('AG_METER_WIN_USERPROFILE') && readmeZh.includes('AG_METER_STATE_DIR'));
+  assert.ok(
+    readmeZh.includes('AG_METER_WIN_USERPROFILE') && readmeZh.includes('AG_METER_STATE_DIR')
+  );
 
   const readmeRootEn = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(readmeRootEn.includes('WSL2 Remote Mode') && readmeRootEn.includes('install-plugin.sh'));
-  assert.ok(readmeRootEn.includes('AG_METER_WIN_USERPROFILE') && readmeRootEn.includes('AG_METER_STATE_DIR'));
+  assert.ok(
+    readmeRootEn.includes('WSL2 Remote Mode') && readmeRootEn.includes('install-plugin.sh')
+  );
+  assert.ok(
+    readmeRootEn.includes('AG_METER_WIN_USERPROFILE') && readmeRootEn.includes('AG_METER_STATE_DIR')
+  );
 
   const readmeEn = fs.readFileSync(path.join(ROOT, 'docs', 'readme', 'README.en.md'), 'utf8');
   assert.ok(readmeEn.includes('WSL2 Remote Mode') && readmeEn.includes('install-plugin.sh'));
-  assert.ok(readmeEn.includes('AG_METER_WIN_USERPROFILE') && readmeEn.includes('AG_METER_STATE_DIR'));
+  assert.ok(
+    readmeEn.includes('AG_METER_WIN_USERPROFILE') && readmeEn.includes('AG_METER_STATE_DIR')
+  );
 });

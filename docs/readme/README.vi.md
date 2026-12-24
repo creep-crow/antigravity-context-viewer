@@ -84,14 +84,14 @@ Lưu cấu hình sẵn tách biệt cho chế độ Gọn và Đầy đủ. Qu�
 
 ## Kiến trúc và bảng tra cứu nhanh
 
-| Tác vụ | Vị trí mở | Nguồn dữ liệu và giới hạn |
-| --- | --- | --- |
-| Soi một yêu cầu | Thanh đầu phiên → Giải phẫu ngữ cảnh / Luồng lượt | Dữ liệu phiên hiện tại và văn bản nguồn khả dụng. Thời gian đệm là ước tính. |
-| Xem lịch sử dùng | Trang cá nhân & Tổng hợp ngữ cảnh | Sổ cái SQLite cục bộ. Giá trị API tham chiếu không phải hóa đơn thật. |
-| Kiểm tra hạn mức | Cài đặt → Tài khoản & Hạn mức | Theo ảnh chụp từ ứng dụng; tài khoản không hoạt động có thể cũ. |
-| Đặt ngân sách | Cài đặt → Mô hình → Thiết lập riêng từng mô hình | Proxy cục bộ CloudCode áp dụng trong phạm vi ứng dụng và máy chủ. |
-| Khôi phục ngữ cảnh | Cài đặt → Context Viewer → Nén & Lõi | Rehydrate dùng Python để nạp lại tối đa 45 KB từ lịch sử cục bộ. |
-| Đổi giao diện | Cài đặt → Context Viewer → Ngôn ngữ & Giới thiệu | 21 ngôn ngữ bảng điều khiển cùng giao diện tối, sáng hoặc theo hệ thống. |
+| Tác vụ             | Vị trí mở                                         | Nguồn dữ liệu và giới hạn                                                    |
+| ------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Soi một yêu cầu    | Thanh đầu phiên → Giải phẫu ngữ cảnh / Luồng lượt | Dữ liệu phiên hiện tại và văn bản nguồn khả dụng. Thời gian đệm là ước tính. |
+| Xem lịch sử dùng   | Trang cá nhân & Tổng hợp ngữ cảnh                 | Sổ cái SQLite cục bộ. Giá trị API tham chiếu không phải hóa đơn thật.        |
+| Kiểm tra hạn mức   | Cài đặt → Tài khoản & Hạn mức                     | Theo ảnh chụp từ ứng dụng; tài khoản không hoạt động có thể cũ.              |
+| Đặt ngân sách      | Cài đặt → Mô hình → Thiết lập riêng từng mô hình  | Proxy cục bộ CloudCode áp dụng trong phạm vi ứng dụng và máy chủ.            |
+| Khôi phục ngữ cảnh | Cài đặt → Context Viewer → Nén & Lõi              | Rehydrate dùng Python để nạp lại tối đa 45 KB từ lịch sử cục bộ.             |
+| Đổi giao diện      | Cài đặt → Context Viewer → Ngôn ngữ & Giới thiệu  | 21 ngôn ngữ bảng điều khiển cùng giao diện tối, sáng hoặc theo hệ thống.     |
 
 ## Phạm vi, tương thích nền tảng & ngôn ngữ giao diện
 
@@ -133,6 +133,7 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Quy tắc thực thi cho AI Agent (xem [`AGENTS.md`](../../AGENTS.md))**:
+>
 > - **Không phụ thuộc bên ngoài**: Tích hợp bộ máy ASAR thuần Node.js ([`lib/asar-engine.js`](../../lib/asar-engine.js)); không cần `npm install`.
 > - **Phạm vi `node cli.js live`**: Chỉ cập nhật lớp renderer để kiểm tra giao diện; không nạp lại `lib/meter-main.js` hay mô-đun nền.
 > - **Không buộc đóng tiến trình chủ từ trong phiên chat**: Để người dùng tự khởi động lại `Antigravity.exe` trước khi chạy `status`.
@@ -208,7 +209,6 @@ Nếu `cli.js` cũ không nhận `update` hay `install-plugin`, hãy tải bản
 - **Giới hạn**: Thanh trạng thái, thanh bên, tab đầy đủ, xuất phiên và mở trực tiếp tệp bộ nhớ/kỹ năng/MCP cục bộ. Tính năng riêng của desktop được ẩn.
 
 </details>
-
 
 ---
 

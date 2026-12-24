@@ -17,24 +17,31 @@ function createMockElement(tagName, ownerDoc) {
   const classes = new Set();
   const styleMap = new Map();
 
-  const styleProxy = new Proxy({}, {
-    get(_target, prop) {
-      if (prop === 'setProperty') {
-        return (k, v) => { styleMap.set(String(k), String(v)); };
+  const styleProxy = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === 'setProperty') {
+          return (k, v) => {
+            styleMap.set(String(k), String(v));
+          };
+        }
+        if (prop === 'getPropertyValue') {
+          return (k) => styleMap.get(String(k)) || '';
+        }
+        if (prop === 'removeProperty') {
+          return (k) => {
+            styleMap.delete(String(k));
+          };
+        }
+        return styleMap.get(String(prop)) || '';
+      },
+      set(_target, prop, val) {
+        styleMap.set(String(prop), String(val));
+        return true;
       }
-      if (prop === 'getPropertyValue') {
-        return (k) => styleMap.get(String(k)) || '';
-      }
-      if (prop === 'removeProperty') {
-        return (k) => { styleMap.delete(String(k)); };
-      }
-      return styleMap.get(String(prop)) || '';
-    },
-    set(_target, prop, val) {
-      styleMap.set(String(prop), String(val));
-      return true;
     }
-  });
+  );
 
   const el = {
     nodeType: 1,
@@ -53,30 +60,51 @@ function createMockElement(tagName, ownerDoc) {
     _innerHTML: '',
     _rect: { left: 120, top: 620, width: 640, height: 96, right: 760, bottom: 716 },
     style: styleProxy,
-    get id() { return attrs.get('id') || ''; },
-    set id(v) { attrs.set('id', String(v || '')); },
-    get className() { return Array.from(classes).join(' '); },
+    get id() {
+      return attrs.get('id') || '';
+    },
+    set id(v) {
+      attrs.set('id', String(v || ''));
+    },
+    get className() {
+      return Array.from(classes).join(' ');
+    },
     set className(v) {
       classes.clear();
-      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+      String(v || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classes.add(c));
     },
     classList: {
-      add(...cs) { cs.forEach((c) => classes.add(c)); },
-      remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-      contains(c) { return classes.has(c); },
+      add(...cs) {
+        cs.forEach((c) => classes.add(c));
+      },
+      remove(...cs) {
+        cs.forEach((c) => classes.delete(c));
+      },
+      contains(c) {
+        return classes.has(c);
+      },
       toggle(c, force) {
         if (force === undefined) {
-          if (classes.has(c)) { classes.delete(c); return false; }
-          classes.add(c); return true;
+          if (classes.has(c)) {
+            classes.delete(c);
+            return false;
+          }
+          classes.add(c);
+          return true;
         }
-        if (force) classes.add(c); else classes.delete(c);
+        if (force) classes.add(c);
+        else classes.delete(c);
         return Boolean(force);
       }
     },
     get isConnected() {
       let cur = el;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
+          return true;
         cur = cur.parentElement;
       }
       return false;
@@ -89,7 +117,9 @@ function createMockElement(tagName, ownerDoc) {
       el._textContent = String(v ?? '');
       el.children = [];
     },
-    get innerHTML() { return el._innerHTML; },
+    get innerHTML() {
+      return el._innerHTML;
+    },
     set innerHTML(v) {
       el._innerHTML = String(v ?? '');
       if (el._innerHTML.includes('<span class="ag-hs-nav-label"')) {
@@ -101,22 +131,34 @@ function createMockElement(tagName, ownerDoc) {
         sp.parentElement = el;
       }
     },
-    get firstElementChild() { return el.children[0] || null; },
-    get lastElementChild() { return el.children[el.children.length - 1] || null; },
+    get firstElementChild() {
+      return el.children[0] || null;
+    },
+    get lastElementChild() {
+      return el.children[el.children.length - 1] || null;
+    },
     get nextElementSibling() {
       if (!el.parentElement) return null;
       const idx = el.parentElement.children.indexOf(el);
-      return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
     },
     get previousElementSibling() {
       if (!el.parentElement) return null;
       const idx = el.parentElement.children.indexOf(el);
-      return idx > 0 ? (el.parentElement.children[idx - 1] || null) : null;
+      return idx > 0 ? el.parentElement.children[idx - 1] || null : null;
     },
-    setAttribute(k, v) { attrs.set(String(k), String(v)); },
-    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-    hasAttribute(k) { return attrs.has(String(k)); },
-    removeAttribute(k) { attrs.delete(String(k)); },
+    setAttribute(k, v) {
+      attrs.set(String(k), String(v));
+    },
+    getAttribute(k) {
+      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+    },
+    hasAttribute(k) {
+      return attrs.has(String(k));
+    },
+    removeAttribute(k) {
+      attrs.delete(String(k));
+    },
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.remove();
@@ -160,14 +202,17 @@ function createMockElement(tagName, ownerDoc) {
         if (!s) return false;
         if (s.startsWith('#')) return el.id === s.slice(1);
         if (s.startsWith('.')) {
-          return s.split('.').filter(Boolean).every((c) => classes.has(c));
+          return s
+            .split('.')
+            .filter(Boolean)
+            .every((c) => classes.has(c));
         }
         if (s.startsWith('[') && s.endsWith(']')) {
           const inner = s.slice(1, -1);
           const eqIdx = inner.indexOf('=');
           if (eqIdx === -1) return attrs.has(inner);
           const kRaw = inner.slice(0, eqIdx).trim();
-          const op = kRaw.endsWith('*') ? '*=' : (kRaw.endsWith('^') ? '^=' : '=');
+          const op = kRaw.endsWith('*') ? '*=' : kRaw.endsWith('^') ? '^=' : '=';
           const key = op === '=' ? kRaw : kRaw.slice(0, -1);
           let valRaw = inner.slice(eqIdx + 1).trim();
           const ci = /\s+i$/.test(valRaw);
@@ -232,7 +277,7 @@ function createMockElement(tagName, ownerDoc) {
       return true;
     },
     click() {
-      el.dispatchEvent({ type: 'click', target: el, preventDefault() { }, stopPropagation() { } });
+      el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
     }
   };
   return el;
@@ -249,17 +294,25 @@ function createMockEnv(opts = {}) {
     visibilityState: 'visible',
     activeElement: null,
     _listeners: new Map(),
-    createElement(tag) { return createMockElement(tag, doc); },
+    createElement(tag) {
+      return createMockElement(tag, doc);
+    },
     getElementById(id) {
       return doc.documentElement.querySelector(`#${id}`);
     },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     addEventListener(type, fn) {
       if (!doc._listeners.has(type)) doc._listeners.set(type, new Set());
       doc._listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { doc._listeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      doc._listeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = doc._listeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -282,7 +335,8 @@ function createMockEnv(opts = {}) {
         visibility: 'visible',
         opacity: '1',
         position: el.style.position || (classesHas(el, 'relative') ? 'relative' : 'static'),
-        zIndex: el.style.zIndex || (classesHas(el, 'z-0') ? '0' : (classesHas(el, 'z-10') ? '10' : 'auto')),
+        zIndex:
+          el.style.zIndex || (classesHas(el, 'z-0') ? '0' : classesHas(el, 'z-10') ? '10' : 'auto'),
         transform: el.style.transform || 'none',
         filter: el.style.filter || 'none',
         backdropFilter: el.style.backdropFilter || 'none',
@@ -296,7 +350,11 @@ function createMockEnv(opts = {}) {
       };
     },
     matchMedia() {
-      return { matches: Boolean(opts.reducedMotion), addEventListener() { }, removeEventListener() { } };
+      return {
+        matches: Boolean(opts.reducedMotion),
+        addEventListener() {},
+        removeEventListener() {}
+      };
     },
     requestAnimationFrame(cb) {
       const id = rafSeq++;
@@ -310,7 +368,9 @@ function createMockEnv(opts = {}) {
       if (!win._listeners.has(type)) win._listeners.set(type, new Set());
       win._listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { win._listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      win._listeners.get(type)?.delete(fn);
+    }
   };
 
   const makeMockGl = () => ({
@@ -325,31 +385,33 @@ function createMockEnv(opts = {}) {
     TRIANGLES: 9,
     isContextLost: () => false,
     createShader: () => ({}),
-    shaderSource() { },
-    compileShader() { },
+    shaderSource() {},
+    compileShader() {},
     getShaderParameter: () => true,
-    deleteShader() { },
+    deleteShader() {},
     createProgram: () => ({}),
-    attachShader() { },
-    linkProgram() { },
+    attachShader() {},
+    linkProgram() {},
     getProgramParameter: () => true,
-    useProgram() { },
-    deleteProgram() { },
+    useProgram() {},
+    deleteProgram() {},
     createBuffer: () => ({}),
-    bindBuffer() { },
-    bufferData() { },
-    deleteBuffer() { },
+    bindBuffer() {},
+    bufferData() {},
+    deleteBuffer() {},
     getAttribLocation: () => 0,
-    enableVertexAttribArray() { },
-    vertexAttribPointer() { },
+    enableVertexAttribArray() {},
+    vertexAttribPointer() {},
     getUniformLocation: (_p, name) => ({ name }),
-    viewport() { },
-    clearColor() { },
-    clear() { },
-    uniform2f() { },
-    uniform1f() { },
-    uniform4f() { },
-    drawArrays() { glDrawCalls += 1; }
+    viewport() {},
+    clearColor() {},
+    clear() {},
+    uniform2f() {},
+    uniform1f() {},
+    uniform4f() {},
+    drawArrays() {
+      glDrawCalls += 1;
+    }
   });
 
   const stepFrames = (count, dtMs = 16.67) => {
@@ -461,9 +523,24 @@ test('composerGlow 配置迁移、枚举校验与边界夹紧', () => {
 });
 
 test('三套色彩预设、权重归一化一致性、全零回退与持久化不覆盖其他偏好', () => {
-  assert.deepEqual(composerGlowMod.COMPOSER_GLOW_PRESETS.video, { blue: 54, green: 18, yellow: 9, red: 19 });
-  assert.deepEqual(composerGlowMod.COMPOSER_GLOW_PRESETS.cool, { blue: 62, green: 16, yellow: 7, red: 15 });
-  assert.deepEqual(composerGlowMod.COMPOSER_GLOW_PRESETS.sparkle, { blue: 46, green: 20, yellow: 14, red: 20 });
+  assert.deepEqual(composerGlowMod.COMPOSER_GLOW_PRESETS.video, {
+    blue: 54,
+    green: 18,
+    yellow: 9,
+    red: 19
+  });
+  assert.deepEqual(composerGlowMod.COMPOSER_GLOW_PRESETS.cool, {
+    blue: 62,
+    green: 16,
+    yellow: 7,
+    red: 15
+  });
+  assert.deepEqual(composerGlowMod.COMPOSER_GLOW_PRESETS.sparkle, {
+    blue: 46,
+    green: 20,
+    yellow: 14,
+    red: 20
+  });
 
   const customCfg = composerGlowMod.normalizeComposerGlowConfig({
     colorPreset: 'cool',
@@ -472,28 +549,39 @@ test('三套色彩预设、权重归一化一致性、全零回退与持久化�
   assert.equal(customCfg.colorPreset, 'custom');
   const norm = composerGlowMod.normalizeComposerGlowWeights(customCfg.weights);
   assert.equal(norm.usedFallback, false);
-  assert.equal(norm.percents.blue + norm.percents.green + norm.percents.yellow + norm.percents.red, 100);
+  assert.equal(
+    norm.percents.blue + norm.percents.green + norm.percents.yellow + norm.percents.red,
+    100
+  );
   assert.equal(norm.percents.blue, 25);
   assert.ok(Math.abs(norm.fractions.blue - 0.25) < 1e-6);
 
-  const zeroNorm = composerGlowMod.normalizeComposerGlowWeights({ blue: 0, green: 0, yellow: 0, red: 0 });
+  const zeroNorm = composerGlowMod.normalizeComposerGlowWeights({
+    blue: 0,
+    green: 0,
+    yellow: 0,
+    red: 0
+  });
   assert.equal(zeroNorm.usedFallback, true);
   assert.deepEqual(zeroNorm.weights, { blue: 54, green: 18, yellow: 9, red: 19 });
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-glow-prefs-'));
   try {
-    const save1 = collector.savePluginSettings({
-      panelLanguage: 'en',
-      barFontScale: 'large',
-      composerGlow: {
-        style: 'breathe',
-        trigger: 'always',
-        colorPreset: 'sparkle',
-        weights: { blue: 46, green: 20, yellow: 14, red: 20 },
-        periodSec: 6.5,
-        arcRatio: 0.42
-      }
-    }, tmpDir);
+    const save1 = collector.savePluginSettings(
+      {
+        panelLanguage: 'en',
+        barFontScale: 'large',
+        composerGlow: {
+          style: 'breathe',
+          trigger: 'always',
+          colorPreset: 'sparkle',
+          weights: { blue: 46, green: 20, yellow: 14, red: 20 },
+          periodSec: 6.5,
+          arcRatio: 0.42
+        }
+      },
+      tmpDir
+    );
     assert.equal(save1.ok, true);
 
     const loaded1 = collector.getPluginSettings(tmpDir);
@@ -652,8 +740,12 @@ test('真实发送快捷键跟随宿主偏好、输入法组合态防误触与�
     isComposing: false,
     keyCode: 13,
     target: editor,
-    preventDefault() { prevented = true; },
-    stopPropagation() { stopped = true; },
+    preventDefault() {
+      prevented = true;
+    },
+    stopPropagation() {
+      stopped = true;
+    },
     ...overrides
   });
 
@@ -762,7 +854,10 @@ test('WebGL 获取失败或 webglcontextlost 切入纯 CSS 兜底，恢复后沿
 });
 
 test('独立设置页位于账号与额度之后、项目列表之前，开关/切换/切语言唯一，且控件行为符合规范', () => {
-  const hostSettingsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'host-settings.js'), 'utf8');
+  const hostSettingsSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'host-settings.js'),
+    'utf8'
+  );
   const env = createMockEnv();
 
   const modal = env.doc.createElement('div');
@@ -847,7 +942,10 @@ test('独立设置页位于账号与额度之后、项目列表之前，开关/�
 
   const ctrl = sandbox.__create({
     t,
-    getComposerGlowSnapshot: () => ({ config: { ...glowCfg, weights: { ...glowCfg.weights } }, lang }),
+    getComposerGlowSnapshot: () => ({
+      config: { ...glowCfg, weights: { ...glowCfg.weights } },
+      lang
+    }),
     onComposerGlowChange: (patch) => {
       glowCfg = composerGlowMod.normalizeComposerGlowConfig({ ...glowCfg, ...patch });
       ctrl.renderPage();
@@ -869,7 +967,9 @@ test('独立设置页位于账号与额度之后、项目列表之前，开关/�
     '插件导航不得混入宿主原生分组内部'
   );
   assert.deepEqual(
-    listRoot.children.map((node) => node.querySelector?.('button')?.id || node.firstElementChild?.id || node.id),
+    listRoot.children.map(
+      (node) => node.querySelector?.('button')?.id || node.firstElementChild?.id || node.id
+    ),
     [
       'settings-nav-item-Browser',
       'ag-cm-host-settings-group-header',
@@ -881,21 +981,39 @@ test('独立设置页位于账号与额度之后、项目列表之前，开关/�
   );
   const modelsNavBtn = env.doc.getElementById('ag-cm-host-settings-models-nav');
   assert.equal(modelsNavBtn.textContent.trim(), '模型提供方');
-  assert.ok(modelsNavBtn.innerHTML.includes('class="ag-hs-nav-icon"'), '模型提供方导航项应包含小机器人 SVG 图标');
-  assert.ok(modelsNavBtn.innerHTML.includes('<rect x="4.5" y="8" width="15" height="11.2" rx="3.2"/>'), '模型提供方导航项应使用方案 B 小机器人圆角方头路径');
-  assert.ok(modelsNavBtn.innerHTML.includes('<circle cx="12" cy="3.9" r="1.4"/>'), '模型提供方导航项应包含方案 B 圆球信号天线');
+  assert.ok(
+    modelsNavBtn.innerHTML.includes('class="ag-hs-nav-icon"'),
+    '模型提供方导航项应包含小机器人 SVG 图标'
+  );
+  assert.ok(
+    modelsNavBtn.innerHTML.includes('<rect x="4.5" y="8" width="15" height="11.2" rx="3.2"/>'),
+    '模型提供方导航项应使用方案 B 小机器人圆角方头路径'
+  );
+  assert.ok(
+    modelsNavBtn.innerHTML.includes('<circle cx="12" cy="3.9" r="1.4"/>'),
+    '模型提供方导航项应包含方案 B 圆球信号天线'
+  );
 
   ctrl.activateHostPage({ page: 'composer-glow' });
   const st2 = ctrl.getStateForTest();
   assert.equal(st2.activeCustomPage, 'composer-glow');
   assert.equal(st2.glowPageHidden, false);
   assert.equal(st2.pageHidden, true);
-  assert.equal(env.doc.getElementById('ag-cm-host-settings-nav').getAttribute('data-active'), 'true');
+  assert.equal(
+    env.doc.getElementById('ag-cm-host-settings-nav').getAttribute('data-active'),
+    'true'
+  );
 
   lang = 'en';
   ctrl.renderPage();
-  assert.equal(env.doc.getElementById('ag-cm-host-settings-accounts-nav').textContent.trim(), 'Accounts & Quota');
-  assert.equal(env.doc.getElementById('ag-cm-host-settings-models-nav').textContent.trim(), 'Model Providers');
+  assert.equal(
+    env.doc.getElementById('ag-cm-host-settings-accounts-nav').textContent.trim(),
+    'Accounts & Quota'
+  );
+  assert.equal(
+    env.doc.getElementById('ag-cm-host-settings-models-nav').textContent.trim(),
+    'Model Providers'
+  );
   modal.hidden = true;
   ctrl.syncModalMount();
   modal.hidden = false;
@@ -923,15 +1041,27 @@ test('设置页子控件交互（预设回填、手动切 custom、arcRatio 保�
   const idMap = new Map();
   const makeNode = (tag, id, attrs = {}) => {
     const n = env.doc.createElement(tag);
-    if (id) { n.id = id; idMap.set(id, n); }
+    if (id) {
+      n.id = id;
+      idMap.set(id, n);
+    }
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
     return n;
   };
   root.getElementById = (id) => idMap.get(id) || null;
 
-  const swEnabled = makeNode('button', 'ag-cg-sw-enabled', { 'aria-checked': 'true', 'data-ag-cg-switch': 'enabled' });
-  const swDisableHalo = makeNode('button', 'ag-cg-sw-disable-halo', { 'aria-checked': 'false', 'data-ag-cg-switch': 'disableHalo' });
-  const swTyping = makeNode('button', 'ag-cg-sw-typing-pulse', { 'aria-checked': 'true', 'data-ag-cg-switch': 'typingPulse' });
+  const swEnabled = makeNode('button', 'ag-cg-sw-enabled', {
+    'aria-checked': 'true',
+    'data-ag-cg-switch': 'enabled'
+  });
+  const swDisableHalo = makeNode('button', 'ag-cg-sw-disable-halo', {
+    'aria-checked': 'false',
+    'data-ag-cg-switch': 'disableHalo'
+  });
+  const swTyping = makeNode('button', 'ag-cg-sw-typing-pulse', {
+    'aria-checked': 'true',
+    'data-ag-cg-switch': 'typingPulse'
+  });
   const segStyle = makeNode('div', 'seg-style', { 'data-ag-cg-seg': 'style' });
   const btnComet = makeNode('button', 'ag-cg-style-comet', { 'data-val': 'comet' });
   const btnRing = makeNode('button', 'ag-cg-style-ring', { 'data-val': 'ring' });
@@ -962,7 +1092,29 @@ test('设置页子控件交互（预设回填、手动切 custom、arcRatio 保�
   const resetBtn = makeNode('button', 'ag-cg-btn-reset');
   const specBar = makeNode('div', 'ag-cg-spectrum-preview');
 
-  [swEnabled, swDisableHalo, swTyping, segStyle, segPreset, wBlue, wGreen, wYellow, wRed, pBlue, pGreen, pYellow, pRed, arcInp, arcVal, periodInp, periodVal, lwInp, intInp, resetBtn, specBar].forEach((n) => root.appendChild(n));
+  [
+    swEnabled,
+    swDisableHalo,
+    swTyping,
+    segStyle,
+    segPreset,
+    wBlue,
+    wGreen,
+    wYellow,
+    wRed,
+    pBlue,
+    pGreen,
+    pYellow,
+    pRed,
+    arcInp,
+    arcVal,
+    periodInp,
+    periodVal,
+    lwInp,
+    intInp,
+    resetBtn,
+    specBar
+  ].forEach((n) => root.appendChild(n));
 
   let cfg = composerGlowMod.normalizeComposerGlowConfig({ enabled: true });
   const render = () => settingsUi.renderComposerGlowPage(root, { config: cfg });
@@ -993,7 +1145,11 @@ test('设置页子控件交互（预设回填、手动切 custom、arcRatio 保�
   wBlue.value = '20';
   wBlue.dispatchEvent({ type: 'input', target: wBlue });
   assert.equal(cfg.colorPreset, 'custom');
-  const sumPct = parseInt(pBlue.textContent, 10) + parseInt(pGreen.textContent, 10) + parseInt(pYellow.textContent, 10) + parseInt(pRed.textContent, 10);
+  const sumPct =
+    parseInt(pBlue.textContent, 10) +
+    parseInt(pGreen.textContent, 10) +
+    parseInt(pYellow.textContent, 10) +
+    parseInt(pRed.textContent, 10);
   assert.equal(sumPct, 100);
 
   arcInp.value = '0.45';
@@ -1036,7 +1192,10 @@ test('设置页子控件交互（预设回填、手动切 custom、arcRatio 保�
   assert.equal(cfg.arcRatio, 0.74);
 
   const f1 = buildComposerFixture(env.doc, { statusBarId: 'composer-status-bar' });
-  const f2 = buildComposerFixture(env.doc, { statusBarId: 'csb-clone-2', statusBarClass: 'ag-csb-pane-clone' });
+  const f2 = buildComposerFixture(env.doc, {
+    statusBarId: 'csb-clone-2',
+    statusBarClass: 'ag-csb-pane-clone'
+  });
   f1.shell._rect = { left: 40, top: 600, width: 500, height: 90, right: 540, bottom: 690 };
   f2.shell._rect = { left: 600, top: 600, width: 500, height: 90, right: 1100, bottom: 690 };
 
@@ -1094,13 +1253,18 @@ test('设置页子控件交互（预设回填、手动切 custom、arcRatio 保�
 
 test('三语 composerGlow 可见文案不含中英文括号且构建产物无原型路径泄露', () => {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
-  const keyRe = /'(composerGlow\.[^']+)':\s*\{\s*'zh-CN':\s*'([^']*)',\s*'zh-TW':\s*'([^']*)',\s*en:\s*'([^']*)'\s*\}/g;
+  const keyRe =
+    /'(composerGlow\.[^']+)':\s*\{\s*'zh-CN':\s*'([^']*)',\s*'zh-TW':\s*'([^']*)',\s*en:\s*'([^']*)'\s*\}/g;
   let match;
   let count = 0;
   while ((match = keyRe.exec(i18nSrc)) !== null) {
     count += 1;
     const [, key, zhCn, zhTw, en] = match;
-    for (const [locale, txt] of [['zh-CN', zhCn], ['zh-TW', zhTw], ['en', en]]) {
+    for (const [locale, txt] of [
+      ['zh-CN', zhCn],
+      ['zh-TW', zhTw],
+      ['en', en]
+    ]) {
       assert.ok(txt.trim().length > 0, `${key} [${locale}] 不能为空`);
       assert.equal(/[()（）]/.test(txt), false, `${key} [${locale}] 不得含中英文括号: ${txt}`);
     }
@@ -1109,9 +1273,16 @@ test('三语 composerGlow 可见文案不含中英文括号且构建产物无原
 
   const builtRenderer = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
   const modSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'composer-glow.js'), 'utf8');
-  for (const [name, content] of [['meter-renderer.js', builtRenderer], ['src/renderer/composer-glow.js', modSrc]]) {
+  for (const [name, content] of [
+    ['meter-renderer.js', builtRenderer],
+    ['src/renderer/composer-glow.js', modSrc]
+  ]) {
     assert.equal(/googledesign\.html/i.test(content), false, `${name} 不得包含原稿文件名`);
-    assert.equal(/D:\\Desktop|D:\/Desktop|设计稿|codex-clipboard/i.test(content), false, `${name} 不得包含本机原型路径`);
+    assert.equal(
+      /D:\\Desktop|D:\/Desktop|设计稿|codex-clipboard/i.test(content),
+      false,
+      `${name} 不得包含本机原型路径`
+    );
   }
   assert.ok(builtRenderer.includes('AGComposerGlow'));
   assert.ok(builtRenderer.includes('sdRoundedBox'));
@@ -1125,13 +1296,20 @@ test('底栏对齐方式 composerBarAlign 支持居中、靠右、铺开持久�
     const defPrefs = collector.getPluginSettings(tmpDir);
     assert.equal(defPrefs.composerBarAlign, 'center');
 
-    assert.equal(collector.savePluginSettings({ uiPreferences: { composerBarAlign: 'right' } }, tmpDir).ok, true);
+    assert.equal(
+      collector.savePluginSettings({ uiPreferences: { composerBarAlign: 'right' } }, tmpDir).ok,
+      true
+    );
     assert.equal(collector.getPluginSettings(tmpDir).composerBarAlign, 'right');
 
     assert.equal(collector.savePluginSettings({ composerBarAlign: 'spread' }, tmpDir).ok, true);
     assert.equal(collector.getPluginSettings(tmpDir).composerBarAlign, 'spread');
 
-    assert.equal(collector.savePluginSettings({ uiPreferences: { composerBarAlign: 'invalid-align' } }, tmpDir).ok, true);
+    assert.equal(
+      collector.savePluginSettings({ uiPreferences: { composerBarAlign: 'invalid-align' } }, tmpDir)
+        .ok,
+      true
+    );
     assert.equal(collector.getPluginSettings(tmpDir).composerBarAlign, 'spread');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -1151,25 +1329,28 @@ test('底栏对齐方式 composerBarAlign 支持居中、靠右、铺开持久�
 test('个人 Token 用量配色 heatPreset/customColors 与月度视图偏好 profileMonthPrefs 走后端持久化不随重启换端口回退蓝色', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-color-persist-'));
   try {
-    const saveRes = collector.savePluginSettings({
-      uiPreferences: {
-        heatPreset: 'purple',
-        customColors: {
-          heatLvl1: '#c084fc',
-          heatLvl4: '#4c1d95',
-          monthAccent: '#a855f7',
-          bogusKey: '#ffffff',
-          heatLvl2: 'javascript:alert(1)'
-        },
-        profileMonthPrefs: {
-          view: 'ridge',
-          scaleMode: 'linear',
-          showCumulative: true,
-          alignMonSun: false,
-          accentColor: '#ec4899'
+    const saveRes = collector.savePluginSettings(
+      {
+        uiPreferences: {
+          heatPreset: 'purple',
+          customColors: {
+            heatLvl1: '#c084fc',
+            heatLvl4: '#4c1d95',
+            monthAccent: '#a855f7',
+            bogusKey: '#ffffff',
+            heatLvl2: 'javascript:alert(1)'
+          },
+          profileMonthPrefs: {
+            view: 'ridge',
+            scaleMode: 'linear',
+            showCumulative: true,
+            alignMonSun: false,
+            accentColor: '#ec4899'
+          }
         }
-      }
-    }, tmpDir);
+      },
+      tmpDir
+    );
     assert.equal(saveRes.ok, true);
 
     const loaded = collector.getPluginSettings(tmpDir);
@@ -1187,9 +1368,12 @@ test('个人 Token 用量配色 heatPreset/customColors 与月度视图偏好 pr
       accentColor: '#ec4899'
     });
 
-    const badRes = collector.savePluginSettings({
-      uiPreferences: { heatPreset: 'neon-invalid' }
-    }, tmpDir);
+    const badRes = collector.savePluginSettings(
+      {
+        uiPreferences: { heatPreset: 'neon-invalid' }
+      },
+      tmpDir
+    );
     assert.equal(badRes.ok, true);
     assert.equal(collector.getPluginSettings(tmpDir).uiPreferences.heatPreset, 'purple');
   } finally {
@@ -1223,30 +1407,73 @@ test('外圈光环亮度与锐利度新默认值、旧配置迁移、光学单�
   assert.equal(migrated.periodSec, 9);
   assert.equal(migrated.glowIntensity, 0.2);
 
-  const clampedHi = composerGlowMod.normalizeComposerGlowConfig({ brightness: 9.9, sharpness: 2.5 });
+  const clampedHi = composerGlowMod.normalizeComposerGlowConfig({
+    brightness: 9.9,
+    sharpness: 2.5
+  });
   assert.equal(clampedHi.brightness, 2.2);
   assert.equal(clampedHi.sharpness, 1.0);
-  const clampedLo = composerGlowMod.normalizeComposerGlowConfig({ brightness: -1, sharpness: -0.4 });
+  const clampedLo = composerGlowMod.normalizeComposerGlowConfig({
+    brightness: -1,
+    sharpness: -0.4
+  });
   assert.equal(clampedLo.brightness, 0.5);
   assert.equal(clampedLo.sharpness, 0.0);
 
-  const pBrightLo = composerGlowMod.computeComposerGlowOpticalProfile({ brightness: 0.65, sharpness: 0.72 });
-  const pBrightDef = composerGlowMod.computeComposerGlowOpticalProfile({ brightness: 1.35, sharpness: 0.72 });
-  const pBrightHi = composerGlowMod.computeComposerGlowOpticalProfile({ brightness: 2.05, sharpness: 0.72 });
-  assert.ok(pBrightLo.cssRingBrightness < pBrightDef.cssRingBrightness && pBrightDef.cssRingBrightness < pBrightHi.cssRingBrightness);
+  const pBrightLo = composerGlowMod.computeComposerGlowOpticalProfile({
+    brightness: 0.65,
+    sharpness: 0.72
+  });
+  const pBrightDef = composerGlowMod.computeComposerGlowOpticalProfile({
+    brightness: 1.35,
+    sharpness: 0.72
+  });
+  const pBrightHi = composerGlowMod.computeComposerGlowOpticalProfile({
+    brightness: 2.05,
+    sharpness: 0.72
+  });
+  assert.ok(
+    pBrightLo.cssRingBrightness < pBrightDef.cssRingBrightness &&
+      pBrightDef.cssRingBrightness < pBrightHi.cssRingBrightness
+  );
   assert.equal(pBrightLo.coreHalfCss, pBrightHi.coreHalfCss);
   assert.equal(pBrightLo.tightSpreadCss, pBrightHi.tightSpreadCss);
 
-  const pSharpLo = composerGlowMod.computeComposerGlowOpticalProfile({ brightness: 1.35, sharpness: 0.10 });
-  const pSharpDef = composerGlowMod.computeComposerGlowOpticalProfile({ brightness: 1.35, sharpness: 0.72 });
-  const pSharpHi = composerGlowMod.computeComposerGlowOpticalProfile({ brightness: 1.35, sharpness: 1.00 });
-  assert.ok(pSharpLo.coreHalfCss > pSharpDef.coreHalfCss && pSharpDef.coreHalfCss > pSharpHi.coreHalfCss);
+  const pSharpLo = composerGlowMod.computeComposerGlowOpticalProfile({
+    brightness: 1.35,
+    sharpness: 0.1
+  });
+  const pSharpDef = composerGlowMod.computeComposerGlowOpticalProfile({
+    brightness: 1.35,
+    sharpness: 0.72
+  });
+  const pSharpHi = composerGlowMod.computeComposerGlowOpticalProfile({
+    brightness: 1.35,
+    sharpness: 1.0
+  });
+  assert.ok(
+    pSharpLo.coreHalfCss > pSharpDef.coreHalfCss && pSharpDef.coreHalfCss > pSharpHi.coreHalfCss
+  );
   assert.ok(pSharpLo.aaEdgeCss > pSharpDef.aaEdgeCss && pSharpDef.aaEdgeCss > pSharpHi.aaEdgeCss);
-  assert.ok(pSharpLo.rimSpreadCss > pSharpDef.rimSpreadCss && pSharpDef.rimSpreadCss > pSharpHi.rimSpreadCss);
-  assert.ok(pSharpLo.tightSpreadCss > pSharpDef.tightSpreadCss && pSharpDef.tightSpreadCss > pSharpHi.tightSpreadCss);
-  assert.ok(pSharpLo.wideSpreadCss > pSharpDef.wideSpreadCss && pSharpDef.wideSpreadCss > pSharpHi.wideSpreadCss);
-  assert.ok(pSharpLo.innerSpreadCss > pSharpDef.innerSpreadCss && pSharpDef.innerSpreadCss > pSharpHi.innerSpreadCss);
-  assert.ok(pSharpLo.cssHaloBlurPx > pSharpDef.cssHaloBlurPx && pSharpDef.cssHaloBlurPx > pSharpHi.cssHaloBlurPx);
+  assert.ok(
+    pSharpLo.rimSpreadCss > pSharpDef.rimSpreadCss && pSharpDef.rimSpreadCss > pSharpHi.rimSpreadCss
+  );
+  assert.ok(
+    pSharpLo.tightSpreadCss > pSharpDef.tightSpreadCss &&
+      pSharpDef.tightSpreadCss > pSharpHi.tightSpreadCss
+  );
+  assert.ok(
+    pSharpLo.wideSpreadCss > pSharpDef.wideSpreadCss &&
+      pSharpDef.wideSpreadCss > pSharpHi.wideSpreadCss
+  );
+  assert.ok(
+    pSharpLo.innerSpreadCss > pSharpDef.innerSpreadCss &&
+      pSharpDef.innerSpreadCss > pSharpHi.innerSpreadCss
+  );
+  assert.ok(
+    pSharpLo.cssHaloBlurPx > pSharpDef.cssHaloBlurPx &&
+      pSharpDef.cssHaloBlurPx > pSharpHi.cssHaloBlurPx
+  );
 
   assert.ok(composerGlowMod.FRAG_SRC.includes('uniform float uBrightness;'));
   assert.ok(composerGlowMod.FRAG_SRC.includes('uniform float uSharpness;'));
@@ -1265,24 +1492,33 @@ test('外圈光环亮度与锐利度新默认值、旧配置迁移、光学单�
   const mockGl = env.makeMockGl();
   const origGetLoc = mockGl.getUniformLocation;
   mockGl.getUniformLocation = (_p, name) => name;
-  mockGl.uniform1f = (loc, v) => { uniformValues.set(loc, v); };
+  mockGl.uniform1f = (loc, v) => {
+    uniformValues.set(loc, v);
+  };
 
   const ctrl = composerGlowMod.createComposerGlowController({
     document: env.doc,
     window: env.win,
-    initialConfig: { enabled: true, trigger: 'always', brightness: 1.85, sharpness: 0.90 },
+    initialConfig: { enabled: true, trigger: 'always', brightness: 1.85, sharpness: 0.9 },
     canvasContextFactory: () => mockGl
   });
   ctrl.start();
   env.stepFrames(3);
   assert.equal(uniformValues.get('uBrightness'), 1.85);
-  assert.equal(uniformValues.get('uSharpness'), 0.90);
+  assert.equal(uniformValues.get('uSharpness'), 0.9);
 
   const inst = ctrl.getInstancesForTest()[0];
-  inst.getCanvas().dispatchEvent({ type: 'webglcontextlost', preventDefault() { } });
+  inst.getCanvas().dispatchEvent({ type: 'webglcontextlost', preventDefault() {} });
   env.stepFrames(2);
   const fb = inst.getFallbackEl();
-  assert.equal(fb.style.getPropertyValue('--ag-cg-ring-brightness'), String(composerGlowMod.computeComposerGlowOpticalProfile({ brightness: 1.85, sharpness: 0.90 }).cssRingBrightness.toFixed(2)));
+  assert.equal(
+    fb.style.getPropertyValue('--ag-cg-ring-brightness'),
+    String(
+      composerGlowMod
+        .computeComposerGlowOpticalProfile({ brightness: 1.85, sharpness: 0.9 })
+        .cssRingBrightness.toFixed(2)
+    )
+  );
   assert.ok(parseFloat(fb.style.getPropertyValue('--ag-cg-halo-blur')) < 6.0);
 
   ctrl.setConfig({ ...ctrl.getConfig(), enabled: false });
@@ -1292,9 +1528,15 @@ test('外圈光环亮度与锐利度新默认值、旧配置迁移、光学单�
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-glow-bright-sharp-'));
   try {
-    assert.equal(collector.savePluginSettings({
-      composerGlow: { brightness: 1.95, sharpness: 0.85, periodSec: 15.2 }
-    }, tmpDir).ok, true);
+    assert.equal(
+      collector.savePluginSettings(
+        {
+          composerGlow: { brightness: 1.95, sharpness: 0.85, periodSec: 15.2 }
+        },
+        tmpDir
+      ).ok,
+      true
+    );
     const loaded = collector.getPluginSettings(tmpDir);
     assert.equal(loaded.composerGlow.brightness, 1.95);
     assert.equal(loaded.composerGlow.sharpness, 0.85);
@@ -1315,14 +1557,23 @@ test('外圈光环亮度与锐利度新默认值、旧配置迁移、光学单�
   const idMap = new Map();
   const mk = (tag, id, attrs = {}) => {
     const n = env.doc.createElement(tag);
-    if (id) { n.id = id; idMap.set(id, n); }
+    if (id) {
+      n.id = id;
+      idMap.set(id, n);
+    }
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
     root.appendChild(n);
     return n;
   };
   root.getElementById = (id) => idMap.get(id) || null;
-  const swEnabled = mk('button', 'ag-cg-sw-enabled', { 'aria-checked': 'true', 'data-ag-cg-switch': 'enabled' });
-  const swDisableHalo = mk('button', 'ag-cg-sw-disable-halo', { 'aria-checked': 'false', 'data-ag-cg-switch': 'disableHalo' });
+  const swEnabled = mk('button', 'ag-cg-sw-enabled', {
+    'aria-checked': 'true',
+    'data-ag-cg-switch': 'enabled'
+  });
+  const swDisableHalo = mk('button', 'ag-cg-sw-disable-halo', {
+    'aria-checked': 'false',
+    'data-ag-cg-switch': 'disableHalo'
+  });
   const brightInp = mk('input', 'ag-cg-brightness', { 'data-ag-cg-slider': 'brightness' });
   const brightVal = mk('span', 'ag-cg-val-brightness');
   const sharpInp = mk('input', 'ag-cg-sharpness', { 'data-ag-cg-slider': 'sharpness' });
@@ -1331,8 +1582,14 @@ test('外圈光环亮度与锐利度新默认值、旧配置迁移、光学单�
   let uiCfg = composerGlowMod.normalizeComposerGlowConfig({ enabled: true });
   const renderUi = () => settingsUi.renderComposerGlowPage(root, { config: uiCfg });
   settingsUi.initComposerGlowPage(root, {
-    onPatch(p) { uiCfg = composerGlowMod.normalizeComposerGlowConfig({ ...uiCfg, ...p }); renderUi(); },
-    onReset() { uiCfg = composerGlowMod.createDefaultComposerGlowConfig(); renderUi(); }
+    onPatch(p) {
+      uiCfg = composerGlowMod.normalizeComposerGlowConfig({ ...uiCfg, ...p });
+      renderUi();
+    },
+    onReset() {
+      uiCfg = composerGlowMod.createDefaultComposerGlowConfig();
+      renderUi();
+    }
   });
   renderUi();
   assert.equal(brightVal.textContent, '1.35x');
@@ -1358,11 +1615,25 @@ test('外圈光环亮度与锐利度新默认值、旧配置迁移、光学单�
 });
 
 test('PR #200 回归：深色 WebGL 12px 窄外晕、CSS 回退窄光晕、预览发送按钮与简化样式搜索兼容', () => {
-  assert.ok(composerGlowMod.FRAG_SRC.includes('float nearEdge = 1.0 - smoothstep(0.0, 12.0, max(0.0, dCss));'));
-  assert.ok(composerGlowMod.FRAG_SRC.includes('tightHalo * 0.14 * haloGain * haloBrightMod + wideBloom * 0.035 * wideGain'));
+  assert.ok(
+    composerGlowMod.FRAG_SRC.includes(
+      'float nearEdge = 1.0 - smoothstep(0.0, 12.0, max(0.0, dCss));'
+    )
+  );
+  assert.ok(
+    composerGlowMod.FRAG_SRC.includes(
+      'tightHalo * 0.14 * haloGain * haloBrightMod + wideBloom * 0.035 * wideGain'
+    )
+  );
 
-  const darkProf = composerGlowMod.computeComposerGlowOpticalProfile({ glowIntensity: 0.92, brightness: 1.35, sharpness: 0.72 }, false);
-  const lightProf = composerGlowMod.computeComposerGlowOpticalProfile({ glowIntensity: 0.92, brightness: 1.35, sharpness: 0.72 }, true);
+  const darkProf = composerGlowMod.computeComposerGlowOpticalProfile(
+    { glowIntensity: 0.92, brightness: 1.35, sharpness: 0.72 },
+    false
+  );
+  const lightProf = composerGlowMod.computeComposerGlowOpticalProfile(
+    { glowIntensity: 0.92, brightness: 1.35, sharpness: 0.72 },
+    true
+  );
   assert.ok(darkProf.cssHaloInsetPx <= 2.6 && darkProf.cssHaloInsetPx < lightProf.cssHaloInsetPx);
   assert.ok(darkProf.cssHaloOpacity < lightProf.cssHaloOpacity);
   assert.ok(darkProf.cssHaloBlurPx < lightProf.cssHaloBlurPx);
@@ -1421,8 +1692,16 @@ test('输入框流光层叠上下文归属宿主主容器且低于插件浮层�
   const canvasEl = inst.getCanvas();
   const fallbackEl = inst.getFallbackEl();
 
-  assert.strictEqual(canvasEl.parentElement === sheet, true, 'WebGL 流光画布应挂载在 div.relative.z-0 内部');
-  assert.strictEqual(fallbackEl.parentElement === sheet, true, 'CSS 降级流光应挂载在 div.relative.z-0 内部');
+  assert.strictEqual(
+    canvasEl.parentElement === sheet,
+    true,
+    'WebGL 流光画布应挂载在 div.relative.z-0 内部'
+  );
+  assert.strictEqual(
+    fallbackEl.parentElement === sheet,
+    true,
+    'CSS 降级流光应挂载在 div.relative.z-0 内部'
+  );
 
   ctrl.setConfig({ ...ctrl.getConfig(), trigger: 'always' });
   sheet.style.zIndex = '40';
@@ -1436,8 +1715,14 @@ test('输入框流光层叠上下文归属宿主主容器且低于插件浮层�
   env.stepFrames(5, 16.67);
   const darkZ = Number(canvasEl.style.getPropertyValue('--ag-cg-z-index'));
   const darkFallbackZ = Number(fallbackEl.style.getPropertyValue('--ag-cg-z-index'));
-  assert.ok(darkZ > 10 && darkZ < 20, `抬升后深色 WebGL 流光 z-index 应在 (10, 20)，实际为 ${darkZ}`);
-  assert.ok(darkFallbackZ > 10 && darkFallbackZ < 20, `抬升后深色 CSS 降级流光 z-index 应在 (10, 20)，实际为 ${darkFallbackZ}`);
+  assert.ok(
+    darkZ > 10 && darkZ < 20,
+    `抬升后深色 WebGL 流光 z-index 应在 (10, 20)，实际为 ${darkZ}`
+  );
+  assert.ok(
+    darkFallbackZ > 10 && darkFallbackZ < 20,
+    `抬升后深色 CSS 降级流光 z-index 应在 (10, 20)，实际为 ${darkFallbackZ}`
+  );
   assert.ok(ctrl.getMetrics().drawCount > 0, '深色聚焦态流光应正常绘制');
 
   isLightTheme = true;
@@ -1449,10 +1734,21 @@ test('输入框流光层叠上下文归属宿主主容器且低于插件浮层�
 
   sheet.style.transform = 'translateZ(0)';
   env.stepFrames(2, 16.67);
-  assert.strictEqual(canvasEl.parentElement === env.doc.body, true, 'z-0 存在 transform 时应回退挂载到 document.body');
-  assert.strictEqual(fallbackEl.parentElement === env.doc.body, true, 'z-0 存在 transform 时降级层应回退挂载到 document.body');
+  assert.strictEqual(
+    canvasEl.parentElement === env.doc.body,
+    true,
+    'z-0 存在 transform 时应回退挂载到 document.body'
+  );
+  assert.strictEqual(
+    fallbackEl.parentElement === env.doc.body,
+    true,
+    'z-0 存在 transform 时降级层应回退挂载到 document.body'
+  );
   const fallbackRootZ = Number(canvasEl.style.getPropertyValue('--ag-cg-z-index'));
-  assert.ok(fallbackRootZ > 0 && fallbackRootZ < 20, `回退挂 body 时 z-index 仍应低于 20，实际为 ${fallbackRootZ}`);
+  assert.ok(
+    fallbackRootZ > 0 && fallbackRootZ < 20,
+    `回退挂 body 时 z-index 仍应低于 20，实际为 ${fallbackRootZ}`
+  );
 
   ctrl.dispose();
   assert.equal(env.doc.querySelectorAll('[data-ag-composer-glow]').length, 0);
@@ -1513,7 +1809,11 @@ test('深色主题流光在宿主层叠上下文内使用真透明 alpha 合成�
 
   const canvasEl = env.doc.querySelector('canvas[data-ag-composer-glow="webgl"]');
   assert.ok(canvasEl, '应创建 WebGL 流光画布');
-  assert.strictEqual(canvasEl.parentElement === sheet, true, '流光画布仍须挂载在 div.relative.z-0 内以防遮挡插件浮层');
+  assert.strictEqual(
+    canvasEl.parentElement === sheet,
+    true,
+    '流光画布仍须挂载在 div.relative.z-0 内以防遮挡插件浮层'
+  );
   ctrl.dispose();
 });
 
@@ -1527,9 +1827,15 @@ test('Issue #264: 展开/收起右侧栏导致定宽输入框横向偏移 300px 
       this.targets = new Set();
       roInstances.push(this);
     }
-    observe(node) { this.targets.add(node); }
-    unobserve(node) { this.targets.delete(node); }
-    disconnect() { this.targets.clear(); }
+    observe(node) {
+      this.targets.add(node);
+    }
+    unobserve(node) {
+      this.targets.delete(node);
+    }
+    disconnect() {
+      this.targets.clear();
+    }
     notifyTarget(node) {
       if (this.targets.has(node)) {
         this.cb([{ target: node }]);
@@ -1604,14 +1910,26 @@ test('Issue #264: 展开/收起右侧栏导致定宽输入框横向偏移 300px 
     assert.equal(canvasEl.style.left, `${100 - pad}px`, '初始 WebGL 画布 left 应对齐 100 - pad');
 
     const observedRightPane = roInstances.some((ro) => ro.targets.has(rightEditorSidebar));
-    assert.equal(observedRightPane, true, '深层分栏祖先链的同级右侧栏节点必须被共享 ResizeObserver 观测');
+    assert.equal(
+      observedRightPane,
+      true,
+      '深层分栏祖先链的同级右侧栏节点必须被共享 ResizeObserver 观测'
+    );
 
     shell._rect = { left: 400, top: 600, width: 520, height: 96, right: 920, bottom: 696 };
     for (const ro of roInstances) ro.notifyTarget(rightEditorSidebar);
 
-    assert.equal(canvasEl.style.left, `${400 - pad}px`, '展开右侧栏触发 ResizeObserver 同帧内 WebGL 画布必须立即同步至新 left');
+    assert.equal(
+      canvasEl.style.left,
+      `${400 - pad}px`,
+      '展开右侧栏触发 ResizeObserver 同帧内 WebGL 画布必须立即同步至新 left'
+    );
     assert.equal(inst.getDebugState().rect.left, 400);
-    assert.equal(ctrl.getMetrics().layoutPulseActive, true, 'ResizeObserver 触发后应启动 360ms 按需脉冲 rAF 守护后续过渡帧');
+    assert.equal(
+      ctrl.getMetrics().layoutPulseActive,
+      true,
+      'ResizeObserver 触发后应启动 360ms 按需脉冲 rAF 守护后续过渡帧'
+    );
 
     ctrl.simulateContextLostForTest();
     shell._rect = { left: 260, top: 600, width: 520, height: 96, right: 780, bottom: 696 };
@@ -1620,28 +1938,55 @@ test('Issue #264: 展开/收起右侧栏导致定宽输入框横向偏移 300px 
     ctrl.simulateContextRestoredForTest();
 
     env.doc.dispatchEvent({ type: 'pointerdown', target: fileTreeItem });
-    env.doc.dispatchEvent({ type: 'transitionstart', target: rightEditorSidebar, propertyName: 'width' });
+    env.doc.dispatchEvent({
+      type: 'transitionstart',
+      target: rightEditorSidebar,
+      propertyName: 'width'
+    });
     const keyframes = [
       { left: 220, width: 540 },
       { left: 160, width: 580 },
       { left: 100, width: 640 }
     ];
     for (const kf of keyframes) {
-      shell._rect = { left: kf.left, top: 600, width: kf.width, height: 96, right: kf.left + kf.width, bottom: 696 };
+      shell._rect = {
+        left: kf.left,
+        top: 600,
+        width: kf.width,
+        height: 96,
+        right: kf.left + kf.width,
+        bottom: 696
+      };
       perfNow += 16;
       env.stepFrames(1, 16);
-      assert.equal(canvasEl.style.left, `${kf.left - pad}px`, `过渡动画帧 left=${kf.left} 必须零滞留紧贴`);
-      assert.equal(canvasEl.style.width, `${kf.width + pad * 2}px`, `过渡动画帧 width=${kf.width} 必须零滞留紧贴`);
+      assert.equal(
+        canvasEl.style.left,
+        `${kf.left - pad}px`,
+        `过渡动画帧 left=${kf.left} 必须零滞留紧贴`
+      );
+      assert.equal(
+        canvasEl.style.width,
+        `${kf.width + pad * 2}px`,
+        `过渡动画帧 width=${kf.width} 必须零滞留紧贴`
+      );
     }
 
     for (let elapsed = 0; elapsed < 440; elapsed += 20) {
       perfNow += 20;
       env.stepFrames(1, 20);
     }
-    assert.equal(ctrl.getMetrics().layoutPulseActive, false, '400ms 后短脉冲贴合器必须自动停止归零');
+    assert.equal(
+      ctrl.getMetrics().layoutPulseActive,
+      false,
+      '400ms 后短脉冲贴合器必须自动停止归零'
+    );
     assert.equal(env.getPendingRafCount(), 0, '400ms 后不得残留任何常驻或泄漏的 rAF');
   } finally {
     ctrl.dispose();
   }
-  assert.equal(roInstances.every((ro) => ro.targets.size === 0), true, 'dispose 后所有 ResizeObserver 必须彻底解绑');
+  assert.equal(
+    roInstances.every((ro) => ro.targets.size === 0),
+    true,
+    'dispose 后所有 ResizeObserver 必须彻底解绑'
+  );
 });

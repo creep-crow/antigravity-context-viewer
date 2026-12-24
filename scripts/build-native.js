@@ -54,7 +54,8 @@ function isPathInsideDir(targetPath, baseDir) {
 
 function resolveCargoTargetDir(opts = {}) {
   const repoRoot = opts.repoRoot ? path.resolve(opts.repoRoot) : ROOT_DIR;
-  let candidate = opts.targetDir || process.env.ACV_NATIVE_TARGET_DIR || process.env.CARGO_TARGET_DIR || '';
+  let candidate =
+    opts.targetDir || process.env.ACV_NATIVE_TARGET_DIR || process.env.CARGO_TARGET_DIR || '';
   if (!candidate) {
     const winRustDir = 'D:\\Rust';
     if (process.platform === 'win32' && fs.existsSync(winRustDir)) {
@@ -82,7 +83,8 @@ function resolveCargoBin(opts = {}) {
 }
 
 function resolveObjdumpBin() {
-  if (process.env.ACV_OBJDUMP && fs.existsSync(process.env.ACV_OBJDUMP)) return process.env.ACV_OBJDUMP;
+  if (process.env.ACV_OBJDUMP && fs.existsSync(process.env.ACV_OBJDUMP))
+    return process.env.ACV_OBJDUMP;
   if (process.platform === 'win32') {
     const cand = 'D:\\Rust\\w64devkit\\bin\\objdump.exe';
     if (fs.existsSync(cand)) return cand;
@@ -138,7 +140,11 @@ function checkWindowsImports(binPath) {
     maxBuffer: 16 * 1024 * 1024
   });
   if (res.error || res.status !== 0) {
-    return { checked: false, dlls: [], reason: res.error ? res.error.message : `exit ${res.status}` };
+    return {
+      checked: false,
+      dlls: [],
+      reason: res.error ? res.error.message : `exit ${res.status}`
+    };
   }
   const dlls = [];
   for (const line of String(res.stdout || '').split(/\r?\n/)) {
@@ -148,7 +154,7 @@ function checkWindowsImports(binPath) {
   const bad = [];
   for (const dll of dlls) {
     const low = dll.toLowerCase();
-    if (FORBIDDEN_WIN_DLL_RES.some(re => re.test(dll))) {
+    if (FORBIDDEN_WIN_DLL_RES.some((re) => re.test(dll))) {
       bad.push(dll);
       continue;
     }
@@ -166,11 +172,7 @@ function checkNoLocalPathsInBinary(binPath, extraProbes = []) {
   const buf = fs.readFileSync(binPath);
   const home = os.homedir();
   const homeUser = path.basename(home);
-  const probes = new Set([
-    'D:\\Rust',
-    'D:/Rust',
-    ...extraProbes
-  ]);
+  const probes = new Set(['D:\\Rust', 'D:/Rust', ...extraProbes]);
   if (home && home.length >= 4) {
     probes.add(home);
     probes.add(home.replace(/\\/g, '/'));
@@ -212,8 +214,16 @@ function buildNative(opts = {}) {
   fs.mkdirSync(targetDir, { recursive: true });
 
   const cargoBin = resolveCargoBin(opts);
-  const cargoHome = process.env.CARGO_HOME || (process.platform === 'win32' && fs.existsSync('D:\\Rust\\.cargo') ? 'D:\\Rust\\.cargo' : path.join(os.homedir(), '.cargo'));
-  const rustupHome = process.env.RUSTUP_HOME || (process.platform === 'win32' && fs.existsSync('D:\\Rust\\.rustup') ? 'D:\\Rust\\.rustup' : path.join(os.homedir(), '.rustup'));
+  const cargoHome =
+    process.env.CARGO_HOME ||
+    (process.platform === 'win32' && fs.existsSync('D:\\Rust\\.cargo')
+      ? 'D:\\Rust\\.cargo'
+      : path.join(os.homedir(), '.cargo'));
+  const rustupHome =
+    process.env.RUSTUP_HOME ||
+    (process.platform === 'win32' && fs.existsSync('D:\\Rust\\.rustup')
+      ? 'D:\\Rust\\.rustup'
+      : path.join(os.homedir(), '.rustup'));
 
   const rustflags = [];
   if (entry.isWin) {
@@ -233,10 +243,9 @@ function buildNative(opts = {}) {
     ACV_GIT_SHA: resolveGitSha(repoRoot)
   };
   if (process.platform === 'win32') {
-    const extraPath = [
-      path.join(cargoHome, 'bin'),
-      'D:\\Rust\\w64devkit\\bin'
-    ].filter(p => fs.existsSync(p));
+    const extraPath = [path.join(cargoHome, 'bin'), 'D:\\Rust\\w64devkit\\bin'].filter((p) =>
+      fs.existsSync(p)
+    );
     if (extraPath.length) {
       env.PATH = `${extraPath.join(path.delimiter)}${path.delimiter}${env.PATH || ''}`;
     }
@@ -244,7 +253,10 @@ function buildNative(opts = {}) {
   delete env.RUSTFLAGS;
 
   const cargoArgs = ['build', '--release', '--target', triple, '--manifest-path', manifestPath];
-  if (opts.locked !== false && fs.existsSync(path.join(repoRoot, 'native', 'acv-native', 'Cargo.lock'))) {
+  if (
+    opts.locked !== false &&
+    fs.existsSync(path.join(repoRoot, 'native', 'acv-native', 'Cargo.lock'))
+  ) {
     cargoArgs.push('--locked');
   }
   if (opts.features) {
@@ -289,10 +301,14 @@ function buildNative(opts = {}) {
     const destSha = path.join(dirPath, `${entry.exe}.sha256`);
     fs.writeFileSync(destBin, fs.readFileSync(builtBin));
     if (!entry.isWin) {
-      try { fs.chmodSync(destBin, 0o755); } catch {}
+      try {
+        fs.chmodSync(destBin, 0o755);
+      } catch {}
     }
     if (opts.skipSha256 === true) {
-      try { fs.rmSync(destSha, { force: true }); } catch {}
+      try {
+        fs.rmSync(destSha, { force: true });
+      } catch {}
     } else {
       fs.writeFileSync(destSha, `${sha256}  ${entry.exe}\n`, 'utf8');
     }
@@ -351,15 +367,21 @@ if (require.main === module) {
       process.exit(0);
     }
     const r = buildNative(opts);
-    console.log(JSON.stringify({
-      key: r.key,
-      triple: r.triple,
-      size: r.size,
-      sha256: r.sha256,
-      targetDir: r.targetDir,
-      outputs: r.outputs,
-      dlls: r.importCheck.dlls
-    }, null, 2));
+    console.log(
+      JSON.stringify(
+        {
+          key: r.key,
+          triple: r.triple,
+          size: r.size,
+          sha256: r.sha256,
+          targetDir: r.targetDir,
+          outputs: r.outputs,
+          dlls: r.importCheck.dlls
+        },
+        null,
+        2
+      )
+    );
   } catch (err) {
     console.error(err.message || String(err));
     process.exit(1);

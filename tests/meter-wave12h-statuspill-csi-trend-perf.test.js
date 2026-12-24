@@ -32,7 +32,11 @@ function createMockDomEnv(opts = {}) {
       this._set = new Set();
     }
     _syncFrom(raw) {
-      this._set = new Set(String(raw || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(raw || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncTo() {
       this._owner._className = Array.from(this._set).join(' ');
@@ -59,20 +63,23 @@ function createMockDomEnv(opts = {}) {
   }
 
   function createDatasetProxy(el) {
-    return new Proxy({}, {
-      get(_target, prop) {
-        if (typeof prop !== 'string') return undefined;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-        const val = el.getAttribute(attr);
-        return val === null ? undefined : val;
-      },
-      set(_target, prop, value) {
-        if (typeof prop !== 'string') return true;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-        el.setAttribute(attr, String(value ?? ''));
-        return true;
+    return new Proxy(
+      {},
+      {
+        get(_target, prop) {
+          if (typeof prop !== 'string') return undefined;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          const val = el.getAttribute(attr);
+          return val === null ? undefined : val;
+        },
+        set(_target, prop, value) {
+          if (typeof prop !== 'string') return true;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          el.setAttribute(attr, String(value ?? ''));
+          return true;
+        }
       }
-    });
+    );
   }
 
   class MockElement {
@@ -116,24 +123,34 @@ function createMockDomEnv(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) {
+        if (
+          cur === this.ownerDocument.documentElement ||
+          cur === this.ownerDocument.body ||
+          cur === this.ownerDocument.head
+        ) {
           return true;
         }
         cur = cur.parentNode || cur.host || null;
       }
       return false;
     }
-    get id() { return this._id; }
+    get id() {
+      return this._id;
+    }
     set id(v) {
       this._id = String(v || '');
       this._attrs.set('id', this._id);
     }
-    get title() { return this._title; }
+    get title() {
+      return this._title;
+    }
     set title(v) {
       this.writeCounts.title += 1;
       this._title = String(v ?? '');
     }
-    get className() { return this._className; }
+    get className() {
+      return this._className;
+    }
     set className(v) {
       this._className = String(v || '');
       this.classList._syncFrom(this._className);
@@ -152,7 +169,9 @@ function createMockDomEnv(opts = {}) {
       this.children = [];
       this._text = String(v ?? '');
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       for (const ch of this.children) {
@@ -174,8 +193,12 @@ function createMockDomEnv(opts = {}) {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) { return this._attrs.has(String(k)); }
-    removeAttribute(k) { this._attrs.delete(String(k)); }
+    hasAttribute(k) {
+      return this._attrs.has(String(k));
+    }
+    removeAttribute(k) {
+      this._attrs.delete(String(k));
+    }
     appendChild(child) {
       if (!child) return child;
       if (typeof child.remove === 'function') child.remove();
@@ -217,7 +240,10 @@ function createMockDomEnv(opts = {}) {
       return sr;
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       for (const p of parts) {
         if (p.startsWith('#') && this._id === p.slice(1)) return true;
         if (p.startsWith('.') && this.classList.contains(p.slice(1))) return true;
@@ -297,8 +323,12 @@ function createMockDomEnv(opts = {}) {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) { return new MockElement(tag, doc); },
-    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag, doc);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -329,7 +359,9 @@ function createMockDomEnv(opts = {}) {
     cancelAnimationFrame(id) {
       rafQueue.delete(id);
     },
-    matchMedia() { return { matches: false }; },
+    matchMedia() {
+      return { matches: false };
+    },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
@@ -361,7 +393,7 @@ function createMockDomEnv(opts = {}) {
     setVisibility,
     flushRaf,
     pendingRafCount: () => rafQueue.size,
-    docListenerCount: (type) => (docListeners.get(type)?.size || 0)
+    docListenerCount: (type) => docListeners.get(type)?.size || 0
   };
 }
 
@@ -389,7 +421,7 @@ function createCsiHarness(initialVisibility = 'visible') {
   byId.set(sec.id, sec);
 
   for (const id of ids.slice(1)) {
-    const tag = id.endsWith('-svg') ? 'svg' : (id.endsWith('-search') ? 'input' : 'div');
+    const tag = id.endsWith('-svg') ? 'svg' : id.endsWith('-search') ? 'input' : 'div';
     const node = doc.createElement(tag);
     node.id = id;
     sec.appendChild(node);
@@ -454,12 +486,8 @@ function createCsiHarness(initialVisibility = 'visible') {
           { name: 'read_file', count: 24, byDate: { '2026-12-19': 8, '2026-12-20': 16 } },
           { name: 'patch', count: 11, byDate: { '2026-12-20': 11 } }
         ],
-        topCommands: [
-          { program: 'git', count: 14, byDate: { '2026-12-19': 5, '2026-12-20': 9 } }
-        ],
-        topSkills: [
-          { name: 'obsidian', count: 5, byDate: { '2026-12-20': 5 } }
-        ],
+        topCommands: [{ program: 'git', count: 14, byDate: { '2026-12-19': 5, '2026-12-20': 9 } }],
+        topSkills: [{ name: 'obsidian', count: 5, byDate: { '2026-12-20': 5 } }],
         sessionArchives: [
           {
             cascadeId: 'cid-alpha',
@@ -577,15 +605,18 @@ test('W12-H 01: status-pill 紧凑签名覆盖百分比/文案、档位颜色、
   const mainBtn = ctrl.host.shadowRoot.querySelector('#ag-status-pill-button');
   const labelSpan = ctrl.host.shadowRoot.querySelector('#ag-status-pill-label');
 
-  assert.equal(ctrl.sync({
-    sessionId: 'sess-w12h',
-    status: 'in_progress',
-    percent: 42,
-    collapsed: false,
-    theme: 'dark',
-    langPref: 'zh',
-    pluginLang: 'zh-CN'
-  }), true);
+  assert.equal(
+    ctrl.sync({
+      sessionId: 'sess-w12h',
+      status: 'in_progress',
+      percent: 42,
+      collapsed: false,
+      theme: 'dark',
+      langPref: 'zh',
+      pluginLang: 'zh-CN'
+    }),
+    true
+  );
   assert.equal(labelSpan.textContent, '进行中 42%');
   assert.equal(rootBox.getAttribute('data-tier-color'), '#fb923c');
   assert.equal(rootBox.getAttribute('data-collapsed'), 'false');
@@ -716,7 +747,11 @@ test('W12-H 03: status-pill 切入隐藏态自动取消在途 rAF，且 destroy 
   assert.equal(pendingRafCount(), 0, '切入隐藏态后在途 rAF 应立即取消并静默合并');
 
   ctrl.destroy();
-  assert.equal(docListenerCount('visibilitychange'), beforeVisListeners, 'destroy 必须解绑 visibilitychange 监听器');
+  assert.equal(
+    docListenerCount('visibilitychange'),
+    beforeVisListeners,
+    'destroy 必须解绑 visibilitychange 监听器'
+  );
   setVisibility('visible');
   assert.equal(ctrl.getPerfStats().flushCount, 0, 'destroy 后恢复可见不得再触发补刷');
 });
@@ -726,7 +761,11 @@ test('W12-H 04: cross-session-insights buildEffectiveCrossSessionInsights 快照
   csi.clearCsiPerfCache();
 
   const first = csi.buildEffectiveCrossSessionInsights();
-  assert.equal(Object.keys(first.dailyInsights).length, 3, '应合并 dailyInsights 与 dailyMap 共 3 个日期');
+  assert.equal(
+    Object.keys(first.dailyInsights).length,
+    3,
+    '应合并 dailyInsights 与 dailyMap 共 3 个日期'
+  );
   assert.equal(csi.getCsiPerfStats().memoMisses, 1);
   assert.equal(csi.getCsiPerfStats().memoHits, 0);
 
@@ -737,7 +776,13 @@ test('W12-H 04: cross-session-insights buildEffectiveCrossSessionInsights 快照
   assert.equal(csi.getCsiPerfStats().memoMisses, 1);
 
   const sig0 = csi.buildCsiSourceSignature();
-  sandbox.ANTIGRAVITY_TOKEN_DATA.dailyMap['2026-12-21'] = { total: 55000, input: 15000, cache: 35000, output: 5000, steps: 2 };
+  sandbox.ANTIGRAVITY_TOKEN_DATA.dailyMap['2026-12-21'] = {
+    total: 55000,
+    input: 15000,
+    cache: 35000,
+    output: 5000,
+    steps: 2
+  };
   const sig1 = csi.buildCsiSourceSignature();
   assert.notEqual(sig1, sig0);
   const third = csi.buildEffectiveCrossSessionInsights();
@@ -798,7 +843,11 @@ test('W12-H 05: cross-session-insights 无变轮询跳过整块 HTML 重建，.c
   assert.strictEqual(archiveList.children[0], firstCard, '档案卡片 DOM 节点引用必须原样保持');
   assert.strictEqual(summaryPills.children[0], firstSummaryPill);
   assert.strictEqual(wsFilters.children[0], firstWsBtn);
-  assert.equal(firstCard.classList.contains('is-expanded'), true, '已展开卡片在定时轮询下不得被冲掉');
+  assert.equal(
+    firstCard.classList.contains('is-expanded'),
+    true,
+    '已展开卡片在定时轮询下不得被冲掉'
+  );
   assert.equal(detailNode.hidden, false);
 
   sandbox.state.csiSortBy = 'cost';
@@ -807,17 +856,32 @@ test('W12-H 05: cross-session-insights 无变轮询跳过整块 HTML 重建，.c
 
   sandbox.currentPanelLanguage = 'en';
   assert.equal(csi.renderCrossSessionInsightsSection(), true);
-  const expandedAfterLang = archiveList.children.find((c) => c.getAttribute('data-archive-cid') === 'cid-alpha');
-  assert.ok(expandedAfterLang && expandedAfterLang.classList.contains('is-expanded'), '切换语种重绘后展开态仍须保留');
+  const expandedAfterLang = archiveList.children.find(
+    (c) => c.getAttribute('data-archive-cid') === 'cid-alpha'
+  );
+  assert.ok(
+    expandedAfterLang && expandedAfterLang.classList.contains('is-expanded'),
+    '切换语种重绘后展开态仍须保留'
+  );
 
   sandbox.state.theme = 'light';
   assert.equal(csi.renderCrossSessionInsightsSection(), true);
-  const expandedAfterTheme = archiveList.children.find((c) => c.getAttribute('data-archive-cid') === 'cid-alpha');
-  assert.ok(expandedAfterTheme && expandedAfterTheme.classList.contains('is-expanded'), '切换主题后展开态仍须保留');
+  const expandedAfterTheme = archiveList.children.find(
+    (c) => c.getAttribute('data-archive-cid') === 'cid-alpha'
+  );
+  assert.ok(
+    expandedAfterTheme && expandedAfterTheme.classList.contains('is-expanded'),
+    '切换主题后展开态仍须保留'
+  );
 
   assert.equal(csi.handleHeatmapDaySelected('2026-12-20'), true);
-  const expandedAfterDate = archiveList.children.find((c) => c.getAttribute('data-archive-cid') === 'cid-alpha');
-  assert.ok(expandedAfterDate && expandedAfterDate.classList.contains('is-expanded'), '按日期筛选后命中会话仍保持展开态');
+  const expandedAfterDate = archiveList.children.find(
+    (c) => c.getAttribute('data-archive-cid') === 'cid-alpha'
+  );
+  assert.ok(
+    expandedAfterDate && expandedAfterDate.classList.contains('is-expanded'),
+    '按日期筛选后命中会话仍保持展开态'
+  );
 });
 
 test('W12-H 06: cross-session-insights 后台隐藏态跳过整块大盘构建，恢复可见时自动补刷最新数据并保留展开态', () => {
@@ -861,8 +925,13 @@ test('W12-H 06: cross-session-insights 后台隐藏态跳过整块大盘构建�
   assert.equal(csi.getCsiPerfStats().wakeFlushes, 1);
   assert.equal(archiveList.children.length, 3);
   assert.equal(archiveList.children[0].getAttribute('data-archive-cid'), 'cid-gamma');
-  const alphaAfterWake = archiveList.children.find((c) => c.getAttribute('data-archive-cid') === 'cid-alpha');
-  assert.ok(alphaAfterWake && alphaAfterWake.classList.contains('is-expanded'), '唤醒补刷新数据后已展开卡片仍须保留展开态');
+  const alphaAfterWake = archiveList.children.find(
+    (c) => c.getAttribute('data-archive-cid') === 'cid-alpha'
+  );
+  assert.ok(
+    alphaAfterWake && alphaAfterWake.classList.contains('is-expanded'),
+    '唤醒补刷新数据后已展开卡片仍须保留展开态'
+  );
 });
 
 test('W12-H 07: trend-pulse projectTrendSparklinePoints 百轮长会话 LRU 命中零重算且返回冻结坐标防篡改', () => {
@@ -870,15 +939,25 @@ test('W12-H 07: trend-pulse projectTrendSparklinePoints 百轮长会话 LRU 命�
   tp.clearTrendSparklineCache();
   assert.equal(tp.TREND_SPARKLINE_LRU_CAPACITY, 32);
 
-  const layout = { width: 360, height: 108, padL: 10, padR: 10, padT: 8, padB: 10, plotW: 340, plotH: 90 };
-  const make120Turns = () => Array.from({ length: 120 }, (_, i) => ({
-    index: i,
-    stepIndex: i + 1,
-    callId: `call-${i + 1}`,
-    totalContextTokens: 12000 + i * 3400,
-    deltaTokens: 3400,
-    durationSec: 1.2 + (i % 5) * 0.35
-  }));
+  const layout = {
+    width: 360,
+    height: 108,
+    padL: 10,
+    padR: 10,
+    padT: 8,
+    padB: 10,
+    plotW: 340,
+    plotH: 90
+  };
+  const make120Turns = () =>
+    Array.from({ length: 120 }, (_, i) => ({
+      index: i,
+      stepIndex: i + 1,
+      callId: `call-${i + 1}`,
+      totalContextTokens: 12000 + i * 3400,
+      deltaTokens: 3400,
+      durationSec: 1.2 + (i % 5) * 0.35
+    }));
 
   const ptsA = make120Turns();
   const projFirst = tp.projectTrendSparklinePoints(ptsA, layout);
@@ -892,9 +971,13 @@ test('W12-H 07: trend-pulse projectTrendSparklinePoints 百轮长会话 LRU 命�
   assert.equal(Object.isFrozen(projFirst.bounds), true);
   assert.equal(Object.isFrozen(projFirst.coords), true);
   assert.equal(Object.isFrozen(projFirst.coords[0]), true);
-  assert.throws(() => {
-    projFirst.coords[0].x = -999;
-  }, TypeError, '严格模式下篡改缓存坐标应抛出 TypeError');
+  assert.throws(
+    () => {
+      projFirst.coords[0].x = -999;
+    },
+    TypeError,
+    '严格模式下篡改缓存坐标应抛出 TypeError'
+  );
 
   for (let k = 0; k < 40; k += 1) {
     const freshClone = make120Turns();
@@ -911,11 +994,32 @@ test('W12-H 07: trend-pulse projectTrendSparklinePoints 百轮长会话 LRU 命�
 test('W12-H 08: trend-pulse projectTrendSparklinePoints 严格维持容量 32 上限并按最近访问顺序淘汰旧条目', () => {
   const { tp } = createTrendPulseHarness();
   tp.clearTrendSparklineCache();
-  const layout = { width: 320, height: 96, padL: 8, padR: 8, padT: 8, padB: 8, plotW: 304, plotH: 80 };
+  const layout = {
+    width: 320,
+    height: 96,
+    padL: 8,
+    padR: 8,
+    padT: 8,
+    padB: 8,
+    plotW: 304,
+    plotH: 80
+  };
 
   const buildSeries = (seed) => [
-    { index: 0, stepIndex: 1, callId: `s-${seed}-0`, totalContextTokens: 10000 + seed * 500, durationSec: 1.0 },
-    { index: 1, stepIndex: 2, callId: `s-${seed}-1`, totalContextTokens: 24000 + seed * 800, durationSec: 1.8 }
+    {
+      index: 0,
+      stepIndex: 1,
+      callId: `s-${seed}-0`,
+      totalContextTokens: 10000 + seed * 500,
+      durationSec: 1.0
+    },
+    {
+      index: 1,
+      stepIndex: 2,
+      callId: `s-${seed}-1`,
+      totalContextTokens: 24000 + seed * 800,
+      durationSec: 1.8
+    }
   ];
 
   for (let s = 0; s < 32; s += 1) {
@@ -938,27 +1042,63 @@ test('W12-H 08: trend-pulse projectTrendSparklinePoints 严格维持容量 32 �
   const missesBeforeCheck = tp.getTrendSparklineCacheStats().misses;
   tp.projectTrendSparklinePoints(buildSeries(0), layout);
   tp.projectTrendSparklinePoints(buildSeries(1), layout);
-  assert.equal(tp.getTrendSparklineCacheStats().misses, missesBeforeCheck, '晋升后的条目不应被淘汰');
+  assert.equal(
+    tp.getTrendSparklineCacheStats().misses,
+    missesBeforeCheck,
+    '晋升后的条目不应被淘汰'
+  );
   assert.equal(tp.getTrendSparklineCacheStats().hits, 4);
 
   tp.projectTrendSparklinePoints(buildSeries(2), layout);
-  assert.equal(tp.getTrendSparklineCacheStats().misses, missesBeforeCheck + 1, '最旧未访问条目应已被 LRU 淘汰');
+  assert.equal(
+    tp.getTrendSparklineCacheStats().misses,
+    missesBeforeCheck + 1,
+    '最旧未访问条目应已被 LRU 淘汰'
+  );
   assert.equal(tp.getTrendSparklineCacheStats().size, 32);
 });
 
 test('W12-H 09: trend-pulse 悬停擦洗快览联动、renderTrendSparkline 短路与事件微件跳转兼容', () => {
   const revealed = [];
   const jumped = [];
-  const legacyRevealKey = 'revealAndScrollTo' + String.fromCharCode(67, 111, 99, 107, 112, 105, 116) + 'Widget';
+  const legacyRevealKey =
+    'revealAndScrollTo' + String.fromCharCode(67, 111, 99, 107, 112, 105, 116) + 'Widget';
   const { doc, byId, tp } = createTrendPulseHarness({
     [legacyRevealKey]: (widgetId, opts) => revealed.push({ widgetId, flash: Boolean(opts?.flash) }),
     jumpToStepOrTurn: (target) => jumped.push(target)
   });
 
-  const layout = { width: 320, height: 96, padL: 8, padR: 8, padT: 8, padB: 8, plotW: 304, plotH: 80 };
+  const layout = {
+    width: 320,
+    height: 96,
+    padL: 8,
+    padR: 8,
+    padT: 8,
+    padB: 8,
+    plotW: 304,
+    plotH: 80
+  };
   const pts = [
-    { index: 0, stepIndex: 3, turnIndex: 1, callId: 'c3', label: '#1', totalContextTokens: 45000, deltaTokens: 12000, durationSec: 1.5 },
-    { index: 1, stepIndex: 7, turnIndex: 2, callId: 'c7', label: '#2', totalContextTokens: 68000, deltaTokens: 23000, durationSec: 2.4 }
+    {
+      index: 0,
+      stepIndex: 3,
+      turnIndex: 1,
+      callId: 'c3',
+      label: '#1',
+      totalContextTokens: 45000,
+      deltaTokens: 12000,
+      durationSec: 1.5
+    },
+    {
+      index: 1,
+      stepIndex: 7,
+      turnIndex: 2,
+      callId: 'c7',
+      label: '#2',
+      totalContextTokens: 68000,
+      deltaTokens: 23000,
+      durationSec: 2.4
+    }
   ];
 
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -971,7 +1111,13 @@ test('W12-H 09: trend-pulse 悬停擦洗快览联动、renderTrendSparkline 短�
   tp.handleTrendPointHover(pts[1], {
     executionTrace: {
       stepQuickSummaries: [
-        { stepIndex: 7, turnIndex: 2, intent: 'Optimize sparkline LRU', loaded: 'trend-pulse.js', action: 'patch' }
+        {
+          stepIndex: 7,
+          turnIndex: 2,
+          intent: 'Optimize sparkline LRU',
+          loaded: 'trend-pulse.js',
+          action: 'patch'
+        }
       ]
     }
   });
@@ -985,7 +1131,13 @@ test('W12-H 09: trend-pulse 悬停擦洗快览联动、renderTrendSparkline 短�
   const evDot = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
   evDot.setAttribute('data-event-type', 'compaction');
   svg.appendChild(evDot);
-  tp.renderTrendPulseExtras({ totalPoints: 2 }, pts, svg, {}, { ...layout, slotW: 120, displayPt: pts[1] });
+  tp.renderTrendPulseExtras(
+    { totalPoints: 2 },
+    pts,
+    svg,
+    {},
+    { ...layout, slotW: 120, displayPt: pts[1] }
+  );
   evDot.click();
   assert.deepEqual(revealed[1], { widgetId: 'context-events', flash: true });
 });

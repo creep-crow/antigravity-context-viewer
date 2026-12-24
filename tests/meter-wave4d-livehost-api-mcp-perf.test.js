@@ -15,29 +15,32 @@ const mcp = require('../lib/meter-mcp');
 function postJson(port, routePath, { token, origin, body = {} }) {
   return new Promise((resolve, reject) => {
     const payload = JSON.stringify(body);
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: routePath,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(payload),
-        'Origin': origin,
-        'X-AG-Context-Token': token
-      }
-    }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => {
-        const raw = Buffer.concat(chunks).toString('utf8');
-        resolve({
-          statusCode: res.statusCode,
-          raw,
-          json: raw ? JSON.parse(raw) : null
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: routePath,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          Origin: origin,
+          'X-AG-Context-Token': token
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          resolve({
+            statusCode: res.statusCode,
+            raw,
+            json: raw ? JSON.parse(raw) : null
+          });
         });
-      });
-    });
+      }
+    );
     req.on('error', reject);
     req.end(payload);
   });
@@ -81,9 +84,9 @@ function createLocalWsEchoServer({ onFrame = null } = {}) {
           .digest('base64');
         socket.write(
           'HTTP/1.1 101 Switching Protocols\r\n' +
-          'Upgrade: websocket\r\n' +
-          'Connection: Upgrade\r\n' +
-          `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+            'Upgrade: websocket\r\n' +
+            'Connection: Upgrade\r\n' +
+            `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
         );
         handshakeDone = true;
       }
@@ -127,12 +130,16 @@ function createLocalWsEchoServer({ onFrame = null } = {}) {
         wsUrl: `ws://127.0.0.1:${port}/devtools/page/test-1`,
         forceCloseAllSockets() {
           for (const s of Array.from(sockets)) {
-            try { s.destroy(); } catch {}
+            try {
+              s.destroy();
+            } catch {}
           }
         },
         close() {
           for (const s of Array.from(sockets)) {
-            try { s.destroy(); } catch {}
+            try {
+              s.destroy();
+            } catch {}
           }
           return new Promise((r) => server.close(() => r()));
         }
@@ -151,7 +158,9 @@ test('1. createReadHotPathCache: Single-Flight 并发合并、Buffer 短窗复�
 
   let producerCalls = 0;
   let releaseFirst;
-  const firstGate = new Promise((r) => { releaseFirst = r; });
+  const firstGate = new Promise((r) => {
+    releaseFirst = r;
+  });
   const sharedBuf = Buffer.from(JSON.stringify({ ok: true, rev: 1 }), 'utf8');
 
   const pList = Array.from({ length: 8 }, () =>
@@ -178,7 +187,9 @@ test('1. createReadHotPathCache: Single-Flight 并发合并、Buffer 短窗复�
 
   nowMs += 400;
   let releaseStaleRead;
-  const staleGate = new Promise((r) => { releaseStaleRead = r; });
+  const staleGate = new Promise((r) => {
+    releaseStaleRead = r;
+  });
   const stalePromise = cache.getOrLoad('/get-settings:{}', async () => {
     await staleGate;
     return { statusCode: 200, bodyBuffer: Buffer.from('{"theme":"old"}') };
@@ -197,7 +208,9 @@ test('1. createReadHotPathCache: Single-Flight 并发合并、Buffer 短窗复�
   assert.equal(freshRes.bodyBuffer.toString('utf8'), '{"theme":"new"}');
 
   await assert.rejects(
-    cache.getOrLoad('/scan:err', async () => { throw new Error('transient_fail'); }),
+    cache.getOrLoad('/scan:err', async () => {
+      throw new Error('transient_fail');
+    }),
     /transient_fail/
   );
   let retryCalls = 0;
@@ -220,7 +233,9 @@ test('2. local-api.connectOrigin: 并发只读 LS RPC Single-Flight 合并且写
   let readReqCount = 0;
   let writeReqCount = 0;
   let releaseRead;
-  let readGate = new Promise((r) => { releaseRead = r; });
+  let readGate = new Promise((r) => {
+    releaseRead = r;
+  });
 
   const lsServer = http.createServer((req, res) => {
     const chunks = [];
@@ -253,7 +268,9 @@ test('2. local-api.connectOrigin: 并发只读 LS RPC Single-Flight 合并且写
   const origin = `http://127.0.0.1:${lsServer.address().port}`;
   try {
     const client = await localApi.connectOrigin(origin);
-    const concurrentReads = Array.from({ length: 6 }, () => client.call('GetAllCascadeTrajectories', {}));
+    const concurrentReads = Array.from({ length: 6 }, () =>
+      client.call('GetAllCascadeTrajectories', {})
+    );
     releaseRead();
     const readResults = await Promise.all(concurrentReads);
     assert.equal(readReqCount, 1, '6 个并发只读 LS RPC 应合并为 1 次底层请求');
@@ -261,8 +278,12 @@ test('2. local-api.connectOrigin: 并发只读 LS RPC Single-Flight 合并且写
       assert.equal(r.seq, 1);
     }
 
-    const w1 = await client.call('JetboxWriteState', { userConfig: { userSettings: { themeMode: 'THEME_MODE_DARK' } } });
-    const w2 = await client.call('JetboxWriteState', { userConfig: { userSettings: { themeMode: 'THEME_MODE_LIGHT' } } });
+    const w1 = await client.call('JetboxWriteState', {
+      userConfig: { userSettings: { themeMode: 'THEME_MODE_DARK' } }
+    });
+    const w2 = await client.call('JetboxWriteState', {
+      userConfig: { userSettings: { themeMode: 'THEME_MODE_LIGHT' } }
+    });
     assert.equal(writeReqCount, 2);
     assert.equal(w1.writeSeq, 1);
     assert.equal(w2.writeSeq, 2);
@@ -284,7 +305,9 @@ test('3. live-host.createLiveRequestHandler: /scan、/turn-state、/get-settings
   let settingsCalls = 0;
   let storedTheme = 'dark';
   let releaseScan;
-  const scanGate = new Promise((r) => { releaseScan = r; });
+  const scanGate = new Promise((r) => {
+    releaseScan = r;
+  });
 
   const handler = liveHost.createLiveRequestHandler({
     api: { origin, origins: [origin] },
@@ -314,7 +337,9 @@ test('3. live-host.createLiveRequestHandler: /scan、/turn-state、/get-settings
   const port = srv.address().port;
 
   try {
-    const scanReqs = Array.from({ length: 5 }, () => postJson(port, '/scan', { token: secret, origin, body: { id: 'conv-1' } }));
+    const scanReqs = Array.from({ length: 5 }, () =>
+      postJson(port, '/scan', { token: secret, origin, body: { id: 'conv-1' } })
+    );
     const waitDeadline = Date.now() + 1000;
     while (handler.getReadCacheStats().coalescedHits < 4 && Date.now() < waitDeadline) {
       await new Promise((r) => setTimeout(r, 5));
@@ -322,23 +347,37 @@ test('3. live-host.createLiveRequestHandler: /scan、/turn-state、/get-settings
     releaseScan();
     const scanResList = await Promise.all(scanReqs);
     assert.equal(scanCalls, 1, '5 个并发 /scan 应合并为 1 次采集');
-    assert.equal(handler.getReadCacheStats().coalescedHits, 4, '其余 4 个并发 /scan 必须命中 Single-Flight 合并');
+    assert.equal(
+      handler.getReadCacheStats().coalescedHits,
+      4,
+      '其余 4 个并发 /scan 必须命中 Single-Flight 合并'
+    );
     for (const r of scanResList) {
       assert.equal(r.statusCode, 200);
       assert.equal(r.json.ok, true);
       assert.equal(r.json.data.scanSeq, 1);
     }
 
-    const scanCached = await postJson(port, '/scan', { token: secret, origin, body: { id: 'conv-1' } });
+    const scanCached = await postJson(port, '/scan', {
+      token: secret,
+      origin,
+      body: { id: 'conv-1' }
+    });
     assert.equal(scanCalls, 1);
     assert.equal(scanCached.json.data.scanSeq, 1);
 
-    const scanForced = await postJson(port, '/scan', { token: secret, origin, body: { id: 'conv-1', force: true } });
+    const scanForced = await postJson(port, '/scan', {
+      token: secret,
+      origin,
+      body: { id: 'conv-1', force: true }
+    });
     assert.equal(scanCalls, 2);
     assert.equal(scanForced.json.data.scanSeq, 2);
 
     const turnResList = await Promise.all(
-      Array.from({ length: 4 }, () => postJson(port, '/turn-state', { token: secret, origin, body: { id: 'conv-1' } }))
+      Array.from({ length: 4 }, () =>
+        postJson(port, '/turn-state', { token: secret, origin, body: { id: 'conv-1' } })
+      )
     );
     assert.equal(turnCalls, 1);
     for (const r of turnResList) {
@@ -352,12 +391,20 @@ test('3. live-host.createLiveRequestHandler: /scan、/turn-state、/get-settings
       postJson(port, '/get-settings', { token: secret, origin, body: {} })
     ]);
     const s3Cached = await postJson(port, '/get-settings', { token: secret, origin, body: {} });
-    assert.equal(settingsCalls - settingsBefore, 1, '并发及短窗连续 /get-settings 应合计仅执行 1 次底层读取');
+    assert.equal(
+      settingsCalls - settingsBefore,
+      1,
+      '并发及短窗连续 /get-settings 应合计仅执行 1 次底层读取'
+    );
     assert.equal(s1.json.theme, 'dark');
     assert.equal(s2.json.theme, 'dark');
     assert.equal(s3Cached.json.theme, 'dark');
 
-    const saveRes = await postJson(port, '/save-settings', { token: secret, origin, body: { theme: 'light' } });
+    const saveRes = await postJson(port, '/save-settings', {
+      token: secret,
+      origin,
+      body: { theme: 'light' }
+    });
     assert.equal(saveRes.json.ok, true);
 
     const s4AfterWrite = await postJson(port, '/get-settings', { token: secret, origin, body: {} });
@@ -382,7 +429,10 @@ test('4. CDP 客户端与 Live-Host 桥接销毁/断连：立即取消挂起请�
         send(JSON.stringify({ id: msg.id, result: {} }));
         return;
       }
-      if (msg.method === 'Runtime.evaluate' && String(msg.params?.expression || '').includes('__AGContextMeterHostTransport')) {
+      if (
+        msg.method === 'Runtime.evaluate' &&
+        String(msg.params?.expression || '').includes('__AGContextMeterHostTransport')
+      ) {
         send(JSON.stringify({ id: msg.id, result: { result: { value: true } } }));
       }
     }
@@ -391,7 +441,9 @@ test('4. CDP 客户端与 Live-Host 桥接销毁/断连：立即取消挂起请�
   try {
     const client = await localApi.createCdpClient(wsServer.wsUrl, { timeoutMs: 3000 });
     let closeCount = 0;
-    client.onClose(() => { closeCount += 1; });
+    client.onClose(() => {
+      closeCount += 1;
+    });
 
     const hungCall1 = client.call('Runtime.evaluate', { expression: 'hang1' }, 60000);
     const hungCall2 = client.call('Runtime.evaluate', { expression: 'hang2' }, 60000);
@@ -406,7 +458,10 @@ test('4. CDP 客户端与 Live-Host 桥接销毁/断连：立即取消挂起请�
     assert.equal(client.isClosed(), true);
     assert.equal(closeCount, 1);
 
-    await assert.rejects(client.call('Runtime.evaluate', { expression: 'afterClose' }, 60000), /CDP connection closed/);
+    await assert.rejects(
+      client.call('Runtime.evaluate', { expression: 'afterClose' }, 60000),
+      /CDP connection closed/
+    );
     assert.equal(client.getPendingCount(), 0);
 
     await new Promise((r) => setTimeout(r, 80));
@@ -435,11 +490,14 @@ test('4. CDP 客户端与 Live-Host 桥接销毁/断连：立即取消挂起请�
     assert.equal(typeof sessionFetch, 'function');
 
     const ac = new AbortController();
-    const hungFetch = sessionFetch('http://127.0.0.1:43210/exa.language_server_pb.LanguageServerService/GetUserStatus', {
-      method: 'POST',
-      body: '{}',
-      signal: ac.signal
-    });
+    const hungFetch = sessionFetch(
+      'http://127.0.0.1:43210/exa.language_server_pb.LanguageServerService/GetUserStatus',
+      {
+        method: 'POST',
+        body: '{}',
+        signal: ac.signal
+      }
+    );
 
     const tClose = Date.now();
     bridgeMgr.closeAll();
@@ -508,7 +566,11 @@ test('5. meter-cli-monitor.runCliMonitor: 终端宽度与 ANSI 状态行相同�
 
   assert.equal(res.ok, true);
   assert.equal(res.iterations, 5);
-  assert.equal(res.writtenFrames, 3, '第 1 帧首绘 + 第 4 帧宽度变化重绘 + 第 5 帧数据变化重绘，共 3 帧');
+  assert.equal(
+    res.writtenFrames,
+    3,
+    '第 1 帧首绘 + 第 4 帧宽度变化重绘 + 第 5 帧数据变化重绘，共 3 帧'
+  );
   assert.equal(res.skippedWrites, 2, '第 2、3 帧完全一致必须零写入跳过');
   assert.equal(writes.length, 4);
   assert.ok(writes[0].includes('\x1b]0;') && writes[0].includes('32.0K/200.0K'));
@@ -535,11 +597,17 @@ test('6. meter-mcp.handleMcpJsonRpcMessage: 畸形报文、缺失字段、未知
     assert.equal(resp?.error?.code, -32600, `畸形请求应返回 -32600: ${JSON.stringify(badReq)}`);
   }
 
-  const nestedBatchResp = await mcp.handleMcpJsonRpcMessage([[{ jsonrpc: '2.0', id: 1, method: 'ping' }]]);
+  const nestedBatchResp = await mcp.handleMcpJsonRpcMessage([
+    [{ jsonrpc: '2.0', id: 1, method: 'ping' }]
+  ]);
   assert.ok(Array.isArray(nestedBatchResp));
   assert.equal(nestedBatchResp[0]?.error?.code, -32600);
 
-  const unknownMethod = await mcp.handleMcpJsonRpcMessage({ jsonrpc: '2.0', id: 'u1', method: 'nonexistent/method' });
+  const unknownMethod = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 'u1',
+    method: 'nonexistent/method'
+  });
   assert.equal(unknownMethod.error.code, -32601);
   assert.equal(unknownMethod.id, 'u1');
 
@@ -593,11 +661,14 @@ test('6. meter-mcp.handleMcpJsonRpcMessage: 畸形报文、缺失字段、未知
   assert.equal(cyclicResp.error.code, -32602);
   assert.match(cyclicResp.error.message, /circular_reference/);
 
-  const hostileProxy = new Proxy({}, {
-    get() {
-      throw new Error('hostile_getter_boom');
+  const hostileProxy = new Proxy(
+    {},
+    {
+      get() {
+        throw new Error('hostile_getter_boom');
+      }
     }
-  });
+  );
   const proxyResp = await mcp.handleMcpJsonRpcMessage(hostileProxy);
   assert.equal(proxyResp.error.code, -32603);
 });
@@ -620,7 +691,12 @@ test('7. meter-mcp.createMcpStdioTransport: 超大 Content-Length 与超长 NDJS
   });
 
   try {
-    const bigBody = JSON.stringify({ jsonrpc: '2.0', id: 'big-cl', method: 'ping', params: { pad: 'X'.repeat(700) } });
+    const bigBody = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 'big-cl',
+      method: 'ping',
+      params: { pad: 'X'.repeat(700) }
+    });
     const bigLen = Buffer.byteLength(bigBody, 'utf8');
     const validPing = JSON.stringify({ jsonrpc: '2.0', id: 'ok-cl', method: 'ping' });
     const validClFrame = `Content-Length: ${Buffer.byteLength(validPing, 'utf8')}\r\n\r\n${validPing}`;
@@ -630,11 +706,18 @@ test('7. meter-mcp.createMcpStdioTransport: 超大 Content-Length 与超长 NDJS
     await transport.flush();
 
     const clOut = outChunks.join('');
-    assert.ok(clOut.includes('Payload exceeds maximum frame size'), '超大 Content-Length 帧应返回超限错误');
-    assert.ok(clOut.includes('"id":"ok-cl"') && clOut.includes('"result":{}'), '超大 Content-Length 帧丢弃后必须无缝恢复后续合法帧');
+    assert.ok(
+      clOut.includes('Payload exceeds maximum frame size'),
+      '超大 Content-Length 帧应返回超限错误'
+    );
+    assert.ok(
+      clOut.includes('"id":"ok-cl"') && clOut.includes('"result":{}'),
+      '超大 Content-Length 帧丢弃后必须无缝恢复后续合法帧'
+    );
 
     outChunks.length = 0;
-    const oversizedPart1 = '{"jsonrpc":"2.0","id":"big-nd","method":"ping","params":{"pad":"' + 'Y'.repeat(600);
+    const oversizedPart1 =
+      '{"jsonrpc":"2.0","id":"big-nd","method":"ping","params":{"pad":"' + 'Y'.repeat(600);
     const oversizedPart2 = 'Y'.repeat(300) + '"}}\n';
     const validNdPing = '{"jsonrpc":"2.0","id":"ok-nd","method":"ping"}\n';
 
@@ -642,8 +725,17 @@ test('7. meter-mcp.createMcpStdioTransport: 超大 Content-Length 与超长 NDJS
     input.write(oversizedPart2 + validNdPing);
     await transport.flush();
 
-    const ndLines = outChunks.join('').trim().split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
-    assert.equal(ndLines.length, 2, '超长 NDJSON 行分片到达时仅应报 1 次超限错，换行后正常处理下一帧');
+    const ndLines = outChunks
+      .join('')
+      .trim()
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+    assert.equal(
+      ndLines.length,
+      2,
+      '超长 NDJSON 行分片到达时仅应报 1 次超限错，换行后正常处理下一帧'
+    );
     assert.equal(ndLines[0].error.code, -32600);
     assert.equal(ndLines[1].id, 'ok-nd');
     assert.deepEqual(ndLines[1].result, {});

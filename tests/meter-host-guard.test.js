@@ -10,18 +10,11 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
 
-const {
-  builtinAsar,
-  resolveAsarTarget,
-  computeAsarTargetKey
-} = require('../lib/asar-engine');
+const { builtinAsar, resolveAsarTarget, computeAsarTargetKey } = require('../lib/asar-engine');
 const { install } = require('../lib/install');
 const { loadModulesConfig, saveModulesConfig } = require('../lib/modules-config');
 const { inspectHostRecoveryState } = require('../lib/host-recovery');
-const {
-  buildLaunchAgentPlist,
-  buildWatchArgs
-} = require('../lib/autostart');
+const { buildLaunchAgentPlist, buildWatchArgs } = require('../lib/autostart');
 const hostGuard = require('../lib/host-guard');
 const cli = require('../cli');
 const liveHost = require('../lib/live-host');
@@ -56,13 +49,26 @@ function sha256(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
 
-async function createHostAsarFixture(dir, version, utilsSource = SAMPLE_V235_UTILS, filename = 'app.asar') {
+async function createHostAsarFixture(
+  dir,
+  version,
+  utilsSource = SAMPLE_V235_UTILS,
+  filename = 'app.asar'
+) {
   fs.mkdirSync(dir, { recursive: true });
   const src = path.join(dir, `src-${version}-${Math.random().toString(36).slice(2, 8)}`);
   fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'package.json'),
+    JSON.stringify({ name: 'antigravity', version }),
+    'utf8'
+  );
   fs.writeFileSync(path.join(src, 'dist', 'utils.js'), utilsSource, 'utf8');
-  fs.writeFileSync(path.join(src, 'dist', 'preload.js'), '"use strict";\nconst electron_1 = require("electron");\n', 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'dist', 'preload.js'),
+    '"use strict";\nconst electron_1 = require("electron");\n',
+    'utf8'
+  );
   const out = path.join(dir, filename);
   await builtinAsar.createPackage(src, out);
   fs.rmSync(src, { recursive: true, force: true });
@@ -116,7 +122,13 @@ test('Issue #109/#116: 统一目标解析器支持非默认盘/空格中文路�
   assert.equal(manifest.targets[keyA].version, '2.35.1');
   assert.equal(manifest.targets[keyB].version, '2.35.2');
 
-  const fromManifest = resolveAsarTarget(null, { stateDir, platform: 'win32', localAppData: path.join(root, 'empty-local'), programFiles: path.join(root, 'empty-pf'), homeDir: path.join(root, 'empty-home') });
+  const fromManifest = resolveAsarTarget(null, {
+    stateDir,
+    platform: 'win32',
+    localAppData: path.join(root, 'empty-local'),
+    programFiles: path.join(root, 'empty-pf'),
+    homeDir: path.join(root, 'empty-home')
+  });
   assert.equal(fromManifest.ok, true);
   assert.equal(fromManifest.source, 'recorded_manifest');
   assert.equal(fromManifest.asarPath, path.resolve(asarB));
@@ -155,7 +167,11 @@ test('Issue #112 核心闭环: 跨版本覆盖 + 慢写去抖 + 文件暂缺 + �
   saveModulesConfig(cfg, { stateDir });
 
   await install({ path: activeAsar, stateDir, noHotInject: true });
-  const clean2351Backup = path.join(stateDir, 'backups', `app-2.35.1-${computeAsarTargetKey(activeAsar)}-base.asar`);
+  const clean2351Backup = path.join(
+    stateDir,
+    'backups',
+    `app-2.35.1-${computeAsarTargetKey(activeAsar)}-base.asar`
+  );
   assert.equal(fs.existsSync(clean2351Backup), true);
   const sha2351Clean = sha256(clean2351Backup);
 
@@ -201,7 +217,11 @@ test('Issue #112 核心闭环: 跨版本覆盖 + 慢写去抖 + 文件暂缺 + �
   assert.equal(tickRecover.lastRecovery.hostVersion, '2.35.2');
   assert.equal(tickRecover.lastRecovery.fromState, 'overwritten_by_host_update');
 
-  const clean2352Backup = path.join(stateDir, 'backups', `app-2.35.2-${computeAsarTargetKey(activeAsar)}-base.asar`);
+  const clean2352Backup = path.join(
+    stateDir,
+    'backups',
+    `app-2.35.2-${computeAsarTargetKey(activeAsar)}-base.asar`
+  );
   assert.equal(fs.existsSync(clean2352Backup), true);
   assert.equal(sha256(clean2352Backup), sha2352Clean);
   assert.equal(sha256(clean2351Backup), sha2351Clean);
@@ -212,7 +232,9 @@ test('Issue #112 核心闭环: 跨版本覆盖 + 慢写去抖 + 文件暂缺 + �
   assert.equal(postInspect.disk.meterReady, true);
   assert.equal(postInspect.disk.proxyReady, true);
   assert.equal(postInspect.savedModules.chinese, false, '未启用模块不得自行开启');
-  const worktreeRendererBuild = sha256(path.join(__dirname, '..', 'lib', 'meter-renderer.js')).slice(0, 16);
+  const worktreeRendererBuild = sha256(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js')
+  ).slice(0, 16);
   assert.equal(postInspect.diskRendererBuildId, worktreeRendererBuild);
 
   const tickHealthy = await hostGuard.evaluateGuardTick({
@@ -367,14 +389,25 @@ test('一次性启用、无窗 VBS 稳定路径注册、升级保持设置、停
   const activeAsar = await createHostAsarFixture(hostDir, '2.35.2');
 
   fs.mkdirSync(stateDir, { recursive: true });
-  fs.writeFileSync(path.join(stateDir, 'modules.json'), JSON.stringify({
-    schemaVersion: '0.8.8',
-    modules: { meter: { enabled: true }, chinese: { enabled: false, language: 'en' }, proxy: { enabled: false } }
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, 'modules.json'),
+    JSON.stringify({
+      schemaVersion: '0.8.8',
+      modules: {
+        meter: { enabled: true },
+        chinese: { enabled: false, language: 'en' },
+        proxy: { enabled: false }
+      }
+    }),
+    'utf8'
+  );
   const migratedCfg = loadModulesConfig({ stateDir });
   assert.equal(migratedCfg.modules.hostGuard.enabled, false);
 
-  const upgradeWhileDisabled = await hostGuard.refreshHostGuardAfterUpgrade({ stateDir, platform: 'win32' });
+  const upgradeWhileDisabled = await hostGuard.refreshHostGuardAfterUpgrade({
+    stateDir,
+    platform: 'win32'
+  });
   assert.equal(upgradeWhileDisabled.action, 'skipped_not_enabled');
 
   const { exec, calls } = makeExecStub({ 'reg query': new Error('not found') });
@@ -392,13 +425,22 @@ test('一次性启用、无窗 VBS 稳定路径注册、升级保持设置、停
   });
   assert.equal(enabled.ok, true);
   assert.equal(enabled.runtime.isStableRuntime, true);
-  assert.ok(enabled.runtime.cliPath.includes(path.join('live-runtime', 'cli.js')), '必须指向宿主更新不会覆盖的 live-runtime 稳定目录');
-  assert.ok(fs.existsSync(path.join(stateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME)), 'Windows 应生成无窗 VBS 启动器');
-  const vbsText = fs.readFileSync(path.join(stateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME), 'utf8');
+  assert.ok(
+    enabled.runtime.cliPath.includes(path.join('live-runtime', 'cli.js')),
+    '必须指向宿主更新不会覆盖的 live-runtime 稳定目录'
+  );
+  assert.ok(
+    fs.existsSync(path.join(stateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME)),
+    'Windows 应生成无窗 VBS 启动器'
+  );
+  const vbsText = fs.readFileSync(
+    path.join(stateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME),
+    'utf8'
+  );
   assert.match(vbsText, /shell\.Run cmd, 0, False/);
   assert.ok(vbsText.includes('--persistent') && vbsText.includes('--no-launch'));
-  const regAdd = calls.find(c => c[0] === 'reg' && c[1] === 'add');
-  assert.ok(regAdd && regAdd.some(a => /wscript\.exe \/\/B \/\/NoLogo/i.test(a)));
+  const regAdd = calls.find((c) => c[0] === 'reg' && c[1] === 'add');
+  assert.ok(regAdd && regAdd.some((a) => /wscript\.exe \/\/B \/\/NoLogo/i.test(a)));
   assert.ok(spawnedArgs && spawnedArgs.includes('--persistent'));
 
   const upgraded = await hostGuard.refreshHostGuardAfterUpgrade({
@@ -412,7 +454,8 @@ test('一次性启用、无窗 VBS 稳定路径注册、升级保持设置、停
   assert.equal(loadModulesConfig({ stateDir }).modules.hostGuard.enabled, true);
 
   const { exec: execDisable, calls: disableCalls } = makeExecStub({
-    'reg query': 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    AntigravityContextMeter    REG_SZ    wscript.exe //B //NoLogo "x.vbs"\r\n'
+    'reg query':
+      'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    AntigravityContextMeter    REG_SZ    wscript.exe //B //NoLogo "x.vbs"\r\n'
   });
   const disabled = await hostGuard.disableHostGuard({
     stateDir,
@@ -423,7 +466,7 @@ test('一次性启用、无窗 VBS 稳定路径注册、升级保持设置、停
   assert.equal(disabled.ok, true);
   assert.equal(loadModulesConfig({ stateDir }).modules.hostGuard.enabled, false);
   assert.equal(fs.existsSync(path.join(stateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME)), false);
-  assert.ok(disableCalls.some(c => c[0] === 'reg' && c[1] === 'delete'));
+  assert.ok(disableCalls.some((c) => c[0] === 'reg' && c[1] === 'delete'));
 });
 
 test('常驻 watch 生命周期、单实例锁先于恢复（零并行竞争）与 macOS 官方签名零改盘边界', async (t) => {
@@ -433,7 +476,9 @@ test('常驻 watch 生命周期、单实例锁先于恢复（零并行竞争）�
   const stateDir = path.join(root, 'state');
   const hostDir = path.join(root, 'Antigravity', 'resources');
   const activeAsar = await createHostAsarFixture(hostDir, '2.35.2');
-  const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+  const pkgVer = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')
+  ).version;
 
   let cycle = 0;
   let injectCalls = 0;
@@ -469,11 +514,23 @@ test('常驻 watch 生命周期、单实例锁先于恢复（零并行竞争）�
       reused: true,
       backendSource: 'live-host',
       backendVersion: pkgVer,
-      liveInfo: { pid: process.pid, port: 55001, token: 'tok', version: pkgVer, origins: live.origins }
+      liveInfo: {
+        pid: process.pid,
+        port: 55001,
+        token: 'tok',
+        version: pkgVer,
+        origins: live.origins
+      }
     }),
     _hotInject: async () => {
       injectCalls++;
-      return { ok: true, injectedCount: 1, windowCount: 1, backendVersion: pkgVer, backendSource: 'live-host' };
+      return {
+        ok: true,
+        injectedCount: 1,
+        windowCount: 1,
+        backendVersion: pkgVer,
+        backendSource: 'live-host'
+      };
     }
   });
   assert.equal(watchRes.ok, true);
@@ -481,8 +538,14 @@ test('常驻 watch 生命周期、单实例锁先于恢复（零并行竞争）�
   assert.equal(watchRes.exitReason, 'max_cycles', '常驻模式在窗口关闭后不得以 window_closed 退出');
   assert.equal(injectCalls, 2, '初次出现与重开后各自动挂载一次');
 
-  const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], { stdio: 'ignore' });
-  t.after(() => { try { holder.kill('SIGKILL'); } catch {} });
+  const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], {
+    stdio: 'ignore'
+  });
+  t.after(() => {
+    try {
+      holder.kill('SIGKILL');
+    } catch {}
+  });
   const targetKey = computeAsarTargetKey(activeAsar);
   const bundleBuildId = cli.getWatchBundleBuildId(__dirname);
   hostGuard.writeTargetGuardLock(stateDir, targetKey, {
@@ -504,7 +567,10 @@ test('常驻 watch 生命周期、单实例锁先于恢复（零并行竞争）�
     pollIntervalMs: 5,
     expectedBuildId: bundleBuildId,
     requireWatchMeta: false,
-    _recoverHost: async () => { recoverInvoked = true; return { ok: true }; }
+    _recoverHost: async () => {
+      recoverInvoked = true;
+      return { ok: true };
+    }
   });
   assert.equal(dupRes.alreadyRunning, true);
   assert.equal(dupRes.pid, holder.pid);
@@ -512,7 +578,10 @@ test('常驻 watch 生命周期、单实例锁先于恢复（零并行竞争）�
 
   const macAppDir = path.join(root, 'Antigravity.app', 'Contents', 'Resources');
   const macAsar = await createHostAsarFixture(macAppDir, '2.35.2');
-  fs.writeFileSync(path.join(root, 'Antigravity.app', 'Contents', 'Info.plist'), '<plist><dict><key>ElectronAsarIntegrity</key><dict></dict></dict></plist>');
+  fs.writeFileSync(
+    path.join(root, 'Antigravity.app', 'Contents', 'Info.plist'),
+    '<plist><dict><key>ElectronAsarIntegrity</key><dict></dict></dict></plist>'
+  );
   const macShaBefore = sha256(macAsar);
   const macTick = await hostGuard.evaluateGuardTick({
     stateDir: path.join(root, 'mac-state'),
@@ -543,8 +612,19 @@ test('常驻 watch 生命周期、单实例锁先于恢复（零并行竞争）�
   assert.match(macPlist, /<key>KeepAlive<\/key>\s*<true\/>/);
   assert.match(macPlist, /<string>--persistent<\/string>/);
   assert.match(macPlist, /<string>--no-launch<\/string>/);
-  assert.deepEqual(buildWatchArgs({ scriptPath: '/a/cli.js', persistent: true, noLaunch: true }), ['/a/cli.js', 'watch', '--persistent', '--no-launch']);
-  assert.match(cli.formatDirectMacCdpLaunchCommand({ execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity' }, 58321), /Contents\/MacOS\/Antigravity" --remote-debugging-port=58321$/);
+  assert.deepEqual(buildWatchArgs({ scriptPath: '/a/cli.js', persistent: true, noLaunch: true }), [
+    '/a/cli.js',
+    'watch',
+    '--persistent',
+    '--no-launch'
+  ]);
+  assert.match(
+    cli.formatDirectMacCdpLaunchCommand(
+      { execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity' },
+      58321
+    ),
+    /Contents\/MacOS\/Antigravity" --remote-debugging-port=58321$/
+  );
 });
 
 test('宿主设置页集成、live-host 路由与新增三语可见文案不带括号校验', () => {
@@ -559,7 +639,7 @@ test('宿主设置页集成、live-host 路由与新增三语可见文案不带�
   assert.ok(html.includes('id="ag-ns-btn-host-guard-recover"'));
 
   const i18nRaw = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
-  const lines = i18nRaw.split(/\r?\n/).filter(l => l.includes("'ns.hostGuard."));
+  const lines = i18nRaw.split(/\r?\n/).filter((l) => l.includes("'ns.hostGuard."));
   assert.ok(lines.length >= 16, '应完整定义三语 ns.hostGuard.* 词条');
   for (const line of lines) {
     assert.equal(/[()（）]/.test(line), false, `三语文案禁止包含中英文括号: ${line}`);
@@ -584,12 +664,14 @@ test('测试隔离与配置漂移防护: configPath 仅写临时文件、非隔�
   const prevStateEnv = process.env.AG_METER_STATE_DIR;
   delete process.env.AG_METER_STATE_DIR;
   try {
-    assert.throws(
-      () => modCfg.saveModulesConfig(draft),
-      /测试模式禁止写入非隔离模块配置路径/
-    );
+    assert.throws(() => modCfg.saveModulesConfig(draft), /测试模式禁止写入非隔离模块配置路径/);
     await assert.rejects(
-      () => require('../lib/autostart').enableAutostart({ platform: 'win32', nodePath: 'C:\\node.exe', scriptPath: 'C:\\cli.js' }),
+      () =>
+        require('../lib/autostart').enableAutostart({
+          platform: 'win32',
+          nodePath: 'C:\\node.exe',
+          scriptPath: 'C:\\cli.js'
+        }),
       /必须提供 exec 注册表 stub/
     );
     await assert.rejects(
@@ -615,10 +697,15 @@ test('测试隔离与配置漂移防护: configPath 仅写临时文件、非隔�
     targetPath: activeAsar,
     mode: 'persistent'
   });
-  fs.writeFileSync(path.join(stateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME), "' stub\r\n", 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, hostGuard.WINDOWS_SILENT_LAUNCHER_NAME),
+    "' stub\r\n",
+    'utf8'
+  );
 
   const { exec: execWithRun } = makeExecStub({
-    'reg query': 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    AntigravityContextMeter    REG_SZ    wscript.exe //B //NoLogo "stub.vbs"\r\n'
+    'reg query':
+      'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    AntigravityContextMeter    REG_SZ    wscript.exe //B //NoLogo "stub.vbs"\r\n'
   });
   const driftOverview = hostGuard.getHostGuardOverview({
     stateDir,
@@ -682,7 +769,11 @@ test('04 补缺 1: 卸载还原后不再被 host-recovery/host-guard 误判恢�
   const resA = await restore({ path: asarA, stateDir });
   assert.equal(path.resolve(resA.restored), path.resolve(asarA));
   assert.equal(sha256(asarA), origShaA, '目标 A 必须逐字节恢复官方原版');
-  assert.equal(inspectHostRecoveryState({ asarPath: asarB, stateDir }).state, 'healthy', '目标 B 保持健康不受影响');
+  assert.equal(
+    inspectHostRecoveryState({ asarPath: asarB, stateDir }).state,
+    'healthy',
+    '目标 B 保持健康不受影响'
+  );
 
   const afterUninstallA = inspectHostRecoveryState({ asarPath: asarA, stateDir });
   assert.equal(afterUninstallA.state, 'not_installed');
@@ -719,7 +810,11 @@ test('04 补缺 2: Windows 无窗 VBS 启动器对空格与中文路径使用纯
     targetPath
   });
   const vbsRaw = fs.readFileSync(out.vbsPath, 'utf8');
-  assert.equal(/[^\x00-\x7f]/.test(vbsRaw), false, 'VBS 文件必须保持纯 ASCII，避免 ANSI 代码页乱码');
+  assert.equal(
+    /[^\x00-\x7f]/.test(vbsRaw),
+    false,
+    'VBS 文件必须保持纯 ASCII，避免 ANSI 代码页乱码'
+  );
   assert.match(vbsRaw, /ChrW\(\d+\)/, '中文路径必须通过 ChrW() 安全编码');
   assert.match(vbsRaw, /shell\.Run cmd, 0, False/);
   assert.ok(vbsRaw.includes('--persistent') && vbsRaw.includes('--no-launch'));
@@ -728,7 +823,7 @@ test('04 补缺 2: Windows 无窗 VBS 启动器对空格与中文路径使用纯
   assert.ok(cmdLineMatch, '应包含 cmd 赋值行');
   const decoded = cmdLineMatch[1]
     .split(/\s*&\s*/)
-    .map(part => {
+    .map((part) => {
       const chrw = part.match(/^ChrW\((\d+)\)$/);
       if (chrw) return String.fromCharCode(Number(chrw[1]));
       return part.slice(1, -1).replace(/""/g, '"');
@@ -757,7 +852,14 @@ test('04 补缺 3: 升级、常驻守护、零窗口与重开不唤醒已停的�
   });
   const st = acctMgr.loadStore();
   st.autoSwitch = { ...(st.autoSwitch || {}), enabled: true, thresholdPct: 20 };
-  st.keepalive = { ...(st.keepalive || {}), enabled: true, experimentApproved: false, targetAccountEmail: 'a@example.com', targetSessionId: 's1', targetModelId: 'm1' };
+  st.keepalive = {
+    ...(st.keepalive || {}),
+    enabled: true,
+    experimentApproved: false,
+    targetAccountEmail: 'a@example.com',
+    targetSessionId: 's1',
+    targetModelId: 'm1'
+  };
   acctMgr.saveStore(st);
 
   await createHostAsarFixture(hostDir, '2.35.2');
@@ -779,7 +881,10 @@ test('04 补缺 3: 升级、常驻守护、零窗口与重开不唤醒已停的�
   assert.equal(watchRes.guardRecoveryCount, 1);
   assert.equal(remoteFetchCalls, 0, '常驻守护、恢复与零窗口轮询不得产生任何远端业务发包');
 
-  const prodBlock = await dispatchAccountsAction(acctMgr, { action: 'update_keepalive', config: { enabled: true } });
+  const prodBlock = await dispatchAccountsAction(acctMgr, {
+    action: 'update_keepalive',
+    config: { enabled: true }
+  });
   assert.equal(prodBlock.ok, false);
   assert.equal(prodBlock.reason, 'consumer_keepalive_disabled');
   const tickRes = await acctMgr.evaluateKeepaliveTick({ productionGuard: true });
@@ -820,8 +925,16 @@ test('PR #137 (Issues #109 & #116): 非默认盘/中文空格/Mac .app 规范化
   const packSrc = path.join(tmpDir, 'pack-src');
   fs.mkdirSync(path.join(packSrc, 'node_modules'), { recursive: true });
   fs.mkdirSync(path.join(packSrc, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(packSrc, 'package.json'), '{"name":"antigravity","version":"2.35.2"}', 'utf8');
-  fs.writeFileSync(path.join(packSrc, 'dist', 'utils.js'), 'function setupNodeWrapper(env){}\nfunction createWindow(url){void win.loadURL(url);}\n', 'utf8');
+  fs.writeFileSync(
+    path.join(packSrc, 'package.json'),
+    '{"name":"antigravity","version":"2.35.2"}',
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(packSrc, 'dist', 'utils.js'),
+    'function setupNodeWrapper(env){}\nfunction createWindow(url){void win.loadURL(url);}\n',
+    'utf8'
+  );
   fs.writeFileSync(path.join(packSrc, 'node_modules', 'native.txt'), 'NATIVE_UNPACKED_OK', 'utf8');
   const customAsar = path.join(customRes, 'app.asar');
   await builtinAsar.createPackageWithOptions(packSrc, customAsar, {
@@ -836,7 +949,11 @@ test('PR #137 (Issues #109 & #116): 非默认盘/中文空格/Mac .app 规范化
   assert.equal(normalizeAsarPathCandidate(customRoot), customAsar);
   assert.equal(normalizeAsarPathCandidate(customRes), customAsar);
   assert.equal(normalizeAsarPathCandidate(fakeExe), customAsar);
-  assert.equal(normalizeAsarPathCandidate(`"${fakeExe}",0`), customAsar, '应剥离 Windows 注册表 DisplayIcon 引号与图标索引');
+  assert.equal(
+    normalizeAsarPathCandidate(`"${fakeExe}",0`),
+    customAsar,
+    '应剥离 Windows 注册表 DisplayIcon 引号与图标索引'
+  );
   assert.equal(normalizeAsarPathCandidate(customAsar), customAsar);
   assert.equal(normalizeAsarPathCandidate(path.join(tmpDir, 'missing-dir')), null);
 
@@ -846,7 +963,9 @@ test('PR #137 (Issues #109 & #116): 非默认盘/中文空格/Mac .app 规范化
   fs.copyFileSync(customAsar, macAsar);
   assert.equal(normalizeAsarPathCandidate(macApp), macAsar);
 
-  const extractedViaOpt = builtinAsar.extractFile(bakAsar, 'node_modules/native.txt', { fallbackAsarPath: customAsar });
+  const extractedViaOpt = builtinAsar.extractFile(bakAsar, 'node_modules/native.txt', {
+    fallbackAsarPath: customAsar
+  });
   assert.equal(extractedViaOpt.toString('utf8'), 'NATIVE_UNPACKED_OK');
 
   const emptyHome = path.join(tmpDir, 'empty-home');
@@ -869,11 +988,25 @@ test('PR #137 (Issues #109 & #116): 非默认盘/中文空格/Mac .app 规范化
   assert.equal(saved.ok, true);
   assert.equal(getSavedCustomAsarPath({ stateDir: emptyState, agDir: emptyHome }), customAsar);
   assert.equal(
-    findAsarPath(null, { homeDir: emptyHome, stateDir: emptyState, agDir: emptyHome, platform: 'linux', useElectronSelf: false, disableSystemProbe: true }),
+    findAsarPath(null, {
+      homeDir: emptyHome,
+      stateDir: emptyState,
+      agDir: emptyHome,
+      platform: 'linux',
+      useElectronSelf: false,
+      disableSystemProbe: true
+    }),
     customAsar
   );
   assert.equal(
-    findAsarPath(macApp, { homeDir: emptyHome, stateDir: emptyState, agDir: emptyHome, platform: 'darwin', useElectronSelf: false, disableSystemProbe: true }),
+    findAsarPath(macApp, {
+      homeDir: emptyHome,
+      stateDir: emptyState,
+      agDir: emptyHome,
+      platform: 'darwin',
+      useElectronSelf: false,
+      disableSystemProbe: true
+    }),
     macAsar,
     '显式路径必须优先于已保存的自定义路径'
   );
@@ -886,7 +1019,10 @@ test('修复回归 1: Electron 主进程内开启守护优先选独立 node.exe�
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-guard-electron-rt-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  assert.equal(isElectronExecutable('C:\\Users\\a\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe'), true);
+  assert.equal(
+    isElectronExecutable('C:\\Users\\a\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe'),
+    true
+  );
   assert.equal(isElectronExecutable('C:\\Program Files\\nodejs\\node.exe'), false);
 
   const fakeNode = 'C:\\Program Files\\nodejs\\node.exe';
@@ -969,7 +1105,13 @@ test('修复回归 3: Windows 用户自开窗口不关闭并通知；官方更�
   const stateDir = path.join(root, 'state');
   const hostDir = path.join(root, 'Antigravity', 'resources');
   const activeAsar = await createHostAsarFixture(hostDir, '2.37.0');
-  await install({ path: activeAsar, stateDir, noHotInject: true, pureMeterOnly: true, skipGuardRefresh: true });
+  await install({
+    path: activeAsar,
+    stateDir,
+    noHotInject: true,
+    pureMeterOnly: true,
+    skipGuardRefresh: true
+  });
 
   await createHostAsarFixture(hostDir, '2.38.0');
 
@@ -997,12 +1139,23 @@ test('修复回归 3: Windows 用户自开窗口不关闭并通知；官方更�
       newestMainAgeMs: 1500,
       execPath: path.join(root, 'Antigravity', 'Antigravity.exe')
     }),
-    _closePids: async () => { closedCalls++; },
-    _sendNotification: (n) => { notifications.push(n); return { ok: true }; }
+    _closePids: async () => {
+      closedCalls++;
+    },
+    _sendNotification: (n) => {
+      notifications.push(n);
+      return { ok: true };
+    }
   });
   assert.equal(closedCalls, 0, '用户自开窗口绝不可自动关闭');
-  assert.ok(notifications.some(n => n.kind === 'restart_required'), '客户端运行中应发系统通知提示重启生效');
-  assert.equal(inspectHostRecoveryState({ asarPath: activeAsar, stateDir }).state, 'overwritten_by_host_update');
+  assert.ok(
+    notifications.some((n) => n.kind === 'restart_required'),
+    '客户端运行中应发系统通知提示重启生效'
+  );
+  assert.equal(
+    inspectHostRecoveryState({ asarPath: activeAsar, stateDir }).state,
+    'overwritten_by_host_update'
+  );
 
   const afterExitRes = await cli.runWatchDaemon({
     stateDir,
@@ -1033,7 +1186,13 @@ test('修复回归 4: 恢复打包期间官方更新器抢先拉起45秒内--upd
   const stateDir = path.join(root, 'state');
   const hostDir = path.join(root, 'Antigravity', 'resources');
   const activeAsar = await createHostAsarFixture(hostDir, '2.37.0');
-  await install({ path: activeAsar, stateDir, noHotInject: true, pureMeterOnly: true, skipGuardRefresh: true });
+  await install({
+    path: activeAsar,
+    stateDir,
+    noHotInject: true,
+    pureMeterOnly: true,
+    skipGuardRefresh: true
+  });
 
   await createHostAsarFixture(hostDir, '2.38.0');
 
@@ -1086,14 +1245,21 @@ test('修复回归 4: 恢复打包期间官方更新器抢先拉起45秒内--upd
 });
 
 test('修复回归 5: Windows 路径大小写差异统一为同一 targetKey，避免分裂双守护互抢', () => {
-  const lowerWinPath = 'C:\\Users\\Alice\\AppData\\Local\\Programs\\antigravity\\resources\\app.asar';
-  const upperWinPath = 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Antigravity\\resources\\app.asar';
-  const mixedDrivePath = 'c:\\users\\alice\\appdata\\local\\programs\\ANTIGRAVITY\\resources\\app.asar';
+  const lowerWinPath =
+    'C:\\Users\\Alice\\AppData\\Local\\Programs\\antigravity\\resources\\app.asar';
+  const upperWinPath =
+    'C:\\Users\\Alice\\AppData\\Local\\Programs\\Antigravity\\resources\\app.asar';
+  const mixedDrivePath =
+    'c:\\users\\alice\\appdata\\local\\programs\\ANTIGRAVITY\\resources\\app.asar';
 
   const keyLower = computeAsarTargetKey(lowerWinPath, 'win32');
   const keyUpper = computeAsarTargetKey(upperWinPath, 'win32');
   const keyMixed = computeAsarTargetKey(mixedDrivePath, 'win32');
-  assert.equal(keyLower, keyUpper, 'Windows 下 antigravity 与 Antigravity 必须生成相同的 targetKey');
+  assert.equal(
+    keyLower,
+    keyUpper,
+    'Windows 下 antigravity 与 Antigravity 必须生成相同的 targetKey'
+  );
   assert.equal(keyLower, keyMixed, 'Windows 下盘符与路径大小写差异必须归一为同一 targetKey');
 
   const keyPosixA = computeAsarTargetKey('/opt/antigravity/resources/app.asar', 'linux');
@@ -1149,15 +1315,30 @@ test('修复回归 6: 守护自动重启桌面客户端时剔除 AG_METER_STATE_
 
     assert.equal(res1.ok, true);
     assert.equal(capturedDefault?.execPath, fakeExec);
-    assert.ok(capturedDefault?.env && typeof capturedDefault.env === 'object', '_relaunchHost 应收到清理后的环境对象');
+    assert.ok(
+      capturedDefault?.env && typeof capturedDefault.env === 'object',
+      '_relaunchHost 应收到清理后的环境对象'
+    );
     assert.equal(
       Object.keys(capturedDefault.env).some((k) => k.toUpperCase() === 'AG_METER_STATE_DIR'),
       false,
       '传给重启桌面客户端的环境副本不得携带 AG_METER_STATE_DIR'
     );
-    assert.equal(capturedDefault.env.ELECTRON_RUN_AS_NODE, undefined, 'ELECTRON_RUN_AS_NODE 仍应被剔除');
-    assert.equal(capturedDefault.env.AG_METER_UNRELATED_KEEP, 'keep-value', '无关环境变量应原样保留');
-    assert.equal(process.env.AG_METER_STATE_DIR, fakeStateDir, '守护进程自身的 process.env.AG_METER_STATE_DIR 不得被修改');
+    assert.equal(
+      capturedDefault.env.ELECTRON_RUN_AS_NODE,
+      undefined,
+      'ELECTRON_RUN_AS_NODE 仍应被剔除'
+    );
+    assert.equal(
+      capturedDefault.env.AG_METER_UNRELATED_KEEP,
+      'keep-value',
+      '无关环境变量应原样保留'
+    );
+    assert.equal(
+      process.env.AG_METER_STATE_DIR,
+      fakeStateDir,
+      '守护进程自身的 process.env.AG_METER_STATE_DIR 不得被修改'
+    );
 
     const resolvedDefault = probeResolvedModelsPath(capturedDefault.env);
     assert.equal(
@@ -1186,8 +1367,16 @@ test('修复回归 6: 守护自动重启桌面客户端时剔除 AG_METER_STATE_
       false,
       '大小写变体 ag_meter_state_dir 也应从桌面客户端重启环境中剔除'
     );
-    assert.equal(capturedExplicit.env.AG_METER_CUSTOM_MODELS_FILE, explicitModelsFile, '显式自定义模型配置路径应保留');
-    assert.equal(probeResolvedModelsPath(capturedExplicit.env), explicitModelsFile, '显式自定义模型配置路径在重启子进程中应继续生效');
+    assert.equal(
+      capturedExplicit.env.AG_METER_CUSTOM_MODELS_FILE,
+      explicitModelsFile,
+      '显式自定义模型配置路径应保留'
+    );
+    assert.equal(
+      probeResolvedModelsPath(capturedExplicit.env),
+      explicitModelsFile,
+      '显式自定义模型配置路径在重启子进程中应继续生效'
+    );
   } finally {
     if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
     else process.env.AG_METER_STATE_DIR = prevStateDir;

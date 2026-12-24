@@ -54,9 +54,15 @@ function createFakeTimerHub() {
         item.fn();
       }
     },
-    getPendingCount() { return timers.size; },
-    getScheduledCount() { return scheduledCount; },
-    getClearedCount() { return clearedCount; }
+    getPendingCount() {
+      return timers.size;
+    },
+    getScheduledCount() {
+      return scheduledCount;
+    },
+    getClearedCount() {
+      return clearedCount;
+    }
   };
 }
 
@@ -71,9 +77,15 @@ function createParticleAndAlignHarness() {
   const makeClassList = () => {
     const set = new Set();
     return {
-      add(...cs) { cs.forEach((c) => c && set.add(c)); },
-      remove(...cs) { cs.forEach((c) => set.delete(c)); },
-      contains(c) { return set.has(c); }
+      add(...cs) {
+        cs.forEach((c) => c && set.add(c));
+      },
+      remove(...cs) {
+        cs.forEach((c) => set.delete(c));
+      },
+      contains(c) {
+        return set.has(c);
+      }
     };
   };
 
@@ -135,16 +147,26 @@ function createParticleAndAlignHarness() {
         return false;
       },
       get textContent() {
-        return el.childNodes.length ? el.childNodes.map((c) => c.textContent || '').join('') : el._text;
+        return el.childNodes.length
+          ? el.childNodes.map((c) => c.textContent || '').join('')
+          : el._text;
       },
       set textContent(v) {
         el._text = String(v ?? '');
         el.childNodes = [];
       },
-      setAttribute(k, v) { el._attrs.set(String(k), String(v)); },
-      getAttribute(k) { return el._attrs.has(String(k)) ? el._attrs.get(String(k)) : null; },
-      hasAttribute(k) { return el._attrs.has(String(k)); },
-      removeAttribute(k) { el._attrs.delete(String(k)); },
+      setAttribute(k, v) {
+        el._attrs.set(String(k), String(v));
+      },
+      getAttribute(k) {
+        return el._attrs.has(String(k)) ? el._attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return el._attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        el._attrs.delete(String(k));
+      },
       appendChild(child) {
         child.parentElement = el;
         el.childNodes.push(child);
@@ -178,14 +200,20 @@ function createParticleAndAlignHarness() {
           clearRect() {},
           fillText() {},
           measureText(t) {
-            return { width: Math.max(8, String(t || '').length * 8), fontBoundingBoxAscent: 11, fontBoundingBoxDescent: 3 };
+            return {
+              width: Math.max(8, String(t || '').length * 8),
+              fontBoundingBoxAscent: 11,
+              fontBoundingBoxDescent: 3
+            };
           },
           getImageData(_x, _y, w, h) {
             const data = new Uint8ClampedArray(w * h * 4);
             for (let i = 3; i < data.length; i += 16) data[i] = 220;
             return { data };
           },
-          createRadialGradient() { return { addColorStop() {} }; },
+          createRadialGradient() {
+            return { addColorStop() {} };
+          },
           fillRect() {},
           beginPath() {},
           arc() {},
@@ -237,8 +265,12 @@ function createParticleAndAlignHarness() {
     getElementById(id) {
       return head.childNodes.find((n) => n.id === id) || null;
     },
-    createElement(tag) { return makeEl(tag); },
-    createTextNode(t) { return { nodeType: 3, textContent: String(t ?? '') }; },
+    createElement(tag) {
+      return makeEl(tag);
+    },
+    createTextNode(t) {
+      return { nodeType: 3, textContent: String(t ?? '') };
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -323,7 +355,8 @@ function createParticleAndAlignHarness() {
     timerHub,
     stepFrame,
     expandEditorForTest,
-    getCanvasCount: () => body.childNodes.filter((n) => n.className === 'ag-np-particle-canvas').length,
+    getCanvasCount: () =>
+      body.childNodes.filter((n) => n.className === 'ag-np-particle-canvas').length,
     getPendingRafCount: () => rafCallbacks.size,
     getRafScheduledCount: () => rafScheduledCount,
     getRafCancelledCount: () => rafCancelledCount
@@ -337,14 +370,19 @@ function createInteractiveDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) 
 
   function matchesSimpleSelector(el, selector) {
     if (!el || el.nodeType !== 1) return false;
-    const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const parts = String(selector || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     for (const raw of parts) {
       const token = raw.split(/\s+/).pop();
       if (!token) continue;
       if (token.startsWith('#')) {
         if (el.id === token.slice(1)) return true;
       } else if (token.startsWith('.')) {
-        const clsList = String(el.className || '').split(/\s+/).filter(Boolean);
+        const clsList = String(el.className || '')
+          .split(/\s+/)
+          .filter(Boolean);
         if (clsList.includes(token.slice(1))) return true;
       } else if (token.startsWith('[')) {
         const m = token.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
@@ -390,8 +428,14 @@ function createInteractiveDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) 
       const styleBacking = {};
       this.style = new Proxy(styleBacking, {
         get(target, prop) {
-          if (prop === 'setProperty') return (k, v) => { target[k] = String(v); };
-          if (prop === 'removeProperty') return (k) => { delete target[k]; };
+          if (prop === 'setProperty')
+            return (k, v) => {
+              target[k] = String(v);
+            };
+          if (prop === 'removeProperty')
+            return (k) => {
+              delete target[k];
+            };
           if (prop === 'getPropertyValue') return (k) => String(target[k] ?? '');
           return target[prop] ?? '';
         },
@@ -402,16 +446,27 @@ function createInteractiveDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) 
       });
       this.classList = {
         add: (...names) => {
-          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           names.forEach((n) => set.add(n));
           this.className = Array.from(set).join(' ');
         },
         remove: (...names) => {
-          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           names.forEach((n) => set.delete(n));
           this.className = Array.from(set).join(' ');
         },
-        contains: (name) => String(this.className || '').split(/\s+/).includes(name)
+        contains: (name) =>
+          String(this.className || '')
+            .split(/\s+/)
+            .includes(name)
       };
     }
 
@@ -424,15 +479,19 @@ function createInteractiveDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) 
       return false;
     }
 
-    get firstChild() { return this.children[0] || null; }
+    get firstChild() {
+      return this.children[0] || null;
+    }
 
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
 
-    get nextElementSibling() { return this.nextSibling; }
+    get nextElementSibling() {
+      return this.nextSibling;
+    }
 
     get textContent() {
       if (this.children.length === 0) return this._textContent;
@@ -444,7 +503,9 @@ function createInteractiveDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) 
       this.children = [];
     }
 
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
 
     set innerHTML(val) {
       this._innerHTML = String(val ?? '');
@@ -564,9 +625,21 @@ function createInteractiveDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) 
     dispatchEvent(ev) {
       const evt = ev || {};
       evt.target = evt.target || this;
-      evt.preventDefault = evt.preventDefault || (() => { evt.defaultPrevented = true; });
-      evt.stopPropagation = evt.stopPropagation || (() => { evt.propagationStopped = true; });
-      evt.stopImmediatePropagation = evt.stopImmediatePropagation || (() => { evt.propagationStopped = true; });
+      evt.preventDefault =
+        evt.preventDefault ||
+        (() => {
+          evt.defaultPrevented = true;
+        });
+      evt.stopPropagation =
+        evt.stopPropagation ||
+        (() => {
+          evt.propagationStopped = true;
+        });
+      evt.stopImmediatePropagation =
+        evt.stopImmediatePropagation ||
+        (() => {
+          evt.propagationStopped = true;
+        });
       for (const fn of Array.from(this.listeners.get(evt.type) || [])) fn(evt);
       return !evt.defaultPrevented;
     }
@@ -596,18 +669,30 @@ function createInteractiveDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) 
     documentElement: null,
     head: null,
     body: null,
-    get activeElement() { return activeElement || doc.body; },
-    set activeElement(el) { activeElement = el; },
-    createElement(tag) { return new MockElement(tag); },
+    get activeElement() {
+      return activeElement || doc.body;
+    },
+    set activeElement(el) {
+      activeElement = el;
+    },
+    createElement(tag) {
+      return new MockElement(tag);
+    },
     createTextNode(text) {
       const node = new MockElement('#text');
       node.nodeType = 3;
       node._textContent = String(text ?? '');
       return node;
     },
-    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    getElementById(id) {
+      return doc.documentElement.querySelector(`#${id}`);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     addEventListener(type, fn, opts) {
       const key = `${type}:${Boolean(opts)}`;
       if (!docListeners.has(key)) docListeners.set(key, new Set());
@@ -621,9 +706,15 @@ function createInteractiveDomEnv({ innerWidth = 1280, innerHeight = 800 } = {}) 
       const evt = {
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
-        stopImmediatePropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
+        stopImmediatePropagation() {
+          this.propagationStopped = true;
+        },
         ...ev
       };
       for (const phase of [true, false]) {
@@ -753,12 +844,22 @@ test('R8-12 几何对齐引擎：隐藏/断开/会话区零宽高不调度空转
   assert.equal(h.editorEl.getAttribute('data-ag-np-expanded'), 'true');
   assert.notEqual(h.editorEl.style.getPropertyValue('min-height'), '24px');
 
-  const scheduled = alignMod.scheduleAlignedInlineGhostGeometry(h.ghostEl, h.editorEl, h.anchorParent, h.win);
+  const scheduled = alignMod.scheduleAlignedInlineGhostGeometry(
+    h.ghostEl,
+    h.editorEl,
+    h.anchorParent,
+    h.win
+  );
   assert.equal(scheduled, true);
   assert.equal(h.getPendingRafCount(), 1);
 
   h.convView._rect = { left: 0, top: 0, width: 0, height: 0 };
-  const skipped = alignMod.scheduleAlignedInlineGhostGeometry(h.ghostEl, h.editorEl, h.anchorParent, h.win);
+  const skipped = alignMod.scheduleAlignedInlineGhostGeometry(
+    h.ghostEl,
+    h.editorEl,
+    h.anchorParent,
+    h.win
+  );
   assert.equal(skipped, false);
   assert.equal(h.getPendingRafCount(), 0);
   assert.equal(h.editorEl.getAttribute('data-ag-np-expanded'), null);
@@ -769,7 +870,12 @@ test('R8-12 几何对齐引擎：隐藏/断开/会话区零宽高不调度空转
   assert.equal(h.editorEl.getAttribute('data-ag-np-expanded'), 'true');
 
   h.ghostEl._connectedOverride = false;
-  const syncWhenDetached = alignMod.syncAlignedInlineGhostGeometry(h.ghostEl, h.editorEl, h.anchorParent, h.win);
+  const syncWhenDetached = alignMod.syncAlignedInlineGhostGeometry(
+    h.ghostEl,
+    h.editorEl,
+    h.anchorParent,
+    h.win
+  );
   assert.equal(syncWhenDetached, null);
   assert.equal(h.editorEl.getAttribute('data-ag-np-expanded'), null);
   assert.equal(h.editorEl.style.getPropertyValue('min-height'), '24px');
@@ -786,7 +892,9 @@ test('R8-12 粒子引擎：代次号与受管定时器杜绝 450ms 内前轮恢�
     textEl: h.textEl,
     editorEl: h.editorEl,
     text: '第一轮旧文案',
-    onDone: () => { firstDoneCalls += 1; }
+    onDone: () => {
+      firstDoneCalls += 1;
+    }
   });
   assert.ok(first);
   first.finishNow();
@@ -896,7 +1004,12 @@ test('R8-12 session-storage-ui：后台回包保留搜索框实例/选区/焦点
     },
     onReclaimStorage: async () => {
       if (reclaimMode === 'ok') {
-        return { ok: true, txId: 'tx-stale-999', reclaimedBytes: 8 * 1024 * 1024, deletedFileCount: 2 };
+        return {
+          ok: true,
+          txId: 'tx-stale-999',
+          reclaimedBytes: 8 * 1024 * 1024,
+          deletedFileCount: 2
+        };
       }
       if (reclaimMode === 'fail') {
         return { ok: false, error: 'vault write locked' };
@@ -953,7 +1066,9 @@ test('R8-12 session-storage-ui：后台回包保留搜索框实例/选区/焦点
   assert.equal(searchAfter.selectionStart, 1);
   assert.equal(searchAfter.selectionEnd, 5);
   assert.equal(env.doc.activeElement, searchBefore);
-  assert.ok(env.doc.getElementById('ag-scc-session-list').textContent.includes('Alpha Fresh Background'));
+  assert.ok(
+    env.doc.getElementById('ag-scc-session-list').textContent.includes('Alpha Fresh Background')
+  );
 
   searchAfter.dispatchEvent({ type: 'compositionend' });
   searchAfter.value = '';
@@ -1049,7 +1164,12 @@ test('R8-12 session-batch-manager：确认弹窗 Tab 焦点陷阱、undoInFlight
         return {
           ok: true,
           transactions: [
-            { txId: 'tx-status-1', action: 'set_status', sessionCount: 1, summary: 'Status changed' },
+            {
+              txId: 'tx-status-1',
+              action: 'set_status',
+              sessionCount: 1,
+              summary: 'Status changed'
+            },
             { txId: 'tx-older-2', action: 'set_pinned', sessionCount: 1, summary: 'Pinned' }
           ]
         };
@@ -1066,7 +1186,14 @@ test('R8-12 session-batch-manager：确认弹窗 Tab 焦点陷阱、undoInFlight
         };
       }
       if (payload.action === 'preview') {
-        return { ok: true, sessionCount: 1, totalFiles: 2, humanSize: '1 MB', confirmToken: 'tok-1', backupPathPromise: '/bak/1' };
+        return {
+          ok: true,
+          sessionCount: 1,
+          totalFiles: 2,
+          humanSize: '1 MB',
+          confirmToken: 'tok-1',
+          backupPathPromise: '/bak/1'
+        };
       }
       return { ok: true, txId: 'tx-generic', backupDir: '/tmp/bak' };
     }

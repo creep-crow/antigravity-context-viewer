@@ -8,20 +8,31 @@ const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 
 const browser = [
-  process.env.AG_CM_TEST_BROWSER, process.env.AG_TEST_BROWSER_PATH,
+  process.env.AG_CM_TEST_BROWSER,
+  process.env.AG_TEST_BROWSER_PATH,
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
-].find(file => file && fs.existsSync(file));
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser'
+].find((file) => file && fs.existsSync(file));
 
 async function runScenario(scenario) {
-  const check = (ok, label) => { if (!ok) throw new Error(label); };
-  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const check = (ok, label) => {
+    if (!ok) throw new Error(label);
+  };
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const observers = new Set();
   window.MutationObserver = class extends MutationObserver {
-    observe(...args) { super.observe(...args); observers.add(this); }
-    disconnect() { super.disconnect(); observers.delete(this); }
+    observe(...args) {
+      super.observe(...args);
+      observers.add(this);
+    }
+    disconnect() {
+      super.disconnect();
+      observers.delete(this);
+    }
   };
   const editor = document.querySelector('[data-lexical-editor]');
   const composer = editor.closest('.surface-composer');
@@ -38,14 +49,18 @@ async function runScenario(scenario) {
   caretEnd();
   bindNextPromptComposerListeners();
   const fx = AGTypingPredictionFx.createTypingPredictionFxController({
-    document, window, initialConfig: { enabled: false, predictEnabled: true }
+    document,
+    window,
+    initialConfig: { enabled: false, predictEnabled: true }
   });
   fx.start();
   let calls = 0;
   let finishRequest;
   let requestSignal;
   const predictor = AGTypingPredictor.createTypingPredictorController({
-    window, document, debounceMs: 40,
+    window,
+    document,
+    debounceMs: 40,
     getRouteId: () => 'voice-case',
     getRecentTurns: () => [{ role: 'assistant', text: '后台监听可以从设置中关闭。' }],
     getFxController: () => fx,
@@ -53,7 +68,9 @@ async function runScenario(scenario) {
       calls++;
       if (scenario === 'inflight') {
         requestSignal = signal;
-        await new Promise(resolve => { finishRequest = resolve; });
+        await new Promise((resolve) => {
+          finishRequest = resolve;
+        });
       }
       return { ok: true, suggestion: mode === 'followup' ? followup : continuation };
     }
@@ -64,15 +81,24 @@ async function runScenario(scenario) {
   const hidden = () => !predictor.getState().active.suggestion && ghost.hidden && !text.textContent;
   const show = async () => {
     await predictor.notifyTurnCompleted({ editorEl: editor });
-    check(predictor.getActiveSuggestion(editor) === followup && !ghost.hidden && text.textContent === followup, '空框追问未显示');
+    check(
+      predictor.getActiveSuggestion(editor) === followup &&
+        !ghost.hidden &&
+        text.textContent === followup,
+      '空框追问未显示'
+    );
   };
-  const key = key => editor.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const key = (key) =>
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
   if (scenario === 'inflight') {
     const pending = predictor.notifyTurnCompleted({ editorEl: editor });
     editor.innerHTML = '<p><span>那</span></p>';
     await Promise.resolve();
-    check(requestSignal.aborted && requestSignal.reason === 'voice_or_external_dom_write', '语音首字未中止在途请求');
+    check(
+      requestSignal.aborted && requestSignal.reason === 'voice_or_external_dom_write',
+      '语音首字未中止在途请求'
+    );
     finishRequest();
     await pending;
     check(hidden(), '迟到的匹配前缀响应覆盖转写');
@@ -102,7 +128,10 @@ async function runScenario(scenario) {
     mic.parentElement.dataset.state = 'listening';
     await Promise.resolve();
     check(hidden(), '快捷键进入录音态未清除');
-    check((await predictor.notifyTurnCompleted()).reason === 'voice_active', '录音期间仍可请求预测');
+    check(
+      (await predictor.notifyTurnCompleted()).reason === 'voice_active',
+      '录音期间仍可请求预测'
+    );
   }
 
   if (scenario === 'stream' || scenario === 'keyboard') {
@@ -129,9 +158,12 @@ async function runScenario(scenario) {
       caretEnd();
       editor.dispatchEvent(new InputEvent('input', init));
       await wait(100);
-      check(predictor.getActiveSuggestion(editor) === continuation && !ghost.hidden, '键盘续写未恢复');
+      check(
+        predictor.getActiveSuggestion(editor) === continuation && !ghost.hidden,
+        '键盘续写未恢复'
+      );
       let pastes = 0;
-      editor.addEventListener('paste', e => {
+      editor.addEventListener('paste', (e) => {
         e.preventDefault();
         pastes++;
         node.appendData(e.clipboardData.getData('text/plain'));
@@ -139,7 +171,10 @@ async function runScenario(scenario) {
       });
       key('Tab');
       await wait(200);
-      check(pastes === 1 && editor.textContent === transcript + 'a' + continuation && hidden(), 'Tab 未单次填入');
+      check(
+        pastes === 1 && editor.textContent === transcript + 'a' + continuation && hidden(),
+        'Tab 未单次填入'
+      );
     }
   }
 
@@ -147,11 +182,19 @@ async function runScenario(scenario) {
     const baseline = observers.size;
     const showLegacy = () => {
       renderNextPromptGhost(composer, followup);
-      check(nextPromptState.suggestion === followup && !nextPromptState.ghostEl.hidden, '旧版追问未显示');
+      check(
+        nextPromptState.suggestion === followup && !nextPromptState.ghostEl.hidden,
+        '旧版追问未显示'
+      );
       check(observers.size === baseline + 1, '旧版追问重复挂载');
     };
     const checkDismissed = () => {
-      check(!nextPromptState.suggestion && nextPromptState.ghostEl.hidden && !nextPromptState.ghostTextEl.textContent, '旧版追问仍显示');
+      check(
+        !nextPromptState.suggestion &&
+          nextPromptState.ghostEl.hidden &&
+          !nextPromptState.ghostTextEl.textContent,
+        '旧版追问仍显示'
+      );
       check(!editor.parentElement.classList.contains('ag-np-has-suggestion'), '宿主样式未恢复');
       check(observers.size === baseline, '观察器未断开');
     };
@@ -201,9 +244,12 @@ for (const [scenario, label] of Object.entries({
     try {
       const file = path.join(tmp, 'voice.html');
       const scripts = ['next-prompt', 'typing-prediction-fx', 'typing-predictor']
-        .map(name => pathToFileURL(path.resolve(__dirname, '../src/renderer', name + '.js')))
-        .map(url => `<script src="${url}"></script>`).join('\n');
-      fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">
+        .map((name) => pathToFileURL(path.resolve(__dirname, '../src/renderer', name + '.js')))
+        .map((url) => `<script src="${url}"></script>`)
+        .join('\n');
+      fs.writeFileSync(
+        file,
+        `<!doctype html><meta charset="utf-8">
         <style>.surface-composer {width:600px} [contenteditable] {min-height:30px}</style>
         <div class="surface-composer" data-cascade-id="voice-case">
           <div><div contenteditable="true" data-lexical-editor="true" role="combobox"><p><br></p></div></div>
@@ -215,13 +261,29 @@ for (const [scenario, label] of Object.entries({
         <script>
           (${runScenario})('${scenario}').then(() => document.body.textContent = 'PASS',
             error => document.body.textContent = error.stack);
-        </script>`);
-      const dom = execFileSync(browser, [
-        '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-        '--user-data-dir=' + path.join(tmp, 'profile'), '--virtual-time-budget=1500',
-        '--dump-dom', pathToFileURL(file).href
-      ], { encoding: 'utf8', timeout: 20000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-      assert.equal(dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim().slice(0, 500), 'PASS');
+        </script>`
+      );
+      const dom = execFileSync(
+        browser,
+        [
+          '--headless=new',
+          '--no-first-run',
+          '--disable-gpu',
+          '--no-proxy-server',
+          '--user-data-dir=' + path.join(tmp, 'profile'),
+          '--virtual-time-budget=1500',
+          '--dump-dom',
+          pathToFileURL(file).href
+        ],
+        { encoding: 'utf8', timeout: 20000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+      );
+      assert.equal(
+        dom
+          .match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]
+          ?.trim()
+          .slice(0, 500),
+        'PASS'
+      );
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8 });
     }

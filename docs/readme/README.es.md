@@ -84,14 +84,14 @@ Guarda ajustes independientes para modo Compacto y Completo. Gestiona presupuest
 
 ## Arquitectura y referencia rápida
 
-| Tarea | Dónde abrir | Origen y límites |
-| --- | --- | --- |
+| Tarea                  | Dónde abrir                                                    | Origen y límites                                                                     |
+| ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Inspeccionar solicitud | Encabezado de sesión → Anatomía del contexto / Flujo de turnos | Datos de la sesión actual y texto fuente disponible. El tiempo de caché es estimado. |
-| Revisar historial | Perfil de uso y Resumen de contexto | Registro SQLite local. Los valores API de referencia no son cargos reales. |
-| Comprobar cuotas | Ajustes → Cuentas y cuotas | Según instantáneas del cliente; cuentas inactivas pueden desfasarse. |
-| Fijar presupuesto | Ajustes → Modelos → Configuración por modelo | El proxy local CloudCode aplica límites dentro de las cotas del cliente y servidor. |
-| Recuperar contexto | Ajustes → Context Viewer → Compactación y núcleo | Rehydrate usa Python para restaurar hasta 45 KB desde el historial local. |
-| Cambiar interfaz | Ajustes → Context Viewer → Idioma y acerca de | 21 idiomas del panel y tema oscuro, claro o del sistema. |
+| Revisar historial      | Perfil de uso y Resumen de contexto                            | Registro SQLite local. Los valores API de referencia no son cargos reales.           |
+| Comprobar cuotas       | Ajustes → Cuentas y cuotas                                     | Según instantáneas del cliente; cuentas inactivas pueden desfasarse.                 |
+| Fijar presupuesto      | Ajustes → Modelos → Configuración por modelo                   | El proxy local CloudCode aplica límites dentro de las cotas del cliente y servidor.  |
+| Recuperar contexto     | Ajustes → Context Viewer → Compactación y núcleo               | Rehydrate usa Python para restaurar hasta 45 KB desde el historial local.            |
+| Cambiar interfaz       | Ajustes → Context Viewer → Idioma y acerca de                  | 21 idiomas del panel y tema oscuro, claro o del sistema.                             |
 
 ## Alcance, compatibilidad e idiomas
 
@@ -133,6 +133,7 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Reglas de ejecución y verificación para agentes de IA (ver [`AGENTS.md`](../../AGENTS.md))**:
+>
 > - **Sin dependencias externas**: Motor ASAR nativo en Node.js ([`lib/asar-engine.js`](../../lib/asar-engine.js)); no requiere `npm install`.
 > - **Alcance de `node cli.js live`**: La inyección CDP solo actualiza el renderizador para revisar UI; no recarga hooks del proceso principal (`lib/meter-main.js`) ni módulos de fondo.
 > - **No cerrar a la fuerza el proceso desde una sesión**: Nunca cierres `Antigravity.exe` desde una conversación interna; permite que el usuario reinicie antes de ejecutar `status`.
@@ -224,7 +225,6 @@ Verificada en **Visual Studio Code** con 21 idiomas y aislamiento estricto de se
 - **Límites**: Incluye barra de estado, vista lateral, pestaña de panel completo, exportación de sesiones y apertura directa de archivos locales de memoria/habilidades/MCP. Las funciones exclusivas de escritorio quedan deshabilitadas.
 
 </details>
-
 
 ---
 

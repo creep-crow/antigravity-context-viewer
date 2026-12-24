@@ -40,27 +40,39 @@
 
 我们非常珍视大家的贡献热情, 但为了对成千上万日常开着客户端干活的用户负责, **只有同时满足以下 6 条工程准入标准的 PR 才会被合入主分支**:
 
-| 准入维度 | 必须达成的具体标准与本地自检命令 | 为什么必须严格把关 |
-| :--- | :--- | :--- |
-| **1. 防回归与自动化测试** | 修复 Bug 或新增功能必须补充对应的 `node:test` 自动化测试 (`tests/*.test.js`), 并运行 `npm test` 确保既有功能无退化 | 插件横跨标准版、原生插件版与 VS Code 三端, 缺少测试守护的改动极易在后续迭代中静默损坏其他模块 |
-| **2. 21 国多语言与主题自适应** | 所有用户可见新文案必须接入多语言字典并通过 `npm run check:locales` 与 `npm run check:i18n-strict`, UI 配色使用自适应表面与对比度令牌适配深浅色及第三方主题 | 确保全球 21 种语言与自定义主题用户获得一致的原生视觉质感, 避免硬编码文案或刺眼违和色块 |
-| **3. 免外部重依赖与宿主安全** | 运行时坚持使用 Node.js 内置模块（`>= 22.4.0`）与仓库内置引擎, 不擅自引入第三方 npm 运行时依赖; Windows 后台子进程必须声明 `windowsHide: true` 与有限超时, 请勿强杀宿主客户端 | 保持发行包开箱即用、无黑框弹窗闪烁且不干扰用户正在运行的会话 |
-| **4. 性能与磁盘写入卫生** | 高频轮询路径必须具备签名脏检查或内容未变免写盘保护, 窗口处于后台隐藏态（`document.hidden`）时应跳过非必要的 DOM 重绘与动画帧循环 | 避免后台空转占用 CPU、点击开关整页抽动或高频无效重写磨损固态硬盘 |
-| **5. 隐私脱敏与仓库清洁度** | 提交前必须通过 `npm run check:clean`, 禁止提交本机绝对路径、真实账号邮箱、OAuth / API 密钥、本地转录日志或临时调试产物 | 守护贡献者本人与全体社区用户的账号凭据与隐私安全 |
-| **6. 完整证据与验收清单** | PR 正文须按模板写明根因或背景、核心改动与本地实测验证结果, 并如实勾选 `- [x]` 任务验收清单 | 让代码评审有据可查、高效透明, 加速合入与正式版交付 |
+| 准入维度                       | 必须达成的具体标准与本地自检命令                                                                                                                                             | 为什么必须严格把关                                                                            |
+| :----------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- |
+| **1. 防回归与自动化测试**      | 修复 Bug 或新增功能必须补充对应的 `node:test` 自动化测试 (`tests/*.test.js`), 并运行 `npm test` 确保既有功能无退化                                                           | 插件横跨标准版、原生插件版与 VS Code 三端, 缺少测试守护的改动极易在后续迭代中静默损坏其他模块 |
+| **2. 21 国多语言与主题自适应** | 所有用户可见新文案必须接入多语言字典并通过 `npm run check:locales` 与 `npm run check:i18n-strict`, UI 配色使用自适应表面与对比度令牌适配深浅色及第三方主题                   | 确保全球 21 种语言与自定义主题用户获得一致的原生视觉质感, 避免硬编码文案或刺眼违和色块        |
+| **3. 免外部重依赖与宿主安全**  | 运行时坚持使用 Node.js 内置模块（`>= 22.4.0`）与仓库内置引擎, 不擅自引入第三方 npm 运行时依赖; Windows 后台子进程必须声明 `windowsHide: true` 与有限超时, 请勿强杀宿主客户端 | 保持发行包开箱即用、无黑框弹窗闪烁且不干扰用户正在运行的会话                                  |
+| **4. 性能与磁盘写入卫生**      | 高频轮询路径必须具备签名脏检查或内容未变免写盘保护, 窗口处于后台隐藏态（`document.hidden`）时应跳过非必要的 DOM 重绘与动画帧循环                                             | 避免后台空转占用 CPU、点击开关整页抽动或高频无效重写磨损固态硬盘                              |
+| **5. 隐私脱敏与仓库清洁度**    | 提交前必须通过 `npm run check:clean`, 禁止提交本机绝对路径、真实账号邮箱、OAuth / API 密钥、本地转录日志或临时调试产物                                                       | 守护贡献者本人与全体社区用户的账号凭据与隐私安全                                              |
+| **6. 完整证据与验收清单**      | PR 正文须按模板写明根因或背景、核心改动与本地实测验证结果, 并如实勾选 `- [x]` 任务验收清单                                                                                   | 让代码评审有据可查、高效透明, 加速合入与正式版交付                                            |
 
 ---
 
 ## 四. 本地快速自检命令速查
 
-提交或将 PR 切换为 `Ready for review` 前, 建议在仓库根目录依次执行以下门禁自检:
+首次开发建议在仓库根目录安装一次 pre-commit 钩子, 在 `git commit` 时自动对暂存文件执行与 CI 一致的格式化与静态检查:
+
+```sh
+pre-commit install
+```
+
+提交或将 PR 切换为 `Ready for review` 前, 建议在仓库根目录依次执行以下与 `.github/workflows/lint.yml` 完全对齐的门禁自检（可使用 `npm run format` 自动格式化 JS/JSON/Markdown）:
 
 ```sh
 npm run build:renderer
+npm run format:check
+git ls-files -z '*.js' ':!lib/meter-renderer.js' | xargs -0 -n1 node --check
 npm run check:locales
 npm run check:i18n-strict
 npm test
-npm run check:clean
+npm run check:clean -- --no-release
+ruff check .
+ruff format --check .
+cargo fmt --manifest-path native/acv-native/Cargo.toml -- --check
+cargo clippy --manifest-path native/acv-native/Cargo.toml --locked -- -D warnings
 ```
 
 如果你是第一次给本项目提 PR, 遇到某项多语言脚本或测试门禁不太熟悉, 完全不用有心理负担 — 先提交 `Draft` PR 并在评论里说明卡点, 我们很乐意给出具体的修改建议陪你一起打磨过关.
@@ -90,13 +102,37 @@ Welcome to **Antigravity Context Viewer**. Whether you are reporting a bug, sugg
 
 To keep the plugin rock-solid across desktop, native plugin, and VS Code editions, a PR is eligible for merge only when all six criteria below are met:
 
-| Area | Requirement & Local Verification | Why It Matters |
-| :--- | :--- | :--- |
-| **1. Zero Regression & Automated Tests** | Include targeted `node:test` coverage in `tests/*.test.js` and ensure `npm test` passes without breaking existing behavior | Protects dozens of cross-edition modules from silent regressions |
-| **2. 21-Language i18n & Adaptive Themes** | Wire all user-facing strings through the i18n dictionaries (`npm run check:locales` & `npm run check:i18n-strict`) and use adaptive theme tokens for light, dark, and custom themes | Preserves native visual consistency and WCAG readability across all 21 UI languages |
-| **3. Zero Heavy Dependencies & Host Safety** | Stick to Node.js built-ins (`>= 22.4.0`) without adding runtime npm packages; pass `windowsHide: true` and bounded timeouts on Windows subprocesses, and never kill a running host client | Keeps bundles lightweight, flicker-free, and non-disruptive |
-| **4. Performance & Disk Hygiene** | Guard polling paths with signature dirty-checking and unchanged-write skipping; suspend non-essential DOM repaints/animations while `document.hidden === true` | Prevents idle CPU drain, layout jitter, and unnecessary SSD write amplification |
-| **5. Privacy & Cleanliness Gate** | Pass `npm run check:clean` with zero local machine paths, personal emails, tokens, API keys, transcripts, or scratch artifacts | Protects contributor and user credentials |
-| **6. Clear Evidence & Task Checklist** | Document root cause, key changes, and verification outputs in the PR description with all `- [x]` checklist items completed | Enables fast, transparent code review and batched release delivery |
+| Area                                         | Requirement & Local Verification                                                                                                                                                          | Why It Matters                                                                      |
+| :------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------- |
+| **1. Zero Regression & Automated Tests**     | Include targeted `node:test` coverage in `tests/*.test.js` and ensure `npm test` passes without breaking existing behavior                                                                | Protects dozens of cross-edition modules from silent regressions                    |
+| **2. 21-Language i18n & Adaptive Themes**    | Wire all user-facing strings through the i18n dictionaries (`npm run check:locales` & `npm run check:i18n-strict`) and use adaptive theme tokens for light, dark, and custom themes       | Preserves native visual consistency and WCAG readability across all 21 UI languages |
+| **3. Zero Heavy Dependencies & Host Safety** | Stick to Node.js built-ins (`>= 22.4.0`) without adding runtime npm packages; pass `windowsHide: true` and bounded timeouts on Windows subprocesses, and never kill a running host client | Keeps bundles lightweight, flicker-free, and non-disruptive                         |
+| **4. Performance & Disk Hygiene**            | Guard polling paths with signature dirty-checking and unchanged-write skipping; suspend non-essential DOM repaints/animations while `document.hidden === true`                            | Prevents idle CPU drain, layout jitter, and unnecessary SSD write amplification     |
+| **5. Privacy & Cleanliness Gate**            | Pass `npm run check:clean` with zero local machine paths, personal emails, tokens, API keys, transcripts, or scratch artifacts                                                            | Protects contributor and user credentials                                           |
+| **6. Clear Evidence & Task Checklist**       | Document root cause, key changes, and verification outputs in the PR description with all `- [x]` checklist items completed                                                               | Enables fast, transparent code review and batched release delivery                  |
+
+### 4. Local Verification & Pre-Commit Hooks
+
+Install pre-commit hooks once so staged changes are validated automatically on `git commit`:
+
+```sh
+pre-commit install
+```
+
+Before switching a PR to `Ready for review`, run the exact local checks matching `.github/workflows/lint.yml` (use `npm run format` to auto-format JS/JSON/Markdown files):
+
+```sh
+npm run build:renderer
+npm run format:check
+git ls-files -z '*.js' ':!lib/meter-renderer.js' | xargs -0 -n1 node --check
+npm run check:locales
+npm run check:i18n-strict
+npm test
+npm run check:clean -- --no-release
+ruff check .
+ruff format --check .
+cargo fmt --manifest-path native/acv-native/Cargo.toml -- --check
+cargo clippy --manifest-path native/acv-native/Cargo.toml --locked -- -D warnings
+```
 
 If this is your first contribution and you run into a check failure, feel free to open a Draft PR and ask — we are happy to help you get it across the finish line.

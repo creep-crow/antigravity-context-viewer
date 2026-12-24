@@ -34,7 +34,12 @@ test('切片21-1: meter-storage 临时文件清理、空锁宽限期与 SQLite �
     for (const badGrace of [null, '', '   ', false]) {
       fs.writeFileSync(lockPath, '', 'utf8');
       assert.throws(
-        () => storage.withFileLockSync(lockTarget, () => 'entered', { timeoutMs: 25, pollMs: 10, emptyGraceMs: badGrace }),
+        () =>
+          storage.withFileLockSync(lockTarget, () => 'entered', {
+            timeoutMs: 25,
+            pollMs: 10,
+            emptyGraceMs: badGrace
+          }),
         /写锁超时|lock/i,
         `emptyGraceMs=${String(badGrace)} 不应将刚创建的空锁瞬间抢占`
       );
@@ -48,8 +53,20 @@ test('切片21-1: meter-storage 临时文件清理、空锁宽限期与 SQLite �
     const writeRes = storage.writeSqliteLedgerAllSync(ledgerPath, {
       version: 1,
       calls: {
-        'k-in': { callId: 'k-in', accountScopeKey: scope, timestamp: tIn, inputTokens: 1000, outputTokens: 200 },
-        'k-out': { callId: 'k-out', accountScopeKey: scope, timestamp: tOut, inputTokens: 1000, outputTokens: 200 }
+        'k-in': {
+          callId: 'k-in',
+          accountScopeKey: scope,
+          timestamp: tIn,
+          inputTokens: 1000,
+          outputTokens: 200
+        },
+        'k-out': {
+          callId: 'k-out',
+          accountScopeKey: scope,
+          timestamp: tOut,
+          inputTokens: 1000,
+          outputTokens: 200
+        }
       }
     });
     assert.equal(writeRes.ok, true);
@@ -147,7 +164,10 @@ test('切片21-3: pruneLedgerRepairBackups 免疫 keep:null/空串/布尔误删�
       userStatus: fixtureStatus,
       quotaSummary: { groups: [] }
     });
-    assert.ok(Number(resNullNow.fetchedAtMs) > 1e12, `nowMs:null 不得产生 1970 fetchedAtMs，实得 ${resNullNow.fetchedAtMs}`);
+    assert.ok(
+      Number(resNullNow.fetchedAtMs) > 1e12,
+      `nowMs:null 不得产生 1970 fetchedAtMs，实得 ${resNullNow.fetchedAtMs}`
+    );
 
     const resSecNow = await collector.fetchQuotaSnapshotFromHost({
       force: true,

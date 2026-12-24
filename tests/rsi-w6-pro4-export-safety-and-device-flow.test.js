@@ -19,7 +19,8 @@ function makeTranscriptFixture(baseDir, conversationId) {
       step_index: 1,
       type: 'USER_INPUT',
       created_at: '2026-12-24T01:00:00.000Z',
-      content: '<USER_REQUEST>\nVerify export extension pinning and inline markdown safety.\n</USER_REQUEST>'
+      content:
+        '<USER_REQUEST>\nVerify export extension pinning and inline markdown safety.\n</USER_REQUEST>'
     },
     {
       step_index: 2,
@@ -37,18 +38,48 @@ function makeTranscriptFixture(baseDir, conversationId) {
 }
 
 test('R6-06 1: sanitizeExportTargetFilename 与 exportSessionTranscriptAsync 按目标格式强约束扩展名，阻止 .bat/.cmd/.js 落盘', async (t) => {
-  assert.equal(exportMod.sanitizeExportTargetFilename('payload.bat', { format: 'markdown' }), 'payload.md');
-  assert.equal(exportMod.sanitizeExportTargetFilename('payload.cmd', { format: 'md' }), 'payload.md');
-  assert.equal(exportMod.sanitizeExportTargetFilename('payload.js', { format: 'html' }), 'payload.html');
-  assert.equal(exportMod.sanitizeExportTargetFilename('payload.exe', { format: 'pdf' }), 'payload.pdf');
-  assert.equal(exportMod.sanitizeExportTargetFilename('payload.ps1', { format: 'json' }), 'payload.json');
-  assert.equal(exportMod.sanitizeExportTargetFilename('wrong.html', { format: 'markdown' }), 'wrong.md');
-  assert.equal(exportMod.sanitizeExportTargetFilename('REPORT.MD', { format: 'markdown' }), 'REPORT.md');
-  assert.equal(exportMod.sanitizeExportTargetFilename('CON.bat', { format: 'html' }), 'export-CON.html');
-  assert.equal(exportMod.sanitizeExportTargetFilename('LPT1.js', { format: 'json' }), 'export-LPT1.json');
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('payload.bat', { format: 'markdown' }),
+    'payload.md'
+  );
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('payload.cmd', { format: 'md' }),
+    'payload.md'
+  );
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('payload.js', { format: 'html' }),
+    'payload.html'
+  );
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('payload.exe', { format: 'pdf' }),
+    'payload.pdf'
+  );
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('payload.ps1', { format: 'json' }),
+    'payload.json'
+  );
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('wrong.html', { format: 'markdown' }),
+    'wrong.md'
+  );
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('REPORT.MD', { format: 'markdown' }),
+    'REPORT.md'
+  );
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('CON.bat', { format: 'html' }),
+    'export-CON.html'
+  );
+  assert.equal(
+    exportMod.sanitizeExportTargetFilename('LPT1.js', { format: 'json' }),
+    'export-LPT1.json'
+  );
   assert.equal(exportMod.sanitizeExportTargetFilename('noext', { format: 'pdf' }), 'noext.pdf');
   assert.equal(
-    exportMod.sanitizeExportTargetFilename('custom.cmd', { allowedExtensions: ['json'], defaultExt: 'json' }),
+    exportMod.sanitizeExportTargetFilename('custom.cmd', {
+      allowedExtensions: ['json'],
+      defaultExt: 'json'
+    }),
     'custom.json'
   );
 
@@ -128,7 +159,10 @@ test('R6-06 2: writeExportFileAtomically 通过 fs.lstatSync 拦截符号链接�
       (err) => err && err.code === 'ELOOP' && /symbolic link/i.test(err.message)
     );
     assert.equal(fs.readFileSync(sensitiveTarget, 'utf8'), 'ORIGINAL_SENSITIVE_CONTENT');
-    assert.deepEqual(fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')), []);
+    assert.deepEqual(
+      fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')),
+      []
+    );
   }
 
   const mockTarget = path.join(tmpDir, 'mock-link.md');
@@ -142,7 +176,10 @@ test('R6-06 2: writeExportFileAtomically 通过 fs.lstatSync 拦截符号链接�
     () => exportMod.writeExportFileAtomically(mockTarget, 'BLOCKED', 'utf8', { fs: mockFs }),
     (err) => err && err.code === 'ELOOP' && /symbolic link/i.test(err.message)
   );
-  assert.deepEqual(fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')), []);
+  assert.deepEqual(
+    fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')),
+    []
+  );
 
   const toctouTarget = path.join(tmpDir, 'toctou.md');
   let lstatCalls = 0;
@@ -168,12 +205,19 @@ test('R6-06 2: writeExportFileAtomically 通过 fs.lstatSync 拦截符号链接�
     }
   };
   await assert.rejects(
-    () => exportMod.writeExportFileAtomically(toctouTarget, 'RACE_DATA', 'utf8', { fs: toctouFs, fsp: toctouFsp }),
+    () =>
+      exportMod.writeExportFileAtomically(toctouTarget, 'RACE_DATA', 'utf8', {
+        fs: toctouFs,
+        fsp: toctouFsp
+      }),
     (err) => err && err.code === 'ELOOP'
   );
   assert.equal(lstatCalls, 2);
   assert.equal(renameCalled, false);
-  assert.deepEqual(fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')), []);
+  assert.deepEqual(
+    fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp')),
+    []
+  );
 
   const regularPath = path.join(tmpDir, 'regular.md');
   fs.writeFileSync(regularPath, 'OLD', 'utf8');
@@ -182,7 +226,8 @@ test('R6-06 2: writeExportFileAtomically 通过 fs.lstatSync 拦截符号链接�
 });
 
 test('R6-06 3: renderInlineMarkdownToHtml 消除占位符碰撞、保护含反引号链接 URL 且杜绝双重 HTML 转义', () => {
-  const literalCollisionInput = 'prefix \u0000ICODE0\u0000 mid \u0000LNK0\u0000 `realCode` [realLink](https://example.com/ok)';
+  const literalCollisionInput =
+    'prefix \u0000ICODE0\u0000 mid \u0000LNK0\u0000 `realCode` [realLink](https://example.com/ok)';
   const collisionHtml = exportMod.renderInlineMarkdownToHtml(literalCollisionInput);
   assert.ok(collisionHtml.includes('\u0000ICODE0\u0000'));
   assert.ok(collisionHtml.includes('\u0000LNK0\u0000'));
@@ -206,13 +251,17 @@ test('R6-06 3: renderInlineMarkdownToHtml 消除占位符碰撞、保护含反�
   assert.ok(comboHtml.includes('href="https://example.com/p`q`r"'));
   assert.ok(comboHtml.includes('<code class="ag-exp-inline-code">render()</code>'));
 
-  const extracted = exportMod.extractLinksFromMarkdown(pairedBacktickUrl + '\n' + singleBacktickUrlWithCode);
+  const extracted = exportMod.extractLinksFromMarkdown(
+    pairedBacktickUrl + '\n' + singleBacktickUrlWithCode
+  );
   assert.deepEqual(
     extracted.map((x) => x.url),
     ['https://example.com/a`b`c', 'https://example.com/foo`bar']
   );
 
-  const validBareAmp = exportMod.renderInlineMarkdownToHtml('Go https://example.com/items?a=1&b=2&c=3 end');
+  const validBareAmp = exportMod.renderInlineMarkdownToHtml(
+    'Go https://example.com/items?a=1&b=2&c=3 end'
+  );
   assert.ok(validBareAmp.includes('href="https://example.com/items?a=1&amp;b=2&amp;c=3"'));
   assert.equal(validBareAmp.includes('&amp;amp;'), false);
 
@@ -221,7 +270,9 @@ test('R6-06 3: renderInlineMarkdownToHtml 消除占位符碰撞、保护含反�
   assert.equal(failedBareAmp.includes('&amp;amp;'), false);
   assert.equal(failedBareAmp.includes('<a '), false);
 
-  const rejectedLinkAmp = exportMod.renderInlineMarkdownToHtml('Bad [click](javascript:void(0)&a=1) tail');
+  const rejectedLinkAmp = exportMod.renderInlineMarkdownToHtml(
+    'Bad [click](javascript:void(0)&a=1) tail'
+  );
   assert.equal(rejectedLinkAmp.includes('href="javascript:'), false);
   assert.equal(rejectedLinkAmp.includes('&amp;amp;'), false);
 });
@@ -273,7 +324,10 @@ test('R6-07 4: 取消或断开/清除凭证时立即 abort 在途请求并推进
   });
   assert.equal(startA.ok, true);
 
-  const pollPromiseA = submitMod.pollGithubBrowserAuth({ sessionId: startA.sessionId }, { stateDir });
+  const pollPromiseA = submitMod.pollGithubBrowserAuth(
+    { sessionId: startA.sessionId },
+    { stateDir }
+  );
   await new Promise((r) => setTimeout(r, 15));
   assert.ok(capturedTokenSignal);
   assert.equal(capturedTokenSignal.aborted, false);
@@ -285,7 +339,11 @@ test('R6-07 4: 取消或断开/清除凭证时立即 abort 在途请求并推进
 
   resolveTokenFetch({
     status: 200,
-    data: { access_token: 'gho_zombieTokenShouldNeverPersist001', token_type: 'bearer', scope: 'public_repo' }
+    data: {
+      access_token: 'gho_zombieTokenShouldNeverPersist001',
+      token_type: 'bearer',
+      scope: 'public_repo'
+    }
   });
 
   const resA = await pollPromiseA;
@@ -319,7 +377,11 @@ test('R6-07 4: 取消或断开/清除凭证时立即 abort 在途请求并推进
       if (url.endsWith('/login/oauth/access_token')) {
         return {
           status: 200,
-          data: { access_token: 'gho_zombieTokenDuringUserLookup002', token_type: 'bearer', scope: 'public_repo' }
+          data: {
+            access_token: 'gho_zombieTokenDuringUserLookup002',
+            token_type: 'bearer',
+            scope: 'public_repo'
+          }
         };
       }
       if (url.endsWith('/user')) {
@@ -333,7 +395,10 @@ test('R6-07 4: 取消或断开/清除凭证时立即 abort 在途请求并推进
   });
   assert.equal(startB.ok, true);
 
-  const pollPromiseB = submitMod.pollGithubBrowserAuth({ sessionId: startB.sessionId }, { stateDir });
+  const pollPromiseB = submitMod.pollGithubBrowserAuth(
+    { sessionId: startB.sessionId },
+    { stateDir }
+  );
   await new Promise((r) => setTimeout(r, 15));
   assert.ok(capturedUserSignal);
   assert.equal(capturedUserSignal.aborted, false);
@@ -373,7 +438,11 @@ test('R6-07 4: 取消或断开/清除凭证时立即 abort 在途请求并推进
       if (url.endsWith('/login/oauth/access_token')) {
         return {
           status: 200,
-          data: { access_token: 'gho_zombieTokenClearRecord003', token_type: 'bearer', scope: 'public_repo' }
+          data: {
+            access_token: 'gho_zombieTokenClearRecord003',
+            token_type: 'bearer',
+            scope: 'public_repo'
+          }
         };
       }
       if (url.endsWith('/user')) {
@@ -387,7 +456,10 @@ test('R6-07 4: 取消或断开/清除凭证时立即 abort 在途请求并推进
   });
   assert.equal(startC.ok, true);
 
-  const pollPromiseC = submitMod.pollGithubBrowserAuth({ sessionId: startC.sessionId }, { stateDir });
+  const pollPromiseC = submitMod.pollGithubBrowserAuth(
+    { sessionId: startC.sessionId },
+    { stateDir }
+  );
   await new Promise((r) => setTimeout(r, 15));
   submitMod.clearSavedOAuthRecord({ stateDir });
   assert.equal(capturedUserSignalC.aborted, true);
@@ -439,7 +511,11 @@ test('R6-07 5: pollGithubBrowserAuth 单会话在途互斥复用锁阻止并发�
         }
         return {
           status: 200,
-          data: { access_token: 'gho_singleFlightValidToken9999', token_type: 'bearer', scope: 'public_repo' }
+          data: {
+            access_token: 'gho_singleFlightValidToken9999',
+            token_type: 'bearer',
+            scope: 'public_repo'
+          }
         };
       }
       if (url.endsWith('/user')) {
@@ -469,7 +545,10 @@ test('R6-07 5: pollGithubBrowserAuth 单会话在途互斥复用锁阻止并发�
     assert.equal(r.intervalSec, 10);
   }
 
-  const nextPoll = await submitMod.pollGithubBrowserAuth({ sessionId: startRes.sessionId }, { stateDir });
+  const nextPoll = await submitMod.pollGithubBrowserAuth(
+    { sessionId: startRes.sessionId },
+    { stateDir }
+  );
   assert.equal(accessTokenCalls, 2);
   assert.equal(nextPoll.ok, true);
   assert.equal(nextPoll.status, 'authorized');
@@ -478,25 +557,28 @@ test('R6-07 5: pollGithubBrowserAuth 单会话在途互斥复用锁阻止并发�
 
 test('R6-07 6: requestGithubJsonAsync 与 requestGithubJsonSingleHopAsync 统一截止时间扣减、signal 中断与 tunnelSocket.destroy 兜底', async (t) => {
   const hopBudgets = [];
-  const redirectRes = await submitMod.requestGithubJsonAsync({
-    url: 'https://api.github.com/repos/elviscjn-cjn/antigravity-context-viewer/issues',
-    method: 'GET',
-    timeoutMs: 160
-  }, {
-    fetchImpl: async (url, init) => {
-      hopBudgets.push(init.timeoutMs);
-      if (hopBudgets.length === 1) {
-        await new Promise((r) => setTimeout(r, 95));
-        return {
-          status: 302,
-          headers: { location: 'https://api.github.com/repositories/999999/issues' },
-          data: null
-        };
+  const redirectRes = await submitMod.requestGithubJsonAsync(
+    {
+      url: 'https://api.github.com/repos/elviscjn-cjn/antigravity-context-viewer/issues',
+      method: 'GET',
+      timeoutMs: 160
+    },
+    {
+      fetchImpl: async (url, init) => {
+        hopBudgets.push(init.timeoutMs);
+        if (hopBudgets.length === 1) {
+          await new Promise((r) => setTimeout(r, 95));
+          return {
+            status: 302,
+            headers: { location: 'https://api.github.com/repositories/999999/issues' },
+            data: null
+          };
+        }
+        await new Promise((r) => setTimeout(r, 180));
+        return { status: 200, data: { ok: true } };
       }
-      await new Promise((r) => setTimeout(r, 180));
-      return { status: 200, data: { ok: true } };
     }
-  });
+  );
   assert.equal(redirectRes.ok, false);
   assert.equal(redirectRes.error, 'timeout');
   assert.equal(hopBudgets.length, 2);
@@ -515,36 +597,39 @@ test('R6-07 6: requestGithubJsonAsync 与 requestGithubJsonSingleHopAsync 统一
 
   let capturedReqTimeoutAfterTunnel = null;
   const timeoutSocket = makeMockTunnelSocket();
-  const timeoutHopRes = await submitMod.requestGithubJsonSingleHopAsync({
-    urlStr: 'https://api.github.com/user',
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    payloadStr: null,
-    tokenToMask: '',
-    timeoutMs: 170
-  }, {
-    useProxy: true,
-    resolveProxy: () => ({
-      parsed: { isSocks: false, hostname: '127.0.0.1', port: 7890 },
-      strict: true,
-      proxyMod: {
-        openHttpConnectTunnel: async () => {
-          await new Promise((r) => setTimeout(r, 70));
-          return timeoutSocket;
+  const timeoutHopRes = await submitMod.requestGithubJsonSingleHopAsync(
+    {
+      urlStr: 'https://api.github.com/user',
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      payloadStr: null,
+      tokenToMask: '',
+      timeoutMs: 170
+    },
+    {
+      useProxy: true,
+      resolveProxy: () => ({
+        parsed: { isSocks: false, hostname: '127.0.0.1', port: 7890 },
+        strict: true,
+        proxyMod: {
+          openHttpConnectTunnel: async () => {
+            await new Promise((r) => setTimeout(r, 70));
+            return timeoutSocket;
+          }
+        }
+      }),
+      transportMod: {
+        request: (reqOpts) => {
+          capturedReqTimeoutAfterTunnel = reqOpts.timeout;
+          const req = new EventEmitter();
+          req.setTimeout = () => {};
+          req.destroy = () => {};
+          req.end = () => {};
+          return req;
         }
       }
-    }),
-    transportMod: {
-      request: (reqOpts) => {
-        capturedReqTimeoutAfterTunnel = reqOpts.timeout;
-        const req = new EventEmitter();
-        req.setTimeout = () => {};
-        req.destroy = () => {};
-        req.end = () => {};
-        return req;
-      }
     }
-  });
+  );
   assert.equal(timeoutHopRes.ok, false);
   assert.equal(timeoutHopRes.error, 'timeout');
   assert.ok(capturedReqTimeoutAfterTunnel > 0 && capturedReqTimeoutAfterTunnel <= 125);
@@ -552,39 +637,42 @@ test('R6-07 6: requestGithubJsonAsync 与 requestGithubJsonSingleHopAsync 统一
   assert.equal(timeoutSocket.destroyed, true);
 
   const okSocket = makeMockTunnelSocket();
-  const okHopRes = await submitMod.requestGithubJsonSingleHopAsync({
-    urlStr: 'https://api.github.com/user',
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    payloadStr: null,
-    tokenToMask: '',
-    timeoutMs: 500
-  }, {
-    useProxy: true,
-    resolveProxy: () => ({
-      parsed: { isSocks: false, hostname: '127.0.0.1', port: 7890 },
-      strict: true,
-      proxyMod: {
-        openHttpConnectTunnel: async () => okSocket
-      }
-    }),
-    transportMod: {
-      request: (_reqOpts, cb) => {
-        const req = new EventEmitter();
-        req.setTimeout = () => {};
-        req.destroy = () => {};
-        req.end = () => {
-          const res = new EventEmitter();
-          res.statusCode = 200;
-          res.headers = { 'content-type': 'application/json' };
-          cb(res);
-          res.emit('data', Buffer.from(JSON.stringify({ login: 'tunnel-ok' })));
-          res.emit('end');
-        };
-        return req;
+  const okHopRes = await submitMod.requestGithubJsonSingleHopAsync(
+    {
+      urlStr: 'https://api.github.com/user',
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      payloadStr: null,
+      tokenToMask: '',
+      timeoutMs: 500
+    },
+    {
+      useProxy: true,
+      resolveProxy: () => ({
+        parsed: { isSocks: false, hostname: '127.0.0.1', port: 7890 },
+        strict: true,
+        proxyMod: {
+          openHttpConnectTunnel: async () => okSocket
+        }
+      }),
+      transportMod: {
+        request: (_reqOpts, cb) => {
+          const req = new EventEmitter();
+          req.setTimeout = () => {};
+          req.destroy = () => {};
+          req.end = () => {
+            const res = new EventEmitter();
+            res.statusCode = 200;
+            res.headers = { 'content-type': 'application/json' };
+            cb(res);
+            res.emit('data', Buffer.from(JSON.stringify({ login: 'tunnel-ok' })));
+            res.emit('end');
+          };
+          return req;
+        }
       }
     }
-  });
+  );
   assert.equal(okHopRes.ok, true);
   assert.equal(okHopRes.data.login, 'tunnel-ok');
   assert.ok(okSocket.destroyCalls >= 1);
@@ -593,26 +681,30 @@ test('R6-07 6: requestGithubJsonAsync 与 requestGithubJsonSingleHopAsync 统一
   let lateResolveTunnel = null;
   const lateSocket = makeMockTunnelSocket();
   const abortCtrl1 = new AbortController();
-  const abortedDuringTunnelPromise = submitMod.requestGithubJsonSingleHopAsync({
-    urlStr: 'https://api.github.com/user',
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    payloadStr: null,
-    tokenToMask: '',
-    timeoutMs: 2000,
-    signal: abortCtrl1.signal
-  }, {
-    useProxy: true,
-    resolveProxy: () => ({
-      parsed: { isSocks: false, hostname: '127.0.0.1', port: 7890 },
-      strict: true,
-      proxyMod: {
-        openHttpConnectTunnel: () => new Promise((resolve) => {
-          lateResolveTunnel = resolve;
-        })
-      }
-    })
-  });
+  const abortedDuringTunnelPromise = submitMod.requestGithubJsonSingleHopAsync(
+    {
+      urlStr: 'https://api.github.com/user',
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      payloadStr: null,
+      tokenToMask: '',
+      timeoutMs: 2000,
+      signal: abortCtrl1.signal
+    },
+    {
+      useProxy: true,
+      resolveProxy: () => ({
+        parsed: { isSocks: false, hostname: '127.0.0.1', port: 7890 },
+        strict: true,
+        proxyMod: {
+          openHttpConnectTunnel: () =>
+            new Promise((resolve) => {
+              lateResolveTunnel = resolve;
+            })
+        }
+      })
+    }
+  );
   await new Promise((r) => setTimeout(r, 15));
   abortCtrl1.abort();
   const abortedDuringTunnelRes = await abortedDuringTunnelPromise;
@@ -630,12 +722,15 @@ test('R6-07 6: requestGithubJsonAsync 与 requestGithubJsonSingleHopAsync 统一
   const slowPort = slowServer.address().port;
 
   const abortCtrl2 = new AbortController();
-  const realHttpPromise = submitMod.requestGithubJsonAsync({
-    url: `http://127.0.0.1:${slowPort}/slow`,
-    method: 'GET',
-    timeoutMs: 5000,
-    signal: abortCtrl2.signal
-  }, { useProxy: false });
+  const realHttpPromise = submitMod.requestGithubJsonAsync(
+    {
+      url: `http://127.0.0.1:${slowPort}/slow`,
+      method: 'GET',
+      timeoutMs: 5000,
+      signal: abortCtrl2.signal
+    },
+    { useProxy: false }
+  );
   await new Promise((r) => setTimeout(r, 25));
   const abortStart = Date.now();
   abortCtrl2.abort();
@@ -678,9 +773,14 @@ test('R6-07 7: gh-web 会话注册到期 unref() 守护清理定时器，到期�
         ch.stdout = new EventEmitter();
         ch.stderr = new EventEmitter();
         ch.stdin = { write() {} };
-        ch.kill = () => { killCount += 1; };
+        ch.kill = () => {
+          killCount += 1;
+        };
         origSetTimeout(() => {
-          ch.stderr.emit('data', '! First copy your one-time code: EXPR-2026\nhttps://github.com/login/device\n');
+          ch.stderr.emit(
+            'data',
+            '! First copy your one-time code: EXPR-2026\nhttps://github.com/login/device\n'
+          );
         }, 10);
         return ch;
       }

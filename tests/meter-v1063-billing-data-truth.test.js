@@ -10,10 +10,16 @@ const { spawn } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 
 const mc = require('../lib/meter-collector');
-const { findBrowserExecutable, CdpClient, createHostFixtureHtml, waitForPageReady } = require('./host-settings-browser-fixture');
+const {
+  findBrowserExecutable,
+  CdpClient,
+  createHostFixtureHtml,
+  waitForPageReady
+} = require('./host-settings-browser-fixture');
 
 const createBilling = new Function(
-  fs.readFileSync(path.join(__dirname, '../src/renderer/usage-billing-center.js'), 'utf8') + '; return createUsageBillingCenter'
+  fs.readFileSync(path.join(__dirname, '../src/renderer/usage-billing-center.js'), 'utf8') +
+    '; return createUsageBillingCenter'
 )();
 
 const HOUR = 3600000;
@@ -54,112 +60,174 @@ test('问题 A：rateFor(w) 四级真实消耗率回退链与离群范围保护�
     valid: true
   };
 
-  const r1 = api.resolveWindowRate({
-    rows: [{ pool: 'shared_gemini_main', ts: now - HOUR, tokens: 10_000_000 }],
-    now,
-    active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' },
-    price: { tierName: 'Google AI Pro' }
-  }, winWeek);
+  const r1 = api.resolveWindowRate(
+    {
+      rows: [{ pool: 'shared_gemini_main', ts: now - HOUR, tokens: 10_000_000 }],
+      now,
+      active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' },
+      price: { tierName: 'Google AI Pro' }
+    },
+    winWeek
+  );
   assert.equal(r1.level, 1);
   assert.ok(Math.abs(r1.rate - 20 / 10_000_000) < 1e-12);
 
-  const r1Guard = api.resolveWindowRate({
-    rows: [{ pool: 'shared_gemini_main', ts: now - HOUR, tokens: 50 }],
-    now,
-    active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' },
-    price: { tierName: 'Google AI Pro' },
-    intervals: [{
-      accountScopeKey: 'acct_jpchen',
-      poolKey: 'shared_gemini_main',
-      totalTokens: 5_000_000,
-      isReliableContinuous: true,
-      bucketDeltas: { weekly: { startRemainingPct: 90, endRemainingPct: 80, deltaPp: -10 } }
-    }]
-  }, winWeek);
+  const r1Guard = api.resolveWindowRate(
+    {
+      rows: [{ pool: 'shared_gemini_main', ts: now - HOUR, tokens: 50 }],
+      now,
+      active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' },
+      price: { tierName: 'Google AI Pro' },
+      intervals: [
+        {
+          accountScopeKey: 'acct_jpchen',
+          poolKey: 'shared_gemini_main',
+          totalTokens: 5_000_000,
+          isReliableContinuous: true,
+          bucketDeltas: { weekly: { startRemainingPct: 90, endRemainingPct: 80, deltaPp: -10 } }
+        }
+      ]
+    },
+    winWeek
+  );
   assert.equal(r1Guard.level, 2);
   assert.ok(Math.abs(r1Guard.rate - 10 / 5_000_000) < 1e-12);
 
-  const r2 = api.resolveWindowRate({
-    rows: [],
-    now,
-    active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' },
-    price: { tierName: 'Google AI Pro' },
-    intervals: [
-      {
-        accountScopeKey: 'acct_jpchen',
-        poolKey: 'shared_gemini_main',
-        totalTokens: 4_000_000,
-        isReliableContinuous: true,
-        bucketDeltas: { weekly: { startRemainingPct: 100, endRemainingPct: 92, deltaPp: -8 } }
-      },
-      {
-        accountScopeKey: 'acct_jpchen',
-        poolKey: 'shared_gemini_main',
-        totalTokens: 6_000_000,
-        isReliableContinuous: true,
-        bucketDeltas: { weekly: { startRemainingPct: 92, endRemainingPct: 80, deltaPp: -12 } }
-      },
-      {
-        accountScopeKey: 'acct_jpchen',
-        poolKey: 'shared_gemini_main',
-        totalTokens: 9_000_000,
-        isReliableContinuous: true,
-        bucketDeltas: { weekly: { startRemainingPct: 10, endRemainingPct: 100, deltaPp: 90, resetDetected: true } }
-      },
-      {
-        accountScopeKey: 'acct_jpchen',
-        poolKey: 'shared_gemini_main',
-        totalTokens: 8_000_000,
-        isReliableContinuous: false,
-        bucketDeltas: { weekly: { startRemainingPct: 80, endRemainingPct: 30, deltaPp: -50 } }
-      }
-    ]
-  }, winWeekIdle);
+  const r2 = api.resolveWindowRate(
+    {
+      rows: [],
+      now,
+      active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' },
+      price: { tierName: 'Google AI Pro' },
+      intervals: [
+        {
+          accountScopeKey: 'acct_jpchen',
+          poolKey: 'shared_gemini_main',
+          totalTokens: 4_000_000,
+          isReliableContinuous: true,
+          bucketDeltas: { weekly: { startRemainingPct: 100, endRemainingPct: 92, deltaPp: -8 } }
+        },
+        {
+          accountScopeKey: 'acct_jpchen',
+          poolKey: 'shared_gemini_main',
+          totalTokens: 6_000_000,
+          isReliableContinuous: true,
+          bucketDeltas: { weekly: { startRemainingPct: 92, endRemainingPct: 80, deltaPp: -12 } }
+        },
+        {
+          accountScopeKey: 'acct_jpchen',
+          poolKey: 'shared_gemini_main',
+          totalTokens: 9_000_000,
+          isReliableContinuous: true,
+          bucketDeltas: {
+            weekly: {
+              startRemainingPct: 10,
+              endRemainingPct: 100,
+              deltaPp: 90,
+              resetDetected: true
+            }
+          }
+        },
+        {
+          accountScopeKey: 'acct_jpchen',
+          poolKey: 'shared_gemini_main',
+          totalTokens: 8_000_000,
+          isReliableContinuous: false,
+          bucketDeltas: { weekly: { startRemainingPct: 80, endRemainingPct: 30, deltaPp: -50 } }
+        }
+      ]
+    },
+    winWeekIdle
+  );
   assert.equal(r2.level, 2);
   assert.ok(Math.abs(r2.rate - 20 / 10_000_000) < 1e-12);
 
-  const r3 = api.resolveWindowRate({
-    rows: [],
-    now,
-    active: { accountScopeKey: 'acct_jpchen', email: 'jpchen0319@gmail.com', tierName: 'Google AI Pro' },
-    price: { tierName: 'Google AI Pro' },
-    accounts: [
-      { accountScopeKey: 'acct_jpchen', email: 'jpchen0319@gmail.com', tierName: 'Google AI Pro' },
-      { accountScopeKey: 'acct_peer_pro', email: 'peer-pro@gmail.com', tierName: 'Google AI Pro' },
-      { accountScopeKey: 'acct_peer_ultra', email: 'peer-ultra@gmail.com', tierName: 'Google AI Ultra (20x)', multiplier: 20 }
-    ],
-    intervals: [
-      {
-        accountScopeKey: 'acct_peer_ultra',
-        poolKey: 'shared_gemini_main',
-        totalTokens: 100_000_000,
-        isReliableContinuous: true,
-        bucketDeltas: { weekly: { startRemainingPct: 100, endRemainingPct: 90, deltaPp: -10 } }
+  const r3 = api.resolveWindowRate(
+    {
+      rows: [],
+      now,
+      active: {
+        accountScopeKey: 'acct_jpchen',
+        email: 'jpchen0319@gmail.com',
+        tierName: 'Google AI Pro'
       },
-      {
-        accountScopeKey: 'acct_peer_pro',
-        poolKey: 'shared_gemini_main',
-        totalTokens: 12_000_000,
-        isReliableContinuous: true,
-        bucketDeltas: { weekly: { startRemainingPct: 90, endRemainingPct: 75, deltaPp: -15 } }
-      }
-    ]
-  }, winWeekIdle);
+      price: { tierName: 'Google AI Pro' },
+      accounts: [
+        {
+          accountScopeKey: 'acct_jpchen',
+          email: 'jpchen0319@gmail.com',
+          tierName: 'Google AI Pro'
+        },
+        {
+          accountScopeKey: 'acct_peer_pro',
+          email: 'peer-pro@gmail.com',
+          tierName: 'Google AI Pro'
+        },
+        {
+          accountScopeKey: 'acct_peer_ultra',
+          email: 'peer-ultra@gmail.com',
+          tierName: 'Google AI Ultra (20x)',
+          multiplier: 20
+        }
+      ],
+      intervals: [
+        {
+          accountScopeKey: 'acct_peer_ultra',
+          poolKey: 'shared_gemini_main',
+          totalTokens: 100_000_000,
+          isReliableContinuous: true,
+          bucketDeltas: { weekly: { startRemainingPct: 100, endRemainingPct: 90, deltaPp: -10 } }
+        },
+        {
+          accountScopeKey: 'acct_peer_pro',
+          poolKey: 'shared_gemini_main',
+          totalTokens: 12_000_000,
+          isReliableContinuous: true,
+          bucketDeltas: { weekly: { startRemainingPct: 90, endRemainingPct: 75, deltaPp: -15 } }
+        }
+      ]
+    },
+    winWeekIdle
+  );
   assert.equal(r3.level, 3);
   assert.ok(Math.abs(r3.rate - 15 / 12_000_000) < 1e-12);
 
-  const r4Pro5 = api.resolveWindowRate({
-    rows: [], now, active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' }, price: { tierName: 'Google AI Pro' }
-  }, winFiveIdle);
-  const r4Pro7 = api.resolveWindowRate({
-    rows: [], now, active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' }, price: { tierName: 'Google AI Pro' }
-  }, winWeekIdle);
-  const r4Ultra5 = api.resolveWindowRate({
-    rows: [], now, active: { accountScopeKey: 'acct_ultra', tierName: 'Google AI Ultra (20x)', multiplier: 20 }, price: { tierName: 'Google AI Ultra (20x)', multiplier: 20 }
-  }, winFiveIdle);
-  const r4Free7 = api.resolveWindowRate({
-    rows: [], now, active: { accountScopeKey: 'acct_free', tierName: 'Free' }, price: { tierName: 'Free' }
-  }, winWeekIdle);
+  const r4Pro5 = api.resolveWindowRate(
+    {
+      rows: [],
+      now,
+      active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' },
+      price: { tierName: 'Google AI Pro' }
+    },
+    winFiveIdle
+  );
+  const r4Pro7 = api.resolveWindowRate(
+    {
+      rows: [],
+      now,
+      active: { accountScopeKey: 'acct_jpchen', tierName: 'Google AI Pro' },
+      price: { tierName: 'Google AI Pro' }
+    },
+    winWeekIdle
+  );
+  const r4Ultra5 = api.resolveWindowRate(
+    {
+      rows: [],
+      now,
+      active: { accountScopeKey: 'acct_ultra', tierName: 'Google AI Ultra (20x)', multiplier: 20 },
+      price: { tierName: 'Google AI Ultra (20x)', multiplier: 20 }
+    },
+    winFiveIdle
+  );
+  const r4Free7 = api.resolveWindowRate(
+    {
+      rows: [],
+      now,
+      active: { accountScopeKey: 'acct_free', tierName: 'Free' },
+      price: { tierName: 'Free' }
+    },
+    winWeekIdle
+  );
 
   assert.equal(r4Pro5.level, 4);
   assert.ok(Math.abs(r4Pro5.rate - 100 / 15_000_000) < 1e-12);
@@ -176,7 +244,8 @@ test('问题 A+B+C：采集器完整补齐历史日聚合、多源标题字典 u
   try {
     mc.clearIncrementalReadCachesForTest();
     const today = new Date();
-    const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const fmt = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const d0 = fmt(today);
     const dOld1 = fmt(new Date(today.getTime() - 14 * DAY));
     const dOld2 = fmt(new Date(today.getTime() - 21 * DAY));
@@ -193,14 +262,22 @@ test('问题 A+B+C：采集器完整补齐历史日聚合、多源标题字典 u
       workspace_uris TEXT, project_id TEXT, step_count INTEGER, status TEXT, killed INTEGER
     )`);
     db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-      cidDb, 'mac', '接替 Mac 真机验收任务', '', '', 8, 'DONE', 0
+      cidDb,
+      'mac',
+      '接替 Mac 真机验收任务',
+      '',
+      '',
+      8,
+      'DONE',
+      0
     );
     db.close();
 
     const extraBrainRoot = path.join(root, 'extra-brain');
     const brainOnlyLogDir = path.join(extraBrainRoot, cidBrainOnly, '.system_generated', 'logs');
     fs.mkdirSync(brainOnlyLogDir, { recursive: true });
-    const longPrompt = '这是一条用于验证多源会话标题解析器从本地脑区日志提取首条用户请求并精准截断至四十八个字符上限的真实长提示词测试句子';
+    const longPrompt =
+      '这是一条用于验证多源会话标题解析器从本地脑区日志提取首条用户请求并精准截断至四十八个字符上限的真实长提示词测试句子';
     fs.writeFileSync(
       path.join(brainOnlyLogDir, 'transcript.jsonl'),
       JSON.stringify({
@@ -238,7 +315,11 @@ test('问题 A+B+C：采集器完整补齐历史日聚合、多源标题字典 u
         ]
       }
     ];
-    fs.writeFileSync(path.join(toolLogDir, 'transcript.jsonl'), toolLines.map(x => JSON.stringify(x)).join('\n') + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(toolLogDir, 'transcript.jsonl'),
+      toolLines.map((x) => JSON.stringify(x)).join('\n') + '\n',
+      'utf8'
+    );
 
     const scopeJp = 'acct_eebc57e5ba44aed8';
     const scopeEc = 'acct_826bbe871d37cf1c';
@@ -345,7 +426,11 @@ test('问题 A+B+C：采集器完整补齐历史日聚合、多源标题字典 u
         }
       }
     };
-    fs.writeFileSync(path.join(agDir, 'pricing_ledger_v1.json'), JSON.stringify(ledger, null, 2), 'utf8');
+    fs.writeFileSync(
+      path.join(agDir, 'pricing_ledger_v1.json'),
+      JSON.stringify(ledger, null, 2),
+      'utf8'
+    );
 
     const hist = await mc.collectTokenHistoryAsync({
       agDir,
@@ -360,7 +445,14 @@ test('问题 A+B+C：采集器完整补齐历史日聚合、多源标题字典 u
       },
       dailyByAccountFallback: {
         [scopeJp]: {
-          [dOld2]: { total: 4_500_000, input: 1_000_000, cacheWrite: 0, cache: 3_200_000, output: 300_000, costUSD: 1.85 }
+          [dOld2]: {
+            total: 4_500_000,
+            input: 1_000_000,
+            cacheWrite: 0,
+            cache: 3_200_000,
+            output: 300_000,
+            costUSD: 1.85
+          }
         }
       }
     });
@@ -374,18 +466,32 @@ test('问题 A+B+C：采集器完整补齐历史日聚合、多源标题字典 u
       const dk = fmt(new Date(r.ts));
       jpTokensByDay.set(dk, (jpTokensByDay.get(dk) || 0) + r.tokens);
     }
-    assert.equal(jpTokensByDay.get(dOld1), 950000 + 850000 + 520000, '缺少 timestamp 的账本记录也必须按 date 正午进入 usageBilling.calls');
-    assert.equal(jpTokensByDay.get(dOld2), 4_500_000, '只有日汇总的历史天必须合成补齐进入 usageBilling.calls');
+    assert.equal(
+      jpTokensByDay.get(dOld1),
+      950000 + 850000 + 520000,
+      '缺少 timestamp 的账本记录也必须按 date 正午进入 usageBilling.calls'
+    );
+    assert.equal(
+      jpTokensByDay.get(dOld2),
+      4_500_000,
+      '只有日汇总的历史天必须合成补齐进入 usageBilling.calls'
+    );
 
     assert.equal(ub.titles[cidTraj], '来自 TrajectorySummaries 的真实标题');
     assert.equal(ub.titles[cidDb], 'mac');
     assert.equal(ub.titles[cidCall], '来自请求记录的会话标题');
-    assert.ok(ub.titles[cidBrainOnly] && ub.titles[cidBrainOnly].startsWith('这是一条用于验证多源会话标题解析器'));
-    assert.ok(Array.from(ub.titles[cidBrainOnly]).length <= 48, 'transcript 首行标题必须截取 <= 48 字');
+    assert.ok(
+      ub.titles[cidBrainOnly] &&
+        ub.titles[cidBrainOnly].startsWith('这是一条用于验证多源会话标题解析器')
+    );
+    assert.ok(
+      Array.from(ub.titles[cidBrainOnly]).length <= 48,
+      'transcript 首行标题必须截取 <= 48 字'
+    );
     assert.ok(!ub.titles[cidBrainOnly].includes('第二行'));
     assert.ok(ub.titles[cidTools] && ub.titles[cidTools].includes('帮我跑一下单元测试'));
 
-    const rowById = new Map(jpRows.map(r => [r.id, r]));
+    const rowById = new Map(jpRows.map((r) => [r.id, r]));
     assert.equal(rowById.get(cidTraj)?.title, '来自 TrajectorySummaries 的真实标题');
     assert.equal(rowById.get(cidDb)?.title, 'mac');
     assert.equal(rowById.get(cidCall)?.title, '来自请求记录的会话标题');
@@ -396,7 +502,11 @@ test('问题 A+B+C：采集器完整补齐历史日聚合、多源标题字典 u
     for (const r of ecRows) {
       if (Array.isArray(r.tools)) for (let i = 0; i < 4; i++) ecToolSum[i] += r.tools[i];
     }
-    assert.deepEqual(ecToolSum, [2, 1, 1, 2], '四类工具活动必须严格守恒（文件2/终端1/浏览器1/MCP+技能2）');
+    assert.deepEqual(
+      ecToolSum,
+      [2, 1, 1, 2],
+      '四类工具活动必须严格守恒（文件2/终端1/浏览器1/MCP+技能2）'
+    );
 
     const jpToolSum = [0, 0, 0, 0];
     for (const r of jpRows) {
@@ -408,70 +518,93 @@ test('问题 A+B+C：采集器完整补齐历史日聚合、多源标题字典 u
   }
 });
 
-test('端到端真浏览器验收：闲置 100% 账号历史曲线阶梯下降、聊天排行零未命名、工具活动非零折线', { timeout: 60000 }, async t => {
-  const browserProbe = findBrowserExecutable();
-  if (!browserProbe.path) {
-    t.skip('未检测到本机 Chrome/Edge，跳过真浏览器验证');
-    return;
-  }
-
-  const corePath = path.join(__dirname, '..', 'lib', 'meter-core.js');
-  const rendererPath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
-  const htmlContent = createHostFixtureHtml()
-    .replace("themeMode: 'auto'", "profileHomeEnabled:true,themeMode: 'auto'")
-    .replace('</style>', '.settings-modal-container { width:1160px;height:calc(100vh - 92px) } </style>');
-
-  const server = http.createServer((req, res) => {
-    if (req.url === '/meter-core.js') {
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-      res.end(fs.readFileSync(corePath));
+test(
+  '端到端真浏览器验收：闲置 100% 账号历史曲线阶梯下降、聊天排行零未命名、工具活动非零折线',
+  { timeout: 60000 },
+  async (t) => {
+    const browserProbe = findBrowserExecutable();
+    if (!browserProbe.path) {
+      t.skip('未检测到本机 Chrome/Edge，跳过真浏览器验证');
       return;
     }
-    if (req.url === '/meter-renderer.js') {
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-      res.end(fs.readFileSync(rendererPath));
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(htmlContent);
-  });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const port = server.address().port;
 
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcv-v1063-e2e-'));
-  const chromeProc = spawn(browserProbe.path, [
-    '--headless=new',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--window-size=1280,960',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const corePath = path.join(__dirname, '..', 'lib', 'meter-core.js');
+    const rendererPath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
+    const htmlContent = createHostFixtureHtml()
+      .replace("themeMode: 'auto'", "profileHomeEnabled:true,themeMode: 'auto'")
+      .replace(
+        '</style>',
+        '.settings-modal-container { width:1160px;height:calc(100vh - 92px) } </style>'
+      );
 
-  let cdp = null;
-  try {
-    const wsUrl = await new Promise((resolve, reject) => {
-      let buf = '';
-      const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 8000);
-      const onData = chunk => {
-        buf += chunk.toString('utf8');
-        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) { clearTimeout(tm); resolve(m[1]); }
-      };
-      chromeProc.stderr.on('data', onData);
-      chromeProc.stdout.on('data', onData);
+    const server = http.createServer((req, res) => {
+      if (req.url === '/meter-core.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(fs.readFileSync(corePath));
+        return;
+      }
+      if (req.url === '/meter-renderer.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(fs.readFileSync(rendererPath));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(htmlContent);
     });
-    const pagesRes = await fetch(`${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`);
-    const pages = await pagesRes.json();
-    const targetPage = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
-    cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
-    await cdp.connect();
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
-    await waitForPageReady(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
 
-    await cdp.evaluate(`(async () => {
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcv-v1063-e2e-'));
+    const chromeProc = spawn(
+      browserProbe.path,
+      [
+        '--headless=new',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${userDataDir}`,
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--window-size=1280,960',
+        `http://127.0.0.1:${port}/`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+
+    let cdp = null;
+    try {
+      const wsUrl = await new Promise((resolve, reject) => {
+        let buf = '';
+        const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 8000);
+        const onData = (chunk) => {
+          buf += chunk.toString('utf8');
+          const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+          if (m) {
+            clearTimeout(tm);
+            resolve(m[1]);
+          }
+        };
+        chromeProc.stderr.on('data', onData);
+        chromeProc.stdout.on('data', onData);
+      });
+      const pagesRes = await fetch(
+        `${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`
+      );
+      const pages = await pagesRes.json();
+      const targetPage = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
+      cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
+      await cdp.connect();
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 1280,
+        height: 960,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+      await waitForPageReady(
+        cdp,
+        `Boolean(document.getElementById('ag-cm-host-settings-nav') && document.getElementById('ag-cm-host-settings-page'))`
+      );
+
+      await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
       const now = Date.now();
       const HOUR = 3600000, DAY = 24 * HOUR;
@@ -581,12 +714,15 @@ test('端到端真浏览器验收：闲置 100% 账号历史曲线阶梯下降�
       window.qa = sel => Array.from(pg.shadowRoot.querySelectorAll(sel));
     })()`);
 
-    await waitForPageReady(cdp, 'pg && pg.clientWidth && q(".bh-canvas")');
-    await waitForPageReady(cdp, 'q("[data-dd-toggle=account] .dd-text")?.textContent?.includes("jpchen0319")');
-    await cdp.evaluate(`q('[data-action="period:week"]').click()`);
-    await new Promise(r => setTimeout(r, 200));
+      await waitForPageReady(cdp, 'pg && pg.clientWidth && q(".bh-canvas")');
+      await waitForPageReady(
+        cdp,
+        'q("[data-dd-toggle=account] .dd-text")?.textContent?.includes("jpchen0319")'
+      );
+      await cdp.evaluate(`q('[data-action="period:week"]').click()`);
+      await new Promise((r) => setTimeout(r, 200));
 
-    const bhStats = await cdp.evaluate(`(() => {
+      const bhStats = await cdp.evaluate(`(() => {
       const c = q('.bh-canvas');
       const pcts = c.pg.bars.map(b => b.pct).filter(p => p != null);
       const below100 = pcts.filter(p => p < 99.5);
@@ -594,29 +730,43 @@ test('端到端真浏览器验收：闲置 100% 账号历史曲线阶梯下降�
       const maxPct = Math.max(...pcts);
       return { total: pcts.length, below100Count: below100.length, minPct, maxPct, resets: c.pg.resets.length };
     })()`);
-    assert.ok(bhStats.below100Count >= 10, '闲置 100% 账号过去 30 天内真正用过的周期必须真实呈现低于 100% 的阶梯下降: ' + JSON.stringify(bhStats));
-    assert.ok(bhStats.minPct < 75, '历史消耗周期最低剩余百分比必须显著下降: ' + JSON.stringify(bhStats));
-    assert.equal(bhStats.maxPct, 100, '重置回满与当前闲置周期必须呈现 100%');
-    assert.ok(bhStats.resets >= 3, '过去 30 天周视图应包含多条周重置虚线');
+      assert.ok(
+        bhStats.below100Count >= 10,
+        '闲置 100% 账号过去 30 天内真正用过的周期必须真实呈现低于 100% 的阶梯下降: ' +
+          JSON.stringify(bhStats)
+      );
+      assert.ok(
+        bhStats.minPct < 75,
+        '历史消耗周期最低剩余百分比必须显著下降: ' + JSON.stringify(bhStats)
+      );
+      assert.equal(bhStats.maxPct, 100, '重置回满与当前闲置周期必须呈现 100%');
+      assert.ok(bhStats.resets >= 3, '过去 30 天周视图应包含多条周重置虚线');
 
-    await cdp.evaluate(`q('[data-action="tab:analytics"]').click()`);
-    await new Promise(r => setTimeout(r, 200));
-    const analyticsAudit = await cdp.evaluate(`(() => {
+      await cdp.evaluate(`q('[data-action="tab:analytics"]').click()`);
+      await new Promise((r) => setTimeout(r, 200));
+      const analyticsAudit = await cdp.evaluate(`(() => {
       const chatNames = qa('.chat-row .chat-name span').map(el => el.textContent.trim());
       const toolTotalText = q('[data-lc="tools"] .lc-total').textContent.trim();
       const toolTotalNum = Number(toolTotalText.replace(/[^0-9.]/g, ''));
       const toolChips = Array.from(q('[data-lc="tools"]').querySelectorAll('.chip')).map(el => el.textContent.trim());
       return { chatNames, toolTotalText, toolTotalNum, toolChips };
     })()`);
-    assert.equal(analyticsAudit.chatNames.length, 4);
-    assert.ok(analyticsAudit.chatNames.every(n => n && !/未命名|Untitled/i.test(n)), '聊天排行所有有标题会话都必须显示真实名称: ' + JSON.stringify(analyticsAudit.chatNames));
-    assert.ok(analyticsAudit.toolTotalNum > 0, '工具活动总数必须严格非零: ' + JSON.stringify(analyticsAudit));
-    assert.equal(analyticsAudit.toolChips.length, 4, '工具活动四类图例胶囊必须全部渲染');
-  } finally {
-    if (cdp) cdp.close();
-    chromeProc.kill();
-    server.close();
-    await new Promise(r => setTimeout(r, 200));
-    fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
+      assert.equal(analyticsAudit.chatNames.length, 4);
+      assert.ok(
+        analyticsAudit.chatNames.every((n) => n && !/未命名|Untitled/i.test(n)),
+        '聊天排行所有有标题会话都必须显示真实名称: ' + JSON.stringify(analyticsAudit.chatNames)
+      );
+      assert.ok(
+        analyticsAudit.toolTotalNum > 0,
+        '工具活动总数必须严格非零: ' + JSON.stringify(analyticsAudit)
+      );
+      assert.equal(analyticsAudit.toolChips.length, 4, '工具活动四类图例胶囊必须全部渲染');
+    } finally {
+      if (cdp) cdp.close();
+      chromeProc.kill();
+      server.close();
+      await new Promise((r) => setTimeout(r, 200));
+      fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
+    }
   }
-});
+);

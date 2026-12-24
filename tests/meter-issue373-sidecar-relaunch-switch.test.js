@@ -23,7 +23,12 @@ function makeMockCredStore(initialEmail = 'old@example.com') {
   let restoreCount = 0;
   let applyCount = 0;
   return {
-    getPaths: () => ({ desktopDbPath: '', ideDbPath: '', googleAccountsPath: '', oauthCredsPath: '' }),
+    getPaths: () => ({
+      desktopDbPath: '',
+      ideDbPath: '',
+      googleAccountsPath: '',
+      oauthCredsPath: ''
+    }),
     readWindowsSystemCredential: () => null,
     readMacKeychainCredential: () => null,
     captureSnapshot: () => ({ ...activePayload }),
@@ -50,7 +55,9 @@ function createMockSpawn() {
     return {
       pid: 42000 + calls.length,
       unrefCalled: false,
-      unref() { this.unrefCalled = true; },
+      unref() {
+        this.unrefCalled = true;
+      },
       on() {}
     };
   };
@@ -100,8 +107,16 @@ test('Issue #373: relaunchDesktopHost 在 win32 / darwin / linux 三个平台成
     });
 
     assert.equal(res.ok, true, `${c.platform}: relaunchDesktopHost 应返回 ok: true`);
-    assert.equal(res.supported, true, `${c.platform}: relaunchDesktopHost 成功返回必须包含 supported: true`);
-    assert.equal(res.relaunching, true, `${c.platform}: relaunchDesktopHost 应返回 relaunching: true`);
+    assert.equal(
+      res.supported,
+      true,
+      `${c.platform}: relaunchDesktopHost 成功返回必须包含 supported: true`
+    );
+    assert.equal(
+      res.relaunching,
+      true,
+      `${c.platform}: relaunchDesktopHost 应返回 relaunching: true`
+    );
     assert.equal(res.platform, c.platform, `${c.platform}: 应回传目标平台`);
     assert.equal(calls.length, 1, `${c.platform}: 应实际拉起 1 次脱离重启子进程`);
   }
@@ -141,9 +156,12 @@ test('Issue #373: dispatchAccountsAction Sidecar 手动切号调用 relaunchDesk
     });
     await mgr.detectCurrentActiveAccount();
 
-    const execPath = platform === 'win32'
-      ? 'C:\\Program Files\\Antigravity\\Antigravity.exe'
-      : (platform === 'darwin' ? '/Applications/Antigravity.app/Contents/MacOS/Antigravity' : '/usr/bin/antigravity');
+    const execPath =
+      platform === 'win32'
+        ? 'C:\\Program Files\\Antigravity\\Antigravity.exe'
+        : platform === 'darwin'
+          ? '/Applications/Antigravity.app/Contents/MacOS/Antigravity'
+          : '/usr/bin/antigravity';
 
     const out = await accountsMod.dispatchAccountsAction(
       mgr,
@@ -153,31 +171,56 @@ test('Issue #373: dispatchAccountsAction Sidecar 手动切号调用 relaunchDesk
         canAutoRestart: true,
         allowManualRestartPending: true,
         executionMode: 'native-sidecar',
-        restartClient: () => relaunchDesktopHost({
-          platform,
-          stateDir,
-          homeDir,
-          appDataDir: homeDir,
-          execPath,
-          cdpEnabled: true,
-          proxySpec: { enabled: false },
-          _existsSync: () => true,
-          _spawn: spawnFn,
-          ...(platform === 'win32' ? { _nodePath: '' } : {})
-        })
+        restartClient: () =>
+          relaunchDesktopHost({
+            platform,
+            stateDir,
+            homeDir,
+            appDataDir: homeDir,
+            execPath,
+            cdpEnabled: true,
+            proxySpec: { enabled: false },
+            _existsSync: () => true,
+            _spawn: spawnFn,
+            ...(platform === 'win32' ? { _nodePath: '' } : {})
+          })
       }
     );
 
-    assert.equal(out.ok, true, `${platform}: Sidecar 切号应返回 ok: true，实得: ${JSON.stringify(out)}`);
+    assert.equal(
+      out.ok,
+      true,
+      `${platform}: Sidecar 切号应返回 ok: true，实得: ${JSON.stringify(out)}`
+    );
     assert.equal(out.restartPending, true, `${platform}: 应进入 restartPending 等待客户端重启生效`);
     assert.notEqual(out.rolledBack, true, `${platform}: 严禁误触发回滚`);
     assert.equal(calls.length, 1, `${platform}: 应触发 1 次重启脚本拉起`);
     assert.equal(credStore.getApplyCount(), 1, `${platform}: 应写入目标凭据 1 次`);
-    assert.equal(credStore.getRestoreCount(), 0, `${platform}: 成功拉起重启脚本后 restoreSnapshot 调用次数必须为 0`);
-    assert.equal(credStore.getApplied().email, 'target@example.com', `${platform}: 磁盘/凭据库必须保持目标账号凭据`);
-    assert.equal(credStore.getApplied().accessToken, 'tok-target-valid', `${platform}: 目标账号 accessToken 不得被覆盖回旧值`);
-    assert.equal(out.overview?.autoSwitchStatus?.lastResult?.restartPending, true, `${platform}: overview 应记录待重启态`);
-    assert.equal(out.overview?.autoSwitchStatus?.lastResult?.toEmail, 'target@example.com', `${platform}: overview 应记录目标邮箱`);
+    assert.equal(
+      credStore.getRestoreCount(),
+      0,
+      `${platform}: 成功拉起重启脚本后 restoreSnapshot 调用次数必须为 0`
+    );
+    assert.equal(
+      credStore.getApplied().email,
+      'target@example.com',
+      `${platform}: 磁盘/凭据库必须保持目标账号凭据`
+    );
+    assert.equal(
+      credStore.getApplied().accessToken,
+      'tok-target-valid',
+      `${platform}: 目标账号 accessToken 不得被覆盖回旧值`
+    );
+    assert.equal(
+      out.overview?.autoSwitchStatus?.lastResult?.restartPending,
+      true,
+      `${platform}: overview 应记录待重启态`
+    );
+    assert.equal(
+      out.overview?.autoSwitchStatus?.lastResult?.toEmail,
+      'target@example.com',
+      `${platform}: overview 应记录目标邮箱`
+    );
   }
 });
 
@@ -217,24 +260,29 @@ test('Issue #373: 自动切号链路经 relaunchDesktopHost 重启时不回滚�
     trigger: 'auto_switch',
     requiresClientRestart: true,
     skipTokenRefresh: true,
-    restartClient: () => relaunchDesktopHost({
-      platform: 'win32',
-      stateDir,
-      homeDir,
-      appDataDir: homeDir,
-      execPath: 'C:\\Program Files\\Antigravity\\Antigravity.exe',
-      cdpEnabled: true,
-      proxySpec: { enabled: false },
-      _existsSync: () => true,
-      _spawn: spawnFn,
-      _nodePath: ''
-    })
+    restartClient: () =>
+      relaunchDesktopHost({
+        platform: 'win32',
+        stateDir,
+        homeDir,
+        appDataDir: homeDir,
+        execPath: 'C:\\Program Files\\Antigravity\\Antigravity.exe',
+        cdpEnabled: true,
+        proxySpec: { enabled: false },
+        _existsSync: () => true,
+        _spawn: spawnFn,
+        _nodePath: ''
+      })
   });
 
   assert.equal(res.ok, true, '自动切号经 relaunchDesktopHost 重启必须成功');
   assert.equal(res.restartPending, true, '自动切号应进入 restartPending');
   assert.equal(credStore.getRestoreCount(), 0, '自动切号成功拉起重启脚本后不得回滚凭据');
-  assert.equal(credStore.getApplied().email, 'auto@example.com', '凭据存储必须保留自动切号目标账号');
+  assert.equal(
+    credStore.getApplied().email,
+    'auto@example.com',
+    '凭据存储必须保留自动切号目标账号'
+  );
 
   const credStore2 = makeMockCredStore('old@example.com');
   const stateDir2 = path.join(tmpDir, 'state-compat');
@@ -245,15 +293,29 @@ test('Issue #373: 自动切号链路经 relaunchDesktopHost 重启时不回滚�
     getHostUserStatus: async () => ({ email: 'old@example.com' }),
     restartLanguageServers: async () => ({ ok: true })
   });
-  mgr2.addAccountWithCredential({ email: 'old@example.com', accessToken: 'tok-old', refreshToken: 'ref-old', expiresAt: futureIso });
-  mgr2.addAccountWithCredential({ email: 'compat@example.com', accessToken: 'tok-compat', refreshToken: 'ref-compat', expiresAt: futureIso });
+  mgr2.addAccountWithCredential({
+    email: 'old@example.com',
+    accessToken: 'tok-old',
+    refreshToken: 'ref-old',
+    expiresAt: futureIso
+  });
+  mgr2.addAccountWithCredential({
+    email: 'compat@example.com',
+    accessToken: 'tok-compat',
+    refreshToken: 'ref-compat',
+    expiresAt: futureIso
+  });
   await mgr2.detectCurrentActiveAccount();
   const res2 = await mgr2.switchActiveAccount('compat@example.com', {
     skipTokenRefresh: true,
     restartClient: async () => ({ ok: true, relaunching: true })
   });
   assert.equal(res2.ok, true, '返回 { ok: true, relaunching: true } 时应视为成功拉起重启');
-  assert.equal(credStore2.getRestoreCount(), 0, '返回 { ok: true, relaunching: true } 时不得回滚凭据');
+  assert.equal(
+    credStore2.getRestoreCount(),
+    0,
+    '返回 { ok: true, relaunching: true } 时不得回滚凭据'
+  );
   assert.equal(credStore2.getApplied().email, 'compat@example.com');
 });
 
@@ -322,7 +384,15 @@ test('Issue #373: 真正不支持自动重启或重启失败时，仍必须保�
     assert.equal(out.ok, false, `${fc.name}: 不支持/失败场景必须返回 ok: false`);
     assert.equal(out.rolledBack, true, `${fc.name}: 不支持/失败场景必须触发安全回滚`);
     assert.equal(credStore.getRestoreCount(), 1, `${fc.name}: 必须调用 1 次 restoreSnapshot`);
-    assert.equal(credStore.getApplied().email, 'old@example.com', `${fc.name}: 原账号凭据必须已恢复`);
-    assert.equal(credStore.getApplied().accessToken, 'tok-old-valid', `${fc.name}: 原账号 accessToken 必须已恢复`);
+    assert.equal(
+      credStore.getApplied().email,
+      'old@example.com',
+      `${fc.name}: 原账号凭据必须已恢复`
+    );
+    assert.equal(
+      credStore.getApplied().accessToken,
+      'tok-old-valid',
+      `${fc.name}: 原账号 accessToken 必须已恢复`
+    );
   }
 });

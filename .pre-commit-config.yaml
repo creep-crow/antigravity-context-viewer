@@ -1,0 +1,54 @@
+repos:
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: v3.5.3
+    hooks:
+      - id: prettier
+        types_or: [javascript, json, markdown]
+        exclude: ^(lib/meter-renderer\.js|src/renderer/[^/]+\.js|dist/|node_modules/|native/acv-native/target/|native/bin/|package-lock\.json|.*\.bak\.json)$
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: node-syntax-check
+        name: Node.js syntax check (node --check)
+        entry: 'node -e "const { execFileSync } = require(''node:child_process''); for (const file of process.argv.slice(1)) { execFileSync(process.execPath, [''--check'', file], { stdio: ''inherit'' }); }"'
+        language: system
+        types: [javascript]
+        exclude: ^(lib/meter-renderer\.js|dist/|node_modules/)$
+
+      - id: cargo-fmt
+        name: Rust formatting check (cargo fmt --check)
+        entry: cargo fmt --manifest-path native/acv-native/Cargo.toml -- --check
+        language: system
+        files: ^native/acv-native/.*\.rs$
+        pass_filenames: false
+
+      - id: cargo-clippy
+        name: Rust lint check (cargo clippy -D warnings)
+        entry: cargo clippy --manifest-path native/acv-native/Cargo.toml --locked -- -D warnings
+        language: system
+        files: ^native/acv-native/(src/.*\.rs|build\.rs|Cargo\.toml|Cargo\.lock)$
+        pass_filenames: false
+
+      - id: check-locales
+        name: Check i18n locale completeness
+        entry: node scripts/check-locales.js --check
+        language: system
+        pass_filenames: false
+
+      - id: check-i18n-strict
+        name: Strict i18n audit
+        entry: node scripts/check-i18n-strict.js
+        language: system
+        pass_filenames: false
+
+      - id: check-clean
+        name: Check repository privacy and cleanliness
+        entry: node scripts/check-clean.js --no-release
+        language: system
+        pass_filenames: false

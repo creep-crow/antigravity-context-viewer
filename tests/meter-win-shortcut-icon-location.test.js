@@ -46,7 +46,10 @@ function scopeIsolatedPsScript(psScript, { lnkDir, mockRunKey }) {
   for (const re of forbidden) {
     assert.ok(!re.test(scoped), `isolated PowerShell script must not match ${re}`);
   }
-  assert.ok(scoped.includes(`$runKey = '${mockRunKey}'`), 'isolated script must redirect HKCU Run key');
+  assert.ok(
+    scoped.includes(`$runKey = '${mockRunKey}'`),
+    'isolated script must redirect HKCU Run key'
+  );
   return scoped;
 }
 
@@ -65,7 +68,10 @@ function readWindowsShortcut(lnkPath) {
   return JSON.parse(String(res.stdout || '').trim());
 }
 
-function createWindowsShortcut(lnkPath, { targetPath, args = '', workingDirectory = '', iconLocation = null }) {
+function createWindowsShortcut(
+  lnkPath,
+  { targetPath, args = '', workingDirectory = '', iconLocation = null }
+) {
   const lines = [
     '$ErrorActionPreference = "Stop"',
     '$ws = New-Object -ComObject WScript.Shell',
@@ -82,21 +88,43 @@ function createWindowsShortcut(lnkPath, { targetPath, args = '', workingDirector
     lines.push(`$sc.IconLocation = '${String(iconLocation).replace(/'/g, "''")}'`);
   }
   lines.push('$sc.Save()');
-  const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', lines.join('\n')], {
-    encoding: 'utf8',
-    windowsHide: true
-  });
+  const res = spawnSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', lines.join('\n')],
+    {
+      encoding: 'utf8',
+      windowsHide: true
+    }
+  );
   assert.equal(res.status, 0, res.stderr || res.stdout);
 }
 
 test('cross-platform contract: Windows shortcut patch script validates IconLocation, resolves fallbacks, self-heals, and refreshes icon cache silently', () => {
   const script = buildWindowsShortcutPatchPsScript();
 
-  assert.match(script, /function Test-ValidShortcutIconLocation\(/, 'must define Test-ValidShortcutIconLocation');
-  assert.match(script, /function Resolve-RealAntigravityIconLocation\(/, 'must define Resolve-RealAntigravityIconLocation');
+  assert.match(
+    script,
+    /function Test-ValidShortcutIconLocation\(/,
+    'must define Test-ValidShortcutIconLocation'
+  );
+  assert.match(
+    script,
+    /function Resolve-RealAntigravityIconLocation\(/,
+    'must define Resolve-RealAntigravityIconLocation'
+  );
 
-  for (const blockedLeaf of ['wscript.exe', 'cscript.exe', 'cmd.exe', 'powershell.exe', 'pwsh.exe', 'conhost.exe']) {
-    assert.ok(script.includes(`'${blockedLeaf}'`), `bad icon leaf blocklist must include ${blockedLeaf}`);
+  for (const blockedLeaf of [
+    'wscript.exe',
+    'cscript.exe',
+    'cmd.exe',
+    'powershell.exe',
+    'pwsh.exe',
+    'conhost.exe'
+  ]) {
+    assert.ok(
+      script.includes(`'${blockedLeaf}'`),
+      `bad icon leaf blocklist must include ${blockedLeaf}`
+    );
   }
 
   assert.ok(
@@ -108,14 +136,26 @@ test('cross-platform contract: Windows shortcut patch script validates IconLocat
   assert.ok(script.includes("savedRec['targetPath']"), 'fallback step 1: savedRec.targetPath');
   assert.ok(script.includes('$isDirect -and $target'), 'fallback step 2: direct target');
   assert.ok(script.includes('$sc.WorkingDirectory'), 'fallback step 3: shortcut WorkingDirectory');
-  assert.ok(script.includes("savedRec['workingDirectory']"), 'fallback step 4: savedRec.workingDirectory');
+  assert.ok(
+    script.includes("savedRec['workingDirectory']"),
+    'fallback step 4: savedRec.workingDirectory'
+  );
   assert.ok(script.includes('$fallbackExe'), 'fallback step 5: targetExeFallback');
-  assert.ok(script.includes("Programs\\Antigravity\\Antigravity.exe"), 'fallback step 6: LOCALAPPDATA default Antigravity.exe');
+  assert.ok(
+    script.includes('Programs\\Antigravity\\Antigravity.exe'),
+    'fallback step 6: LOCALAPPDATA default Antigravity.exe'
+  );
 
   assert.ok(script.includes('ie4uinit.exe'), 'must reference ie4uinit.exe for icon cache refresh');
   assert.ok(script.includes("'-show'"), 'must pass -show to ie4uinit.exe');
-  assert.ok(script.includes('-WindowStyle Hidden'), 'must invoke ie4uinit.exe hidden without window flash');
-  assert.ok(script.includes('AG_LAUNCHER_SKIP_ICON_REFRESH'), 'must guard ie4uinit behind test isolation flag');
+  assert.ok(
+    script.includes('-WindowStyle Hidden'),
+    'must invoke ie4uinit.exe hidden without window flash'
+  );
+  assert.ok(
+    script.includes('AG_LAUNCHER_SKIP_ICON_REFRESH'),
+    'must guard ie4uinit behind test isolation flag'
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-icon-contract-'));
   try {
@@ -129,7 +169,14 @@ test('cross-platform contract: Windows shortcut patch script validates IconLocat
       allowInTest: true,
       _runPowerShell: (_psScript, psEnv) => {
         capturedEnv = psEnv;
-        return JSON.stringify({ ok: true, updated: [], configured: [], readOnly: [], proxyWrapped: [], iconRepaired: false });
+        return JSON.stringify({
+          ok: true,
+          updated: [],
+          configured: [],
+          readOnly: [],
+          proxyWrapped: [],
+          iconRepaired: false
+        });
       }
     });
     assert.equal(res.ok, true);
@@ -160,7 +207,11 @@ test('Windows real COM: wrapping default ",0" shortcut preserves real Antigravit
 
     const before = readWindowsShortcut(lnkPath);
     assert.equal(before.target.toLowerCase(), fakeExe.toLowerCase());
-    assert.equal(before.icon, ',0', 'Windows COM default IconLocation on new shortcut should be ",0"');
+    assert.equal(
+      before.icon,
+      ',0',
+      'Windows COM default IconLocation on new shortcut should be ",0"'
+    );
 
     const proxyOnSpec = {
       enabled: true,
@@ -170,27 +221,28 @@ test('Windows real COM: wrapping default ",0" shortcut preserves real Antigravit
       envNoProxy: 'localhost,127.0.0.1'
     };
 
-    const runSync = (proxySpec) => configureDesktopLaunchEntries({
-      platform: 'win32',
-      stateDir,
-      execPath: fakeExe,
-      cdpMode: 'preserve',
-      proxySpec,
-      allowInTest: true,
-      _runPowerShell: (psScript, psEnv) => {
-        const scoped = scopeIsolatedPsScript(psScript, {
-          lnkDir,
-          mockRunKey: 'HKCU:\\Software\\AntigravityContextMeter_NonExistent_IconTest'
-        });
-        const r = spawnSync(
-          'powershell.exe',
-          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped],
-          { encoding: 'utf8', windowsHide: true, env: psEnv }
-        );
-        assert.equal(r.status, 0, r.stderr || r.stdout);
-        return r.stdout;
-      }
-    });
+    const runSync = (proxySpec) =>
+      configureDesktopLaunchEntries({
+        platform: 'win32',
+        stateDir,
+        execPath: fakeExe,
+        cdpMode: 'preserve',
+        proxySpec,
+        allowInTest: true,
+        _runPowerShell: (psScript, psEnv) => {
+          const scoped = scopeIsolatedPsScript(psScript, {
+            lnkDir,
+            mockRunKey: 'HKCU:\\Software\\AntigravityContextMeter_NonExistent_IconTest'
+          });
+          const r = spawnSync(
+            'powershell.exe',
+            ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped],
+            { encoding: 'utf8', windowsHide: true, env: psEnv }
+          );
+          assert.equal(r.status, 0, r.stderr || r.stdout);
+          return r.stdout;
+        }
+      });
 
     const expectedIcon = `${fakeExe},0`;
     const wrapRes = runSync(proxyOnSpec);
@@ -199,9 +251,16 @@ test('Windows real COM: wrapping default ",0" shortcut preserves real Antigravit
     assert.ok(wrapRes.updated.some((p) => p.toLowerCase() === lnkPath.toLowerCase()));
 
     const after = readWindowsShortcut(lnkPath);
-    assert.ok(after.target.toLowerCase().endsWith('wscript.exe'), `TargetPath should be wscript.exe, got: ${after.target}`);
+    assert.ok(
+      after.target.toLowerCase().endsWith('wscript.exe'),
+      `TargetPath should be wscript.exe, got: ${after.target}`
+    );
     assert.notEqual(after.icon, ',0', 'Wrapped shortcut IconLocation must never remain ",0"');
-    assert.equal(after.icon.toLowerCase(), expectedIcon.toLowerCase(), `IconLocation must equal ${expectedIcon}`);
+    assert.equal(
+      after.icon.toLowerCase(),
+      expectedIcon.toLowerCase(),
+      `IconLocation must equal ${expectedIcon}`
+    );
 
     const recordsPath = path.join(stateDir, 'launchers', 'shortcut-records.json');
     const records = JSON.parse(fs.readFileSync(recordsPath, 'utf8'));
@@ -236,7 +295,11 @@ test('Windows real COM: self-heals historically polluted wscript.exe shortcut wi
     const fakeExe = path.join(tmpDir, 'Antigravity.exe');
     fs.writeFileSync(fakeExe, 'MZ-fake-antigravity-exe', 'utf8');
 
-    const wscriptExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'wscript.exe');
+    const wscriptExe = path.join(
+      process.env.SystemRoot || 'C:\\Windows',
+      'System32',
+      'wscript.exe'
+    );
     const vbsPath = path.join(launchersDir, 'ag-context-meter-launch.vbs');
     const lnkPath = path.join(lnkDir, 'Antigravity.lnk');
     const scId = computeShortcutId(lnkPath);
@@ -304,27 +367,28 @@ test('Windows real COM: self-heals historically polluted wscript.exe shortcut wi
       envNoProxy: ''
     };
 
-    const runSync = (proxySpec, execPathArg) => configureDesktopLaunchEntries({
-      platform: 'win32',
-      stateDir,
-      execPath: execPathArg,
-      cdpMode: 'preserve',
-      proxySpec,
-      allowInTest: true,
-      _runPowerShell: (psScript, psEnv) => {
-        const scoped = scopeIsolatedPsScript(psScript, {
-          lnkDir,
-          mockRunKey: 'HKCU:\\Software\\AntigravityContextMeter_NonExistent_HealTest'
-        });
-        const r = spawnSync(
-          'powershell.exe',
-          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped],
-          { encoding: 'utf8', windowsHide: true, env: psEnv }
-        );
-        assert.equal(r.status, 0, r.stderr || r.stdout);
-        return r.stdout;
-      }
-    });
+    const runSync = (proxySpec, execPathArg) =>
+      configureDesktopLaunchEntries({
+        platform: 'win32',
+        stateDir,
+        execPath: execPathArg,
+        cdpMode: 'preserve',
+        proxySpec,
+        allowInTest: true,
+        _runPowerShell: (psScript, psEnv) => {
+          const scoped = scopeIsolatedPsScript(psScript, {
+            lnkDir,
+            mockRunKey: 'HKCU:\\Software\\AntigravityContextMeter_NonExistent_HealTest'
+          });
+          const r = spawnSync(
+            'powershell.exe',
+            ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', scoped],
+            { encoding: 'utf8', windowsHide: true, env: psEnv }
+          );
+          assert.equal(r.status, 0, r.stderr || r.stdout);
+          return r.stdout;
+        }
+      });
 
     const missingFallbackExe = path.join(tmpDir, 'nonexistent', 'Antigravity.exe');
     const healRes = runSync(proxyOnSpec, missingFallbackExe);
@@ -335,8 +399,16 @@ test('Windows real COM: self-heals historically polluted wscript.exe shortcut wi
     const healed1 = readWindowsShortcut(lnkPath);
     const healed2 = readWindowsShortcut(lnkWscriptIcon);
     assert.ok(healed1.target.toLowerCase().endsWith('wscript.exe'));
-    assert.equal(healed1.icon.toLowerCase(), expectedIcon.toLowerCase(), 'Broken ",0" shortcut must self-heal to Antigravity.exe,0');
-    assert.equal(healed2.icon.toLowerCase(), expectedIcon.toLowerCase(), 'Broken wscript.exe,0 shortcut must self-heal to Antigravity.exe,0');
+    assert.equal(
+      healed1.icon.toLowerCase(),
+      expectedIcon.toLowerCase(),
+      'Broken ",0" shortcut must self-heal to Antigravity.exe,0'
+    );
+    assert.equal(
+      healed2.icon.toLowerCase(),
+      expectedIcon.toLowerCase(),
+      'Broken wscript.exe,0 shortcut must self-heal to Antigravity.exe,0'
+    );
 
     const healedRecords = JSON.parse(fs.readFileSync(recordsPath, 'utf8'));
     assert.equal(
@@ -369,9 +441,16 @@ test('Windows real COM: self-heals historically polluted wscript.exe shortcut wi
     assert.equal(restoreRes.iconRepaired, true);
     const restored2 = readWindowsShortcut(lnkWscriptIcon);
     assert.equal(restored2.target.toLowerCase(), fakeExe.toLowerCase());
-    assert.equal(restored2.icon.toLowerCase(), expectedIcon.toLowerCase(), 'Restore branch must write "$restoreExe,0" instead of poisoned ",0"');
+    assert.equal(
+      restored2.icon.toLowerCase(),
+      expectedIcon.toLowerCase(),
+      'Restore branch must write "$restoreExe,0" instead of poisoned ",0"'
+    );
     const cleanedAfterRestore = JSON.parse(fs.readFileSync(recordsPath, 'utf8'));
-    assert.equal(String(cleanedAfterRestore[scId2].iconLocation).toLowerCase(), expectedIcon.toLowerCase());
+    assert.equal(
+      String(cleanedAfterRestore[scId2].iconLocation).toLowerCase(),
+      expectedIcon.toLowerCase()
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -432,7 +511,11 @@ test('Windows real COM: preserves valid user-customized .ico icon and validates 
 
     const wrapped = readWindowsShortcut(lnkPath);
     assert.ok(wrapped.target.toLowerCase().endsWith('wscript.exe'));
-    assert.equal(wrapped.icon.toLowerCase(), `${customIco},0`.toLowerCase(), 'Valid custom .ico icon must be preserved');
+    assert.equal(
+      wrapped.icon.toLowerCase(),
+      `${customIco},0`.toLowerCase(),
+      'Valid custom .ico icon must be preserved'
+    );
 
     const baseScript = buildWindowsShortcutPatchPsScript();
     const helperEnd = baseScript.indexOf('function Get-ShortcutId');

@@ -17,10 +17,41 @@ function makeSandboxDir(prefix) {
 test('Round 9-1: estimateQuotaCapacityFromLedgerSamples 混合有价与无价历史区间时满池 API 价值无偏', () => {
   const scope = 'acct_1122334455667788';
   const intervals = [
-    { accountScopeKey: scope, poolKey: 'shared_gemini_main', windowKey: '5h', isReliableContinuous: true, totalTokens: 1_000_000, deltaPp: -10, costUsd: 0 },
-    { accountScopeKey: scope, poolKey: 'shared_gemini_main', windowKey: '5h', isReliableContinuous: true, totalTokens: 1_000_000, deltaPp: -10, costUsd: 0 },
-    { accountScopeKey: scope, poolKey: 'shared_gemini_main', windowKey: '5h', isReliableContinuous: true, totalTokens: 1_000_000, deltaPp: -10 },
-    { accountScopeKey: scope, poolKey: 'shared_gemini_main', windowKey: '5h', isReliableContinuous: true, totalTokens: 1_000_000, deltaPp: -10, costUsd: 2.0 }
+    {
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_main',
+      windowKey: '5h',
+      isReliableContinuous: true,
+      totalTokens: 1_000_000,
+      deltaPp: -10,
+      costUsd: 0
+    },
+    {
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_main',
+      windowKey: '5h',
+      isReliableContinuous: true,
+      totalTokens: 1_000_000,
+      deltaPp: -10,
+      costUsd: 0
+    },
+    {
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_main',
+      windowKey: '5h',
+      isReliableContinuous: true,
+      totalTokens: 1_000_000,
+      deltaPp: -10
+    },
+    {
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_main',
+      windowKey: '5h',
+      isReliableContinuous: true,
+      totalTokens: 1_000_000,
+      deltaPp: -10,
+      costUsd: 2.0
+    }
   ];
 
   const est = core.estimateQuotaCapacityFromLedgerSamples({
@@ -125,7 +156,11 @@ test('Round 9-4: loadConversationDbMeta 走 gen_metadata 流式迭代并命中�
     const statsAfterFirst = collector.getIncrementalReadStatsForTest();
     assert.equal(first.readMode, 'immutable');
     assert.equal(first.skippedReason, null);
-    assert.equal(statsAfterFirst.dbMetaStreamingReads, 1, '首次加载 .db 必须走流式 gen_metadata 迭代');
+    assert.equal(
+      statsAfterFirst.dbMetaStreamingReads,
+      1,
+      '首次加载 .db 必须走流式 gen_metadata 迭代'
+    );
 
     const second = collector.loadConversationDbMeta(dbPath, 'conv-stream-test');
     const statsAfterSecond = collector.getIncrementalReadStatsForTest();
@@ -134,7 +169,9 @@ test('Round 9-4: loadConversationDbMeta 走 gen_metadata 流式迭代并命中�
 
     const bounds = collector.getRuntimeCacheBoundsStatsForTest();
     assert.equal(bounds.limits.conversationDbMetaCache, 64);
-    assert.ok(bounds.sizes.conversationDbMetaCache >= 1 && bounds.sizes.conversationDbMetaCache <= 64);
+    assert.ok(
+      bounds.sizes.conversationDbMetaCache >= 1 && bounds.sizes.conversationDbMetaCache <= 64
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

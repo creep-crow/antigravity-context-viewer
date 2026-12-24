@@ -80,41 +80,87 @@ test('幽灵账号隔离：删除账号写入墓碑后，多次刷新、宿主�
     assert.equal(rmRes.ok, true);
     assert.equal(rmRes.removedEmail, ghostEmail);
 
-    const diskAfterRemove = JSON.parse(fs.readFileSync(path.join(tmpDir, 'accounts_v1.json'), 'utf8'));
-    assert.equal(Boolean(diskAfterRemove.accounts[ghostEmail]), false, '磁盘 accounts 不应再包含已删账号');
-    assert.ok(diskAfterRemove.deletedAccounts && diskAfterRemove.deletedAccounts[ghostEmail], '磁盘必须记录删除墓碑');
+    const diskAfterRemove = JSON.parse(
+      fs.readFileSync(path.join(tmpDir, 'accounts_v1.json'), 'utf8')
+    );
+    assert.equal(
+      Boolean(diskAfterRemove.accounts[ghostEmail]),
+      false,
+      '磁盘 accounts 不应再包含已删账号'
+    );
+    assert.ok(
+      diskAfterRemove.deletedAccounts && diskAfterRemove.deletedAccounts[ghostEmail],
+      '磁盘必须记录删除墓碑'
+    );
 
     await mgr.detectCurrentActiveAccount();
-    assert.equal(mgr.getOverviewState().accounts.some(a => a.email === ghostEmail), false, 'detectCurrentActiveAccount 不得复活已删账号');
+    assert.equal(
+      mgr.getOverviewState().accounts.some((a) => a.email === ghostEmail),
+      false,
+      'detectCurrentActiveAccount 不得复活已删账号'
+    );
 
-    const syncRes = mgr.syncActiveHostQuotaSnapshot({ snapshot: makeMockQuotaSnapshot(60, 70, 60, 70) }, ghostEmail);
+    const syncRes = mgr.syncActiveHostQuotaSnapshot(
+      { snapshot: makeMockQuotaSnapshot(60, 70, 60, 70) },
+      ghostEmail
+    );
     assert.equal(syncRes, null, 'syncActiveHostQuotaSnapshot 对已删账号必须返回 null');
-    assert.equal(mgr.getOverviewState().accounts.some(a => a.email === ghostEmail), false, 'syncActiveHostQuotaSnapshot 不得复活已删账号');
+    assert.equal(
+      mgr.getOverviewState().accounts.some((a) => a.email === ghostEmail),
+      false,
+      'syncActiveHostQuotaSnapshot 不得复活已删账号'
+    );
 
-    const susRes = mgr.markAccountSuspended(ghostEmail, 'Your account has been suspended due to Terms of Service violation');
+    const susRes = mgr.markAccountSuspended(
+      ghostEmail,
+      'Your account has been suspended due to Terms of Service violation'
+    );
     assert.equal(susRes.ok, false);
     assert.equal(susRes.removed, true);
-    assert.equal(mgr.getOverviewState().accounts.some(a => a.email === ghostEmail), false, 'markAccountSuspended 不得复活已删账号');
+    assert.equal(
+      mgr.getOverviewState().accounts.some((a) => a.email === ghostEmail),
+      false,
+      'markAccountSuspended 不得复活已删账号'
+    );
 
-    const rfSingle = await meterAccounts.dispatchAccountsAction(mgr, { action: 'refresh_quota', email: ghostEmail });
+    const rfSingle = await meterAccounts.dispatchAccountsAction(mgr, {
+      action: 'refresh_quota',
+      email: ghostEmail
+    });
     assert.equal(rfSingle.ok, false);
     await meterAccounts.dispatchAccountsAction(mgr, { action: 'refresh_quota' });
-    assert.equal(mgr.getOverviewState().accounts.some(a => a.email === ghostEmail), false, 'refresh_quota 不得复活已删账号');
+    assert.equal(
+      mgr.getOverviewState().accounts.some((a) => a.email === ghostEmail),
+      false,
+      'refresh_quota 不得复活已删账号'
+    );
 
     const fakeToolsDir = path.join(tmpDir, '.antigravity_tools');
     fs.mkdirSync(path.join(fakeToolsDir, 'accounts'), { recursive: true });
-    fs.writeFileSync(path.join(fakeToolsDir, 'accounts.json'), JSON.stringify({
-      accounts: [{ id: 'ghost-1', email: ghostEmail, name: 'Ghost From Tools' }]
-    }), 'utf8');
-    fs.writeFileSync(path.join(fakeToolsDir, 'accounts', 'ghost-1.json'), JSON.stringify({
-      email: ghostEmail,
-      token: { refresh_token: 'ref-tools-ghost' }
-    }), 'utf8');
+    fs.writeFileSync(
+      path.join(fakeToolsDir, 'accounts.json'),
+      JSON.stringify({
+        accounts: [{ id: 'ghost-1', email: ghostEmail, name: 'Ghost From Tools' }]
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(fakeToolsDir, 'accounts', 'ghost-1.json'),
+      JSON.stringify({
+        email: ghostEmail,
+        token: { refresh_token: 'ref-tools-ghost' }
+      }),
+      'utf8'
+    );
     mgr.importFromAntigravityTools(null);
-    assert.equal(mgr.getOverviewState().accounts.some(a => a.email === ghostEmail), false, '批量导入 Tools 不得复活已删墓碑账号');
+    assert.equal(
+      mgr.getOverviewState().accounts.some((a) => a.email === ghostEmail),
+      false,
+      '批量导入 Tools 不得复活已删墓碑账号'
+    );
 
     const mgrReload = meterAccounts.createAccountsManager({ stateDir: tmpDir, homeDir: tmpDir });
-    const reloadedEmails = mgrReload.getOverviewState().accounts.map(a => a.email);
+    const reloadedEmails = mgrReload.getOverviewState().accounts.map((a) => a.email);
     assert.deepEqual(reloadedEmails, [realEmail]);
   } finally {
     if (prevStateEnv === undefined) delete process.env.AG_METER_STATE_DIR;
@@ -135,16 +181,34 @@ test('防测试目录污染：storageDir 别名与临时目录自动隔离，不
       accessToken: 'tok-alias',
       refreshToken: 'ref-alias'
     });
-    assert.equal(fs.existsSync(path.join(tmpDir, 'accounts_v1.json')), true, 'storageDir 必须被识别为隔离目录');
+    assert.equal(
+      fs.existsSync(path.join(tmpDir, 'accounts_v1.json')),
+      true,
+      'storageDir 必须被识别为隔离目录'
+    );
     const disk = JSON.parse(fs.readFileSync(path.join(tmpDir, 'accounts_v1.json'), 'utf8'));
     assert.ok(disk.accounts['alias.test@gmail.com']);
 
-    const realPath = path.join(os.homedir(), 'AppData', 'Local', 'AntigravityContextMeter', 'accounts_v1.json');
+    const realPath = path.join(
+      os.homedir(),
+      'AppData',
+      'Local',
+      'AntigravityContextMeter',
+      'accounts_v1.json'
+    );
     if (fs.existsSync(realPath)) {
       const realData = JSON.parse(fs.readFileSync(realPath, 'utf8'));
       const realEmails = Object.keys(realData.accounts || {});
-      assert.equal(realEmails.includes('alpha.user@gmail.com'), false, '本机真实 accounts_v1.json 不得残留 alpha.user@gmail.com');
-      assert.equal(realEmails.includes('alias.test@gmail.com'), false, '本机真实 accounts_v1.json 不得残留测试假号');
+      assert.equal(
+        realEmails.includes('alpha.user@gmail.com'),
+        false,
+        '本机真实 accounts_v1.json 不得残留 alpha.user@gmail.com'
+      );
+      assert.equal(
+        realEmails.includes('alias.test@gmail.com'),
+        false,
+        '本机真实 accounts_v1.json 不得残留测试假号'
+      );
     }
   } finally {
     if (prevStateEnv === undefined) delete process.env.AG_METER_STATE_DIR;
@@ -154,7 +218,10 @@ test('防测试目录污染：storageDir 别名与临时目录自动隔离，不
 });
 
 test('账号页顶部药丸升级：三语不带括号、串行刷新全部含取消与失败保底、一键切换余量最高账号', async () => {
-  const hostSettingsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'), 'utf8');
+  const hostSettingsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'),
+    'utf8'
+  );
   const ctx = {
     console,
     setTimeout,
@@ -238,12 +305,20 @@ test('账号页顶部药丸升级：三语不带括号、串行刷新全部含�
   const i18nMap = ctrl.getAccountsUpgradeI18nForTest();
   for (const [k, langs] of Object.entries(i18nMap)) {
     for (const [lang, text] of Object.entries(langs)) {
-      assert.equal(/[()（）]/.test(String(text)), false, `host-settings.js 文案 ${k}.${lang} 严禁包含括号: ${text}`);
+      assert.equal(
+        /[()（）]/.test(String(text)),
+        false,
+        `host-settings.js 文案 ${k}.${lang} 严禁包含括号: ${text}`
+      );
     }
   }
 
   const rfRes = await ctrl.refreshAllAccounts();
-  assert.deepEqual(refreshedOrder, ['low.active@gmail.com', 'best.quota@gmail.com', 'fail.acct@gmail.com']);
+  assert.deepEqual(refreshedOrder, [
+    'low.active@gmail.com',
+    'best.quota@gmail.com',
+    'fail.acct@gmail.com'
+  ]);
   assert.equal(rfRes.total, 3);
   assert.equal(rfRes.okCount, 2);
   assert.equal(rfRes.failCount, 1);

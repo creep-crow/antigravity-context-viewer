@@ -20,13 +20,8 @@ const {
   inspectNativeMigrationStatus,
   installNativePlugin
 } = require('../lib/native-plugin-installer');
-const {
-  checkUpdateAsync,
-  applyUpdateAsync
-} = require('../lib/meter-collector');
-const {
-  createLiveRequestHandler
-} = require('../lib/live-host');
+const { checkUpdateAsync, applyUpdateAsync } = require('../lib/meter-collector');
+const { createLiveRequestHandler } = require('../lib/live-host');
 
 function makeTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -174,10 +169,19 @@ test('场景 1: 两阶段原子提交确保业务模块 100% 先于宿主触发�
     });
 
     assert.equal(res.ok, true);
-    assert.equal(triggerStagingAfterCommit, false, '进入阶段 2 触发器提交循环后不应再有新的 staging 写入');
+    assert.equal(
+      triggerStagingAfterCommit,
+      false,
+      '进入阶段 2 触发器提交循环后不应再有新的 staging 写入'
+    );
 
-    const committedRels = commitOrder.map(x => x.rel);
-    const payloadFiles = ['meter-renderer.js', 'meter-accounts.js', 'meter-next-prompt.js', 'modules-config.js'];
+    const committedRels = commitOrder.map((x) => x.rel);
+    const payloadFiles = [
+      'meter-renderer.js',
+      'meter-accounts.js',
+      'meter-next-prompt.js',
+      'modules-config.js'
+    ];
     for (const rel of payloadFiles) {
       assert.ok(committedRels.includes(rel), `业务文件 ${rel} 应被原子提交`);
     }
@@ -185,8 +189,8 @@ test('场景 1: 两阶段原子提交确保业务模块 100% 先于宿主触发�
       assert.ok(committedRels.includes(rel), `触发器文件 ${rel} 应被原子提交`);
     }
 
-    const lastPayloadIdx = Math.max(...payloadFiles.map(rel => committedRels.indexOf(rel)));
-    const triggerIndices = HOST_RELOAD_TRIGGER_FILES.map(rel => committedRels.indexOf(rel));
+    const lastPayloadIdx = Math.max(...payloadFiles.map((rel) => committedRels.indexOf(rel)));
+    const triggerIndices = HOST_RELOAD_TRIGGER_FILES.map((rel) => committedRels.indexOf(rel));
     const firstTriggerIdx = Math.min(...triggerIndices);
     assert.ok(
       lastPayloadIdx < firstTriggerIdx,
@@ -214,10 +218,15 @@ test('场景 1: 两阶段原子提交确保业务模块 100% 先于宿主触发�
       assert.equal(item.fsynced, true, `${item.rel} 落盘前必须先对 staging 临时文件执行 fsyncSync`);
     }
 
-    const marker = JSON.parse(fs.readFileSync(path.join(pluginDir, NATIVE_PLUGIN_MARKER_FILE), 'utf8'));
+    const marker = JSON.parse(
+      fs.readFileSync(path.join(pluginDir, NATIVE_PLUGIN_MARKER_FILE), 'utf8')
+    );
     assert.equal(marker.version, pkg.version);
     assert.equal(marker.rendererVersion, pkg.version);
-    assert.ok(marker.fileDigests && marker.fileDigests['meter-renderer.js']?.sha256, 'marker 须记录关键文件摘要');
+    assert.ok(
+      marker.fileDigests && marker.fileDigests['meter-renderer.js']?.sha256,
+      'marker 须记录关键文件摘要'
+    );
     assert.ok(marker.fileDigests['plugin.json']?.sha256, 'marker 须记录 plugin.json 摘要');
 
     const integrity = inspectNativePluginIntegrity(pluginDir);
@@ -261,7 +270,11 @@ test('场景 2: 模拟半途强杀后的残缺混用目录自检、同版本识�
     );
 
     fs.unlinkSync(path.join(pluginDir, 'meter-next-prompt.js'));
-    fs.writeFileSync(path.join(pluginDir, 'meter-accounts.js'), "'use strict'; /* stale v1.0.70 */\n", 'utf8');
+    fs.writeFileSync(
+      path.join(pluginDir, 'meter-accounts.js'),
+      "'use strict'; /* stale v1.0.70 */\n",
+      'utf8'
+    );
 
     const integrityBefore = inspectNativePluginIntegrity(pluginDir);
     assert.equal(integrityBefore.healthy, false);
@@ -273,8 +286,8 @@ test('场景 2: 模拟半途强杀后的残缺混用目录自检、同版本识�
     assert.ok(integrityBefore.missingFiles.includes('meter-next-prompt.js'));
     assert.ok(integrityBefore.mismatchedFiles.includes('meter-renderer.js'));
     assert.ok(integrityBefore.mismatchedFiles.includes('meter-accounts.js'));
-    assert.ok(integrityBefore.reasons.some(r => r.startsWith('renderer_version_mismatch:')));
-    assert.ok(integrityBefore.reasons.some(r => r.startsWith('temp_residue_files:')));
+    assert.ok(integrityBefore.reasons.some((r) => r.startsWith('renderer_version_mismatch:')));
+    assert.ok(integrityBefore.reasons.some((r) => r.startsWith('temp_residue_files:')));
 
     const migStatus = inspectNativeMigrationStatus({ pluginDir, homeDir, stateDir });
     assert.equal(migStatus.pluginInstalled, true);
@@ -300,7 +313,11 @@ test('场景 2: 模拟半途强杀后的残缺混用目录自检、同版本识�
       _requestGithubUrl: fetcher
     });
     assert.equal(checkRes.ok, true);
-    assert.equal(checkRes.hasUpdate, true, `残缺混用目录在同版本远端下也必须允许触发修复更新: ${JSON.stringify(checkRes)}`);
+    assert.equal(
+      checkRes.hasUpdate,
+      true,
+      `残缺混用目录在同版本远端下也必须允许触发修复更新: ${JSON.stringify(checkRes)}`
+    );
     assert.equal(checkRes.repairRequired, true);
     assert.equal(checkRes.latestVersion, pkg.version);
     assert.ok(Array.isArray(checkRes.integrityIssues) && checkRes.integrityIssues.length > 0);
@@ -318,14 +335,28 @@ test('场景 2: 模拟半途强杀后的残缺混用目录自检、同版本识�
     assert.equal(applyRes.ok, true, `同版本修复更新应成功: ${JSON.stringify(applyRes)}`);
     assert.equal(applyRes.nativePluginUpdated, true);
     assert.equal(applyRes.repaired, true);
-    assert.ok(downloadedUrls.some(u => u.endsWith(pluginZip.name)), '应下载官方 _plugin.zip');
+    assert.ok(
+      downloadedUrls.some((u) => u.endsWith(pluginZip.name)),
+      '应下载官方 _plugin.zip'
+    );
 
     assert.equal(fs.existsSync(orphanTmp), false, '残留的 .ag-plug-*.tmp 必须被清空');
-    assert.equal(fs.existsSync(path.join(pluginDir, 'meter-next-prompt.js')), true, '缺失模块必须恢复');
-    assert.equal(extractRendererBundleVersion(path.join(pluginDir, 'meter-renderer.js')), pkg.version);
+    assert.equal(
+      fs.existsSync(path.join(pluginDir, 'meter-next-prompt.js')),
+      true,
+      '缺失模块必须恢复'
+    );
+    assert.equal(
+      extractRendererBundleVersion(path.join(pluginDir, 'meter-renderer.js')),
+      pkg.version
+    );
 
     const integrityAfter = inspectNativePluginIntegrity(pluginDir);
-    assert.equal(integrityAfter.healthy, true, `修复后完整性应恢复健康: ${JSON.stringify(integrityAfter)}`);
+    assert.equal(
+      integrityAfter.healthy,
+      true,
+      `修复后完整性应恢复健康: ${JSON.stringify(integrityAfter)}`
+    );
     assert.equal(integrityAfter.repairNeeded, false);
     assert.deepEqual(integrityAfter.missingFiles, []);
     assert.deepEqual(integrityAfter.mismatchedFiles, []);
@@ -383,7 +414,10 @@ test('场景 3: Windows NTFS 进程文件锁 Rename-Aside 免死与退避文件�
           e.code = 'EPERM';
           throw e;
         }
-        if (path.resolve(from) === path.resolve(destFile) && /^\.ag-old-.+\.bak$/i.test(path.basename(to))) {
+        if (
+          path.resolve(from) === path.resolve(destFile) &&
+          /^\.ag-old-.+\.bak$/i.test(path.basename(to))
+        ) {
           fs.renameSync(from, to);
           targetLocked = false;
           lockedBackups.add(path.resolve(to));
@@ -402,12 +436,25 @@ test('场景 3: Windows NTFS 进程文件锁 Rename-Aside 免死与退避文件�
       existsSync: fs.existsSync
     };
 
-    const syncRes = syncSinglePluginFile(srcFile, destFile, { fsOps: ntfsLockFsOps, platform: 'win32' });
+    const syncRes = syncSinglePluginFile(srcFile, destFile, {
+      fsOps: ntfsLockFsOps,
+      platform: 'win32'
+    });
     assert.equal(syncRes.written, true);
     assert.equal(syncRes.method, 'rename_aside');
-    assert.ok(syncRes.backupAsideFile && /^\.ag-old-.+\.bak$/i.test(path.basename(syncRes.backupAsideFile)));
-    assert.equal(fs.readFileSync(destFile, 'utf8'), 'NEW-BINARY-V2-UPDATED', '新文件必须已原子就位');
-    assert.equal(fs.existsSync(syncRes.backupAsideFile), true, '旧进程仍持锁时 .bak 静默保留不报错');
+    assert.ok(
+      syncRes.backupAsideFile && /^\.ag-old-.+\.bak$/i.test(path.basename(syncRes.backupAsideFile))
+    );
+    assert.equal(
+      fs.readFileSync(destFile, 'utf8'),
+      'NEW-BINARY-V2-UPDATED',
+      '新文件必须已原子就位'
+    );
+    assert.equal(
+      fs.existsSync(syncRes.backupAsideFile),
+      true,
+      '旧进程仍持锁时 .bak 静默保留不报错'
+    );
 
     const cleanWhileLocked = cleanupPluginTempResidue(destDir, { fsOps: ntfsLockFsOps });
     assert.equal(cleanWhileLocked.lockedBackups, 1);
@@ -450,7 +497,10 @@ test('场景 3: Windows NTFS 进程文件锁 Rename-Aside 免死与退避文件�
           e.code = 'EBUSY';
           throw e;
         }
-        if (path.resolve(from) === path.resolve(lockedModulePath) && /^\.ag-old-.+\.bak$/i.test(path.basename(to))) {
+        if (
+          path.resolve(from) === path.resolve(lockedModulePath) &&
+          /^\.ag-old-.+\.bak$/i.test(path.basename(to))
+        ) {
           fs.renameSync(from, to);
           moduleLocked = false;
           moduleLockedBackups.add(path.resolve(to));
@@ -485,7 +535,11 @@ test('场景 3: Windows NTFS 进程文件锁 Rename-Aside 免死与退避文件�
     assert.equal(moduleLockedBackups.size, 1, '被锁定的目标文件应通过 rename-aside 退避');
     const bakFile = Array.from(moduleLockedBackups)[0];
     assert.equal(fs.existsSync(bakFile), true);
-    assert.equal(inspectNativePluginIntegrity(pluginDir).healthy, true, '已退避的 .bak 不应导致新安装目录误报损坏');
+    assert.equal(
+      inspectNativePluginIntegrity(pluginDir).healthy,
+      true,
+      '已退避的 .bak 不应导致新安装目录误报损坏'
+    );
 
     const inst2 = await installNativePlugin({
       sourceDir: ROOT,
@@ -506,7 +560,10 @@ test('场景 3: Windows NTFS 进程文件锁 Rename-Aside 免死与退避文件�
 });
 
 test('场景 4: extractRendererBundleVersion 兼容真实产物、极简桩不误伤、全零文件检出与正常待重启不误报修复', async () => {
-  assert.equal(extractRendererBundleVersion(path.join(ROOT, 'lib', 'meter-renderer.js')), pkg.version);
+  assert.equal(
+    extractRendererBundleVersion(path.join(ROOT, 'lib', 'meter-renderer.js')),
+    pkg.version
+  );
 
   const tmpBase = makeTmpDir('ag-issue435-s4-');
   const homeDir = path.join(tmpBase, 'home');
@@ -528,7 +585,11 @@ test('场景 4: extractRendererBundleVersion 兼容真实产物、极简桩不�
     });
 
     const rendererPath = path.join(pluginDir, 'meter-renderer.js');
-    fs.writeFileSync(rendererPath, '// minimal mock renderer stub without version constant\n', 'utf8');
+    fs.writeFileSync(
+      rendererPath,
+      '// minimal mock renderer stub without version constant\n',
+      'utf8'
+    );
     const markerPath = path.join(pluginDir, NATIVE_PLUGIN_MARKER_FILE);
     const minimalMarker = {
       managedBy: 'antigravity-context-viewer',
@@ -539,7 +600,11 @@ test('场景 4: extractRendererBundleVersion 兼容真实产物、极简桩不�
     fs.writeFileSync(markerPath, JSON.stringify(minimalMarker, null, 2), 'utf8');
     const stubIntegrity = inspectNativePluginIntegrity(pluginDir);
     assert.equal(stubIntegrity.rendererVersion, null);
-    assert.equal(stubIntegrity.healthy, true, `极简桩文件不应误报损坏: ${JSON.stringify(stubIntegrity)}`);
+    assert.equal(
+      stubIntegrity.healthy,
+      true,
+      `极简桩文件不应误报损坏: ${JSON.stringify(stubIntegrity)}`
+    );
 
     fs.writeFileSync(rendererPath, Buffer.alloc(1024, 0));
     const zeroIntegrity = inspectNativePluginIntegrity(pluginDir);
@@ -566,17 +631,24 @@ test('场景 4: extractRendererBundleVersion 兼容真实产物、极简桩不�
       homeDir,
       stateDir,
       force: true,
-      _requestGithubUrl: async () => JSON.stringify([{
-        tag_name: `v${pkg.version}`,
-        name: `v${pkg.version}`,
-        draft: false,
-        prerelease: false,
-        html_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v${pkg.version}`,
-        assets: []
-      }])
+      _requestGithubUrl: async () =>
+        JSON.stringify([
+          {
+            tag_name: `v${pkg.version}`,
+            name: `v${pkg.version}`,
+            draft: false,
+            prerelease: false,
+            html_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v${pkg.version}`,
+            assets: []
+          }
+        ])
     });
     assert.equal(pendingRestartRes.ok, true);
-    assert.equal(pendingRestartRes.hasUpdate, false, '磁盘已健康升级待重启时不应误报 repairRequired');
+    assert.equal(
+      pendingRestartRes.hasUpdate,
+      false,
+      '磁盘已健康升级待重启时不应误报 repairRequired'
+    );
     assert.equal(pendingRestartRes.repairRequired, undefined);
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
@@ -622,30 +694,39 @@ test('场景 5: live-host /native-migration-status 与 /check-update 透传原�
       getNativeBridgeState: () => ({ pluginRoot: pluginDir, mountMode: 'dual' })
     });
     srv = http.createServer(handler);
-    await new Promise(r => srv.listen(0, '127.0.0.1', r));
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     const port = srv.address().port;
 
-    const postJson = (route, body) => new Promise((resolve, reject) => {
-      const payload = JSON.stringify(body || {});
-      const req = http.request({
-        hostname: '127.0.0.1',
-        port,
-        path: route,
-        method: 'POST',
-        headers: {
-          Origin: origin,
-          'Content-Type': 'application/json',
-          'X-AG-Context-Token': secret,
-          'Content-Length': Buffer.byteLength(payload)
-        }
-      }, (res) => {
-        const chunks = [];
-        res.on('data', c => chunks.push(c));
-        res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
+    const postJson = (route, body) =>
+      new Promise((resolve, reject) => {
+        const payload = JSON.stringify(body || {});
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port,
+            path: route,
+            method: 'POST',
+            headers: {
+              Origin: origin,
+              'Content-Type': 'application/json',
+              'X-AG-Context-Token': secret,
+              'Content-Length': Buffer.byteLength(payload)
+            }
+          },
+          (res) => {
+            const chunks = [];
+            res.on('data', (c) => chunks.push(c));
+            res.on('end', () =>
+              resolve({
+                status: res.statusCode,
+                json: JSON.parse(Buffer.concat(chunks).toString('utf8'))
+              })
+            );
+          }
+        );
+        req.on('error', reject);
+        req.end(payload);
       });
-      req.on('error', reject);
-      req.end(payload);
-    });
 
     const migRes = await postJson('/native-migration-status', {});
     assert.equal(migRes.status, 200);
@@ -663,23 +744,28 @@ test('场景 5: live-host /native-migration-status 与 /check-update 透传原�
       pluginDir,
       homeDir,
       stateDir,
-      _requestGithubUrl: async () => JSON.stringify([{
-        tag_name: `v${pkg.version}`,
-        name: `v${pkg.version}`,
-        draft: false,
-        prerelease: false,
-        html_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v${pkg.version}`,
-        assets: []
-      }])
+      _requestGithubUrl: async () =>
+        JSON.stringify([
+          {
+            tag_name: `v${pkg.version}`,
+            name: `v${pkg.version}`,
+            draft: false,
+            prerelease: false,
+            html_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v${pkg.version}`,
+            assets: []
+          }
+        ])
     });
     assert.equal(mismatchCheck.ok, true);
     assert.equal(mismatchCheck.hasUpdate, true);
     assert.equal(mismatchCheck.repairRequired, true);
     assert.ok(mismatchCheck.integrityIssues.includes('backend_mismatch_reported'));
-    assert.ok(mismatchCheck.integrityIssues.some(x => x.startsWith('runtime_renderer_mismatch:')));
+    assert.ok(
+      mismatchCheck.integrityIssues.some((x) => x.startsWith('runtime_renderer_mismatch:'))
+    );
   } finally {
     if (srv) {
-      await new Promise(r => {
+      await new Promise((r) => {
         srv.close(() => r());
         srv.closeAllConnections?.();
       });

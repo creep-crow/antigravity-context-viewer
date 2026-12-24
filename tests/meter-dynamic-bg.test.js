@@ -16,18 +16,21 @@ function createMockElement(tagName, ownerDoc) {
   const classSet = new Set();
   const styleProps = new Map();
 
-  const styleProxy = new Proxy({}, {
-    get(_, prop) {
-      if (prop === 'setProperty') return (k, v) => styleProps.set(String(k), String(v));
-      if (prop === 'removeProperty') return (k) => styleProps.delete(String(k));
-      if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
-      return styleProps.get(String(prop)) || '';
-    },
-    set(_, prop, val) {
-      styleProps.set(String(prop), String(val));
-      return true;
+  const styleProxy = new Proxy(
+    {},
+    {
+      get(_, prop) {
+        if (prop === 'setProperty') return (k, v) => styleProps.set(String(k), String(v));
+        if (prop === 'removeProperty') return (k) => styleProps.delete(String(k));
+        if (prop === 'getPropertyValue') return (k) => styleProps.get(String(k)) || '';
+        return styleProps.get(String(prop)) || '';
+      },
+      set(_, prop, val) {
+        styleProps.set(String(prop), String(val));
+        return true;
+      }
     }
-  });
+  );
 
   const el = {
     tagName: String(tagName || 'DIV').toUpperCase(),
@@ -49,20 +52,34 @@ function createMockElement(tagName, ownerDoc) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head) return true;
+        if (cur === ownerDoc.documentElement || cur === ownerDoc.body || cur === ownerDoc.head)
+          return true;
         cur = cur.parentElement;
       }
       return false;
     },
-    get id() { return attrs.get('id') || ''; },
-    set id(v) { attrs.set('id', String(v)); },
-    get className() { return Array.from(classSet).join(' '); },
+    get id() {
+      return attrs.get('id') || '';
+    },
+    set id(v) {
+      attrs.set('id', String(v));
+    },
+    get className() {
+      return Array.from(classSet).join(' ');
+    },
     set className(v) {
       classSet.clear();
-      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
+      String(v || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classSet.add(c));
     },
-    get firstChild() { return children[0] || null; },
-    get firstElementChild() { return children[0] || null; },
+    get firstChild() {
+      return children[0] || null;
+    },
+    get firstElementChild() {
+      return children[0] || null;
+    },
     get previousElementSibling() {
       if (!this.parentElement || !Array.isArray(this.parentElement.children)) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -81,8 +98,12 @@ function createMockElement(tagName, ownerDoc) {
       remove: (...cs) => cs.forEach((c) => classSet.delete(c)),
       toggle: (c, force) => {
         if (force === undefined) {
-          if (classSet.has(c)) { classSet.delete(c); return false; }
-          classSet.add(c); return true;
+          if (classSet.has(c)) {
+            classSet.delete(c);
+            return false;
+          }
+          classSet.add(c);
+          return true;
         }
         if (force) classSet.add(c);
         else classSet.delete(c);
@@ -90,10 +111,18 @@ function createMockElement(tagName, ownerDoc) {
       },
       contains: (c) => classSet.has(c)
     },
-    setAttribute(k, v) { attrs.set(String(k), String(v)); },
-    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-    hasAttribute(k) { return attrs.has(String(k)); },
-    removeAttribute(k) { attrs.delete(String(k)); },
+    setAttribute(k, v) {
+      attrs.set(String(k), String(v));
+    },
+    getAttribute(k) {
+      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+    },
+    hasAttribute(k) {
+      return attrs.has(String(k));
+    },
+    removeAttribute(k) {
+      attrs.delete(String(k));
+    },
     appendChild(child) {
       if (child.parentElement) child.remove();
       child.parentElement = this;
@@ -126,9 +155,14 @@ function createMockElement(tagName, ownerDoc) {
       const set = listeners.get(evObj.type);
       if (set) for (const fn of Array.from(set)) fn(evObj);
     },
-    getBoundingClientRect() { return { ...this.__rect }; },
+    getBoundingClientRect() {
+      return { ...this.__rect };
+    },
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) return classSet.has(p.slice(1));
@@ -158,8 +192,12 @@ function createMockElement(tagName, ownerDoc) {
       walk(this);
       return out;
     },
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
-    getElementById(id) { return this.querySelector(`#${id}`); },
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    },
+    getElementById(id) {
+      return this.querySelector(`#${id}`);
+    },
     getContext(kind) {
       if (kind === 'webgl') {
         if (!this.__webglSupported) return null;
@@ -173,23 +211,23 @@ function createMockElement(tagName, ownerDoc) {
           FLOAT: 5126,
           TRIANGLE_STRIP: 5,
           createShader: (t) => ({ t }),
-          shaderSource: () => { },
-          compileShader: () => { },
+          shaderSource: () => {},
+          compileShader: () => {},
           getShaderParameter: () => true,
-          deleteShader: () => { },
+          deleteShader: () => {},
           createProgram: () => ({}),
-          attachShader: () => { },
-          linkProgram: () => { },
+          attachShader: () => {},
+          linkProgram: () => {},
           getProgramParameter: () => true,
-          deleteProgram: () => { },
-          useProgram: () => { },
+          deleteProgram: () => {},
+          useProgram: () => {},
           createBuffer: () => ({}),
-          bindBuffer: () => { },
-          bufferData: () => { },
-          deleteBuffer: () => { },
+          bindBuffer: () => {},
+          bufferData: () => {},
+          deleteBuffer: () => {},
           getAttribLocation: () => 0,
-          enableVertexAttribArray: () => { },
-          vertexAttribPointer: () => { },
+          enableVertexAttribArray: () => {},
+          vertexAttribPointer: () => {},
           getUniformLocation: (_, name) => name,
           viewport: (...args) => this.__glCalls.push(['viewport', ...args]),
           uniform1f: (loc, v) => this.__glCalls.push(['u1f', loc, v]),
@@ -202,8 +240,8 @@ function createMockElement(tagName, ownerDoc) {
         return {
           fillStyle: '',
           fillRect: (...args) => this.__ctx2dCalls.push(['fillRect', ...args]),
-          createRadialGradient: () => ({ addColorStop: () => { } }),
-          createLinearGradient: () => ({ addColorStop: () => { } })
+          createRadialGradient: () => ({ addColorStop: () => {} }),
+          createLinearGradient: () => ({ addColorStop: () => {} })
         };
       }
       return null;
@@ -225,12 +263,16 @@ function createMockEnv(opts = {}) {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) { return createMockElement(tag, doc); },
+    createElement(tag) {
+      return createMockElement(tag, doc);
+    },
     addEventListener(ev, fn) {
       if (!docListeners.has(ev)) docListeners.set(ev, new Set());
       docListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) { docListeners.get(ev)?.delete(fn); },
+    removeEventListener(ev, fn) {
+      docListeners.get(ev)?.delete(fn);
+    },
     dispatchEvent(evObj) {
       const set = docListeners.get(evObj.type);
       if (set) for (const fn of Array.from(set)) fn(evObj);
@@ -240,8 +282,12 @@ function createMockEnv(opts = {}) {
       const b = doc.body.querySelectorAll(sel);
       return a.concat(b);
     },
-    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; },
-    getElementById(id) { return doc.querySelector(`#${id}`); }
+    querySelector(sel) {
+      return doc.querySelectorAll(sel)[0] || null;
+    },
+    getElementById(id) {
+      return doc.querySelector(`#${id}`);
+    }
   };
 
   doc.documentElement = createMockElement('html', doc);
@@ -257,8 +303,13 @@ function createMockEnv(opts = {}) {
       this.disconnected = false;
       observers.push(this);
     }
-    observe(el) { this.targets.add(el); }
-    disconnect() { this.targets.clear(); this.disconnected = true; }
+    observe(el) {
+      this.targets.add(el);
+    }
+    disconnect() {
+      this.targets.clear();
+      this.disconnected = true;
+    }
   }
 
   const win = {
@@ -280,7 +331,9 @@ function createMockEnv(opts = {}) {
       if (!winListeners.has(ev)) winListeners.set(ev, new Set());
       winListeners.get(ev).add(fn);
     },
-    removeEventListener(ev, fn) { winListeners.get(ev)?.delete(fn); }
+    removeEventListener(ev, fn) {
+      winListeners.get(ev)?.delete(fn);
+    }
   };
 
   const stepRaf = (dtMs = 16) => {
@@ -291,7 +344,16 @@ function createMockEnv(opts = {}) {
     return entries.length;
   };
 
-  return { doc, win, rafQueue, observers, stepRaf, setNow: (v) => { nowMs = v; } };
+  return {
+    doc,
+    win,
+    rafQueue,
+    observers,
+    stepRaf,
+    setNow: (v) => {
+      nowMs = v;
+    }
+  };
 }
 
 test('默认关闭策略与 17 项配置边界校验及持久化往返', () => {
@@ -341,7 +403,11 @@ test('默认关闭策略与 17 项配置边界校验及持久化往返', () => {
   assert.equal(clamped.dynamicBgThinkingMode, 'first');
   assert.equal(clamped.dynamicBgThinkingDurationMode, 'until_thinking_end');
   assert.equal(clamped.dynamicBgThinkingDurationSec, 120);
-  assert.equal(dynamicBgMod.normalizeDynamicBgConfig({ dynamicBgThinkingDurationSec: 1 }).dynamicBgThinkingDurationSec, 3);
+  assert.equal(
+    dynamicBgMod.normalizeDynamicBgConfig({ dynamicBgThinkingDurationSec: 1 })
+      .dynamicBgThinkingDurationSec,
+    3
+  );
   assert.equal(clamped.dynamicBgIntensity, 1.6);
   assert.equal(clamped.dynamicBgSpeed, 0.4);
   assert.equal(clamped.dynamicBgSpatialLag, 0);
@@ -360,28 +426,31 @@ test('默认关闭策略与 17 项配置边界校验及持久化往返', () => {
     assert.equal(initial.dynamicBg.dynamicBgThinkingDurationMode, 'until_thinking_end');
     assert.equal(initial.dynamicBg.dynamicBgThinkingDurationSec, 15);
 
-    const saveRes = collector.savePluginSettings({
-      dynamicBg: {
-        dynamicBgEnabled: true,
-        dynamicBgColorLogo: false,
-        dynamicBgScope: 'full',
-        dynamicBgSpread: 'wide',
-        dynamicBgDotTrigger: 'cold_only',
-        dynamicBgThinkingMode: 'every',
-        dynamicBgThinkingDurationMode: 'fixed_seconds',
-        dynamicBgThinkingDurationSec: 45,
-        dynamicBgAmbientTint: false,
-        dynamicBgTranslucentBubbles: false,
-        dynamicBgKeepInSettings: false,
-        dynamicBgIntensity: 1.35,
-        dynamicBgSpeed: 1.8,
-        dynamicBgSpatialLag: 0.42,
-        dynamicBgDepth: 0.72,
-        dynamicBgDotPitch: 10.5,
-        dynamicBgDotGlow: 1.45,
-        dynamicBgDotDuration: 2.8
-      }
-    }, { agDir: tmpDir });
+    const saveRes = collector.savePluginSettings(
+      {
+        dynamicBg: {
+          dynamicBgEnabled: true,
+          dynamicBgColorLogo: false,
+          dynamicBgScope: 'full',
+          dynamicBgSpread: 'wide',
+          dynamicBgDotTrigger: 'cold_only',
+          dynamicBgThinkingMode: 'every',
+          dynamicBgThinkingDurationMode: 'fixed_seconds',
+          dynamicBgThinkingDurationSec: 45,
+          dynamicBgAmbientTint: false,
+          dynamicBgTranslucentBubbles: false,
+          dynamicBgKeepInSettings: false,
+          dynamicBgIntensity: 1.35,
+          dynamicBgSpeed: 1.8,
+          dynamicBgSpatialLag: 0.42,
+          dynamicBgDepth: 0.72,
+          dynamicBgDotPitch: 10.5,
+          dynamicBgDotGlow: 1.45,
+          dynamicBgDotDuration: 2.8
+        }
+      },
+      { agDir: tmpDir }
+    );
     assert.equal(saveRes.ok, true);
 
     const reloaded = collector.getPluginSettings({ agDir: tmpDir });
@@ -467,7 +536,11 @@ test('新会话首轮单次播放、结束后释放画布恢复底色、屏蔽�
   assert.equal(ctrl.getMetrics().rafActive, false);
   assert.equal(env.observers.length, 0);
 
-  ctrl.setConfig({ dynamicBgEnabled: true, dynamicBgColorLogo: true, dynamicBgThinkingDurationMode: 'until_answer_end' });
+  ctrl.setConfig({
+    dynamicBgEnabled: true,
+    dynamicBgColorLogo: true,
+    dynamicBgThinkingDurationMode: 'until_answer_end'
+  });
   const mEntrance = ctrl.getMetrics();
   assert.equal(mEntrance.activeState, 'entrance');
   assert.equal(mEntrance.entranceTriggerCount, 1, '冷启动空会话只应触发一次开场点阵');
@@ -504,7 +577,11 @@ test('新会话首轮单次播放、结束后释放画布恢复底色、屏蔽�
   assert.equal(mThinking.rafActive, true);
   assert.equal(mThinking.rendererMode, 'webgl');
   assert.equal(mThinking.colorLogoMounted, false, '发言进入生成态后恢复原生 Logo 占位');
-  assert.equal(fadeMask.getAttribute('data-ag-dynbg-fade-mask'), 'true', '播放期必须隐藏滚动区底部实色渐变遮罩');
+  assert.equal(
+    fadeMask.getAttribute('data-ag-dynbg-fade-mask'),
+    'true',
+    '播放期必须隐藏滚动区底部实色渐变遮罩'
+  );
 
   const canvas = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
   assert.equal(canvas.width, Math.floor(1048 * 1.5), 'DPR 必须受上限 1.5 约束');
@@ -512,13 +589,27 @@ test('新会话首轮单次播放、结束后释放画布恢复底色、屏蔽�
 
   for (let i = 0; i < 20; i++) env.stepRaf(50);
   assert.ok(ctrl.getMetrics().weights.thinking > 0.5);
-  assert.ok(canvas.__glCalls.some((c) => c[0] === 'u3f' && c[1] === 'u_baseColor'), '必须将宿主真实底色传入 u_baseColor');
+  assert.ok(
+    canvas.__glCalls.some((c) => c[0] === 'u3f' && c[1] === 'u_baseColor'),
+    '必须将宿主真实底色传入 u_baseColor'
+  );
 
   const styleText = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_STYLE_TAG_ID).textContent;
-  assert.match(styleText, /html\.ag-dynbg-active \[data-testid="user-message"\][\s\S]*background-color:\s*transparent\s*!important/);
-  assert.match(styleText, /html\.ag-dynbg-active\.ag-dynbg-translucent-bubbles \[data-testid="user-message-bubble"\]/);
+  assert.match(
+    styleText,
+    /html\.ag-dynbg-active \[data-testid="user-message"\][\s\S]*background-color:\s*transparent\s*!important/
+  );
+  assert.match(
+    styleText,
+    /html\.ag-dynbg-active\.ag-dynbg-translucent-bubbles \[data-testid="user-message-bubble"\]/
+  );
 
-  ctrl.updateHostSignal({ route: 'conv-1', phase: 'streaming', isGenerating: true, streamingTps: 88 });
+  ctrl.updateHostSignal({
+    route: 'conv-1',
+    phase: 'streaming',
+    isGenerating: true,
+    streamingTps: 88
+  });
   assert.equal(ctrl.getMetrics().activeState, 'answering');
   for (let i = 0; i < 20; i++) env.stepRaf(50);
   assert.ok(ctrl.getMetrics().weights.answering > 0.5);
@@ -546,7 +637,11 @@ test('新会话首轮单次播放、结束后释放画布恢复底色、屏蔽�
   assert.equal(mAfterDone.pausedReason, 'idle_done');
   assert.equal(mAfterDone.canvasMounted, false, '结束后必须释放画布');
   assert.equal(mAfterDone.playbackPhase, 'completed');
-  assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-active'), false, '结束后必须移除 ag-dynbg-active 还原底色');
+  assert.equal(
+    env.doc.documentElement.classList.contains('ag-dynbg-active'),
+    false,
+    '结束后必须移除 ag-dynbg-active 还原底色'
+  );
   assert.equal(fadeMask.hasAttribute('data-ag-dynbg-fade-mask'), false, '结束后必须恢复滚动区遮罩');
 
   const userRow2 = env.doc.createElement('div');
@@ -555,7 +650,12 @@ test('新会话首轮单次播放、结束后释放画布恢复底色、屏蔽�
   ctrl.updateHostSignal({ route: 'conv-1', phase: 'waiting', isGenerating: true, streamingTps: 0 });
   assert.equal(ctrl.getMetrics().canvasMounted, false, '第二次发言不得再挂画布');
   assert.equal(ctrl.getMetrics().triggerCount, 1);
-  ctrl.updateHostSignal({ route: 'conv-1', phase: 'streaming', isGenerating: true, streamingTps: 90 });
+  ctrl.updateHostSignal({
+    route: 'conv-1',
+    phase: 'streaming',
+    isGenerating: true,
+    streamingTps: 90
+  });
   assert.equal(ctrl.getMetrics().canvasMounted, false);
   ctrl.updateHostSignal({ route: 'conv-1', phase: 'idle', isGenerating: false, streamingTps: 0 });
 
@@ -567,17 +667,32 @@ test('新会话首轮单次播放、结束后释放画布恢复底色、屏蔽�
   assert.equal(ctrl.getMetrics().canvasMounted, false);
   assert.equal(ctrl.getMetrics().triggerCount, 1);
 
-  ctrl.updateHostSignal({ route: 'conv-history', phase: 'idle', isGenerating: false, streamingTps: 0 });
+  ctrl.updateHostSignal({
+    route: 'conv-history',
+    phase: 'idle',
+    isGenerating: false,
+    streamingTps: 0
+  });
   assert.equal(ctrl.getMetrics().entranceTriggerCount, 1, '打开历史会话绝不补播开场点阵');
   assert.equal(ctrl.getMetrics().canvasMounted, false);
 
   userRow1.remove();
   userRow2.remove();
-  ctrl.updateHostSignal({ route: '', phase: 'idle', isGenerating: false, streamingTps: 0, isEmptyWelcome: true });
+  ctrl.updateHostSignal({
+    route: '',
+    phase: 'idle',
+    isGenerating: false,
+    streamingTps: 0,
+    isEmptyWelcome: true
+  });
   ctrl.setChatViewHidden(true);
   ctrl.setChatViewHidden(false);
   ctrl.syncTargets();
-  assert.equal(ctrl.getMetrics().entranceTriggerCount, 1, '切回空页、切页返回与挂载刷新均不得补播开场点阵');
+  assert.equal(
+    ctrl.getMetrics().entranceTriggerCount,
+    1,
+    '切回空页、切页返回与挂载刷新均不得补播开场点阵'
+  );
 
   ctrl.notifyNewSession();
   assert.equal(ctrl.getMetrics().activeState, 'entrance');
@@ -586,13 +701,25 @@ test('新会话首轮单次播放、结束后释放画布恢复底色、屏蔽�
   const userRowNew = env.doc.createElement('div');
   userRowNew.setAttribute('data-testid', 'user-message');
   stage.appendChild(userRowNew);
-  ctrl.updateHostSignal({ route: 'conv-2', phase: 'waiting', isGenerating: true, streamingTps: 0, isEmptyWelcome: false });
+  ctrl.updateHostSignal({
+    route: 'conv-2',
+    phase: 'waiting',
+    isGenerating: true,
+    streamingTps: 0,
+    isEmptyWelcome: false
+  });
   assert.equal(ctrl.getMetrics().triggerCount, 2, '新建另一条会话的首次发言必须正常播放');
   assert.equal(ctrl.getMetrics().canvasMounted, true);
   assert.equal(ctrl.getMetrics().activeState, 'thinking');
   for (let i = 0; i < 6; i++) env.stepRaf(50);
 
-  ctrl.updateHostSignal({ route: 'conv-2', phase: 'idle', isGenerating: false, streamingTps: 0, aborted: true });
+  ctrl.updateHostSignal({
+    route: 'conv-2',
+    phase: 'idle',
+    isGenerating: false,
+    streamingTps: 0,
+    aborted: true
+  });
   for (let i = 0; i < 120 && ctrl.getMetrics().rafActive; i++) {
     env.stepRaf(50);
   }
@@ -647,13 +774,24 @@ test('关闭总开关与彩色 Logo 开关后 DOM/Canvas/Observer/CSS 100% 干�
 
   ctrl.setConfig({ dynamicBgEnabled: true, dynamicBgColorLogo: true });
   assert.equal(ctrl.getMetrics().colorLogoMounted, true);
-  ctrl.updateHostSignal({ route: 'other-bg-conv', phase: 'streaming', isGenerating: true, streamingTps: 60, isBackground: true });
+  ctrl.updateHostSignal({
+    route: 'other-bg-conv',
+    phase: 'streaming',
+    isGenerating: true,
+    streamingTps: 60,
+    isBackground: true
+  });
   assert.equal(ctrl.getMetrics().triggerCount, 0, '后台其他会话绝不得干扰前台触发计数');
 
   const cleanUserMsg = env.doc.createElement('div');
   cleanUserMsg.setAttribute('data-testid', 'user-message');
   stage.appendChild(cleanUserMsg);
-  ctrl.updateHostSignal({ route: 'conv-clean', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+  ctrl.updateHostSignal({
+    route: 'conv-clean',
+    phase: 'waiting',
+    isGenerating: true,
+    streamingTps: 0
+  });
   assert.equal(ctrl.getMetrics().canvasMounted, true);
   assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-active'), true);
   ctrl.setConfig({ dynamicBgEnabled: false, dynamicBgColorLogo: true });
@@ -665,7 +803,11 @@ test('关闭总开关与彩色 Logo 开关后 DOM/Canvas/Observer/CSS 100% 干�
   assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-active'), false);
   assert.equal(stage.hasAttribute('data-ag-dynbg-surface'), false);
   assert.equal(origLogo.style.display, 'inline-block');
-  assert.equal(env.observers.every((o) => o.disconnected), true, '所有 ResizeObserver 必须已断开');
+  assert.equal(
+    env.observers.every((o) => o.disconnected),
+    true,
+    '所有 ResizeObserver 必须已断开'
+  );
 
   assert.equal(glowNode.isConnected, true);
   assert.equal(tfxNode.isConnected, true);
@@ -723,11 +865,27 @@ test('右栏分屏共存：aux-pane-split 打开右栏时主画布严格排除�
   const canvas = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
   assert.ok(canvas, '开启后应挂载动态背景画布');
   assert.equal(canvas.style.width, '604px', 'canvas 宽度必须严格贴合中间欢迎页，不得越界覆盖右栏');
-  assert.equal(welcomePane.getAttribute('data-ag-dynbg-surface'), 'true', '中间欢迎页主画布应透明化');
-  assert.equal(welcomeBgInner.getAttribute('data-ag-dynbg-surface'), 'true', '欢迎页内层黑底板应被透明化以透出 WebGL 背景');
-  assert.equal(splitShell.getAttribute('data-ag-dynbg-ancestor'), 'true', '外层分屏壳应标为透明祖先');
+  assert.equal(
+    welcomePane.getAttribute('data-ag-dynbg-surface'),
+    'true',
+    '中间欢迎页主画布应透明化'
+  );
+  assert.equal(
+    welcomeBgInner.getAttribute('data-ag-dynbg-surface'),
+    'true',
+    '欢迎页内层黑底板应被透明化以透出 WebGL 背景'
+  );
+  assert.equal(
+    splitShell.getAttribute('data-ag-dynbg-ancestor'),
+    'true',
+    '外层分屏壳应标为透明祖先'
+  );
   assert.equal(rightPane.hasAttribute('data-ag-dynbg-surface'), false, '右栏容器绝不得被透明化');
-  assert.equal(meterHost.hasAttribute('data-ag-dynbg-surface'), false, '右栏插件宿主绝不得被透明化');
+  assert.equal(
+    meterHost.hasAttribute('data-ag-dynbg-surface'),
+    false,
+    '右栏插件宿主绝不得被透明化'
+  );
 
   ctrl.dispose();
 });
@@ -745,7 +903,11 @@ test('20 语词条完整性、严格零中英文括号、设置页搜索索引�
     const entry = dynamicBgMod.DYNAMIC_BG_I18N[k];
     for (const lang of ['zh-CN', 'zh-TW', 'en']) {
       assert.ok(entry[lang] && entry[lang].length > 0, `缺少词条 ${k}.${lang}`);
-      assert.equal(bracketRe.test(entry[lang]), false, `词条 ${k}.${lang} 不得含中英文括号: ${entry[lang]}`);
+      assert.equal(
+        bracketRe.test(entry[lang]),
+        false,
+        `词条 ${k}.${lang} 不得含中英文括号: ${entry[lang]}`
+      );
     }
   }
 
@@ -756,7 +918,11 @@ test('20 语词条完整性、严格零中英文括号、设置页搜索索引�
     for (const k of keys) {
       assert.equal(typeof raw[k], 'string', `缺失 ${langMeta.code}.json -> ${k}`);
       assert.ok(raw[k].trim().length > 0, `空词条 ${langMeta.code}.json -> ${k}`);
-      assert.equal(bracketRe.test(raw[k]), false, `${langMeta.code}.json -> ${k} 含禁止括号: ${raw[k]}`);
+      assert.equal(
+        bracketRe.test(raw[k]),
+        false,
+        `${langMeta.code}.json -> ${k} 含禁止括号: ${raw[k]}`
+      );
     }
   }
 
@@ -765,7 +931,10 @@ test('20 语词条完整性、严格零中英文括号、设置页搜索索引�
   assert.equal(entries.length, 20);
   for (const item of entries) {
     assert.equal(item.subpage, 'appearance');
-    assert.ok(html.includes(`id="${item.targetId}"`), `设置页 HTML 必须包含搜索落点 #${item.targetId}`);
+    assert.ok(
+      html.includes(`id="${item.targetId}"`),
+      `设置页 HTML 必须包含搜索落点 #${item.targetId}`
+    );
   }
   const advEntries = entries.filter((e) => e.expandTarget === 'dbg-advanced');
   assert.equal(advEntries.length, 9, '折叠精调区全部 9 行必须携带 expandTarget=dbg-advanced');
@@ -820,19 +989,39 @@ test('浅色主题、平滑切主题、每次思考模式与全窗口仅思考�
   const msg = env.doc.createElement('div');
   msg.setAttribute('data-testid', 'user-message');
   stage.appendChild(msg);
-  ctrl.updateHostSignal({ route: 'conv-every', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+  ctrl.updateHostSignal({
+    route: 'conv-every',
+    phase: 'waiting',
+    isGenerating: true,
+    streamingTps: 0
+  });
   assert.equal(ctrl.getMetrics().triggerCount, 1);
   assert.equal(ctrl.getMetrics().fullImmersiveActive, true, '全窗口模式思考期必须启用整窗穿透');
   assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-full-immersive'), true);
   assert.equal(leftSide.getAttribute('data-ag-dynbg-chrome'), 'sidebar');
   assert.equal(rightSide.getAttribute('data-ag-dynbg-chrome'), 'right-sidebar');
 
-  ctrl.updateHostSignal({ route: 'conv-every', phase: 'streaming', isGenerating: true, streamingTps: 70 });
+  ctrl.updateHostSignal({
+    route: 'conv-every',
+    phase: 'streaming',
+    isGenerating: true,
+    streamingTps: 70
+  });
   assert.equal(ctrl.getMetrics().fullImmersiveActive, false, '进入回答阶段必须恢复原生表面');
   assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-full-immersive'), false);
-  ctrl.updateHostSignal({ route: 'conv-every', phase: 'idle', isGenerating: false, streamingTps: 0 });
+  ctrl.updateHostSignal({
+    route: 'conv-every',
+    phase: 'idle',
+    isGenerating: false,
+    streamingTps: 0
+  });
 
-  ctrl.updateHostSignal({ route: 'conv-every', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+  ctrl.updateHostSignal({
+    route: 'conv-every',
+    phase: 'waiting',
+    isGenerating: true,
+    streamingTps: 0
+  });
   assert.equal(ctrl.getMetrics().triggerCount, 2, '每次思考模式下第 2 轮必须再次触发');
   assert.equal(ctrl.getMetrics().fullImmersiveActive, true);
 
@@ -876,12 +1065,22 @@ test('追加需求：切走切回恢复进行中思考动画、切空闲立即�
   assert.equal(ctrl.getMetrics().canvasMounted, false, '切到空闲会话 B 必须立即释放画布恢复原生');
   assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-active'), false);
 
-  ctrl.updateHostSignal({ route: 'sess-A', phase: 'waiting', isGenerating: true, isBackground: true, foregroundRoute: 'sess-B' });
+  ctrl.updateHostSignal({
+    route: 'sess-A',
+    phase: 'waiting',
+    isGenerating: true,
+    isBackground: true,
+    foregroundRoute: 'sess-B'
+  });
   assert.equal(ctrl.getMetrics().canvasMounted, false, '后台会话状态变化不得染色前台空闲会话 B');
 
   liveSig = { route: 'sess-A', phase: 'waiting', isGenerating: true, streamingTps: 0 };
   ctrl.updateHostSignal(liveSig);
-  assert.equal(ctrl.getMetrics().activeState, 'thinking', '切回仍在思考的会话 A 必须立即恢复思考动画');
+  assert.equal(
+    ctrl.getMetrics().activeState,
+    'thinking',
+    '切回仍在思考的会话 A 必须立即恢复思考动画'
+  );
   assert.equal(ctrl.getMetrics().canvasMounted, true);
   assert.equal(ctrl.getMetrics().rafActive, true);
   assert.equal(ctrl.getMetrics().triggerCount, 1, '切回同一轮思考绝不重复增加触发计数');
@@ -910,7 +1109,11 @@ test('追加需求：切走切回恢复进行中思考动画、切空闲立即�
 
   liveSig = { route: 'sess-A', phase: 'waiting', isGenerating: true, streamingTps: 0 };
   ctrl.updateHostSignal(liveSig);
-  assert.equal(ctrl.getMetrics().canvasMounted, false, '仅首次模式下同一会话第二轮思考不得启动动画');
+  assert.equal(
+    ctrl.getMetrics().canvasMounted,
+    false,
+    '仅首次模式下同一会话第二轮思考不得启动动画'
+  );
   assert.equal(ctrl.getMetrics().triggerCount, 1);
 
   ctrl.dispose();
@@ -953,7 +1156,12 @@ test('设置页动态背景实时预览卡：共用引擎、展开运行、收�
   const f1 = pv.getMetrics().frameCount;
   pv.setMode('entrance');
   pv.setThemeMode('light');
-  pv.setConfig({ dynamicBgEnabled: true, dynamicBgDotPitch: 6.5, dynamicBgIntensity: 1.4, dynamicBgDotTrigger: 'cold_only' });
+  pv.setConfig({
+    dynamicBgEnabled: true,
+    dynamicBgDotPitch: 6.5,
+    dynamicBgIntensity: 1.4,
+    dynamicBgDotTrigger: 'cold_only'
+  });
   assert.ok(pv.getMetrics().frameCount > f1, '调整参数与切换状态/主题后应立即实时重绘');
   assert.equal(pv.getMetrics().effectiveLight, true);
   assert.equal(pv.getMetrics().dotTrigger, 'cold_only');
@@ -961,7 +1169,11 @@ test('设置页动态背景实时预览卡：共用引擎、展开运行、收�
 
   pv.setMode('thinking');
   for (const mode of ['until_thinking_end', 'until_answer_end', 'fixed_seconds']) {
-    pv.setConfig({ dynamicBgEnabled: true, dynamicBgThinkingDurationMode: mode, dynamicBgThinkingDurationSec: 12 });
+    pv.setConfig({
+      dynamicBgEnabled: true,
+      dynamicBgThinkingDurationMode: mode,
+      dynamicBgThinkingDurationSec: 12
+    });
     assert.equal(pv.getMetrics().thinkingDurationMode, mode);
     assert.equal(stage.getAttribute('data-thinking-duration-mode'), mode);
   }
@@ -1100,7 +1312,10 @@ test('空会话背景停帧后不被清空：preserveDrawingBuffer 为 true、sy
   });
   ctrl.start();
 
-  assert.ok(capturedWebglOpts && capturedWebglOpts.preserveDrawingBuffer === true, 'WebGL 必须启用 preserveDrawingBuffer 防止停帧清黑');
+  assert.ok(
+    capturedWebglOpts && capturedWebglOpts.preserveDrawingBuffer === true,
+    'WebGL 必须启用 preserveDrawingBuffer 防止停帧清黑'
+  );
 
   for (let i = 0; i < 80 && ctrl.getMetrics().rafActive; i++) {
     env.stepRaf(50);
@@ -1115,8 +1330,13 @@ test('空会话背景停帧后不被清空：preserveDrawingBuffer 为 true、sy
   let curW = canvas.width;
   Object.defineProperty(canvas, 'width', {
     configurable: true,
-    get() { return curW; },
-    set(v) { widthWrites += 1; curW = v; }
+    get() {
+      return curW;
+    },
+    set(v) {
+      widthWrites += 1;
+      curW = v;
+    }
   });
 
   const frameBefore = ctrl.getMetrics().frameCount;
@@ -1128,10 +1348,16 @@ test('空会话背景停帧后不被清空：preserveDrawingBuffer 为 true、sy
   stage.__rect = { left: 260, top: 40, width: 880, height: 760 };
   ctrl.syncTargets();
   assert.equal(widthWrites, 1, '尺寸真实变化时才更新 canvas.width');
-  assert.ok(ctrl.getMetrics().frameCount > frameBefore, '尺寸变化清空缓冲后必须立即同步重绘一帧防止黑屏');
+  assert.ok(
+    ctrl.getMetrics().frameCount > frameBefore,
+    '尺寸变化清空缓冲后必须立即同步重绘一帧防止黑屏'
+  );
 
   const styleTag = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_STYLE_TAG_ID);
-  assert.ok(styleTag && styleTag.textContent.includes('div.pointer-events-none.bottom-0[style*="linear-gradient"]'));
+  assert.ok(
+    styleTag &&
+      styleTag.textContent.includes('div.pointer-events-none.bottom-0[style*="linear-gradient"]')
+  );
   assert.ok(styleTag.textContent.includes('html.ag-dynbg-active'));
 
   ctrl.dispose();
@@ -1157,22 +1383,43 @@ test('思考极光三种持续时间模式、切回剩余时长不重计时、�
     const ctrl = dynamicBgMod.createDynamicBgController({
       document: env.doc,
       window: env.win,
-      initialConfig: { dynamicBgEnabled: true, dynamicBgThinkingDurationMode: 'until_thinking_end', dynamicBgScope: 'full' },
+      initialConfig: {
+        dynamicBgEnabled: true,
+        dynamicBgThinkingDurationMode: 'until_thinking_end',
+        dynamicBgScope: 'full'
+      },
       getIsLightTheme: () => false,
       getMainStageEl: () => stage
     });
     ctrl.start();
 
-    ctrl.updateHostSignal({ route: 'sess-think-dom', phase: 'streaming', isGenerating: true, streamingTps: 68 });
-    assert.equal(ctrl.getMetrics().activeState, 'thinking', 'DOM 仍在思考时不得被 streamingTps 误判为回答开始');
+    ctrl.updateHostSignal({
+      route: 'sess-think-dom',
+      phase: 'streaming',
+      isGenerating: true,
+      streamingTps: 68
+    });
+    assert.equal(
+      ctrl.getMetrics().activeState,
+      'thinking',
+      'DOM 仍在思考时不得被 streamingTps 误判为回答开始'
+    );
     assert.equal(ctrl.getMetrics().fullImmersiveActive, true);
     for (let i = 0; i < 20; i++) env.stepRaf(50);
 
     shimmer.className = '';
     shimmer.textContent = 'Thought for 35s';
-    ctrl.updateHostSignal({ route: 'sess-think-dom', phase: 'streaming', isGenerating: true, streamingTps: 75 });
+    ctrl.updateHostSignal({
+      route: 'sess-think-dom',
+      phase: 'streaming',
+      isGenerating: true,
+      streamingTps: 75
+    });
     assert.equal(ctrl.getMetrics().activeState, 'done');
-    assert.ok(ctrl.getMetrics().weights.thinking > 0.5, '退场必须平滑淡出，刚进入回答时权重不得瞬间归零');
+    assert.ok(
+      ctrl.getMetrics().weights.thinking > 0.5,
+      '退场必须平滑淡出，刚进入回答时权重不得瞬间归零'
+    );
     env.stepRaf(100);
     assert.ok(ctrl.getMetrics().weights.thinking > 0.1, '淡出 100ms 时仍应处于过渡态');
     for (let i = 0; i < 14 && ctrl.getMetrics().rafActive; i++) env.stepRaf(50);
@@ -1203,24 +1450,48 @@ test('思考极光三种持续时间模式、切回剩余时长不重计时、�
     });
     ctrl.start();
 
-    ctrl.updateHostSignal({ route: 'sess-ans', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+    ctrl.updateHostSignal({
+      route: 'sess-ans',
+      phase: 'waiting',
+      isGenerating: true,
+      streamingTps: 0
+    });
     assert.equal(ctrl.getMetrics().activeState, 'thinking');
     assert.equal(ctrl.getMetrics().fullImmersiveActive, true);
     for (let i = 0; i < 15; i++) env.stepRaf(50);
 
-    ctrl.updateHostSignal({ route: 'sess-ans', phase: 'streaming', isGenerating: true, streamingTps: 80 });
+    ctrl.updateHostSignal({
+      route: 'sess-ans',
+      phase: 'streaming',
+      isGenerating: true,
+      streamingTps: 80
+    });
     assert.equal(ctrl.getMetrics().activeState, 'answering');
-    assert.equal(ctrl.getMetrics().fullImmersiveActive, true, '直至回答结束模式下全窗口透明必须持续到回答结束');
+    assert.equal(
+      ctrl.getMetrics().fullImmersiveActive,
+      true,
+      '直至回答结束模式下全窗口透明必须持续到回答结束'
+    );
     for (let i = 0; i < 20; i++) env.stepRaf(50);
     assert.equal(ctrl.getMetrics().canvasMounted, true);
 
-    ctrl.updateHostSignal({ route: 'sess-ans', phase: 'idle', isGenerating: false, streamingTps: 0 });
+    ctrl.updateHostSignal({
+      route: 'sess-ans',
+      phase: 'idle',
+      isGenerating: false,
+      streamingTps: 0
+    });
     assert.equal(ctrl.getMetrics().activeState, 'done');
     assert.ok(ctrl.getMetrics().weights.answering > 0.2, '回答结束必须平滑淡出');
     for (let i = 0; i < 20 && ctrl.getMetrics().rafActive; i++) env.stepRaf(50);
     assert.equal(ctrl.getMetrics().canvasMounted, false);
 
-    ctrl.updateHostSignal({ route: 'sess-ans', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+    ctrl.updateHostSignal({
+      route: 'sess-ans',
+      phase: 'waiting',
+      isGenerating: true,
+      streamingTps: 0
+    });
     assert.equal(ctrl.getMetrics().activeState, 'thinking');
     for (let i = 0; i < 10; i++) env.stepRaf(50);
     ctrl.updateHostSignal({ route: 'sess-ans', phase: 'idle', isGenerating: false, aborted: true });
@@ -1229,7 +1500,12 @@ test('思考极光三种持续时间模式、切回剩余时长不重计时、�
     for (let i = 0; i < 20 && ctrl.getMetrics().rafActive; i++) env.stepRaf(50);
     assert.equal(ctrl.getMetrics().canvasMounted, false);
 
-    ctrl.updateHostSignal({ route: 'sess-ans', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+    ctrl.updateHostSignal({
+      route: 'sess-ans',
+      phase: 'waiting',
+      isGenerating: true,
+      streamingTps: 0
+    });
     for (let i = 0; i < 10; i++) env.stepRaf(50);
     ctrl.updateHostSignal({ route: 'sess-ans', phase: 'idle', isGenerating: false, failed: true });
     assert.equal(ctrl.getMetrics().activeState, 'done');
@@ -1261,7 +1537,12 @@ test('思考极光三种持续时间模式、切回剩余时长不重计时、�
     ctrl.start();
 
     env.setNow(10000);
-    ctrl.updateHostSignal({ route: 'sess-fixed', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+    ctrl.updateHostSignal({
+      route: 'sess-fixed',
+      phase: 'waiting',
+      isGenerating: true,
+      streamingTps: 0
+    });
     assert.equal(ctrl.getMetrics().activeState, 'thinking');
     assert.equal(ctrl.getMetrics().activeRoundRemainingMs, 10000);
 
@@ -1270,9 +1551,18 @@ test('思考极光三种持续时间模式、切回剩余时长不重计时、�
     assert.equal(ctrl.getMetrics().canvasMounted, false);
 
     env.setNow(17000);
-    ctrl.updateHostSignal({ route: 'sess-fixed', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+    ctrl.updateHostSignal({
+      route: 'sess-fixed',
+      phase: 'waiting',
+      isGenerating: true,
+      streamingTps: 0
+    });
     assert.equal(ctrl.getMetrics().activeState, 'thinking');
-    assert.equal(ctrl.getMetrics().activeRoundRemainingMs, 3000, '切回必须按本轮开始时间计算剩余时长，绝不重新计时');
+    assert.equal(
+      ctrl.getMetrics().activeRoundRemainingMs,
+      3000,
+      '切回必须按本轮开始时间计算剩余时长，绝不重新计时'
+    );
     for (let i = 0; i < 6; i++) env.stepRaf(50);
 
     env.setNow(20100);
@@ -1282,12 +1572,22 @@ test('思考极光三种持续时间模式、切回剩余时长不重计时、�
     for (let i = 0; i < 20 && ctrl.getMetrics().rafActive; i++) env.stepRaf(50);
     assert.equal(ctrl.getMetrics().canvasMounted, false);
 
-    ctrl.updateHostSignal({ route: 'sess-fixed', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+    ctrl.updateHostSignal({
+      route: 'sess-fixed',
+      phase: 'waiting',
+      isGenerating: true,
+      streamingTps: 0
+    });
     assert.equal(ctrl.getMetrics().canvasMounted, false, '本轮已到期退场后在结束前不得重播');
 
     ctrl.updateHostSignal({ route: 'sess-fixed', phase: 'idle', isGenerating: false });
     env.setNow(30000);
-    ctrl.updateHostSignal({ route: 'sess-fixed', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+    ctrl.updateHostSignal({
+      route: 'sess-fixed',
+      phase: 'waiting',
+      isGenerating: true,
+      streamingTps: 0
+    });
     assert.equal(ctrl.getMetrics().activeState, 'thinking');
     for (let i = 0; i < 8; i++) env.stepRaf(50);
     env.setNow(32000);
@@ -1348,11 +1648,25 @@ test('思考期除输入框外全元素透明毛玻璃化（深浅模式、6 个
     const uRow = env.doc.createElement('div');
     uRow.setAttribute('data-testid', 'conversation-row-sidebar');
     uRow.style.backgroundColor = 'rgb(45, 46, 54)';
-    uRow.__rect = { left: 12, top: 220 + idx * 36, width: 216, height: 32, right: 228, bottom: 252 + idx * 36 };
+    uRow.__rect = {
+      left: 12,
+      top: 220 + idx * 36,
+      width: 216,
+      height: 32,
+      right: 228,
+      bottom: 252 + idx * 36
+    };
     const uLink = env.doc.createElement('a');
     uLink.setAttribute('href', `/c/unselected-${idx}`);
     uLink.style.backgroundColor = 'rgb(45, 46, 54)';
-    uLink.__rect = { left: 12, top: 220 + idx * 36, width: 216, height: 32, right: 228, bottom: 252 + idx * 36 };
+    uLink.__rect = {
+      left: 12,
+      top: 220 + idx * 36,
+      width: 216,
+      height: 32,
+      right: 228,
+      bottom: 252 + idx * 36
+    };
     uRow.appendChild(uLink);
     sidebar.appendChild(uRow);
     hoveredUnselectedRows.push({ row: uRow, link: uLink });
@@ -1417,58 +1731,190 @@ test('思考期除输入框外全元素透明毛玻璃化（深浅模式、6 个
   ctrl.start();
   ctrl.setStateForTest('thinking');
 
-  assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-thinking'), true, '思考期根节点应挂 ag-dynbg-thinking');
+  assert.equal(
+    env.doc.documentElement.classList.contains('ag-dynbg-thinking'),
+    true,
+    '思考期根节点应挂 ag-dynbg-thinking'
+  );
   for (const h of shadowHosts) {
-    assert.equal(h.getAttribute('data-dynbg-thinking'), 'true', `Shadow 宿主 #${h.id} 应同步 data-dynbg-thinking`);
+    assert.equal(
+      h.getAttribute('data-dynbg-thinking'),
+      'true',
+      `Shadow 宿主 #${h.id} 应同步 data-dynbg-thinking`
+    );
   }
-  assert.equal(newChatBtn.getAttribute('data-ag-dynbg-glass'), 'chip', '新建会话按钮在思考期应透明毛玻璃化');
-  assert.equal(opaqueSideBtn.getAttribute('data-ag-dynbg-glass'), 'chip', '侧栏固有底色按钮在思考期应稳定保持 chip');
-  assert.equal(filterChip.hasAttribute('data-ag-dynbg-glass'), false, '侧栏状态筛选胶囊由专属 CSS 驱动，绝不得被打上通用 chip 引起颜色乒乓频闪');
+  assert.equal(
+    newChatBtn.getAttribute('data-ag-dynbg-glass'),
+    'chip',
+    '新建会话按钮在思考期应透明毛玻璃化'
+  );
+  assert.equal(
+    opaqueSideBtn.getAttribute('data-ag-dynbg-glass'),
+    'chip',
+    '侧栏固有底色按钮在思考期应稳定保持 chip'
+  );
+  assert.equal(
+    filterChip.hasAttribute('data-ag-dynbg-glass'),
+    false,
+    '侧栏状态筛选胶囊由专属 CSS 驱动，绝不得被打上通用 chip 引起颜色乒乓频闪'
+  );
   for (let tick = 0; tick < 6; tick += 1) {
     ctrl.setStateForTest('thinking');
-    assert.equal(opaqueSideBtn.getAttribute('data-ag-dynbg-glass'), 'chip', `第 ${tick + 1} 轮刷新时固有底色按钮必须稳定保持 chip，不得乒乓闪烁`);
-    assert.equal(filterChip.hasAttribute('data-ag-dynbg-glass'), false, `第 ${tick + 1} 轮刷新时状态筛选胶囊不得被打通用 chip`);
+    assert.equal(
+      opaqueSideBtn.getAttribute('data-ag-dynbg-glass'),
+      'chip',
+      `第 ${tick + 1} 轮刷新时固有底色按钮必须稳定保持 chip，不得乒乓闪烁`
+    );
+    assert.equal(
+      filterChip.hasAttribute('data-ag-dynbg-glass'),
+      false,
+      `第 ${tick + 1} 轮刷新时状态筛选胶囊不得被打通用 chip`
+    );
   }
-  assert.equal(activeRow.getAttribute('data-ag-dynbg-glass'), 'chip', '当前选中会话行在思考期应透明毛玻璃化');
+  assert.equal(
+    activeRow.getAttribute('data-ag-dynbg-glass'),
+    'chip',
+    '当前选中会话行在思考期应透明毛玻璃化'
+  );
   for (const { row, link } of hoveredUnselectedRows) {
-    assert.equal(row.hasAttribute('data-ag-dynbg-glass'), false, '未选中的会话行即使扫过时出现悬停底色也绝不得粘连 data-ag-dynbg-glass');
-    assert.equal(link.hasAttribute('data-ag-dynbg-glass'), false, '会话行内部链接绝不得被粘连 data-ag-dynbg-glass');
+    assert.equal(
+      row.hasAttribute('data-ag-dynbg-glass'),
+      false,
+      '未选中的会话行即使扫过时出现悬停底色也绝不得粘连 data-ag-dynbg-glass'
+    );
+    assert.equal(
+      link.hasAttribute('data-ag-dynbg-glass'),
+      false,
+      '会话行内部链接绝不得被粘连 data-ag-dynbg-glass'
+    );
   }
-  assert.equal(topRightBtn.getAttribute('data-ag-dynbg-glass'), 'chip-subtle', '右上角工具/侧边栏按钮在思考期应透明毛玻璃化');
-  assert.equal(auxToggleBtn.getAttribute('data-ag-dynbg-glass'), 'chip', '右上角切换侧面板按钮 toggle-aux-sidebar 在思考期应透明毛玻璃化');
-  assert.equal(auxToggleWrap.getAttribute('data-ag-dynbg-glass'), 'aux-toggle-wrap', '切换侧面板按钮外包壳在思考期应去实心底');
-  assert.equal(bubble.getAttribute('data-ag-dynbg-glass'), 'bubble', '用户提问气泡在思考期应透明毛玻璃化');
-  assert.equal(composer.hasAttribute('data-ag-dynbg-glass'), false, '输入框本身绝不得打 data-ag-dynbg-glass');
+  assert.equal(
+    topRightBtn.getAttribute('data-ag-dynbg-glass'),
+    'chip-subtle',
+    '右上角工具/侧边栏按钮在思考期应透明毛玻璃化'
+  );
+  assert.equal(
+    auxToggleBtn.getAttribute('data-ag-dynbg-glass'),
+    'chip',
+    '右上角切换侧面板按钮 toggle-aux-sidebar 在思考期应透明毛玻璃化'
+  );
+  assert.equal(
+    auxToggleWrap.getAttribute('data-ag-dynbg-glass'),
+    'aux-toggle-wrap',
+    '切换侧面板按钮外包壳在思考期应去实心底'
+  );
+  assert.equal(
+    bubble.getAttribute('data-ag-dynbg-glass'),
+    'bubble',
+    '用户提问气泡在思考期应透明毛玻璃化'
+  );
+  assert.equal(
+    composer.hasAttribute('data-ag-dynbg-glass'),
+    false,
+    '输入框本身绝不得打 data-ag-dynbg-glass'
+  );
 
   const styleText = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_STYLE_TAG_ID)?.textContent || '';
-  assert.match(styleText, /html\.ag-dynbg-active\.ag-dynbg-light[\s\S]*?\.surface-composer[\s\S]*?rgba\(255,\s*255,\s*255,\s*0\.84\)/, '浅色输入框应具备轻度透明微毛玻璃规则');
-  assert.doesNotMatch(styleText, /html\.ag-dynbg-active\.ag-dynbg-full-immersive\s+\[data-ag-dynbg-chrome="composer"\]/, '深色输入框不得被强制透明覆盖');
-  assert.match(styleText, /\[data-testid="toggle-aux-sidebar"\]/, '应包含切换侧面板按钮的毛玻璃样式规则');
-  assert.match(styleText, /\[data-testid="conversation-row-sidebar"\]:hover[\s\S]*?backdrop-filter:\s*blur\(14px\)/, '悬停会话行在思考期应具备透明毛玻璃高亮样式');
-  assert.match(styleText, /\[data-testid="conversation-row-sidebar"\]\s+\.agy-row-actions[\s\S]*?background:\s*transparent\s*!important/, '思考期应透明化 .agy-row-actions 消除实心遮罩贴片');
-  assert.doesNotMatch(styleText, /\[data-testid="conversation-row-sidebar"\]:hover\s*>\s*:not\(\.agy-row-actions\)/, '严禁对整行子容器加 mask-image 误遮挡 .agy-row-actions 内的图钉归档更多三图标');
-  assert.match(styleText, /\[data-testid="conversation-row-sidebar"\]:hover\s+\.agy-row-actions[\s\S]*?opacity:\s*1\s*!important[\s\S]*?pointer-events:\s*auto\s*!important/, '思考期悬停会话行必须保持图钉归档更多三图标可见且可点击');
-  assert.match(styleText, /\[data-testid="conversation-row-sidebar"\]:hover\s+span\.truncate[\s\S]*?padding-right:\s*76px\s*!important/, '思考期悬停会话行仅由标题叶子节点右侧留白避让动作图标');
-  assert.match(styleText, /\[data-pinned="true"\]:not\(:hover\):not\(:focus-within\)\s+\.agy-row-actions[\s\S]*?opacity:\s*0\s*!important/, '已置顶行非悬停态应隐藏动作区与图钉（仿 Codex 简洁样式且免 :has 零回流）');
-  assert.doesNotMatch(styleText, /\[data-ag-row-time="true"\][\s\S]*?margin-right:\s*26px\s*!important/, '已置顶行非悬停无常驻图钉后不应强行左移时间标签');
-  assert.match(styleText, /html\.ag-dynbg-active\.ag-dynbg-light\s+\[data-ag-dynbg-chrome="composer-outer"\][\s\S]*?background-color:\s*transparent\s*!important/, '浅色模式外层无圆角输入容器必须强制透明，禁止露出直角方形底块');
+  assert.match(
+    styleText,
+    /html\.ag-dynbg-active\.ag-dynbg-light[\s\S]*?\.surface-composer[\s\S]*?rgba\(255,\s*255,\s*255,\s*0\.84\)/,
+    '浅色输入框应具备轻度透明微毛玻璃规则'
+  );
+  assert.doesNotMatch(
+    styleText,
+    /html\.ag-dynbg-active\.ag-dynbg-full-immersive\s+\[data-ag-dynbg-chrome="composer"\]/,
+    '深色输入框不得被强制透明覆盖'
+  );
+  assert.match(
+    styleText,
+    /\[data-testid="toggle-aux-sidebar"\]/,
+    '应包含切换侧面板按钮的毛玻璃样式规则'
+  );
+  assert.match(
+    styleText,
+    /\[data-testid="conversation-row-sidebar"\]:hover[\s\S]*?backdrop-filter:\s*blur\(14px\)/,
+    '悬停会话行在思考期应具备透明毛玻璃高亮样式'
+  );
+  assert.match(
+    styleText,
+    /\[data-testid="conversation-row-sidebar"\]\s+\.agy-row-actions[\s\S]*?background:\s*transparent\s*!important/,
+    '思考期应透明化 .agy-row-actions 消除实心遮罩贴片'
+  );
+  assert.doesNotMatch(
+    styleText,
+    /\[data-testid="conversation-row-sidebar"\]:hover\s*>\s*:not\(\.agy-row-actions\)/,
+    '严禁对整行子容器加 mask-image 误遮挡 .agy-row-actions 内的图钉归档更多三图标'
+  );
+  assert.match(
+    styleText,
+    /\[data-testid="conversation-row-sidebar"\]:hover\s+\.agy-row-actions[\s\S]*?opacity:\s*1\s*!important[\s\S]*?pointer-events:\s*auto\s*!important/,
+    '思考期悬停会话行必须保持图钉归档更多三图标可见且可点击'
+  );
+  assert.match(
+    styleText,
+    /\[data-testid="conversation-row-sidebar"\]:hover\s+span\.truncate[\s\S]*?padding-right:\s*76px\s*!important/,
+    '思考期悬停会话行仅由标题叶子节点右侧留白避让动作图标'
+  );
+  assert.match(
+    styleText,
+    /\[data-pinned="true"\]:not\(:hover\):not\(:focus-within\)\s+\.agy-row-actions[\s\S]*?opacity:\s*0\s*!important/,
+    '已置顶行非悬停态应隐藏动作区与图钉（仿 Codex 简洁样式且免 :has 零回流）'
+  );
+  assert.doesNotMatch(
+    styleText,
+    /\[data-ag-row-time="true"\][\s\S]*?margin-right:\s*26px\s*!important/,
+    '已置顶行非悬停无常驻图钉后不应强行左移时间标签'
+  );
+  assert.match(
+    styleText,
+    /html\.ag-dynbg-active\.ag-dynbg-light\s+\[data-ag-dynbg-chrome="composer-outer"\][\s\S]*?background-color:\s*transparent\s*!important/,
+    '浅色模式外层无圆角输入容器必须强制透明，禁止露出直角方形底块'
+  );
 
   ctrl.setStateForTest('answering');
-  assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-thinking'), true, '回答持续极光期间仍应保持 ag-dynbg-thinking 毛玻璃材质');
-  assert.match(styleText, /ag-dynbg-full-immersive \[data-ag-dynbg-chrome="sidebar"\] \[data-testid="conversation-row-sidebar"\][\s\S]*?backdrop-filter:\s*none\s*!important/, '全窗口侧栏已开启毛玻璃时内部会话行不再叠加第二层 backdrop-filter 防止旋转图标频闪');
-  assert.equal(dynamicBgMod.DYNAMIC_BG_DEFAULTS.dynamicBgKeepInSettings, true, '打开设置时保持动态背景开关默认应为开启');
+  assert.equal(
+    env.doc.documentElement.classList.contains('ag-dynbg-thinking'),
+    true,
+    '回答持续极光期间仍应保持 ag-dynbg-thinking 毛玻璃材质'
+  );
+  assert.match(
+    styleText,
+    /ag-dynbg-full-immersive \[data-ag-dynbg-chrome="sidebar"\] \[data-testid="conversation-row-sidebar"\][\s\S]*?backdrop-filter:\s*none\s*!important/,
+    '全窗口侧栏已开启毛玻璃时内部会话行不再叠加第二层 backdrop-filter 防止旋转图标频闪'
+  );
+  assert.equal(
+    dynamicBgMod.DYNAMIC_BG_DEFAULTS.dynamicBgKeepInSettings,
+    true,
+    '打开设置时保持动态背景开关默认应为开启'
+  );
 
   ctrl.setStateForTest('done');
   for (let i = 0; i < 30 && ctrl.getMetrics().rafActive; i++) env.stepRaf(50);
-  assert.equal(env.doc.documentElement.classList.contains('ag-dynbg-thinking'), false, '退场后应移除 ag-dynbg-thinking');
+  assert.equal(
+    env.doc.documentElement.classList.contains('ag-dynbg-thinking'),
+    false,
+    '退场后应移除 ag-dynbg-thinking'
+  );
   for (const h of shadowHosts) {
-    assert.equal(h.hasAttribute('data-dynbg-thinking'), false, `退场后 #${h.id} 应清理 data-dynbg-thinking`);
+    assert.equal(
+      h.hasAttribute('data-dynbg-thinking'),
+      false,
+      `退场后 #${h.id} 应清理 data-dynbg-thinking`
+    );
   }
   assert.equal(newChatBtn.hasAttribute('data-ag-dynbg-glass'), false, '退场后新建会话按钮应还原');
   assert.equal(activeRow.hasAttribute('data-ag-dynbg-glass'), false, '退场后当前选中会话行应还原');
   assert.equal(topRightBtn.hasAttribute('data-ag-dynbg-glass'), false, '退场后右上角按钮应还原');
-  assert.equal(auxToggleBtn.hasAttribute('data-ag-dynbg-glass'), false, '退场后切换侧面板按钮应还原');
-  assert.equal(auxToggleWrap.hasAttribute('data-ag-dynbg-glass'), false, '退场后切换侧面板外包壳应还原');
+  assert.equal(
+    auxToggleBtn.hasAttribute('data-ag-dynbg-glass'),
+    false,
+    '退场后切换侧面板按钮应还原'
+  );
+  assert.equal(
+    auxToggleWrap.hasAttribute('data-ag-dynbg-glass'),
+    false,
+    '退场后切换侧面板外包壳应还原'
+  );
   assert.equal(bubble.hasAttribute('data-ag-dynbg-glass'), false, '退场后用户气泡应还原');
 
   ctrl.dispose();
@@ -1519,7 +1965,11 @@ test('新会话开关左侧栏无黑边：ResizeObserver 与侧栏切换当帧�
   }
   assert.equal(canvas.style.left, '0px', '收起左侧栏当帧画布 left 应立即贴齐 0px，不残留黑边');
   assert.equal(canvas.style.width, '1280px', '收起左侧栏当帧画布 width 应立即铺满 1280px');
-  assert.equal(canvas.width, Math.floor(1280 * 1.25), '1.25 DPR 下大跨度跳变应同步重建清晰物理缓冲');
+  assert.equal(
+    canvas.width,
+    Math.floor(1280 * 1.25),
+    '1.25 DPR 下大跨度跳变应同步重建清晰物理缓冲'
+  );
   assert.ok(ctrl.getMetrics().frameCount > framesBeforeCollapse, '尺寸跳变当帧应同步补画一帧');
 
   stage.__rect = { left: 80, top: 44, width: 1200, height: 756 };
@@ -1563,7 +2013,11 @@ test('新会话开关左侧栏无黑边：ResizeObserver 与侧栏切换当帧�
   );
 
   ctrl.dispose();
-  assert.equal(env.observers.every((o) => o.disconnected), true, '销毁后所有 ResizeObserver 应干净断开');
+  assert.equal(
+    env.observers.every((o) => o.disconnected),
+    true,
+    '销毁后所有 ResizeObserver 应干净断开'
+  );
 });
 
 test('Issue #307 回归：Antigravity 2.41.1 深层嵌套超过 16 层时顶层 .agy-shell 与全部中间祖先须获透明标记且关闭后干净清理', () => {
@@ -1619,8 +2073,16 @@ test('Issue #307 回归：Antigravity 2.41.1 深层嵌套超过 16 层时顶层 
   ctrl.start();
   ctrl.setStateForTest('thinking', { snapWeights: true });
 
-  assert.equal(agyShell.getAttribute('data-ag-dynbg-ancestor'), 'true', '第 20 层顶层 .agy-shell 必须获得 data-ag-dynbg-ancestor="true" 透明标记');
-  assert.equal(rootWrap.getAttribute('data-ag-dynbg-ancestor'), 'true', '.agy-shell 外层到 doc.body 间的 root-wrap 也须获得透明标记');
+  assert.equal(
+    agyShell.getAttribute('data-ag-dynbg-ancestor'),
+    'true',
+    '第 20 层顶层 .agy-shell 必须获得 data-ag-dynbg-ancestor="true" 透明标记'
+  );
+  assert.equal(
+    rootWrap.getAttribute('data-ag-dynbg-ancestor'),
+    'true',
+    '.agy-shell 外层到 doc.body 间的 root-wrap 也须获得透明标记'
+  );
   for (let i = 0; i < nestedWrappers.length; i += 1) {
     assert.equal(
       nestedWrappers[i].getAttribute('data-ag-dynbg-ancestor'),
@@ -1628,11 +2090,23 @@ test('Issue #307 回归：Antigravity 2.41.1 深层嵌套超过 16 层时顶层 
       `第 ${i + 1} 层中间包装祖先必须获得 data-ag-dynbg-ancestor="true"`
     );
   }
-  assert.equal(env.doc.body.hasAttribute('data-ag-dynbg-ancestor'), false, 'doc.body 本身不得被打上 data-ag-dynbg-ancestor');
+  assert.equal(
+    env.doc.body.hasAttribute('data-ag-dynbg-ancestor'),
+    false,
+    'doc.body 本身不得被打上 data-ag-dynbg-ancestor'
+  );
 
   ctrl.setConfig({ dynamicBgEnabled: false });
-  assert.equal(agyShell.hasAttribute('data-ag-dynbg-ancestor'), false, '关闭动态背景后 .agy-shell 的 data-ag-dynbg-ancestor 必须被清理');
-  assert.equal(rootWrap.hasAttribute('data-ag-dynbg-ancestor'), false, '关闭动态背景后 root-wrap 的 data-ag-dynbg-ancestor 必须被清理');
+  assert.equal(
+    agyShell.hasAttribute('data-ag-dynbg-ancestor'),
+    false,
+    '关闭动态背景后 .agy-shell 的 data-ag-dynbg-ancestor 必须被清理'
+  );
+  assert.equal(
+    rootWrap.hasAttribute('data-ag-dynbg-ancestor'),
+    false,
+    '关闭动态背景后 root-wrap 的 data-ag-dynbg-ancestor 必须被清理'
+  );
   for (let i = 0; i < nestedWrappers.length; i += 1) {
     assert.equal(
       nestedWrappers[i].hasAttribute('data-ag-dynbg-ancestor'),
@@ -1655,13 +2129,33 @@ test('Issue #307 回归：Antigravity 2.41.1 深层嵌套超过 16 层时顶层 
   autoCtrl.start();
   autoCtrl.setStateForTest('thinking', { snapWeights: true });
 
-  assert.equal(agyShell.getAttribute('data-ag-dynbg-ancestor'), 'true', '自动回溯模式下顶层 .agy-shell 必须获得 data-ag-dynbg-ancestor="true"');
-  assert.equal(rootWrap.getAttribute('data-ag-dynbg-ancestor'), 'true', '自动回溯模式下 root-wrap 必须获得 data-ag-dynbg-ancestor="true"');
-  assert.equal(rootWrap.hasAttribute('data-ag-dynbg-surface'), false, 'resolveChatStageElement 不得越过 .agy-shell 误选中 root-wrap 为主舞台');
+  assert.equal(
+    agyShell.getAttribute('data-ag-dynbg-ancestor'),
+    'true',
+    '自动回溯模式下顶层 .agy-shell 必须获得 data-ag-dynbg-ancestor="true"'
+  );
+  assert.equal(
+    rootWrap.getAttribute('data-ag-dynbg-ancestor'),
+    'true',
+    '自动回溯模式下 root-wrap 必须获得 data-ag-dynbg-ancestor="true"'
+  );
+  assert.equal(
+    rootWrap.hasAttribute('data-ag-dynbg-surface'),
+    false,
+    'resolveChatStageElement 不得越过 .agy-shell 误选中 root-wrap 为主舞台'
+  );
 
   autoCtrl.dispose();
-  assert.equal(agyShell.hasAttribute('data-ag-dynbg-ancestor'), false, 'dispose 后 .agy-shell 的 data-ag-dynbg-ancestor 必须被干净清理');
-  assert.equal(rootWrap.hasAttribute('data-ag-dynbg-ancestor'), false, 'dispose 后 root-wrap 的 data-ag-dynbg-ancestor 必须被干净清理');
+  assert.equal(
+    agyShell.hasAttribute('data-ag-dynbg-ancestor'),
+    false,
+    'dispose 后 .agy-shell 的 data-ag-dynbg-ancestor 必须被干净清理'
+  );
+  assert.equal(
+    rootWrap.hasAttribute('data-ag-dynbg-ancestor'),
+    false,
+    'dispose 后 root-wrap 的 data-ag-dynbg-ancestor 必须被干净清理'
+  );
 });
 
 test('v1.0.63 Fork 分支会话回归：顶部含分支来源横条时自下而上吸附至 0px 零断层且透明融合', () => {
@@ -1711,17 +2205,42 @@ test('v1.0.63 Fork 分支会话回归：顶部含分支来源横条时自下而�
     getMainStageEl: () => stage
   });
   ctrl.start();
-  ctrl.updateHostSignal({ route: 'fork-sess-1', phase: 'waiting', isGenerating: true, isThinking: true });
+  ctrl.updateHostSignal({
+    route: 'fork-sess-1',
+    phase: 'waiting',
+    isGenerating: true,
+    isThinking: true
+  });
 
   const canvas = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
   assert.ok(canvas, 'Fork 会话思考态必须挂载动态背景 Canvas');
   assert.equal(ctrl.getMetrics().activeState, 'thinking', 'Fork 会话应满血进入 thinking 思考态');
-  assert.equal(canvas.style.top, '0px', 'Canvas 顶边必须自下而上穿透 34px Fork 横条与 44px 标题栏直达 0px');
+  assert.equal(
+    canvas.style.top,
+    '0px',
+    'Canvas 顶边必须自下而上穿透 34px Fork 横条与 44px 标题栏直达 0px'
+  );
   assert.equal(canvas.style.height, '800px', 'Canvas 高度必须完整覆盖顶栏 + Fork 分支条 + 主舞台');
-  assert.equal(titlebar.getAttribute('data-ag-dynbg-header'), 'true', '标题栏必须标记 data-ag-dynbg-header="true"');
-  assert.equal(forkBar.getAttribute('data-ag-dynbg-header'), 'true', 'Fork 分支来源横条必须标记 data-ag-dynbg-header="true"');
-  assert.equal(env.doc.documentElement.hasAttribute('data-ag-browser-hole-active'), false, '无真实可见浏览器洞时应自愈清理残留 data-ag-browser-hole-active');
+  assert.equal(
+    titlebar.getAttribute('data-ag-dynbg-header'),
+    'true',
+    '标题栏必须标记 data-ag-dynbg-header="true"'
+  );
+  assert.equal(
+    forkBar.getAttribute('data-ag-dynbg-header'),
+    'true',
+    'Fork 分支来源横条必须标记 data-ag-dynbg-header="true"'
+  );
+  assert.equal(
+    env.doc.documentElement.hasAttribute('data-ag-browser-hole-active'),
+    false,
+    '无真实可见浏览器洞时应自愈清理残留 data-ag-browser-hole-active'
+  );
 
   ctrl.dispose();
-  assert.equal(forkBar.hasAttribute('data-ag-dynbg-header'), false, 'dispose 后 Fork 横条标记应干净清理');
+  assert.equal(
+    forkBar.hasAttribute('data-ag-dynbg-header'),
+    false,
+    'dispose 后 Fork 横条标记应干净清理'
+  );
 });

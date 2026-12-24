@@ -45,50 +45,105 @@ test('1. 21 种面板语言精准映射纯矢量圆形 SVG 国旗（含 DE/RU/IN
   assert.equal(Object.keys(redesign.LANGUAGE_FLAG_CODE_MAP).length, 21);
 
   for (const [langCode, expectedFlag] of EXPECTED_LANG_FLAG_PAIRS) {
-    assert.equal(redesign.resolveLanguageFlagCode(langCode), expectedFlag, `${langCode} 应映射到 ${expectedFlag}`);
+    assert.equal(
+      redesign.resolveLanguageFlagCode(langCode),
+      expectedFlag,
+      `${langCode} 应映射到 ${expectedFlag}`
+    );
     const svg = redesign.renderLanguageFlagSvg(langCode, 24);
     assert.match(svg, /^<svg\b[^>]*viewBox="0 0 24 24"/, `${langCode} 必须输出 24x24 内联 SVG`);
-    assert.ok(svg.includes(`data-flag-code="${expectedFlag}"`), `${langCode} SVG 须携带 data-flag-code="${expectedFlag}"`);
-    assert.ok(svg.includes(`data-lang-code="${langCode}"`), `${langCode} SVG 须携带 data-lang-code="${langCode}"`);
+    assert.ok(
+      svg.includes(`data-flag-code="${expectedFlag}"`),
+      `${langCode} SVG 须携带 data-flag-code="${expectedFlag}"`
+    );
+    assert.ok(
+      svg.includes(`data-lang-code="${langCode}"`),
+      `${langCode} SVG 须携带 data-lang-code="${langCode}"`
+    );
     assert.ok(svg.includes('border-radius:50%'), `${langCode} SVG 必须为圆形裁剪`);
     assert.equal(REGIONAL_EMOJI_RE.test(svg), false, `${langCode} 不得包含系统 Emoji 国旗`);
     assert.equal(/https?:\/\//i.test(svg), false, `${langCode} 不得包含外部图片链接`);
   }
 
   const deSvg = redesign.renderLanguageFlagSvg('de', 24);
-  assert.ok(deSvg.includes('#111111') && deSvg.includes('#dd0000') && deSvg.includes('#ffce00'), '德国国旗必须为黑红金 #111111/#dd0000/#ffce00');
+  assert.ok(
+    deSvg.includes('#111111') && deSvg.includes('#dd0000') && deSvg.includes('#ffce00'),
+    '德国国旗必须为黑红金 #111111/#dd0000/#ffce00'
+  );
 
   const ruSvg = redesign.renderLanguageFlagSvg('ru', 24);
-  assert.ok(ruSvg.includes('#ffffff') && ruSvg.includes('#0039a6') && ruSvg.includes('#d52b1e'), '俄罗斯国旗必须为白蓝红 #ffffff/#0039a6/#d52b1e');
+  assert.ok(
+    ruSvg.includes('#ffffff') && ruSvg.includes('#0039a6') && ruSvg.includes('#d52b1e'),
+    '俄罗斯国旗必须为白蓝红 #ffffff/#0039a6/#d52b1e'
+  );
 
   const inSvg = redesign.renderLanguageFlagSvg('hi', 24);
-  assert.ok(inSvg.includes('#ff9933') && inSvg.includes('#138808') && inSvg.includes('#000080') && inSvg.includes('<circle'), '印度国旗必须包含橙白绿三色与深蓝阿育王法轮小圆环');
+  assert.ok(
+    inSvg.includes('#ff9933') &&
+      inSvg.includes('#138808') &&
+      inSvg.includes('#000080') &&
+      inSvg.includes('<circle'),
+    '印度国旗必须包含橙白绿三色与深蓝阿育王法轮小圆环'
+  );
 
   const thSvg = redesign.renderLanguageFlagSvg('th', 24);
   const thRects = thSvg.match(/<rect\b/g) || [];
   assert.equal(thRects.length, 5, '泰国国旗必须包含红白深蓝白红五道条纹');
 
   const noSvg = redesign.renderLanguageFlagSvg('nb-NO', 24);
-  assert.ok(noSvg.includes('#ba0c2f') && noSvg.includes('#ffffff') && noSvg.includes('#00205b'), '挪威国旗必须包含红底+白十字+深蓝内十字');
+  assert.ok(
+    noSvg.includes('#ba0c2f') && noSvg.includes('#ffffff') && noSvg.includes('#00205b'),
+    '挪威国旗必须包含红底+白十字+深蓝内十字'
+  );
 
   for (const variant of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant']) {
     const hkSvg = redesign.renderLanguageFlagSvg(variant, 22);
     assert.ok(hkSvg.includes('data-flag-code="HK"'), `${variant} 必须输出 data-flag-code="HK"`);
-    assert.ok(hkSvg.includes('data-lang-code="zh-TW"'), `${variant} 必须归一化为 data-lang-code="zh-TW"`);
-    assert.ok(hkSvg.includes('<rect width="24" height="24" fill="#de2910"/>'), `${variant} 香港旗必须采用洋紫荆红底 #de2910`);
-    assert.ok(hkSvg.includes('translate(12 12)'), `${variant} 香港旗必须以中心 (12, 12) 展开洋紫荆花`);
+    assert.ok(
+      hkSvg.includes('data-lang-code="zh-TW"'),
+      `${variant} 必须归一化为 data-lang-code="zh-TW"`
+    );
+    assert.ok(
+      hkSvg.includes('<rect width="24" height="24" fill="#de2910"/>'),
+      `${variant} 香港旗必须采用洋紫荆红底 #de2910`
+    );
+    assert.ok(
+      hkSvg.includes('translate(12 12)'),
+      `${variant} 香港旗必须以中心 (12, 12) 展开洋紫荆花`
+    );
     for (const deg of [72, 144, 216, 288]) {
       assert.ok(hkSvg.includes(`rotate(${deg})`), `${variant} 香港紫荆花必须包含 ${deg}° 旋转花瓣`);
     }
-    assert.ok(hkSvg.includes('fill="#ffffff"') && hkSvg.includes('stroke="#de2910"'), `${variant} 香港紫荆花须含白色花瓣与红色花蕊细线`);
-    assert.equal(hkSvg.includes('stroke-dasharray'), false, `${variant} 香港紫荆花不得退回旧虚线圆圈`);
-    assert.equal(hkSvg.includes('<clipPath'), false, `${variant} 香港紫荆旗严禁使用固定 id 的 <clipPath>`);
+    assert.ok(
+      hkSvg.includes('fill="#ffffff"') && hkSvg.includes('stroke="#de2910"'),
+      `${variant} 香港紫荆花须含白色花瓣与红色花蕊细线`
+    );
+    assert.equal(
+      hkSvg.includes('stroke-dasharray'),
+      false,
+      `${variant} 香港紫荆花不得退回旧虚线圆圈`
+    );
+    assert.equal(
+      hkSvg.includes('<clipPath'),
+      false,
+      `${variant} 香港紫荆旗严禁使用固定 id 的 <clipPath>`
+    );
   }
 
   const twRegionSvg = redesign.renderRegionFlagSvg('TW', 22);
   const hkRegionSvg = redesign.renderRegionFlagSvg('HK', 22);
-  assert.ok(twRegionSvg.includes('data-flag-code="TW"') && twRegionSvg.includes('#fe0000') && twRegionSvg.includes('#000095'), '单地区 TW 旗帜须保留');
-  assert.ok(hkRegionSvg.includes('data-flag-code="HK"') && hkRegionSvg.includes('#de2910') && hkRegionSvg.includes('rotate(288)'), '单地区 HK 旗帜须为升级版五瓣洋紫荆红旗');
+  assert.ok(
+    twRegionSvg.includes('data-flag-code="TW"') &&
+      twRegionSvg.includes('#fe0000') &&
+      twRegionSvg.includes('#000095'),
+    '单地区 TW 旗帜须保留'
+  );
+  assert.ok(
+    hkRegionSvg.includes('data-flag-code="HK"') &&
+      hkRegionSvg.includes('#de2910') &&
+      hkRegionSvg.includes('rotate(288)'),
+    '单地区 HK 旗帜须为升级版五瓣洋紫荆红旗'
+  );
 });
 
 test('2. sidebar-account.js 独立无 AGPlanPageRedesign 加载时 100% 零依赖回退渲染 21 国矢量国旗', () => {
@@ -115,23 +170,34 @@ test('2. sidebar-account.js 独立无 AGPlanPageRedesign 加载时 100% 零依�
     );
     if (langCode === 'zh-TW') {
       assert.ok(
-        svg.includes('<rect width="24" height="24" fill="#de2910"/>') && svg.includes('translate(12 12)') && svg.includes('rotate(288)'),
+        svg.includes('<rect width="24" height="24" fill="#de2910"/>') &&
+          svg.includes('translate(12 12)') &&
+          svg.includes('rotate(288)'),
         '回退模式下 zh-TW 须渲染五瓣洋紫荆香港红旗 SVG'
       );
-      assert.equal(svg.includes('stroke-dasharray'), false, '回退模式下 zh-TW 香港旗不得使用虚线圆圈');
+      assert.equal(
+        svg.includes('stroke-dasharray'),
+        false,
+        '回退模式下 zh-TW 香港旗不得使用虚线圆圈'
+      );
     }
     assert.equal(REGIONAL_EMOJI_RE.test(svg), false, `回退模式下 ${langCode} 不得出现系统 Emoji`);
   }
 });
 
-test('3. 真 Chromium E2E：严格卡片内 inset:0 填满 3D 滚屏、零重叠、实色底、白底国旗描边与选完丝滑收回', { timeout: 120000 }, async () => {
-  const verifyMod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
-  const session = await verifyMod.launchReworkBrowserSession({ width: 1440, height: 920 });
-  const { cdp } = session;
+test(
+  '3. 真 Chromium E2E：严格卡片内 inset:0 填满 3D 滚屏、零重叠、实色底、白底国旗描边与选完丝滑收回',
+  { timeout: 120000 },
+  async () => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href
+    );
+    const session = await verifyMod.launchReworkBrowserSession({ width: 1440, height: 920 });
+    const { cdp } = session;
 
-  try {
-    await sleep(350);
-    const result = await cdp.evaluate(`(async () => {
+    try {
+      await sleep(350);
+      const result = await cdp.evaluate(`(async () => {
       const tick = (ms = 90) => new Promise(r => setTimeout(r, ms));
       const pill = document.getElementById('host-account-pill');
       pill.click();
@@ -407,72 +473,217 @@ test('3. 真 Chromium E2E：严格卡片内 inset:0 填满 3D 滚屏、零重叠
       };
     })()`);
 
-    assert.equal(result.langLeftHasGlobeIcon, true, '切号菜单语言行左侧须保留线性地球图标');
-    assert.ok(result.langLeftText.length > 0, '切号菜单语言行左侧须保留「语言」文字');
-    assert.equal(result.previewBoxDisplay, 'none', '切号菜单语言行右侧 #ag-sa-lang-preview 必须整体隐藏（display: none）');
-    assert.equal(result.previewFlagDisplay, 'none', '切号菜单语言行右侧 #ag-sa-lang-flag 国旗槽必须隐藏（display: none）');
-    assert.equal(result.previewNameDisplay, 'none', '切号菜单语言行右侧语种文字 .sa-lang-current-name 须视觉隐藏');
-    assert.equal(result.previewBoxWidth, 0, '切号菜单语言行右侧 #ag-sa-lang-preview 不得占用可见宽度');
-    assert.equal(result.previewFlagWidth, 0, '切号菜单语言行右侧国旗不得占用可见宽度');
-    assert.equal(result.previewFlagHeight, 0, '切号菜单语言行右侧国旗不得占用可见高度');
-    assert.equal(result.previewNameWidth, 0, '切号菜单语言行右侧语种文字不得占用可见宽度');
-    assert.ok(result.previewText.length > 0, '隐藏的 #ag-sa-lang-current DOM 节点须保留语种文本供读取');
-    assert.equal(result.previewTitle, result.previewText, '#ag-sa-lang-preview 的 title 须保留当前语种说明');
-    assert.equal(result.previewAriaLabel, result.previewText, '#ag-sa-lang-preview 的 aria-label 须保留当前语种说明');
-    assert.equal(result.previewDataLangLabel, result.previewText, '#ag-sa-lang-preview 的 data-lang-label 须保留当前语种说明');
-    assert.ok(result.langActTitle.includes(result.previewText), '#ag-sa-act-language 的 title 须包含当前语种说明');
-    assert.ok(result.langActAriaLabel.includes(result.previewText), '#ag-sa-act-language 的 aria-label 须包含当前语种说明');
-    assert.equal(result.langActDataLangLabel, result.previewText, '#ag-sa-act-language 的 data-lang-label 须保留当前语种说明');
-    assert.equal(result.hasLegacyDialog, false, '严禁弹出旧模态 dialog:modal 窗口');
-    assert.equal(result.popOffsetSame, true, '打开语言滚屏前后 #ag-sa-popover 布局宽高必须严格相等');
-    assert.ok(result.cardWidthDiff <= 0.5 && result.cardHeightDiff <= 0.5, `打开语言滚屏严禁撑宽或撑高原卡片（dw=${result.cardWidthDiff}, dh=${result.cardHeightDiff}）`);
-    assert.ok(result.overlayInsetDiff <= 1, `.sa-language-wheel-overlay 必须 100% 贴合填满原卡片（偏差 ${result.overlayInsetDiff}px）`);
-    assert.equal(result.wheelPosition, 'absolute', '滚屏层须采用 position: absolute; inset: 0 贴合覆盖原卡片');
-    assert.equal(result.hasRegionChips, false, '小卡片内应移除累赘大洲分类胶囊排');
-    assert.equal(result.emptyHiddenDisplay, 'none', '非空状态下空状态提示必须 100% 隐藏零重叠');
-    assert.ok(result.backW >= 32 && result.backH >= 32, `返回按钮热区应 >=32x32，当前 ${result.backW}x${result.backH}`);
-    assert.ok(result.closeW >= 32 && result.closeH >= 32, `关闭按钮热区应 >=32x32，当前 ${result.closeW}x${result.closeH}`);
-    assert.equal(result.svgCount, 21, '应渲染全部 21 种语言');
-    assert.equal(result.allHaveSvg, true, '全部 21 种语言必须 100% 渲染纯矢量 SVG 国旗');
-    assert.equal(result.allSvgVisible, true, '展开语言滚轮选择页后 21 枚圆形国旗必须全部可见');
-    assert.equal(result.allHaveRim, true, '全部 21 面圆形国旗必须内置清晰圆环描边');
-    assert.equal(result.allHaveNativeText, true, '展开 3D 滚轮后每项须照常完整显示语种名称');
-    assert.equal(result.anyEmoji, false, '全部 21 种语言严禁出现系统 Emoji 国旗');
-    assert.equal(result.enSubText, 'United States · en-US', 'English 对照副标必须为 United States · en-US 绝不重复写 English');
-    assert.deepEqual(result.flagPairs, EXPECTED_LANG_FLAG_PAIRS, '21 国代码到国旗映射必须 100% 精确');
-    assert.equal(result.focusedFilter, 'none', '中心聚焦行不得模糊');
-    assert.equal(result.focusedOpacity, 1, '中心聚焦行透明度应为 1');
-    assert.match(result.neighborFilter, /blur\(/, '相邻行必须带有景深 blur 虚化');
-    assert.ok(result.neighborOpacity < 0.9, '相邻行透明度应低于聚焦行');
-    assert.notEqual(result.focusedAfterWheel, result.focusedBeforeWheel, '鼠标 wheel 滚轮事件应驱动聚焦语种切换');
-    assert.equal(result.stayedOpenAfterDragOut, true, '内部拖拽滑出边界松开后不得误关浮窗');
-    assert.equal(result.emptyShownWhenNoMatch, true, '无搜索命中时应展示空状态提示');
-    assert.equal(result.allCountAfterClear, 21, '清空搜索词应恢复全部 21 国语言');
-    assert.equal(result.emptyHiddenAfterClear, true, '恢复语言列表后空状态提示须 100% 隐藏');
-    assert.equal(result.langAfterConfirmClick, 'de', '单击任意语言行（含非中心行）应一步即刻切换为 Deutsch');
-    assert.equal(result.wheelRetractedAfterConfirm, true, '选好语言后滚屏应丝滑收回');
-    assert.equal(result.popoverKeptOpenAfterConfirm, true, '选好收回滚屏后应恢复展示快捷切号卡片');
-    assert.equal(result.afterConfirmPreviewDisplay, 'none', '切换为 Deutsch 收回后切号菜单语言行右侧预览区须继续保持隐藏（不挂国旗）');
-    assert.equal(result.afterConfirmFlagDisplay, 'none', '切换为 Deutsch 收回后切号菜单语言行右侧国旗槽须继续保持 display: none');
-    assert.equal(result.afterConfirmFlagWidth, 0, '切换为 Deutsch 收回后切号菜单语言行右侧国旗不得占用可见宽度');
-    assert.equal(result.afterConfirmNameDisplay, 'none', '切换为 Deutsch 收回后右侧语种文字仍须保持隐藏');
-    assert.equal(result.afterConfirmNameWidth, 0, '切换为 Deutsch 收回后右侧语种文字仍不得占用可见宽度');
-    assert.equal(result.afterConfirmPreviewWidth, 0, `切换为 Deutsch 收回后右侧预览区宽度必须为 0，当前宽 ${result.afterConfirmPreviewWidth}px`);
-    assert.equal(result.afterConfirmPreviewLabel, 'Deutsch', '切换为 Deutsch 收回后 data-lang-label 须更新为 Deutsch');
-    assert.ok(result.afterConfirmActAriaLabel.includes('Deutsch'), '切换为 Deutsch 收回后语言行 aria-label 须包含 Deutsch');
-    assert.equal(result.backRetractedAndKeptCard, true, '点击返回按钮应收回滚屏并恢复切号卡片');
-    assert.equal(result.escRetractedOnlyWheel, true, '滚屏打开时按 Escape 应仅收回滚屏，不直接关掉整张切号卡片');
-    assert.equal(result.lightBgColor, 'rgb(255, 255, 255)', '浅色主题滚屏应为 100% 不透明实色白底 #ffffff');
-    assert.equal(result.darkBgColor, 'rgb(22, 24, 30)', '深色主题滚屏应为 100% 不透明实色深底 #16181e');
-    assert.match(result.lightFlagRim, /15,\s*23,\s*42,\s*0\.22/, '浅色主题白底国旗描边应为 rgba(15, 23, 42, 0.22)');
-    assert.match(result.darkFlagRim, /255,\s*255,\s*255,\s*0\.22/, '深色主题国旗描边应为 rgba(255, 255, 255, 0.22)');
-    assert.equal(result.settingsTest.wheelOpened, true, '主设置页共用 3D 国旗语言滚轮浮层应正常打开');
-    assert.equal(result.settingsTest.portalMountedInBody, true, '主设置页 3D 国旗语言滚轮应挂载于顶层 document.body ShadowRoot portal');
-    assert.equal(result.settingsTest.selectedViaSettingsWheel, 'ja', '主设置页 3D 国旗语言滚轮应能选中并确认切换至 ja');
-  } finally {
-    await session.close();
+      assert.equal(result.langLeftHasGlobeIcon, true, '切号菜单语言行左侧须保留线性地球图标');
+      assert.ok(result.langLeftText.length > 0, '切号菜单语言行左侧须保留「语言」文字');
+      assert.equal(
+        result.previewBoxDisplay,
+        'none',
+        '切号菜单语言行右侧 #ag-sa-lang-preview 必须整体隐藏（display: none）'
+      );
+      assert.equal(
+        result.previewFlagDisplay,
+        'none',
+        '切号菜单语言行右侧 #ag-sa-lang-flag 国旗槽必须隐藏（display: none）'
+      );
+      assert.equal(
+        result.previewNameDisplay,
+        'none',
+        '切号菜单语言行右侧语种文字 .sa-lang-current-name 须视觉隐藏'
+      );
+      assert.equal(
+        result.previewBoxWidth,
+        0,
+        '切号菜单语言行右侧 #ag-sa-lang-preview 不得占用可见宽度'
+      );
+      assert.equal(result.previewFlagWidth, 0, '切号菜单语言行右侧国旗不得占用可见宽度');
+      assert.equal(result.previewFlagHeight, 0, '切号菜单语言行右侧国旗不得占用可见高度');
+      assert.equal(result.previewNameWidth, 0, '切号菜单语言行右侧语种文字不得占用可见宽度');
+      assert.ok(
+        result.previewText.length > 0,
+        '隐藏的 #ag-sa-lang-current DOM 节点须保留语种文本供读取'
+      );
+      assert.equal(
+        result.previewTitle,
+        result.previewText,
+        '#ag-sa-lang-preview 的 title 须保留当前语种说明'
+      );
+      assert.equal(
+        result.previewAriaLabel,
+        result.previewText,
+        '#ag-sa-lang-preview 的 aria-label 须保留当前语种说明'
+      );
+      assert.equal(
+        result.previewDataLangLabel,
+        result.previewText,
+        '#ag-sa-lang-preview 的 data-lang-label 须保留当前语种说明'
+      );
+      assert.ok(
+        result.langActTitle.includes(result.previewText),
+        '#ag-sa-act-language 的 title 须包含当前语种说明'
+      );
+      assert.ok(
+        result.langActAriaLabel.includes(result.previewText),
+        '#ag-sa-act-language 的 aria-label 须包含当前语种说明'
+      );
+      assert.equal(
+        result.langActDataLangLabel,
+        result.previewText,
+        '#ag-sa-act-language 的 data-lang-label 须保留当前语种说明'
+      );
+      assert.equal(result.hasLegacyDialog, false, '严禁弹出旧模态 dialog:modal 窗口');
+      assert.equal(
+        result.popOffsetSame,
+        true,
+        '打开语言滚屏前后 #ag-sa-popover 布局宽高必须严格相等'
+      );
+      assert.ok(
+        result.cardWidthDiff <= 0.5 && result.cardHeightDiff <= 0.5,
+        `打开语言滚屏严禁撑宽或撑高原卡片（dw=${result.cardWidthDiff}, dh=${result.cardHeightDiff}）`
+      );
+      assert.ok(
+        result.overlayInsetDiff <= 1,
+        `.sa-language-wheel-overlay 必须 100% 贴合填满原卡片（偏差 ${result.overlayInsetDiff}px）`
+      );
+      assert.equal(
+        result.wheelPosition,
+        'absolute',
+        '滚屏层须采用 position: absolute; inset: 0 贴合覆盖原卡片'
+      );
+      assert.equal(result.hasRegionChips, false, '小卡片内应移除累赘大洲分类胶囊排');
+      assert.equal(result.emptyHiddenDisplay, 'none', '非空状态下空状态提示必须 100% 隐藏零重叠');
+      assert.ok(
+        result.backW >= 32 && result.backH >= 32,
+        `返回按钮热区应 >=32x32，当前 ${result.backW}x${result.backH}`
+      );
+      assert.ok(
+        result.closeW >= 32 && result.closeH >= 32,
+        `关闭按钮热区应 >=32x32，当前 ${result.closeW}x${result.closeH}`
+      );
+      assert.equal(result.svgCount, 21, '应渲染全部 21 种语言');
+      assert.equal(result.allHaveSvg, true, '全部 21 种语言必须 100% 渲染纯矢量 SVG 国旗');
+      assert.equal(result.allSvgVisible, true, '展开语言滚轮选择页后 21 枚圆形国旗必须全部可见');
+      assert.equal(result.allHaveRim, true, '全部 21 面圆形国旗必须内置清晰圆环描边');
+      assert.equal(result.allHaveNativeText, true, '展开 3D 滚轮后每项须照常完整显示语种名称');
+      assert.equal(result.anyEmoji, false, '全部 21 种语言严禁出现系统 Emoji 国旗');
+      assert.equal(
+        result.enSubText,
+        'United States · en-US',
+        'English 对照副标必须为 United States · en-US 绝不重复写 English'
+      );
+      assert.deepEqual(
+        result.flagPairs,
+        EXPECTED_LANG_FLAG_PAIRS,
+        '21 国代码到国旗映射必须 100% 精确'
+      );
+      assert.equal(result.focusedFilter, 'none', '中心聚焦行不得模糊');
+      assert.equal(result.focusedOpacity, 1, '中心聚焦行透明度应为 1');
+      assert.match(result.neighborFilter, /blur\(/, '相邻行必须带有景深 blur 虚化');
+      assert.ok(result.neighborOpacity < 0.9, '相邻行透明度应低于聚焦行');
+      assert.notEqual(
+        result.focusedAfterWheel,
+        result.focusedBeforeWheel,
+        '鼠标 wheel 滚轮事件应驱动聚焦语种切换'
+      );
+      assert.equal(result.stayedOpenAfterDragOut, true, '内部拖拽滑出边界松开后不得误关浮窗');
+      assert.equal(result.emptyShownWhenNoMatch, true, '无搜索命中时应展示空状态提示');
+      assert.equal(result.allCountAfterClear, 21, '清空搜索词应恢复全部 21 国语言');
+      assert.equal(result.emptyHiddenAfterClear, true, '恢复语言列表后空状态提示须 100% 隐藏');
+      assert.equal(
+        result.langAfterConfirmClick,
+        'de',
+        '单击任意语言行（含非中心行）应一步即刻切换为 Deutsch'
+      );
+      assert.equal(result.wheelRetractedAfterConfirm, true, '选好语言后滚屏应丝滑收回');
+      assert.equal(
+        result.popoverKeptOpenAfterConfirm,
+        true,
+        '选好收回滚屏后应恢复展示快捷切号卡片'
+      );
+      assert.equal(
+        result.afterConfirmPreviewDisplay,
+        'none',
+        '切换为 Deutsch 收回后切号菜单语言行右侧预览区须继续保持隐藏（不挂国旗）'
+      );
+      assert.equal(
+        result.afterConfirmFlagDisplay,
+        'none',
+        '切换为 Deutsch 收回后切号菜单语言行右侧国旗槽须继续保持 display: none'
+      );
+      assert.equal(
+        result.afterConfirmFlagWidth,
+        0,
+        '切换为 Deutsch 收回后切号菜单语言行右侧国旗不得占用可见宽度'
+      );
+      assert.equal(
+        result.afterConfirmNameDisplay,
+        'none',
+        '切换为 Deutsch 收回后右侧语种文字仍须保持隐藏'
+      );
+      assert.equal(
+        result.afterConfirmNameWidth,
+        0,
+        '切换为 Deutsch 收回后右侧语种文字仍不得占用可见宽度'
+      );
+      assert.equal(
+        result.afterConfirmPreviewWidth,
+        0,
+        `切换为 Deutsch 收回后右侧预览区宽度必须为 0，当前宽 ${result.afterConfirmPreviewWidth}px`
+      );
+      assert.equal(
+        result.afterConfirmPreviewLabel,
+        'Deutsch',
+        '切换为 Deutsch 收回后 data-lang-label 须更新为 Deutsch'
+      );
+      assert.ok(
+        result.afterConfirmActAriaLabel.includes('Deutsch'),
+        '切换为 Deutsch 收回后语言行 aria-label 须包含 Deutsch'
+      );
+      assert.equal(result.backRetractedAndKeptCard, true, '点击返回按钮应收回滚屏并恢复切号卡片');
+      assert.equal(
+        result.escRetractedOnlyWheel,
+        true,
+        '滚屏打开时按 Escape 应仅收回滚屏，不直接关掉整张切号卡片'
+      );
+      assert.equal(
+        result.lightBgColor,
+        'rgb(255, 255, 255)',
+        '浅色主题滚屏应为 100% 不透明实色白底 #ffffff'
+      );
+      assert.equal(
+        result.darkBgColor,
+        'rgb(22, 24, 30)',
+        '深色主题滚屏应为 100% 不透明实色深底 #16181e'
+      );
+      assert.match(
+        result.lightFlagRim,
+        /15,\s*23,\s*42,\s*0\.22/,
+        '浅色主题白底国旗描边应为 rgba(15, 23, 42, 0.22)'
+      );
+      assert.match(
+        result.darkFlagRim,
+        /255,\s*255,\s*255,\s*0\.22/,
+        '深色主题国旗描边应为 rgba(255, 255, 255, 0.22)'
+      );
+      assert.equal(
+        result.settingsTest.wheelOpened,
+        true,
+        '主设置页共用 3D 国旗语言滚轮浮层应正常打开'
+      );
+      assert.equal(
+        result.settingsTest.portalMountedInBody,
+        true,
+        '主设置页 3D 国旗语言滚轮应挂载于顶层 document.body ShadowRoot portal'
+      );
+      assert.equal(
+        result.settingsTest.selectedViaSettingsWheel,
+        'ja',
+        '主设置页 3D 国旗语言滚轮应能选中并确认切换至 ja'
+      );
+    } finally {
+      await session.close();
+    }
   }
-});
+);
 
 test('4. openLanguageWheelPopover 脱离设置页 ShadowRoot 挂载顶层 body portal，视觉居中、防包含块偏移与清理监听器', () => {
   const redesign = require(path.join(ROOT, 'src', 'renderer', 'plan-page-redesign.js'));
@@ -487,35 +698,61 @@ test('4. openLanguageWheelPopover 脱离设置页 ShadowRoot 挂载顶层 body p
       parentNode: null,
       style: {
         cssText: '',
-        setProperty(k, v) { styles[k] = v; this[k] = v; },
-        getPropertyValue(k) { return styles[k] || ''; }
+        setProperty(k, v) {
+          styles[k] = v;
+          this[k] = v;
+        },
+        getPropertyValue(k) {
+          return styles[k] || '';
+        }
       },
       innerHTML: '',
       className: '',
-      setAttribute(k, v) { attrs[k] = String(v); },
-      getAttribute(k) { return attrs[k]; },
-      appendChild(ch) { this.children.push(ch); ch.parentNode = this; return ch; },
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+      },
+      getAttribute(k) {
+        return attrs[k];
+      },
+      appendChild(ch) {
+        this.children.push(ch);
+        ch.parentNode = this;
+        return ch;
+      },
       remove() {
         if (this.parentNode) {
           this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
           this.parentNode = null;
         }
       },
-      addEventListener(type, fn, cap) { listeners.push({ type, fn, cap: Boolean(cap) }); },
+      addEventListener(type, fn, cap) {
+        listeners.push({ type, fn, cap: Boolean(cap) });
+      },
       removeEventListener(type, fn, cap) {
         for (let i = listeners.length - 1; i >= 0; i--) {
-          if (listeners[i].type === type && listeners[i].fn === fn && listeners[i].cap === Boolean(cap)) {
+          if (
+            listeners[i].type === type &&
+            listeners[i].fn === fn &&
+            listeners[i].cap === Boolean(cap)
+          ) {
             listeners.splice(i, 1);
           }
         }
       },
-      getListeners(type) { return type ? listeners.filter((x) => x.type === type) : listeners; },
-      contains(node) { return node === this || this.children.some((c) => c.contains && c.contains(node)); },
+      getListeners(type) {
+        return type ? listeners.filter((x) => x.type === type) : listeners;
+      },
+      contains(node) {
+        return node === this || this.children.some((c) => c.contains && c.contains(node));
+      },
       querySelector(sel) {
-        if (sel === '#ag-plan-redesign-style') return this.children.find((c) => c.id === 'ag-plan-redesign-style') || null;
+        if (sel === '#ag-plan-redesign-style')
+          return this.children.find((c) => c.id === 'ag-plan-redesign-style') || null;
         return null;
       },
-      querySelectorAll() { return []; },
+      querySelectorAll() {
+        return [];
+      },
       attachShadow() {
         const sr = makeEl('#shadow');
         this.shadowRoot = sr;
@@ -527,7 +764,9 @@ test('4. openLanguageWheelPopover 脱离设置页 ShadowRoot 挂载顶层 body p
         const t = parseFloat(this.style.top) || 0;
         return { left: l, top: t, width: 392, height: 418 };
       },
-      focus() { this._focused = true; }
+      focus() {
+        this._focused = true;
+      }
     };
     return el;
   };
@@ -550,11 +789,25 @@ test('4. openLanguageWheelPopover 脱离设置页 ShadowRoot 挂载顶层 body p
 
   const pageShadow = makeEl('#shadow');
   const scopeEl = makeEl('div');
-  scopeEl.getBoundingClientRect = () => ({ left: 260, right: 1220, top: 40, bottom: 760, width: 960, height: 720 });
+  scopeEl.getBoundingClientRect = () => ({
+    left: 260,
+    right: 1220,
+    top: 40,
+    bottom: 760,
+    width: 960,
+    height: 720
+  });
   const trigger = makeEl('button');
   trigger.isConnected = true;
   trigger.getRootNode = () => pageShadow;
-  trigger.getBoundingClientRect = () => ({ left: 900, right: 1120, top: 240, bottom: 280, width: 220, height: 40 });
+  trigger.getBoundingClientRect = () => ({
+    left: 900,
+    right: 1120,
+    top: 240,
+    bottom: 280,
+    width: 220,
+    height: 40
+  });
 
   const handle = redesign.openLanguageWheelPopover({
     doc,
@@ -572,12 +825,34 @@ test('4. openLanguageWheelPopover 脱离设置页 ShadowRoot 挂载顶层 body p
   assert.equal(portal.getAttribute('data-ag-plugin-i18n'), 'true');
   assert.equal(portal.getAttribute('data-ag-ws-owned'), 'true');
   assert.equal(portal.getAttribute('data-ag-meter-ui'), 'true');
-  assert.ok(portal.shadowRoot && portal.shadowRoot.contains(handle.box), '浮层 box 须位于 portal ShadowRoot 内保持样式隔离');
-  assert.ok(portal.shadowRoot && portal.shadowRoot.contains(handle.backdrop), '背景遮罩 backdrop 须位于 portal ShadowRoot 内');
-  assert.equal(handle.box.style.left, '544px', '应水平居中于设置页内容区 [260, 1220]：260 + (960 - 392) / 2 = 544px');
-  assert.equal(handle.box.style.top, '184px', '应垂直居中（48% 视觉黄金线）：16 + (768 - 418) * 0.48 = 184px');
-  assert.equal(handle.box.style.getPropertyValue('--ag-host-accent'), '#3b82f6', '应透传宿主主题强调色变量');
-  assert.equal(handle.box.style.getPropertyValue('pointer-events'), 'auto', '浮层本体须显式允许指针事件');
+  assert.ok(
+    portal.shadowRoot && portal.shadowRoot.contains(handle.box),
+    '浮层 box 须位于 portal ShadowRoot 内保持样式隔离'
+  );
+  assert.ok(
+    portal.shadowRoot && portal.shadowRoot.contains(handle.backdrop),
+    '背景遮罩 backdrop 须位于 portal ShadowRoot 内'
+  );
+  assert.equal(
+    handle.box.style.left,
+    '544px',
+    '应水平居中于设置页内容区 [260, 1220]：260 + (960 - 392) / 2 = 544px'
+  );
+  assert.equal(
+    handle.box.style.top,
+    '184px',
+    '应垂直居中（48% 视觉黄金线）：16 + (768 - 418) * 0.48 = 184px'
+  );
+  assert.equal(
+    handle.box.style.getPropertyValue('--ag-host-accent'),
+    '#3b82f6',
+    '应透传宿主主题强调色变量'
+  );
+  assert.equal(
+    handle.box.style.getPropertyValue('pointer-events'),
+    'auto',
+    '浮层本体须显式允许指针事件'
+  );
 
   handle.box._rectFn = () => ({
     left: (parseFloat(handle.box.style.left) || 0) + 200,
@@ -596,8 +871,12 @@ test('4. openLanguageWheelPopover 脱离设置页 ShadowRoot 挂载顶层 body p
   assert.ok(escListener, 'Escape 监听须注册在捕获阶段以防连带关闭宿主设置弹窗');
   escListener.fn({
     key: 'Escape',
-    stopPropagation: () => { stopped = true; },
-    preventDefault: () => { prevented = true; }
+    stopPropagation: () => {
+      stopped = true;
+    },
+    preventDefault: () => {
+      prevented = true;
+    }
   });
   assert.equal(stopped, true);
   assert.equal(prevented, true);
@@ -606,7 +885,14 @@ test('4. openLanguageWheelPopover 脱离设置页 ShadowRoot 挂载顶层 body p
   assert.equal(doc.getListeners('scroll').length, 0, '关闭后须清理 scroll 监听');
   assert.equal(win.getListeners('resize').length, 0, '关闭后须清理 resize 监听');
 
-  redesign.openLanguageWheelPopover({ doc, win, triggerEl: trigger, scopeEl, theme: 'dark', currentLang: 'en' });
+  redesign.openLanguageWheelPopover({
+    doc,
+    win,
+    triggerEl: trigger,
+    scopeEl,
+    theme: 'dark',
+    currentLang: 'en'
+  });
   assert.equal(body.children.length, 1);
   trigger.isConnected = false;
   doc.getListeners('scroll')[0].fn({ type: 'scroll', target: body, composedPath: () => [body] });
@@ -631,23 +917,36 @@ test('4. openLanguageWheelPopover 脱离设置页 ShadowRoot 挂载顶层 body p
   fbHandle.close();
 });
 
-test('5. 真 Chromium E2E (#487): 真实设置页 panelLanguage 位于 transform + overflow:hidden 弹窗时零 10px 幽灵空扁条、3D 滚轮首尾循环零顶部大空白且居中于设置页视觉中心', { timeout: 60000 }, async (t) => {
-  const os = require('node:os');
-  const { openTestBrowser } = require('./isolated-browser');
-  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-lang-wheel-487-'));
-  t.after(() => { try { fs.rmSync(tmpHome, { recursive: true, force: true }); } catch { } });
-  const page = await openTestBrowser(t, tmpHome, function setup() {
-    window.contextMeterAPI.readLocalMedia = async () => ({ ok: false });
-  });
-  if (!page) return;
-  const { evaluate, waitFor } = page;
-  await waitFor('document.getElementById("ag-cm-host-settings-nav")');
-  await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
-  await waitFor('document.querySelector("#ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-about")');
-  await evaluate('document.querySelector("#ag-cm-host-settings-page").shadowRoot.getElementById("ag-ns-flat-tab-about").click()');
-  await waitFor('document.querySelector("#ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-sel-panelLanguage-trigger")?.offsetWidth > 0');
+test(
+  '5. 真 Chromium E2E (#487): 真实设置页 panelLanguage 位于 transform + overflow:hidden 弹窗时零 10px 幽灵空扁条、3D 滚轮首尾循环零顶部大空白且居中于设置页视觉中心',
+  { timeout: 60000 },
+  async (t) => {
+    const os = require('node:os');
+    const { openTestBrowser } = require('./isolated-browser');
+    const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-lang-wheel-487-'));
+    t.after(() => {
+      try {
+        fs.rmSync(tmpHome, { recursive: true, force: true });
+      } catch {}
+    });
+    const page = await openTestBrowser(t, tmpHome, function setup() {
+      window.contextMeterAPI.readLocalMedia = async () => ({ ok: false });
+    });
+    if (!page) return;
+    const { evaluate, waitFor } = page;
+    await waitFor('document.getElementById("ag-cm-host-settings-nav")');
+    await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
+    await waitFor(
+      'document.querySelector("#ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-about")'
+    );
+    await evaluate(
+      'document.querySelector("#ag-cm-host-settings-page").shadowRoot.getElementById("ag-ns-flat-tab-about").click()'
+    );
+    await waitFor(
+      'document.querySelector("#ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-sel-panelLanguage-trigger")?.offsetWidth > 0'
+    );
 
-  const res = await evaluate(`(async () => {
+    const res = await evaluate(`(async () => {
     const tick = (ms = 90) => new Promise(r => setTimeout(r, ms));
     const hostPage = document.getElementById('ag-cm-host-settings-page');
     const sr = hostPage.shadowRoot;
@@ -770,30 +1069,63 @@ test('5. 真 Chromium E2E (#487): 真实设置页 panelLanguage 位于 transform
     };
   })()`);
 
-  assert.equal(res.wrapHasOpen, true, '展开后触发器容器应保持 is-open 视觉状态');
-  assert.equal(res.wrapHasExternal, true, '外部语言滚轮打开时须标记 is-external-popover');
-  assert.equal(res.ghostHiddenAttr, true, '内置空 .ag-ns-dd-menu 必须置 hidden=true');
-  assert.equal(res.ghostDisplay, 'none', '内置空 .ag-ns-dd-menu 必须为 display: none，禁止渲染 10px 空白圆角扁条');
-  assert.equal(res.ghostWidth, 0, `内置空 .ag-ns-dd-menu 宽度必须为 0，当前 ${res.ghostWidth}px`);
-  assert.equal(res.ghostHeight, 0, `内置空 .ag-ns-dd-menu 高度必须为 0，当前 ${res.ghostHeight}px`);
-  assert.equal(res.portalInBody, true, '3D 语言滚轮 portal 必须直挂 document.body');
-  assert.equal(res.hasBackdrop, true, '顶层语言选择器应渲染柔和背景遮罩以聚焦设置页视觉中心');
-  assert.equal(res.boxItemsCount, 21, '顶层 3D 语言滚轮必须完整渲染全部 21 种语言');
-  assert.equal(res.wrapMode, 'circular', '21 种语言默认应启用首尾无缝循环滚轮以消除顶部大片空白');
-  assert.ok(res.visibleAboveCount >= 2, `默认选中首项 zh-CN 时焦点上方应展示至少 2 项循环前置语言，当前仅 ${res.visibleAboveCount} 项 (${JSON.stringify(res.visibleAboveCodes)})`);
-  assert.ok(res.highestVisibleTopGap <= 48, `滚轮舞台顶部不得出现大片空白，当前最高可见项距顶 ${res.highestVisibleTopGap}px`);
-  assert.ok(res.boxWidth >= 320 && res.boxHeight >= 280, `顶层 3D 滚轮尺寸不得被裁切，当前 ${res.boxWidth}x${res.boxHeight}`);
-  assert.ok(res.boxLeft >= 12 && res.boxRight <= res.vw - 12 && res.boxTop >= 12 && res.boxBottom <= res.vh - 12,
-    `顶层 3D 滚轮必须完整落在视口内，当前 rect=(${res.boxLeft},${res.boxTop},${res.boxRight},${res.boxBottom}) vs ${res.vw}x${res.vh}`);
-  assert.ok(Math.abs(res.boxCenterX - res.scopeCenterX) <= 20,
-    `顶层 3D 滚轮应水平居中于设置页可视内容区中心（boxCenterX=${res.boxCenterX}, scopeCenterX=${res.scopeCenterX}, scope=[${res.scopeLeft},${res.scopeRight}]）`);
-  assert.equal(res.portalRemovedAfterBackdrop, true, '点击背景遮罩应关闭并清理 portalHost');
-  assert.equal(res.wrapClosedAfterBackdrop, true, '点击背景遮罩后应清理 is-open 与 is-external-popover');
-  assert.equal(res.hostReceivedEsc, false, '按 Escape 应被捕获阶段拦下，不得穿透关闭外层宿主设置弹窗');
-  assert.equal(res.portalRemovedAfterEsc, true, '按 Escape 后应销毁顶层 portalHost');
-  assert.equal(res.wrapClosedAfterEsc, true, '按 Escape 后应清理 is-open 与 is-external-popover');
-  assert.equal(res.changeCount, 1, '单击目标语言应触发原生 select change 事件');
-  assert.equal(res.changedTo, 'ja', '单击 ja 应更新 select.value 为 ja');
-  assert.equal(res.portalRemovedAfterSelect, true, '选中后应移除顶层 portalHost');
-  assert.equal(res.wrapClosedAfterSelect, true, '选中后应清理 is-open 与 is-external-popover');
-});
+    assert.equal(res.wrapHasOpen, true, '展开后触发器容器应保持 is-open 视觉状态');
+    assert.equal(res.wrapHasExternal, true, '外部语言滚轮打开时须标记 is-external-popover');
+    assert.equal(res.ghostHiddenAttr, true, '内置空 .ag-ns-dd-menu 必须置 hidden=true');
+    assert.equal(
+      res.ghostDisplay,
+      'none',
+      '内置空 .ag-ns-dd-menu 必须为 display: none，禁止渲染 10px 空白圆角扁条'
+    );
+    assert.equal(res.ghostWidth, 0, `内置空 .ag-ns-dd-menu 宽度必须为 0，当前 ${res.ghostWidth}px`);
+    assert.equal(
+      res.ghostHeight,
+      0,
+      `内置空 .ag-ns-dd-menu 高度必须为 0，当前 ${res.ghostHeight}px`
+    );
+    assert.equal(res.portalInBody, true, '3D 语言滚轮 portal 必须直挂 document.body');
+    assert.equal(res.hasBackdrop, true, '顶层语言选择器应渲染柔和背景遮罩以聚焦设置页视觉中心');
+    assert.equal(res.boxItemsCount, 21, '顶层 3D 语言滚轮必须完整渲染全部 21 种语言');
+    assert.equal(res.wrapMode, 'circular', '21 种语言默认应启用首尾无缝循环滚轮以消除顶部大片空白');
+    assert.ok(
+      res.visibleAboveCount >= 2,
+      `默认选中首项 zh-CN 时焦点上方应展示至少 2 项循环前置语言，当前仅 ${res.visibleAboveCount} 项 (${JSON.stringify(res.visibleAboveCodes)})`
+    );
+    assert.ok(
+      res.highestVisibleTopGap <= 48,
+      `滚轮舞台顶部不得出现大片空白，当前最高可见项距顶 ${res.highestVisibleTopGap}px`
+    );
+    assert.ok(
+      res.boxWidth >= 320 && res.boxHeight >= 280,
+      `顶层 3D 滚轮尺寸不得被裁切，当前 ${res.boxWidth}x${res.boxHeight}`
+    );
+    assert.ok(
+      res.boxLeft >= 12 &&
+        res.boxRight <= res.vw - 12 &&
+        res.boxTop >= 12 &&
+        res.boxBottom <= res.vh - 12,
+      `顶层 3D 滚轮必须完整落在视口内，当前 rect=(${res.boxLeft},${res.boxTop},${res.boxRight},${res.boxBottom}) vs ${res.vw}x${res.vh}`
+    );
+    assert.ok(
+      Math.abs(res.boxCenterX - res.scopeCenterX) <= 20,
+      `顶层 3D 滚轮应水平居中于设置页可视内容区中心（boxCenterX=${res.boxCenterX}, scopeCenterX=${res.scopeCenterX}, scope=[${res.scopeLeft},${res.scopeRight}]）`
+    );
+    assert.equal(res.portalRemovedAfterBackdrop, true, '点击背景遮罩应关闭并清理 portalHost');
+    assert.equal(
+      res.wrapClosedAfterBackdrop,
+      true,
+      '点击背景遮罩后应清理 is-open 与 is-external-popover'
+    );
+    assert.equal(
+      res.hostReceivedEsc,
+      false,
+      '按 Escape 应被捕获阶段拦下，不得穿透关闭外层宿主设置弹窗'
+    );
+    assert.equal(res.portalRemovedAfterEsc, true, '按 Escape 后应销毁顶层 portalHost');
+    assert.equal(res.wrapClosedAfterEsc, true, '按 Escape 后应清理 is-open 与 is-external-popover');
+    assert.equal(res.changeCount, 1, '单击目标语言应触发原生 select change 事件');
+    assert.equal(res.changedTo, 'ja', '单击 ja 应更新 select.value 为 ja');
+    assert.equal(res.portalRemovedAfterSelect, true, '选中后应移除顶层 portalHost');
+    assert.equal(res.wrapClosedAfterSelect, true, '选中后应清理 is-open 与 is-external-popover');
+  }
+);

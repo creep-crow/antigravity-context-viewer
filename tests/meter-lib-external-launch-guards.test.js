@@ -38,16 +38,27 @@ function makeFakeChild() {
 
 function makeAsyncSpawnMock(calls) {
   return (cmd, args, opts) => {
-    calls.push({ cmd, args: Array.isArray(args) ? args.slice() : args, opts: opts ? { ...opts } : {} });
+    calls.push({
+      cmd,
+      args: Array.isArray(args) ? args.slice() : args,
+      opts: opts ? { ...opts } : {}
+    });
     const child = makeFakeChild();
     queueMicrotask(() => child.emit('spawn'));
     return child;
   };
 }
 
-function makeGhWebChildFactory(calls, codeText = '! First copy your one-time code: ABCD-EF12\nOpen https://github.com/login/device\n') {
+function makeGhWebChildFactory(
+  calls,
+  codeText = '! First copy your one-time code: ABCD-EF12\nOpen https://github.com/login/device\n'
+) {
   return (cmd, args, opts) => {
-    calls.push({ cmd, args: Array.isArray(args) ? args.slice() : args, opts: opts ? { ...opts } : {} });
+    calls.push({
+      cmd,
+      args: Array.isArray(args) ? args.slice() : args,
+      opts: opts ? { ...opts } : {}
+    });
     const ch = makeFakeChild();
     ch.stdout = new EventEmitter();
     ch.stderr = new EventEmitter();
@@ -64,14 +75,21 @@ test('1. meter-accounts openExternalUrlWithOsFallback：测试态无 mock 严格
     throw new Error('real child_process.spawn must never be called');
   });
 
-  const testUrl = 'https://accounts.google.com/o/oauth2/auth?client_id=demo&response_type=code&state=xyz';
+  const testUrl =
+    'https://accounts.google.com/o/oauth2/auth?client_id=demo&response_type=code&state=xyz';
 
   assert.equal(openExternalUrlWithOsFallback(testUrl), false);
   assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'win32' }), false);
   assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'darwin' }), false);
   assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'linux' }), false);
-  assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'win32', spawn: cp.spawn }), false);
-  assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'win32', electronShell: {} }), false);
+  assert.equal(
+    openExternalUrlWithOsFallback(testUrl, { platform: 'win32', spawn: cp.spawn }),
+    false
+  );
+  assert.equal(
+    openExternalUrlWithOsFallback(testUrl, { platform: 'win32', electronShell: {} }),
+    false
+  );
   assert.equal(
     openExternalUrlWithOsFallback(testUrl, {
       platform: 'win32',
@@ -86,12 +104,20 @@ test('1. meter-accounts openExternalUrlWithOsFallback：测试态无 mock 严格
     }),
     false
   );
-  assert.equal(realSpawnMock.mock.callCount(), 0, '测试态未 mock 时真实 child_process.spawn 调用次数必须严格为 0');
+  assert.equal(
+    realSpawnMock.mock.callCount(),
+    0,
+    '测试态未 mock 时真实 child_process.spawn 调用次数必须严格为 0'
+  );
 
   const shellOpened = [];
   assert.equal(
     openExternalUrlWithOsFallback(testUrl, {
-      electronShell: { openExternal: async (u) => { shellOpened.push(u); } }
+      electronShell: {
+        openExternal: async (u) => {
+          shellOpened.push(u);
+        }
+      }
     }),
     true
   );
@@ -102,9 +128,18 @@ test('1. meter-accounts openExternalUrlWithOsFallback：测试态无 mock 严格
     calls.push({ cmd, args: args.slice(), opts: { ...opts } });
     return makeFakeChild();
   };
-  assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'win32', spawn: fakeSpawn }), true);
-  assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'darwin', spawn: fakeSpawn }), true);
-  assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'linux', spawn: fakeSpawn }), true);
+  assert.equal(
+    openExternalUrlWithOsFallback(testUrl, { platform: 'win32', spawn: fakeSpawn }),
+    true
+  );
+  assert.equal(
+    openExternalUrlWithOsFallback(testUrl, { platform: 'darwin', spawn: fakeSpawn }),
+    true
+  );
+  assert.equal(
+    openExternalUrlWithOsFallback(testUrl, { platform: 'linux', spawn: fakeSpawn }),
+    true
+  );
   assert.deepEqual(calls[0].cmd, 'rundll32.exe');
   assert.deepEqual(calls[0].args, ['url.dll,FileProtocolHandler', testUrl]);
   assert.equal(calls[0].opts.windowsHide, true);
@@ -119,7 +154,10 @@ test('1. meter-accounts openExternalUrlWithOsFallback：测试态无 mock 严格
     if (cmd === 'rundll32.exe') throw new Error('ENOENT');
     return makeFakeChild();
   };
-  assert.equal(openExternalUrlWithOsFallback(testUrl, { platform: 'win32', spawn: fallbackSpawn }), true);
+  assert.equal(
+    openExternalUrlWithOsFallback(testUrl, { platform: 'win32', spawn: fallbackSpawn }),
+    true
+  );
   assert.equal(fbCalls.length, 2);
   assert.equal(fbCalls[1].cmd, 'powershell.exe');
   assert.equal(fbCalls[1].opts.env.AG_OPEN_URL, testUrl);
@@ -151,10 +189,22 @@ test('2. meter-community-submit tryOpenBrowserDirect 与 startGhWebBrowserAuthEn
   });
   const deviceUrl = 'https://github.com/login/device';
 
-  assert.equal(tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'win32' }), false);
-  assert.equal(tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'darwin' }), false);
-  assert.equal(tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'linux' }), false);
-  assert.equal(tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'win32', spawn: cp.spawn }), false);
+  assert.equal(
+    tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'win32' }),
+    false
+  );
+  assert.equal(
+    tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'darwin' }),
+    false
+  );
+  assert.equal(
+    tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'linux' }),
+    false
+  );
+  assert.equal(
+    tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'win32', spawn: cp.spawn }),
+    false
+  );
   assert.equal(
     tryOpenBrowserDirect(deviceUrl, {
       autoOpenBrowser: true,
@@ -184,11 +234,20 @@ test('2. meter-community-submit tryOpenBrowserDirect 与 startGhWebBrowserAuthEn
   assert.equal(blockedEntry.reason, 'blocked_in_test_mode');
   assert.equal(blockedEntry.blockedInTestMode, true);
 
-  assert.equal(realSpawnMock.mock.callCount(), 0, '测试态未 mock 时真实 child_process.spawn 调用次数必须严格为 0');
+  assert.equal(
+    realSpawnMock.mock.callCount(),
+    0,
+    '测试态未 mock 时真实 child_process.spawn 调用次数必须严格为 0'
+  );
 
   const fnUrls = [];
   assert.equal(
-    tryOpenBrowserDirect(deviceUrl, { openBrowserFn: (u) => { fnUrls.push(u); return true; } }),
+    tryOpenBrowserDirect(deviceUrl, {
+      openBrowserFn: (u) => {
+        fnUrls.push(u);
+        return true;
+      }
+    }),
     true
   );
   assert.deepEqual(fnUrls, [deviceUrl]);
@@ -198,9 +257,30 @@ test('2. meter-community-submit tryOpenBrowserDirect 与 startGhWebBrowserAuthEn
     browserSpawnCalls.push({ cmd, args: args.slice(), opts: { ...opts } });
     return makeFakeChild();
   };
-  assert.equal(tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'win32', spawn: fakeBrowserSpawn }), true);
-  assert.equal(tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'darwin', spawn: fakeBrowserSpawn }), true);
-  assert.equal(tryOpenBrowserDirect(deviceUrl, { autoOpenBrowser: true, platform: 'linux', spawn: fakeBrowserSpawn }), true);
+  assert.equal(
+    tryOpenBrowserDirect(deviceUrl, {
+      autoOpenBrowser: true,
+      platform: 'win32',
+      spawn: fakeBrowserSpawn
+    }),
+    true
+  );
+  assert.equal(
+    tryOpenBrowserDirect(deviceUrl, {
+      autoOpenBrowser: true,
+      platform: 'darwin',
+      spawn: fakeBrowserSpawn
+    }),
+    true
+  );
+  assert.equal(
+    tryOpenBrowserDirect(deviceUrl, {
+      autoOpenBrowser: true,
+      platform: 'linux',
+      spawn: fakeBrowserSpawn
+    }),
+    true
+  );
   assert.equal(browserSpawnCalls[0].cmd, 'rundll32.exe');
   assert.deepEqual(browserSpawnCalls[0].args, ['url.dll,FileProtocolHandler', deviceUrl]);
   assert.equal(browserSpawnCalls[0].opts.windowsHide, true);
@@ -218,7 +298,15 @@ test('2. meter-community-submit tryOpenBrowserDirect 与 startGhWebBrowserAuthEn
   assert.equal(okGh.userCode, 'ABCD-EF12');
   assert.equal(ghSpawnCalls.length, 1);
   assert.equal(ghSpawnCalls[0].cmd, 'mock-gh');
-  assert.deepEqual(ghSpawnCalls[0].args, ['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web']);
+  assert.deepEqual(ghSpawnCalls[0].args, [
+    'auth',
+    'login',
+    '--hostname',
+    'github.com',
+    '--git-protocol',
+    'https',
+    '--web'
+  ]);
   assert.equal(ghSpawnCalls[0].opts.windowsHide, true);
   assert.equal(ghSpawnCalls[0].opts.env.GH_NO_UPDATE_NOTIFIER, '1');
 
@@ -269,9 +357,17 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
 
   const assertBlockedObj = (res, label) => {
     assert.equal(res.ok, false, `${label}: ok 必须为 false`);
-    assert.equal(res.errorCode, 'BLOCKED_IN_TEST_MODE', `${label}: errorCode 必须为 BLOCKED_IN_TEST_MODE`);
+    assert.equal(
+      res.errorCode,
+      'BLOCKED_IN_TEST_MODE',
+      `${label}: errorCode 必须为 BLOCKED_IN_TEST_MODE`
+    );
     assert.equal(res.blockedInTestMode, true, `${label}: blockedInTestMode 必须为 true`);
-    assert.equal(res.status, 'blocked_in_test_mode', `${label}: status 必须为 blocked_in_test_mode`);
+    assert.equal(
+      res.status,
+      'blocked_in_test_mode',
+      `${label}: status 必须为 blocked_in_test_mode`
+    );
     assert.equal(typeof res.error, 'string', `${label}: error 必须为非空字符串`);
     assert.ok(res.error.length > 0, `${label}: error 不可为空`);
   };
@@ -279,7 +375,10 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
   const rRevealWin = await revealLocalFileInManager(docFile, { platform: 'win32' });
   assertBlockedObj(rRevealWin, 'revealLocalFileInManager(win32)');
 
-  const rRevealRealSpawn = await revealLocalFileInManager(docFile, { platform: 'win32', spawn: cp.spawn });
+  const rRevealRealSpawn = await revealLocalFileInManager(docFile, {
+    platform: 'win32',
+    spawn: cp.spawn
+  });
   assertBlockedObj(rRevealRealSpawn, 'revealLocalFileInManager(real cp.spawn)');
 
   const rRevealEnvOnly = await revealLocalFileInManager(docFile, {
@@ -300,13 +399,19 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
   const rOpenWithWin = await openLocalFileSafe(docFile, { mode: 'open_with', platform: 'win32' });
   assertBlockedObj(rOpenWithWin, 'openLocalFileSafe(open_with win32)');
 
-  const rOpenBrowserUrl = await openLocalFileSafe('https://github.com/elviscjn-cjn/antigravity-context-viewer', {
+  const rOpenBrowserUrl = await openLocalFileSafe(
+    'https://github.com/elviscjn-cjn/antigravity-context-viewer',
+    {
+      mode: 'browser_html',
+      platform: 'win32'
+    }
+  );
+  assertBlockedObj(rOpenBrowserUrl, 'openLocalFileSafe(browser_html https)');
+
+  const rOpenBrowserHtml = await openLocalFileSafe(htmlFile, {
     mode: 'browser_html',
     platform: 'win32'
   });
-  assertBlockedObj(rOpenBrowserUrl, 'openLocalFileSafe(browser_html https)');
-
-  const rOpenBrowserHtml = await openLocalFileSafe(htmlFile, { mode: 'browser_html', platform: 'win32' });
   assertBlockedObj(rOpenBrowserHtml, 'openLocalFileSafe(browser_html local html)');
 
   const projected = publicFileResult(rOpenDoc, 'open_failed');
@@ -315,45 +420,70 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
   assert.equal(projected.blockedInTestMode, true);
   assert.equal(projected.targetPath, undefined);
 
-  assert.equal(realSpawnMock.mock.callCount(), 0, '测试态未 mock 时真实 child_process.spawn 调用次数必须严格为 0');
+  assert.equal(
+    realSpawnMock.mock.callCount(),
+    0,
+    '测试态未 mock 时真实 child_process.spawn 调用次数必须严格为 0'
+  );
 
   const mockCalls = [];
   const fakeSpawn = makeAsyncSpawnMock(mockCalls);
 
-  const okRevealWin = await revealLocalFileInManager(docFile, { platform: 'win32', spawn: fakeSpawn });
+  const okRevealWin = await revealLocalFileInManager(docFile, {
+    platform: 'win32',
+    spawn: fakeSpawn
+  });
   assert.equal(okRevealWin.ok, true);
   assert.equal(mockCalls[0].cmd, 'explorer.exe');
   assert.deepEqual(mockCalls[0].args, [`/select,"${docFile}"`]);
   assert.equal(mockCalls[0].opts.shell, false);
   assert.equal(mockCalls[0].opts.windowsHide, false);
 
-  const okOpenDoc = await openLocalFileSafe(docFile, { mode: 'default', platform: 'win32', spawn: fakeSpawn });
+  const okOpenDoc = await openLocalFileSafe(docFile, {
+    mode: 'default',
+    platform: 'win32',
+    spawn: fakeSpawn
+  });
   assert.equal(okOpenDoc.ok, true);
   assert.equal(mockCalls[1].cmd, 'rundll32.exe');
   assert.equal(mockCalls[1].args[0], 'url.dll,FileProtocolHandler');
 
-  const okOpenScript = await openLocalFileSafe(scriptFile, { mode: 'default', platform: 'win32', spawnProcess: fakeSpawn });
+  const okOpenScript = await openLocalFileSafe(scriptFile, {
+    mode: 'default',
+    platform: 'win32',
+    spawnProcess: fakeSpawn
+  });
   assert.equal(okOpenScript.ok, true);
   assert.equal(okOpenScript.status, 'opened_as_text');
   assert.equal(mockCalls[2].cmd, 'notepad.exe');
 
-  const okOpenUrlMac = await openLocalFileSafe('https://github.com/elviscjn-cjn/antigravity-context-viewer', {
-    mode: 'browser_html',
-    platform: 'darwin',
-    spawn: fakeSpawn
-  });
+  const okOpenUrlMac = await openLocalFileSafe(
+    'https://github.com/elviscjn-cjn/antigravity-context-viewer',
+    {
+      mode: 'browser_html',
+      platform: 'darwin',
+      spawn: fakeSpawn
+    }
+  );
   assert.equal(okOpenUrlMac.ok, true);
   assert.equal(mockCalls[3].cmd, 'open');
-  assert.deepEqual(mockCalls[3].args, ['https://github.com/elviscjn-cjn/antigravity-context-viewer']);
+  assert.deepEqual(mockCalls[3].args, [
+    'https://github.com/elviscjn-cjn/antigravity-context-viewer'
+  ]);
 
-  const okOpenUrlLinux = await openLocalFileSafe('https://github.com/elviscjn-cjn/antigravity-context-viewer', {
-    mode: 'browser_html',
-    platform: 'linux',
-    spawn: fakeSpawn
-  });
+  const okOpenUrlLinux = await openLocalFileSafe(
+    'https://github.com/elviscjn-cjn/antigravity-context-viewer',
+    {
+      mode: 'browser_html',
+      platform: 'linux',
+      spawn: fakeSpawn
+    }
+  );
   assert.equal(okOpenUrlLinux.ok, true);
   assert.equal(mockCalls[4].cmd, 'xdg-open');
-  assert.deepEqual(mockCalls[4].args, ['https://github.com/elviscjn-cjn/antigravity-context-viewer']);
+  assert.deepEqual(mockCalls[4].args, [
+    'https://github.com/elviscjn-cjn/antigravity-context-viewer'
+  ]);
 
   const prodCalls = [];
   const prodSpawn = makeAsyncSpawnMock(prodCalls);
@@ -398,23 +528,36 @@ test('meter-cli-ui / meter-cli-launcher / ide-bridge / live-host / meter-main: H
   const fakeCli = path.join(tmpDir, process.platform === 'win32' ? 'agy.cmd' : 'agy');
   fs.writeFileSync(fakeCli, process.platform === 'win32' ? '@echo off\r\n' : '#!/bin/sh\n', 'utf8');
   t.after(() => {
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
   });
 
   const { openUrlInDefaultBrowser } = require('../lib/meter-cli-ui');
-  assert.equal(openUrlInDefaultBrowser('http://127.0.0.1:56780/', {
-    env: { ...process.env, AG_NO_BROWSER_OPEN: '', AG_METER_TEST_MODE: '1' }
-  }), false);
-  assert.equal(openUrlInDefaultBrowser('http://127.0.0.1:56780/\r\nfoo', {
-    env: makeProdEnv({ AG_NO_BROWSER_OPEN: '' }),
-    spawn: () => { throw new Error('控制字符 URL 不得进入 spawn'); }
-  }), false);
+  assert.equal(
+    openUrlInDefaultBrowser('http://127.0.0.1:56780/', {
+      env: { ...process.env, AG_NO_BROWSER_OPEN: '', AG_METER_TEST_MODE: '1' }
+    }),
+    false
+  );
+  assert.equal(
+    openUrlInDefaultBrowser('http://127.0.0.1:56780/\r\nfoo', {
+      env: makeProdEnv({ AG_NO_BROWSER_OPEN: '' }),
+      spawn: () => {
+        throw new Error('控制字符 URL 不得进入 spawn');
+      }
+    }),
+    false
+  );
   const uiMockCalls = [];
-  assert.equal(openUrlInDefaultBrowser('http://127.0.0.1:56780/', {
-    platform: 'win32',
-    env: { ...process.env, AG_NO_BROWSER_OPEN: '', AG_METER_TEST_MODE: '1' },
-    spawn: makeAsyncSpawnMock(uiMockCalls)
-  }), true);
+  assert.equal(
+    openUrlInDefaultBrowser('http://127.0.0.1:56780/', {
+      platform: 'win32',
+      env: { ...process.env, AG_NO_BROWSER_OPEN: '', AG_METER_TEST_MODE: '1' },
+      spawn: makeAsyncSpawnMock(uiMockCalls)
+    }),
+    true
+  );
   assert.equal(uiMockCalls.length, 1);
   assert.equal(uiMockCalls[0].cmd, 'cmd.exe');
 
@@ -444,10 +587,18 @@ test('meter-cli-ui / meter-cli-launcher / ide-bridge / live-host / meter-main: H
   const bridge = createIdeBridge({
     homeDir: tmpDir,
     stateDir: tmpDir,
-    openExternal: () => { throw new Error('非法控制字符 URL 不得调用 openExternal'); }
+    openExternal: () => {
+      throw new Error('非法控制字符 URL 不得调用 openExternal');
+    }
   });
-  t.after(() => { try { bridge.dispose?.(); } catch { } });
-  const badCtrlRes = await bridge.dispatch('/open-external', { url: 'https://example.com/\r\nInject' });
+  t.after(() => {
+    try {
+      bridge.dispose?.();
+    } catch {}
+  });
+  const badCtrlRes = await bridge.dispatch('/open-external', {
+    url: 'https://example.com/\r\nInject'
+  });
   assert.equal(badCtrlRes.ok, false);
 
   const dashRes = await bridge.dispatch('/open-dashboard-browser', { openExternal: true });
@@ -465,27 +616,35 @@ test('meter-cli-ui / meter-cli-launcher / ide-bridge / live-host / meter-main: H
   const srv = http.createServer(handler);
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   t.after(async () => {
-    try { handler.dispose?.(); } catch { }
-    try { srv.closeAllConnections?.(); await new Promise((r) => srv.close(r)); } catch { }
+    try {
+      handler.dispose?.();
+    } catch {}
+    try {
+      srv.closeAllConnections?.();
+      await new Promise((r) => srv.close(r));
+    } catch {}
   });
   const liveCtrlRes = await new Promise((resolve, reject) => {
     const raw = JSON.stringify({ url: 'https://example.com/\r\nfoo' });
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port: srv.address().port,
-      path: '/open-external',
-      method: 'POST',
-      headers: {
-        Origin: testOrigin,
-        'X-AG-Context-Token': testSecret,
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(raw)
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: srv.address().port,
+        path: '/open-external',
+        method: 'POST',
+        headers: {
+          Origin: testOrigin,
+          'X-AG-Context-Token': testSecret,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(raw)
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')));
       }
-    }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')));
-    });
+    );
     req.on('error', reject);
     req.end(raw);
   });
@@ -494,7 +653,10 @@ test('meter-cli-ui / meter-cli-launcher / ide-bridge / live-host / meter-main: H
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
   const guardCalls = mainSrc.match(/isMainExternalOpenBlockedInTestMode\(/g) || [];
-  assert.ok(guardCalls.length >= 8, `lib/meter-main.js 应包含函数定义及至少 7 处 IPC 守卫调用，当前为 ${guardCalls.length}`);
+  assert.ok(
+    guardCalls.length >= 8,
+    `lib/meter-main.js 应包含函数定义及至少 7 处 IPC 守卫调用，当前为 ${guardCalls.length}`
+  );
 
   assert.equal(realSpawnMock.mock.callCount(), 0);
 });

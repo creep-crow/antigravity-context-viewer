@@ -31,13 +31,23 @@ function createMockDom() {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncToString() {
       this._el._className = Array.from(this._set).join(' ');
     }
-    add(...cls) { cls.forEach(c => c && this._set.add(c)); this._syncToString(); }
-    remove(...cls) { cls.forEach(c => this._set.delete(c)); this._syncToString(); }
+    add(...cls) {
+      cls.forEach((c) => c && this._set.add(c));
+      this._syncToString();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this._set.delete(c));
+      this._syncToString();
+    }
     toggle(c, force) {
       const next = force === undefined ? !this._set.has(c) : Boolean(force);
       if (next) this._set.add(c);
@@ -45,7 +55,9 @@ function createMockDom() {
       this._syncToString();
       return next;
     }
-    contains(c) { return this._set.has(c); }
+    contains(c) {
+      return this._set.has(c);
+    }
   }
 
   class MockElement {
@@ -59,9 +71,17 @@ function createMockDom() {
       this.attributes = new Map();
       this.style = {
         _props: new Map(),
-        setProperty(k, v) { this._props.set(k, String(v)); this[k] = String(v); },
-        getPropertyValue(k) { return this._props.get(k) || this[k] || ''; },
-        removeProperty(k) { this._props.delete(k); delete this[k]; }
+        setProperty(k, v) {
+          this._props.set(k, String(v));
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this._props.get(k) || this[k] || '';
+        },
+        removeProperty(k) {
+          this._props.delete(k);
+          delete this[k];
+        }
       };
       this.children = [];
       this.parentElement = null;
@@ -73,17 +93,24 @@ function createMockDom() {
       this._rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
       this._focused = false;
     }
-    get className() { return this._className; }
-    set className(val) { this._className = String(val || ''); this.classList._syncFromString(this._className); }
-    get firstChild() { return this.children[0] || null; }
+    get className() {
+      return this._className;
+    }
+    set className(val) {
+      this._className = String(val || '');
+      this.classList._syncFromString(this._className);
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return this.children.map(c => c.textContent).join('');
+      return this.children.map((c) => c.textContent).join('');
     }
     set textContent(val) {
       this.children = [];
@@ -132,14 +159,18 @@ function createMockDom() {
     contains(node) {
       if (!node) return false;
       if (node === this) return true;
-      return this.children.some(c => c.contains(node));
+      return this.children.some((c) => c.contains(node));
     }
-    getRootNode() { return this.ownerDocument; }
+    getRootNode() {
+      return this.ownerDocument;
+    }
     focus() {
       this._focused = true;
       if (this.ownerDocument) this.ownerDocument.activeElement = this;
     }
-    getBoundingClientRect() { return { ...this._rect }; }
+    getBoundingClientRect() {
+      return { ...this._rect };
+    }
     setRect(r) {
       this._rect = {
         left: r.left ?? 0,
@@ -158,30 +189,44 @@ function createMockDom() {
       this._listeners.get(type)?.delete(fn);
     }
     dispatchEvent(ev) {
-      const event = ev && ev._isMockEvent ? ev : {
-        _isMockEvent: true,
-        type: ev.type,
-        target: ev.target || this,
-        key: ev.key,
-        button: ev.button,
-        altKey: Boolean(ev.altKey),
-        detail: ev.detail,
-        pointerId: ev.pointerId,
-        clientX: ev.clientX,
-        clientY: ev.clientY,
-        defaultPrevented: false,
-        propagationStopped: false,
-        immediatePropagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
-        stopImmediatePropagation() { this.immediatePropagationStopped = true; },
-        composedPath: ev.composedPath || (() => {
-          const path = [];
-          let cur = ev.target || this;
-          while (cur) { path.push(cur); cur = cur.parentElement; }
-          return path;
-        })
-      };
+      const event =
+        ev && ev._isMockEvent
+          ? ev
+          : {
+              _isMockEvent: true,
+              type: ev.type,
+              target: ev.target || this,
+              key: ev.key,
+              button: ev.button,
+              altKey: Boolean(ev.altKey),
+              detail: ev.detail,
+              pointerId: ev.pointerId,
+              clientX: ev.clientX,
+              clientY: ev.clientY,
+              defaultPrevented: false,
+              propagationStopped: false,
+              immediatePropagationStopped: false,
+              preventDefault() {
+                this.defaultPrevented = true;
+              },
+              stopPropagation() {
+                this.propagationStopped = true;
+              },
+              stopImmediatePropagation() {
+                this.immediatePropagationStopped = true;
+              },
+              composedPath:
+                ev.composedPath ||
+                (() => {
+                  const path = [];
+                  let cur = ev.target || this;
+                  while (cur) {
+                    path.push(cur);
+                    cur = cur.parentElement;
+                  }
+                  return path;
+                })
+            };
       const handlers = Array.from(this._listeners.get(event.type) || []);
       for (const h of handlers) h(event);
       if (!event.propagationStopped && this.parentElement) {
@@ -194,8 +239,11 @@ function createMockDom() {
       this.dispatchEvent({ type: 'click', target: this });
     }
     matches(selector) {
-      const parts = String(selector).split(',').map(s => s.trim()).filter(Boolean);
-      return parts.some(sel => matchSingleSelector(this, sel));
+      const parts = String(selector)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return parts.some((sel) => matchSingleSelector(this, sel));
     }
     closest(selector) {
       let cur = this;
@@ -261,8 +309,12 @@ function createMockDom() {
     activeElement: null,
     head: null,
     body: null,
-    createElement(tag) { return new MockElement(tag, doc); },
-    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag, doc);
+    },
     getElementById(id) {
       return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
     },
@@ -276,7 +328,9 @@ function createMockDom() {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev);
     }
@@ -291,7 +345,9 @@ function createMockDom() {
       if (!winListeners.has(t)) winListeners.set(t, new Set());
       winListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      winListeners.get(t)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(winListeners.get(ev.type) || [])) fn(ev);
     },
@@ -307,9 +363,9 @@ function collectAllStrings(obj, out = []) {
   if (typeof obj === 'string') {
     out.push(obj);
   } else if (Array.isArray(obj)) {
-    obj.forEach(item => collectAllStrings(item, out));
+    obj.forEach((item) => collectAllStrings(item, out));
   } else if (obj && typeof obj === 'object') {
-    Object.values(obj).forEach(v => collectAllStrings(v, out));
+    Object.values(obj).forEach((v) => collectAllStrings(v, out));
   }
   return out;
 }
@@ -326,13 +382,17 @@ test('合规门禁 1: 全部 8 个独立 UI 模块的三语可见文案严格零
   const allCopy = [];
   for (const tbl of i18nTables) collectAllStrings(tbl, allCopy);
   assert.ok(allCopy.length >= 100, `期望三语词条数量充足，实际 ${allCopy.length}`);
-  const violations = allCopy.filter(s => /[()（）]/.test(s));
+  const violations = allCopy.filter((s) => /[()（）]/.test(s));
   assert.deepEqual(violations, [], `发现违规括号文案: ${JSON.stringify(violations)}`);
 
   for (const rel of NEW_MODULE_PATHS) {
     const abs = path.join(__dirname, '..', rel);
     const src = fs.readFileSync(abs, 'utf8');
-    assert.equal(/^\s*(?:export|import)\s+/m.test(src), false, `${rel} 不得使用顶层 ESM export/import，需兼容经典 renderer 构建`);
+    assert.equal(
+      /^\s*(?:export|import)\s+/m.test(src),
+      false,
+      `${rel} 不得使用顶层 ESM export/import，需兼容经典 renderer 构建`
+    );
   }
 });
 
@@ -354,8 +414,12 @@ test('B1 03+07 右侧辅助区唯一布局入口「标签页／并排」与并�
     lang: 'zh-CN',
     onLayoutModeChange: (nextLayout) => layoutChanges.push(nextLayout),
     onApplyAuxViewTab: (mode, meta) => calls.push({ mode, ...meta }),
-    onPausePluginRendering: () => { pauseCount += 1; },
-    onResumePluginRendering: () => { resumeCount += 1; }
+    onPausePluginRendering: () => {
+      pauseCount += 1;
+    },
+    onResumePluginRendering: () => {
+      resumeCount += 1;
+    }
   });
   ctrl.mount(topSlot);
 
@@ -363,8 +427,16 @@ test('B1 03+07 右侧辅助区唯一布局入口「标签页／并排」与并�
   const btnSplit = topSlot.querySelector('#ag-aux-qs-mode-split');
   const btnSwap = topSlot.querySelector('#ag-aux-qs-swap');
 
-  assert.equal(topSlot.querySelector('#ag-aux-qs-browser'), null, '阶段二收敛后不得保留冗余浏览器胶囊');
-  assert.equal(topSlot.querySelector('#ag-aux-qs-context'), null, '阶段二收敛后不得保留冗余上下文胶囊');
+  assert.equal(
+    topSlot.querySelector('#ag-aux-qs-browser'),
+    null,
+    '阶段二收敛后不得保留冗余浏览器胶囊'
+  );
+  assert.equal(
+    topSlot.querySelector('#ag-aux-qs-context'),
+    null,
+    '阶段二收敛后不得保留冗余上下文胶囊'
+  );
   assert.equal(btnTab.textContent, '标签页');
   assert.equal(btnSplit.textContent, '并排');
   assert.equal(btnSwap.hidden, true, '标签页模式下互换按钮应隐藏');
@@ -454,16 +526,27 @@ test('右侧辅助面板原生页签栏与 Swarm/Browser/+ 菜单无损共存', 
   assert.equal(info1.hasSwarmTab, true);
   assert.equal(info1.hasBrowserTab, true);
   assert.equal(info1.preserveNativeWidth, true, '原生标签栏模式严禁扩宽侧栏挤压主聊天区');
-  assert.equal(pluginHost.parentElement, body, 'ContextMeter 必须挂入 data-side-panel-body 内而非覆盖 strip');
+  assert.equal(
+    pluginHost.parentElement,
+    body,
+    'ContextMeter 必须挂入 data-side-panel-body 内而非覆盖 strip'
+  );
   assert.equal(pluginHost.hidden, true, '默认选中 Swarm 时 ContextMeter 隐藏不遮挡 Swarm');
   assert.equal(swarmContent.getAttribute('data-ag-aux-native-occluded'), null);
-  assert.ok(strip.querySelector('#ag-context-meter-tab'), '应在原生 strip 中注入 ContextMeter 页签');
+  assert.ok(
+    strip.querySelector('#ag-context-meter-tab'),
+    '应在原生 strip 中注入 ContextMeter 页签'
+  );
 
   strip.querySelector('#ag-context-meter-tab').click();
   assert.equal(nativeCtrl.getState().active, true);
   assert.equal(pluginHost.hidden, false);
   assert.equal(swarmContent.getAttribute('data-ag-aux-native-occluded'), 'true');
-  assert.equal(swarmContent.style.display, undefined, '严禁对 Swarm 内容施加行内 display:none 导致白板');
+  assert.equal(
+    swarmContent.style.display,
+    undefined,
+    '严禁对 Swarm 内容施加行内 display:none 导致白板'
+  );
   assert.equal(strip.hidden, false, '严禁隐藏宿主顶部标签栏');
   assert.equal(strip.getAttribute('data-ag-cm-tab-active'), 'true');
 
@@ -569,7 +652,11 @@ test('右侧 Swarm / Browser / ContextMeter 原生页签共存与 + 菜单打开
   assert.equal(syncRes.hasBrowserTab, true);
   assert.equal(syncRes.activeNativeKind, 'swarm');
   assert.equal(syncRes.preserveNativeWidth, true);
-  assert.equal(pluginHost.parentElement, body, '插件必须挂入 data-side-panel-body 内部，绝不遮盖 strip 或插入中间列');
+  assert.equal(
+    pluginHost.parentElement,
+    body,
+    '插件必须挂入 data-side-panel-body 内部，绝不遮盖 strip 或插入中间列'
+  );
   assert.equal(pluginHost.hidden, true, '初始默认停留在原生 Swarm 页签，ContextMeter 隐退');
   assert.equal(swarmView.getAttribute('data-ag-aux-native-occluded'), null);
 
@@ -633,7 +720,9 @@ test('B2 03 悬浮圆球模态层退场（附件预览/Settings）、拖动起�
     computeAvoidance: () => ({ x: 780, y: 560 }),
     getBlockerSignature: () => 'aux:840',
     onPersistAnchor: (pos) => persistedAnchors.push(pos),
-    onCloseRadialMenu: () => { radialClosedCount += 1; }
+    onCloseRadialMenu: () => {
+      radialClosedCount += 1;
+    }
   });
   ctrl.attach(orb);
 
@@ -642,7 +731,11 @@ test('B2 03 悬浮圆球模态层退场（附件预览/Settings）、拖动起�
 
   orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 800, clientY: 580 });
   win.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 810, clientY: 590 });
-  assert.deepEqual(ctrl.getState().displayPos, { x: 790, y: 570 }, '首帧必须紧跟当前可见位置，禁止跳变');
+  assert.deepEqual(
+    ctrl.getState().displayPos,
+    { x: 790, y: 570 },
+    '首帧必须紧跟当前可见位置，禁止跳变'
+  );
 
   win.dispatchEvent({ type: 'keydown', key: 'Escape' });
   assert.deepEqual(ctrl.getState().displayPos, { x: 780, y: 560 });
@@ -707,7 +800,7 @@ test('B3 07 宿主 Settings 左栏字重对齐：检出旧 font-weight: 600 !imp
     lineHeight: '20px',
     letterSpacing: '0px'
   };
-  const pluginBtns = hostSettingsNavAlign.HOST_SETTINGS_NAV_IDS.map(id => {
+  const pluginBtns = hostSettingsNavAlign.HOST_SETTINGS_NAV_IDS.map((id) => {
     const b = doc.createElement('button');
     b.id = id;
     const lbl = doc.createElement('span');
@@ -716,7 +809,11 @@ test('B3 07 宿主 Settings 左栏字重对齐：检出旧 font-weight: 600 !imp
     return b;
   });
 
-  const res = hostSettingsNavAlign.alignHostSettingsNavTypography(nativeBrowserBtn, pluginBtns, win);
+  const res = hostSettingsNavAlign.alignHostSettingsNavTypography(
+    nativeBrowserBtn,
+    pluginBtns,
+    win
+  );
   assert.equal(res.applied, true);
   for (const b of pluginBtns) {
     assert.equal(b.style.fontWeight, '400');
@@ -754,13 +851,28 @@ test('B4 07 实时请求表紧凑排序下拉：默认时间最新优先、键�
   assert.equal(doc.activeElement, trigger);
 
   const records = [
-    { id: 'r-short-burst', outputTokens: 863, totalDurationSec: 25.0, streamingTps: 6768.6, timestampMs: 1000 },
-    { id: 'r-no-output', outputTokens: 0, totalDurationSec: 10.0, streamingTps: 999, timestampMs: 4000 },
+    {
+      id: 'r-short-burst',
+      outputTokens: 863,
+      totalDurationSec: 25.0,
+      streamingTps: 6768.6,
+      timestampMs: 1000
+    },
+    {
+      id: 'r-no-output',
+      outputTokens: 0,
+      totalDurationSec: 10.0,
+      streamingTps: 999,
+      timestampMs: 4000
+    },
     { id: 'r-fast-e2e', outputTokens: 1000, totalDurationSec: 12.5, timestampMs: 2000 },
     { id: 'r-streaming-live', status: 'streaming', outputTokens: 10, timestampMs: 5000 }
   ];
   const sorted = reqSortDropdown.sortRequestRecords(records, 'speed_desc');
-  assert.deepEqual(sorted.map(r => r.id), ['r-streaming-live', 'r-fast-e2e', 'r-short-burst', 'r-no-output']);
+  assert.deepEqual(
+    sorted.map((r) => r.id),
+    ['r-streaming-live', 'r-fast-e2e', 'r-short-burst', 'r-no-output']
+  );
   dd.destroy();
 });
 
@@ -769,7 +881,11 @@ test('B5 06 预设全项删除至 0 不复活、中性圆角胶囊、无倾角 2
   assert.equal(/transform\s*:\s*scale/i.test(presetBoardUpgrades.PRESET_UPGRADE_CSS), false);
   assert.match(presetBoardUpgrades.PRESET_UPGRADE_CSS, /text-decoration:\s*none\s*!important/);
 
-  let layout = { presetId: 'speed_cost', presetOrder: [...presetBoardUpgrades.BUILTIN_PRESET_IDS], customPresets: [] };
+  let layout = {
+    presetId: 'speed_cost',
+    presetOrder: [...presetBoardUpgrades.BUILTIN_PRESET_IDS],
+    customPresets: []
+  };
   const d1 = presetBoardUpgrades.deletePresetFromCatalog(layout, 'speed_cost');
   assert.equal(d1.changed, true);
   assert.equal(d1.nextActiveId, 'collab', '删掉 speed_cost 后选中相邻项 collab');
@@ -818,13 +934,34 @@ test('B5 06 预设全项删除至 0 不复活、中性圆角胶囊、无倾角 2
   const swapped = presetBoardUpgrades.computeDirectSwapOrder(['a', 'b', 'c', 'd'], 0, 3);
   assert.deepEqual(swapped, ['d', 'b', 'c', 'a']);
   const hitAdd = presetBoardUpgrades.hitTestFrozenHomeSlots(
-    450, 15, { left: 410, top: 0, width: 80, height: 30 },
-    [{ index: 0, rect: { left: 0, right: 80, top: 0, bottom: 30, width: 80, height: 30 } }, { index: 1, isAddButton: true, rect: { left: 410, right: 490, top: 0, bottom: 30, width: 80, height: 30 } }]
+    450,
+    15,
+    { left: 410, top: 0, width: 80, height: 30 },
+    [
+      { index: 0, rect: { left: 0, right: 80, top: 0, bottom: 30, width: 80, height: 30 } },
+      {
+        index: 1,
+        isAddButton: true,
+        rect: { left: 410, right: 490, top: 0, bottom: 30, width: 80, height: 30 }
+      }
+    ]
   );
   assert.equal(hitAdd, -1);
 
   const topRightRes = presetBoardUpgrades.resolveFreeResizeGeometry(
-    { startX: 400, startY: 100, startW: 400, startH: 300, gridW: 400, gridLeft: 0, gridTop: 20, fromLeft: false, fromTop: true, resizeAxis: 'both', singleColumn: true },
+    {
+      startX: 400,
+      startY: 100,
+      startW: 400,
+      startH: 300,
+      gridW: 400,
+      gridLeft: 0,
+      gridTop: 20,
+      fromLeft: false,
+      fromTop: true,
+      resizeAxis: 'both',
+      singleColumn: true
+    },
     { x: 280, y: 160 }
   );
   assert.equal(topRightRes.width, 280, '窄栏/单列右上角拖动必须能连续缩宽');
@@ -981,31 +1118,37 @@ test('B6 07 右上角 5 槽位原位折叠工具栏 + #107 额度圆环交互 + 
   assert.equal(q5.textContent, '5H 80%');
   assert.equal(q7.textContent, '7D 57%');
 
-  const five = morphIndicatorToolbar.buildComposerPermanentFiveMetrics({
-    phase: 'streaming',
-    tps: 108.1,
-    contextUsed: 51100,
-    contextBudget: 512000,
-    cacheHitPct: 98.2,
-    quota5h: { remainingFraction: 0.58 },
-    quota7d: { remainingFraction: 0.57 }
-  }, 'zh-CN');
+  const five = morphIndicatorToolbar.buildComposerPermanentFiveMetrics(
+    {
+      phase: 'streaming',
+      tps: 108.1,
+      contextUsed: 51100,
+      contextBudget: 512000,
+      cacheHitPct: 98.2,
+      quota5h: { remainingFraction: 0.58 },
+      quota7d: { remainingFraction: 0.57 }
+    },
+    'zh-CN'
+  );
   assert.equal(five.items.length, 5);
   assert.equal(five.hasQuotaMoreBadge, false);
   assert.equal(five.hasSecondStatusLine, false);
 
-  const footerLine = morphIndicatorToolbar.formatTurnFooterCompactLine({
-    inputTokens: 24800,
-    outputTokens: 6200,
-    cacheHitPct: 98.2,
-    taskQuotaObservation: {
-      isTaskTerminalReply: true,
-      windows: {
-        '5h': { status: 'observed', deltaPp: 3 },
-        weekly: { status: 'observed', deltaPp: 0.4 }
+  const footerLine = morphIndicatorToolbar.formatTurnFooterCompactLine(
+    {
+      inputTokens: 24800,
+      outputTokens: 6200,
+      cacheHitPct: 98.2,
+      taskQuotaObservation: {
+        isTaskTerminalReply: true,
+        windows: {
+          '5h': { status: 'observed', deltaPp: 3 },
+          weekly: { status: 'observed', deltaPp: 0.4 }
+        }
       }
-    }
-  }, 'zh-CN');
+    },
+    'zh-CN'
+  );
   assert.equal(footerLine, '↑ 24.8K · ↓ 6.2K · 缓存 98.2% · 5H −3% 观测 · 7D −0.4% 观测');
   mtb.destroy();
 });
@@ -1020,7 +1163,10 @@ test('B8 07 下一句预测内联几何对齐与六色对比度试验', () => {
     }
   `;
   assert.equal(nextPromptAlignment.hasConflictingGhostGeometryCss(legacyGhostCss), true);
-  assert.equal(nextPromptAlignment.hasConflictingGhostGeometryCss(nextPromptAlignment.ALIGNED_GHOST_CSS), false);
+  assert.equal(
+    nextPromptAlignment.hasConflictingGhostGeometryCss(nextPromptAlignment.ALIGNED_GHOST_CSS),
+    false
+  );
 
   const anchorParent = doc.createElement('div');
   anchorParent.setRect({ left: 100, top: 500, width: 500, height: 64 });
@@ -1049,10 +1195,13 @@ test('B8 07 下一句预测内联几何对齐与六色对比度试验', () => {
   assert.equal(ghost.style.fontSize, '14px');
   assert.equal(ghost.style.lineHeight, '21px');
 
-  const dbg = nextPromptAlignment.createNextPromptColorDebugController({ ghostEl: ghost, backgroundHex: '#252525' });
+  const dbg = nextPromptAlignment.createNextPromptColorDebugController({
+    ghostEl: ghost,
+    backgroundHex: '#252525'
+  });
   const reports = dbg.getAllSwatchReports();
   assert.equal(reports.length, 6);
-  const byHex = new Map(reports.map(r => [r.color, r.contrastRatio]));
+  const byHex = new Map(reports.map((r) => [r.color, r.contrastRatio]));
   assert.equal(byHex.get('#9A9A9A'), 5.45);
   assert.equal(byHex.get('#959595'), 5.12);
   assert.equal(byHex.get('#474747'), 1.65);
@@ -1086,11 +1235,17 @@ test('B9 07 左栏上下文洞察全页、会话四视角与 Orchestrator 两位
     { sessionId: 's2', title: 'Old', accountScopeKey: 'acct1', archived: true },
     { sessionId: 's3', title: 'Other', accountScopeKey: 'acct2', archived: false }
   ]);
-  assert.deepEqual(filtered.map(s => s.sessionId), ['s1']);
+  assert.deepEqual(
+    filtered.map((s) => s.sessionId),
+    ['s1']
+  );
   const closed = pageCtrl.closePage();
   assert.equal(closed.restoredConversation.draft, 'hello');
 
-  const viewCtrl = insightsAndViews.createSessionFourViewsController({ document: doc, lang: 'zh-CN' });
+  const viewCtrl = insightsAndViews.createSessionFourViewsController({
+    document: doc,
+    lang: 'zh-CN'
+  });
   const tabHost = doc.createElement('div');
   doc.body.appendChild(tabHost);
   viewCtrl.mountSwitcher(tabHost, 'pane-left');
@@ -1111,11 +1266,18 @@ test('B9 07 左栏上下文洞察全页、会话四视角与 Orchestrator 两位
   });
   const card = orch.mount(orchHost);
 
-  const cfgNorm = orch.render({ plannerModel: 'Gemini 4 Argon', executorModel: 'Gemini 4 Neon', events: [] });
+  const cfgNorm = orch.render({
+    plannerModel: 'Gemini 4 Argon',
+    executorModel: 'Gemini 4 Neon',
+    events: []
+  });
   assert.equal(cfgNorm.hasRuntimeEvidence, false);
   assert.equal(cfgNorm.actionText, '运行分工未记录');
   assert.equal(card.querySelectorAll('.ag-orch-track').length, 0);
-  assert.equal(card.querySelector('[data-orch-role="planner"]').getAttribute('data-active'), 'false');
+  assert.equal(
+    card.querySelector('[data-orch-role="planner"]').getAttribute('data-active'),
+    'false'
+  );
 
   const liveNorm = orch.render({
     plannerModel: 'Gemini 4 Argon',
@@ -1125,9 +1287,31 @@ test('B9 07 左栏上下文洞察全页、会话四视角与 Orchestrator 两位
     handoffDirection: 'planner-to-executor',
     confirmedActionText: '执行正在跑测试',
     events: [
-      { eventId: 'ev-1', traceEventId: 'tr-1', role: 'planner', type: 'handoff', from: 'planner', to: 'executor', summary: '提交测试计划' },
-      { eventId: 'ev-1', traceEventId: 'tr-1', role: 'planner', type: 'handoff', from: 'planner', to: 'executor', summary: '重复事件应去重' },
-      { eventId: 'ev-2', traceEventId: 'tr-2', role: 'executor', type: 'tool', summary: '执行定向测试' }
+      {
+        eventId: 'ev-1',
+        traceEventId: 'tr-1',
+        role: 'planner',
+        type: 'handoff',
+        from: 'planner',
+        to: 'executor',
+        summary: '提交测试计划'
+      },
+      {
+        eventId: 'ev-1',
+        traceEventId: 'tr-1',
+        role: 'planner',
+        type: 'handoff',
+        from: 'planner',
+        to: 'executor',
+        summary: '重复事件应去重'
+      },
+      {
+        eventId: 'ev-2',
+        traceEventId: 'tr-2',
+        role: 'executor',
+        type: 'tool',
+        summary: '执行定向测试'
+      }
     ]
   });
   assert.equal(liveNorm.hasRuntimeEvidence, true);
@@ -1141,7 +1325,13 @@ test('B9 07 左栏上下文洞察全页、会话四视角与 Orchestrator 两位
   locateBtn.click();
   assert.deepEqual(located, ['tr-1']);
 
-  orch.render({ plannerModel: 'Gemini 4 Argon', executorModel: 'Gemini 4 Neon', reducedMotion: true, containerWidth: 300, events: liveNorm.events });
+  orch.render({
+    plannerModel: 'Gemini 4 Argon',
+    executorModel: 'Gemini 4 Neon',
+    reducedMotion: true,
+    containerWidth: 300,
+    events: liveNorm.events
+  });
   assert.equal(card.getAttribute('data-reduced-motion'), 'true');
   assert.equal(card.getAttribute('data-stacked'), 'true');
   orch.destroy();
@@ -1153,7 +1343,11 @@ test('Issue #151: formatTaskQuotaWindowCompact distinguishes missing samples, sw
     '5H 缺样本'
   );
   assert.equal(
-    morphIndicatorToolbar.formatTaskQuotaWindowCompact('weekly', { status: 'missing_end' }, 'zh-TW'),
+    morphIndicatorToolbar.formatTaskQuotaWindowCompact(
+      'weekly',
+      { status: 'missing_end' },
+      'zh-TW'
+    ),
     '7D 缺樣本'
   );
   assert.equal(
@@ -1161,11 +1355,19 @@ test('Issue #151: formatTaskQuotaWindowCompact distinguishes missing samples, sw
     '5H N/A'
   );
   assert.equal(
-    morphIndicatorToolbar.formatTaskQuotaWindowCompact('5h', { status: 'account_switched' }, 'zh-CN'),
+    morphIndicatorToolbar.formatTaskQuotaWindowCompact(
+      '5h',
+      { status: 'account_switched' },
+      'zh-CN'
+    ),
     '5H 已切号'
   );
   assert.equal(
-    morphIndicatorToolbar.formatTaskQuotaWindowCompact('weekly', { status: 'unavailable' }, 'zh-CN'),
+    morphIndicatorToolbar.formatTaskQuotaWindowCompact(
+      'weekly',
+      { status: 'unavailable' },
+      'zh-CN'
+    ),
     '7D 不可用'
   );
   assert.equal(
@@ -1240,6 +1442,9 @@ test('标签页形态关闭 ContextMeter × 时区分是否仍有其他宿主原
   assert.ok(closeEvB);
   assert.equal(closeEvB.meta.hasOtherNativeTabs, false);
   assert.equal(closeEvB.meta.nativeTabCount, 0);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'src/renderer/main.js'), 'utf8'), /reason === 'native-tab-close' && meta\?\.hasOtherNativeTabs === false[\s\S]{0,400}closeContextSidebarFromTurn/);
+  assert.match(
+    fs.readFileSync(path.join(__dirname, '..', 'src/renderer/main.js'), 'utf8'),
+    /reason === 'native-tab-close' && meta\?\.hasOtherNativeTabs === false[\s\S]{0,400}closeContextSidebarFromTurn/
+  );
   ctrlB.destroy();
 });

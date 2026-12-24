@@ -89,16 +89,16 @@ Configure everything inside the native Context Viewer settings section with sepa
 
 ## Architecture and configuration
 
-| Task | Where to look | Source and limits |
-| --- | --- | --- |
-| Inspect a request | Session header → Context Anatomy or Turn Stream | Current session data and available source text. Cache time is an estimate. |
-| Review usage | Usage profile and Context Summary | Local SQLite ledger. API reference values are estimates, not charges. |
-| Check quota | Settings → Accounts & Quota | Client snapshots may be stale for inactive accounts. Automatic switching depends on client support. |
-| External models | Settings → Models → External Model APIs | Auto-mounts 11 official provider presets with subagent routing. Billing follows each upstream API provider. |
-| Set a budget | Settings → Models → Per-Model Separate Settings | The local CloudCode proxy applies overrides within client and server limits. |
-| Recover context | Settings → Context Viewer → Compaction & Core | Rehydrate uses Python to restore up to 45 KB from local history. |
-| Remote & updates | Settings → Context Viewer → Language & About | WSL2 remote mode bridges to the Windows host ledger automatically. Online updates use two-phase atomic switching with verification recovery. |
-| Change the interface | Settings → Context Viewer → Language & About | Choose among 21 panel languages. Use dark, light, system, or 24K Founders Gold appearance. |
+| Task                 | Where to look                                   | Source and limits                                                                                                                            |
+| -------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inspect a request    | Session header → Context Anatomy or Turn Stream | Current session data and available source text. Cache time is an estimate.                                                                   |
+| Review usage         | Usage profile and Context Summary               | Local SQLite ledger. API reference values are estimates, not charges.                                                                        |
+| Check quota          | Settings → Accounts & Quota                     | Client snapshots may be stale for inactive accounts. Automatic switching depends on client support.                                          |
+| External models      | Settings → Models → External Model APIs         | Auto-mounts 11 official provider presets with subagent routing. Billing follows each upstream API provider.                                  |
+| Set a budget         | Settings → Models → Per-Model Separate Settings | The local CloudCode proxy applies overrides within client and server limits.                                                                 |
+| Recover context      | Settings → Context Viewer → Compaction & Core   | Rehydrate uses Python to restore up to 45 KB from local history.                                                                             |
+| Remote & updates     | Settings → Context Viewer → Language & About    | WSL2 remote mode bridges to the Windows host ledger automatically. Online updates use two-phase atomic switching with verification recovery. |
+| Change the interface | Settings → Context Viewer → Language & About    | Choose among 21 panel languages. Use dark, light, system, or 24K Founders Gold appearance.                                                   |
 
 ## Scope, Platform Compatibility & UI Languages
 
@@ -140,6 +140,7 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **AI Agent Execution & Verification Boundaries (see [`AGENTS.md`](../../AGENTS.md))**:
+>
 > - **Zero external dependencies**: Uses the built-in pure Node.js ASAR engine ([`lib/asar-engine.js`](../../lib/asar-engine.js)); no `npm install` required.
 > - **Scope of `node cli.js live`**: CDP hot injection only updates the frontend renderer for UI inspection; it does not reload main-process hooks (`lib/meter-main.js`), preload bridges, or backend modules.
 > - **Do not force-kill the host from inside a chat**: Never terminate `Antigravity.exe` from an agent session inside Antigravity; let the user restart manually before verifying `status`.
@@ -233,7 +234,6 @@ Verified on **Visual Studio Code** with 21 UI languages and strict per-workspace
 - **Feature Boundaries**: Provides a status bar indicator, Activity Bar sidebar, and full editor-tab dashboard for context, token history, quotas, session export, and direct opening of local memory/skill/MCP files. Desktop-only features (`app.asar` patching, desktop localization, auto account switching, TUN-free proxy, kernel enhance, context unlock) are excluded.
 
 </details>
-
 
 ---
 

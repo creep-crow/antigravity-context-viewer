@@ -41,13 +41,26 @@ function createMiniXmlAndDomEnv() {
       },
       set className(v) {
         classes.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
-        attrMap.set('class', { name: 'class', value: Array.from(classes).join(' '), namespaceURI: null });
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
+        attrMap.set('class', {
+          name: 'class',
+          value: Array.from(classes).join(' '),
+          namespaceURI: null
+        });
       },
       classList: {
-        add(...cs) { cs.forEach((c) => classes.add(c)); },
-        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-        contains(c) { return classes.has(c); },
+        add(...cs) {
+          cs.forEach((c) => classes.add(c));
+        },
+        remove(...cs) {
+          cs.forEach((c) => classes.delete(c));
+        },
+        contains(c) {
+          return classes.has(c);
+        },
         toggle(c, force) {
           const on = force === undefined ? !classes.has(c) : Boolean(force);
           if (on) classes.add(c);
@@ -63,7 +76,9 @@ function createMiniXmlAndDomEnv() {
         attrMap.set(k, { name: k, value: v, namespaceURI: null });
         if (k === 'class') {
           classes.clear();
-          v.split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+          v.split(/\s+/)
+            .filter(Boolean)
+            .forEach((c) => classes.add(c));
         }
         if (k.startsWith('data-')) {
           const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
@@ -111,12 +126,19 @@ function createMiniXmlAndDomEnv() {
       get nextElementSibling() {
         if (!node.parentElement) return null;
         const idx = node.parentElement.children.indexOf(node);
-        return idx >= 0 && idx + 1 < node.parentElement.children.length ? node.parentElement.children[idx + 1] : null;
+        return idx >= 0 && idx + 1 < node.parentElement.children.length
+          ? node.parentElement.children[idx + 1]
+          : null;
       },
       get isConnected() {
         let cur = node;
         while (cur.parentElement) cur = cur.parentElement;
-        return cur.tagName && (cur.tagName.toLowerCase() === 'html' || cur.tagName.toLowerCase() === 'body' || cur.tagName.toLowerCase() === 'head');
+        return (
+          cur.tagName &&
+          (cur.tagName.toLowerCase() === 'html' ||
+            cur.tagName.toLowerCase() === 'body' ||
+            cur.tagName.toLowerCase() === 'head')
+        );
       },
       appendChild(child) {
         if (!child) return child;
@@ -190,7 +212,7 @@ function createMiniXmlAndDomEnv() {
         if (idx >= 0) arr.splice(idx, 1);
       },
       click() {
-        for (const fn of (listeners.get('click') || [])) {
+        for (const fn of listeners.get('click') || []) {
           fn({ target: node, stopPropagation() {}, preventDefault() {} });
         }
       },
@@ -279,7 +301,10 @@ function createMiniXmlAndDomEnv() {
   }
 
   function matchesSelectorList(el, sel) {
-    const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const parts = String(sel || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     return parts.some((p) => matchesSimple(el, p));
   }
 
@@ -339,10 +364,18 @@ function createMiniXmlAndDomEnv() {
     documentElement,
     head,
     body,
-    createElement(tag) { return createNode(tag, 1); },
-    createElementNS(_ns, tag) { return createNode(tag, 1); },
-    createTextNode(txt) { return createNode('#text', 3, txt); },
-    importNode(node) { return node.cloneDeep(); },
+    createElement(tag) {
+      return createNode(tag, 1);
+    },
+    createElementNS(_ns, tag) {
+      return createNode(tag, 1);
+    },
+    createTextNode(txt) {
+      return createNode('#text', 3, txt);
+    },
+    importNode(node) {
+      return node.cloneDeep();
+    },
     getElementById(id) {
       const walk = (n) => {
         for (const ch of n.children) {
@@ -397,7 +430,7 @@ function createMiniXmlAndDomEnv() {
       if (idx >= 0) arr.splice(idx, 1);
     },
     dispatchEvent(ev) {
-      for (const fn of (windowListeners.get(ev.type) || [])) fn(ev);
+      for (const fn of windowListeners.get(ev.type) || []) fn(ev);
     }
   };
 
@@ -435,7 +468,9 @@ function createMiniXmlAndDomEnv() {
     document,
     window: windowObj,
     DOMParser: class DOMParser {
-      parseFromString(str) { return parseSvgXml(str); }
+      parseFromString(str) {
+        return parseSvgXml(str);
+      }
     },
     MutationObserver,
     CustomEvent,
@@ -456,9 +491,13 @@ function createMiniXmlAndDomEnv() {
     createNode,
     flushRaf,
     getRafCount: () => rafScheduledCount,
-    resetRafCount: () => { rafScheduledCount = 0; },
+    resetRafCount: () => {
+      rafScheduledCount = 0;
+    },
     getQsaCalls: () => qsaCalls,
-    resetQsaCalls: () => { qsaCalls = 0; }
+    resetQsaCalls: () => {
+      qsaCalls = 0;
+    }
   };
 }
 
@@ -489,8 +528,12 @@ function collectSvgIdsAndRefs(svgEl) {
 
 test('R4-01a: createBrandSvg rewrites unique gradient/clip/mask/href IDs across hidden and visible instances', () => {
   const env = createMiniXmlAndDomEnv();
-  const extraSymbol = '<symbol id="cv-logo-custom" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="rg-base"><stop offset="0%" stop-color="#fff"/></radialGradient><radialGradient id="rg-ref" href="#rg-base"/><clipPath id="cp-1"><rect width="24" height="24"/></clipPath><mask id="mk-1"><rect width="24" height="24" fill="#fff"/></mask></defs><g clip-path="url(#cp-1)" mask="url(#mk-1)"><path id="shape-1" fill="url(#rg-ref)" d="M0 0h24v24H0z"/><use xlink:href="#shape-1"/></g></symbol>';
-  const customSprite = modelIcons.MODEL_ICON_SPRITE.replace(/<symbol id="cv-logo-custom"[\s\S]*?<\/symbol>/, extraSymbol);
+  const extraSymbol =
+    '<symbol id="cv-logo-custom" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="rg-base"><stop offset="0%" stop-color="#fff"/></radialGradient><radialGradient id="rg-ref" href="#rg-base"/><clipPath id="cp-1"><rect width="24" height="24"/></clipPath><mask id="mk-1"><rect width="24" height="24" fill="#fff"/></mask></defs><g clip-path="url(#cp-1)" mask="url(#mk-1)"><path id="shape-1" fill="url(#rg-ref)" d="M0 0h24v24H0z"/><use xlink:href="#shape-1"/></g></symbol>';
+  const customSprite = modelIcons.MODEL_ICON_SPRITE.replace(
+    /<symbol id="cv-logo-custom"[\s\S]*?<\/symbol>/,
+    extraSymbol
+  );
 
   const hiddenWrap = env.createNode('div');
   hiddenWrap.style.cssText = 'display:none';
@@ -522,7 +565,10 @@ test('R4-01a: createBrandSvg rewrites unique gradient/clip/mask/href IDs across 
 
   env.ctx.__sprite = customSprite;
   env.ctx.__labels = brandFixtures;
-  const handle = vm.runInContext(`(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`, env.ctx);
+  const handle = vm.runInContext(
+    `(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`,
+    env.ctx
+  );
 
   const hiddenSvgs = hiddenWrap.querySelectorAll('svg[data-cv-brand]');
   const visibleSvgs = visibleMenu.querySelectorAll('svg[data-cv-brand]');
@@ -535,7 +581,10 @@ test('R4-01a: createBrandSvg rewrites unique gradient/clip/mask/href IDs across 
     const vSvg = visibleSvgs[i];
     const hInfo = collectSvgIdsAndRefs(hSvg);
     const vInfo = collectSvgIdsAndRefs(vSvg);
-    assert.ok(hInfo.ids.length > 0, `expected gradient/clip/mask IDs for ${brandFixtures[i].label}`);
+    assert.ok(
+      hInfo.ids.length > 0,
+      `expected gradient/clip/mask IDs for ${brandFixtures[i].label}`
+    );
     assert.equal(hInfo.ids.length, vInfo.ids.length);
 
     const hIdSet = new Set(hInfo.ids);
@@ -549,10 +598,14 @@ test('R4-01a: createBrandSvg rewrites unique gradient/clip/mask/href IDs across 
       assert.equal(allGlobalIds.has(id), false, `duplicate SVG id in document: ${id}`);
       allGlobalIds.add(id);
     }
-    for (const ref of hInfo.urlRefs) assert.equal(hIdSet.has(ref), true, `broken url(#${ref}) in hidden SVG`);
-    for (const ref of vInfo.urlRefs) assert.equal(vIdSet.has(ref), true, `broken url(#${ref}) in visible SVG`);
-    for (const ref of hInfo.hrefRefs) assert.equal(hIdSet.has(ref), true, `broken href=#${ref} in hidden SVG`);
-    for (const ref of vInfo.hrefRefs) assert.equal(vIdSet.has(ref), true, `broken href=#${ref} in visible SVG`);
+    for (const ref of hInfo.urlRefs)
+      assert.equal(hIdSet.has(ref), true, `broken url(#${ref}) in hidden SVG`);
+    for (const ref of vInfo.urlRefs)
+      assert.equal(vIdSet.has(ref), true, `broken url(#${ref}) in visible SVG`);
+    for (const ref of hInfo.hrefRefs)
+      assert.equal(hIdSet.has(ref), true, `broken href=#${ref} in hidden SVG`);
+    for (const ref of vInfo.hrefRefs)
+      assert.equal(vIdSet.has(ref), true, `broken href=#${ref} in visible SVG`);
   }
 
   const metaHidden = hiddenSvgs[3];
@@ -593,7 +646,10 @@ test('R4-01b: resolveBrandLocal matches resolveModelBrand for meta.ai and llama 
 
   env.ctx.__sprite = modelIcons.MODEL_ICON_SPRITE;
   env.ctx.__labels = cases;
-  const handle = vm.runInContext(`(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`, env.ctx);
+  const handle = vm.runInContext(
+    `(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`,
+    env.ctx
+  );
 
   const svgs = menu.querySelectorAll('svg[data-cv-brand]');
   assert.equal(svgs.length, cases.length);
@@ -627,7 +683,10 @@ test('R4-01c: MutationObserver filters chat streaming noise and dispose clears a
     { label: 'DeepSeek V4', id: 'deepseek-v4', brand: 'deepseek' },
     { label: 'Gemini 4 Pro', id: 'gemini-4-pro', brand: 'gemini' }
   ];
-  const handle = vm.runInContext(`(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`, env.ctx);
+  const handle = vm.runInContext(
+    `(${modelIcons.installModelIcons.toString()})(__sprite, () => __labels)`,
+    env.ctx
+  );
   const obs = env.observers[0];
   assert.ok(obs);
 
@@ -640,10 +699,14 @@ test('R4-01c: MutationObserver filters chat streaming noise and dispose clears a
     const chunkSpan = env.createNode('span');
     chunkSpan.textContent = `chunk-${i}`;
     msgParagraph.appendChild(chunkSpan);
-    obs.emit([{ type: 'childList', target: msgParagraph, addedNodes: [chunkSpan], removedNodes: [] }]);
+    obs.emit([
+      { type: 'childList', target: msgParagraph, addedNodes: [chunkSpan], removedNodes: [] }
+    ]);
     const rawText = env.document.createTextNode(`t-${i}`);
     msgParagraph.appendChild(rawText);
-    obs.emit([{ type: 'childList', target: msgParagraph, addedNodes: [rawText], removedNodes: [] }]);
+    obs.emit([
+      { type: 'childList', target: msgParagraph, addedNodes: [rawText], removedNodes: [] }
+    ]);
   }
 
   assert.equal(env.getRafCount(), 0);
@@ -653,7 +716,10 @@ test('R4-01c: MutationObserver filters chat streaming noise and dispose clears a
   obs.emit([{ type: 'characterData', target: triggerText, addedNodes: [], removedNodes: [] }]);
   assert.equal(env.getRafCount(), 1);
   env.flushRaf();
-  assert.equal(trigger.querySelector('svg[data-cv-brand]')?.getAttribute('data-cv-brand'), 'gemini');
+  assert.equal(
+    trigger.querySelector('svg[data-cv-brand]')?.getAttribute('data-cv-brand'),
+    'gemini'
+  );
 
   env.resetRafCount();
   const portal = env.createNode('div');
@@ -665,13 +731,17 @@ test('R4-01c: MutationObserver filters chat streaming noise and dispose clears a
   let refreshClickCount = 0;
   const refreshBtn = env.createNode('button');
   refreshBtn.setAttribute('data-testid', 'model-selector-header-refresh');
-  refreshBtn.addEventListener('click', () => { refreshClickCount += 1; });
+  refreshBtn.addEventListener('click', () => {
+    refreshClickCount += 1;
+  });
   menuPanel.appendChild(refreshBtn);
   menuPanel.appendChild(nativeRow);
   portal.appendChild(menuPanel);
   env.document.body.appendChild(portal);
 
-  obs.emit([{ type: 'childList', target: env.document.body, addedNodes: [portal], removedNodes: [] }]);
+  obs.emit([
+    { type: 'childList', target: env.document.body, addedNodes: [portal], removedNodes: [] }
+  ]);
   assert.equal(env.getRafCount(), 1);
   env.flushRaf();
 
@@ -706,8 +776,20 @@ test('R4-02a: saveQuickEffort preserves deepseek protocol, apiKey, subagentRouti
         apiKey: 'sk-ds-original-secret',
         enabled: true,
         models: [
-          { id: 'deepseek-reasoner', slot: 1610, effort: 'high', thinking: true, roles: ['orchestrator'] },
-          { id: 'deepseek-grouped', slot: 1611, effort: 'high', thinking: true, levels: ['low', 'high'] }
+          {
+            id: 'deepseek-reasoner',
+            slot: 1610,
+            effort: 'high',
+            thinking: true,
+            roles: ['orchestrator']
+          },
+          {
+            id: 'deepseek-grouped',
+            slot: 1611,
+            effort: 'high',
+            thinking: true,
+            levels: ['low', 'high']
+          }
         ]
       }
     ]
@@ -748,7 +830,10 @@ test('R4-02a: saveQuickEffort preserves deepseek protocol, apiKey, subagentRouti
   assert.equal(customModels.createModels(diskAfterGrouped).enabled, true);
 
   assert.throws(() => customModels.saveQuickEffort(1699, 'low', cfgFile), /Model slot not found/);
-  assert.throws(() => customModels.saveQuickEffort(1610, 'turbo', cfgFile), /Invalid quick effort parameters/);
+  assert.throws(
+    () => customModels.saveQuickEffort(1610, 'turbo', cfgFile),
+    /Invalid quick effort parameters/
+  );
 });
 
 test('R4-02b: saveQuickEffort and saveConfig share target file lock across concurrent processes', async (t) => {
@@ -756,37 +841,43 @@ test('R4-02b: saveQuickEffort and saveConfig share target file lock across concu
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
   const cfgFile = path.join(tmpDir, 'models.json');
 
-  customModels.saveConfig({
-    enabled: true,
-    providers: [
-      {
-        id: 'ds',
-        preset: 'deepseek',
-        protocol: 'deepseek',
-        baseUrl: 'https://api.deepseek.com/v1',
-        apiKey: 'sk-ds-concurrent',
-        enabled: true,
-        models: [
-          { id: 'deepseek-a', slot: 1610, effort: 'high', thinking: true },
-          { id: 'deepseek-b', slot: 1611, effort: 'high', thinking: true }
-        ]
-      }
-    ]
-  }, cfgFile);
+  customModels.saveConfig(
+    {
+      enabled: true,
+      providers: [
+        {
+          id: 'ds',
+          preset: 'deepseek',
+          protocol: 'deepseek',
+          baseUrl: 'https://api.deepseek.com/v1',
+          apiKey: 'sk-ds-concurrent',
+          enabled: true,
+          models: [
+            { id: 'deepseek-a', slot: 1610, effort: 'high', thinking: true },
+            { id: 'deepseek-b', slot: 1611, effort: 'high', thinking: true }
+          ]
+        }
+      ]
+    },
+    cfgFile
+  );
 
   const workerPath = path.resolve(__dirname, '..', 'lib', 'custom-models.js');
-  const runWorker = (script) => new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['-e', script], {
-      env: { ...process.env, AG_METER_TEST_MODE: '1', WORKER_MOD: workerPath, CFG_FILE: cfgFile },
-      stdio: ['ignore', 'pipe', 'pipe']
+  const runWorker = (script) =>
+    new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['-e', script], {
+        env: { ...process.env, AG_METER_TEST_MODE: '1', WORKER_MOD: workerPath, CFG_FILE: cfgFile },
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      let stderr = '';
+      child.stderr.on('data', (d) => {
+        stderr += d.toString();
+      });
+      child.on('exit', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(`worker exit ${code}: ${stderr}`));
+      });
     });
-    let stderr = '';
-    child.stderr.on('data', (d) => { stderr += d.toString(); });
-    child.on('exit', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`worker exit ${code}: ${stderr}`));
-    });
-  });
 
   const heldLock = acquireSyncFileLock(cfgFile, { timeoutMs: 2000 });
   const waitingWorker = runWorker(`
@@ -801,22 +892,26 @@ test('R4-02b: saveQuickEffort and saveConfig share target file lock across concu
 
   const jobs = [];
   for (let i = 0; i < 4; i += 1) {
-    jobs.push(runWorker(`
+    jobs.push(
+      runWorker(`
       const cm = require(process.env.WORKER_MOD);
       const levels = ['low', 'medium', 'high', 'max'];
       for (let k = 0; k < 5; k += 1) {
         cm.saveQuickEffort(${i % 2 === 0 ? 1610 : 1611}, levels[(k + ${i}) % levels.length], process.env.CFG_FILE);
       }
-    `));
+    `)
+    );
   }
-  jobs.push(runWorker(`
+  jobs.push(
+    runWorker(`
     const cm = require(process.env.WORKER_MOD);
     for (let k = 0; k < 4; k += 1) {
       const cur = cm.readConfig(process.env.CFG_FILE);
       cur.enabled = true;
       cm.saveConfig(cur, process.env.CFG_FILE);
     }
-  `));
+  `)
+  );
 
   await Promise.all(jobs);
 
@@ -837,7 +932,9 @@ test('R4-02c: installRolePicker allows companion metadata keys, supports updateR
   const parse1 = vm.runInContext('JSON.parse', ctx);
   assert.notEqual(parse1, nativeParse);
   const handle1 = parse1.__agRolePickerHandle;
-  assert.ok(handle1 && typeof handle1.updateRoles === 'function' && typeof handle1.dispose === 'function');
+  assert.ok(
+    handle1 && typeof handle1.updateRoles === 'function' && typeof handle1.dispose === 'function'
+  );
 
   const withMetadata = {
     orchestrators: ['native-o'],
@@ -860,7 +957,9 @@ test('R4-02c: installRolePicker allows companion metadata keys, supports updateR
   const nextRoles = { orchestrators: ['cv-o2'], executors: ['cv-e2', 'cv-e2'] };
   assert.equal(handle1.updateRoles(nextRoles), true);
   nextRoles.orchestrators.push('mutated-after-update');
-  const afterUpdate = parse1(JSON.stringify({ orchestrators: ['native-o'], executors: ['native-e'], version: 4 }));
+  const afterUpdate = parse1(
+    JSON.stringify({ orchestrators: ['native-o'], executors: ['native-e'], version: 4 })
+  );
   assert.deepEqual([...afterUpdate.orchestrators], ['native-o', 'cv-o2']);
   assert.deepEqual([...afterUpdate.executors], ['native-e', 'cv-e2']);
 
@@ -869,18 +968,30 @@ test('R4-02c: installRolePicker allows companion metadata keys, supports updateR
   assert.equal(vm.runInContext('JSON.parse', ctx), nativeParse);
   assert.equal(handle1.dispose(), false);
   assert.equal(handle1.updateRoles({ orchestrators: ['cv-o3'], executors: [] }), false);
-  assert.equal(JSON.stringify(parse1(JSON.stringify({ orchestrators: ['native-o'], executors: ['native-e'] }))), JSON.stringify({
-    orchestrators: ['native-o'],
-    executors: ['native-e']
-  }));
+  assert.equal(
+    JSON.stringify(
+      parse1(JSON.stringify({ orchestrators: ['native-o'], executors: ['native-e'] }))
+    ),
+    JSON.stringify({
+      orchestrators: ['native-o'],
+      executors: ['native-e']
+    })
+  );
 
   const directHandle = vm.runInContext(
     `(${rolePicker.installRolePicker.toString()})({ orchestrators: ['cv-o9'], executors: [] }, { returnHandle: true })`,
     ctx
   );
-  assert.ok(directHandle && typeof directHandle.updateRoles === 'function' && typeof directHandle.dispose === 'function');
+  assert.ok(
+    directHandle &&
+      typeof directHandle.updateRoles === 'function' &&
+      typeof directHandle.dispose === 'function'
+  );
   const parse2 = vm.runInContext('JSON.parse', ctx);
-  assert.deepEqual([...parse2(JSON.stringify({ orchestrators: ['n'], executors: [], version: 5 })).orchestrators], ['n', 'cv-o9']);
+  assert.deepEqual(
+    [...parse2(JSON.stringify({ orchestrators: ['n'], executors: [], version: 5 })).orchestrators],
+    ['n', 'cv-o9']
+  );
 
   const directHandleNext = vm.runInContext(
     `(${rolePicker.installRolePicker.toString()})({ orchestrators: ['cv-o10'], executors: [] }, { returnHandle: true })`,
@@ -892,7 +1003,10 @@ test('R4-02c: installRolePicker allows companion metadata keys, supports updateR
   assert.equal(vm.runInContext('JSON.parse', ctx), nativeParse);
 
   const origGlobalParse = JSON.parse;
-  const hostHandle = rolePicker.installRolePickerWithHandle({ orchestrators: ['cv-host-1'], executors: ['cv-host-2'] });
+  const hostHandle = rolePicker.installRolePickerWithHandle({
+    orchestrators: ['cv-host-1'],
+    executors: ['cv-host-2']
+  });
   try {
     const res = JSON.parse(JSON.stringify({ orchestrators: ['o'], executors: ['e'], version: 7 }));
     assert.deepEqual(res.orchestrators, ['o', 'cv-host-1']);

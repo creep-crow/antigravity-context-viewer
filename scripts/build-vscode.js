@@ -64,7 +64,7 @@ const CRC_TABLE = (() => {
   for (let i = 0; i < 256; i++) {
     let c = i;
     for (let k = 0; k < 8; k++) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
     table[i] = c >>> 0;
   }
@@ -82,8 +82,10 @@ function crc32(buf) {
 function toDosTimeDate(mtimeMs = Date.now()) {
   const d = new Date(mtimeMs);
   const year = Math.max(1980, d.getFullYear());
-  const dosTime = ((d.getHours() & 0x1f) << 11) | ((d.getMinutes() & 0x3f) << 5) | ((d.getSeconds() >> 1) & 0x1f);
-  const dosDate = (((year - 1980) & 0x7f) << 9) | (((d.getMonth() + 1) & 0x0f) << 5) | (d.getDate() & 0x1f);
+  const dosTime =
+    ((d.getHours() & 0x1f) << 11) | ((d.getMinutes() & 0x3f) << 5) | ((d.getSeconds() >> 1) & 0x1f);
+  const dosDate =
+    (((year - 1980) & 0x7f) << 9) | (((d.getMonth() + 1) & 0x0f) << 5) | (d.getDate() & 0x1f);
   return { dosTime, dosDate };
 }
 
@@ -115,12 +117,14 @@ function buildVsixManifestXml(extPkg, nlsDefault = {}) {
   const id = escapeXml(extPkg.name || 'antigravity-context-viewer');
   const publisher = escapeXml(extPkg.publisher || 'elviscjn-cjn');
   const version = escapeXml(extPkg.version || '');
-  const rawDisplayName = extPkg.displayName === '%ext.displayName%'
-    ? (nlsDefault['ext.displayName'] || 'Antigravity Context Viewer')
-    : (extPkg.displayName || 'Antigravity Context Viewer');
-  const rawDescription = extPkg.description === '%ext.description%'
-    ? (nlsDefault['ext.description'] || '')
-    : (extPkg.description || '');
+  const rawDisplayName =
+    extPkg.displayName === '%ext.displayName%'
+      ? nlsDefault['ext.displayName'] || 'Antigravity Context Viewer'
+      : extPkg.displayName || 'Antigravity Context Viewer';
+  const rawDescription =
+    extPkg.description === '%ext.description%'
+      ? nlsDefault['ext.description'] || ''
+      : extPkg.description || '';
   const displayName = escapeXml(rawDisplayName);
   const description = escapeXml(rawDescription);
   const engine = escapeXml(extPkg.engines?.vscode || '^1.90.0');
@@ -163,9 +167,13 @@ function createZipBuffer(entries) {
   let offset = 0;
 
   for (const entry of entries) {
-    const entryName = String(entry.name || '').replace(/\\/g, '/').replace(/^\/+/, '');
+    const entryName = String(entry.name || '')
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '');
     const nameBuf = Buffer.from(entryName, 'utf8');
-    const rawBuf = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(String(entry.data || ''), 'utf8');
+    const rawBuf = Buffer.isBuffer(entry.data)
+      ? entry.data
+      : Buffer.from(String(entry.data || ''), 'utf8');
     const compressedBuf = zlib.deflateRawSync(rawBuf, { level: 6 });
     const useStore = compressedBuf.length >= rawBuf.length;
     const method = useStore ? 0 : 8;
@@ -228,7 +236,9 @@ function createZipBuffer(entries) {
 
 function collectFilesRecursively(dirPath, prefix = '') {
   const results = [];
-  const items = fs.readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const items = fs
+    .readdirSync(dirPath, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name));
   for (const item of items) {
     const abs = path.join(dirPath, item.name);
     const rel = prefix ? `${prefix}/${item.name}` : item.name;
@@ -247,15 +257,20 @@ function collectFilesRecursively(dirPath, prefix = '') {
 }
 
 function listNlsFiles(vscodeSrcDir) {
-  return fs.readdirSync(vscodeSrcDir)
-    .filter(name => /^package\.nls(?:\.[a-z0-9-]+)?\.json$/i.test(name))
+  return fs
+    .readdirSync(vscodeSrcDir)
+    .filter((name) => /^package\.nls(?:\.[a-z0-9-]+)?\.json$/i.test(name))
     .sort();
 }
 
 function buildVsix(options = {}) {
   const rootDir = options.rootDir ? path.resolve(options.rootDir) : path.resolve(__dirname, '..');
-  const vscodeSrcDir = options.vscodeSrcDir ? path.resolve(options.vscodeSrcDir) : path.join(rootDir, 'ide', 'vscode');
-  const outDir = options.outDir ? path.resolve(options.outDir) : path.join(rootDir, 'dist', 'vscode');
+  const vscodeSrcDir = options.vscodeSrcDir
+    ? path.resolve(options.vscodeSrcDir)
+    : path.join(rootDir, 'ide', 'vscode');
+  const outDir = options.outDir
+    ? path.resolve(options.outDir)
+    : path.join(rootDir, 'dist', 'vscode');
   const stageDir = path.join(outDir, 'extension');
   const runtimeOutDir = path.join(stageDir, 'runtime');
 
@@ -300,7 +315,7 @@ function buildVsix(options = {}) {
   for (const rel of VSCODE_RUNTIME_FILES) {
     const flatSrc = path.join(rootDir, rel);
     const libSrc = path.join(rootDir, 'lib', rel);
-    const src = fs.existsSync(flatSrc) ? flatSrc : (fs.existsSync(libSrc) ? libSrc : flatSrc);
+    const src = fs.existsSync(flatSrc) ? flatSrc : fs.existsSync(libSrc) ? libSrc : flatSrc;
     if (!fs.existsSync(src)) {
       throw new Error(`Missing VS Code runtime dependency file: ${src}`);
     }
@@ -320,7 +335,10 @@ function buildVsix(options = {}) {
   if (fs.existsSync(localesSrcDir)) {
     const localesOutDir = path.join(runtimeOutDir, 'locales');
     fs.mkdirSync(localesOutDir, { recursive: true });
-    for (const lf of fs.readdirSync(localesSrcDir).filter(f => f.endsWith('.json')).sort()) {
+    for (const lf of fs
+      .readdirSync(localesSrcDir)
+      .filter((f) => f.endsWith('.json'))
+      .sort()) {
       const parsed = JSON.parse(fs.readFileSync(path.join(localesSrcDir, lf), 'utf8'));
       fs.writeFileSync(path.join(localesOutDir, lf), JSON.stringify(parsed), 'utf8');
     }
@@ -333,13 +351,24 @@ function buildVsix(options = {}) {
 
   const fixedMtimeMs = Date.UTC(2020, 0, 1, 0, 0, 0);
   const zipEntries = [
-    { name: '[Content_Types].xml', data: Buffer.from(contentTypesXml, 'utf8'), mtimeMs: fixedMtimeMs },
-    { name: 'extension.vsixmanifest', data: Buffer.from(vsixManifestXml, 'utf8'), mtimeMs: fixedMtimeMs },
-    ...collectFilesRecursively(stageDir, 'extension').map(e => ({ ...e, mtimeMs: fixedMtimeMs }))
+    {
+      name: '[Content_Types].xml',
+      data: Buffer.from(contentTypesXml, 'utf8'),
+      mtimeMs: fixedMtimeMs
+    },
+    {
+      name: 'extension.vsixmanifest',
+      data: Buffer.from(vsixManifestXml, 'utf8'),
+      mtimeMs: fixedMtimeMs
+    },
+    ...collectFilesRecursively(stageDir, 'extension').map((e) => ({ ...e, mtimeMs: fixedMtimeMs }))
   ];
 
-  const vsixFilename = options.vsixFilename || `${syncedExtPkg.name || 'antigravity-context-viewer'}_${version}.vsix`;
-  const vsixPath = options.vsixPath ? path.resolve(options.vsixPath) : path.join(outDir, vsixFilename);
+  const vsixFilename =
+    options.vsixFilename || `${syncedExtPkg.name || 'antigravity-context-viewer'}_${version}.vsix`;
+  const vsixPath = options.vsixPath
+    ? path.resolve(options.vsixPath)
+    : path.join(outDir, vsixFilename);
   fs.mkdirSync(path.dirname(vsixPath), { recursive: true });
   const vsixBuf = createZipBuffer(zipEntries);
   fs.writeFileSync(vsixPath, vsixBuf);
@@ -358,7 +387,9 @@ function buildVsix(options = {}) {
 
 if (require.main === module) {
   const res = buildVsix();
-  console.log(`Built ${res.vsixFilename} (${res.bytes} bytes, ${res.entryCount} entries) -> ${res.vsixPath}`);
+  console.log(
+    `Built ${res.vsixFilename} (${res.bytes} bytes, ${res.entryCount} entries) -> ${res.vsixPath}`
+  );
 }
 
 module.exports = {

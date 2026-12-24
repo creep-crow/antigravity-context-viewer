@@ -113,51 +113,82 @@ test('Issue #242-1: mcp-entry.mjs 测试态隔离防护与环境变量/CLI 优�
   });
 
   const settingsPath = path.join(sandbox, 'settings.json');
-  fs.writeFileSync(settingsPath, JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: true
-  }), 'utf8');
+  fs.writeFileSync(
+    settingsPath,
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: true
+    }),
+    'utf8'
+  );
 
   assert.equal(entryMod.resolveRemoteSettingsStateDir({}, {}), null);
   assert.equal(entryMod.isRemoteControlMcpEnabled({}, ['node', 'mcp-entry.mjs']), false);
   assert.equal(entryMod.isRemoteSwitchAllowed({}, ['node', 'mcp-entry.mjs']), false);
 
   assert.equal(
-    entryMod.isRemoteControlMcpEnabled({ AG_METER_REMOTE_MCP: '0', AG_METER_STATE_DIR: sandbox }, []),
+    entryMod.isRemoteControlMcpEnabled(
+      { AG_METER_REMOTE_MCP: '0', AG_METER_STATE_DIR: sandbox },
+      []
+    ),
     false
   );
   assert.equal(
-    entryMod.isRemoteControlMcpEnabled({ AG_METER_REMOTE_MCP: 'false', AG_METER_STATE_DIR: sandbox }, []),
+    entryMod.isRemoteControlMcpEnabled(
+      { AG_METER_REMOTE_MCP: 'false', AG_METER_STATE_DIR: sandbox },
+      []
+    ),
     false
   );
   assert.equal(
-    entryMod.isRemoteSwitchAllowed({ AG_METER_ALLOW_REMOTE_SWITCH: 'false', AG_METER_STATE_DIR: sandbox }, []),
+    entryMod.isRemoteSwitchAllowed(
+      { AG_METER_ALLOW_REMOTE_SWITCH: 'false', AG_METER_STATE_DIR: sandbox },
+      []
+    ),
     false
   );
 
-  fs.writeFileSync(settingsPath, JSON.stringify({
-    remoteControlMcpEnabled: false,
-    remoteControlAllowSwitch: false
-  }), 'utf8');
+  fs.writeFileSync(
+    settingsPath,
+    JSON.stringify({
+      remoteControlMcpEnabled: false,
+      remoteControlAllowSwitch: false
+    }),
+    'utf8'
+  );
   assert.equal(
-    entryMod.isRemoteControlMcpEnabled({ AG_METER_REMOTE_MCP: '1', AG_METER_STATE_DIR: sandbox }, []),
+    entryMod.isRemoteControlMcpEnabled(
+      { AG_METER_REMOTE_MCP: '1', AG_METER_STATE_DIR: sandbox },
+      []
+    ),
     true
   );
   assert.equal(
-    entryMod.isRemoteControlMcpEnabled({ AG_METER_STATE_DIR: sandbox }, ['node', 'mcp-entry.mjs', '--remote-control']),
+    entryMod.isRemoteControlMcpEnabled({ AG_METER_STATE_DIR: sandbox }, [
+      'node',
+      'mcp-entry.mjs',
+      '--remote-control'
+    ]),
     true
   );
   assert.equal(
-    entryMod.isRemoteSwitchAllowed({ AG_METER_ALLOW_REMOTE_SWITCH: 'true', AG_METER_STATE_DIR: sandbox }, []),
+    entryMod.isRemoteSwitchAllowed(
+      { AG_METER_ALLOW_REMOTE_SWITCH: 'true', AG_METER_STATE_DIR: sandbox },
+      []
+    ),
     true
   );
 
-  fs.writeFileSync(settingsPath, JSON.stringify({
-    uiPreferences: {
-      remoteControlMcpEnabled: true,
-      remoteControlAllowSwitch: true
-    }
-  }), 'utf8');
+  fs.writeFileSync(
+    settingsPath,
+    JSON.stringify({
+      uiPreferences: {
+        remoteControlMcpEnabled: true,
+        remoteControlAllowSwitch: true
+      }
+    }),
+    'utf8'
+  );
   assert.equal(entryMod.isRemoteControlMcpEnabled({}, [], { stateDir: sandbox }), true);
   assert.equal(entryMod.isRemoteSwitchAllowed({}, [], { stateDir: sandbox }), true);
 });
@@ -206,10 +237,14 @@ test('Issue #242-2: mcp-entry.mjs 动态感知 settings.json 开关实时暴露�
   assert.deepEqual(phase1[2].result.resources, []);
   assert.deepEqual(phase1[3].result.prompts, []);
 
-  fs.writeFileSync(settingsPath, JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: false
-  }), 'utf8');
+  fs.writeFileSync(
+    settingsPath,
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: false
+    }),
+    'utf8'
+  );
   const phase2 = await sendAndReadBatch([
     { jsonrpc: '2.0', id: 11, method: 'initialize', params: { protocolVersion: '2025-11-25' } },
     { jsonrpc: '2.0', id: 12, method: 'tools/list' },
@@ -227,13 +262,19 @@ test('Issue #242-2: mcp-entry.mjs 动态感知 settings.json 开关实时暴露�
   assert.equal(phase2[2].result.resources[0].uri, mcp.MCP_ACCOUNTS_UI_URI);
   assert.equal(phase2[3].result.prompts.length, 2);
 
-  fs.writeFileSync(settingsPath, JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: true
-  }, null, 2), 'utf8');
-  const phase3 = await sendAndReadBatch([
-    { jsonrpc: '2.0', id: 21, method: 'tools/list' }
-  ]);
+  fs.writeFileSync(
+    settingsPath,
+    JSON.stringify(
+      {
+        remoteControlMcpEnabled: true,
+        remoteControlAllowSwitch: true
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  const phase3 = await sendAndReadBatch([{ jsonrpc: '2.0', id: 21, method: 'tools/list' }]);
   assert.deepEqual(
     phase3[0].result.tools.map((tool) => tool.name),
     [
@@ -246,10 +287,14 @@ test('Issue #242-2: mcp-entry.mjs 动态感知 settings.json 开关实时暴露�
     '开启 remoteControlAllowSwitch 后必须暴露完整 5 个工具'
   );
 
-  fs.writeFileSync(settingsPath, JSON.stringify({
-    remoteControlMcpEnabled: false,
-    remoteControlAllowSwitch: false
-  }), 'utf8');
+  fs.writeFileSync(
+    settingsPath,
+    JSON.stringify({
+      remoteControlMcpEnabled: false,
+      remoteControlAllowSwitch: false
+    }),
+    'utf8'
+  );
   const phase4 = await sendAndReadBatch([
     { jsonrpc: '2.0', id: 31, method: 'initialize', params: { protocolVersion: '2025-11-25' } },
     { jsonrpc: '2.0', id: 32, method: 'tools/list' },
@@ -269,14 +314,31 @@ test('Issue #242-2: mcp-entry.mjs 动态感知 settings.json 开关实时暴露�
   assert.deepEqual(fallbackInit.result.capabilities, { tools: {}, resources: {}, prompts: {} });
 
   entryMod.clearRemoteControlSettingsCache();
-  fs.writeFileSync(settingsPath, JSON.stringify({ remoteControlMcpEnabled: true, remoteControlAllowSwitch: false }), 'utf8');
+  fs.writeFileSync(
+    settingsPath,
+    JSON.stringify({ remoteControlMcpEnabled: true, remoteControlAllowSwitch: false }),
+    'utf8'
+  );
   let fakeNow = 10_000;
-  const cached1 = entryMod.readRemoteControlSettingsFlags({}, { stateDir: sandbox, now: () => fakeNow });
+  const cached1 = entryMod.readRemoteControlSettingsFlags(
+    {},
+    { stateDir: sandbox, now: () => fakeNow }
+  );
   fakeNow = 11_500;
-  const cached2 = entryMod.readRemoteControlSettingsFlags({}, { stateDir: sandbox, now: () => fakeNow });
-  assert.equal(cached1, cached2, '2000ms TTL 且文件未变更时应直接命中缓存对象引用，避免重复磁盘解析');
+  const cached2 = entryMod.readRemoteControlSettingsFlags(
+    {},
+    { stateDir: sandbox, now: () => fakeNow }
+  );
+  assert.equal(
+    cached1,
+    cached2,
+    '2000ms TTL 且文件未变更时应直接命中缓存对象引用，避免重复磁盘解析'
+  );
   fakeNow = 12_500;
-  const cached3 = entryMod.readRemoteControlSettingsFlags({}, { stateDir: sandbox, now: () => fakeNow });
+  const cached3 = entryMod.readRemoteControlSettingsFlags(
+    {},
+    { stateDir: sandbox, now: () => fakeNow }
+  );
   assert.notEqual(cached1, cached3, '超过 2000ms TTL 后应刷新缓存读取');
   assert.equal(cached3.remoteControlMcpEnabled, true);
 });
@@ -285,7 +347,10 @@ test('Issue #242-3: launch_account_remote_control 未授权拦截、测试态防
   const accountsState = buildMockAccountsState();
 
   const roTools = mcp.getMcpToolDefinitions({ allowRemoteSwitch: false });
-  assert.equal(roTools.some((tool) => tool.name === 'launch_account_remote_control'), false);
+  assert.equal(
+    roTools.some((tool) => tool.name === 'launch_account_remote_control'),
+    false
+  );
   const denied = await mcp.executeLaunchAccountRemoteControl(
     { targetIndex: 2, confirm: true },
     { accountsState, allowRemoteSwitch: false }
@@ -299,10 +364,14 @@ test('Issue #242-3: launch_account_remote_control 未授权拦截、测试态防
   assert.equal(launchTool.annotations.readOnlyHint, false);
   assert.deepEqual(launchTool.inputSchema.required, ['confirm']);
   assert.equal(launchTool.inputSchema.additionalProperties, false);
-  assert.deepEqual(
-    Object.keys(launchTool.inputSchema.properties).sort(),
-    ['confirm', 'dryRun', 'restart', 'targetIndex', 'targetMaskedEmail', 'workspacePath']
-  );
+  assert.deepEqual(Object.keys(launchTool.inputSchema.properties).sort(), [
+    'confirm',
+    'dryRun',
+    'restart',
+    'targetIndex',
+    'targetMaskedEmail',
+    'workspacePath'
+  ]);
 
   const noConfirm = await mcp.executeLaunchAccountRemoteControl(
     { targetIndex: 2, confirm: false },
@@ -339,7 +408,11 @@ test('Issue #242-3: launch_account_remote_control 未授权拦截、测试态防
   assert.equal(blocked.ok, false);
   assert.equal(blocked.code, 'BLOCKED_IN_TEST_MODE');
   assert.equal(blocked.blockedInTestMode, true);
-  assert.equal(JSON.stringify(blocked).includes('backup.alpha@gmail.com'), false, '拦截响应严禁泄露明文邮箱');
+  assert.equal(
+    JSON.stringify(blocked).includes('backup.alpha@gmail.com'),
+    false,
+    '拦截响应严禁泄露明文邮箱'
+  );
 });
 
 test('Issue #242-4: launch_account_remote_control dryRun 预览、注入 launchCliFn 真实隔离启动 + 本地 Webhook 严格脱敏推送', async (t) => {
@@ -452,7 +525,8 @@ test('Issue #242-4: launch_account_remote_control dryRun 预览、注入 launchC
   assert.equal(webhookJson.event, 'switch_succeeded');
   assert.equal(webhookJson.toAccount, 'ba***@gmail.com');
   assert.ok(
-    webhookJson.reason.includes('ba***@gmail.com') && webhookJson.reason.includes('antigravity.google.com'),
+    webhookJson.reason.includes('ba***@gmail.com') &&
+      webhookJson.reason.includes('antigravity.google.com'),
     `Webhook 通知内容应告知脱敏账号与手机端重连网址，实得: ${webhookJson.reason}`
   );
 
@@ -469,12 +543,18 @@ test('Issue #242-4: launch_account_remote_control dryRun 预览、注入 launchC
     'GOCSPX-backup_secret_client_999',
     'secret-should-not-leak'
   ]) {
-    assert.equal(combinedAudit.includes(forbidden), false, `全链路输出严禁泄漏敏感信息: ${forbidden}`);
+    assert.equal(
+      combinedAudit.includes(forbidden),
+      false,
+      `全链路输出严禁泄漏敏感信息: ${forbidden}`
+    );
   }
 
   const sharedLock = { inFlight: false };
   let releaseFirst;
-  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
   const p1 = mcp.executeLaunchAccountRemoteControl(
     { targetIndex: 2, confirm: true },
     {
@@ -546,7 +626,9 @@ test('Issue #242-5: launchIsolatedRemoteControlProcess 沙箱准备三槽位 OAu
       spawnedCalls.push({ bin, args, opts });
       return {
         pid: 61234,
-        unref() { unrefCalled = true; }
+        unref() {
+          unrefCalled = true;
+        }
       };
     }
   });
@@ -561,7 +643,9 @@ test('Issue #242-5: launchIsolatedRemoteControlProcess 沙箱准备三槽位 OAu
   const call = spawnedCalls[0];
   assert.equal(call.bin, fakeCliBin);
   assert.ok(
-    call.args.some((a) => a.startsWith('--app_data_dir=antigravity-cli/profiles/isolated_worker_gmail_com')),
+    call.args.some((a) =>
+      a.startsWith('--app_data_dir=antigravity-cli/profiles/isolated_worker_gmail_com')
+    ),
     `应携带原生相对隔离目录参数，实得: ${JSON.stringify(call.args)}`
   );
   assert.ok(call.args.includes('remote-control'));
@@ -569,7 +653,11 @@ test('Issue #242-5: launchIsolatedRemoteControlProcess 沙箱准备三槽位 OAu
   assert.equal(call.opts.stdio, 'ignore');
   assert.equal(call.opts.windowsHide, true);
   assert.equal(call.opts.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1');
-  assert.equal(call.opts.env.JETSKI_OAUTH_TOKEN, undefined, '隔离启动环境变量绝不得残留明文 JETSKI_OAUTH_TOKEN');
+  assert.equal(
+    call.opts.env.JETSKI_OAUTH_TOKEN,
+    undefined,
+    '隔离启动环境变量绝不得残留明文 JETSKI_OAUTH_TOKEN'
+  );
 
   const isolatedDir = call.opts.env.JETSKI_APP_DATA_DIR;
   assert.ok(isolatedDir && isolatedDir.startsWith(fakeHome));
@@ -591,10 +679,14 @@ test('Issue #242-6: MCP App HTML 双模式指引、buildRemoteReconnectGuidance 
     fs.rmSync(sandbox, { recursive: true, force: true });
   });
 
-  fs.writeFileSync(path.join(sandbox, 'settings.json'), JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: true
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(sandbox, 'settings.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: true
+    }),
+    'utf8'
+  );
 
   const accountsState = buildMockAccountsState();
   const webhookEvents = [];
@@ -604,13 +696,18 @@ test('Issue #242-6: MCP App HTML 双模式指引、buildRemoteReconnectGuidance 
     pendingRestart: false,
     runtimeEnv: mcp.detectRemoteHostRuntime({ platform: 'win32', env: {} })
   });
-  assert.ok(isoGuide.includes('without restarting desktop') && isoGuide.includes('antigravity.google.com'));
+  assert.ok(
+    isoGuide.includes('without restarting desktop') && isoGuide.includes('antigravity.google.com')
+  );
 
   const stagedGuide = mcp.buildRemoteReconnectGuidance('ba***@gmail.com', {
     pendingRestart: true,
     runtimeEnv: mcp.detectRemoteHostRuntime({ platform: 'win32', env: {} })
   });
-  assert.ok(stagedGuide.includes('launch_account_remote_control'), '待重启指引应提示可选免重启隔离模式');
+  assert.ok(
+    stagedGuide.includes('launch_account_remote_control'),
+    '待重启指引应提示可选免重启隔离模式'
+  );
 
   const inStream = new PassThrough();
   const outStream = new PassThrough();
@@ -631,32 +728,47 @@ test('Issue #242-6: MCP App HTML 双模式指引、buildRemoteReconnectGuidance 
   });
   t.after(() => transport.destroy());
 
-  inStream.write(encodeContentLengthFrame({
-    jsonrpc: '2.0',
-    id: 1,
-    method: 'resources/read',
-    params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
-  }));
-  inStream.write(encodeContentLengthFrame({
-    jsonrpc: '2.0',
-    id: 2,
-    method: 'tools/call',
-    params: {
-      name: 'launch_account_remote_control',
-      arguments: { targetIndex: 2, confirm: true }
-    }
-  }));
+  inStream.write(
+    encodeContentLengthFrame({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'resources/read',
+      params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
+    })
+  );
+  inStream.write(
+    encodeContentLengthFrame({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: {
+        name: 'launch_account_remote_control',
+        arguments: { targetIndex: 2, confirm: true }
+      }
+    })
+  );
   await transport.flush();
 
   const rawOut = outChunks.join('');
-  assert.equal(rawOut.includes('backup.alpha@gmail.com'), false, 'Stdio 全链路输出严禁泄漏明文邮箱');
-  assert.equal(rawOut.includes('ya29.backup_alpha_secret'), false, 'Stdio 全链路输出严禁泄漏 OAuth 令牌');
+  assert.equal(
+    rawOut.includes('backup.alpha@gmail.com'),
+    false,
+    'Stdio 全链路输出严禁泄漏明文邮箱'
+  );
+  assert.equal(
+    rawOut.includes('ya29.backup_alpha_secret'),
+    false,
+    'Stdio 全链路输出严禁泄漏 OAuth 令牌'
+  );
 
   const frames = parseContentLengthFrames(rawOut);
   assert.equal(frames.length, 2);
   const html = frames[0].result.contents[0].text;
   assert.ok(html.includes('Mode A · Switch Desktop Primary'), 'HTML 视图应展示切桌面主号模式');
-  assert.ok(html.includes('Mode B · No-Restart Isolated Backup'), 'HTML 视图应展示免重启隔离备用号模式');
+  assert.ok(
+    html.includes('Mode B · No-Restart Isolated Backup'),
+    'HTML 视图应展示免重启隔离备用号模式'
+  );
   assert.ok(html.includes('launch_account_remote_control'), 'HTML 视图应提及免重启隔离工具');
 
   const launchSc = frames[1].result.structuredContent;
@@ -875,14 +987,22 @@ test('Issue #242-8: workspacePath 安全边界严格拦截系统根目录与敏�
   for (const unsafePath of unsafePaths) {
     const direct = mcp.validateRemoteControlWorkspacePath(unsafePath);
     assert.equal(direct.ok, false, `危险目录应被拒绝: ${unsafePath}`);
-    assert.equal(direct.code, 'UNSAFE_WORKSPACE_PATH', `错误码应为 UNSAFE_WORKSPACE_PATH: ${unsafePath}`);
+    assert.equal(
+      direct.code,
+      'UNSAFE_WORKSPACE_PATH',
+      `错误码应为 UNSAFE_WORKSPACE_PATH: ${unsafePath}`
+    );
 
     const execRes = await mcp.executeLaunchAccountRemoteControl(
       { targetIndex: 2, confirm: true, workspacePath: unsafePath, dryRun: true },
       { accountsState, allowRemoteSwitch: true }
     );
     assert.equal(execRes.ok, false, `executeLaunchAccountRemoteControl 应拒绝: ${unsafePath}`);
-    assert.equal(execRes.code, 'UNSAFE_WORKSPACE_PATH', `executeLaunchAccountRemoteControl 错误码不符: ${unsafePath}`);
+    assert.equal(
+      execRes.code,
+      'UNSAFE_WORKSPACE_PATH',
+      `executeLaunchAccountRemoteControl 错误码不符: ${unsafePath}`
+    );
   }
 
   const safeCheck = mcp.validateRemoteControlWorkspacePath(safeWs);

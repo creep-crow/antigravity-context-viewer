@@ -30,7 +30,11 @@ function createInstrumentableMockDom(opts = {}) {
       this._set = new Set();
     }
     _syncFrom(str) {
-      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncTo() {
       this._el._className = Array.from(this._set).join(' ');
@@ -90,9 +94,15 @@ function createInstrumentableMockDom(opts = {}) {
       const elRef = this;
       this.style = new Proxy(styleBacking, {
         get(target, prop) {
-          if (prop === 'setProperty') return (k, v) => { target[String(k)] = String(v); };
+          if (prop === 'setProperty')
+            return (k, v) => {
+              target[String(k)] = String(v);
+            };
           if (prop === 'getPropertyValue') return (k) => target[String(k)] || '';
-          if (prop === 'removeProperty') return (k) => { delete target[String(k)]; };
+          if (prop === 'removeProperty')
+            return (k) => {
+              delete target[String(k)];
+            };
           return target[prop] ?? '';
         },
         set(target, prop, val) {
@@ -110,55 +120,89 @@ function createInstrumentableMockDom(opts = {}) {
       for (const ch of this.children) ch.resetWriteStats();
     }
     totalDomWrites() {
-      let sum = this.writeStats.setAttribute
-        + this.writeStats.removeAttribute
-        + this.writeStats.classToggle
-        + this.writeStats.textContent
-        + this.writeStats.hidden
-        + this.writeStats.disabled
-        + this.writeStats.title;
+      let sum =
+        this.writeStats.setAttribute +
+        this.writeStats.removeAttribute +
+        this.writeStats.classToggle +
+        this.writeStats.textContent +
+        this.writeStats.hidden +
+        this.writeStats.disabled +
+        this.writeStats.title;
       for (const ch of this.children) sum += ch.totalDomWrites();
       return sum;
     }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) {
+        if (
+          cur === this.ownerDocument.documentElement ||
+          cur === this.ownerDocument.body ||
+          cur === this.ownerDocument.head
+        ) {
           return true;
         }
         cur = cur.parentNode || cur.parentElement || null;
       }
       return false;
     }
-    get id() { return this._id; }
-    set id(v) { this._id = String(v || ''); this._attrs.set('id', this._id); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._syncFrom(this._className); this._attrs.set('class', this._className); }
-    get hidden() { return this._hidden; }
-    set hidden(v) { this.writeStats.hidden += 1; this._hidden = Boolean(v); }
-    get disabled() { return this._disabled; }
-    set disabled(v) { this.writeStats.disabled += 1; this._disabled = Boolean(v); }
-    get title() { return this._title; }
-    set title(v) { this.writeStats.title += 1; this._title = String(v ?? ''); }
+    get id() {
+      return this._id;
+    }
+    set id(v) {
+      this._id = String(v || '');
+      this._attrs.set('id', this._id);
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._syncFrom(this._className);
+      this._attrs.set('class', this._className);
+    }
+    get hidden() {
+      return this._hidden;
+    }
+    set hidden(v) {
+      this.writeStats.hidden += 1;
+      this._hidden = Boolean(v);
+    }
+    get disabled() {
+      return this._disabled;
+    }
+    set disabled(v) {
+      this.writeStats.disabled += 1;
+      this._disabled = Boolean(v);
+    }
+    get title() {
+      return this._title;
+    }
+    set title(v) {
+      this.writeStats.title += 1;
+      this._title = String(v ?? '');
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this._textContent + this.children.map((c) => c.textContent).join('');
     }
     set textContent(v) {
       this.writeStats.textContent += 1;
-      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
+      for (const ch of this.children) {
+        ch.parentNode = null;
+        ch.parentElement = null;
+      }
       this.children = [];
       this._textContent = String(v ?? '');
     }
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx >= 0 ? (this.parentNode.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
     }
     get previousElementSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.children.indexOf(this);
-      return idx > 0 ? (this.parentNode.children[idx - 1] || null) : null;
+      return idx > 0 ? this.parentNode.children[idx - 1] || null : null;
     }
     setAttribute(k, v) {
       this.writeStats.setAttribute += 1;
@@ -172,7 +216,9 @@ function createInstrumentableMockDom(opts = {}) {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) { return this._attrs.has(String(k)); }
+    hasAttribute(k) {
+      return this._attrs.has(String(k));
+    }
     removeAttribute(k) {
       this.writeStats.removeAttribute += 1;
       this._attrs.delete(String(k));
@@ -233,7 +279,10 @@ function createInstrumentableMockDom(opts = {}) {
       return { ...this._rect };
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       for (const p of parts) {
         if (p.startsWith('#') && this._id === p.slice(1)) return true;
         if (p.startsWith('.') && this.classList.contains(p.slice(1))) return true;
@@ -308,19 +357,37 @@ function createInstrumentableMockDom(opts = {}) {
 
   const doc = {
     activeElement: null,
-    get visibilityState() { return visibilityState; },
-    set visibilityState(v) { visibilityState = v; },
-    get hidden() { return visibilityState === 'hidden'; },
-    createElement(tag) { return new MockElement(tag, doc); },
-    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
-    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`); },
-    querySelector(sel) { return doc.body.querySelector(sel) || doc.head.querySelector(sel); },
-    querySelectorAll(sel) { return [...doc.head.querySelectorAll(sel), ...doc.body.querySelectorAll(sel)]; },
+    get visibilityState() {
+      return visibilityState;
+    },
+    set visibilityState(v) {
+      visibilityState = v;
+    },
+    get hidden() {
+      return visibilityState === 'hidden';
+    },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag, doc);
+    },
+    getElementById(id) {
+      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel) || doc.head.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return [...doc.head.querySelectorAll(sel), ...doc.body.querySelectorAll(sel)];
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      docListeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev);
     }
@@ -332,10 +399,18 @@ function createInstrumentableMockDom(opts = {}) {
   doc.documentElement.appendChild(doc.body);
 
   const win = {
-    get innerWidth() { return viewportW; },
-    set innerWidth(v) { viewportW = v; },
-    get innerHeight() { return viewportH; },
-    set innerHeight(v) { viewportH = v; },
+    get innerWidth() {
+      return viewportW;
+    },
+    set innerWidth(v) {
+      viewportW = v;
+    },
+    get innerHeight() {
+      return viewportH;
+    },
+    set innerHeight(v) {
+      viewportH = v;
+    },
     requestAnimationFrame(cb) {
       const id = ++rafSeq;
       rafQueue.set(id, cb);
@@ -346,7 +421,9 @@ function createInstrumentableMockDom(opts = {}) {
     },
     matchMedia(query) {
       return {
-        matches: /prefers-reduced-motion:\s*reduce/i.test(String(query || '')) ? reducedMotion : false,
+        matches: /prefers-reduced-motion:\s*reduce/i.test(String(query || ''))
+          ? reducedMotion
+          : false,
         addEventListener() {},
         removeEventListener() {}
       };
@@ -355,7 +432,9 @@ function createInstrumentableMockDom(opts = {}) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      winListeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(winListeners.get(ev.type) || [])) fn(ev);
     }
@@ -379,13 +458,21 @@ function createInstrumentableMockDom(opts = {}) {
     win,
     rafQueue,
     flushRaf,
-    setReducedMotion(val) { reducedMotion = Boolean(val); },
-    setViewport(w, h) { viewportW = w; viewportH = h; }
+    setReducedMotion(val) {
+      reducedMotion = Boolean(val);
+    },
+    setViewport(w, h) {
+      viewportW = w;
+      viewportH = h;
+    }
   };
 }
 
 test('W4-A 1: 悬浮球拖拽 rAF 合并、GPU 合成层 translate3d 跟手移动与终帧零丢帧', () => {
-  const { doc, win, rafQueue, flushRaf } = createInstrumentableMockDom({ width: 1280, height: 800 });
+  const { doc, win, rafQueue, flushRaf } = createInstrumentableMockDom({
+    width: 1280,
+    height: 800
+  });
   const orb = doc.createElement('button');
   orb.id = 'ctx-radial-orb';
   orb.setRect({ left: 600, top: 400, width: 46, height: 46 });
@@ -402,7 +489,14 @@ test('W4-A 1: 悬浮球拖拽 rAF 合并、GPU 合成层 translate3d 跟手移�
   ctrl.attach(orb);
   orb.resetWriteStats();
 
-  orb.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 620, clientY: 420, timeStamp: 100 });
+  orb.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    pointerId: 1,
+    clientX: 620,
+    clientY: 420,
+    timeStamp: 100
+  });
   const leftWritesAfterDown = orb.writeStats.styleLeft;
   const topWritesAfterDown = orb.writeStats.styleTop;
 
@@ -421,18 +515,46 @@ test('W4-A 1: 悬浮球拖拽 rAF 合并、GPU 合成层 translate3d 跟手移�
 
   const ran = flushRaf();
   assert.equal(ran, 1);
-  assert.equal(orb.writeStats.styleLeft, leftWritesAfterDown, '拖拽跟手期间不得修改 style.left 触发回流');
-  assert.equal(orb.writeStats.styleTop, topWritesAfterDown, '拖拽跟手期间不得修改 style.top 触发回流');
-  assert.equal(orb.writeStats.styleTransform, 1, '同帧 12 次 pointermove 必须合并为 1 次 transform 写入');
-  assert.equal(orb.style.transform, 'translate3d(-120px, -60px, 0)', '必须使用 GPU 合成层 translate3d 定位');
+  assert.equal(
+    orb.writeStats.styleLeft,
+    leftWritesAfterDown,
+    '拖拽跟手期间不得修改 style.left 触发回流'
+  );
+  assert.equal(
+    orb.writeStats.styleTop,
+    topWritesAfterDown,
+    '拖拽跟手期间不得修改 style.top 触发回流'
+  );
+  assert.equal(
+    orb.writeStats.styleTransform,
+    1,
+    '同帧 12 次 pointermove 必须合并为 1 次 transform 写入'
+  );
+  assert.equal(
+    orb.style.transform,
+    'translate3d(-120px, -60px, 0)',
+    '必须使用 GPU 合成层 translate3d 定位'
+  );
   assert.equal(orb.style.willChange, 'transform');
   assert.deepEqual(ctrl.getState().displayPos, { x: 480, y: 340 });
   assert.equal(ctrl.getState().metrics.pointerMoveEvents, 12);
   assert.equal(ctrl.getState().metrics.dragFrameFlushes, 1);
 
-  win.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 520, clientY: 380, timeStamp: 202 });
+  win.dispatchEvent({
+    type: 'pointermove',
+    pointerId: 1,
+    clientX: 520,
+    clientY: 380,
+    timeStamp: 202
+  });
   assert.equal(rafQueue.size, 1);
-  win.dispatchEvent({ type: 'pointerup', pointerId: 1, clientX: 520, clientY: 380, timeStamp: 210 });
+  win.dispatchEvent({
+    type: 'pointerup',
+    pointerId: 1,
+    clientX: 520,
+    clientY: 380,
+    timeStamp: 210
+  });
   assert.equal(rafQueue.size, 0, '松手后必须取消残留 rAF 并立即合并终帧');
   assert.deepEqual(ctrl.getState().userAnchor, { x: 500, y: 360 });
   assert.equal(persisted.length, 1);
@@ -480,7 +602,10 @@ test('W4-A 2: 极小视口四边防出界夹紧与窗口缩放 rAF 重定位', (
     }
   }
 
-  const { doc, win, rafQueue, flushRaf, setViewport } = createInstrumentableMockDom({ width: 1280, height: 800 });
+  const { doc, win, rafQueue, flushRaf, setViewport } = createInstrumentableMockDom({
+    width: 1280,
+    height: 800
+  });
   const orb = doc.createElement('button');
   doc.body.appendChild(orb);
   const ctrl = AGOrbPositioning.createOrbPositioningController({
@@ -500,8 +625,14 @@ test('W4-A 2: 极小视口四边防出界夹紧与窗口缩放 rAF 重定位', (
   assert.equal(rafQueue.size, 1, '连续 resize 必须合并为单个 rAF');
   flushRaf();
   const posAfter = ctrl.getState().displayPos;
-  assert.ok(posAfter.x >= 0 && posAfter.x + orbSize <= 100, `缩放后 x=${posAfter.x} 必须严格位于 100px 视口内`);
-  assert.ok(posAfter.y >= 0 && posAfter.y + orbSize <= 72, `缩放后 y=${posAfter.y} 必须严格位于 72px 视口内`);
+  assert.ok(
+    posAfter.x >= 0 && posAfter.x + orbSize <= 100,
+    `缩放后 x=${posAfter.x} 必须严格位于 100px 视口内`
+  );
+  assert.ok(
+    posAfter.y >= 0 && posAfter.y + orbSize <= 72,
+    `缩放后 y=${posAfter.y} 必须严格位于 72px 视口内`
+  );
   assert.equal(ctrl.getState().metrics.resizeRelayouts, 1);
   ctrl.destroy();
 });
@@ -521,17 +652,43 @@ test('W4-A 3: 松手靠边吸附弹性曲线与 prefers-reduced-motion: reduce �
   });
   ctrl1.attach(orb1);
 
-  orb1.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 1, clientX: 320, clientY: 320, timeStamp: 10 });
-  env1.win.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 62, clientY: 320, timeStamp: 40 });
+  orb1.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    pointerId: 1,
+    clientX: 320,
+    clientY: 320,
+    timeStamp: 10
+  });
+  env1.win.dispatchEvent({
+    type: 'pointermove',
+    pointerId: 1,
+    clientX: 62,
+    clientY: 320,
+    timeStamp: 40
+  });
   env1.flushRaf();
-  env1.win.dispatchEvent({ type: 'pointerup', pointerId: 1, clientX: 62, clientY: 320, timeStamp: 60 });
+  env1.win.dispatchEvent({
+    type: 'pointerup',
+    pointerId: 1,
+    clientX: 62,
+    clientY: 320,
+    timeStamp: 60
+  });
 
-  assert.equal(ctrl1.getState().userAnchor.x, 12, '进入左侧 56px 磁吸区后必须吸附至左安全边距 12px');
+  assert.equal(
+    ctrl1.getState().userAnchor.x,
+    12,
+    '进入左侧 56px 磁吸区后必须吸附至左安全边距 12px'
+  );
   assert.equal(ctrl1.getState().lastDragTrace.snapped, true);
   assert.equal(ctrl1.getState().lastDragTrace.snapEdge, 'left');
   assert.equal(ctrl1.getState().metrics.snapAnimations, 1);
   assert.equal(orb1.classList.contains('is-snapping'), true, '常规动效吸附中必须挂载 .is-snapping');
-  assert.ok(orb1.style.transition.includes(AGOrbPositioning.SPRING_EASING), '吸附过渡必须使用弹性曲线');
+  assert.ok(
+    orb1.style.transition.includes(AGOrbPositioning.SPRING_EASING),
+    '吸附过渡必须使用弹性曲线'
+  );
   assert.match(orb1.style.transform, /^translate3d\(-288px, 0px, 0\)$/);
 
   orb1.dispatchEvent({ type: 'transitionend', propertyName: 'transform' });
@@ -555,15 +712,38 @@ test('W4-A 3: 松手靠边吸附弹性曲线与 prefers-reduced-motion: reduce �
   });
   ctrl2.attach(orb2);
 
-  orb2.dispatchEvent({ type: 'pointerdown', button: 0, pointerId: 2, clientX: 320, clientY: 320, timeStamp: 10 });
-  env2.win.dispatchEvent({ type: 'pointermove', pointerId: 2, clientX: 62, clientY: 320, timeStamp: 40 });
+  orb2.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    pointerId: 2,
+    clientX: 320,
+    clientY: 320,
+    timeStamp: 10
+  });
+  env2.win.dispatchEvent({
+    type: 'pointermove',
+    pointerId: 2,
+    clientX: 62,
+    clientY: 320,
+    timeStamp: 40
+  });
   env2.flushRaf();
-  env2.win.dispatchEvent({ type: 'pointerup', pointerId: 2, clientX: 62, clientY: 320, timeStamp: 60 });
+  env2.win.dispatchEvent({
+    type: 'pointerup',
+    pointerId: 2,
+    clientX: 62,
+    clientY: 320,
+    timeStamp: 60
+  });
 
   assert.equal(ctrl2.getState().userAnchor.x, 12);
   assert.equal(ctrl2.getState().metrics.snapAnimations, 0, 'reduced-motion 下不得启动弹性吸附动画');
   assert.equal(ctrl2.getState().metrics.reducedMotionDirectSnaps, 1);
-  assert.equal(orb2.classList.contains('is-snapping'), false, 'reduced-motion 下不得挂载 .is-snapping');
+  assert.equal(
+    orb2.classList.contains('is-snapping'),
+    false,
+    'reduced-motion 下不得挂载 .is-snapping'
+  );
   assert.equal(orb2.style.transition, 'none');
   assert.equal(orb2.style.transform, '');
   assert.equal(orb2.style.left, '12px');
@@ -612,7 +792,10 @@ test('W4-A 4: 辅助栏切换与原生页签幂等挂载、状态未变零冗余
 
   ctrl.sync({ layoutMode: 'split', mode: 'both', canSwap: true });
   assert.ok(bar.totalDomWrites() > 0, '状态变化时应正常更新属性');
-  assert.equal(container.querySelector('#ag-aux-qs-mode-split').getAttribute('aria-selected'), 'true');
+  assert.equal(
+    container.querySelector('#ag-aux-qs-mode-split').getAttribute('aria-selected'),
+    'true'
+  );
   bar.resetWriteStats();
   ctrl.sync({ layoutMode: 'split', mode: 'both', canSwap: true });
   ctrl.mount(container);
@@ -663,12 +846,21 @@ test('W4-A 4: 辅助栏切换与原生页签幂等挂载、状态未变零冗余
   nativeCtrl.destroy();
 
   assert.match(AGAuxQuickSwitch.AUX_QS_CSS, /\.ag-aux-qs-btn:active:not\(:disabled\)/);
-  assert.match(AGAuxQuickSwitch.AUX_QS_CSS, /\.ag-aux-qs-btn:focus-visible[\s\S]{0,160}outline:\s*1\.5px solid/);
+  assert.match(
+    AGAuxQuickSwitch.AUX_QS_CSS,
+    /\.ag-aux-qs-btn:focus-visible[\s\S]{0,160}outline:\s*1\.5px solid/
+  );
   assert.match(AGAuxQuickSwitch.AUX_QS_CSS, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(AGAuxQuickSwitch.AUX_NATIVE_TAB_CSS, /\.ag-aux-native-tab-btn:active/);
-  assert.match(AGAuxQuickSwitch.AUX_NATIVE_TAB_CSS, /\.ag-aux-native-tab-btn:focus-visible[\s\S]{0,160}outline:\s*1\.5px solid/);
+  assert.match(
+    AGAuxQuickSwitch.AUX_NATIVE_TAB_CSS,
+    /\.ag-aux-native-tab-btn:focus-visible[\s\S]{0,160}outline:\s*1\.5px solid/
+  );
   assert.match(AGAuxQuickSwitch.AUX_NATIVE_TAB_CSS, /\.ag-aux-native-tab-close:active/);
-  assert.match(AGAuxQuickSwitch.AUX_NATIVE_TAB_CSS, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(
+    AGAuxQuickSwitch.AUX_NATIVE_TAB_CSS,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)/
+  );
 });
 
 test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路、恢复单帧合并补刷与 reduced-motion 兜底', () => {
@@ -690,15 +882,27 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
     const attrs = new Map();
     const cls = new Set();
     const listeners = new Map();
-    const style = new Proxy({}, {
-      get(t, p) {
-        if (p === 'setProperty') return (k, v) => { t[String(k)] = String(v); };
-        if (p === 'getPropertyValue') return (k) => t[String(k)] || '';
-        if (p === 'removeProperty') return (k) => { delete t[String(k)]; };
-        return t[p] ?? '';
-      },
-      set(t, p, v) { t[p] = v == null ? '' : String(v); return true; }
-    });
+    const style = new Proxy(
+      {},
+      {
+        get(t, p) {
+          if (p === 'setProperty')
+            return (k, v) => {
+              t[String(k)] = String(v);
+            };
+          if (p === 'getPropertyValue') return (k) => t[String(k)] || '';
+          if (p === 'removeProperty')
+            return (k) => {
+              delete t[String(k)];
+            };
+          return t[p] ?? '';
+        },
+        set(t, p, v) {
+          t[p] = v == null ? '' : String(v);
+          return true;
+        }
+      }
+    );
     const node = {
       nodeType: 1,
       tagName: String(tag).toUpperCase(),
@@ -719,19 +923,49 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
       parentNode: null,
       dataset: {},
       style,
-      get isConnected() { return true; },
-      get className() { return Array.from(cls).join(' '); },
-      set className(v) { cls.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((x) => cls.add(x)); },
-      classList: {
-        add(...xs) { xs.forEach((x) => x && cls.add(x)); },
-        remove(...xs) { xs.forEach((x) => cls.delete(x)); },
-        toggle(x, f) { const n = f === undefined ? !cls.has(x) : Boolean(f); if (n) cls.add(x); else cls.delete(x); return n; },
-        contains(x) { return cls.has(x); }
+      get isConnected() {
+        return true;
       },
-      setAttribute(k, v) { attrs.set(String(k), String(v ?? '')); if (k === 'id') node.id = String(v ?? ''); },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      get className() {
+        return Array.from(cls).join(' ');
+      },
+      set className(v) {
+        cls.clear();
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((x) => cls.add(x));
+      },
+      classList: {
+        add(...xs) {
+          xs.forEach((x) => x && cls.add(x));
+        },
+        remove(...xs) {
+          xs.forEach((x) => cls.delete(x));
+        },
+        toggle(x, f) {
+          const n = f === undefined ? !cls.has(x) : Boolean(f);
+          if (n) cls.add(x);
+          else cls.delete(x);
+          return n;
+        },
+        contains(x) {
+          return cls.has(x);
+        }
+      },
+      setAttribute(k, v) {
+        attrs.set(String(k), String(v ?? ''));
+        if (k === 'id') node.id = String(v ?? '');
+      },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       appendChild(c) {
         if (!c) return c;
         c.parentElement = node;
@@ -739,36 +973,91 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
         node.children.push(c);
         return c;
       },
-      append(...xs) { xs.forEach((x) => node.appendChild(x)); },
-      prepend(...xs) { xs.reverse().forEach((x) => { if (x) { x.parentElement = node; x.parentNode = node; node.children.unshift(x); } }); },
-      replaceChildren(...xs) {
-        node.children.forEach((c) => { c.parentElement = null; c.parentNode = null; });
-        node.children = [];
-        xs.forEach((x) => { if (x && typeof x === 'object') node.appendChild(x); });
+      append(...xs) {
+        xs.forEach((x) => node.appendChild(x));
       },
-      insertBefore(c) { return node.appendChild(c); },
-      removeChild(c) { node.children = node.children.filter((x) => x !== c); return c; },
+      prepend(...xs) {
+        xs.reverse().forEach((x) => {
+          if (x) {
+            x.parentElement = node;
+            x.parentNode = node;
+            node.children.unshift(x);
+          }
+        });
+      },
+      replaceChildren(...xs) {
+        node.children.forEach((c) => {
+          c.parentElement = null;
+          c.parentNode = null;
+        });
+        node.children = [];
+        xs.forEach((x) => {
+          if (x && typeof x === 'object') node.appendChild(x);
+        });
+      },
+      insertBefore(c) {
+        return node.appendChild(c);
+      },
+      removeChild(c) {
+        node.children = node.children.filter((x) => x !== c);
+        return c;
+      },
       remove() {
-        if (node.parentNode) node.parentNode.children = node.parentNode.children.filter((x) => x !== node);
+        if (node.parentNode)
+          node.parentNode.children = node.parentNode.children.filter((x) => x !== node);
         node.parentNode = null;
         node.parentElement = null;
       },
       contains(other) {
         let cur = other;
-        while (cur) { if (cur === node) return true; cur = cur.parentElement; }
+        while (cur) {
+          if (cur === node) return true;
+          cur = cur.parentElement;
+        }
         return false;
       },
-      matches() { return false; },
-      closest() { return null; },
-      querySelector() { return null; },
-      querySelectorAll() { return []; },
-      getBoundingClientRect() { return { left: 0, top: 0, width: node.clientWidth, height: node.clientHeight, right: node.clientWidth, bottom: node.clientHeight }; },
-      addEventListener(t, fn) { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t).add(fn); },
-      removeEventListener(t, fn) { listeners.get(t)?.delete(fn); },
-      dispatchEvent(ev) { for (const fn of Array.from(listeners.get(ev.type) || [])) fn(ev); },
+      matches() {
+        return false;
+      },
+      closest() {
+        return null;
+      },
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      getBoundingClientRect() {
+        return {
+          left: 0,
+          top: 0,
+          width: node.clientWidth,
+          height: node.clientHeight,
+          right: node.clientWidth,
+          bottom: node.clientHeight
+        };
+      },
+      addEventListener(t, fn) {
+        if (!listeners.has(t)) listeners.set(t, new Set());
+        listeners.get(t).add(fn);
+      },
+      removeEventListener(t, fn) {
+        listeners.get(t)?.delete(fn);
+      },
+      dispatchEvent(ev) {
+        for (const fn of Array.from(listeners.get(ev.type) || [])) fn(ev);
+      },
       attachShadow() {
         const byId = new Map();
-        const defaultHiddenIds = new Set(['panel', 'panel-tokens', 'panel-quota', 'overflow-menu', 'ctx-radial-layer', 'token-five-line-card']);
+        const defaultHiddenIds = new Set([
+          'panel',
+          'panel-tokens',
+          'panel-quota',
+          'overflow-menu',
+          'ctx-radial-layer',
+          'token-five-line-card'
+        ]);
         const ensureById = (elId) => {
           if (!byId.has(elId)) {
             const created = makeNode('div', elId);
@@ -816,16 +1105,27 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
     head: headEl,
     body: bodyEl,
     activeElement: null,
-    get visibilityState() { return visibilityState; },
-    get hidden() { return visibilityState === 'hidden'; },
+    get visibilityState() {
+      return visibilityState;
+    },
+    get hidden() {
+      return visibilityState === 'hidden';
+    },
     createElement: (tag) => makeNode(tag),
     createElementNS: (_ns, tag) => makeNode(tag),
     getElementById: (id) => (id === 'host-titlebar' ? titlebarEl : null),
     querySelector: () => null,
     querySelectorAll: () => [],
-    addEventListener(t, fn) { if (!docListeners.has(t)) docListeners.set(t, new Set()); docListeners.get(t).add(fn); },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
-    dispatchEvent(ev) { for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev); }
+    addEventListener(t, fn) {
+      if (!docListeners.has(t)) docListeners.set(t, new Set());
+      docListeners.get(t).add(fn);
+    },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
+    dispatchEvent(ev) {
+      for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev);
+    }
   };
 
   class MockResizeObserver {
@@ -834,10 +1134,18 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
       this.targets = new Set();
       resizeObservers.push(this);
     }
-    observe(t) { this.targets.add(t); }
-    unobserve(t) { this.targets.delete(t); }
-    disconnect() { this.targets.clear(); }
-    trigger(entries) { this.cb(entries, this); }
+    observe(t) {
+      this.targets.add(t);
+    }
+    unobserve(t) {
+      this.targets.delete(t);
+    }
+    disconnect() {
+      this.targets.clear();
+    }
+    trigger(entries) {
+      this.cb(entries, this);
+    }
   }
 
   class MockMutationObserver {
@@ -846,9 +1154,15 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
       this.targets = new Set();
       mutationObservers.push(this);
     }
-    observe(t) { this.targets.add(t); }
-    disconnect() { this.targets.clear(); }
-    trigger(records) { this.cb(records, this); }
+    observe(t) {
+      this.targets.add(t);
+    }
+    disconnect() {
+      this.targets.clear();
+    }
+    trigger(records) {
+      this.cb(records, this);
+    }
   }
 
   const meterCore = require('../lib/meter-core.js');
@@ -874,10 +1188,21 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
     Symbol,
     URL,
     URLSearchParams,
-    Event: function Event(type) { this.type = type; },
-    CustomEvent: function CustomEvent(type, init) { this.type = type; this.detail = init?.detail; },
+    Event: function Event(type) {
+      this.type = type;
+    },
+    CustomEvent: function CustomEvent(type, init) {
+      this.type = type;
+      this.detail = init?.detail;
+    },
     performance: { now: () => Date.now() },
-    location: { protocol: 'http:', hostname: '127.0.0.1', href: 'http://127.0.0.1/', pathname: '/', hash: '' },
+    location: {
+      protocol: 'http:',
+      hostname: '127.0.0.1',
+      href: 'http://127.0.0.1/',
+      pathname: '/',
+      hash: ''
+    },
     navigator: { language: 'zh-CN', userAgent: 'Mozilla/5.0' },
     localStorage: {
       getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
@@ -892,20 +1217,40 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+    },
     setTimeout(fn, ms) {
-      const id = setTimeout(() => { timeouts.delete(id); fn(); }, Math.min(Number(ms) || 0, 10000));
+      const id = setTimeout(
+        () => {
+          timeouts.delete(id);
+          fn();
+        },
+        Math.min(Number(ms) || 0, 10000)
+      );
       timeouts.add(id);
       return id;
     },
-    clearTimeout(id) { timeouts.delete(id); clearTimeout(id); },
+    clearTimeout(id) {
+      timeouts.delete(id);
+      clearTimeout(id);
+    },
     setInterval(fn, ms) {
       const id = setInterval(fn, Math.max(Number(ms) || 50, 50));
       intervals.add(id);
       return id;
     },
-    clearInterval(id) { intervals.delete(id); clearInterval(id); },
-    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1', overflowY: 'visible', backgroundColor: 'transparent' })
+    clearInterval(id) {
+      intervals.delete(id);
+      clearInterval(id);
+    },
+    getComputedStyle: () => ({
+      display: 'block',
+      visibility: 'visible',
+      opacity: '1',
+      overflowY: 'visible',
+      backgroundColor: 'transparent'
+    })
   };
 
   sandbox.window = {
@@ -925,9 +1270,16 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
       addEventListener() {},
       removeEventListener() {}
     }),
-    addEventListener(t, fn) { if (!winListeners.has(t)) winListeners.set(t, new Set()); winListeners.get(t).add(fn); },
-    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
-    dispatchEvent(ev) { for (const fn of Array.from(winListeners.get(ev.type) || [])) fn(ev); }
+    addEventListener(t, fn) {
+      if (!winListeners.has(t)) winListeners.set(t, new Set());
+      winListeners.get(t).add(fn);
+    },
+    removeEventListener(t, fn) {
+      winListeners.get(t)?.delete(fn);
+    },
+    dispatchEvent(ev) {
+      for (const fn of Array.from(winListeners.get(ev.type) || [])) fn(ev);
+    }
   };
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
@@ -942,7 +1294,10 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
   try {
     vm.runInNewContext(bundleCode, sandbox, { filename: 'lib/meter-renderer.js' });
     const meter = sandbox.__AGContextMeter;
-    assert.ok(meter && typeof meter.getObserverSleepStatsForTest === 'function', '主渲染入口必须暴露观察器降噪诊断接口');
+    assert.ok(
+      meter && typeof meter.getObserverSleepStatsForTest === 'function',
+      '主渲染入口必须暴露观察器降噪诊断接口'
+    );
 
     const bodyResizeObsList = resizeObservers.filter((o) => o.targets.has(bodyEl));
     assert.ok(bodyResizeObsList.length >= 1, '必须挂载观察 document.body 的主 ResizeObserver');
@@ -951,7 +1306,8 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
 
     flushSandboxRaf();
 
-    for (const obs of bodyResizeObsList) obs.trigger([{ target: bodyEl, contentRect: { width: 1280, height: 800 } }]);
+    for (const obs of bodyResizeObsList)
+      obs.trigger([{ target: bodyEl, contentRect: { width: 1280, height: 800 } }]);
     flushSandboxRaf();
     const beforeShortCircuit = meter.getObserverSleepStatsForTest().intBoxShortCircuits;
     for (const obs of bodyResizeObsList) {
@@ -966,12 +1322,28 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
     flushSandboxRaf();
     const skippedBefore = meter.getObserverSleepStatsForTest().skippedWhileHidden;
 
-    for (const obs of bodyResizeObsList) obs.trigger([{ target: bodyEl, contentRect: { width: 1024, height: 768 } }]);
-    for (const obs of bodyMutObsList) obs.trigger([{ type: 'childList', target: bodyEl, addedNodes: [makeNode('div')], removedNodes: [] }]);
-    assert.equal(rafQueue.size, 0, '隐藏态下主入口 ResizeObserver 与 MutationObserver 不得触发视觉几何重算 rAF');
+    for (const obs of bodyResizeObsList)
+      obs.trigger([{ target: bodyEl, contentRect: { width: 1024, height: 768 } }]);
+    for (const obs of bodyMutObsList)
+      obs.trigger([
+        { type: 'childList', target: bodyEl, addedNodes: [makeNode('div')], removedNodes: [] }
+      ]);
+    assert.equal(
+      rafQueue.size,
+      0,
+      '隐藏态下主入口 ResizeObserver 与 MutationObserver 不得触发视觉几何重算 rAF'
+    );
     sandbox.window.dispatchEvent({ type: 'resize' });
-    const mainResizeRafs = Array.from(rafQueue.values()).filter((fn) => /updateResponsiveLayout|flushHiddenVisualSyncOnce|applyOrbPositionToDom|syncRadialOrbVisibility/.test(String(fn)));
-    assert.equal(mainResizeRafs.length, 0, '隐藏态期间 main.js 不得排入任何视觉几何或悬浮球重定位 rAF');
+    const mainResizeRafs = Array.from(rafQueue.values()).filter((fn) =>
+      /updateResponsiveLayout|flushHiddenVisualSyncOnce|applyOrbPositionToDom|syncRadialOrbVisibility/.test(
+        String(fn)
+      )
+    );
+    assert.equal(
+      mainResizeRafs.length,
+      0,
+      '隐藏态期间 main.js 不得排入任何视觉几何或悬浮球重定位 rAF'
+    );
     rafQueue.clear();
 
     const hiddenStats = meter.getObserverSleepStatsForTest();
@@ -993,16 +1365,26 @@ test('W4-A 5: 主入口 main.js 隐藏态休眠降噪、整数像素未变短路
 
     reducedMotion = true;
     assert.equal(meter.getObserverSleepStatsForTest().reducedMotion, true);
-    const radialLayer = sandbox.__AGContextMeter && mockDocument.body.children
-      .map((n) => n?.shadowRoot?.getElementById?.('ctx-radial-layer'))
-      .find(Boolean);
+    const radialLayer =
+      sandbox.__AGContextMeter &&
+      mockDocument.body.children
+        .map((n) => n?.shadowRoot?.getElementById?.('ctx-radial-layer'))
+        .find(Boolean);
     meter.openRadialMenuForTest('floating');
     if (radialLayer) {
-      assert.equal(radialLayer.getAttribute('data-state'), 'open', 'reduced-motion 下径向菜单必须直达 open 态');
+      assert.equal(
+        radialLayer.getAttribute('data-state'),
+        'open',
+        'reduced-motion 下径向菜单必须直达 open 态'
+      );
     }
     meter.closeRadialMenuForTest(false);
     if (radialLayer) {
-      assert.equal(radialLayer.getAttribute('data-state'), 'closed', 'reduced-motion 下径向菜单关闭必须直切 closed 态');
+      assert.equal(
+        radialLayer.getAttribute('data-state'),
+        'closed',
+        'reduced-motion 下径向菜单关闭必须直切 closed 态'
+      );
       assert.equal(radialLayer.hidden, true);
     }
 
@@ -1022,14 +1404,32 @@ test('W4-A 6: 全局红线静态审计（零亮紫硬编码、零 font-weight>=6
     ['src/renderer/orb-positioning.js', orbSrc],
     ['src/renderer/aux-quick-switch.js', auxSrc]
   ]) {
-    assert.equal(/#a78bfa|#c084fc|#9333ea|#a855f7|#8b5cf6/i.test(src), false, `${name} 不得包含刺眼亮紫色硬编码`);
-    assert.equal(/font-weight\s*:\s*(?:600|700|800|900|bold)\b/i.test(src), false, `${name} 不得包含 font-weight >= 600`);
-    assert.equal(/\u9a7e\u9a76\u8231|\u5168\u666f\u9a7e\u9a76\u8231|cock\x70it|\u5723\u8bde/i.test(src), false, `${name} 不得包含禁用词`);
+    assert.equal(
+      /#a78bfa|#c084fc|#9333ea|#a855f7|#8b5cf6/i.test(src),
+      false,
+      `${name} 不得包含刺眼亮紫色硬编码`
+    );
+    assert.equal(
+      /font-weight\s*:\s*(?:600|700|800|900|bold)\b/i.test(src),
+      false,
+      `${name} 不得包含 font-weight >= 600`
+    );
+    assert.equal(
+      /\u9a7e\u9a76\u8231|\u5168\u666f\u9a7e\u9a76\u8231|cock\x70it|\u5723\u8bde/i.test(src),
+      false,
+      `${name} 不得包含禁用词`
+    );
   }
 
   assert.match(mainSrc, /\.ctx-radial-orb\.is-dragging\s*\{[\s\S]{0,160}will-change:\s*transform/);
-  assert.match(mainSrc, /\.ctx-radial-orb\.is-snapping\s*\{[\s\S]{0,160}cubic-bezier\(0\.22,\s*1\.28,\s*0\.36,\s*1\)/);
-  assert.match(mainSrc, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,180}\.ctx-radial-orb\.is-snapping/);
+  assert.match(
+    mainSrc,
+    /\.ctx-radial-orb\.is-snapping\s*\{[\s\S]{0,160}cubic-bezier\(0\.22,\s*1\.28,\s*0\.36,\s*1\)/
+  );
+  assert.match(
+    mainSrc,
+    /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,180}\.ctx-radial-orb\.is-snapping/
+  );
   assert.match(mainSrc, /function hasResizeEntriesIntBoxChanged\(/);
   assert.match(mainSrc, /function scheduleVisibilityResumeFlush\(/);
 });

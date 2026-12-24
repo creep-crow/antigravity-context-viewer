@@ -76,46 +76,59 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
       dataset: {},
       ownerDocument: docRef,
       _rect: { left: 220, top: 36, right: 1200, bottom: 820, width: 980, height: 784 },
-      get _attrWrites() { return attrWriteCount; },
-      resetAttrWrites() { attrWriteCount = 0; },
-      style: new Proxy({}, {
-        set(target, prop, val) {
-          target[prop] = String(val);
-          styleMap.set(String(prop), String(val));
-          return true;
-        },
-        get(target, prop) {
-          if (prop === 'setProperty') {
-            return (k, v) => {
-              const sVal = String(v);
-              target[k] = sVal;
-              const camel = String(k).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-              target[camel] = sVal;
-              styleMap.set(String(k), sVal);
-            };
+      get _attrWrites() {
+        return attrWriteCount;
+      },
+      resetAttrWrites() {
+        attrWriteCount = 0;
+      },
+      style: new Proxy(
+        {},
+        {
+          set(target, prop, val) {
+            target[prop] = String(val);
+            styleMap.set(String(prop), String(val));
+            return true;
+          },
+          get(target, prop) {
+            if (prop === 'setProperty') {
+              return (k, v) => {
+                const sVal = String(v);
+                target[k] = sVal;
+                const camel = String(k).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+                target[camel] = sVal;
+                styleMap.set(String(k), sVal);
+              };
+            }
+            if (prop === 'removeProperty') {
+              return (k) => {
+                delete target[k];
+                const camel = String(k).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+                delete target[camel];
+                styleMap.delete(String(k));
+              };
+            }
+            if (prop === 'getPropertyValue') {
+              return (k) => styleMap.get(String(k)) || target[k] || '';
+            }
+            return target[prop] || '';
           }
-          if (prop === 'removeProperty') {
-            return (k) => {
-              delete target[k];
-              const camel = String(k).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-              delete target[camel];
-              styleMap.delete(String(k));
-            };
-          }
-          if (prop === 'getPropertyValue') {
-            return (k) => styleMap.get(String(k)) || target[k] || '';
-          }
-          return target[prop] || '';
         }
-      }),
-      get id() { return attrs.get('id') || ''; },
+      ),
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
         else attrs.delete('id');
       },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       get textContent() {
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
         return _text;
@@ -125,10 +138,18 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
         el.children = [];
         _text = String(v ?? '');
       },
-      get innerHTML() { return _html; },
-      set innerHTML(v) { _html = String(v ?? ''); },
-      get firstChild() { return el.children[0] || null; },
-      get firstElementChild() { return el.children[0] || null; },
+      get innerHTML() {
+        return _html;
+      },
+      set innerHTML(v) {
+        _html = String(v ?? '');
+      },
+      get firstChild() {
+        return el.children[0] || null;
+      },
+      get firstElementChild() {
+        return el.children[0] || null;
+      },
       get previousElementSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
@@ -137,9 +158,11 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
       get nextSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
       },
-      get nextElementSibling() { return el.nextSibling; },
+      get nextElementSibling() {
+        return el.nextSibling;
+      },
       classList: {
         add(...cs) {
           const set = new Set(el.className.split(/\s+/).filter(Boolean));
@@ -239,33 +262,37 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
         return el.children.some((c) => c.contains(node));
       },
       matches(sel) {
-        return String(sel).split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
-          if (part === '*') return true;
-          let rem = part.replace(/^:scope\s*>\s*/, '');
-          const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)"(?:\s+i)?)?\]/g;
-          let m;
-          while ((m = attrRe.exec(rem)) !== null) {
-            const [, k, op, val] = m;
-            const actual = el.getAttribute(k);
-            if (actual === null) return false;
-            if (op === '=' && actual !== val) return false;
-            if (op === '^=' && !actual.startsWith(val)) return false;
-            if (op === '*=' && !actual.toLowerCase().includes(val.toLowerCase())) return false;
-            rem = rem.replace(m[0], '');
-          }
-          const idM = rem.match(/#([\w-]+)/);
-          if (idM) {
-            if (el.id !== idM[1]) return false;
-            rem = rem.replace(idM[0], '');
-          }
-          for (const cm of [...rem.matchAll(/\.([\w-]+)/g)]) {
-            if (!el.classList.contains(cm[1])) return false;
-            rem = rem.replace(cm[0], '');
-          }
-          const tagPart = rem.trim();
-          if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
-          return true;
-        });
+        return String(sel)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .some((part) => {
+            if (part === '*') return true;
+            let rem = part.replace(/^:scope\s*>\s*/, '');
+            const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)"(?:\s+i)?)?\]/g;
+            let m;
+            while ((m = attrRe.exec(rem)) !== null) {
+              const [, k, op, val] = m;
+              const actual = el.getAttribute(k);
+              if (actual === null) return false;
+              if (op === '=' && actual !== val) return false;
+              if (op === '^=' && !actual.startsWith(val)) return false;
+              if (op === '*=' && !actual.toLowerCase().includes(val.toLowerCase())) return false;
+              rem = rem.replace(m[0], '');
+            }
+            const idM = rem.match(/#([\w-]+)/);
+            if (idM) {
+              if (el.id !== idM[1]) return false;
+              rem = rem.replace(idM[0], '');
+            }
+            for (const cm of [...rem.matchAll(/\.([\w-]+)/g)]) {
+              if (!el.classList.contains(cm[1])) return false;
+              rem = rem.replace(cm[0], '');
+            }
+            const tagPart = rem.trim();
+            if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
+            return true;
+          });
       },
       closest(sel) {
         let cur = el;
@@ -276,7 +303,10 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
         return null;
       },
       querySelectorAll(sel) {
-        const parts = String(sel).split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = String(sel)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         const result = [];
         const seen = new Set();
         const collectDesc = (root, simpleSel, directOnly = false) => {
@@ -300,7 +330,10 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
           if (p.startsWith(':scope')) {
             const directSel = p.replace(/^:scope\s*>\s*/, '').trim();
             for (const hit of collectDesc(el, directSel, true)) {
-              if (!seen.has(hit)) { seen.add(hit); result.push(hit); }
+              if (!seen.has(hit)) {
+                seen.add(hit);
+                result.push(hit);
+              }
             }
             continue;
           }
@@ -313,7 +346,10 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
             curSet = next;
           }
           for (const hit of curSet) {
-            if (!seen.has(hit)) { seen.add(hit); result.push(hit); }
+            if (!seen.has(hit)) {
+              seen.add(hit);
+              result.push(hit);
+            }
           }
         }
         return result;
@@ -338,12 +374,19 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
           detail: rawEv?.detail,
           stopped: false,
           defaultPrevented: false,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this.stopped = true; },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this.stopped = true;
+          },
           composedPath() {
             const chain = [];
             let cur = el;
-            while (cur) { chain.push(cur); cur = cur.parentElement; }
+            while (cur) {
+              chain.push(cur);
+              cur = cur.parentElement;
+            }
             return chain;
           }
         };
@@ -355,13 +398,18 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
         if (el.disabled) return;
         const chain = [];
         let cur = el;
-        while (cur) { chain.unshift(cur); cur = cur.parentElement; }
+        while (cur) {
+          chain.unshift(cur);
+          cur = cur.parentElement;
+        }
         const ev = {
           type: 'click',
           target: el,
           stopped: false,
           preventDefault() {},
-          stopPropagation() { this.stopped = true; },
+          stopPropagation() {
+            this.stopped = true;
+          },
           composedPath: () => [...chain].reverse()
         };
         for (const fn of [...(docListeners.get('click:true') || [])]) fn(ev);
@@ -428,15 +476,33 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
     documentElement: null,
     defaultView: null,
     activeElement: null,
-    get visibilityState() { return visibilityState; },
-    get hidden() { return visibilityState === 'hidden'; },
-    createElement(tag) { return mkEl(tag, doc); },
-    createElementNS(_ns, tag) { return mkEl(tag, doc); },
-    getElementById(id) { return doc.head.getElementById(id) || doc.body.getElementById(id); },
-    querySelector(sel) { return doc.body.querySelector(sel) || doc.head.querySelector(sel); },
-    querySelectorAll(sel) { return [...doc.head.querySelectorAll(sel), ...doc.body.querySelectorAll(sel)]; },
-    addEventListener(type, fn, capture) { addListener(docListeners, type, fn, capture); },
-    removeEventListener(type, fn, capture) { removeListener(docListeners, type, fn, capture); },
+    get visibilityState() {
+      return visibilityState;
+    },
+    get hidden() {
+      return visibilityState === 'hidden';
+    },
+    createElement(tag) {
+      return mkEl(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return mkEl(tag, doc);
+    },
+    getElementById(id) {
+      return doc.head.getElementById(id) || doc.body.getElementById(id);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel) || doc.head.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return [...doc.head.querySelectorAll(sel), ...doc.body.querySelectorAll(sel)];
+    },
+    addEventListener(type, fn, capture) {
+      addListener(docListeners, type, fn, capture);
+    },
+    removeEventListener(type, fn, capture) {
+      removeListener(docListeners, type, fn, capture);
+    },
     dispatchEvent(ev) {
       const type = ev?.type || '';
       for (const fn of [...(docListeners.get(`${type}:true`) || [])]) fn(ev);
@@ -474,7 +540,9 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
     },
     getComputedStyle(el) {
       getComputedStyleCalls += 1;
-      const isLight = doc.documentElement.getAttribute('data-theme') === 'light' || doc.documentElement.classList.contains('light');
+      const isLight =
+        doc.documentElement.getAttribute('data-theme') === 'light' ||
+        doc.documentElement.classList.contains('light');
       return {
         fontFamily: 'Inter, system-ui, sans-serif',
         fontSize: '13px',
@@ -497,8 +565,10 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
           if (prop === '--background') return isLight ? '#ffffff' : '#151518';
           if (prop === '--foreground') return isLight ? '#09090b' : '#f4f4f5';
           if (prop === '--secondary-foreground') return isLight ? '#52525b' : '#a1a1aa';
-          if (prop === '--sidebar-secondary') return isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.09)';
-          if (prop === '--sidebar-muted') return isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)';
+          if (prop === '--sidebar-secondary')
+            return isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.09)';
+          if (prop === '--sidebar-muted')
+            return isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)';
           return el?.style?.getPropertyValue?.(prop) || '';
         }
       };
@@ -506,8 +576,12 @@ function createInstrumentedEnv(initialVisibility = 'visible') {
     matchMedia() {
       return { matches: false, addEventListener() {}, removeEventListener() {} };
     },
-    addEventListener(type, fn, capture) { addListener(winListeners, type, fn, capture); },
-    removeEventListener(type, fn, capture) { removeListener(winListeners, type, fn, capture); },
+    addEventListener(type, fn, capture) {
+      addListener(winListeners, type, fn, capture);
+    },
+    removeEventListener(type, fn, capture) {
+      removeListener(winListeners, type, fn, capture);
+    },
     dispatchEvent(ev) {
       const type = ev?.type || '';
       for (const fn of [...(winListeners.get(`${type}:true`) || [])]) fn(ev);
@@ -595,8 +669,8 @@ function buildLargeSessionsDataset(count = 860) {
   for (let i = 0; i < count; i += 1) {
     const dayNum = (i % 28) + 1;
     const date = `2026-12-${String(dayNum).padStart(2, '0')}`;
-    const totalTokens = 12000 + (i * 137);
-    const project = i % 3 === 0 ? 'alpha-core' : (i % 3 === 1 ? 'beta-router' : 'gamma-ui');
+    const totalTokens = 12000 + i * 137;
+    const project = i % 3 === 0 ? 'alpha-core' : i % 3 === 1 ? 'beta-router' : 'gamma-ui';
     const isTarget = i % 43 === 0;
     sessions.push({
       sessionId: `sess-${i}`,
@@ -619,7 +693,15 @@ function buildLargeSessionsDataset(count = 860) {
       commandPrograms: ['node']
     });
     if (!dailyMap[date]) {
-      dailyMap[date] = { total: 0, input: 0, cache: 0, output: 0, sessions: 0, steps: 0, costUSD: 0 };
+      dailyMap[date] = {
+        total: 0,
+        input: 0,
+        cache: 0,
+        output: 0,
+        sessions: 0,
+        steps: 0,
+        costUSD: 0
+      };
     }
     dailyMap[date].total += totalTokens;
     dailyMap[date].input += Math.round(totalTokens * 0.4);
@@ -640,7 +722,10 @@ function buildLargeSessionsDataset(count = 860) {
     },
     crossSessionInsights: {
       sessionArchives: sessions,
-      topTools: [{ name: 'read_file', count: 430 }, { name: 'terminal', count: 430 }],
+      topTools: [
+        { name: 'read_file', count: 430 },
+        { name: 'terminal', count: 430 }
+      ],
       topSkills: [{ name: 'github', count: 172 }],
       topCommands: [{ name: 'node', count: 860 }]
     }
@@ -683,7 +768,11 @@ test('W7H-1: insights-and-views 在 visibilityState === "hidden" 下连续 DOM/R
   env.win.dispatchEvent({ type: 'resize' });
 
   const hiddenStats = env.getStats();
-  assert.equal(hiddenStats.getComputedStyleCalls, 0, '后台隐藏态期间必须零 getComputedStyle 强制同步布局');
+  assert.equal(
+    hiddenStats.getComputedStyleCalls,
+    0,
+    '后台隐藏态期间必须零 getComputedStyle 强制同步布局'
+  );
   assert.equal(hiddenStats.totalRafScheduled, 0, '后台隐藏态期间必须零 requestAnimationFrame 唤醒');
   assert.equal(ctrl.getState().pendingHiddenSync, true, '后台隐藏态变更应仅置位 pendingHiddenSync');
 
@@ -694,8 +783,15 @@ test('W7H-1: insights-and-views 在 visibilityState === "hidden" 下连续 DOM/R
   const flushed = env.flushNextAnimationFrame();
   assert.equal(flushed, 1);
   assert.equal(ctrl.getState().pendingHiddenSync, false, '单帧补刷后应清除 pendingHiddenSync');
-  assert.equal(ctrl.getPageEl().getAttribute('data-ag-page-theme'), 'light', '补刷后应同步隐藏期间切换的浅色主题');
-  assert.equal(ctrl.getButtonEl().querySelector('.ag-sidebar-insights-label').textContent, 'Context Summary');
+  assert.equal(
+    ctrl.getPageEl().getAttribute('data-ag-page-theme'),
+    'light',
+    '补刷后应同步隐藏期间切换的浅色主题'
+  );
+  assert.equal(
+    ctrl.getButtonEl().querySelector('.ag-sidebar-insights-label').textContent,
+    'Context Summary'
+  );
 
   ctrl.destroy();
 });
@@ -719,7 +815,11 @@ test('W7H-2: insights-and-views 官方导航样式采集结果签名缓存（同
     insightsMod.syncSidebarInsightsButtonStyle(targetBtnA, pluginsBtn, env.win, null);
   }
   const m2 = insightsMod.syncSidebarInsightsButtonStyle(targetBtnB, pluginsBtn, env.win, null);
-  assert.equal(env.getStats().getComputedStyleCalls, 0, '签名与 TTL 命中时不得重复触发 getComputedStyle');
+  assert.equal(
+    env.getStats().getComputedStyleCalls,
+    0,
+    '签名与 TTL 命中时不得重复触发 getComputedStyle'
+  );
   assert.equal(m2.height, '32px');
   assert.equal(targetBtnB.style.minHeight, '32px');
 
@@ -730,7 +830,12 @@ test('W7H-2: insights-and-views 官方导航样式采集结果签名缓存（同
   env.resetCounters();
   pluginsBtn._customHeight = '36px';
   pluginsBtn.__agNavSizeEpoch = 2;
-  const mResized = insightsMod.syncSidebarInsightsButtonStyle(targetBtnA, pluginsBtn, env.win, null);
+  const mResized = insightsMod.syncSidebarInsightsButtonStyle(
+    targetBtnA,
+    pluginsBtn,
+    env.win,
+    null
+  );
   assert.ok(env.getStats().getComputedStyleCalls >= 1, '参考节点尺寸变化后必须重新采样');
   assert.equal(mResized.height, '36px');
 });
@@ -762,14 +867,24 @@ test('W7H-3: insights-and-views 搜索输入单帧 rAF 合并与 860 场会话�
     searchInp.selectionEnd = text.length;
     searchInp.dispatchEvent({ type: 'input', target: searchInp });
   }
-  assert.equal(env.getStats().totalRafScheduled, 1, '同一帧连续搜索输入必须合并为单次 requestAnimationFrame');
+  assert.equal(
+    env.getStats().totalRafScheduled,
+    1,
+    '同一帧连续搜索输入必须合并为单次 requestAnimationFrame'
+  );
 
   env.flushNextAnimationFrame();
   env.flushNextAnimationFrame();
 
-  const expectedCount = dataset.sessions.filter((s) => s.title.toLowerCase().includes('deepseek')).length;
+  const expectedCount = dataset.sessions.filter((s) =>
+    s.title.toLowerCase().includes('deepseek')
+  ).length;
   const countBadge = pageEl.querySelector('.ag-ci-session-count');
-  assert.equal(Number(countBadge.textContent), expectedCount, '860 场会话关键词过滤计数必须精确一致');
+  assert.equal(
+    Number(countBadge.textContent),
+    expectedCount,
+    '860 场会话关键词过滤计数必须精确一致'
+  );
 
   const restoredSearch = pageEl.querySelector('[data-om-ci-search]');
   assert.equal(env.doc.activeElement, restoredSearch, '重绘后搜索框焦点零丢失');
@@ -778,15 +893,23 @@ test('W7H-3: insights-and-views 搜索输入单帧 rAF 合并与 860 场会话�
   const beforeState = ctrl.getState();
   ctrl.syncMount('zh-CN');
   const afterState = ctrl.getState();
-  assert.ok(afterState.ledgerMemoHits > beforeState.ledgerMemoHits, '数据源未变时应复用账本富化缓存');
-  assert.ok(afterState.sessionAggMemoHits > beforeState.sessionAggMemoHits, '筛选签名未变时应复用千场会话排序聚合缓存');
+  assert.ok(
+    afterState.ledgerMemoHits > beforeState.ledgerMemoHits,
+    '数据源未变时应复用账本富化缓存'
+  );
+  assert.ok(
+    afterState.sessionAggMemoHits > beforeState.sessionAggMemoHits,
+    '筛选签名未变时应复用千场会话排序聚合缓存'
+  );
 
   const pageOnlyCtrl = insightsMod.createContextInsightsPageController({ includeArchived: true });
   pageOnlyCtrl.setFilters({ searchQuery: 'deepseek', projectFilter: 'alpha-core' });
   const r1 = pageOnlyCtrl.filterSessions(dataset.sessions);
   const r2 = pageOnlyCtrl.filterSessions(dataset.sessions);
   assert.equal(r1, r2, '相同数组与筛选键调用 filterSessions 应直接命中记忆化引用');
-  assert.ok(r1.length > 0 && r1.every((s) => s.project === 'alpha-core' && s.title.includes('DeepSeek')));
+  assert.ok(
+    r1.length > 0 && r1.every((s) => s.project === 'alpha-core' && s.title.includes('DeepSeek'))
+  );
 
   ctrl.destroy();
 });
@@ -862,9 +985,16 @@ test('W7H-4: aux-quick-switch 后台隐藏态 Observer 短路休眠与恢复可�
   env.flushNextAnimationFrame();
 
   assert.equal(nativeCtrl.getState().pendingHiddenSync, false);
-  assert.equal(nativeCtrl.getState().active, false, '补刷后应识别宿主已切到 browser 原生页签并让出激活态');
+  assert.equal(
+    nativeCtrl.getState().active,
+    false,
+    '补刷后应识别宿主已切到 browser 原生页签并让出激活态'
+  );
   assert.equal(qsCtrl.getState().pendingHiddenSync, false);
-  assert.equal(qsContainer.querySelector('#ag-aux-quick-switch-bar').getAttribute('data-aux-layout-mode'), 'split');
+  assert.equal(
+    qsContainer.querySelector('#ag-aux-quick-switch-bar').getAttribute('data-aux-layout-mode'),
+    'split'
+  );
 
   nativeCtrl.destroy();
   qsCtrl.destroy();
@@ -914,7 +1044,11 @@ test('W7H-5: aux-quick-switch 页签栏与快切胶囊脏检查（挂载状态�
     assert.equal(res.skippedDomWrite, true, '签名未变时 sync 应短路跳过 DOM 重写');
   }
   assert.equal(nativeCtrl.getState().skippedSyncCount, 5);
-  assert.equal(strip._attrWrites + body._attrWrites + tabWrap._attrWrites + pluginHost._attrWrites, 0, '脏检查命中时必须零 DOM 属性写入');
+  assert.equal(
+    strip._attrWrites + body._attrWrites + tabWrap._attrWrites + pluginHost._attrWrites,
+    0,
+    '脏检查命中时必须零 DOM 属性写入'
+  );
 
   nativeCtrl.destroy();
 });
@@ -923,15 +1057,34 @@ test('W7H-6: aux-quick-switch 双样式表 GPU 合成层微过渡、:focus-visib
   const qsCss = auxQuickSwitchMod.AUX_QS_CSS;
   const nativeCss = auxQuickSwitchMod.AUX_NATIVE_TAB_CSS;
 
-  for (const [label, rawCss] of [['AUX_QS_CSS', qsCss], ['AUX_NATIVE_TAB_CSS', nativeCss]]) {
+  for (const [label, rawCss] of [
+    ['AUX_QS_CSS', qsCss],
+    ['AUX_NATIVE_TAB_CSS', nativeCss]
+  ]) {
     const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(css, /transition\s*:\s*all\b/i, `${label} 严禁使用 transition: all`);
-    assert.doesNotMatch(css, /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i, `${label} 严禁 font-weight >= 600`);
+    assert.doesNotMatch(
+      css,
+      /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i,
+      `${label} 严禁 font-weight >= 600`
+    );
     assert.doesNotMatch(css, /:has\s*\(/i, `${label} 严禁 Light DOM :has() 选择器`);
-    assert.match(css, /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/, `${label} 必须包含 prefers-reduced-motion: reduce`);
+    assert.match(
+      css,
+      /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/,
+      `${label} 必须包含 prefers-reduced-motion: reduce`
+    );
     assert.match(css, /:focus-visible\s*\{/, `${label} 必须具备清晰的 :focus-visible 键盘焦点样式`);
-    assert.match(css, /transition\s*:[^;]*(?:background-color|opacity|transform)/, `${label} 应包含 GPU 友好的微过渡属性`);
-    assert.doesNotMatch(css, /:active[^{]*\{[^}]*scale\s*\(/i, `${label} 按压态必须保持仅轻微变深不变形，严禁添加缩放`);
+    assert.match(
+      css,
+      /transition\s*:[^;]*(?:background-color|opacity|transform)/,
+      `${label} 应包含 GPU 友好的微过渡属性`
+    );
+    assert.doesNotMatch(
+      css,
+      /:active[^{]*\{[^}]*scale\s*\(/i,
+      `${label} 按压态必须保持仅轻微变深不变形，严禁添加缩放`
+    );
   }
 });
 
@@ -941,20 +1094,36 @@ test('W7H-7: external-models-ui 数百远端模型搜索串预计算缓存（id 
     entries.push({
       model: {
         id: i === 250 ? 'deepseek-ai/DeepSeek-R1-0528' : `vendor-${i % 7}/model-v${i}`,
-        label: i === 250 ? 'DeepSeek R1 Reasoning Flagship' : (i === 410 ? 'Claude Sonnet Vision Pro' : `Standard Model ${i}`),
+        label:
+          i === 250
+            ? 'DeepSeek R1 Reasoning Flagship'
+            : i === 410
+              ? 'Claude Sonnet Vision Pro'
+              : `Standard Model ${i}`,
         upstreamId: i === 410 ? 'anthropic.claude-sonnet-v5' : ''
       }
     });
   }
 
-  const memoBox = { entriesRef: null, entriesLen: -1, normQuery: null, result: [], precomputeCount: 0, cacheHits: 0 };
+  const memoBox = {
+    entriesRef: null,
+    entriesLen: -1,
+    normQuery: null,
+    result: [],
+    precomputeCount: 0,
+    cacheHits: 0
+  };
 
   const hitByLabel = extModelsMod.filterDetectEntries(entries, 'Reasoning Flagship', memoBox);
   assert.equal(hitByLabel.length, 1);
   assert.equal(hitByLabel[0].model.id, 'deepseek-ai/DeepSeek-R1-0528');
   assert.equal(memoBox.precomputeCount, 520, '520 个远端模型应一次性完成 _searchNorm 预计算');
 
-  const hitByLabelCached = extModelsMod.filterDetectEntries(entries, '  REASONING FLAGSHIP  ', memoBox);
+  const hitByLabelCached = extModelsMod.filterDetectEntries(
+    entries,
+    '  REASONING FLAGSHIP  ',
+    memoBox
+  );
   assert.equal(hitByLabelCached, hitByLabel);
   assert.equal(memoBox.cacheHits, 1);
   assert.equal(memoBox.precomputeCount, 520, '后续查询不得重复拼接计算 _searchNorm');
@@ -1025,12 +1194,24 @@ test('W7H-8: external-models-ui 远端检测列表搜索输入单帧 rAF 合并�
   }
 
   assert.equal(env.getStats().totalRafScheduled, 1, '连续击键必须合并为单帧 requestAnimationFrame');
-  assert.equal(ctrl.getState().detectFilterStats.gridRenderCount, initialGridRenders, 'rAF 触发前不重复同步刷写网格');
+  assert.equal(
+    ctrl.getState().detectFilterStats.gridRenderCount,
+    initialGridRenders,
+    'rAF 触发前不重复同步刷写网格'
+  );
 
   env.flushNextAnimationFrame();
 
-  assert.equal(ctrl.getState().detectFilterStats.gridRenderCount, initialGridRenders + 1, '单帧仅刷新一次检测列表网格');
-  assert.equal(container.querySelector('.ctx-ext-detect-search'), searchInp, '搜索框 DOM 节点不得被销毁重建');
+  assert.equal(
+    ctrl.getState().detectFilterStats.gridRenderCount,
+    initialGridRenders + 1,
+    '单帧仅刷新一次检测列表网格'
+  );
+  assert.equal(
+    container.querySelector('.ctx-ext-detect-search'),
+    searchInp,
+    '搜索框 DOM 节点不得被销毁重建'
+  );
   assert.equal(env.doc.activeElement, searchInp, '搜索框焦点必须保持零丢失');
   assert.equal(searchInp.selectionStart, 'distill'.length, '搜索框光标位置必须保持零丢失');
 
@@ -1044,19 +1225,51 @@ test('W7H-9: external-models-ui 样式红线守卫（零 #7c5cff 紫色、零 fo
   const css = extModelsMod.buildExternalModelsCenterCss();
 
   assert.doesNotMatch(css, /#7c5cff\b/i, 'external-models-ui 严禁出现 #7c5cff 紫色');
-  assert.doesNotMatch(css, /#(?:7c3aed|8b5cf6|a855f7|9333ea|6d28d9)\b/i, 'external-models-ui 严禁出现任何紫色色值');
-  assert.doesNotMatch(css, /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i, 'external-models-ui 严禁 font-weight >= 600');
+  assert.doesNotMatch(
+    css,
+    /#(?:7c3aed|8b5cf6|a855f7|9333ea|6d28d9)\b/i,
+    'external-models-ui 严禁出现任何紫色色值'
+  );
+  assert.doesNotMatch(
+    css,
+    /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i,
+    'external-models-ui 严禁 font-weight >= 600'
+  );
   assert.doesNotMatch(css, /transition\s*:\s*all\b/i, 'external-models-ui 严禁 transition: all');
-  assert.match(css, /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/, '必须包含 prefers-reduced-motion: reduce');
+  assert.match(
+    css,
+    /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/,
+    '必须包含 prefers-reduced-motion: reduce'
+  );
 
   const inputFocusVis = css.match(/\.ctx-ext-input:focus-visible\s*\{([^}]*)\}/);
   const inputFocus = css.match(/\.ctx-ext-input:focus\s*\{([^}]*)\}/);
-  assert.ok(inputFocusVis && /outline\s*:\s*none/i.test(inputFocusVis[1]) && /box-shadow\s*:\s*none/i.test(inputFocusVis[1]));
-  assert.ok(inputFocus && /outline\s*:\s*none/i.test(inputFocus[1]) && /box-shadow\s*:\s*none/i.test(inputFocus[1]));
-  assert.doesNotMatch(inputFocus[1], /accent|primary|7c5cff|3b82f6|4f8cff/i, '文本输入框聚焦态严禁强调色/紫色外框');
+  assert.ok(
+    inputFocusVis &&
+      /outline\s*:\s*none/i.test(inputFocusVis[1]) &&
+      /box-shadow\s*:\s*none/i.test(inputFocusVis[1])
+  );
+  assert.ok(
+    inputFocus &&
+      /outline\s*:\s*none/i.test(inputFocus[1]) &&
+      /box-shadow\s*:\s*none/i.test(inputFocus[1])
+  );
+  assert.doesNotMatch(
+    inputFocus[1],
+    /accent|primary|7c5cff|3b82f6|4f8cff/i,
+    '文本输入框聚焦态严禁强调色/紫色外框'
+  );
 
-  assert.match(css, /\.ctx-ext-btn:focus-visible[\s\S]*?outline:\s*2px\s+solid/, '按钮必须保留清晰 :focus-visible 焦点框');
-  assert.match(css, /\.ctx-ext-btn:active:not\(:disabled\)\s*\{[^}]*transform:\s*scale\(0\.97\)/, '按钮必须保留 :active 按压反馈');
+  assert.match(
+    css,
+    /\.ctx-ext-btn:focus-visible[\s\S]*?outline:\s*2px\s+solid/,
+    '按钮必须保留清晰 :focus-visible 焦点框'
+  );
+  assert.match(
+    css,
+    /\.ctx-ext-btn:active:not\(:disabled\)\s*\{[^}]*transform:\s*scale\(0\.97\)/,
+    '按钮必须保留 :active 按压反馈'
+  );
 });
 
 test('W7H-10: 三模块销毁/卸载后全部监听器、Observer、rAF 与定时器干净释放零泄漏，且四文件零禁用词', async () => {
@@ -1105,9 +1318,23 @@ test('W7H-10: 三模块销毁/卸载后全部监听器、Observer、rAF 与定�
   env.doc.body.appendChild(extHost);
   const extCtrl = extModelsMod.createExternalModelsController({
     getContainer: () => extHost,
-    callCustomModelsApi: async (p) => (p?.detect
-      ? { ok: true, entries: [{ model: { id: 'deepseek-chat', label: 'DeepSeek Chat' } }] }
-      : { ok: true, config: { enabled: true, providers: [] }, presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] }], prices: {} })
+    callCustomModelsApi: async (p) =>
+      p?.detect
+        ? { ok: true, entries: [{ model: { id: 'deepseek-chat', label: 'DeepSeek Chat' } }] }
+        : {
+            ok: true,
+            config: { enabled: true, providers: [] },
+            presets: [
+              {
+                preset: 'deepseek',
+                name: 'DeepSeek',
+                protocol: 'chat',
+                baseUrl: 'https://api.deepseek.com',
+                models: []
+              }
+            ],
+            prices: {}
+          }
   });
   await extCtrl.load(true);
   extHost.querySelectorAll('.ctx-ext-toolbar .ctx-ext-btn')[0].click();
@@ -1128,14 +1355,21 @@ test('W7H-10: 三模块销毁/卸载后全部监听器、Observer、rAF 与定�
   const finalStats = env.getStats();
   assert.equal(finalStats.docListenerCount, 0, 'destroy 后 document 监听器必须 100% 释放归零');
   assert.equal(finalStats.winListenerCount, 0, 'destroy 后 window 监听器必须 100% 释放归零');
-  assert.equal(finalStats.mutationObserverCount, 0, 'destroy 后所有 MutationObserver 必须 disconnect');
+  assert.equal(
+    finalStats.mutationObserverCount,
+    0,
+    'destroy 后所有 MutationObserver 必须 disconnect'
+  );
   assert.equal(finalStats.resizeObserverCount, 0, 'destroy 后所有 ResizeObserver 必须 disconnect');
   assert.equal(finalStats.pendingRafCount, 0, 'destroy 后所有挂起 requestAnimationFrame 必须取消');
   assert.equal(finalStats.activeTimerCount, 0, 'destroy 后所有挂起 setTimeout 必须清理');
   assert.equal(extCtrl.getState().hasGlobalListeners, false);
   assert.equal(extCtrl.getState().hasPendingDetectRaf, false);
 
-  const bannedRe = new RegExp('\\u9a7e\\u9a76\\u8231|\\u99d5\\u99db\\u8259|cock\\x70it|\\u5723\\u8bde|\\u8056\\u8a95', 'i');
+  const bannedRe = new RegExp(
+    '\\u9a7e\\u9a76\\u8231|\\u99d5\\u99db\\u8259|cock\\x70it|\\u5723\\u8bde|\\u8056\\u8a95',
+    'i'
+  );
   const targetFiles = [
     'src/renderer/insights-and-views.js',
     'src/renderer/aux-quick-switch.js',

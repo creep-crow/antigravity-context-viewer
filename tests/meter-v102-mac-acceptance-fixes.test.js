@@ -13,11 +13,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const { builtinAsar } = require('../lib/asar-engine');
 const { install } = require('../lib/install');
 const { restore } = require('../lib/restore');
-const {
-  ALLOWED_ROUTES,
-  LIVE_CAPABILITIES,
-  createLiveRequestHandler
-} = require('../lib/live-host');
+const { ALLOWED_ROUTES, LIVE_CAPABILITIES, createLiveRequestHandler } = require('../lib/live-host');
 const accountsMod = require('../lib/meter-accounts');
 const { formatCliInstallTerminalHint } = require('../cli');
 
@@ -43,9 +39,17 @@ async function createMockAsar(dir, version, utilsSource) {
   const rand = Math.random().toString(36).slice(2, 8);
   const src = path.join(dir, `src-${version}-${rand}`);
   fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'package.json'),
+    JSON.stringify({ name: 'antigravity', version }),
+    'utf8'
+  );
   fs.writeFileSync(path.join(src, 'dist', 'utils.js'), utilsSource, 'utf8');
-  fs.writeFileSync(path.join(src, 'dist', 'preload.js'), '"use strict";\nconst electron_1 = require("electron");\n', 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'dist', 'preload.js'),
+    '"use strict";\nconst electron_1 = require("electron");\n',
+    'utf8'
+  );
   const out = path.join(dir, `app-${version}-${rand}.asar`);
   await builtinAsar.createPackageWithOptions(src, out, {});
   fs.rmSync(src, { recursive: true, force: true });
@@ -66,27 +70,34 @@ function collectFilesRecursive(dir) {
 function postJsonHttp(port, routePath, token, payload = {}) {
   return new Promise((resolve, reject) => {
     const raw = JSON.stringify(payload);
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: routePath,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(raw),
-        'Origin': 'http://127.0.0.1:49999',
-        'X-AG-Context-Token': token
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: routePath,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(raw),
+          Origin: 'http://127.0.0.1:49999',
+          'X-AG-Context-Token': token
+        }
+      },
+      (res) => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          body += chunk;
+        });
+        res.on('end', () => {
+          let json = null;
+          try {
+            json = JSON.parse(body);
+          } catch {}
+          resolve({ status: res.statusCode, body, json });
+        });
       }
-    }, (res) => {
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', (chunk) => { body += chunk; });
-      res.on('end', () => {
-        let json = null;
-        try { json = JSON.parse(body); } catch { }
-        resolve({ status: res.statusCode, body, json });
-      });
-    });
+    );
     req.on('error', reject);
     req.end(raw);
   });
@@ -103,7 +114,11 @@ test('缺陷1 [P0]: src/renderer 与 meter-renderer.js 零 callLiveHttpRoute，�
       hits.push(`${path.relative(ROOT_DIR, fp)}:${matches.length}`);
     }
   }
-  assert.deepEqual(hits, [], `全仓不得残留未定义桥接函数 callLiveHttpRoute，实际命中: ${hits.join(', ')}`);
+  assert.deepEqual(
+    hits,
+    [],
+    `全仓不得残留未定义桥接函数 callLiveHttpRoute，实际命中: ${hits.join(', ')}`
+  );
 
   const requiredRoutes = [
     ['/host-theme', 'hostTheme'],
@@ -118,7 +133,11 @@ test('缺陷1 [P0]: src/renderer 与 meter-renderer.js 零 callLiveHttpRoute，�
 
   for (const [route, capKey] of requiredRoutes) {
     assert.ok(ALLOWED_ROUTES.includes(route), `live-host ALLOWED_ROUTES 必须包含 ${route}`);
-    assert.equal(LIVE_CAPABILITIES[capKey], true, `live-host LIVE_CAPABILITIES 必须声明 ${capKey}: true`);
+    assert.equal(
+      LIVE_CAPABILITIES[capKey],
+      true,
+      `live-host LIVE_CAPABILITIES 必须声明 ${capKey}: true`
+    );
     assert.ok(
       builtRenderer.includes(`'${route}': '${capKey}'`),
       `meter-renderer.js hasLiveRouteCapability 必须映射 ${route} -> ${capKey}`
@@ -137,7 +156,14 @@ test('缺陷1 [P0]: live-host HTTP 桥接 7 条路由实测返回 HTTP 200 并�
   const agDir = path.join(tmpDir, 'ag-dir');
   const stateDir = path.join(tmpDir, 'state');
   const sessionId = 'v102-export-session-test';
-  const transcriptPath = path.join(agDir, 'brain', sessionId, '.system_generated', 'logs', 'transcript.jsonl');
+  const transcriptPath = path.join(
+    agDir,
+    'brain',
+    sessionId,
+    '.system_generated',
+    'logs',
+    'transcript.jsonl'
+  );
   fs.mkdirSync(path.dirname(transcriptPath), { recursive: true });
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(
@@ -171,15 +197,23 @@ test('缺陷1 [P0]: live-host HTTP 桥接 7 条路由实测返回 HTTP 200 并�
   const revealedUris = [];
   revealMod.revealLocalFileInManager = (rawUri) => {
     revealedUris.push(rawUri);
-    return { ok: true, status: 'file_revealed', method: 'test-stub', targetPath: sampleFile, openedPath: sampleFile };
+    return {
+      ok: true,
+      status: 'file_revealed',
+      method: 'test-stub',
+      targetPath: sampleFile,
+      openedPath: sampleFile
+    };
   };
 
   const secret = 'test-v102-live-secret-token';
-  const server = http.createServer(createLiveRequestHandler({
-    api: { origin: 'http://127.0.0.1:49999', call: async () => ({}) },
-    secret,
-    getAllowedOrigins: () => ['http://127.0.0.1:49999']
-  }));
+  const server = http.createServer(
+    createLiveRequestHandler({
+      api: { origin: 'http://127.0.0.1:49999', call: async () => ({}) },
+      secret,
+      getAllowedOrigins: () => ['http://127.0.0.1:49999']
+    })
+  );
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
 
@@ -197,7 +231,9 @@ test('缺陷1 [P0]: live-host HTTP 桥接 7 条路由实测返回 HTTP 200 并�
   assert.equal(themeRes.status, 200);
   assert.equal(themeRes.json?.backendSource, 'live-host');
 
-  const metaRes = await postJsonHttp(port, '/export-session-meta', secret, { conversationId: sessionId });
+  const metaRes = await postJsonHttp(port, '/export-session-meta', secret, {
+    conversationId: sessionId
+  });
   assert.equal(metaRes.status, 200);
   assert.equal(metaRes.json?.ok, true);
   assert.equal(metaRes.json?.backendSource, 'live-host');
@@ -227,7 +263,9 @@ test('缺陷1 [P0]: live-host HTTP 桥接 7 条路由实测返回 HTTP 200 并�
   assert.equal(guardStatusRes.status, 200);
   assert.equal(guardStatusRes.json?.backendSource, 'live-host');
 
-  const guardActionRes = await postJsonHttp(port, '/host-guard-action', secret, { action: 'status' });
+  const guardActionRes = await postJsonHttp(port, '/host-guard-action', secret, {
+    action: 'status'
+  });
   assert.equal(guardActionRes.status, 200);
   assert.equal(guardActionRes.json?.ok, true);
   assert.equal(guardActionRes.json?.backendSource, 'live-host');
@@ -272,10 +310,18 @@ test('缺陷2 [P0] #119-B: macOS install 与 restore 重签时 .app/Contents/Res
       return 'Signature=adhoc\nTeamIdentifier=not set\nSealed Resources version=2';
     }
     if (args[0] === '--force') {
-      const entriesNow = collectFilesRecursive(bundleDir).map((p) => path.relative(bundleDir, p).replace(/\\/g, '/'));
+      const entriesNow = collectFilesRecursive(bundleDir).map((p) =>
+        path.relative(bundleDir, p).replace(/\\/g, '/')
+      );
       observedSnapshots.push({ phase: 'codesign_force', entries: entriesNow });
-      const dirty = entriesNow.filter((rel) => /\.lock$|\.tmp|app\.asar\.tmp_|restore_tmp_/i.test(rel));
-      assert.deepEqual(dirty, [], `codesign 封签瞬间 .app 内不得存在任何锁或临时文件: ${dirty.join(', ')}`);
+      const dirty = entriesNow.filter((rel) =>
+        /\.lock$|\.tmp|app\.asar\.tmp_|restore_tmp_/i.test(rel)
+      );
+      assert.deepEqual(
+        dirty,
+        [],
+        `codesign 封签瞬间 .app 内不得存在任何锁或临时文件: ${dirty.join(', ')}`
+      );
       sealedFileList = entriesNow.slice();
       signedValid = true;
       return '';
@@ -286,8 +332,10 @@ test('缺陷2 [P0] #119-B: macOS install 与 restore 重签时 .app/Contents/Res
         err.stderr = 'a sealed resource is missing or invalid';
         throw err;
       }
-      const entriesNow = collectFilesRecursive(bundleDir).map((p) => path.relative(bundleDir, p).replace(/\\/g, '/'));
-      for (const sealed of (sealedFileList || [])) {
+      const entriesNow = collectFilesRecursive(bundleDir).map((p) =>
+        path.relative(bundleDir, p).replace(/\\/g, '/')
+      );
+      for (const sealed of sealedFileList || []) {
         assert.ok(entriesNow.includes(sealed), `codesign --verify 失败: file missing: ${sealed}`);
       }
       return 'valid on disk';
@@ -307,9 +355,16 @@ test('缺陷2 [P0] #119-B: macOS install 与 restore 重签时 .app/Contents/Res
   });
   assert.equal(instRes.macResign?.attempted, true);
   assert.equal(instRes.macResign?.ok, true);
-  assert.equal(fs.existsSync(macAsarPath + '.lock'), false, 'install 结束后 .app 内不得存在 app.asar.lock');
+  assert.equal(
+    fs.existsSync(macAsarPath + '.lock'),
+    false,
+    'install 结束后 .app 内不得存在 app.asar.lock'
+  );
 
-  assert.equal(mockCodesignExec('codesign', ['--verify', '--deep', '--strict', '--verbose=1', bundleDir]), 'valid on disk');
+  assert.equal(
+    mockCodesignExec('codesign', ['--verify', '--deep', '--strict', '--verbose=1', bundleDir]),
+    'valid on disk'
+  );
   const lockDir = path.join(stateDir, 'locks');
   assert.equal(fs.existsSync(lockDir), true, '锁文件应路由至外部 stateDir/locks 目录');
   assert.deepEqual(fs.readdirSync(lockDir), [], 'install 结束后外部锁文件必须已释放');
@@ -328,8 +383,15 @@ test('缺陷2 [P0] #119-B: macOS install 与 restore 重签时 .app/Contents/Res
   });
   assert.equal(resBackup.macResign?.attempted, true);
   assert.equal(resBackup.macResign?.ok, true);
-  assert.equal(fs.existsSync(macAsarPath + '.lock'), false, 'restore 备份还原后 .app 内不得存在 app.asar.lock');
-  assert.equal(mockCodesignExec('codesign', ['--verify', '--deep', '--strict', '--verbose=1', bundleDir]), 'valid on disk');
+  assert.equal(
+    fs.existsSync(macAsarPath + '.lock'),
+    false,
+    'restore 备份还原后 .app 内不得存在 app.asar.lock'
+  );
+  assert.equal(
+    mockCodesignExec('codesign', ['--verify', '--deep', '--strict', '--verbose=1', bundleDir]),
+    'valid on disk'
+  );
   assert.deepEqual(fs.readdirSync(lockDir), [], 'restore 结束后外部锁文件必须已释放');
 
   signedValid = false;
@@ -358,9 +420,19 @@ test('缺陷2 [P0] #119-B: macOS install 与 restore 重签时 .app/Contents/Res
   assert.equal(resInPlace.inPlaceCleaned, true);
   assert.equal(resInPlace.macResign?.attempted, true);
   assert.equal(resInPlace.macResign?.ok, true);
-  assert.equal(fs.existsSync(macAsarPath + '.lock'), false, 'restore --in-place 后 .app 内不得存在 app.asar.lock');
-  assert.equal(mockCodesignExec('codesign', ['--verify', '--deep', '--strict', '--verbose=1', bundleDir]), 'valid on disk');
-  assert.ok(observedSnapshots.length >= 3, 'install、restore 备份、restore --in-place 三条路径均完成封签洁净检查');
+  assert.equal(
+    fs.existsSync(macAsarPath + '.lock'),
+    false,
+    'restore --in-place 后 .app 内不得存在 app.asar.lock'
+  );
+  assert.equal(
+    mockCodesignExec('codesign', ['--verify', '--deep', '--strict', '--verbose=1', bundleDir]),
+    'valid on disk'
+  );
+  assert.ok(
+    observedSnapshots.length >= 3,
+    'install、restore 备份、restore --in-place 三条路径均完成封签洁净检查'
+  );
 });
 
 test('缺陷3 [P0]: live-host 同进程待手动重启 >120s 不假回滚，列表不误标目标为当前，宿主重启后同进程即时核验生效', async (t) => {
@@ -379,7 +451,10 @@ test('缺陷3 [P0]: live-host 同进程待手动重启 >120s 不假回滚，列�
       cliTokenPath: path.join(stateDir, 'cli-token')
     }),
     readWindowsSystemCredential: () => null,
-    readMacKeychainCredential: () => ({ id_token_email: appliedEmail, token: { refresh_token: `ref-${appliedEmail}` } }),
+    readMacKeychainCredential: () => ({
+      id_token_email: appliedEmail,
+      token: { refresh_token: `ref-${appliedEmail}` }
+    }),
     readLinuxSecretCredential: () => null,
     captureSnapshot: () => ({ email: appliedEmail }),
     applyCredential: ({ email }) => {
@@ -409,8 +484,18 @@ test('缺陷3 [P0]: live-host 同进程待手动重启 >120s 不假回滚，列�
   });
 
   const exp = new Date(fakeNow + 3600000).toISOString();
-  mgr.addAccountWithCredential({ email: 'a@example.com', accessToken: 'tok-a', refreshToken: 'ref-a', expiresAt: exp });
-  mgr.addAccountWithCredential({ email: 'b@example.com', accessToken: 'tok-b', refreshToken: 'ref-b', expiresAt: exp });
+  mgr.addAccountWithCredential({
+    email: 'a@example.com',
+    accessToken: 'tok-a',
+    refreshToken: 'ref-a',
+    expiresAt: exp
+  });
+  mgr.addAccountWithCredential({
+    email: 'b@example.com',
+    accessToken: 'tok-b',
+    refreshToken: 'ref-b',
+    expiresAt: exp
+  });
   await mgr.detectCurrentActiveAccount();
 
   const swRes = await mgr.switchActiveAccount('b@example.com', {
@@ -425,7 +510,11 @@ test('缺陷3 [P0]: live-host 同进程待手动重启 >120s 不假回滚，列�
   assert.equal(swRes.restartPending, true);
   assert.equal(swRes.manualRestartRequired, true);
   assert.equal(swRes.verifiedEffective, false);
-  assert.match(String(swRes.message || ''), /watch\s+--persistent/i, '待手动重启提示必须告知 watch --persistent 可支持自动重启');
+  assert.match(
+    String(swRes.message || ''),
+    /watch\s+--persistent/i,
+    '待手动重启提示必须告知 watch --persistent 可支持自动重启'
+  );
   assert.equal(appliedEmail, 'b@example.com', 'Keychain 应已写入目标账号 B 凭据');
 
   const ovPending = mgr.getOverviewState();
@@ -444,7 +533,11 @@ test('缺陷3 [P0]: live-host 同进程待手动重启 >120s 不假回滚，列�
   assert.equal(detAfter180s.email, 'a@example.com');
   assert.equal(detAfter180s.restartPending, true);
   assert.equal(detAfter180s.manualRestartRequired, true);
-  assert.equal(appliedEmail, 'b@example.com', '超过 120s 仍等待手动重启时绝不能把 Keychain 凭据回滚回 A');
+  assert.equal(
+    appliedEmail,
+    'b@example.com',
+    '超过 120s 仍等待手动重启时绝不能把 Keychain 凭据回滚回 A'
+  );
   assert.deepEqual(applyHistory, ['b@example.com'], '期间不得发生任何回滚写入');
   const ov180 = mgr.getOverviewState();
   assert.equal(ov180.autoSwitchStatus.lastError, null);
@@ -469,7 +562,14 @@ test('缺陷4 [P1]: 兼容 macOS Desktop 2.38.0 无 User/ 子目录 state.vscdb 
   t.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
 
   const macHome238 = path.join(tmpRoot, 'mac-home-238');
-  const mac238Db = path.join(macHome238, 'Library', 'Application Support', 'Antigravity', 'globalStorage', 'state.vscdb');
+  const mac238Db = path.join(
+    macHome238,
+    'Library',
+    'Application Support',
+    'Antigravity',
+    'globalStorage',
+    'state.vscdb'
+  );
   fs.mkdirSync(path.dirname(mac238Db), { recursive: true });
   fs.writeFileSync(mac238Db, '', 'utf8');
 
@@ -479,7 +579,11 @@ test('缺陷4 [P1]: 兼容 macOS Desktop 2.38.0 无 User/ 子目录 state.vscdb 
     disableOsKeyring: true
   });
   const paths238 = store238.getPaths();
-  assert.equal(paths238.desktopDbPath, mac238Db, '必须探测命中无 User/ 子目录的 macOS 2.38.0 state.vscdb');
+  assert.equal(
+    paths238.desktopDbPath,
+    mac238Db,
+    '必须探测命中无 User/ 子目录的 macOS 2.38.0 state.vscdb'
+  );
   assert.equal(paths238.desktopDbExists, true);
   assert.ok(paths238.desktopDbCandidates.length >= 2);
 
@@ -502,20 +606,38 @@ test('缺陷4 [P1]: 兼容 macOS Desktop 2.38.0 无 User/ 子目录 state.vscdb 
   assert.equal(applyRes.ok, true, '缺失 state.vscdb 时不得中断整体凭据同步');
   assert.equal(applyRes.stepResults.desktopDb?.skipped, true);
   assert.equal(applyRes.stepResults.desktopDb?.reason, 'state_db_not_found');
-  assert.ok(Array.isArray(applyRes.stepResults.desktopDb?.checkedPaths) && applyRes.stepResults.desktopDb.checkedPaths.length >= 2);
+  assert.ok(
+    Array.isArray(applyRes.stepResults.desktopDb?.checkedPaths) &&
+      applyRes.stepResults.desktopDb.checkedPaths.length >= 2
+  );
 });
 
 function createMiniDom() {
   class MiniClassList {
-    constructor(el) { this._el = el; this._set = new Set(); }
+    constructor(el) {
+      this._el = el;
+      this._set = new Set();
+    }
     _syncFromClassName(str) {
-      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncToClassName() {
       this._el._className = Array.from(this._set).join(' ');
     }
-    add(...cls) { cls.forEach((c) => { if (c) this._set.add(c); }); this._syncToClassName(); }
-    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._syncToClassName(); }
+    add(...cls) {
+      cls.forEach((c) => {
+        if (c) this._set.add(c);
+      });
+      this._syncToClassName();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this._set.delete(c));
+      this._syncToClassName();
+    }
     toggle(c, force) {
       if (force === undefined) {
         if (this._set.has(c)) this._set.delete(c);
@@ -524,13 +646,24 @@ function createMiniDom() {
       else this._set.delete(c);
       this._syncToClassName();
     }
-    contains(c) { return this._set.has(c); }
+    contains(c) {
+      return this._set.has(c);
+    }
   }
   class MiniStyle {
-    constructor() { this._map = new Map(); this.cssText = ''; }
-    setProperty(k, v) { this._map.set(k, String(v)); }
-    getPropertyValue(k) { return this._map.get(k) || ''; }
-    removeProperty(k) { this._map.delete(k); }
+    constructor() {
+      this._map = new Map();
+      this.cssText = '';
+    }
+    setProperty(k, v) {
+      this._map.set(k, String(v));
+    }
+    getPropertyValue(k) {
+      return this._map.get(k) || '';
+    }
+    removeProperty(k) {
+      this._map.delete(k);
+    }
   }
   class MiniEl {
     constructor(tag, doc) {
@@ -550,19 +683,37 @@ function createMiniDom() {
       this.listeners = new Map();
       this.shadowRoot = null;
     }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._syncFromClassName(this._className); }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._syncFromClassName(this._className);
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this.children.map((c) => c.textContent).join('');
     }
-    set textContent(v) { this._textContent = String(v ?? ''); this.children = []; }
-    get innerHTML() { return this._textContent; }
-    set innerHTML(v) { this._textContent = String(v ?? ''); this.children = []; }
+    set textContent(v) {
+      this._textContent = String(v ?? '');
+      this.children = [];
+    }
+    get innerHTML() {
+      return this._textContent;
+    }
+    set innerHTML(v) {
+      this._textContent = String(v ?? '');
+      this.children = [];
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.body || cur === this.ownerDocument.documentElement || cur === this.ownerDocument.head) return true;
+        if (
+          cur === this.ownerDocument.body ||
+          cur === this.ownerDocument.documentElement ||
+          cur === this.ownerDocument.head
+        )
+          return true;
         cur = cur.parentElement;
       }
       return false;
@@ -570,9 +721,13 @@ function createMiniDom() {
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
+      return idx >= 0 && idx + 1 < this.parentElement.children.length
+        ? this.parentElement.children[idx + 1]
+        : null;
     }
-    get firstChild() { return this.children[0] || null; }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     setAttribute(k, v) {
       const s = String(v);
       this.attrs.set(k, s);
@@ -584,8 +739,12 @@ function createMiniDom() {
       if (k === 'class') return this.className || null;
       return this.attrs.has(k) ? this.attrs.get(k) : null;
     }
-    hasAttribute(k) { return this.attrs.has(k) || (k === 'id' && Boolean(this.id)); }
-    removeAttribute(k) { this.attrs.delete(k); }
+    hasAttribute(k) {
+      return this.attrs.has(k) || (k === 'id' && Boolean(this.id));
+    }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+    }
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.remove();
@@ -635,9 +794,14 @@ function createMiniDom() {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) return this.classList.contains(p.slice(1));
@@ -659,19 +823,40 @@ function createMiniDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-    getElementById(id) { return this.querySelector(`#${id}`); }
-    getBoundingClientRect() { return { left: 0, top: 0, width: 220, height: 34, right: 220, bottom: 34 }; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
+    getElementById(id) {
+      return this.querySelector(`#${id}`);
+    }
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 220, height: 34, right: 220, bottom: 34 };
+    }
   }
   const doc = {
-    createElement(tag) { return new MiniEl(tag, doc); },
-    createElementNS(_ns, tag) { return new MiniEl(tag, doc); },
+    createElement(tag) {
+      return new MiniEl(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MiniEl(tag, doc);
+    },
     listeners: new Map(),
-    addEventListener(t, fn) { if (!this.listeners.has(t)) this.listeners.set(t, new Set()); this.listeners.get(t).add(fn); },
-    removeEventListener(t, fn) { this.listeners.get(t)?.delete(fn); },
-    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return this.documentElement.querySelector(sel); },
-    getElementById(id) { return this.documentElement.getElementById(id); }
+    addEventListener(t, fn) {
+      if (!this.listeners.has(t)) this.listeners.set(t, new Set());
+      this.listeners.get(t).add(fn);
+    },
+    removeEventListener(t, fn) {
+      this.listeners.get(t)?.delete(fn);
+    },
+    querySelectorAll(sel) {
+      return this.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return this.documentElement.querySelector(sel);
+    },
+    getElementById(id) {
+      return this.documentElement.getElementById(id);
+    }
   };
   doc.documentElement = new MiniEl('HTML', doc);
   doc.head = new MiniEl('HEAD', doc);
@@ -680,8 +865,8 @@ function createMiniDom() {
   doc.documentElement.appendChild(doc.body);
   const win = {
     document: doc,
-    addEventListener() { },
-    removeEventListener() { },
+    addEventListener() {},
+    removeEventListener() {},
     setTimeout,
     clearTimeout,
     getComputedStyle: () => ({
@@ -709,24 +894,33 @@ test('缺陷5 [P1] + 缺陷3前端: manualRestartRequired 切号弹窗绝不显�
   const dict = i18nCtx._PANEL_I18N;
   assert.equal(dict['accountsPage.switchOverlayPendingRestart']['zh-CN'], '凭据已写入，待重启生效');
   assert.equal(dict['accountsPage.switchOverlayPendingRestart']['zh-TW'], '憑據已寫入，待重啟生效');
-  assert.equal(dict['accountsPage.switchOverlayPendingRestart'].en, 'Credentials written · Restart required');
+  assert.equal(
+    dict['accountsPage.switchOverlayPendingRestart'].en,
+    'Credentials written · Restart required'
+  );
   assert.notEqual(
     dict['accountsPage.switchOverlayPendingRestart']['zh-CN'],
     dict['accountsPage.switchOverlayDone']['zh-CN']
   );
 
   const ctrlStart = mainSrc.indexOf('  function createAccountSwitchOverlayController() {');
-  const ctrlEnd = mainSrc.indexOf('\n  accountSwitchOverlayCtrl = createAccountSwitchOverlayController();', ctrlStart);
+  const ctrlEnd = mainSrc.indexOf(
+    '\n  accountSwitchOverlayCtrl = createAccountSwitchOverlayController();',
+    ctrlStart
+  );
   assert.ok(ctrlStart > 0 && ctrlEnd > ctrlStart);
   const ctrlSnippet = mainSrc.slice(ctrlStart, ctrlEnd);
   const ovSandbox = {
     document: doc,
     setTimeout,
     clearTimeout,
-    syncHostSettingsThemeAttrs: () => { },
+    syncHostSettingsThemeAttrs: () => {},
     t: (k) => dict[k]?.['zh-CN'] || k
   };
-  vm.runInNewContext(`${ctrlSnippet}\nthis.ctrl = createAccountSwitchOverlayController();`, ovSandbox);
+  vm.runInNewContext(
+    `${ctrlSnippet}\nthis.ctrl = createAccountSwitchOverlayController();`,
+    ovSandbox
+  );
   const ctrl = ovSandbox.ctrl;
 
   ctrl.show({
@@ -734,7 +928,8 @@ test('缺陷5 [P1] + 缺陷3前端: manualRestartRequired 切号弹窗绝不显�
     email: 'b@example.com',
     fromEmail: 'a@example.com',
     title: ovSandbox.t('accountsPage.switchOverlayPendingRestart'),
-    detail: '已写入目标账号凭据，请手动完全退出并重启 Antigravity 客户端后生效（改用 node cli.js watch --persistent 启动可支持自动重启）',
+    detail:
+      '已写入目标账号凭据，请手动完全退出并重启 Antigravity 客户端后生效（改用 node cli.js watch --persistent 启动可支持自动重启）',
     canCancel: true,
     onCancel: () => ctrl.hide()
   });
@@ -742,8 +937,16 @@ test('缺陷5 [P1] + 缺陷3前端: manualRestartRequired 切号弹窗绝不显�
   const card = shadow.getElementById('ag-account-switch-overlay-card');
   const icon = card.querySelector('.ag-sw-icon');
   const titleEl = card.querySelector('.ag-sw-title');
-  assert.equal(card.classList.contains('is-done'), false, 'manualRestartRequired 弹窗绝不能带绿色 .is-done 类');
-  assert.equal(card.classList.contains('is-pending'), true, 'manualRestartRequired 弹窗应带中性/待办 .is-pending 类');
+  assert.equal(
+    card.classList.contains('is-done'),
+    false,
+    'manualRestartRequired 弹窗绝不能带绿色 .is-done 类'
+  );
+  assert.equal(
+    card.classList.contains('is-pending'),
+    true,
+    'manualRestartRequired 弹窗应带中性/待办 .is-pending 类'
+  );
   assert.notEqual(icon.textContent, '✓', 'manualRestartRequired 弹窗图标绝不能为绿色勾号 ✓');
   assert.equal(titleEl.textContent, '凭据已写入，待重启生效');
   assert.notEqual(titleEl.textContent, '账号切换已核实生效');
@@ -778,8 +981,23 @@ test('缺陷5 [P1] + 缺陷3前端: manualRestartRequired 切号弹窗绝不显�
 
   uiApi.renderHostAccountsPage(root, {
     accounts: [
-      { accountId: 'a', email: 'a@example.com', name: 'A', isActive: true, pendingRestartTarget: false, hasRefreshToken: true },
-      { accountId: 'b', email: 'b@example.com', name: 'B', isActive: false, pendingRestartTarget: true, pendingManualRestart: true, hasRefreshToken: true }
+      {
+        accountId: 'a',
+        email: 'a@example.com',
+        name: 'A',
+        isActive: true,
+        pendingRestartTarget: false,
+        hasRefreshToken: true
+      },
+      {
+        accountId: 'b',
+        email: 'b@example.com',
+        name: 'B',
+        isActive: false,
+        pendingRestartTarget: true,
+        pendingManualRestart: true,
+        hasRefreshToken: true
+      }
     ],
     activeAccount: { accountId: 'a', email: 'a@example.com', name: 'A', isActive: true },
     labels: { currentTag: '当前', pendingRestartTag: '待重启生效' }
@@ -789,11 +1007,22 @@ test('缺陷5 [P1] + 缺陷3前端: manualRestartRequired 切号弹窗绝不显�
   const rowB = rowsBox.querySelector('[data-account-email="b@example.com"]');
   assert.ok(rowA && rowB);
   assert.equal(rowA.classList.contains('is-active'), true);
-  assert.equal(rowB.classList.contains('is-active'), false, '待重启目标 B 列表行不得标为 .is-active');
+  assert.equal(
+    rowB.classList.contains('is-active'),
+    false,
+    '待重启目标 B 列表行不得标为 .is-active'
+  );
   assert.equal(rowB.classList.contains('is-pending-restart'), true);
-  assert.ok(rowB.querySelector('[data-ac-pending-restart="true"]'), '待重启目标 B 必须展示「待重启生效」标签');
+  assert.ok(
+    rowB.querySelector('[data-ac-pending-restart="true"]'),
+    '待重启目标 B 必须展示「待重启生效」标签'
+  );
   assert.equal(rowB.querySelector('[data-ac-pending-restart="true"]').textContent, '待重启生效');
-  assert.equal(rowB.querySelector('.ag-ac-mini-tag.is-active'), null, '待重启目标 B 不得显示「当前」标签');
+  assert.equal(
+    rowB.querySelector('.ag-ac-mini-tag.is-active'),
+    null,
+    '待重启目标 B 不得显示「当前」标签'
+  );
 });
 
 test('缺陷6 [P2]: #ag-sidebar-insights-btn 在多次挂载、宿主重挂载与孤儿重复节点场景下数量恒为 1', () => {
@@ -827,10 +1056,18 @@ test('缺陷6 [P2]: #ag-sidebar-insights-btn 在多次挂载、宿主重挂载�
   dupBtn.setAttribute('data-ag-sidebar-insights', 'true');
   dupBtn.textContent = '上下文汇总';
   navList.appendChild(dupBtn);
-  assert.equal(doc.querySelectorAll('#ag-sidebar-insights-btn').length, 2, '前提：先构造出 2 个重复按钮');
+  assert.equal(
+    doc.querySelectorAll('#ag-sidebar-insights-btn').length,
+    2,
+    '前提：先构造出 2 个重复按钮'
+  );
 
   assert.equal(ctrl1.syncMount('zh-CN'), true);
-  assert.equal(doc.querySelectorAll('#ag-sidebar-insights-btn').length, 1, 'syncMount 后必须严格去重为 1 个');
+  assert.equal(
+    doc.querySelectorAll('#ag-sidebar-insights-btn').length,
+    1,
+    'syncMount 后必须严格去重为 1 个'
+  );
   assert.equal(doc.querySelectorAll('[data-ag-sidebar-insights="true"]').length, 1);
 
   const ctrl2 = insightsMod.createSidebarInsightsHostController({
@@ -839,12 +1076,20 @@ test('缺陷6 [P2]: #ag-sidebar-insights-btn 在多次挂载、宿主重挂载�
     lang: 'en'
   });
   assert.equal(ctrl2.syncMount('en'), true);
-  assert.equal(doc.querySelectorAll('#ag-sidebar-insights-btn').length, 1, '多控制器重挂载后数量仍恒为 1');
+  assert.equal(
+    doc.querySelectorAll('#ag-sidebar-insights-btn').length,
+    1,
+    '多控制器重挂载后数量仍恒为 1'
+  );
   assert.equal(doc.querySelectorAll('[data-ag-sidebar-insights="true"]').length, 1);
 
   ctrl1.destroy();
   ctrl2.destroy();
-  assert.equal(doc.querySelectorAll('#ag-sidebar-insights-btn').length, 0, 'destroy 后彻底清理无残留');
+  assert.equal(
+    doc.querySelectorAll('#ag-sidebar-insights-btn').length,
+    0,
+    'destroy 后彻底清理无残留'
+  );
 });
 
 test('缺陷6 [P2]: install-cli 终端生效提示按 platform 区分，darwin 与 linux 不含 CMD / PowerShell', () => {
@@ -891,7 +1136,11 @@ test('收尾补充 [macOS]: buildManualCdpRestartGuidance、watch --persistent �
       handleSignals: false,
       _discoverWindow: async () => states[Math.min(tick++, states.length - 1)]
     });
-    assert.equal(res.cdpPromptCount, 2, '每次从无到有检测到无 CDP 客户端时应提醒 1 次且连续轮询不刷屏');
+    assert.equal(
+      res.cdpPromptCount,
+      2,
+      '每次从无到有检测到无 CDP 客户端时应提醒 1 次且连续轮询不刷屏'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -920,11 +1169,7 @@ test('收尾补充 [macOS]: buildManualCdpRestartGuidance、watch --persistent �
 });
 
 test('移植回归 [macOS M2]: 免 TUN 启动器 .app、live 代理放行、Dock 启动器与 launchd EIO 重试', async () => {
-  const {
-    parseCliArgs,
-    resolveSavedProxyLaunchSpec,
-    runMacDockLauncher
-  } = require('../cli');
+  const { parseCliArgs, resolveSavedProxyLaunchSpec, runMacDockLauncher } = require('../cli');
   const {
     enableAutostart,
     installMacDockLauncher,
@@ -956,15 +1201,28 @@ test('移植回归 [macOS M2]: 免 TUN 启动器 .app、live 代理放行、Dock
     const shBody = fs.readFileSync(noTunRes.launcherPath, 'utf8');
     assert.match(shBody, /--remote-debugging-port='58329'/);
     assert.ok(noTunRes.shortcutPath.endsWith('Antigravity (No-TUN).app'));
-    const appExec = fs.readFileSync(path.join(noTunRes.shortcutPath, 'Contents', 'MacOS', 'launch-antigravity-no-tun'), 'utf8');
+    const appExec = fs.readFileSync(
+      path.join(noTunRes.shortcutPath, 'Contents', 'MacOS', 'launch-antigravity-no-tun'),
+      'utf8'
+    );
     assert.match(appExec, /launcher:run --port 58329 --no-tun --no-relaunch/);
     assert.match(appExec, /\.local\/bin\/node22/);
 
     const stateDir = path.join(tmpRoot, 'state');
     fs.mkdirSync(stateDir, { recursive: true });
-    fs.writeFileSync(path.join(stateDir, 'modules.json'), JSON.stringify({
-      modules: { proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:7897', bypassList: 'localhost,127.0.0.1' } }
-    }), 'utf8');
+    fs.writeFileSync(
+      path.join(stateDir, 'modules.json'),
+      JSON.stringify({
+        modules: {
+          proxy: {
+            enabled: true,
+            proxyUrl: 'http://127.0.0.1:7897',
+            bypassList: 'localhost,127.0.0.1'
+          }
+        }
+      }),
+      'utf8'
+    );
     const proxySpec = resolveSavedProxyLaunchSpec({ stateDir });
     assert.equal(proxySpec.enabled, true);
     assert.ok(proxySpec.spec.args.some((a) => a.includes('--proxy-server=http://127.0.0.1:7897')));
@@ -973,9 +1231,17 @@ test('移植回归 [macOS M2]: 免 TUN 启动器 .app、live 代理放行、Dock
     const dockCalls = [];
     const dockExec = (file, args) => {
       dockCalls.push([file, ...args]);
-      if (args.includes('check')) return JSON.stringify({ ok: true, present: dockCalls.some((c) => c.includes('add')) && !dockCalls.some((c) => c.includes('remove')), changed: false });
+      if (args.includes('check'))
+        return JSON.stringify({
+          ok: true,
+          present:
+            dockCalls.some((c) => c.includes('add')) &&
+            !dockCalls.some((c) => c.includes('remove')),
+          changed: false
+        });
       if (args.includes('add')) return JSON.stringify({ ok: true, present: true, changed: true });
-      if (args.includes('remove')) return JSON.stringify({ ok: true, present: false, changed: true });
+      if (args.includes('remove'))
+        return JSON.stringify({ ok: true, present: false, changed: true });
       return '';
     };
     const installed = installMacDockLauncher({
@@ -991,20 +1257,42 @@ test('移植回归 [macOS M2]: 免 TUN 启动器 .app、live 代理放行、Dock
     assert.equal(installed.inDock, true);
     assert.equal(fs.existsSync(installed.execPath), true);
     assert.match(fs.readFileSync(installed.execPath, 'utf8'), /launcher:run/);
-    assert.equal(getMacDockLauncherStatus({ platform: 'darwin', homeDir: tmpRoot, outDir: path.join(tmpRoot, 'dock-apps'), exec: dockExec }).installed, true);
-    const removed = removeMacDockLauncher({ platform: 'darwin', homeDir: tmpRoot, outDir: path.join(tmpRoot, 'dock-apps'), exec: dockExec });
+    assert.equal(
+      getMacDockLauncherStatus({
+        platform: 'darwin',
+        homeDir: tmpRoot,
+        outDir: path.join(tmpRoot, 'dock-apps'),
+        exec: dockExec
+      }).installed,
+      true
+    );
+    const removed = removeMacDockLauncher({
+      platform: 'darwin',
+      homeDir: tmpRoot,
+      outDir: path.join(tmpRoot, 'dock-apps'),
+      exec: dockExec
+    });
     assert.equal(removed.ok, true);
     assert.equal(removed.removed, true);
 
-    const noTunBlocked = await runMacDockLauncher(null, { port: 58321 }, {
-      platform: 'darwin',
-      stateDir,
-      ensureWatcher: false,
-      noTun: true,
-      relaunch: false,
-      _isHostRunningWithProxy: () => false,
-      _queryLiveWindow: async () => ({ running: true, pageFound: true, cdpPort: 58321, active: true })
-    });
+    const noTunBlocked = await runMacDockLauncher(
+      null,
+      { port: 58321 },
+      {
+        platform: 'darwin',
+        stateDir,
+        ensureWatcher: false,
+        noTun: true,
+        relaunch: false,
+        _isHostRunningWithProxy: () => false,
+        _queryLiveWindow: async () => ({
+          running: true,
+          pageFound: true,
+          cdpPort: 58321,
+          active: true
+        })
+      }
+    );
     assert.equal(noTunBlocked.ok, false);
     assert.equal(noTunBlocked.reason, 'host_missing_notun_args');
 

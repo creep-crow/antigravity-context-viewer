@@ -8,11 +8,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { spawnSync } = require('node:child_process');
 
-const {
-  filterReleases,
-  findReleaseAsset,
-  compareVersions
-} = require('../lib/meter-core');
+const { filterReleases, findReleaseAsset, compareVersions } = require('../lib/meter-core');
 
 const {
   checkUpdateAsync,
@@ -31,12 +27,9 @@ const {
   OFFICIAL_RELEASES_WEB_BASE
 } = require('../lib/meter-collector');
 
-const {
-  loadAsarEngine
-} = require('../lib/asar-engine');
+const { loadAsarEngine } = require('../lib/asar-engine');
 
 function createSimpleZipBuffer(fileMap) {
-
   const entries = [];
   let offset = 0;
   const localHeaders = [];
@@ -46,11 +39,11 @@ function createSimpleZipBuffer(fileMap) {
     const nameBuf = Buffer.from(name, 'utf8');
     const crc = crypto.createHash('sha256').update(data).digest();
 
-    let crc32 = 0 ^ (-1);
+    let crc32 = 0 ^ -1;
     for (let i = 0; i < data.length; i++) {
       crc32 = (crc32 >>> 8) ^ table[(crc32 ^ data[i]) & 0xff];
     }
-    crc32 = (crc32 ^ (-1)) >>> 0;
+    crc32 = (crc32 ^ -1) >>> 0;
 
     const lh = Buffer.alloc(30 + nameBuf.length);
     lh.writeUInt32LE(0x04034b50, 0);
@@ -115,7 +108,7 @@ const table = new Uint32Array(256);
 for (let i = 0; i < 256; i++) {
   let c = i;
   for (let k = 0; k < 8; k++) {
-    c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
   }
   table[i] = c >>> 0;
 }
@@ -152,12 +145,27 @@ test('交付验证 1: 发布包内容检查（确保包含解锁引擎与所有�
   }
 
   const installSrc = fs.readFileSync(path.join(root, 'lib', 'install.js'), 'utf8');
-  const modularInstallerSrc = fs.readFileSync(path.join(root, 'lib', 'modular-installer.js'), 'utf8');
+  const modularInstallerSrc = fs.readFileSync(
+    path.join(root, 'lib', 'modular-installer.js'),
+    'utf8'
+  );
   const combinedInstallerSrc = `${installSrc}\n${modularInstallerSrc}`;
-  assert.ok(installSrc.includes("'meter-context-unlock.js'"), 'install.js 的 additions 必须包含 meter-context-unlock.js');
-  assert.ok(combinedInstallerSrc.includes('getContextUnlockStatus'), '安装器 preload 必须暴露 getContextUnlockStatus');
-  assert.ok(combinedInstallerSrc.includes('applyContextUnlock'), '安装器 preload 必须暴露 applyContextUnlock');
-  assert.ok(combinedInstallerSrc.includes('restoreContextUnlock'), '安装器 preload 必须暴露 restoreContextUnlock');
+  assert.ok(
+    installSrc.includes("'meter-context-unlock.js'"),
+    'install.js 的 additions 必须包含 meter-context-unlock.js'
+  );
+  assert.ok(
+    combinedInstallerSrc.includes('getContextUnlockStatus'),
+    '安装器 preload 必须暴露 getContextUnlockStatus'
+  );
+  assert.ok(
+    combinedInstallerSrc.includes('applyContextUnlock'),
+    '安装器 preload 必须暴露 applyContextUnlock'
+  );
+  assert.ok(
+    combinedInstallerSrc.includes('restoreContextUnlock'),
+    '安装器 preload 必须暴露 restoreContextUnlock'
+  );
 });
 
 test('发布预检拒绝逐轮额度模块在发布、安装或热加载清单中遗漏', async (t) => {
@@ -171,15 +179,16 @@ test('发布预检拒绝逐轮额度模块在发布、安装或热加载清单�
     'native-plugin-installer.js',
     'restore.js'
   ];
-  const resolveSrc = (rel) => fs.existsSync(path.join(repoRoot, rel))
-    ? path.join(repoRoot, rel)
-    : path.join(repoRoot, 'lib', rel);
+  const resolveSrc = (rel) =>
+    fs.existsSync(path.join(repoRoot, rel))
+      ? path.join(repoRoot, rel)
+      : path.join(repoRoot, 'lib', rel);
   const packSource = fs.readFileSync(resolveSrc(sources[0]), 'utf8');
   const commonList = packSource.match(/const COMMON_FILES = \[([\s\S]*?)\];/)[1];
-  const commonFiles = [...commonList.matchAll(/'([^']+)'/g)].map(match => match[1]);
+  const commonFiles = [...commonList.matchAll(/'([^']+)'/g)].map((match) => match[1]);
   const nativeSource = fs.readFileSync(resolveSrc('native-plugin-installer.js'), 'utf8');
   const nativeList = nativeSource.match(/const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/)[1];
-  const nativeFiles = [...nativeList.matchAll(/'([^']+)'/g)].map(match => match[1]);
+  const nativeFiles = [...nativeList.matchAll(/'([^']+)'/g)].map((match) => match[1]);
   const placeholderFiles = Array.from(new Set([...commonFiles, ...nativeFiles]));
   const cases = [
     { name: 'release', omitted: [sources[0]] },
@@ -213,7 +222,9 @@ test('发布预检拒绝逐轮额度模块在发布、安装或热加载清单�
         fs.writeFileSync(path.join(root, file), source);
       }
       const result = spawnSync(process.execPath, ['scripts/check-release-manifest.js'], {
-        cwd: root, encoding: 'utf8', timeout: 10000
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 10000
       });
       assert.ifError(result.error);
       assert.equal(result.status, 1);
@@ -233,11 +244,13 @@ test('交付验证 2: 隔离环境模拟更新检查 (checkUpdateAsync)', async 
       assets: [
         {
           name: 'antigravity-context-viewer_0.9.0_windows_amd64.zip',
-          browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/antigravity-context-viewer_0.9.0_windows_amd64.zip'
+          browser_download_url:
+            'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/antigravity-context-viewer_0.9.0_windows_amd64.zip'
         },
         {
           name: 'checksums.txt',
-          browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt'
+          browser_download_url:
+            'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt'
         }
       ]
     }
@@ -292,7 +305,8 @@ test('交付验证 3: 隔离环境更新下载、校验与解压安装完整演�
         },
         {
           name: 'checksums.txt',
-          browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt'
+          browser_download_url:
+            'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt'
         }
       ]
     }
@@ -325,7 +339,10 @@ test('交付验证 3: 隔离环境更新下载、校验与解压安装完整演�
       inspectedExtractedFile = fs.readFileSync(unlockPath, 'utf8');
     }
     setTimeout(() => {
-      child.stdout.emit('data', Buffer.from('✅ ASAR 持久化注入完成\n✅ 运行中窗口热挂载状态: 已即时生效（无需重启）\n'));
+      child.stdout.emit(
+        'data',
+        Buffer.from('✅ ASAR 持久化注入完成\n✅ 运行中窗口热挂载状态: 已即时生效（无需重启）\n')
+      );
       child.emit('close', 0, null);
     }, 10);
     return child;
@@ -348,7 +365,11 @@ test('交付验证 3: 隔离环境更新下载、校验与解压安装完整演�
   assert.equal(updateRes.diskInstalled, true);
   assert.equal(updateRes.liveInjected, true);
 
-  assert.equal(inspectedExtractedFile, mockUnlock, '发布更新包解压后必须包含 meter-context-unlock.js');
+  assert.equal(
+    inspectedExtractedFile,
+    mockUnlock,
+    '发布更新包解压后必须包含 meter-context-unlock.js'
+  );
 });
 
 test('交付验证 4: 版本升级识别矩阵（0.8.0 识别 0.8.1 为新版本，0.8.1 不误报更新）', async () => {
@@ -362,11 +383,13 @@ test('交付验证 4: 版本升级识别矩阵（0.8.0 识别 0.8.1 为新版本
       assets: [
         {
           name: 'antigravity-context-viewer_0.8.1_windows_amd64.zip',
-          browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.1/antigravity-context-viewer_0.8.1_windows_amd64.zip'
+          browser_download_url:
+            'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.1/antigravity-context-viewer_0.8.1_windows_amd64.zip'
         },
         {
           name: 'checksums.txt',
-          browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.1/checksums.txt'
+          browser_download_url:
+            'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.1/checksums.txt'
         }
       ]
     },
@@ -379,7 +402,8 @@ test('交付验证 4: 版本升级识别矩阵（0.8.0 识别 0.8.1 为新版本
       assets: [
         {
           name: 'antigravity-context-viewer_0.8.0_windows_amd64.zip',
-          browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.0/antigravity-context-viewer_0.8.0_windows_amd64.zip'
+          browser_download_url:
+            'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.0/antigravity-context-viewer_0.8.0_windows_amd64.zip'
         }
       ]
     }
@@ -406,7 +430,9 @@ test('交付验证 4: 版本升级识别矩阵（0.8.0 识别 0.8.1 为新版本
   assert.equal(checkOld.tagName, 'v0.8.1');
   assert.match(checkOld.releaseNotes, /修复原生 helper 缺失/);
 
-  const pkgVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+  const pkgVersion = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')
+  ).version;
   const checkCurrent = await checkUpdateAsync({
     force: true,
     _requestGithubUrl: async () => JSON.stringify(releasesFixture)
@@ -508,11 +534,19 @@ test('Issue #22: API 403/429 限流时自动回退官方 releases.atom + expande
       }
       if (url === OFFICIAL_RELEASES_ATOM) return atomXml;
       if (url === `${OFFICIAL_RELEASES_WEB_BASE}/expanded_assets/v0.9.2`) return expandedHtml;
-      if (url === `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.2/checksums.txt` && opts.streamTo) {
+      if (
+        url ===
+          `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.2/checksums.txt` &&
+        opts.streamTo
+      ) {
         opts.streamTo.end(Buffer.from(checksumTxt, 'utf8'));
         return;
       }
-      if (url === `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.2/${zipName}` && opts.streamTo) {
+      if (
+        url ===
+          `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.2/${zipName}` &&
+        opts.streamTo
+      ) {
         opts.streamTo.end(zipBuf);
         return;
       }
@@ -608,9 +642,14 @@ test('Issue #22: 429 限流且 atom 失败时兜底 releases/latest，同时拦�
     version: '0.9.5',
     currentVersion: '0.8.3',
     _requestGithubUrl: async (url) => {
-      if (url === OFFICIAL_RELEASES_API) return JSON.stringify({ message: 'API rate limit exceeded' });
+      if (url === OFFICIAL_RELEASES_API)
+        return JSON.stringify({ message: 'API rate limit exceeded' });
       if (url === OFFICIAL_RELEASES_ATOM) throw new Error('502');
-      if (url === OFFICIAL_RELEASES_LATEST) return { data: '', finalUrl: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.5' };
+      if (url === OFFICIAL_RELEASES_LATEST)
+        return {
+          data: '',
+          finalUrl: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.5'
+        };
       if (url.includes('expanded_assets')) return '<div>broken structure with no valid links</div>';
       throw new Error('unexpected');
     }
@@ -619,12 +658,48 @@ test('Issue #22: 429 限流且 atom 失败时兜底 releases/latest，同时拦�
   assert.match(badAssetsApply.error, /结构异常|手动下载/);
   assert.match(badAssetsApply.htmlUrl, /\/releases\/tag\/v0\.9\.5$/);
 
-  assert.equal(isAllowedDownloadRedirectUrl('/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.5', OFFICIAL_RELEASES_LATEST), true);
-  assert.equal(isAllowedDownloadRedirectUrl('https://evil.com/x.zip', OFFICIAL_RELEASES_LATEST), false);
-  assert.equal(isOfficialAssetDownloadUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.5/checksums.txt', 'checksums.txt', 'v0.9.5'), true);
-  assert.equal(isOfficialAssetDownloadUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.5/../v0.8.0/checksums.txt', 'checksums.txt', 'v0.9.5'), false);
-  assert.equal(isOfficialAssetDownloadUrl('https://user:pass@github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.5/checksums.txt', 'checksums.txt', 'v0.9.5'), false);
-  assert.equal(parseExpandedAssetsHtml('<a href="/other-owner/repo/releases/download/v0.9.5/checksums.txt">x</a>', 'v0.9.5').length, 0);
+  assert.equal(
+    isAllowedDownloadRedirectUrl(
+      '/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.5',
+      OFFICIAL_RELEASES_LATEST
+    ),
+    true
+  );
+  assert.equal(
+    isAllowedDownloadRedirectUrl('https://evil.com/x.zip', OFFICIAL_RELEASES_LATEST),
+    false
+  );
+  assert.equal(
+    isOfficialAssetDownloadUrl(
+      'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.5/checksums.txt',
+      'checksums.txt',
+      'v0.9.5'
+    ),
+    true
+  );
+  assert.equal(
+    isOfficialAssetDownloadUrl(
+      'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.5/../v0.8.0/checksums.txt',
+      'checksums.txt',
+      'v0.9.5'
+    ),
+    false
+  );
+  assert.equal(
+    isOfficialAssetDownloadUrl(
+      'https://user:pass@github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.5/checksums.txt',
+      'checksums.txt',
+      'v0.9.5'
+    ),
+    false
+  );
+  assert.equal(
+    parseExpandedAssetsHtml(
+      '<a href="/other-owner/repo/releases/download/v0.9.5/checksums.txt">x</a>',
+      'v0.9.5'
+    ).length,
+    0
+  );
 
   const badShaRes = await applyUpdateAsync({
     version: '0.9.2',
@@ -634,14 +709,24 @@ test('Issue #22: 429 限流且 atom 失败时兜底 releases/latest，同时拦�
       const archMap = { x64: 'amd64', arm64: 'arm64' };
       const zipName = `antigravity-context-viewer_0.9.2_${platformMap[process.platform] || 'windows'}_${archMap[process.arch] || 'amd64'}.zip`;
       if (url === OFFICIAL_RELEASES_API) {
-        return JSON.stringify([{
-          tag_name: 'v0.9.2',
-          html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.2',
-          assets: [
-            { name: zipName, browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.2/${zipName}` },
-            { name: 'checksums.txt', browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.2/checksums.txt' }
-          ]
-        }]);
+        return JSON.stringify([
+          {
+            tag_name: 'v0.9.2',
+            html_url:
+              'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.2',
+            assets: [
+              {
+                name: zipName,
+                browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.2/${zipName}`
+              },
+              {
+                name: 'checksums.txt',
+                browser_download_url:
+                  'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.2/checksums.txt'
+              }
+            ]
+          }
+        ]);
       }
       if (url.endsWith('checksums.txt') && opts.streamTo) {
         opts.streamTo.end(Buffer.from(`${'0'.repeat(64)}  ${zipName}\n`, 'utf8'));
@@ -670,19 +755,29 @@ test('Issue #22: requestGithubUrl 相对重定向跟随、Authorization 不泄�
     https.request = (opts, cb) => {
       seenRequests.push({ hostname: opts.hostname, path: opts.path, headers: opts.headers });
       const req = new EventEmitter();
-      req.setTimeout = () => { };
-      req.write = () => { };
-      req.destroy = (err) => { process.nextTick(() => req.emit('error', err)); };
+      req.setTimeout = () => {};
+      req.write = () => {};
+      req.destroy = (err) => {
+        process.nextTick(() => req.emit('error', err));
+      };
       req.end = () => {
         const res = new EventEmitter();
-        res.resume = () => { };
-        if (opts.hostname === 'github.com' && opts.path === '/elviscjn-cjn/antigravity-context-viewer/releases/latest') {
+        res.resume = () => {};
+        if (
+          opts.hostname === 'github.com' &&
+          opts.path === '/elviscjn-cjn/antigravity-context-viewer/releases/latest'
+        ) {
           res.statusCode = 302;
-          res.headers = { location: '/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6' };
+          res.headers = {
+            location: '/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6'
+          };
           process.nextTick(() => cb(res));
           return;
         }
-        if (opts.hostname === 'github.com' && opts.path === '/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6') {
+        if (
+          opts.hostname === 'github.com' &&
+          opts.path === '/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6'
+        ) {
           res.statusCode = 200;
           res.headers = {};
           process.nextTick(() => {
@@ -708,14 +803,22 @@ test('Issue #22: requestGithubUrl 相对重定向跟随、Authorization 不泄�
 
     const webRes = await requestGithubUrl(OFFICIAL_RELEASES_LATEST, { resolveWithMeta: true });
     assert.equal(webRes.data, '<html>ok-tag-page</html>');
-    assert.equal(webRes.finalUrl, 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6');
-    assert.equal(seenRequests[0].headers.Authorization, undefined, '非 API 域禁止携带 GitHub Token');
-    assert.equal(seenRequests[1].headers.Authorization, undefined, '重定向目标禁止携带 GitHub Token');
-
-    await assert.rejects(
-      requestGithubUrl(OFFICIAL_RELEASES_API, { maxBytes: 50 }),
-      /超出大小限制/
+    assert.equal(
+      webRes.finalUrl,
+      'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.6'
     );
+    assert.equal(
+      seenRequests[0].headers.Authorization,
+      undefined,
+      '非 API 域禁止携带 GitHub Token'
+    );
+    assert.equal(
+      seenRequests[1].headers.Authorization,
+      undefined,
+      '重定向目标禁止携带 GitHub Token'
+    );
+
+    await assert.rejects(requestGithubUrl(OFFICIAL_RELEASES_API, { maxBytes: 50 }), /超出大小限制/);
     assert.equal(seenRequests[2].headers.Authorization, 'Bearer secret_test_token_123');
   } finally {
     https.request = origRequest;
@@ -734,7 +837,8 @@ test('交付验证 8: 预发布与正式版通道隔离、beta 升级正式版�
         draft: false,
         prerelease: true,
         published_at: '2026-11-20T01:00:00Z',
-        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.8.9-beta.2',
+        html_url:
+          'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.8.9-beta.2',
         body: 'Beta 2',
         assets: []
       },
@@ -743,7 +847,8 @@ test('交付验证 8: 预发布与正式版通道隔离、beta 升级正式版�
         draft: false,
         prerelease: true,
         published_at: '2026-11-19T01:00:00Z',
-        html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.8.9-beta.1',
+        html_url:
+          'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.8.9-beta.1',
         body: 'Beta 1',
         assets: []
       }
@@ -778,26 +883,34 @@ test('交付验证 8: 预发布与正式版通道隔离、beta 升级正式版�
       installedVersion: '0.8.9-beta.1',
       allowBetaUpdates: false,
       force: true,
-      _requestGithubUrl: async () => JSON.stringify([
-        ...preAndStableReleases,
-        {
-          tag_name: 'v0.8.9',
-          draft: false,
-          prerelease: false,
-          published_at: '2026-11-25T01:00:00Z',
-          html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.8.9',
-          body: 'Stable 0.8.9',
-          assets: []
-        }
-      ])
+      _requestGithubUrl: async () =>
+        JSON.stringify([
+          ...preAndStableReleases,
+          {
+            tag_name: 'v0.8.9',
+            draft: false,
+            prerelease: false,
+            published_at: '2026-11-25T01:00:00Z',
+            html_url:
+              'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.8.9',
+            body: 'Stable 0.8.9',
+            assets: []
+          }
+        ])
     });
     assert.equal(betaToStableCheck.hasUpdate, true);
     assert.equal(betaToStableCheck.latestVersion, '0.8.9');
     assert.equal(betaToStableCheck.prerelease, false);
 
-    const releaseYml = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
+    const releaseYml = fs.readFileSync(
+      path.join(__dirname, '..', '.github', 'workflows', 'release.yml'),
+      'utf8'
+    );
     assert.match(releaseYml, /is_prerelease/);
-    assert.match(releaseYml, /prerelease:\s*\$\{\{\s*needs\.package-release\.outputs\.is_prerelease\s*\}\}/);
+    assert.match(
+      releaseYml,
+      /prerelease:\s*\$\{\{\s*needs\.package-release\.outputs\.is_prerelease\s*\}\}/
+    );
     assert.match(releaseYml, /p\.displayVersion/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -869,7 +982,11 @@ test('PR #76 / Issue #75: Windows 更新包优先显式 System32\\tar.exe、清�
       }
     });
     assert.notEqual(res3.status, 0);
-    assert.equal(fs.existsSync(badDir), false, '全部解压失败后半解压目录必须被清理，杜绝进入安装流程');
+    assert.equal(
+      fs.existsSync(badDir),
+      false,
+      '全部解压失败后半解压目录必须被清理，杜绝进入安装流程'
+    );
     assert.equal(res3.detail.includes('Alice'), false);
     assert.equal(res3.detail.includes('secret123'), false);
     assert.match(res3.detail, /C:\\Users\\<USER>/);
@@ -900,7 +1017,7 @@ test('update extraction leaves the update host event loop responsive while the e
       platform: 'win32',
       _existsSync: () => true,
       _spawnAsync: async () => {
-        await new Promise(resolve => setTimeout(resolve, 120));
+        await new Promise((resolve) => setTimeout(resolve, 120));
         return { status: 0 };
       }
     });
@@ -940,7 +1057,8 @@ test('applyUpdateAsync 支持指定 prerelease 版本（如 0.9.0-beta.1）透�
           draft: false,
           prerelease: true,
           published_at: '2026-11-22T14:00:00Z',
-          html_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.0-beta.1',
+          html_url:
+            'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.9.0-beta.1',
           assets: []
         }
       ]);
@@ -960,28 +1078,52 @@ test('免改盘更新校验发行包后暂存完整运行时，不调用 ASAR �
   const zipName = `antigravity-context-viewer_${version}_${osName}_${arch}.zip`;
   const zip = Buffer.from('update-test');
   const hash = crypto.createHash('sha256').update(zip).digest('hex');
-  const assets = [zipName, 'checksums.txt'].map(name => ({ name, browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v${version}/${name}` }));
+  const assets = [zipName, 'checksums.txt'].map((name) => ({
+    name,
+    browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v${version}/${name}`
+  }));
   try {
     const result = await applyUpdateAsync({
-      currentVersion: '0.99.0', version, stateDir, liveOnly: true,
-      _requestGithubUrl: async (url, opts) => opts?.streamTo
-        ? writeStreamAsync(opts.streamTo, url.endsWith('.zip') ? zip : `${hash}  ${zipName}\n`)
-        : JSON.stringify([{ tag_name: `v${version}`, published_at: new Date(Date.now() - 60000).toISOString(), html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v${version}`, assets }]),
+      currentVersion: '0.99.0',
+      version,
+      stateDir,
+      liveOnly: true,
+      _requestGithubUrl: async (url, opts) =>
+        opts?.streamTo
+          ? writeStreamAsync(opts.streamTo, url.endsWith('.zip') ? zip : `${hash}  ${zipName}\n`)
+          : JSON.stringify([
+              {
+                tag_name: `v${version}`,
+                published_at: new Date(Date.now() - 60000).toISOString(),
+                html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v${version}`,
+                assets
+              }
+            ]),
       _extractZip: (_, dest) => {
         for (const file of LIVE_RUNTIME_FILES) {
           const target = path.join(dest, file);
           fs.mkdirSync(path.dirname(target), { recursive: true });
-          fs.writeFileSync(target, file === 'package.json' ? JSON.stringify({ name: 'antigravity-context-viewer', version }) : `fixture ${file}`);
+          fs.writeFileSync(
+            target,
+            file === 'package.json'
+              ? JSON.stringify({ name: 'antigravity-context-viewer', version })
+              : `fixture ${file}`
+          );
         }
       },
-      _spawn: () => { throw new Error('live update must not spawn the ASAR installer'); }
+      _spawn: () => {
+        throw new Error('live update must not spawn the ASAR installer');
+      }
     });
     assert.equal(result.ok, true, result.error);
     assert.equal(result.diskInstalled, false);
     assert.equal(result.liveStaged, true);
     const staged = getStagedLiveRuntime({ stateDir });
     assert.equal(staged.version, version);
-    assert.equal(fs.readFileSync(path.join(staged.dir, 'meter-renderer.js'), 'utf8'), 'fixture meter-renderer.js');
+    assert.equal(
+      fs.readFileSync(path.join(staged.dir, 'meter-renderer.js'), 'utf8'),
+      'fixture meter-renderer.js'
+    );
   } finally {
     fs.rmSync(stateDir, { recursive: true, force: true });
   }
@@ -994,39 +1136,69 @@ test('真实 macOS 发布 ZIP 更新后可独立启动 CLI 并同步完整热加
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-release-runtime-'));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
-  for (const [arch, label] of [['arm64', 'arm64'], ['x64', 'amd64']]) {
+  for (const [arch, label] of [
+    ['arm64', 'arm64'],
+    ['x64', 'amd64']
+  ]) {
     await t.test(`darwin_${label}`, async () => {
       const stateDir = path.join(tmpDir, label, 'state');
-      const asset = packagePlatform({
-        name: `darwin_${label}`, scripts: ['install.sh', 'uninstall.sh']
-      }, version, { distDir: path.join(tmpDir, 'release') });
+      const asset = packagePlatform(
+        {
+          name: `darwin_${label}`,
+          scripts: ['install.sh', 'uninstall.sh']
+        },
+        version,
+        { distDir: path.join(tmpDir, 'release') }
+      );
       const archive = fs.readFileSync(asset.path);
-      const assets = [asset.name, 'checksums.txt'].map(name => ({
-        name, browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v${version}/${name}`
+      const assets = [asset.name, 'checksums.txt'].map((name) => ({
+        name,
+        browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v${version}/${name}`
       }));
       const result = await applyUpdateAsync({
-        currentVersion: '0.0.0', version, stateDir, liveOnly: true,
-        _platform: 'darwin', _arch: arch,
-        _requestGithubUrl: async (url, opts) => opts?.streamTo
-          ? writeStreamAsync(opts.streamTo, url.endsWith('.zip') ? archive : `${asset.sha256}  ${asset.name}\n`)
-          : JSON.stringify([{
-            tag_name: `v${version}`, published_at: new Date(Date.now() - 60000).toISOString(),
-            html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v${version}`, assets
-          }]),
-        _spawn: () => { throw new Error('live update must not spawn the ASAR installer'); }
+        currentVersion: '0.0.0',
+        version,
+        stateDir,
+        liveOnly: true,
+        _platform: 'darwin',
+        _arch: arch,
+        _requestGithubUrl: async (url, opts) =>
+          opts?.streamTo
+            ? writeStreamAsync(
+                opts.streamTo,
+                url.endsWith('.zip') ? archive : `${asset.sha256}  ${asset.name}\n`
+              )
+            : JSON.stringify([
+                {
+                  tag_name: `v${version}`,
+                  published_at: new Date(Date.now() - 60000).toISOString(),
+                  html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v${version}`,
+                  assets
+                }
+              ]),
+        _spawn: () => {
+          throw new Error('live update must not spawn the ASAR installer');
+        }
       });
       assert.equal(result.ok, true, result.error);
       const staged = getStagedLiveRuntime({ stateDir });
       assert.ok(staged);
       assert.ok(fs.statSync(path.join(staged.dir, 'meter-task-quota.js')).isFile());
       const env = {
-        ...process.env, AG_METER_TEST_MODE: '1', NODE_ENV: 'test',
-        AG_METER_STATE_DIR: stateDir, APPDATA: path.join(tmpDir, label, 'appdata'),
-        AG_CDP_PORT: '', AG_QUIET_NO_WINDOW: '0'
+        ...process.env,
+        AG_METER_TEST_MODE: '1',
+        NODE_ENV: 'test',
+        AG_METER_STATE_DIR: stateDir,
+        APPDATA: path.join(tmpDir, label, 'appdata'),
+        AG_CDP_PORT: '',
+        AG_QUIET_NO_WINDOW: '0'
       };
-      const run = args => {
+      const run = (args) => {
         const child = spawnSync(process.execPath, args, {
-          cwd: staged.dir, env, encoding: 'utf8', timeout: 15000
+          cwd: staged.dir,
+          env,
+          encoding: 'utf8',
+          timeout: 15000
         });
         assert.ifError(child.error);
         assert.doesNotMatch(child.stderr, /MODULE_NOT_FOUND|Cannot find module/);
@@ -1040,7 +1212,9 @@ test('真实 macOS 发布 ZIP 更新后可独立启动 CLI 并同步完整热加
       assert.equal(live.status, 1);
       assert.match(live.stderr, /未检测到运行中的 Antigravity 主窗口/);
 
-      const synced = run(['-e', `
+      const synced = run([
+        '-e',
+        `
         const assert = require('node:assert/strict');
         const collector = require('./meter-collector');
         const runtime = collector.syncLiveRuntimeBundle(process.cwd(), {
@@ -1050,7 +1224,8 @@ test('真实 macOS 发布 ZIP 更新后可独立启动 CLI 并同步完整热加
         const path = require('node:path');
         assert.equal(typeof require(path.join(runtime, 'meter-task-quota')).createTaskQuotaTracker, 'function');
         assert.equal(typeof require(path.join(runtime, 'cli')).cmdLive, 'function');
-      `]);
+      `
+      ]);
       assert.equal(synced.status, 0, synced.stderr);
     });
   }
@@ -1060,12 +1235,22 @@ test('免改盘更新检查不复用改盘结果，并能发现其他进程暂�
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-live-update-check-'));
   const currentVersion = '0.97.0';
   const version = '0.97.1';
-  const request = async () => JSON.stringify([{
-    tag_name: `v${version}`, html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v${version}`,
-    published_at: new Date(Date.now() - 60000).toISOString(), assets: []
-  }]);
+  const request = async () =>
+    JSON.stringify([
+      {
+        tag_name: `v${version}`,
+        html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v${version}`,
+        published_at: new Date(Date.now() - 60000).toISOString(),
+        assets: []
+      }
+    ]);
   try {
-    const options = { currentVersion, stateDir, allowBetaUpdates: false, _requestGithubUrl: request };
+    const options = {
+      currentVersion,
+      stateDir,
+      allowBetaUpdates: false,
+      _requestGithubUrl: request
+    };
     const disk = await checkUpdateAsync({ ...options, installedVersion: version, force: true });
     assert.equal(disk.diskPendingRestart, true);
 
@@ -1077,7 +1262,10 @@ test('免改盘更新检查不复用改盘结果，并能发现其他进程暂�
     const bundle = 'bundle-cached';
     const runtime = path.join(updates, bundle);
     fs.mkdirSync(runtime, { recursive: true });
-    fs.writeFileSync(path.join(runtime, 'package.json'), JSON.stringify({ name: 'antigravity-context-viewer', version }));
+    fs.writeFileSync(
+      path.join(runtime, 'package.json'),
+      JSON.stringify({ name: 'antigravity-context-viewer', version })
+    );
     fs.writeFileSync(path.join(runtime, 'cli.js'), '');
     fs.writeFileSync(path.join(updates, 'current.json'), JSON.stringify({ version, bundle }));
 
@@ -1090,20 +1278,26 @@ test('免改盘更新检查不复用改盘结果，并能发现其他进程暂�
   }
 });
 
-
 test('Phase 2B (Issue #104): applyUpdateAsync 非 liveOnly 改盘分支在 macOS ElectronAsarIntegrity 下写前拦截不调用安装器', async () => {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-mac-apply-block-'));
   const appResDir = path.join(stateDir, 'Antigravity.app', 'Contents', 'Resources');
   const plistPath = path.join(stateDir, 'Antigravity.app', 'Contents', 'Info.plist');
   fs.mkdirSync(appResDir, { recursive: true });
-  fs.writeFileSync(plistPath, '<plist><dict><key>ElectronAsarIntegrity</key><dict><key>Resources/app.asar</key><dict><key>algorithm</key><string>SHA256</string></dict></dict></dict></plist>', 'utf8');
+  fs.writeFileSync(
+    plistPath,
+    '<plist><dict><key>ElectronAsarIntegrity</key><dict><key>Resources/app.asar</key><dict><key>algorithm</key><string>SHA256</string></dict></dict></dict></plist>',
+    'utf8'
+  );
   const macAsarPath = path.join(appResDir, 'app.asar');
   fs.writeFileSync(macAsarPath, 'mock-signed-asar');
   const version = '0.99.2';
   const zipName = `antigravity-context-viewer_${version}_darwin_arm64.zip`;
   const zip = Buffer.from('mac-update-test');
   const hash = crypto.createHash('sha256').update(zip).digest('hex');
-  const assets = [zipName, 'checksums.txt'].map(name => ({ name, browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v${version}/${name}` }));
+  const assets = [zipName, 'checksums.txt'].map((name) => ({
+    name,
+    browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v${version}/${name}`
+  }));
   let spawned = false;
   try {
     const res = await applyUpdateAsync({
@@ -1113,9 +1307,17 @@ test('Phase 2B (Issue #104): applyUpdateAsync 非 liveOnly 改盘分支在 macOS
       targetPath: macAsarPath,
       _platform: 'darwin',
       _arch: 'arm64',
-      _requestGithubUrl: async (url, opts) => opts?.streamTo
-        ? writeStreamAsync(opts.streamTo, url.endsWith('.zip') ? zip : `${hash}  ${zipName}\n`)
-        : JSON.stringify([{ tag_name: `v${version}`, published_at: new Date(Date.now() - 60000).toISOString(), html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v${version}`, assets }]),
+      _requestGithubUrl: async (url, opts) =>
+        opts?.streamTo
+          ? writeStreamAsync(opts.streamTo, url.endsWith('.zip') ? zip : `${hash}  ${zipName}\n`)
+          : JSON.stringify([
+              {
+                tag_name: `v${version}`,
+                published_at: new Date(Date.now() - 60000).toISOString(),
+                html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v${version}`,
+                assets
+              }
+            ]),
       _extractZip: (_, dest) => {
         fs.writeFileSync(path.join(dest, 'cli.js'), 'console.log("ok")');
       },
@@ -1142,42 +1344,77 @@ test('PR #93: cli.js update 参数解析、--check 纯只读、已是最新时 -
   assert.equal(cli.parseCliArgs(['update', '--watch', '--no-launch']).cmd, 'update');
 
   let applyCalled = 0;
-  const chkRes = await cli.cmdUpdate(null, {}, {
-    checkOnly: true,
-    silent: true,
-    _inspectDiskModules: () => ({ found: true, meter: false, chinese: false, proxy: false }),
-    _checkUpdate: async () => ({
-      ok: true,
-      hasUpdate: true,
-      currentVersion: '0.9.3',
-      latestVersion: '0.9.4',
-      releaseNotes: '- 新增 cli.js update'
-    }),
-    _applyUpdate: async () => { applyCalled++; return { ok: true }; }
-  });
+  const chkRes = await cli.cmdUpdate(
+    null,
+    {},
+    {
+      checkOnly: true,
+      silent: true,
+      _inspectDiskModules: () => ({ found: true, meter: false, chinese: false, proxy: false }),
+      _checkUpdate: async () => ({
+        ok: true,
+        hasUpdate: true,
+        currentVersion: '0.9.3',
+        latestVersion: '0.9.4',
+        releaseNotes: '- 新增 cli.js update'
+      }),
+      _applyUpdate: async () => {
+        applyCalled++;
+        return { ok: true };
+      }
+    }
+  );
   assert.equal(chkRes.hasUpdate, true);
   assert.equal(applyCalled, 0, '--check 模式必须严格只读，绝不执行下载安装');
 
   let liveAttached = 0;
-  const upToDateLive = await cli.cmdUpdate(null, {}, {
-    wantLive: true,
-    silent: true,
-    _inspectDiskModules: () => ({ found: true, meter: false, chinese: false, proxy: false }),
-    _checkUpdate: async () => ({
-      ok: true,
-      hasUpdate: false,
-      currentVersion: '0.9.3',
-      installedVersion: '0.9.3',
-      latestVersion: '0.9.3'
-    }),
-    _applyUpdate: async () => { applyCalled++; return { ok: true }; },
-    _liveOpts: {
+  const upToDateLive = await cli.cmdUpdate(
+    null,
+    {},
+    {
+      wantLive: true,
       silent: true,
-      _queryLiveWindow: async () => ({ running: true, cdpEnabled: true, pageFound: true, cdpPort: 58321, origin: 'https://127.0.0.1:54186', origins: ['https://127.0.0.1:54186'] }),
-      _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', backendVersion: '0.9.3', liveInfo: { port: 54000, token: 't', pid: process.pid } }),
-      _hotInject: async () => { liveAttached++; return { ok: true, injectedCount: 1, windowCount: 1, backendVersion: '0.9.3', backendSource: 'live-host' }; }
+      _inspectDiskModules: () => ({ found: true, meter: false, chinese: false, proxy: false }),
+      _checkUpdate: async () => ({
+        ok: true,
+        hasUpdate: false,
+        currentVersion: '0.9.3',
+        installedVersion: '0.9.3',
+        latestVersion: '0.9.3'
+      }),
+      _applyUpdate: async () => {
+        applyCalled++;
+        return { ok: true };
+      },
+      _liveOpts: {
+        silent: true,
+        _queryLiveWindow: async () => ({
+          running: true,
+          cdpEnabled: true,
+          pageFound: true,
+          cdpPort: 58321,
+          origin: 'https://127.0.0.1:54186',
+          origins: ['https://127.0.0.1:54186']
+        }),
+        _ensureBridge: async () => ({
+          ready: true,
+          backendSource: 'live-host',
+          backendVersion: '0.9.3',
+          liveInfo: { port: 54000, token: 't', pid: process.pid }
+        }),
+        _hotInject: async () => {
+          liveAttached++;
+          return {
+            ok: true,
+            injectedCount: 1,
+            windowCount: 1,
+            backendVersion: '0.9.3',
+            backendSource: 'live-host'
+          };
+        }
+      }
     }
-  });
+  );
   assert.equal(upToDateLive.ok, true);
   assert.equal(upToDateLive.upToDate, true);
   assert.equal(applyCalled, 0);
@@ -1192,153 +1429,10 @@ test('PR #93: cli.js update 参数解析、--check 纯只读、已是最新时 -
   fs.writeFileSync(path.join(rtDir, 'meter-renderer.js'), '// 0.9.4 renderer\n', 'utf8');
 
   let watchInjectedOpts = null;
-  const updatedWatch = await cli.cmdUpdate(null, {}, {
-    wantWatch: true,
-    noLaunch: true,
-    silent: true,
-    stateDir: watchTmp,
-    _inspectDiskModules: () => ({ found: true, meter: false, chinese: false, proxy: false }),
-    _checkUpdate: async () => ({
-      ok: true,
-      hasUpdate: true,
-      currentVersion: '0.9.3',
-      latestVersion: '0.9.4',
-      prerelease: false
-    }),
-    _applyUpdate: async (opts) => {
-      assert.equal(opts.liveOnly, true);
-      return {
-        ok: true,
-        mode: 'live',
-        diskInstalled: false,
-        liveStaged: true,
-        bundleSynced: false,
-        bundleSkippedReason: 'git_worktree',
-        liveRuntimeDir: rtDir,
-        version: '0.9.4',
-        installedVersion: '0.9.4'
-      };
-    },
-    _watchOpts: {
-      maxCycles: 1,
-      pollIntervalMs: 5,
-      handleSignals: false,
-      selfReloadOnHostChange: false,
-      _discoverWindow: async () => ({
-        running: true,
-        cdpEnabled: true,
-        pageFound: true,
-        active: true,
-        version: '0.9.3',
-        origin: 'https://127.0.0.1:54186',
-        origins: ['https://127.0.0.1:54186']
-      }),
-      _ensureBridge: async () => ({
-        ready: true,
-        backendSource: 'live-host',
-        backendVersion: '0.9.4',
-        liveInfo: { port: 54001, token: 'tok', pid: process.pid }
-      }),
-      _hotInject: async (opts) => {
-        watchInjectedOpts = opts;
-        return { ok: true, injectedCount: 1, windowCount: 1, backendVersion: '0.9.4', backendSource: 'live-host' };
-      }
-    }
-  });
-  assert.equal(updatedWatch.ok, true);
-  assert.equal(updatedWatch.upToDate, false);
-  assert.equal(updatedWatch.watchResult?.injectedCount, 1, '旧窗口 0.9.3 必须因 expectedVersion=0.9.4 触发重注入');
-  assert.equal(watchInjectedOpts?.expectedVersion, '0.9.4');
-  assert.equal(watchInjectedOpts?.bundleDir, path.resolve(rtDir));
-
-  const failStateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-update-rollback-pr93-'));
-  t.after(() => fs.rmSync(failStateDir, { recursive: true, force: true }));
-  const prevUpdatesDir = path.join(failStateDir, 'live-updates');
-  fs.mkdirSync(path.join(prevUpdatesDir, 'prev-bundle'), { recursive: true });
-  fs.writeFileSync(path.join(prevUpdatesDir, 'current.json'), JSON.stringify({ version: '0.9.3', bundle: 'prev-bundle' }), 'utf8');
-  const badRes = await applyUpdateAsync({
-    currentVersion: '0.9.3',
-    version: '0.9.4',
-    liveOnly: true,
-    stateDir: failStateDir,
-    _platform: 'win32',
-    _arch: 'x64',
-    _requestGithubUrl: async (url, opts) => {
-      if (opts?.streamTo) {
-        if (url.endsWith('checksums.txt')) return writeStreamAsync(opts.streamTo, `${'0'.repeat(64)}  antigravity-context-viewer_0.9.4_windows_amd64.zip\n`);
-        return writeStreamAsync(opts.streamTo, Buffer.from('corrupted-zip'));
-      }
-      return JSON.stringify([{
-        tag_name: 'v0.9.4',
-        published_at: new Date().toISOString(),
-        html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v0.9.4`,
-        assets: [
-          { name: 'antigravity-context-viewer_0.9.4_windows_amd64.zip', browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v0.9.4/antigravity-context-viewer_0.9.4_windows_amd64.zip` },
-          { name: 'checksums.txt', browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v0.9.4/checksums.txt` }
-        ]
-      }]);
-    }
-  });
-  assert.equal(badRes.ok, false);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(prevUpdatesDir, 'current.json'), 'utf8')).version, '0.9.3', 'SHA-256 校验失败不得破坏既有 live-updates/current.json');
-});
-
-test('更新闭环修复 3: cli.js update 参数解析、--check 纯只读检查与已是最新时 --live 自动接续挂载', async () => {
-  const cli = require('../cli');
-  assert.equal(cli.parseCliArgs(['update']).cmd, 'update');
-  assert.equal(cli.parseCliArgs(['update', '--check', '--beta']).cmd, 'update');
-  assert.equal(cli.parseCliArgs(['update', '--live', '--relaunch']).cmd, 'update');
-
-  let applyCalled = 0;
-  const chkRes = await cli.cmdUpdate(null, {}, {
-    checkOnly: true,
-    silent: true,
-    _checkUpdate: async () => ({
-      ok: true,
-      hasUpdate: true,
-      currentVersion: '0.9.0',
-      latestVersion: '0.9.1',
-      releaseNotes: '- 新增 cli.js update'
-    }),
-    _applyUpdate: async () => { applyCalled++; return { ok: true }; }
-  });
-  assert.equal(chkRes.hasUpdate, true);
-  assert.equal(applyCalled, 0, '--check 模式必须严格只读，绝不执行下载安装');
-
-  let liveAttached = 0;
-  const upToDateLive = await cli.cmdUpdate(null, {}, {
-    wantLive: true,
-    silent: true,
-    _inspectDiskModules: () => ({ found: true, meter: false, chinese: false, proxy: false }),
-    _checkUpdate: async () => ({
-      ok: true,
-      hasUpdate: false,
-      currentVersion: '0.9.0',
-      installedVersion: '0.9.0',
-      latestVersion: '0.9.0'
-    }),
-    _applyUpdate: async () => { applyCalled++; return { ok: true }; },
-    _liveOpts: {
-      silent: true,
-      _queryLiveWindow: async () => ({ running: true, cdpEnabled: true, pageFound: true, cdpPort: 58321, origin: 'https://127.0.0.1:54186', origins: ['https://127.0.0.1:54186'] }),
-      _ensureBridge: async () => ({ ready: true, backendSource: 'live-host', backendVersion: '0.9.0', liveInfo: { port: 54000, token: 't', pid: process.pid } }),
-      _hotInject: async () => { liveAttached++; return { ok: true, injectedCount: 1, windowCount: 1, backendVersion: '0.9.0', backendSource: 'live-host' }; }
-    }
-  });
-  assert.equal(upToDateLive.ok, true);
-  assert.equal(upToDateLive.upToDate, true);
-  assert.equal(applyCalled, 0);
-  assert.equal(liveAttached, 1, '已是最新时加 --live 应直接平滑接续挂载');
-
-  const watchTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-update-watch-'));
-  try {
-    const rtDir = path.join(watchTmp, 'live-runtime');
-    fs.mkdirSync(rtDir, { recursive: true });
-    fs.writeFileSync(path.join(rtDir, 'package.json'), JSON.stringify({ version: '0.9.1' }), 'utf8');
-    fs.writeFileSync(path.join(rtDir, 'cli.js'), '// 0.9.1 cli\n', 'utf8');
-    fs.writeFileSync(path.join(rtDir, 'meter-renderer.js'), '// 0.9.1 renderer\n', 'utf8');
-    let watchInjectedOpts = null;
-    const updatedWatch = await cli.cmdUpdate(null, {}, {
+  const updatedWatch = await cli.cmdUpdate(
+    null,
+    {},
+    {
       wantWatch: true,
       noLaunch: true,
       silent: true,
@@ -1347,21 +1441,24 @@ test('更新闭环修复 3: cli.js update 参数解析、--check 纯只读检查
       _checkUpdate: async () => ({
         ok: true,
         hasUpdate: true,
-        currentVersion: '0.9.0',
-        latestVersion: '0.9.1',
+        currentVersion: '0.9.3',
+        latestVersion: '0.9.4',
         prerelease: false
       }),
-      _applyUpdate: async () => ({
-        ok: true,
-        mode: 'live',
-        diskInstalled: false,
-        liveUpdated: true,
-        bundleSynced: false,
-        bundleSkippedReason: 'git_worktree',
-        liveRuntimeDir: rtDir,
-        version: '0.9.1',
-        installedVersion: '0.9.1'
-      }),
+      _applyUpdate: async (opts) => {
+        assert.equal(opts.liveOnly, true);
+        return {
+          ok: true,
+          mode: 'live',
+          diskInstalled: false,
+          liveStaged: true,
+          bundleSynced: false,
+          bundleSkippedReason: 'git_worktree',
+          liveRuntimeDir: rtDir,
+          version: '0.9.4',
+          installedVersion: '0.9.4'
+        };
+      },
       _watchOpts: {
         maxCycles: 1,
         pollIntervalMs: 5,
@@ -1372,25 +1469,252 @@ test('更新闭环修复 3: cli.js update 参数解析、--check 纯只读检查
           cdpEnabled: true,
           pageFound: true,
           active: true,
-          version: '0.9.0',
+          version: '0.9.3',
           origin: 'https://127.0.0.1:54186',
           origins: ['https://127.0.0.1:54186']
         }),
         _ensureBridge: async () => ({
           ready: true,
           backendSource: 'live-host',
-          backendVersion: '0.9.1',
+          backendVersion: '0.9.4',
           liveInfo: { port: 54001, token: 'tok', pid: process.pid }
         }),
         _hotInject: async (opts) => {
           watchInjectedOpts = opts;
-          return { ok: true, injectedCount: 1, windowCount: 1, backendVersion: '0.9.1', backendSource: 'live-host' };
+          return {
+            ok: true,
+            injectedCount: 1,
+            windowCount: 1,
+            backendVersion: '0.9.4',
+            backendSource: 'live-host'
+          };
         }
       }
-    });
+    }
+  );
+  assert.equal(updatedWatch.ok, true);
+  assert.equal(updatedWatch.upToDate, false);
+  assert.equal(
+    updatedWatch.watchResult?.injectedCount,
+    1,
+    '旧窗口 0.9.3 必须因 expectedVersion=0.9.4 触发重注入'
+  );
+  assert.equal(watchInjectedOpts?.expectedVersion, '0.9.4');
+  assert.equal(watchInjectedOpts?.bundleDir, path.resolve(rtDir));
+
+  const failStateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-update-rollback-pr93-'));
+  t.after(() => fs.rmSync(failStateDir, { recursive: true, force: true }));
+  const prevUpdatesDir = path.join(failStateDir, 'live-updates');
+  fs.mkdirSync(path.join(prevUpdatesDir, 'prev-bundle'), { recursive: true });
+  fs.writeFileSync(
+    path.join(prevUpdatesDir, 'current.json'),
+    JSON.stringify({ version: '0.9.3', bundle: 'prev-bundle' }),
+    'utf8'
+  );
+  const badRes = await applyUpdateAsync({
+    currentVersion: '0.9.3',
+    version: '0.9.4',
+    liveOnly: true,
+    stateDir: failStateDir,
+    _platform: 'win32',
+    _arch: 'x64',
+    _requestGithubUrl: async (url, opts) => {
+      if (opts?.streamTo) {
+        if (url.endsWith('checksums.txt'))
+          return writeStreamAsync(
+            opts.streamTo,
+            `${'0'.repeat(64)}  antigravity-context-viewer_0.9.4_windows_amd64.zip\n`
+          );
+        return writeStreamAsync(opts.streamTo, Buffer.from('corrupted-zip'));
+      }
+      return JSON.stringify([
+        {
+          tag_name: 'v0.9.4',
+          published_at: new Date().toISOString(),
+          html_url: `${OFFICIAL_RELEASES_WEB_BASE}/tag/v0.9.4`,
+          assets: [
+            {
+              name: 'antigravity-context-viewer_0.9.4_windows_amd64.zip',
+              browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v0.9.4/antigravity-context-viewer_0.9.4_windows_amd64.zip`
+            },
+            {
+              name: 'checksums.txt',
+              browser_download_url: `${OFFICIAL_RELEASES_WEB_BASE}/download/v0.9.4/checksums.txt`
+            }
+          ]
+        }
+      ]);
+    }
+  });
+  assert.equal(badRes.ok, false);
+  assert.equal(
+    JSON.parse(fs.readFileSync(path.join(prevUpdatesDir, 'current.json'), 'utf8')).version,
+    '0.9.3',
+    'SHA-256 校验失败不得破坏既有 live-updates/current.json'
+  );
+});
+
+test('更新闭环修复 3: cli.js update 参数解析、--check 纯只读检查与已是最新时 --live 自动接续挂载', async () => {
+  const cli = require('../cli');
+  assert.equal(cli.parseCliArgs(['update']).cmd, 'update');
+  assert.equal(cli.parseCliArgs(['update', '--check', '--beta']).cmd, 'update');
+  assert.equal(cli.parseCliArgs(['update', '--live', '--relaunch']).cmd, 'update');
+
+  let applyCalled = 0;
+  const chkRes = await cli.cmdUpdate(
+    null,
+    {},
+    {
+      checkOnly: true,
+      silent: true,
+      _checkUpdate: async () => ({
+        ok: true,
+        hasUpdate: true,
+        currentVersion: '0.9.0',
+        latestVersion: '0.9.1',
+        releaseNotes: '- 新增 cli.js update'
+      }),
+      _applyUpdate: async () => {
+        applyCalled++;
+        return { ok: true };
+      }
+    }
+  );
+  assert.equal(chkRes.hasUpdate, true);
+  assert.equal(applyCalled, 0, '--check 模式必须严格只读，绝不执行下载安装');
+
+  let liveAttached = 0;
+  const upToDateLive = await cli.cmdUpdate(
+    null,
+    {},
+    {
+      wantLive: true,
+      silent: true,
+      _inspectDiskModules: () => ({ found: true, meter: false, chinese: false, proxy: false }),
+      _checkUpdate: async () => ({
+        ok: true,
+        hasUpdate: false,
+        currentVersion: '0.9.0',
+        installedVersion: '0.9.0',
+        latestVersion: '0.9.0'
+      }),
+      _applyUpdate: async () => {
+        applyCalled++;
+        return { ok: true };
+      },
+      _liveOpts: {
+        silent: true,
+        _queryLiveWindow: async () => ({
+          running: true,
+          cdpEnabled: true,
+          pageFound: true,
+          cdpPort: 58321,
+          origin: 'https://127.0.0.1:54186',
+          origins: ['https://127.0.0.1:54186']
+        }),
+        _ensureBridge: async () => ({
+          ready: true,
+          backendSource: 'live-host',
+          backendVersion: '0.9.0',
+          liveInfo: { port: 54000, token: 't', pid: process.pid }
+        }),
+        _hotInject: async () => {
+          liveAttached++;
+          return {
+            ok: true,
+            injectedCount: 1,
+            windowCount: 1,
+            backendVersion: '0.9.0',
+            backendSource: 'live-host'
+          };
+        }
+      }
+    }
+  );
+  assert.equal(upToDateLive.ok, true);
+  assert.equal(upToDateLive.upToDate, true);
+  assert.equal(applyCalled, 0);
+  assert.equal(liveAttached, 1, '已是最新时加 --live 应直接平滑接续挂载');
+
+  const watchTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-update-watch-'));
+  try {
+    const rtDir = path.join(watchTmp, 'live-runtime');
+    fs.mkdirSync(rtDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(rtDir, 'package.json'),
+      JSON.stringify({ version: '0.9.1' }),
+      'utf8'
+    );
+    fs.writeFileSync(path.join(rtDir, 'cli.js'), '// 0.9.1 cli\n', 'utf8');
+    fs.writeFileSync(path.join(rtDir, 'meter-renderer.js'), '// 0.9.1 renderer\n', 'utf8');
+    let watchInjectedOpts = null;
+    const updatedWatch = await cli.cmdUpdate(
+      null,
+      {},
+      {
+        wantWatch: true,
+        noLaunch: true,
+        silent: true,
+        stateDir: watchTmp,
+        _inspectDiskModules: () => ({ found: true, meter: false, chinese: false, proxy: false }),
+        _checkUpdate: async () => ({
+          ok: true,
+          hasUpdate: true,
+          currentVersion: '0.9.0',
+          latestVersion: '0.9.1',
+          prerelease: false
+        }),
+        _applyUpdate: async () => ({
+          ok: true,
+          mode: 'live',
+          diskInstalled: false,
+          liveUpdated: true,
+          bundleSynced: false,
+          bundleSkippedReason: 'git_worktree',
+          liveRuntimeDir: rtDir,
+          version: '0.9.1',
+          installedVersion: '0.9.1'
+        }),
+        _watchOpts: {
+          maxCycles: 1,
+          pollIntervalMs: 5,
+          handleSignals: false,
+          selfReloadOnHostChange: false,
+          _discoverWindow: async () => ({
+            running: true,
+            cdpEnabled: true,
+            pageFound: true,
+            active: true,
+            version: '0.9.0',
+            origin: 'https://127.0.0.1:54186',
+            origins: ['https://127.0.0.1:54186']
+          }),
+          _ensureBridge: async () => ({
+            ready: true,
+            backendSource: 'live-host',
+            backendVersion: '0.9.1',
+            liveInfo: { port: 54001, token: 'tok', pid: process.pid }
+          }),
+          _hotInject: async (opts) => {
+            watchInjectedOpts = opts;
+            return {
+              ok: true,
+              injectedCount: 1,
+              windowCount: 1,
+              backendVersion: '0.9.1',
+              backendSource: 'live-host'
+            };
+          }
+        }
+      }
+    );
     assert.equal(updatedWatch.ok, true);
     assert.equal(updatedWatch.upToDate, false);
-    assert.equal(updatedWatch.watchResult?.injectedCount, 1, '旧窗口 0.9.0 必须因 expectedVersion=0.9.1 触发重注入');
+    assert.equal(
+      updatedWatch.watchResult?.injectedCount,
+      1,
+      '旧窗口 0.9.0 必须因 expectedVersion=0.9.1 触发重注入'
+    );
     assert.equal(watchInjectedOpts?.expectedVersion, '0.9.1');
     assert.equal(watchInjectedOpts?.bundleDir, path.resolve(rtDir));
   } finally {

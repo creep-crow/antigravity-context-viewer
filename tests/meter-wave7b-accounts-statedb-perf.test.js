@@ -18,7 +18,9 @@ function createMockStateDb(dbPath, entries = {}) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   try {
-    db.exec('CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);');
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);'
+    );
     const stmt = db.prepare('INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)');
     for (const [k, v] of Object.entries(entries)) {
       stmt.run(k, String(v));
@@ -28,7 +30,12 @@ function createMockStateDb(dbPath, entries = {}) {
   }
 }
 
-function buildSampleQuotaSnapshot(email, frac = 0.8, nowMs = Date.now(), resetOffsetMs = 3 * 3600 * 1000) {
+function buildSampleQuotaSnapshot(
+  email,
+  frac = 0.8,
+  nowMs = Date.now(),
+  resetOffsetMs = 3 * 3600 * 1000
+) {
   const resetIso = new Date(nowMs + resetOffsetMs).toISOString();
   return {
     syncState: 'fresh',
@@ -120,7 +127,11 @@ test('W7-B: getOverviewState 短窗连续 100 次调用缓存加速与返回对�
   for (let i = 1; i <= 12; i += 1) {
     const email = `member${String(i).padStart(2, '0')}@example.com`;
     seededStore.accounts[email].tierName = i % 2 === 0 ? 'Google AI Ultra 5x' : 'Google AI Pro';
-    seededStore.accounts[email].quotaSnapshot = buildSampleQuotaSnapshot(email, 0.25 + (i % 7) * 0.1, mockNow);
+    seededStore.accounts[email].quotaSnapshot = buildSampleQuotaSnapshot(
+      email,
+      0.25 + (i % 7) * 0.1,
+      mockNow
+    );
     seededStore.accounts[email].lastQuotaUpdatedAtMs = mockNow;
   }
   mgr.saveStore(seededStore);
@@ -144,7 +155,11 @@ test('W7-B: getOverviewState 短窗连续 100 次调用缓存加速与返回对�
     mockNow += 5;
     const snap = mgr.getOverviewState();
     if (i === 0) {
-      assert.notEqual(snap.accounts[0].tierName, 'MUTATED_ON_MISS', '首次 miss 返回对象原地修改不得污染内部缓存');
+      assert.notEqual(
+        snap.accounts[0].tierName,
+        'MUTATED_ON_MISS',
+        '首次 miss 返回对象原地修改不得污染内部缓存'
+      );
       assert.equal(snap.accounts[0].capabilities.includes('InjectedModel'), false);
       assert.notEqual(snap.accounts[0].quotaSnapshot.pools[0].remainingFraction, 0.001);
       assert.notEqual(snap.autoSwitch.thresholdPct, 99);
@@ -156,7 +171,11 @@ test('W7-B: getOverviewState 短窗连续 100 次调用缓存加速与返回对�
   }
   const cachedDurationMs = performance.now() - cachedStart;
 
-  assert.notEqual(lastCached.accounts[0].tierName, 'MUTATED_ON_HIT', 'hit 返回对象原地修改不得污染内部缓存');
+  assert.notEqual(
+    lastCached.accounts[0].tierName,
+    'MUTATED_ON_HIT',
+    'hit 返回对象原地修改不得污染内部缓存'
+  );
   assert.equal(lastCached.accounts[0].verifiedModels.families.includes('TamperedFamily'), false);
   assert.notEqual(lastCached.webhookNotification.provider, 'tampered');
 
@@ -177,7 +196,11 @@ test('W7-B: getOverviewState 短窗连续 100 次调用缓存加速与返回对�
   const missesBeforeExpire = mgr.getOverviewCacheStats().misses;
   mockNow += 1200;
   mgr.getOverviewState();
-  assert.equal(mgr.getOverviewCacheStats().misses, missesBeforeExpire + 1, '超过 1000ms 短窗后应重新计算');
+  assert.equal(
+    mgr.getOverviewCacheStats().misses,
+    missesBeforeExpire + 1,
+    '超过 1000ms 短窗后应重新计算'
+  );
 
   mgr.addAccountWithCredential({
     email: 'reset-edge@example.com',
@@ -186,7 +209,12 @@ test('W7-B: getOverviewState 短窗连续 100 次调用缓存加速与返回对�
     refreshToken: 'rt-r'
   });
   const resetStore = mgr.loadStore();
-  resetStore.accounts['reset-edge@example.com'].quotaSnapshot = buildSampleQuotaSnapshot('reset-edge@example.com', 0.4, mockNow, 400);
+  resetStore.accounts['reset-edge@example.com'].quotaSnapshot = buildSampleQuotaSnapshot(
+    'reset-edge@example.com',
+    0.4,
+    mockNow,
+    400
+  );
   resetStore.accounts['reset-edge@example.com'].lastQuotaUpdatedAtMs = mockNow;
   mgr.saveStore(resetStore);
   mgr.getOverviewState();
@@ -196,7 +224,11 @@ test('W7-B: getOverviewState 短窗连续 100 次调用缓存加速与返回对�
   assert.equal(mgr.getOverviewCacheStats().misses, missesBeforeReset);
   mockNow += 250;
   mgr.getOverviewState();
-  assert.equal(mgr.getOverviewCacheStats().misses, missesBeforeReset + 1, '跨过账号配额重置点应立即穿透缓存重算');
+  assert.equal(
+    mgr.getOverviewCacheStats().misses,
+    missesBeforeReset + 1,
+    '跨过账号配额重置点应立即穿透缓存重算'
+  );
 });
 
 test('W7-B: 任意账号状态变更（导入/刷新/切号/封禁/删除/配置与外部改盘）0ms 即时失效返回新状态', async (t) => {
@@ -206,19 +238,36 @@ test('W7-B: 任意账号状态变更（导入/刷新/切号/封禁/删除/配置
   const fixedNow = Date.now();
   let hostEmail = 'alpha@example.com';
   let activeOsCred = {
-    token: { access_token: 'os-at-alpha', refresh_token: 'os-rt-alpha', expiry: new Date(fixedNow + 3600000).toISOString() },
+    token: {
+      access_token: 'os-at-alpha',
+      refresh_token: 'os-rt-alpha',
+      expiry: new Date(fixedNow + 3600000).toISOString()
+    },
     id_token_email: 'alpha@example.com'
   };
 
   const mockCredStore = {
-    getPaths: () => ({ desktopDbPath: '', ideDbPath: '', googleAccountsPath: '', oauthCredsPath: '', cliTokenPath: '' }),
+    getPaths: () => ({
+      desktopDbPath: '',
+      ideDbPath: '',
+      googleAccountsPath: '',
+      oauthCredsPath: '',
+      cliTokenPath: ''
+    }),
     readActiveCredential: () => activeOsCred,
     captureSnapshot: () => ({ osCred: activeOsCred }),
-    restoreSnapshot: (snap) => { activeOsCred = snap.osCred; return { ok: true }; },
+    restoreSnapshot: (snap) => {
+      activeOsCred = snap.osCred;
+      return { ok: true };
+    },
     applyCredential: ({ email, accessToken, refreshToken }) => {
       hostEmail = email;
       activeOsCred = {
-        token: { access_token: accessToken, refresh_token: refreshToken, expiry: new Date(fixedNow + 3600000).toISOString() },
+        token: {
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          expiry: new Date(fixedNow + 3600000).toISOString()
+        },
         id_token_email: email
       };
       return { ok: true, appliedTargets: ['mock'] };
@@ -319,17 +368,27 @@ test('W7-B: 任意账号状态变更（导入/刷新/切号/封禁/删除/配置
   fs.utimesSync(storePath, bumpedMtime, bumpedMtime);
 
   const ov10 = mgr.getOverviewState();
-  assert.equal(ov10.accounts[0].name, 'Beta Externally Updated Name', '外部修改 accounts_v1.json 后应立即失效缓存并读取新值');
-  assert.ok(mgr.getOverviewCacheStats().mutationEpoch > epochBeforeDiskEdit, '底层文件变动应立即递增 mutationEpoch');
+  assert.equal(
+    ov10.accounts[0].name,
+    'Beta Externally Updated Name',
+    '外部修改 accounts_v1.json 后应立即失效缓存并读取新值'
+  );
+  assert.ok(
+    mgr.getOverviewCacheStats().mutationEpoch > epochBeforeDiskEdit,
+    '底层文件变动应立即递增 mutationEpoch'
+  );
 
   const epochBeforePlanEdit = mgr.getOverviewCacheStats().mutationEpoch;
-  collectorMod.savePluginSettings({
-    webhookNotification: {
-      enabled: false,
-      provider: 'discord',
-      url: 'https://hooks.example.com/discord-updated'
-    }
-  }, tmpRoot);
+  collectorMod.savePluginSettings(
+    {
+      webhookNotification: {
+        enabled: false,
+        provider: 'discord',
+        url: 'https://hooks.example.com/discord-updated'
+      }
+    },
+    tmpRoot
+  );
   const customPlanPath = path.join(tmpRoot, 'custom_plan_v1.json');
   const bumpedPlanMtime = new Date(Date.now() + 10000);
   fs.utimesSync(customPlanPath, bumpedPlanMtime, bumpedPlanMtime);
@@ -347,84 +406,83 @@ test('W7-B: agentModelSorts 原生模型白名单过滤保留 Helium 与 Orchest
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          cloudaicompanionProject: 'proj-w7b-test',
-          currentTier: { id: 'g1-ultra-tier', name: 'Google AI Ultra 5x' }
-        })
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: 'proj-w7b-test',
+            currentTier: { id: 'g1-ultra-tier', name: 'Google AI Ultra 5x' }
+          })
       };
     }
     if (u.includes('fetchAvailableModels')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          agentModelSorts: [
-            {
-              displayName: 'Recommended',
-              groups: [
-                {
-                  modelIds: [
-                    'gemini-4-neon-high',
-                    'gemini-4-helium-high',
-                    'gemini-4-carbon-high'
-                  ]
-                }
-              ]
+        text: async () =>
+          JSON.stringify({
+            agentModelSorts: [
+              {
+                displayName: 'Recommended',
+                groups: [
+                  {
+                    modelIds: ['gemini-4-neon-high', 'gemini-4-helium-high', 'gemini-4-carbon-high']
+                  }
+                ]
+              }
+            ],
+            models: {
+              'gemini-4-neon-high': {
+                displayName: 'Gemini 4 Neon (High)',
+                model: 'gemini-4-neon-high',
+                quotaInfo: { remainingFraction: 0.85, resetTime: '2026-12-22T00:00:00Z' }
+              },
+              'gemini-4-helium-high': {
+                displayName: 'Gemini 4 Helium (High)',
+                model: 'gemini-4-helium-high',
+                quotaInfo: { remainingFraction: 0.85, resetTime: '2026-12-22T00:00:00Z' }
+              },
+              'gemini-4-carbon-high': {
+                displayName: 'Gemini 4 Carbon (High)',
+                model: 'gemini-4-carbon-high',
+                quotaInfo: { remainingFraction: 0.72, resetTime: '2026-12-22T00:00:00Z' }
+              },
+              'gemini-3.8-flash': {
+                displayName: 'Gemini 3.8 Flash',
+                model: 'gemini-3.8-flash',
+                quotaInfo: { remainingFraction: 0.9, resetTime: '2026-12-22T00:00:00Z' }
+              },
+              'gemini-argon-preview': {
+                displayName: 'Gemini Argon',
+                model: 'gemini-argon-preview',
+                quotaInfo: { remainingFraction: 0.5, resetTime: '2026-12-22T00:00:00Z' }
+              },
+              'cv-deepseek-v4-custom': {
+                displayName: 'DeepSeek V4 Custom',
+                model: 'MODEL_PLACEHOLDER_M1501',
+                quotaInfo: { remainingFraction: 1, resetTime: '2026-12-22T00:00:00Z' }
+              }
             }
-          ],
-          models: {
-            'gemini-4-neon-high': {
-              displayName: 'Gemini 4 Neon (High)',
-              model: 'gemini-4-neon-high',
-              quotaInfo: { remainingFraction: 0.85, resetTime: '2026-12-22T00:00:00Z' }
-            },
-            'gemini-4-helium-high': {
-              displayName: 'Gemini 4 Helium (High)',
-              model: 'gemini-4-helium-high',
-              quotaInfo: { remainingFraction: 0.85, resetTime: '2026-12-22T00:00:00Z' }
-            },
-            'gemini-4-carbon-high': {
-              displayName: 'Gemini 4 Carbon (High)',
-              model: 'gemini-4-carbon-high',
-              quotaInfo: { remainingFraction: 0.72, resetTime: '2026-12-22T00:00:00Z' }
-            },
-            'gemini-3.8-flash': {
-              displayName: 'Gemini 3.8 Flash',
-              model: 'gemini-3.8-flash',
-              quotaInfo: { remainingFraction: 0.9, resetTime: '2026-12-22T00:00:00Z' }
-            },
-            'gemini-argon-preview': {
-              displayName: 'Gemini Argon',
-              model: 'gemini-argon-preview',
-              quotaInfo: { remainingFraction: 0.5, resetTime: '2026-12-22T00:00:00Z' }
-            },
-            'cv-deepseek-v4-custom': {
-              displayName: 'DeepSeek V4 Custom',
-              model: 'MODEL_PLACEHOLDER_M1501',
-              quotaInfo: { remainingFraction: 1, resetTime: '2026-12-22T00:00:00Z' }
-            }
-          }
-        })
+          })
       };
     }
     if (u.includes('retrieveUserQuotaSummary')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          groups: [
-            {
-              displayName: 'Gemini',
-              buckets: [
-                {
-                  bucketId: 'five_hour',
-                  remainingFraction: 0.85,
-                  resetTime: '2026-12-22T00:00:00Z'
-                }
-              ]
-            }
-          ]
-        })
+        text: async () =>
+          JSON.stringify({
+            groups: [
+              {
+                displayName: 'Gemini',
+                buckets: [
+                  {
+                    bucketId: 'five_hour',
+                    remainingFraction: 0.85,
+                    resetTime: '2026-12-22T00:00:00Z'
+                  }
+                ]
+              }
+            ]
+          })
       };
     }
     return { ok: false, status: 404, text: async () => '{}' };
@@ -441,17 +499,47 @@ test('W7-B: agentModelSorts 原生模型白名单过滤保留 Helium 与 Orchest
   const avail = res.snapshot?.availableModels || [];
   const allTexts = [...families, ...models, ...avail].join(' | ').toLowerCase();
 
-  assert.ok(families.includes('Helium'), `verifiedModels.families 应保留 Helium，实际: ${JSON.stringify(families)}`);
-  assert.ok(families.includes('Orchestrator'), `verifiedModels.families 应保留 Orchestrator，实际: ${JSON.stringify(families)}`);
-  assert.ok(families.includes('Neon'), `verifiedModels.families 应保留 Neon，实际: ${JSON.stringify(families)}`);
-  assert.ok(families.includes('Carbon'), `verifiedModels.families 应保留 Carbon，实际: ${JSON.stringify(families)}`);
-  assert.ok(avail.some((m) => /orchestrator/i.test(m)), 'availableModels 应包含自动合成的 Orchestrator 入口');
-  assert.ok(avail.some((m) => /helium/i.test(m)), 'availableModels 应包含 Gemini 4 Helium');
+  assert.ok(
+    families.includes('Helium'),
+    `verifiedModels.families 应保留 Helium，实际: ${JSON.stringify(families)}`
+  );
+  assert.ok(
+    families.includes('Orchestrator'),
+    `verifiedModels.families 应保留 Orchestrator，实际: ${JSON.stringify(families)}`
+  );
+  assert.ok(
+    families.includes('Neon'),
+    `verifiedModels.families 应保留 Neon，实际: ${JSON.stringify(families)}`
+  );
+  assert.ok(
+    families.includes('Carbon'),
+    `verifiedModels.families 应保留 Carbon，实际: ${JSON.stringify(families)}`
+  );
+  assert.ok(
+    avail.some((m) => /orchestrator/i.test(m)),
+    'availableModels 应包含自动合成的 Orchestrator 入口'
+  );
+  assert.ok(
+    avail.some((m) => /helium/i.test(m)),
+    'availableModels 应包含 Gemini 4 Helium'
+  );
 
-  assert.equal(allTexts.includes('3.8 flash'), false, `已下架 3.8 Flash 必须被剥离，实际: ${allTexts}`);
+  assert.equal(
+    allTexts.includes('3.8 flash'),
+    false,
+    `已下架 3.8 Flash 必须被剥离，实际: ${allTexts}`
+  );
   assert.equal(allTexts.includes('argon'), false, `已下架 Argon 必须被剥离，实际: ${allTexts}`);
-  assert.equal(allTexts.includes('cv-deepseek'), false, `外接 cv-* 模型必须被剥离，实际: ${allTexts}`);
-  assert.equal(allTexts.includes('deepseek'), false, `外接第三方自定义模型必须被剥离，实际: ${allTexts}`);
+  assert.equal(
+    allTexts.includes('cv-deepseek'),
+    false,
+    `外接 cv-* 模型必须被剥离，实际: ${allTexts}`
+  );
+  assert.equal(
+    allTexts.includes('deepseek'),
+    false,
+    `外接第三方自定义模型必须被剥离，实际: ${allTexts}`
+  );
 });
 
 test('W7-B: readStateDbItems 键序复用、writeStateDbItems 写后即时失效与有界单条 LRU 淘汰', (t) => {
@@ -478,12 +566,19 @@ test('W7-B: readStateDbItems 键序复用、writeStateDbItems 写后即时失效
   const r2 = accountsMod.readStateDbItems(altPath, ['keyBeta', 'keyAlpha', 'keyBeta']);
   assert.equal(r2.keyAlpha, 'VAL_0001');
   assert.equal(r2.keyBeta, 'VAL_0002');
-  assert.equal(accountsMod.getStateDbItemsCacheStatsForTest().hits, 1, '键序不同与等价路径应命中同一缓存');
+  assert.equal(
+    accountsMod.getStateDbItemsCacheStatsForTest().hits,
+    1,
+    '键序不同与等价路径应命中同一缓存'
+  );
   assert.equal(accountsMod.getStateDbItemsCacheSizeForTest(), 1);
 
   const wr = accountsMod.writeStateDbItems(altPath, { keyAlpha: 'VAL_9999' });
   assert.equal(wr.ok, true);
-  assert.ok(accountsMod.getStateDbItemsCacheStatsForTest().invalidations >= 1, '写盘后应立即失效该库缓存');
+  assert.ok(
+    accountsMod.getStateDbItemsCacheStatsForTest().invalidations >= 1,
+    '写盘后应立即失效该库缓存'
+  );
 
   const r3 = accountsMod.readStateDbItems(mainDb, ['keyAlpha', 'keyBeta']);
   assert.equal(r3.keyAlpha, 'VAL_9999', '写盘后立刻读取必须返回最新值');
@@ -512,18 +607,30 @@ test('W7-B: readStateDbItems 键序复用、writeStateDbItems 写后即时失效
   for (let i = 32; i < 40; i += 1) {
     const out = accountsMod.readStateDbItems(dbPaths[i], ['slot']);
     assert.equal(out.slot, `db-${i}`);
-    assert.equal(accountsMod.getStateDbItemsCacheSizeForTest(), 32, '超限时应单条淘汰维持上限 32，不应整表清空');
+    assert.equal(
+      accountsMod.getStateDbItemsCacheSizeForTest(),
+      32,
+      '超限时应单条淘汰维持上限 32，不应整表清空'
+    );
   }
 
   const afterOverflow = accountsMod.getStateDbItemsCacheStatsForTest();
   assert.equal(afterOverflow.evictions, 8, '超出 8 条应触发精确 8 次单条淘汰');
 
   accountsMod.readStateDbItems(dbPaths[0], ['slot']);
-  assert.equal(accountsMod.getStateDbItemsCacheStatsForTest().hits, afterOverflow.hits + 1, 'LRU 晋升的热点 db0 应保留在缓存中');
+  assert.equal(
+    accountsMod.getStateDbItemsCacheStatsForTest().hits,
+    afterOverflow.hits + 1,
+    'LRU 晋升的热点 db0 应保留在缓存中'
+  );
 
   const missesBeforeCold = accountsMod.getStateDbItemsCacheStatsForTest().misses;
   accountsMod.readStateDbItems(dbPaths[1], ['slot']);
-  assert.equal(accountsMod.getStateDbItemsCacheStatsForTest().misses, missesBeforeCold + 1, '最旧未访问的冷门 db1 应已被单条淘汰');
+  assert.equal(
+    accountsMod.getStateDbItemsCacheStatsForTest().misses,
+    missesBeforeCold + 1,
+    '最旧未访问的冷门 db1 应已被单条淘汰'
+  );
 });
 
 test('W7-B: cleanupStaleAccountTempFiles 与 atomicWriteJson 临时凭据防残留加固', (t) => {
@@ -549,10 +656,19 @@ test('W7-B: cleanupStaleAccountTempFiles 与 atomicWriteJson 临时凭据防残�
 
   const staleBakTmp = path.join(stateDir, 'accounts_v1.bak.json.999901.1700000000001.abcd1234.tmp');
   const staleOauthTmp = path.join(geminiDir, 'oauth_creds.json.999902.1700000000002.1234abcd.tmp');
-  const staleGoogleAccTmp = path.join(geminiDir, 'google_accounts.json.999903.1700000000003.feedbeef.tmp');
-  const staleAppStorageTmp = path.join(agAppDir, 'app_storage.json.999904.1700000000004.cafe0001.tmp');
+  const staleGoogleAccTmp = path.join(
+    geminiDir,
+    'google_accounts.json.999903.1700000000003.feedbeef.tmp'
+  );
+  const staleAppStorageTmp = path.join(
+    agAppDir,
+    'app_storage.json.999904.1700000000004.cafe0001.tmp'
+  );
   const freshOauthTmp = path.join(geminiDir, 'oauth_creds.json.999905.1700000000005.cafe0002.tmp');
-  const aliveBakTmp = path.join(stateDir, `accounts_v1.bak.json.${process.pid}.1700000000006.cafe0003.tmp`);
+  const aliveBakTmp = path.join(
+    stateDir,
+    `accounts_v1.bak.json.${process.pid}.1700000000006.cafe0003.tmp`
+  );
   const realOauthFile = path.join(geminiDir, 'oauth_creds.json');
 
   touch(staleBakTmp, '{"refresh_token":"stale-bak-secret"}', oldTime);
@@ -570,7 +686,11 @@ test('W7-B: cleanupStaleAccountTempFiles 与 atomicWriteJson 临时凭据防残�
     isPidAlive: (pid) => pid === process.pid
   });
 
-  assert.equal(sweep.removed.length, 4, '应清理过期的 bak / oauth_creds / google_accounts / app_storage 临时文件');
+  assert.equal(
+    sweep.removed.length,
+    4,
+    '应清理过期的 bak / oauth_creds / google_accounts / app_storage 临时文件'
+  );
   assert.equal(fs.existsSync(staleBakTmp), false);
   assert.equal(fs.existsSync(staleOauthTmp), false);
   assert.equal(fs.existsSync(staleGoogleAccTmp), false);
@@ -581,23 +701,31 @@ test('W7-B: cleanupStaleAccountTempFiles 与 atomicWriteJson 临时凭据防残�
 
   let leakedTmpPath = '';
   assert.throws(() => {
-    accountsMod.atomicWriteJson(path.join(stateDir, 'accounts_v1.json'), { secret: 'sensitive-token-payload' }, {
-      mode: 0o600,
-      maxRetries: 0,
-      renameSync: (from) => {
-        leakedTmpPath = from;
-        const err = new Error('disk busy');
-        err.code = 'EPERM';
-        throw err;
-      },
-      unlinkSync: () => {
-        const err = new Error('unlink blocked');
-        err.code = 'EPERM';
-        throw err;
+    accountsMod.atomicWriteJson(
+      path.join(stateDir, 'accounts_v1.json'),
+      { secret: 'sensitive-token-payload' },
+      {
+        mode: 0o600,
+        maxRetries: 0,
+        renameSync: (from) => {
+          leakedTmpPath = from;
+          const err = new Error('disk busy');
+          err.code = 'EPERM';
+          throw err;
+        },
+        unlinkSync: () => {
+          const err = new Error('unlink blocked');
+          err.code = 'EPERM';
+          throw err;
+        }
       }
-    });
+    );
   }, /disk busy/);
 
   assert.ok(leakedTmpPath && fs.existsSync(leakedTmpPath), '故障注入下临时文件句柄被拦截保留');
-  assert.equal(fs.readFileSync(leakedTmpPath, 'utf8'), '', '即使 unlink 失败，敏感临时文件内容也必须先清零防止凭据残留');
+  assert.equal(
+    fs.readFileSync(leakedTmpPath, 'utf8'),
+    '',
+    '即使 unlink 失败，敏感临时文件内容也必须先清零防止凭据残留'
+  );
 });

@@ -26,7 +26,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -49,7 +49,7 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
 
@@ -73,14 +73,19 @@ class CdpClient {
       awaitPromise: true
     });
     if (res?.exceptionDetails) {
-      const desc = res.exceptionDetails.exception?.description || res.exceptionDetails.text || JSON.stringify(res.exceptionDetails);
+      const desc =
+        res.exceptionDetails.exception?.description ||
+        res.exceptionDetails.text ||
+        JSON.stringify(res.exceptionDetails);
       throw new Error(`Page eval error: ${desc}`);
     }
     return res?.result?.value;
   }
 
   close() {
-    try { this.ws.close(); } catch { }
+    try {
+      this.ws.close();
+    } catch {}
   }
 }
 
@@ -90,7 +95,9 @@ test('detectNativeAuxPanelStructure resolves outer focus-scope when nested focus
     const node = {
       parentElement: null,
       children: [],
-      getAttribute(k) { return map.has(k) ? map.get(k) : null; },
+      getAttribute(k) {
+        return map.has(k) ? map.get(k) : null;
+      },
       appendChild(ch) {
         ch.parentElement = node;
         node.children.push(ch);
@@ -99,7 +106,10 @@ test('detectNativeAuxPanelStructure resolves outer focus-scope when nested focus
       closest(sel) {
         let cur = node;
         while (cur) {
-          if (sel === '[data-side-panel-focus-scope="true"]' && cur.getAttribute('data-side-panel-focus-scope') === 'true') {
+          if (
+            sel === '[data-side-panel-focus-scope="true"]' &&
+            cur.getAttribute('data-side-panel-focus-scope') === 'true'
+          ) {
             return cur;
           }
           cur = cur.parentElement;
@@ -113,9 +123,21 @@ test('detectNativeAuxPanelStructure resolves outer focus-scope when nested focus
       querySelectorAll(sel) {
         const res = [];
         const match = (el) => {
-          if (sel.includes('data-side-panel-strip') && el.getAttribute('data-side-panel-strip') === 'true') return true;
-          if (sel.includes('data-side-panel-body') && el.getAttribute('data-side-panel-body') === 'true') return true;
-          if (sel.includes('side-panel-new-tab-button') && el.getAttribute('data-testid') === 'side-panel-new-tab-button') return true;
+          if (
+            sel.includes('data-side-panel-strip') &&
+            el.getAttribute('data-side-panel-strip') === 'true'
+          )
+            return true;
+          if (
+            sel.includes('data-side-panel-body') &&
+            el.getAttribute('data-side-panel-body') === 'true'
+          )
+            return true;
+          if (
+            sel.includes('side-panel-new-tab-button') &&
+            el.getAttribute('data-testid') === 'side-panel-new-tab-button'
+          )
+            return true;
           if (sel === 'button[data-tab-id]' && el.getAttribute('data-tab-id')) return true;
           return false;
         };
@@ -150,21 +172,30 @@ test('detectNativeAuxPanelStructure resolves outer focus-scope when nested focus
 test('meter-renderer bundle includes 2.38.0 three-layer alignment and maximize guard hooks', () => {
   const bundle = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
   assert.ok(
-    bundle.includes('[data-testid="aux-pane-split"][data-split-three-layer-slide] > div[data-ag-aux-sized="true"] > [data-split-sized]{width:100% !important;}'),
+    bundle.includes(
+      '[data-testid="aux-pane-split"][data-split-three-layer-slide] > div[data-ag-aux-sized="true"] > [data-split-sized]{width:100% !important;}'
+    ),
     'AUX_NATIVE_TAB_CSS / host workspace styles must stretch [data-split-sized] to 100% when outer slot is sized'
   );
   assert.ok(
-    bundle.includes('.agy-sheet[data-side-panel-maximized="true"] [data-testid="aux-pane-split"] > div:not(:first-child):not([data-split-sash]):not([data-ag-ws-owned="true"])') &&
-    bundle.includes('max-width:none !important;flex-basis:auto !important;'),
+    bundle.includes(
+      '.agy-sheet[data-side-panel-maximized="true"] [data-testid="aux-pane-split"] > div:not(:first-child):not([data-split-sash]):not([data-ag-ws-owned="true"])'
+    ) && bundle.includes('max-width:none !important;flex-basis:auto !important;'),
     'Maximized state CSS must clear residual inline max-width and flex-basis on outer right slot'
   );
-  assert.ok(bundle.includes('function isHostSidePanelMaximized()'), 'isHostSidePanelMaximized helper must be present');
   assert.ok(
-    bundle.includes("attributeFilter: ['class', 'style', 'data-side-panel-maximized', 'data-split-overlaid']"),
+    bundle.includes('function isHostSidePanelMaximized()'),
+    'isHostSidePanelMaximized helper must be present'
+  );
+  assert.ok(
+    bundle.includes(
+      "attributeFilter: ['class', 'style', 'data-side-panel-maximized', 'data-split-overlaid']"
+    ),
     'Targeted observer must watch data-side-panel-maximized and data-split-overlaid'
   );
   assert.ok(
-    bundle.includes('[data-testid="toggle-maximize-pane"]') && bundle.includes("(ev.shiftKey && k === 'm')"),
+    bundle.includes('[data-testid="toggle-maximize-pane"]') &&
+      bundle.includes("(ev.shiftKey && k === 'm')"),
     'Maximize pane button pointerdown and Ctrl+Shift+M shortcut must trigger layout resync'
   );
 });
@@ -210,32 +241,47 @@ test('real browser geometry: 2.38.0 three-layer split has zero right void when d
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(html);
   });
-  await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
   const port = srv.address().port;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cm-v238-'));
-  const proc = spawn(browserExe, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--window-size=1024,768',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const proc = spawn(
+    browserExe,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=1024,768',
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] }
+  );
 
   let cdp = null;
   t.after(async () => {
-    try { cdp?.close(); } catch { }
-    try { proc.kill(); } catch { }
-    try { srv.close(); } catch { }
-    await new Promise(r => setTimeout(r, 150));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      proc.kill();
+    } catch {}
+    try {
+      srv.close();
+    } catch {}
+    await new Promise((r) => setTimeout(r, 150));
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   });
 
   const wsEndpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Timed out waiting for DevToolsActivePort')), 10000);
+    const timer = setTimeout(
+      () => reject(new Error('Timed out waiting for DevToolsActivePort')),
+      10000
+    );
     let stderrBuf = '';
     proc.stderr.on('data', (chunk) => {
       stderrBuf += chunk.toString('utf8');
@@ -251,11 +297,14 @@ test('real browser geometry: 2.38.0 three-layer split has zero right void when d
     });
   });
 
-  const targetsRes = await fetch(wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'));
+  const targetsRes = await fetch(
+    wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
+  );
   const targets = await targetsRes.json();
-  const pageTarget = targets.find(x => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`))
-    || targets.find(x => x.type === 'page')
-    || targets[0];
+  const pageTarget =
+    targets.find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`)) ||
+    targets.find((x) => x.type === 'page') ||
+    targets[0];
   assert.ok(pageTarget?.webSocketDebuggerUrl, 'Expected page WebSocket debugger URL');
 
   cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
@@ -285,7 +334,11 @@ test('real browser geometry: 2.38.0 three-layer split has zero right void when d
     return { outerLeft: outer.left, outerRight: outer.right, outerWidth: outer.width, innerRight: inner.right, innerWidth: inner.width };
   })()`);
   assert.equal(Math.round(dockedGeom.outerWidth), 533);
-  assert.equal(Math.round(dockedGeom.innerWidth), 533, 'Inner [data-split-sized] must match outer 533px slot width with zero right void');
+  assert.equal(
+    Math.round(dockedGeom.innerWidth),
+    533,
+    'Inner [data-split-sized] must match outer 533px slot width with zero right void'
+  );
   assert.equal(Math.round(dockedGeom.outerRight - dockedGeom.innerRight), 0);
 
   const maxGeom = await cdp.evaluate(`(() => {
@@ -308,7 +361,15 @@ test('real browser geometry: 2.38.0 three-layer split has zero right void when d
     const ir = inner.getBoundingClientRect();
     return { left: r.left, right: r.right, width: r.width, innerWidth: ir.width };
   })()`);
-  assert.equal(Math.round(maxGeom.left), 0, 'Maximized right slot must start at x=0 covering left chat pane');
-  assert.equal(Math.round(maxGeom.width), 1024, 'Maximized right slot must span full 1024px viewport width despite residual max-width');
+  assert.equal(
+    Math.round(maxGeom.left),
+    0,
+    'Maximized right slot must start at x=0 covering left chat pane'
+  );
+  assert.equal(
+    Math.round(maxGeom.width),
+    1024,
+    'Maximized right slot must span full 1024px viewport width despite residual max-width'
+  );
   assert.equal(Math.round(maxGeom.innerWidth), 1024);
 });

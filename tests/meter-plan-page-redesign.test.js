@@ -37,7 +37,8 @@ function createRichTestDom(options = {}) {
       const isClose = Boolean(m[1]);
       const tag = m[2];
       const attrStr = m[3] || '';
-      const selfClose = Boolean(m[4]) || /^(input|br|hr|img|path|circle|rect|ellipse|polygon)$/i.test(tag);
+      const selfClose =
+        Boolean(m[4]) || /^(input|br|hr|img|path|circle|rect|ellipse|polygon)$/i.test(tag);
       if (isClose) {
         if (stack.length > 1) stack.pop();
         continue;
@@ -57,7 +58,10 @@ function createRichTestDom(options = {}) {
 
   function matchesSelector(node, sel) {
     if (!node || !sel) return false;
-    const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
+    const parts = sel
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (parts.length > 1) return parts.some((p) => matchesSelector(node, p));
     if (sel.startsWith('#')) return node.id === sel.slice(1);
     if (sel.startsWith('.')) return node.classList.contains(sel.slice(1));
@@ -99,12 +103,24 @@ function createRichTestDom(options = {}) {
         transition: '',
         filter: '',
         cssText: '',
-        setProperty(k, v) { styleProps.set(k, String(v)); this[k] = String(v); },
-        removeProperty(k) { styleProps.delete(k); delete this[k]; },
-        getPropertyValue(k) { return styleProps.get(k) || this[k] || ''; }
+        setProperty(k, v) {
+          styleProps.set(k, String(v));
+          this[k] = String(v);
+        },
+        removeProperty(k) {
+          styleProps.delete(k);
+          delete this[k];
+        },
+        getPropertyValue(k) {
+          return styleProps.get(k) || this[k] || '';
+        }
       },
-      get firstChild() { return node.children[0] || null; },
-      get className() { return _className; },
+      get firstChild() {
+        return node.children[0] || null;
+      },
+      get className() {
+        return _className;
+      },
       set className(val) {
         _className = String(val || '');
         classSet.clear();
@@ -113,7 +129,9 @@ function createRichTestDom(options = {}) {
       },
       classList: {
         add(...names) {
-          for (const n of names) { if (n) classSet.add(n); }
+          for (const n of names) {
+            if (n) classSet.add(n);
+          }
           _className = Array.from(classSet).join(' ');
           attrs.set('class', _className);
         },
@@ -130,7 +148,9 @@ function createRichTestDom(options = {}) {
           attrs.set('class', _className);
           return on;
         },
-        contains(n) { return classSet.has(n); }
+        contains(n) {
+          return classSet.has(n);
+        }
       },
       get textContent() {
         const own = node._textParts.join('');
@@ -142,7 +162,9 @@ function createRichTestDom(options = {}) {
         node._textParts = [String(v ?? '')];
         _rawInnerHtml = String(v ?? '');
       },
-      get innerHTML() { return _rawInnerHtml; },
+      get innerHTML() {
+        return _rawInnerHtml;
+      },
       set innerHTML(v) {
         _rawInnerHtml = String(v ?? '');
         node._textParts = [];
@@ -160,8 +182,12 @@ function createRichTestDom(options = {}) {
           node.title = sv;
         }
       },
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-      removeAttribute(k) { attrs.delete(k); },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       appendChild(child) {
         if (!child) return child;
         if (child.parentNode) child.remove();
@@ -207,7 +233,9 @@ function createRichTestDom(options = {}) {
         walk(node);
         return out;
       },
-      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return node.querySelectorAll(sel)[0] || null;
+      },
       closest(sel) {
         let cur = node;
         while (cur) {
@@ -232,8 +260,12 @@ function createRichTestDom(options = {}) {
           target: node,
           currentTarget: node,
           defaultPrevented: false,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this._stopped = true; },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this._stopped = true;
+          },
           ...ev
         };
         let cur = node;
@@ -245,17 +277,34 @@ function createRichTestDom(options = {}) {
         }
         return eventObj;
       },
-      _getListeners(type) { return listeners.get(type) || []; },
-      click() { return node.dispatch('click'); },
-      focus() { focusedEl = node; },
-      select() { },
-      getRootNode() { return rootShadow; },
+      _getListeners(type) {
+        return listeners.get(type) || [];
+      },
+      click() {
+        return node.dispatch('click');
+      },
+      focus() {
+        focusedEl = node;
+      },
+      select() {},
+      getRootNode() {
+        return rootShadow;
+      },
       getBoundingClientRect() {
         if (node._rect) return node._rect;
         const txtLen = String(node.textContent || '').length;
-        return { left: 120, top: 140, right: 320, bottom: 176, width: Math.max(80, txtLen * 7.5 + 24), height: 36 };
+        return {
+          left: 120,
+          top: 140,
+          right: 320,
+          bottom: 176,
+          width: Math.max(80, txtLen * 7.5 + 24),
+          height: 36
+        };
       },
-      get offsetWidth() { return 160; }
+      get offsetWidth() {
+        return 160;
+      }
     };
     if (id) node.setAttribute('id', id);
     return node;
@@ -313,7 +362,9 @@ function createRichTestDom(options = {}) {
   elementsById.get('direct-region-wrap').appendChild(elementsById.get('direct-region-trigger'));
   elementsById.get('direct-region-trigger').appendChild(elementsById.get('direct-region-label'));
   elementsById.get('direct-currency-wrap').appendChild(elementsById.get('direct-currency-trigger'));
-  elementsById.get('direct-currency-trigger').appendChild(elementsById.get('direct-currency-label'));
+  elementsById
+    .get('direct-currency-trigger')
+    .appendChild(elementsById.get('direct-currency-label'));
 
   const doc = {
     head,
@@ -356,7 +407,9 @@ function createRichTestDom(options = {}) {
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame: (id) => { rafQueue.delete(id); },
+    cancelAnimationFrame: (id) => {
+      rafQueue.delete(id);
+    },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, []);
       winListeners.get(type).push(fn);
@@ -367,7 +420,9 @@ function createRichTestDom(options = {}) {
       const i = arr.indexOf(fn);
       if (i >= 0) arr.splice(i, 1);
     },
-    setReducedMotion(val) { reducedMotion = Boolean(val); }
+    setReducedMotion(val) {
+      reducedMotion = Boolean(val);
+    }
   };
 
   function flushRaf(nowTs = Date.now() + 1000) {
@@ -387,11 +442,37 @@ function createRichTestDom(options = {}) {
 }
 
 test('1. 全球 105+ 国家/地区目录、纯内联 SVG 圆形国旗缓存与搜索过滤', () => {
-  assert.ok(redesign.PLAN_REGION_CATALOG.length >= 101, `至少包含 AUTO + 100 国家/地区，当前 ${redesign.PLAN_REGION_CATALOG.length}`);
+  assert.ok(
+    redesign.PLAN_REGION_CATALOG.length >= 101,
+    `至少包含 AUTO + 100 国家/地区，当前 ${redesign.PLAN_REGION_CATALOG.length}`
+  );
   assert.equal(redesign.PLAN_REGION_CATALOG[0].code, 'AUTO');
-  assert.deepEqual(redesign.GROUP_ORDER, ['all', 'hot', 'asia', 'europe', 'americas', 'oceania', 'mea']);
+  assert.deepEqual(redesign.GROUP_ORDER, [
+    'all',
+    'hot',
+    'asia',
+    'europe',
+    'americas',
+    'oceania',
+    'mea'
+  ]);
 
-  for (const code of ['AUTO', 'US', 'TW', 'TR', 'JP', 'KR', 'GB', 'DE', 'FR', 'BR', 'AU', 'NG', 'ZA', 'IS']) {
+  for (const code of [
+    'AUTO',
+    'US',
+    'TW',
+    'TR',
+    'JP',
+    'KR',
+    'GB',
+    'DE',
+    'FR',
+    'BR',
+    'AU',
+    'NG',
+    'ZA',
+    'IS'
+  ]) {
     const svg1 = redesign.renderRegionFlagSvg(code, 22);
     const svg2 = redesign.renderRegionFlagSvg(code, 22);
     assert.equal(svg1, svg2, `${code} SVG 应命中缓存且输出稳定`);
@@ -400,7 +481,10 @@ test('1. 全球 105+ 国家/地区目录、纯内联 SVG 圆形国旗缓存与�
     assert.equal(/[\u{1F1E6}-\u{1F1FF}]/u.test(svg1), false, `${code} SVG 严禁系统 Emoji 国旗`);
   }
 
-  const modSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'plan-page-redesign.js'), 'utf8');
+  const modSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'plan-page-redesign.js'),
+    'utf8'
+  );
   assert.equal(/jpchen0319/i.test(modSrc), false, '不得包含原型个人假邮箱');
   assert.equal(/249\.99/.test(modSrc), false, '不得把原型假价格 $249.99 当真实价表');
 });
@@ -409,7 +493,12 @@ test('2. 四档套餐切换材质映射（Free / Pro / Ultra 5x / Ultra 20x）�
   const dom = createRichTestDom();
   let statePlan = core.resolveEffectivePlanStatus(
     { status: 'identified', tierKey: 'ultra', tierName: 'Google AI Ultra', email: 'u@example.com' },
-    { priceMode: 'preset', subscriptionCountry: 'US 美国', subscriptionRegion: 'US 美国', region: 'US 美国' }
+    {
+      priceMode: 'preset',
+      subscriptionCountry: 'US 美国',
+      subscriptionRegion: 'US 美国',
+      region: 'US 美国'
+    }
   );
 
   const ctrl = redesign.createPlanPageRedesignController({
@@ -422,7 +511,12 @@ test('2. 四档套餐切换材质映射（Free / Pro / Ultra 5x / Ultra 20x）�
     getPlanStatus: () => statePlan,
     onSelectTier: (tierId) => {
       statePlan = core.resolveEffectivePlanStatus(
-        { status: 'identified', tierKey: 'ultra', tierName: 'Google AI Ultra', email: 'u@example.com' },
+        {
+          status: 'identified',
+          tierKey: 'ultra',
+          tierName: 'Google AI Ultra',
+          email: 'u@example.com'
+        },
         {
           planTierOverride: tierId,
           priceMode: 'preset',
@@ -450,9 +544,18 @@ test('2. 四档套餐切换材质映射（Free / Pro / Ultra 5x / Ultra 20x）�
   for (const [tierId, expectedVisual, expectedBadge, expectedMult] of cases) {
     const meta = ctrl.setTier(tierId);
     assert.equal(meta.visualTier, expectedVisual);
-    assert.equal(dom.elementsById.get('plan-summary-bar').getAttribute('data-tier'), expectedVisual);
-    assert.equal(dom.elementsById.get('plan-detail-card').getAttribute('data-tier'), expectedVisual);
-    assert.equal(dom.elementsById.get('plan-summary-price-badge').getAttribute('data-tier'), expectedVisual);
+    assert.equal(
+      dom.elementsById.get('plan-summary-bar').getAttribute('data-tier'),
+      expectedVisual
+    );
+    assert.equal(
+      dom.elementsById.get('plan-detail-card').getAttribute('data-tier'),
+      expectedVisual
+    );
+    assert.equal(
+      dom.elementsById.get('plan-summary-price-badge').getAttribute('data-tier'),
+      expectedVisual
+    );
     assert.equal(dom.elementsById.get('plan-summary-tier-badge').textContent, expectedBadge);
     assert.equal(dom.elementsById.get('plan-detail-tier-badge').textContent, expectedBadge);
     assert.equal(dom.elementsById.get('plan-mult-tier-badge').textContent, expectedBadge);
@@ -460,11 +563,17 @@ test('2. 四档套餐切换材质映射（Free / Pro / Ultra 5x / Ultra 20x）�
   }
 
   ctrl.setPrefs({ platinumPreset: 'pt950', goldPreset: 'neon' }, { persist: false });
-  assert.equal(dom.elementsById.get('plan-detail-card').getAttribute('data-platinum-preset'), 'pt950');
+  assert.equal(
+    dom.elementsById.get('plan-detail-card').getAttribute('data-platinum-preset'),
+    'pt950'
+  );
   assert.equal(dom.elementsById.get('plan-detail-card').getAttribute('data-gold-preset'), 'neon');
 
   const css = redesign.buildPlanRedesignCss();
-  assert.match(css, /linear-gradient\(125deg,\s*#fffdf7 0%,\s*#f3ede2 26%,\s*#ddd2be 50%,\s*#b6a892 76%,\s*#7c705f 100%\)/i);
+  assert.match(
+    css,
+    /linear-gradient\(125deg,\s*#fffdf7 0%,\s*#f3ede2 26%,\s*#ddd2be 50%,\s*#b6a892 76%,\s*#7c705f 100%\)/i
+  );
   assert.match(css, /repeating-linear-gradient\(118deg/);
   assert.match(css, /#be3e6c 0%,\s*#c67b2e 34%,\s*#7c3aed 68%,\s*#0f8678 100%/i);
   assert.equal(css.includes('💎'), false, '样式中不得包含钻石图标');
@@ -481,8 +590,15 @@ test('3. 价格胶囊三种动效（slot / focus / count）、差价浮标与 pr
   const deltaEl = dom.elementsById.get('plan-summary-price-delta');
 
   const r0 = animator.apply({
-    badgeEl, priceValEl, priceCnyEl, deltaEl,
-    symbol: '$', num: 19.99, cycle: '/月', cnyText: '· ≈ ¥134.3 CNY', cnyNum: 134.3,
+    badgeEl,
+    priceValEl,
+    priceCnyEl,
+    deltaEl,
+    symbol: '$',
+    num: 19.99,
+    cycle: '/月',
+    cnyText: '· ≈ ¥134.3 CNY',
+    cnyNum: 134.3,
     prefs: { priceAnim: 'slot', priceMs: 460, showDelta: true },
     lang: 'zh-CN'
   });
@@ -490,8 +606,15 @@ test('3. 价格胶囊三种动效（slot / focus / count）、差价浮标与 pr
   assert.equal(priceValEl.textContent, '$19.99/月');
 
   const r1 = animator.apply({
-    badgeEl, priceValEl, priceCnyEl, deltaEl,
-    symbol: '$', num: 99.99, cycle: '/月', cnyText: '· ≈ ¥671.9 CNY', cnyNum: 671.9,
+    badgeEl,
+    priceValEl,
+    priceCnyEl,
+    deltaEl,
+    symbol: '$',
+    num: 99.99,
+    cycle: '/月',
+    cnyText: '· ≈ ¥671.9 CNY',
+    cnyNum: 671.9,
     prefs: { priceAnim: 'slot', priceMs: 460, showDelta: true },
     lang: 'zh-CN'
   });
@@ -500,13 +623,23 @@ test('3. 价格胶囊三种动效（slot / focus / count）、差价浮标与 pr
   assert.ok(badgeEl.classList.contains('is-rise'));
   assert.ok(badgeEl.classList.contains('is-sweeping'));
   assert.ok(priceValEl.querySelector('.ag-pt-slot-wrap'), 'slot 模式必须渲染滚轮老虎机容器');
-  assert.ok(priceValEl.querySelectorAll('.ag-pt-slot-reel').length >= 4, 'slot 模式必须逐位生成数字滚轮');
+  assert.ok(
+    priceValEl.querySelectorAll('.ag-pt-slot-reel').length >= 4,
+    'slot 模式必须逐位生成数字滚轮'
+  );
   assert.match(deltaEl.textContent, /^\+¥/);
   assert.ok(deltaEl.classList.contains('is-active'));
 
   const r2 = animator.apply({
-    badgeEl, priceValEl, priceCnyEl, deltaEl,
-    symbol: '¥', num: 2900, cycle: '/月', cnyText: '· ≈ ¥123.3 CNY', cnyNum: 123.3,
+    badgeEl,
+    priceValEl,
+    priceCnyEl,
+    deltaEl,
+    symbol: '¥',
+    num: 2900,
+    cycle: '/月',
+    cnyText: '· ≈ ¥123.3 CNY',
+    cnyNum: 123.3,
     prefs: { priceAnim: 'focus', priceMs: 460, showDelta: true },
     lang: 'zh-CN'
   });
@@ -517,8 +650,15 @@ test('3. 价格胶囊三种动效（slot / focus / count）、差价浮标与 pr
   assert.match(deltaEl.textContent, /^-¥/);
 
   const r3 = animator.apply({
-    badgeEl, priceValEl, priceCnyEl, deltaEl,
-    symbol: '¥', num: 0, cycle: '/月', cnyText: '· 免费', cnyNum: 0,
+    badgeEl,
+    priceValEl,
+    priceCnyEl,
+    deltaEl,
+    symbol: '¥',
+    num: 0,
+    cycle: '/月',
+    cnyText: '· 免费',
+    cnyNum: 0,
     prefs: { priceAnim: 'count', priceMs: 200, showDelta: true },
     lang: 'zh-CN'
   });
@@ -529,8 +669,15 @@ test('3. 价格胶囊三种动效（slot / focus / count）、差价浮标与 pr
 
   dom.win.setReducedMotion(true);
   const r4 = animator.apply({
-    badgeEl, priceValEl, priceCnyEl, deltaEl,
-    symbol: '$', num: 199.99, cycle: '/月', cnyText: '· ≈ ¥1343.9 CNY', cnyNum: 1343.9,
+    badgeEl,
+    priceValEl,
+    priceCnyEl,
+    deltaEl,
+    symbol: '$',
+    num: 199.99,
+    cycle: '/月',
+    cnyText: '· ≈ ¥1343.9 CNY',
+    cnyNum: 1343.9,
     prefs: { priceAnim: 'slot', priceMs: 460, showDelta: true },
     lang: 'zh-CN'
   });
@@ -571,16 +718,30 @@ test('4. 三个 3D 滚轮：键盘导航、确认/取消、焦点返回、视口
     getCore: () => core,
     getLang: () => 'zh-CN',
     getPlanStatus: () => statePlan,
-    closePlanDropdowns: () => { events.closedDropdowns += 1; },
-    onSelectAccountRegion: (val) => { events.account = val; },
-    onSelectBillingCountry: (item) => { events.country = item.code; },
-    onSelectBillingCurrency: (curCode) => { events.currency = curCode; }
+    closePlanDropdowns: () => {
+      events.closedDropdowns += 1;
+    },
+    onSelectAccountRegion: (val) => {
+      events.account = val;
+    },
+    onSelectBillingCountry: (item) => {
+      events.country = item.code;
+    },
+    onSelectBillingCurrency: (curCode) => {
+      events.currency = curCode;
+    }
   });
 
   ctrl.syncPlanRedesignUi(statePlan);
-  assert.equal(dom.elementsById.get('plan-cross-region-pill').classList.contains('is-hidden'), false);
+  assert.equal(
+    dom.elementsById.get('plan-cross-region-pill').classList.contains('is-hidden'),
+    false
+  );
   assert.match(dom.elementsById.get('plan-cross-region-pill').textContent, /跨区独立/);
-  assert.equal(dom.elementsById.get('plan-indep-currency-pill').classList.contains('is-hidden'), true);
+  assert.equal(
+    dom.elementsById.get('plan-indep-currency-pill').classList.contains('is-hidden'),
+    true
+  );
 
   const accWheel = ctrl.openWheel('account', accTrig);
   assert.ok(accWheel);
@@ -625,7 +786,11 @@ test('4. 三个 3D 滚轮：键盘导航、确认/取消、焦点返回、视口
 
   const curTrig = dom.elementsById.get('direct-currency-trigger');
   const curWheel = ctrl.openWheel('currency', curTrig);
-  assert.equal(curWheel.items.some((x) => x.code === 'AUTO'), false, '订阅币种滚轮不得包含 AUTO');
+  assert.equal(
+    curWheel.items.some((x) => x.code === 'AUTO'),
+    false,
+    '订阅币种滚轮不得包含 AUTO'
+  );
   curWheel.qEl.value = 'USD';
   curWheel.qEl.dispatch('input', { target: { value: 'USD' } });
   assert.equal(curWheel.items[0].curCode, 'USD');
@@ -637,16 +802,29 @@ test('4. 三个 3D 滚轮：键盘导航、确认/取消、焦点返回、视口
 });
 
 test('5. 原 TXT 四个边界闭环：独立币种切套餐换算 / 行内编辑清理 / 打开滚轮同步刷新 / Free 0 元态', () => {
-
   const trProUsd = redesign.calcPlanPriceForCountryAndCurrency(core, 'TR 土耳其', 'USD', 'pro');
   const trU5Usd = redesign.calcPlanPriceForCountryAndCurrency(core, 'TR 土耳其', 'USD', 'ultra_5x');
-  const trU20Usd = redesign.calcPlanPriceForCountryAndCurrency(core, 'TR 土耳其', 'USD', 'ultra_20x');
+  const trU20Usd = redesign.calcPlanPriceForCountryAndCurrency(
+    core,
+    'TR 土耳其',
+    'USD',
+    'ultra_20x'
+  );
 
   assert.equal(trProUsd.isIndependentCurrency, true);
   assert.equal(trProUsd.currency, 'USD');
-  assert.ok(trProUsd.amount > 10 && trProUsd.amount < 30, `TR Pro 换算 USD 应约 $17.22，实际 ${trProUsd.amount}`);
-  assert.ok(trU5Usd.amount > 80 && trU5Usd.amount < 120, `TR Ultra 5x 换算 USD 应约 $94.01，实际 ${trU5Usd.amount}`);
-  assert.ok(trU20Usd.amount > 150 && trU20Usd.amount < 210, `TR Ultra 20x 换算 USD 应约 $178.12，实际 ${trU20Usd.amount}`);
+  assert.ok(
+    trProUsd.amount > 10 && trProUsd.amount < 30,
+    `TR Pro 换算 USD 应约 $17.22，实际 ${trProUsd.amount}`
+  );
+  assert.ok(
+    trU5Usd.amount > 80 && trU5Usd.amount < 120,
+    `TR Ultra 5x 换算 USD 应约 $94.01，实际 ${trU5Usd.amount}`
+  );
+  assert.ok(
+    trU20Usd.amount > 150 && trU20Usd.amount < 210,
+    `TR Ultra 20x 换算 USD 应约 $178.12，实际 ${trU20Usd.amount}`
+  );
   assert.notEqual(trU5Usd.amount, 4749.99, '严禁把 TRY 原数值硬塞进 USD');
 
   const dom = createRichTestDom();
@@ -671,10 +849,17 @@ test('5. 原 TXT 四个边界闭环：独立币种切套餐换算 / 行内编辑
     getCore: () => core,
     getLang: () => 'zh-CN',
     getPlanStatus: () => statePlan,
-    onSaveInlineCustomAmount: (v) => { savedInlineVal = v; },
+    onSaveInlineCustomAmount: (v) => {
+      savedInlineVal = v;
+    },
     onSelectTier: (tierId) => {
       statePlan = core.resolveEffectivePlanStatus(
-        { status: 'identified', tierKey: 'pro', tierName: 'Google AI Pro', email: 'edge@example.com' },
+        {
+          status: 'identified',
+          tierKey: 'pro',
+          tierName: 'Google AI Pro',
+          email: 'edge@example.com'
+        },
         {
           planTierOverride: tierId,
           subscriptionCountry: 'JP 日本',
@@ -694,7 +879,11 @@ test('5. 原 TXT 四个边界闭环：独立币种切套餐换算 / 行内编辑
 
   ctrl.setTier('ultra_5x');
   assert.equal(ctrl.isInlineEditing(), false);
-  assert.equal(dom.elementsById.get('p-det-price').querySelector('input'), null, '切套餐后必须清理残留行内编辑 input');
+  assert.equal(
+    dom.elementsById.get('p-det-price').querySelector('input'),
+    null,
+    '切套餐后必须清理残留行内编辑 input'
+  );
 
   const wheel = ctrl.openWheel('country', dom.elementsById.get('direct-region-trigger'));
   assert.ok(wheel);
@@ -747,25 +936,28 @@ test('7. 跨区与独立币种保存及刷新/重启恢复一致性（独立临�
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-plan-redesign-persist-'));
   try {
     const email = 'cross_region_test@example.invalid';
-    const saveRes = savePluginSettings({
-      email,
-      customPlan: {
-        planTierOverride: 'ultra_5x',
-        accountRegion: 'TW 中国台湾',
-        country: 'TW 中国台湾',
-        subscriptionCountry: 'TR 土耳其',
-        subscriptionRegion: 'TR 土耳其',
-        region: 'TR 土耳其',
-        subscriptionCurrency: 'USD',
-        currency: 'USD',
-        currencySource: 'custom',
-        priceMode: 'preset',
-        priceAnim: 'focus',
-        platinumPreset: 'pt950',
-        goldPreset: 'champagne',
-        showDelta: false
-      }
-    }, { agDir: tmpDir });
+    const saveRes = savePluginSettings(
+      {
+        email,
+        customPlan: {
+          planTierOverride: 'ultra_5x',
+          accountRegion: 'TW 中国台湾',
+          country: 'TW 中国台湾',
+          subscriptionCountry: 'TR 土耳其',
+          subscriptionRegion: 'TR 土耳其',
+          region: 'TR 土耳其',
+          subscriptionCurrency: 'USD',
+          currency: 'USD',
+          currencySource: 'custom',
+          priceMode: 'preset',
+          priceAnim: 'focus',
+          platinumPreset: 'pt950',
+          goldPreset: 'champagne',
+          showDelta: false
+        }
+      },
+      { agDir: tmpDir }
+    );
     assert.equal(saveRes.ok, true);
 
     const loaded = getPluginSettings({ agDir: tmpDir, email });
@@ -784,8 +976,18 @@ test('7. 跨区与独立币种保存及刷新/重启恢复一致性（独立临�
     assert.equal(restored.subscriptionCountry, 'TR 土耳其');
     assert.equal(restored.subscriptionCurrency, 'USD');
     assert.equal(restored.tierSpecKey, 'ultra_5x');
-    assert.equal(redesign.isCrossRegionState(restored.accountRegion, restored.subscriptionCountry), true);
-    assert.equal(redesign.isIndependentCurrencyState(restored.subscriptionCountry, restored.subscriptionCurrency, core), true);
+    assert.equal(
+      redesign.isCrossRegionState(restored.accountRegion, restored.subscriptionCountry),
+      true
+    );
+    assert.equal(
+      redesign.isIndependentCurrencyState(
+        restored.subscriptionCountry,
+        restored.subscriptionCurrency,
+        core
+      ),
+      true
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -867,7 +1069,10 @@ test('8. 指针拖拽惯性、行内实付保存/取消与高精度套餐下拉�
 });
 
 test('9. 公共接线端到端：全局去钻石图标、meter-core 独立币种换算与 collector 外观偏好持久化恢复', () => {
-  const tplSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
+  const tplSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+    'utf8'
+  );
   const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
   assert.equal(tplSrc.includes('\uD83D\uDC8E'), false, 'template.html 严禁残留钻石图标');
   assert.equal(i18nSrc.includes('\uD83D\uDC8E'), false, 'i18n.js 严禁残留钻石图标');
@@ -877,7 +1082,12 @@ test('9. 公共接线端到端：全局去钻石图标、meter-core 独立币种
     assert.equal(raw.includes('\uD83D\uDC8E'), false, `locales/${lf} 严禁残留钻石图标`);
   }
 
-  const liveUltra = { status: 'identified', tierKey: 'ultra', tierName: 'Google AI Ultra', email: 'indep@example.invalid' };
+  const liveUltra = {
+    status: 'identified',
+    tierKey: 'ultra',
+    tierName: 'Google AI Ultra',
+    email: 'indep@example.invalid'
+  };
   const effU5 = core.resolveEffectivePlanStatus(liveUltra, {
     planTierOverride: 'ultra_5x',
     subscriptionCountry: 'TR 土耳其',
@@ -890,7 +1100,10 @@ test('9. 公共接线端到端：全局去钻石图标、meter-core 独立币种
   });
   assert.equal(effU5.currency, 'USD');
   assert.equal(effU5.priceSource, 'preset_converted');
-  assert.ok(effU5.actualPricePaid > 80 && effU5.actualPricePaid < 120, `TR ultra_5x 独立 USD 应约 $94.01，实际 ${effU5.actualPricePaid}`);
+  assert.ok(
+    effU5.actualPricePaid > 80 && effU5.actualPricePaid < 120,
+    `TR ultra_5x 独立 USD 应约 $94.01，实际 ${effU5.actualPricePaid}`
+  );
 
   const effU20 = core.resolveEffectivePlanStatus(liveUltra, {
     planTierOverride: 'ultra_20x',
@@ -904,20 +1117,26 @@ test('9. 公共接线端到端：全局去钻石图标、meter-core 独立币种
   });
   assert.equal(effU20.currency, 'USD');
   assert.equal(effU20.priceSource, 'preset_converted');
-  assert.ok(effU20.actualPricePaid > 150 && effU20.actualPricePaid < 210, `TR ultra_20x 独立 USD 应约 $178.12，实际 ${effU20.actualPricePaid}`);
+  assert.ok(
+    effU20.actualPricePaid > 150 && effU20.actualPricePaid < 210,
+    `TR ultra_20x 独立 USD 应约 $178.12，实际 ${effU20.actualPricePaid}`
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-plan-prefs-persist-'));
   try {
     const email = 'prefs_restore@example.invalid';
-    savePluginSettings({
-      email,
-      customPlan: {
-        priceAnim: 'count',
-        platinumPreset: 'champagnePt',
-        goldPreset: 'neon',
-        showDelta: false
-      }
-    }, { agDir: tmpDir });
+    savePluginSettings(
+      {
+        email,
+        customPlan: {
+          priceAnim: 'count',
+          platinumPreset: 'champagnePt',
+          goldPreset: 'neon',
+          showDelta: false
+        }
+      },
+      { agDir: tmpDir }
+    );
     const loaded = getPluginSettings({ agDir: tmpDir, email });
     assert.equal(loaded.customPlan.priceAnim, 'count');
     assert.equal(loaded.customPlan.platinumPreset, 'champagnePt');
@@ -941,8 +1160,14 @@ test('9. 公共接线端到端：全局去钻石图标、meter-core 独立币种
 });
 
 test('10. 构建后 meter-renderer.js 沙箱集成：setPlanTier、跨区解耦与独立币种切换', async () => {
-  const builtRenderer = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
-  assert.ok(builtRenderer.includes('createPlanPageRedesignController'), '构建产物必须注入 plan-page-redesign 模块');
+  const builtRenderer = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
+  assert.ok(
+    builtRenderer.includes('createPlanPageRedesignController'),
+    '构建产物必须注入 plan-page-redesign 模块'
+  );
 
   const dom = createRichTestDom();
   const savedPayloads = [];
@@ -958,17 +1183,20 @@ test('10. 构建后 meter-renderer.js 沙箱集成：setPlanTier、跨区解耦�
   const host = origCreate('div');
   host.setAttribute('id', 'ag-context-meter');
   host.attachShadow = () => {
-    Object.defineProperty(dom.rootShadow, 'innerHTML', { set() { }, configurable: true });
+    Object.defineProperty(dom.rootShadow, 'innerHTML', { set() {}, configurable: true });
     return dom.rootShadow;
   };
   let first = true;
   dom.doc.createElement = (tag) => {
-    if (first) { first = false; return host; }
+    if (first) {
+      first = false;
+      return host;
+    }
     return origCreate(tag);
   };
   dom.win.__APP_CONFIG__ = { csrfToken: 'test' };
   dom.win.contextMeterAPI = {
-    scan: () => new Promise(() => { }),
+    scan: () => new Promise(() => {}),
     getSettings: async () => ({ ok: true, customPlan: null }),
     saveSettings: async (req) => {
       savedPayloads.push(req);
@@ -977,18 +1205,25 @@ test('10. 构建后 meter-renderer.js 沙箱集成：setPlanTier、跨区解耦�
   };
 
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-1111-1111-111111111111'
+    },
     document: dom.doc,
     window: dom.win,
     __AGContextMeterCore: core,
     AbortController: global.AbortController,
     Date,
     performance: global.performance,
-    setTimeout: (cb) => { if (typeof cb === 'function') setTimeout(cb, 0); return 1; },
-    clearTimeout: () => { },
+    setTimeout: (cb) => {
+      if (typeof cb === 'function') setTimeout(cb, 0);
+      return 1;
+    },
+    clearTimeout: () => {},
     setInterval: () => 1,
-    clearInterval: () => { },
-    fetch: () => new Promise(() => { }),
+    clearInterval: () => {},
+    fetch: () => new Promise(() => {}),
     requestAnimationFrame: dom.win.requestAnimationFrame,
     cancelAnimationFrame: dom.win.cancelAnimationFrame
   };
@@ -1010,7 +1245,12 @@ test('10. 构建后 meter-renderer.js 沙箱集成：setPlanTier、跨区解耦�
       flowCredits: { available: 500, monthly: 750000 }
     },
     planStatus: core.resolveEffectivePlanStatus(
-      { status: 'identified', tierKey: 'ultra', tierName: 'Google AI Ultra', email: 'e2e@example.invalid' },
+      {
+        status: 'identified',
+        tierKey: 'ultra',
+        tierName: 'Google AI Ultra',
+        email: 'e2e@example.invalid'
+      },
       {
         accountRegion: 'TW 中国台湾',
         country: 'TW 中国台湾',
@@ -1039,13 +1279,19 @@ test('10. 构建后 meter-renderer.js 沙箱集成：setPlanTier、跨区解耦�
   const afterCur = api.getPlanSettings();
   assert.equal(afterCur.currency, 'USD');
   assert.match(afterCur.subscriptionRegion, /土耳其/);
-  assert.ok(afterCur.actualPricePaid > 80 && afterCur.actualPricePaid < 120, `TR 5x 独立 USD 换算应约 $94.01，实际 ${afterCur.actualPricePaid}`);
+  assert.ok(
+    afterCur.actualPricePaid > 80 && afterCur.actualPricePaid < 120,
+    `TR 5x 独立 USD 换算应约 $94.01，实际 ${afterCur.actualPricePaid}`
+  );
 
   api.setPlanTier('ultra_20x');
   const afterU20 = api.getPlanSettings();
   assert.equal(dom.elementsById.get('plan-summary-bar').getAttribute('data-tier'), 'ultra20');
   assert.equal(afterU20.currency, 'USD');
-  assert.ok(afterU20.actualPricePaid > 150 && afterU20.actualPricePaid < 210, `TR 20x 独立 USD 换算应约 $178.12，实际 ${afterU20.actualPricePaid}`);
+  assert.ok(
+    afterU20.actualPricePaid > 150 && afterU20.actualPricePaid < 210,
+    `TR 20x 独立 USD 换算应约 $178.12，实际 ${afterU20.actualPricePaid}`
+  );
 
   api.setPlanTier('free');
   assert.equal(dom.elementsById.get('plan-summary-bar').getAttribute('data-tier'), 'free');
@@ -1058,8 +1304,20 @@ test('11. 第三轮第 3 项：3D 滚轮点击全部 7 大洲筛选不关窗、�
   const dom = createRichTestDom();
   let confirmedItems = [];
   const ps = core.resolveEffectivePlanStatus(
-    { status: 'identified', tierKey: 'ultra_20x', tierName: 'Google AI Ultra 20x', email: 'wheel@example.invalid' },
-    { subscriptionCountry: 'US', subscriptionRegion: 'US', region: 'US', subscriptionCurrency: 'USD', currency: 'USD', priceMode: 'preset' }
+    {
+      status: 'identified',
+      tierKey: 'ultra_20x',
+      tierName: 'Google AI Ultra 20x',
+      email: 'wheel@example.invalid'
+    },
+    {
+      subscriptionCountry: 'US',
+      subscriptionRegion: 'US',
+      region: 'US',
+      subscriptionCurrency: 'USD',
+      currency: 'USD',
+      priceMode: 'preset'
+    }
   );
   const ctrl = redesign.createPlanPageRedesignController({
     win: dom.win,
@@ -1081,31 +1339,59 @@ test('11. 第三轮第 3 项：3D 滚轮点击全部 7 大洲筛选不关窗、�
   assert.equal(chips.length, 7, '应存在全部 7 个大洲/地区分组按钮');
   for (const chip of chips) {
     const grp = chip.getAttribute('data-grp');
-    dom.doc.dispatchDoc('pointerdown', { target: chip, composedPath: () => [chip, wheel.chipsEl, wheel.cardEl] });
-    wheel.chipsEl.dispatch('click', { target: chip, composedPath: () => [chip, wheel.chipsEl, wheel.cardEl] });
-    dom.doc.dispatchDoc('pointerup', { target: chip, composedPath: () => [chip, wheel.chipsEl, wheel.cardEl] });
-    dom.doc.dispatchDoc('click', { target: chip, composedPath: () => [chip, wheel.chipsEl, wheel.cardEl] });
+    dom.doc.dispatchDoc('pointerdown', {
+      target: chip,
+      composedPath: () => [chip, wheel.chipsEl, wheel.cardEl]
+    });
+    wheel.chipsEl.dispatch('click', {
+      target: chip,
+      composedPath: () => [chip, wheel.chipsEl, wheel.cardEl]
+    });
+    dom.doc.dispatchDoc('pointerup', {
+      target: chip,
+      composedPath: () => [chip, wheel.chipsEl, wheel.cardEl]
+    });
+    dom.doc.dispatchDoc('click', {
+      target: chip,
+      composedPath: () => [chip, wheel.chipsEl, wheel.cardEl]
+    });
     assert.ok(ctrl.getActiveWheel(), `点击大洲分组 ${grp} 后滚轮必须保持打开`);
     assert.equal(wheel.group, grp);
   }
   const allChip = chips[0];
-  wheel.chipsEl.dispatch('click', { target: allChip, composedPath: () => [allChip, wheel.chipsEl, wheel.cardEl] });
+  wheel.chipsEl.dispatch('click', {
+    target: allChip,
+    composedPath: () => [allChip, wheel.chipsEl, wheel.cardEl]
+  });
   assert.ok(wheel.items.length > 10);
 
   const startPos = wheel.pos;
-  dom.doc.dispatchDoc('pointerdown', { target: wheel.vpEl, composedPath: () => [wheel.vpEl, wheel.cardEl] });
+  dom.doc.dispatchDoc('pointerdown', {
+    target: wheel.vpEl,
+    composedPath: () => [wheel.vpEl, wheel.cardEl]
+  });
   wheel.vpEl.dispatch('pointerdown', { button: 0, clientX: 180, clientY: 220, pointerId: 7 });
   assert.ok(wheel.vpEl.classList.contains('is-dragging'), '拖拽中视口应带 is-dragging 状态类');
   wheel.vpEl.dispatch('pointermove', { clientX: 180, clientY: 110, pointerId: 7 });
   assert.ok(wheel.pos > startPos + 1, '向上拖动应平滑增加滚轮位移');
   assert.equal(wheel.dragMoved, true);
   const outsideNode = dom.doc.createElement('div');
-  dom.doc.dispatchDoc('pointerup', { target: outsideNode, composedPath: () => [outsideNode, dom.doc.body] });
+  dom.doc.dispatchDoc('pointerup', {
+    target: outsideNode,
+    composedPath: () => [outsideNode, dom.doc.body]
+  });
   wheel.vpEl.dispatch('pointerup', { pointerId: 7 });
   assert.equal(wheel.vpEl.classList.contains('is-dragging'), false, '松手后应移除 is-dragging');
-  dom.doc.dispatchDoc('click', { target: outsideNode, composedPath: () => [outsideNode, dom.doc.body] });
+  dom.doc.dispatchDoc('click', {
+    target: outsideNode,
+    composedPath: () => [outsideNode, dom.doc.body]
+  });
   assert.ok(ctrl.getActiveWheel(), '滚轮内按下并拖出边界松手产生的合成 click 绝不能关闭滚轮');
-  assert.equal(ctrl.isWheelPointerActive(), true, '松手保护窗内 isWheelPointerActive 应返回 true 防止 dropdown.js 误关');
+  assert.equal(
+    ctrl.isWheelPointerActive(),
+    true,
+    '松手保护窗内 isWheelPointerActive 应返回 true 防止 dropdown.js 误关'
+  );
   const firstItemNode = wheel.nodes[0];
   if (firstItemNode) firstItemNode.dispatch('click', { target: firstItemNode });
   assert.equal(confirmedItems.length, 0, '拖拽松手后的合成 click 不得误触确认选择');
@@ -1113,13 +1399,29 @@ test('11. 第三轮第 3 项：3D 滚轮点击全部 7 大洲筛选不关窗、�
   ctrl.closeWheel({ restoreFocus: false });
   const wheel2 = ctrl.openWheel('country', dom.elementsById.get('direct-region-trigger'));
   assert.ok(wheel2);
-  dom.doc.dispatchDoc('pointerdown', { target: outsideNode, composedPath: () => [outsideNode, dom.doc.body] });
-  dom.doc.dispatchDoc('pointerup', { target: outsideNode, composedPath: () => [outsideNode, dom.doc.body] });
-  dom.doc.dispatchDoc('click', { target: outsideNode, composedPath: () => [outsideNode, dom.doc.body] });
+  dom.doc.dispatchDoc('pointerdown', {
+    target: outsideNode,
+    composedPath: () => [outsideNode, dom.doc.body]
+  });
+  dom.doc.dispatchDoc('pointerup', {
+    target: outsideNode,
+    composedPath: () => [outsideNode, dom.doc.body]
+  });
+  dom.doc.dispatchDoc('click', {
+    target: outsideNode,
+    composedPath: () => [outsideNode, dom.doc.body]
+  });
   assert.equal(ctrl.getActiveWheel(), null, '起点与点击均在滚轮外时应正常关闭弹窗');
 
-  const dropdownSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'dropdown.js'), 'utf8');
-  assert.match(dropdownSrc, /function isEventInsidePlanWheelOrDropdown/, 'dropdown.js 必须使用统一 composedPath 滚轮防误关检查');
+  const dropdownSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'dropdown.js'),
+    'utf8'
+  );
+  assert.match(
+    dropdownSrc,
+    /function isEventInsidePlanWheelOrDropdown/,
+    'dropdown.js 必须使用统一 composedPath 滚轮防误关检查'
+  );
   assert.match(dropdownSrc, /ag-pw-card/, 'dropdown.js 必须放行 .ag-pw-card 路径');
   assert.match(dropdownSrc, /isWheelPointerActive/, 'dropdown.js 必须尊重滚轮拖拽保护窗');
 
@@ -1163,13 +1465,27 @@ test('12. 第三轮第 4 项：共享金属铁牌 API 准确区分付费与 Free
   assert.equal(mFree.badgeLabel, 'FREE');
   assert.equal(mFree.isPaid, false);
 
-  const mUnk = redesign.resolveAccountVisualTierMeta({ email: 'e@example.com', isActive: false }, null, core);
+  const mUnk = redesign.resolveAccountVisualTierMeta(
+    { email: 'e@example.com', isActive: false },
+    null,
+    core
+  );
   assert.equal(mUnk.unknown, true);
   assert.equal(mUnk.isPaid, false);
 
   const mCrossAccPro = redesign.resolveAccountVisualTierMeta(
-    { email: 'pro.active@example.com', isActive: true, tierCode: 'PRO', planLabel: 'Google AI Pro' },
-    { email: 'old.ultra20@example.com', tierKey: 'ultra', multiplier: 20, tierName: 'Google AI Ultra' },
+    {
+      email: 'pro.active@example.com',
+      isActive: true,
+      tierCode: 'PRO',
+      planLabel: 'Google AI Pro'
+    },
+    {
+      email: 'old.ultra20@example.com',
+      tierKey: 'ultra',
+      multiplier: 20,
+      tierName: 'Google AI Ultra'
+    },
     core
   );
   assert.equal(mCrossAccPro.visualTier, 'pro');
@@ -1183,18 +1499,34 @@ test('12. 第三轮第 4 项：共享金属铁牌 API 准确区分付费与 Free
   assert.match(sharedCss, /data-platinum-preset="pt950"/);
   assert.match(sharedCss, /data-gold-preset="neon"/);
   assert.match(sharedCss, /repeating-linear-gradient\(118deg/);
-  assert.match(sharedCss, /:host\(\[data-theme="light"\]\)\s+\.ag-plan-tier-badge\[data-tier="ultra20"\]/);
-  assert.match(sharedCss, /:host\(\[data-panel-tone="light"\]\)\s+\.ag-plan-tier-badge\[data-tier="ultra20"\]/);
-  assert.doesNotMatch(sharedCss, /:host\(\[data-theme="light"\]\),\s*:host\(\[data-panel-tone="light"\]\)\s+\.ag-plan-tier-badge/);
+  assert.match(
+    sharedCss,
+    /:host\(\[data-theme="light"\]\)\s+\.ag-plan-tier-badge\[data-tier="ultra20"\]/
+  );
+  assert.match(
+    sharedCss,
+    /:host\(\[data-panel-tone="light"\]\)\s+\.ag-plan-tier-badge\[data-tier="ultra20"\]/
+  );
+  assert.doesNotMatch(
+    sharedCss,
+    /:host\(\[data-theme="light"\]\),\s*:host\(\[data-panel-tone="light"\]\)\s+\.ag-plan-tier-badge/
+  );
 
   for (const tier of ['free', 'pro', 'ultra5', 'ultra20']) {
-    const darkBlock = new RegExp(`\\.ag-plan-tier-badge\\[data-tier="${tier}"\\][^{]*\\{[^}]*--t-badge-fg:\\s*#ffffff;`);
-    const lightBlock = new RegExp(`:host\\(\\[data-theme="light"\\]\\)\\s+\\.ag-plan-tier-badge\\[data-tier="${tier}"\\][^{]*\\{[^}]*--t-badge-fg:\\s*#141418;`);
+    const darkBlock = new RegExp(
+      `\\.ag-plan-tier-badge\\[data-tier="${tier}"\\][^{]*\\{[^}]*--t-badge-fg:\\s*#ffffff;`
+    );
+    const lightBlock = new RegExp(
+      `:host\\(\\[data-theme="light"\\]\\)\\s+\\.ag-plan-tier-badge\\[data-tier="${tier}"\\][^{]*\\{[^}]*--t-badge-fg:\\s*#141418;`
+    );
     assert.match(sharedCss, darkBlock, `${tier} 深色铁牌必须使用白字 #ffffff`);
     assert.match(sharedCss, lightBlock, `${tier} 浅色铁牌必须使用黑字 #141418`);
   }
 
-  const settingsUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsUiSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   assert.match(settingsUiSrc, /\.ag-ac-mini-tag\.is-ultra:not\(\.ag-plan-tier-badge\)/);
   assert.match(settingsUiSrc, /\.ag-ac-mini-tag\.is-pro:not\(\.ag-plan-tier-badge\)/);
   assert.match(settingsUiSrc, /\.ag-ac-mini-tag\.is-free:not\(\.ag-plan-tier-badge\)/);
@@ -1215,19 +1547,27 @@ test('13. 订阅美区不跳回欧洲回归：滚轮非中心行单击一步确�
       region: 'EU 欧洲',
       currency: 'EUR'
     };
-    let currentPs = core.resolveEffectivePlanStatus(rawLiveWithEu, {
-      accountRegion: 'US 美国',
-      country: 'US 美国',
-      subscriptionCountry: 'EU 欧洲',
-      subscriptionRegion: 'EU 欧洲',
-      region: 'EU 欧洲',
-      subscriptionCurrency: 'USD',
-      currency: 'USD',
-      currencySource: 'custom',
-      priceMode: 'preset'
-    }, { currentEmail: email });
+    let currentPs = core.resolveEffectivePlanStatus(
+      rawLiveWithEu,
+      {
+        accountRegion: 'US 美国',
+        country: 'US 美国',
+        subscriptionCountry: 'EU 欧洲',
+        subscriptionRegion: 'EU 欧洲',
+        region: 'EU 欧洲',
+        subscriptionCurrency: 'USD',
+        currency: 'USD',
+        currencySource: 'custom',
+        priceMode: 'preset'
+      },
+      { currentEmail: email }
+    );
 
-    assert.equal(currentPs.country, 'US 美国', '显式选择的账号地区 US 美国不得被 rawLive 的 EU 欧洲覆盖');
+    assert.equal(
+      currentPs.country,
+      'US 美国',
+      '显式选择的账号地区 US 美国不得被 rawLive 的 EU 欧洲覆盖'
+    );
     assert.equal(currentPs.subscriptionCountry, 'EU 欧洲');
     assert.equal(currentPs.currency, 'USD');
 
@@ -1262,29 +1602,58 @@ test('13. 订阅美区不跳回欧洲回归：滚轮非中心行单击一步确�
         };
         savePluginSettings({ email, customPlan: nextCustom }, { agDir: tmpDir });
         const saved = getPluginSettings({ agDir: tmpDir, email });
-        currentPs = core.resolveEffectivePlanStatus(rawLiveWithEu, saved.customPlan, { currentEmail: email });
+        currentPs = core.resolveEffectivePlanStatus(rawLiveWithEu, saved.customPlan, {
+          currentEmail: email
+        });
       }
     });
     ctrl.bindDomEvents();
 
     const wheel = ctrl.openWheel('country', dom.elementsById.get('direct-region-trigger'));
     assert.ok(wheel, '应打开订阅国家滚轮弹窗');
-    wheel.vpEl.setPointerCapture = () => { capturedSlots += 1; };
+    wheel.vpEl.setPointerCapture = () => {
+      capturedSlots += 1;
+    };
 
-    const hotChip = wheel.chipsEl.querySelectorAll('.ag-pw-chip').find((c) => c.getAttribute('data-grp') === 'hot');
-    wheel.chipsEl.dispatch('click', { target: hotChip, composedPath: () => [hotChip, wheel.chipsEl, wheel.cardEl] });
-    assert.equal(wheel.items[Math.round(wheel.pos)].code, 'EU', '切换至包含当前国家的常用分组时应保持指向当前已选国家 EU');
+    const hotChip = wheel.chipsEl
+      .querySelectorAll('.ag-pw-chip')
+      .find((c) => c.getAttribute('data-grp') === 'hot');
+    wheel.chipsEl.dispatch('click', {
+      target: hotChip,
+      composedPath: () => [hotChip, wheel.chipsEl, wheel.cardEl]
+    });
+    assert.equal(
+      wheel.items[Math.round(wheel.pos)].code,
+      'EU',
+      '切换至包含当前国家的常用分组时应保持指向当前已选国家 EU'
+    );
 
     const usIdx = wheel.items.findIndex((x) => x.code === 'US');
     assert.ok(usIdx >= 0 && usIdx !== Math.round(wheel.pos), 'US 美国此时处于非中心行');
     const usNode = wheel.nodes[usIdx];
-    wheel.vpEl.dispatch('pointerdown', { button: 0, clientX: 160, clientY: 120, pointerId: 9, target: usNode });
+    wheel.vpEl.dispatch('pointerdown', {
+      button: 0,
+      clientX: 160,
+      clientY: 120,
+      pointerId: 9,
+      target: usNode
+    });
     assert.equal(capturedSlots, 0, 'pointerdown 阶段绝不可提前 setPointerCapture 吞没子项点击');
-    wheel.vpEl.dispatch('pointerup', { button: 0, clientX: 160, clientY: 121, pointerId: 9, target: usNode });
+    wheel.vpEl.dispatch('pointerup', {
+      button: 0,
+      clientX: 160,
+      clientY: 121,
+      pointerId: 9,
+      target: usNode
+    });
 
     assert.deepEqual(confirmedCodes, ['US'], '单击非中心行 US 美国应一步直接确认 US 并关闭弹窗');
     assert.equal(ctrl.getActiveWheel(), null, '确认后弹窗应立即关闭');
-    assert.equal(currentPs.subscriptionCountry, 'US 美国', '保存后订阅国家必须稳定为 US 美国，绝不跳回 EU 欧洲');
+    assert.equal(
+      currentPs.subscriptionCountry,
+      'US 美国',
+      '保存后订阅国家必须稳定为 US 美国，绝不跳回 EU 欧洲'
+    );
     assert.equal(currentPs.regionSource, 'custom');
     assert.equal(currentPs.currency, 'USD', '订阅币种必须稳定为 USD，绝不被洗成 EUR');
     assert.equal(currentPs.actualPricePaid, 199.99, 'Ultra 20x 美区官方参考价应为 $199.99');

@@ -18,18 +18,40 @@ const kernelXray = require('../src/renderer/kernel-xray.js');
 
 function createRichMockDom() {
   class MockClassList {
-    constructor(el) { this._el = el; this._set = new Set(); }
-    add(...cls) { cls.forEach((c) => { if (c) this._set.add(c); }); this._sync(); }
-    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._sync(); }
+    constructor(el) {
+      this._el = el;
+      this._set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => {
+        if (c) this._set.add(c);
+      });
+      this._sync();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this._set.delete(c));
+      this._sync();
+    }
     toggle(c, force) {
       const on = force !== undefined ? Boolean(force) : !this._set.has(c);
-      if (on) this._set.add(c); else this._set.delete(c);
+      if (on) this._set.add(c);
+      else this._set.delete(c);
       this._sync();
       return on;
     }
-    contains(c) { return this._set.has(c); }
-    _sync() { this._el._className = [...this._set].join(' '); }
-    _fromStr(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
+    contains(c) {
+      return this._set.has(c);
+    }
+    _sync() {
+      this._el._className = [...this._set].join(' ');
+    }
+    _fromStr(s) {
+      this._set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
   }
 
   class MockEl {
@@ -46,9 +68,15 @@ function createRichMockDom() {
       this.classList = new MockClassList(this);
       this.style = {
         _props: new Map(),
-        setProperty(k, v) { this._props.set(k, String(v)); },
-        removeProperty(k) { this._props.delete(k); },
-        getPropertyValue(k) { return this._props.get(k) || ''; }
+        setProperty(k, v) {
+          this._props.set(k, String(v));
+        },
+        removeProperty(k) {
+          this._props.delete(k);
+        },
+        getPropertyValue(k) {
+          return this._props.get(k) || '';
+        }
       };
       this._textContent = '';
       this.title = '';
@@ -64,18 +92,31 @@ function createRichMockDom() {
       this.offsetLeft = 2;
       this._rectCalls = 0;
     }
-    get childNodes() { return this.children; }
-    get firstChild() { return this.children[0] || null; }
+    get childNodes() {
+      return this.children;
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get nextSibling() {
       const p = this.parentElement || this.parentNode;
       if (!p) return null;
       const idx = p.children.indexOf(this);
       return idx >= 0 && idx + 1 < p.children.length ? p.children[idx + 1] : null;
     }
-    get id() { return this._attrs.get('id') || ''; }
-    set id(v) { this._attrs.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._fromStr(v); }
+    get id() {
+      return this._attrs.get('id') || '';
+    }
+    set id(v) {
+      this._attrs.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._fromStr(v);
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -96,17 +137,27 @@ function createRichMockDom() {
       this._attrs.set(k, String(v));
       if (k === 'class') this.className = String(v);
     }
-    getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; }
-    hasAttribute(k) { return this._attrs.has(k); }
-    removeAttribute(k) { this._attrs.delete(k); }
-    getRootNode() { return this.ownerDocument; }
+    getAttribute(k) {
+      return this._attrs.has(k) ? this._attrs.get(k) : null;
+    }
+    hasAttribute(k) {
+      return this._attrs.has(k);
+    }
+    removeAttribute(k) {
+      this._attrs.delete(k);
+    }
+    getRootNode() {
+      return this.ownerDocument;
+    }
     getBoundingClientRect() {
       this._rectCalls += 1;
       return { left: 0, top: 0, width: 920, height: 58 };
     }
     setPointerCapture() {}
     releasePointerCapture() {}
-    focus() { this.ownerDocument.activeElement = this; }
+    focus() {
+      this.ownerDocument.activeElement = this;
+    }
     scrollIntoView() {}
     appendChild(child) {
       if (!child) return child;
@@ -124,7 +175,9 @@ function createRichMockDom() {
       this.children.push(child);
       return child;
     }
-    append(...kids) { for (const k of kids) this.appendChild(k); }
+    append(...kids) {
+      for (const k of kids) this.appendChild(k);
+    }
     insertBefore(child, ref) {
       if (!ref) return this.appendChild(child);
       if (child.parentElement) {
@@ -139,7 +192,10 @@ function createRichMockDom() {
       return child;
     }
     replaceChildren(...kids) {
-      for (const c of this.children) { c.parentElement = null; c.parentNode = null; }
+      for (const c of this.children) {
+        c.parentElement = null;
+        c.parentNode = null;
+      }
       this.children = [];
       for (const k of kids) this.appendChild(k);
     }
@@ -160,7 +216,10 @@ function createRichMockDom() {
       return false;
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) {
@@ -197,7 +256,9 @@ function createRichMockDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(type, fn) {
       const list = this._listeners.get(type) || [];
       list.push(fn);
@@ -212,7 +273,9 @@ function createRichMockDom() {
       const evt = { type, target: this, preventDefault() {}, stopPropagation() {}, ...ev };
       for (const fn of (this._listeners.get(type) || []).slice()) fn(evt);
     }
-    click() { this.dispatch('click', { detail: 1 }); }
+    click() {
+      this.dispatch('click', { detail: 1 });
+    }
   }
 
   const docListeners = new Map();
@@ -228,9 +291,16 @@ function createRichMockDom() {
       this.disconnected = false;
       resizeObservers.push(this);
     }
-    observe(target) { this.observed.push(target); }
-    disconnect() { this.disconnected = true; this.observed = []; }
-    trigger() { if (!this.disconnected) this._cb([{ target: this.observed[0] }]); }
+    observe(target) {
+      this.observed.push(target);
+    }
+    disconnect() {
+      this.disconnected = true;
+      this.observed = [];
+    }
+    trigger() {
+      if (!this.disconnected) this._cb([{ target: this.observed[0] }]);
+    }
   }
 
   const winListeners = new Map();
@@ -260,7 +330,9 @@ function createRichMockDom() {
       for (const [, cb] of entries) cb(Date.now());
       return entries.length;
     },
-    pendingRafCount() { return rafQueue.size; },
+    pendingRafCount() {
+      return rafQueue.size;
+    },
     resizeObservers
   };
 
@@ -273,18 +345,31 @@ function createRichMockDom() {
     body: null,
     _elementFromPointCalls: 0,
     _elementFromPointTarget: null,
-    createElement(tag) { return new MockEl(tag, doc); },
-    createElementNS(_ns, tag) { return new MockEl(tag, doc); },
-    createTextNode(txt) { return { nodeType: 3, nodeValue: String(txt ?? ''), textContent: String(txt ?? '') }; },
+    createElement(tag) {
+      return new MockEl(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockEl(tag, doc);
+    },
+    createTextNode(txt) {
+      return { nodeType: 3, nodeValue: String(txt ?? ''), textContent: String(txt ?? '') };
+    },
     createDocumentFragment() {
       return {
         nodeType: 11,
         children: [],
-        appendChild(c) { this.children.push(c); return c; }
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
       };
     },
-    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null; },
-    querySelector(sel) { return doc.body.querySelector(sel); },
+    getElementById(id) {
+      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
     querySelectorAll(sel) {
       qsaCalls += 1;
       return doc.body.querySelectorAll(sel);
@@ -312,8 +397,12 @@ function createRichMockDom() {
     getVisibilityListenerCount() {
       return (docListeners.get('visibilitychange') || []).length;
     },
-    getQsaCalls() { return qsaCalls; },
-    resetQsaCalls() { qsaCalls = 0; }
+    getQsaCalls() {
+      return qsaCalls;
+    },
+    resetQsaCalls() {
+      qsaCalls = 0;
+    }
   };
   doc.head = new MockEl('head', doc);
   doc.body = new MockEl('body', doc);
@@ -355,13 +444,62 @@ test('1. execution-trace: 相同快照重复渲染零 DOM 重建（保留展开�
     executionTrace: {
       totalSpanSec: 12,
       nodes: [
-        { id: 'n1', lane: 'input', category: 'user', label: 'user', startMs: 1700000000000, endMs: 1700000001000, durationSec: 1, tokens: 400, status: 'ok', turnIndex: 1, stepIndex: 1, detail: 'hello' },
-        { id: 'n2', lane: 'tool', category: 'tool', label: 'read_file', startMs: 1700000001200, endMs: 1700000001800, durationSec: 0.6, argsSummary: '{"Path":"/very/long/path/a.js"}', outputSummary: 'ok', status: 'ok', turnIndex: 1, stepIndex: 2 },
-        { id: 'n3', lane: 'model', category: 'assistant', label: 'Gemini Neon', startMs: 1700000002000, endMs: 1700000005000, durationSec: 3, tokens: 1800, status: 'ok', turnIndex: 1, stepIndex: 3 }
+        {
+          id: 'n1',
+          lane: 'input',
+          category: 'user',
+          label: 'user',
+          startMs: 1700000000000,
+          endMs: 1700000001000,
+          durationSec: 1,
+          tokens: 400,
+          status: 'ok',
+          turnIndex: 1,
+          stepIndex: 1,
+          detail: 'hello'
+        },
+        {
+          id: 'n2',
+          lane: 'tool',
+          category: 'tool',
+          label: 'read_file',
+          startMs: 1700000001200,
+          endMs: 1700000001800,
+          durationSec: 0.6,
+          argsSummary: '{"Path":"/very/long/path/a.js"}',
+          outputSummary: 'ok',
+          status: 'ok',
+          turnIndex: 1,
+          stepIndex: 2
+        },
+        {
+          id: 'n3',
+          lane: 'model',
+          category: 'assistant',
+          label: 'Gemini Neon',
+          startMs: 1700000002000,
+          endMs: 1700000005000,
+          durationSec: 3,
+          tokens: 1800,
+          status: 'ok',
+          turnIndex: 1,
+          stepIndex: 3
+        }
       ]
     },
     sessionCalls: [
-      { callId: 'c1', turnIndex: 1, stepIndex: 2, contextWindowTokens: 32000, windowTokens: 512000, inputTokens: 8000, cacheReadTokens: 24000, outputTokens: 400, ttftMs: 420, durationMs: 2100 }
+      {
+        callId: 'c1',
+        turnIndex: 1,
+        stepIndex: 2,
+        contextWindowTokens: 32000,
+        windowTokens: 512000,
+        inputTokens: 8000,
+        cacheReadTokens: 24000,
+        outputTokens: 400,
+        ttftMs: 420,
+        durationMs: 2100
+      }
     ]
   };
 
@@ -377,8 +515,16 @@ test('1. execution-trace: 相同快照重复渲染零 DOM 重建（保留展开�
 
   const detail2Before = container.querySelector('[data-om-trace-detail="n2"]');
   assert.ok(detail2Before, '点击展开后存在入参详情节点');
-  assert.equal(container.querySelector('[data-om-trace-row="n1"]'), row1Before, '兄弟节点 n1 零重建');
-  assert.equal(container.querySelector('[data-om-trace-row="n3"]'), row3Before, '兄弟节点 n3 零重建');
+  assert.equal(
+    container.querySelector('[data-om-trace-row="n1"]'),
+    row1Before,
+    '兄弟节点 n1 零重建'
+  );
+  assert.equal(
+    container.querySelector('[data-om-trace-row="n3"]'),
+    row3Before,
+    '兄弟节点 n3 零重建'
+  );
   assert.equal(doc.activeElement, hdr2, '焦点保留在展开行标题上');
 
   const scrollBox = container.querySelector('[data-om-trace-stream="true"]');
@@ -387,7 +533,11 @@ test('1. execution-trace: 相同快照重复渲染零 DOM 重建（保留展开�
   handle.update(payload, { lang: 'zh-CN', active: true });
   handle.update(JSON.parse(JSON.stringify(payload)), { lang: 'zh-CN', active: true });
   assert.equal(handle.getState().renderCount, 1, '相同轨迹快照重复刷新 renderCount 保持 1');
-  assert.equal(container.querySelector('[data-om-trace-detail="n2"]'), detail2Before, '展开详情 DOM 引用零重建');
+  assert.equal(
+    container.querySelector('[data-om-trace-detail="n2"]'),
+    detail2Before,
+    '展开详情 DOM 引用零重建'
+  );
   assert.equal(scrollBox.scrollTop, 188, '滚动条位置原样保留');
 
   handle.setView('xray');
@@ -397,7 +547,11 @@ test('1. execution-trace: 相同快照重复渲染零 DOM 重建（保留展开�
   assert.equal(handle.getState().xrayRenderCount, 1, '内核透视相同快照零重建');
   assert.equal(container.querySelector('[data-om-kx-pipeline="true"]'), pipeBefore);
 
-  handle.update(payload, { lang: 'zh-CN', active: true, liveSignal: { isRunning: true, phase: 'safety_review', safetyReviewMs: 1250 } });
+  handle.update(payload, {
+    lang: 'zh-CN',
+    active: true,
+    liveSignal: { isRunning: true, phase: 'safety_review', safetyReviewMs: 1250 }
+  });
   assert.equal(handle.getState().xrayRenderCount, 2, 'liveSignal 变化触发内核透视更新');
 
   handle.cleanup();
@@ -414,8 +568,8 @@ test('2. execution-trace: 240 步超长轨迹拖拽缓存 rect 防同步回流 +
   for (let i = 0; i < 240; i++) {
     nodes.push({
       id: `step-${i}`,
-      lane: i % 3 === 0 ? 'input' : (i % 3 === 1 ? 'model' : 'tool'),
-      category: i % 3 === 0 ? 'user' : (i % 3 === 1 ? 'assistant' : 'tool'),
+      lane: i % 3 === 0 ? 'input' : i % 3 === 1 ? 'model' : 'tool',
+      category: i % 3 === 0 ? 'user' : i % 3 === 1 ? 'assistant' : 'tool',
       label: `tool_${i}`,
       startMs: baseMs + i * 500,
       endMs: baseMs + i * 500 + 300,
@@ -426,7 +580,11 @@ test('2. execution-trace: 240 步超长轨迹拖拽缓存 rect 防同步回流 +
     });
   }
 
-  const handle = sb.renderExecutionTraceInto(container, { executionTrace: { totalSpanSec: 125, nodes } }, { lang: 'zh-CN', active: true });
+  const handle = sb.renderExecutionTraceInto(
+    container,
+    { executionTrace: { totalSpanSec: 125, nodes } },
+    { lang: 'zh-CN', active: true }
+  );
   const svg = container.querySelector('.om-trace-swimlane-svg');
   assert.ok(svg);
   svg._rectCalls = 0;
@@ -462,9 +620,19 @@ test('3. kernel-xray / agent-collab-hub / context-inspector: 相同快照零重�
   row.appendChild(nativeRun);
   doc.body.appendChild(row);
 
-  const s1 = kernelXray.buildKernelXraySnapshot({ lang: 'zh-CN', contextUsed: 64000, contextBudget: 200000 }, { isRunning: true, phase: 'context', nowMs: 1700000001000 });
-  const s2 = kernelXray.buildKernelXraySnapshot({ lang: 'zh-CN', contextUsed: 64000, contextBudget: 200000 }, { isRunning: true, phase: 'context', nowMs: 1700000009000 });
-  assert.equal(kernelXray.computeKernelXraySignature(s1), kernelXray.computeKernelXraySignature(s2), '仅时间戳不同时快照签名稳定一致');
+  const s1 = kernelXray.buildKernelXraySnapshot(
+    { lang: 'zh-CN', contextUsed: 64000, contextBudget: 200000 },
+    { isRunning: true, phase: 'context', nowMs: 1700000001000 }
+  );
+  const s2 = kernelXray.buildKernelXraySnapshot(
+    { lang: 'zh-CN', contextUsed: 64000, contextBudget: 200000 },
+    { isRunning: true, phase: 'context', nowMs: 1700000009000 }
+  );
+  assert.equal(
+    kernelXray.computeKernelXraySignature(s1),
+    kernelXray.computeKernelXraySignature(s2),
+    '仅时间戳不同时快照签名稳定一致'
+  );
 
   doc.resetQsaCalls();
   const r1 = kernelXray.syncChatRunningBadge(doc, s1);
@@ -483,17 +651,43 @@ test('3. kernel-xray / agent-collab-hub / context-inspector: 相同快照零重�
     sessionTitle: 'Squad Alpha',
     latest: { actual: 16000, budget: 128000 },
     agentCollabHub: {
-      mainAgent: { title: 'Main', status: 'running', totalTokens: 12000, inputTokens: 8000, cacheReadTokens: 3000, outputTokens: 1000, callCount: 3, durationSec: 12 },
+      mainAgent: {
+        title: 'Main',
+        status: 'running',
+        totalTokens: 12000,
+        inputTokens: 8000,
+        cacheReadTokens: 3000,
+        outputTokens: 1000,
+        callCount: 3,
+        durationSec: 12
+      },
       subagents: [
-        { childCid: 'sub-1', role: 'Researcher', title: 'Researcher', status: 'running', totalTokens: 4000, inputTokens: 2000, cacheReadTokens: 1500, outputTokens: 500, callCount: 1, durationSec: 4.5 }
+        {
+          childCid: 'sub-1',
+          role: 'Researcher',
+          title: 'Researcher',
+          status: 'running',
+          totalTokens: 4000,
+          inputTokens: 2000,
+          cacheReadTokens: 1500,
+          outputTokens: 500,
+          callCount: 1,
+          durationSec: 4.5
+        }
       ],
       delegatedTasks: [],
       interactionReceipts: [],
       collaborationTimeline: []
     }
   };
-  const collabHandle = collabSb.renderAgentCollabInto(collabHost, collabPayload, { lang: 'zh-CN', active: true });
-  assert.ok(collabHost.querySelector('.om-collab-status-dot.is-running'), '运行态子代理展示 GPU 状态呼吸灯');
+  const collabHandle = collabSb.renderAgentCollabInto(collabHost, collabPayload, {
+    lang: 'zh-CN',
+    active: true
+  });
+  assert.ok(
+    collabHost.querySelector('.om-collab-status-dot.is-running'),
+    '运行态子代理展示 GPU 状态呼吸灯'
+  );
 
   const subChip = collabHost.querySelector('[data-om-graph-node="sub-1"]');
   subChip.click();
@@ -505,7 +699,11 @@ test('3. kernel-xray / agent-collab-hub / context-inspector: 相同快照零重�
 
   collabHandle.update(JSON.parse(JSON.stringify(collabPayload)), { lang: 'zh-CN', active: true });
   assert.equal(collabHandle.getState().renderCount, rcBefore, '编队视图相同快照零重建');
-  assert.equal(collabHost.querySelector('[data-om-collab-inspector="sub-1"]'), inspBefore, '检查器 DOM 引用未重建');
+  assert.equal(
+    collabHost.querySelector('[data-om-collab-inspector="sub-1"]'),
+    inspBefore,
+    '检查器 DOM 引用未重建'
+  );
   assert.equal(collabScroll.scrollTop, 144, '滚动位置完整保留');
   collabHandle.cleanup();
 
@@ -518,22 +716,58 @@ test('3. kernel-xray / agent-collab-hub / context-inspector: 相同快照零重�
     latest: { actual: 42000, budget: 200000, timestamp: Date.now() - 10000 },
     breakdown: {
       items: [
-        { key: 'rules', median: 12000, count: 2, entries: [{ label: 'AGENTS.md', tokens: 8000, preview: 'rule content' }, { label: 'GLOBAL.md', tokens: 4000, preview: 'global' }] },
-        { key: 'user', median: 30000, count: 1, entries: [{ label: 'User msg', tokens: 30000, preview: 'prompt' }] }
+        {
+          key: 'rules',
+          median: 12000,
+          count: 2,
+          entries: [
+            { label: 'AGENTS.md', tokens: 8000, preview: 'rule content' },
+            { label: 'GLOBAL.md', tokens: 4000, preview: 'global' }
+          ]
+        },
+        {
+          key: 'user',
+          median: 30000,
+          count: 1,
+          entries: [{ label: 'User msg', tokens: 30000, preview: 'prompt' }]
+        }
       ]
     },
     timeline: {
-      turns: [{
-        turnIndex: 1,
-        preview: 'inspect',
-        calls: [
-          { stepIndex: 1, inputTokens: 10000, cacheReadTokens: 10000, outputTokens: 500, durationSec: 1.5, ttftSec: 0.4, tps: 50, timestamp: Date.now() - 15000 },
-          { stepIndex: 2, inputTokens: 12000, cacheReadTokens: 30000, outputTokens: 700, durationSec: 2.1, ttftSec: 0.5, tps: 52, timestamp: Date.now() - 10000 }
-        ]
-      }]
+      turns: [
+        {
+          turnIndex: 1,
+          preview: 'inspect',
+          calls: [
+            {
+              stepIndex: 1,
+              inputTokens: 10000,
+              cacheReadTokens: 10000,
+              outputTokens: 500,
+              durationSec: 1.5,
+              ttftSec: 0.4,
+              tps: 50,
+              timestamp: Date.now() - 15000
+            },
+            {
+              stepIndex: 2,
+              inputTokens: 12000,
+              cacheReadTokens: 30000,
+              outputTokens: 700,
+              durationSec: 2.1,
+              ttftSec: 0.5,
+              tps: 52,
+              timestamp: Date.now() - 10000
+            }
+          ]
+        }
+      ]
     }
   };
-  const ctxHandle = ctxSb.renderContextInspectorInto(ctxHost, ctxPayload, { lang: 'zh-CN', active: true });
+  const ctxHandle = ctxSb.renderContextInspectorInto(ctxHost, ctxPayload, {
+    lang: 'zh-CN',
+    active: true
+  });
   const sourceBtnBefore = ctxHost.querySelector('.om-source');
   assert.ok(sourceBtnBefore, '分类下钻子项已展开');
   const ctxScroll = ctxHost.querySelector('.om-ctx-scroll');
@@ -556,14 +790,21 @@ test('3. kernel-xray / agent-collab-hub / context-inspector: 相同快照零重�
   chart.dispatch('pointermove', { clientX: 140, clientY: 20 });
   assert.equal(doc._elementFromPointCalls, 0, 'pointermove 在 rAF 刷新前零同步命中查询');
   win.flushRaf();
-  assert.equal(doc._elementFromPointCalls, 1, '3 次连续 pointermove 在同一帧合并为 1 次 elementFromPoint');
+  assert.equal(
+    doc._elementFromPointCalls,
+    1,
+    '3 次连续 pointermove 在同一帧合并为 1 次 elementFromPoint'
+  );
   chart.dispatch('pointerup', {});
   ctxHandle.cleanup();
 });
 
 test('4. 极端空值、缺失/反转时间戳、负耗时与超长路径零 NaN / Infinity', () => {
   const { doc, win } = createRichMockDom();
-  const longPath = '/workspace/' + 'nested_directory_segment/'.repeat(16) + 'ultra_long_filename_without_spaces.js';
+  const longPath =
+    '/workspace/' +
+    'nested_directory_segment/'.repeat(16) +
+    'ultra_long_filename_without_spaces.js';
   const longArgs = '{"command":"' + 'echo_very_long_argument_token_'.repeat(18) + '"}';
 
   const emptyKx = kernelXray.buildKernelXraySnapshot({}, null);
@@ -571,31 +812,38 @@ test('4. 极端空值、缺失/反转时间戳、负耗时与超长路径零 NaN
   assert.equal(Number.isNaN(emptyKx.elapsedMs), false);
   assert.equal(emptyKx.elapsedMs >= 0, true);
 
-  const badKx = kernelXray.buildKernelXraySnapshot({
-    contextUsed: -100,
-    contextBudget: NaN,
-    sessionCalls: [{
-      turnIndex: 1,
-      stepIndex: 1,
-      inputTokens: NaN,
-      cacheReadTokens: -50,
-      outputTokens: Infinity,
-      ttftMs: -200,
-      durationMs: -999,
-      toolCalls: [{
-        id: 'bad-tc',
-        name: 'edit_file',
-        path: longPath,
-        startLine: -5,
-        endLine: NaN,
-        startMs: 1700000050000,
-        endMs: 1700000010000,
-        durationMs: -120,
-        safetyReviewMs: -40,
-        resultTokens: NaN
-      }]
-    }]
-  }, { isRunning: true, startedAtMs: 1799999999999, nowMs: 1700000000000 });
+  const badKx = kernelXray.buildKernelXraySnapshot(
+    {
+      contextUsed: -100,
+      contextBudget: NaN,
+      sessionCalls: [
+        {
+          turnIndex: 1,
+          stepIndex: 1,
+          inputTokens: NaN,
+          cacheReadTokens: -50,
+          outputTokens: Infinity,
+          ttftMs: -200,
+          durationMs: -999,
+          toolCalls: [
+            {
+              id: 'bad-tc',
+              name: 'edit_file',
+              path: longPath,
+              startLine: -5,
+              endLine: NaN,
+              startMs: 1700000050000,
+              endMs: 1700000010000,
+              durationMs: -120,
+              safetyReviewMs: -40,
+              resultTokens: NaN
+            }
+          ]
+        }
+      ]
+    },
+    { isRunning: true, startedAtMs: 1799999999999, nowMs: 1700000000000 }
+  );
   assert.equal(Number.isFinite(badKx.elapsedMs) && badKx.elapsedMs >= 0, true);
   assert.equal(badKx.atomicSteps[0].durationMs, 0, '反转时间戳与负耗时钳制为 0');
   assert.equal(badKx.atomicSteps[0].target.length <= 92, true, '超长路径安全截断防撑破');
@@ -604,21 +852,49 @@ test('4. 极端空值、缺失/反转时间戳、负耗时与超长路径零 NaN
   const traceSb = loadRendererModule('src/renderer/execution-trace.js', { doc, win });
   const tHostEmpty = doc.createElement('div');
   doc.body.appendChild(tHostEmpty);
-  const hEmpty = traceSb.renderExecutionTraceInto(tHostEmpty, { executionTrace: { nodes: [] } }, { lang: 'zh-CN' });
+  const hEmpty = traceSb.renderExecutionTraceInto(
+    tHostEmpty,
+    { executionTrace: { nodes: [] } },
+    { lang: 'zh-CN' }
+  );
   assert.equal(tHostEmpty.textContent.includes('NaN'), false);
   hEmpty.cleanup();
 
   const tHostBad = doc.createElement('div');
   doc.body.appendChild(tHostBad);
-  const hBad = traceSb.renderExecutionTraceInto(tHostBad, {
-    executionTrace: {
-      totalSpanSec: NaN,
-      nodes: [
-        { id: 'bad-1', category: 'tool', label: 'run_command', startMs: 'invalid', endMs: null, durationSec: -3.5, startOffsetSec: -10, tokens: NaN, argsSummary: longArgs, status: 'ok' },
-        { id: 'bad-2', category: 'assistant', label: 'Model', startMs: 1700000050000, endMs: 1700000010000, durationSec: NaN, tokens: -99, status: 'ok' }
-      ]
-    }
-  }, { lang: 'zh-CN' });
+  const hBad = traceSb.renderExecutionTraceInto(
+    tHostBad,
+    {
+      executionTrace: {
+        totalSpanSec: NaN,
+        nodes: [
+          {
+            id: 'bad-1',
+            category: 'tool',
+            label: 'run_command',
+            startMs: 'invalid',
+            endMs: null,
+            durationSec: -3.5,
+            startOffsetSec: -10,
+            tokens: NaN,
+            argsSummary: longArgs,
+            status: 'ok'
+          },
+          {
+            id: 'bad-2',
+            category: 'assistant',
+            label: 'Model',
+            startMs: 1700000050000,
+            endMs: 1700000010000,
+            durationSec: NaN,
+            tokens: -99,
+            status: 'ok'
+          }
+        ]
+      }
+    },
+    { lang: 'zh-CN' }
+  );
   assert.equal(tHostBad.textContent.includes('NaN'), false, '异常轨迹渲染零 NaN');
   assert.equal(tHostBad.textContent.includes('Infinity'), false, '异常轨迹渲染零 Infinity');
   assert.equal(/-\d+\s*(?:ms|s)/.test(tHostBad.textContent), false, '异常轨迹零负数耗时');
@@ -627,12 +903,24 @@ test('4. 极端空值、缺失/反转时间戳、负耗时与超长路径零 NaN
   const collabSb = loadRendererModule('src/renderer/agent-collab-hub.js', { doc, win });
   const cHost = doc.createElement('div');
   doc.body.appendChild(cHost);
-  const hCollab = collabSb.renderAgentCollabInto(cHost, {
-    agentCollabHub: {
-      mainAgent: { title: longPath, status: 'completed', totalTokens: NaN, durationSec: -5, avgStreamTps: Infinity },
-      subagents: [{ childCid: 's-bad', role: 'Bad', durationSec: -12, contextPct: NaN, totalTokens: -30 }]
-    }
-  }, { lang: 'zh-CN' });
+  const hCollab = collabSb.renderAgentCollabInto(
+    cHost,
+    {
+      agentCollabHub: {
+        mainAgent: {
+          title: longPath,
+          status: 'completed',
+          totalTokens: NaN,
+          durationSec: -5,
+          avgStreamTps: Infinity
+        },
+        subagents: [
+          { childCid: 's-bad', role: 'Bad', durationSec: -12, contextPct: NaN, totalTokens: -30 }
+        ]
+      }
+    },
+    { lang: 'zh-CN' }
+  );
   assert.equal(cHost.textContent.includes('NaN'), false, '编队视图异常数值零 NaN');
   assert.equal(cHost.textContent.includes('Infinity'), false, '编队视图异常数值零 Infinity');
   hCollab.cleanup();
@@ -640,16 +928,32 @@ test('4. 极端空值、缺失/反转时间戳、负耗时与超长路径零 NaN
   const ctxSb = loadRendererModule('src/renderer/context-inspector.js', { doc, win });
   const iHost = doc.createElement('div');
   doc.body.appendChild(iHost);
-  const hCtx = ctxSb.renderContextInspectorInto(iHost, {
-    latest: { actual: -10, budget: NaN, timestamp: 'not-a-date' },
-    timeline: {
-      turns: [{
-        turnIndex: 1,
-        calls: [{ stepIndex: 1, inputTokens: NaN, outputTokens: -5, durationMs: -800, ttftMs: -200, tps: NaN, timestamp: null }]
-      }]
+  const hCtx = ctxSb.renderContextInspectorInto(
+    iHost,
+    {
+      latest: { actual: -10, budget: NaN, timestamp: 'not-a-date' },
+      timeline: {
+        turns: [
+          {
+            turnIndex: 1,
+            calls: [
+              {
+                stepIndex: 1,
+                inputTokens: NaN,
+                outputTokens: -5,
+                durationMs: -800,
+                ttftMs: -200,
+                tps: NaN,
+                timestamp: null
+              }
+            ]
+          }
+        ]
+      },
+      commandExecutions: [{ command: longArgs, durationMs: -400, timestamp: 'bad' }]
     },
-    commandExecutions: [{ command: longArgs, durationMs: -400, timestamp: 'bad' }]
-  }, { lang: 'zh-CN' });
+    { lang: 'zh-CN' }
+  );
   assert.equal(iHost.textContent.includes('NaN'), false, '上下文检查器异常数值零 NaN');
   assert.equal(iHost.textContent.includes('Infinity'), false, '上下文检查器异常数值零 Infinity');
   hCtx.cleanup();
@@ -664,7 +968,10 @@ test('5. 后台隐藏态 (document.visibilityState === hidden) 动画挂起、�
   chatRow.appendChild(runLbl);
   doc.body.appendChild(chatRow);
 
-  const runningSnap = kernelXray.buildKernelXraySnapshot({ lang: 'zh-CN', contextUsed: 80000, contextBudget: 200000 }, { isRunning: true, phase: 'context' });
+  const runningSnap = kernelXray.buildKernelXraySnapshot(
+    { lang: 'zh-CN', contextUsed: 80000, contextBudget: 200000 },
+    { isRunning: true, phase: 'context' }
+  );
   const obs = kernelXray.installChatRunningBadgeObserver(doc, () => runningSnap);
   const badge = doc.querySelector(`[${kernelXray.CHAT_BADGE_ATTR}="true"]`);
   assert.ok(badge);
@@ -677,11 +984,18 @@ test('5. 后台隐藏态 (document.visibilityState === hidden) 动画挂起、�
   const traceSb = loadRendererModule('src/renderer/execution-trace.js', { doc, win });
   const tHost = doc.createElement('div');
   doc.body.appendChild(tHost);
-  const tHandle = traceSb.renderExecutionTraceInto(tHost, { executionTrace: { nodes: [] } }, { lang: 'zh-CN', active: true });
+  const tHandle = traceSb.renderExecutionTraceInto(
+    tHost,
+    { executionTrace: { nodes: [] } },
+    { lang: 'zh-CN', active: true }
+  );
   doc.setVisibility('hidden');
   assert.equal(tHandle.getState().motionPaused, true, 'execution-trace 隐藏态挂起脉冲与过渡动画');
   const rcHidden = tHandle.getState().renderCount;
-  tHandle.update({ executionTrace: { nodes: [{ id: 'x1', category: 'user', label: 'user', durationSec: 1 }] } }, { lang: 'zh-CN' });
+  tHandle.update(
+    { executionTrace: { nodes: [{ id: 'x1', category: 'user', label: 'user', durationSec: 1 }] } },
+    { lang: 'zh-CN' }
+  );
   assert.equal(tHandle.getState().renderCount, rcHidden, '隐藏态跳过后台重绘');
   doc.setVisibility('visible');
   assert.equal(tHandle.getState().motionPaused, false, '恢复可见解除挂起');
@@ -691,7 +1005,11 @@ test('5. 后台隐藏态 (document.visibilityState === hidden) 动画挂起、�
   const collabSb = loadRendererModule('src/renderer/agent-collab-hub.js', { doc, win });
   const cHost = doc.createElement('div');
   doc.body.appendChild(cHost);
-  const cHandle = collabSb.renderAgentCollabInto(cHost, { agentCollabHub: { mainAgent: { status: 'running' }, subagents: [] } }, { lang: 'zh-CN', active: true });
+  const cHandle = collabSb.renderAgentCollabInto(
+    cHost,
+    { agentCollabHub: { mainAgent: { status: 'running' }, subagents: [] } },
+    { lang: 'zh-CN', active: true }
+  );
   doc.setVisibility('hidden');
   assert.equal(cHandle.getState().motionPaused, true, 'agent-collab-hub 隐藏态挂起呼吸灯动画');
   doc.setVisibility('visible');
@@ -701,37 +1019,63 @@ test('5. 后台隐藏态 (document.visibilityState === hidden) 动画挂起、�
   const ctxSb = loadRendererModule('src/renderer/context-inspector.js', { doc, win });
   const iHost = doc.createElement('div');
   doc.body.appendChild(iHost);
-  const iHandle = ctxSb.renderContextInspectorInto(iHost, {
-    latest: { actual: 10000, budget: 100000, timestamp: Date.now() - 5000 }
-  }, { lang: 'zh-CN', active: true });
+  const iHandle = ctxSb.renderContextInspectorInto(
+    iHost,
+    {
+      latest: { actual: 10000, budget: 100000, timestamp: Date.now() - 5000 }
+    },
+    { lang: 'zh-CN', active: true }
+  );
   assert.equal(iHandle.getState().timerActive, true, '可见态 5m 倒计时定时器运行中');
   doc.setVisibility('hidden');
   assert.equal(iHandle.getState().motionPaused, true, 'context-inspector 隐藏态挂起动画');
-  assert.equal(iHandle.getState().timerActive, false, 'context-inspector 隐藏态暂停倒计时零后台耗电');
+  assert.equal(
+    iHandle.getState().timerActive,
+    false,
+    'context-inspector 隐藏态暂停倒计时零后台耗电'
+  );
   doc.setVisibility('visible');
   assert.equal(iHandle.getState().motionPaused, false);
   assert.equal(iHandle.getState().timerActive, true, '恢复可见后重启倒计时');
   iHandle.cleanup();
 
-  assert.equal(doc.getVisibilityListenerCount(), 0, '全部模块 cleanup/dispose 后零 visibilitychange 监听泄漏');
+  assert.equal(
+    doc.getVisibilityListenerCount(),
+    0,
+    '全部模块 cleanup/dispose 后零 visibilitychange 监听泄漏'
+  );
 });
 
 test('6. 全局样式与文本红线：font-weight <= 500、prefers-reduced-motion、GPU 过渡、无亮紫硬编码与禁用词', () => {
-  const BRIGHT_PURPLE_RE = /#(?:9333ea|a855f7|c084fc|7c3aed|8b5cf6|d946ef|e879f9|a21caf|6d28d9|5b21b6|7e22ce)\b/i;
+  const BRIGHT_PURPLE_RE =
+    /#(?:9333ea|a855f7|c084fc|7c3aed|8b5cf6|d946ef|e879f9|a21caf|6d28d9|5b21b6|7e22ce)\b/i;
   const FORBIDDEN_WORD_RE = /\u9a7e\u9a76\u8231|\u5168\u666f\u9a7e\u9a76\u8231|\u5723\u8bde/;
-  const HEAVY_FW_RE = /font-weight\s*[:=]\s*['"]?(?:[6-9]\d\d|bold)|font-weight['"]?\s*,\s*[^;\n]*(?:[6-9]\d\d|bold)/i;
+  const HEAVY_FW_RE =
+    /font-weight\s*[:=]\s*['"]?(?:[6-9]\d\d|bold)|font-weight['"]?\s*,\s*[^;\n]*(?:[6-9]\d\d|bold)/i;
 
   for (const rel of TARGET_FILES) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.equal(HEAVY_FW_RE.test(src), false, `${rel} 严禁存在 font-weight >= 600 或 bold`);
     assert.equal(BRIGHT_PURPLE_RE.test(src), false, `${rel} 严禁存在刺眼亮紫色硬编码`);
     assert.equal(FORBIDDEN_WORD_RE.test(src), false, `${rel} 严禁存在违禁词条`);
-    assert.equal(src.includes('prefers-reduced-motion: reduce'), true, `${rel} 必须包含 prefers-reduced-motion: reduce 静默降级`);
-    assert.equal(src.includes('animation-play-state: paused'), true, `${rel} 必须包含后台隐藏态动画暂停规则`);
+    assert.equal(
+      src.includes('prefers-reduced-motion: reduce'),
+      true,
+      `${rel} 必须包含 prefers-reduced-motion: reduce 静默降级`
+    );
+    assert.equal(
+      src.includes('animation-play-state: paused'),
+      true,
+      `${rel} 必须包含后台隐藏态动画暂停规则`
+    );
     assert.equal(src.includes('translate3d('), true, `${rel} 必须使用 GPU 合成层 transform 过渡`);
     if (rel !== 'src/renderer/kernel-xray.js') {
       assert.equal(src.includes('scale(0.97)'), true, `${rel} 必须包含按钮 :active 微缩放反馈`);
-      assert.equal(/overflow-wrap\s*:\s*anywhere/.test(src), true, `${rel} 必须包含超长参数/路径折行防撑破保护`);
+      assert.equal(
+        /overflow-wrap\s*:\s*anywhere/.test(src),
+        true,
+        `${rel} 必须包含超长参数/路径折行防撑破保护`
+      );
     }
   }
 });

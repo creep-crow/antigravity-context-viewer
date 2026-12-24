@@ -25,8 +25,16 @@ function makeQuotaSnap(acct, ts, f5, f7, opts = {}) {
       shared_gemini_main: {
         poolKey: 'shared_gemini_main',
         buckets: {
-          '5h': { windowKey: '5h', remainingFraction: f5, resetAtMs: opts.reset5 ?? at(2026, 12, 19, 23, 0) },
-          weekly: { windowKey: 'weekly', remainingFraction: f7, resetAtMs: opts.reset7 ?? at(2026, 12, 25, 0, 0) }
+          '5h': {
+            windowKey: '5h',
+            remainingFraction: f5,
+            resetAtMs: opts.reset5 ?? at(2026, 12, 19, 23, 0)
+          },
+          weekly: {
+            windowKey: 'weekly',
+            remainingFraction: f7,
+            resetAtMs: opts.reset7 ?? at(2026, 12, 25, 0, 0)
+          }
         }
       }
     }
@@ -55,7 +63,11 @@ test('后端持久化与随机端口重启恢复：新端口 localStorage 为空
     assert.equal(saveRes.ok, true);
     assert.equal(saveRes.persisted, true);
     assert.ok(fs.existsSync(path.join(tmpDir, collector.DAILY_USAGE_COMPARE_FILE)));
-    assert.equal(saveRes.state.accounts[acct].days['2026-11-20'], undefined, '超过 14 天的历史记录应被裁剪');
+    assert.equal(
+      saveRes.state.accounts[acct].days['2026-11-20'],
+      undefined,
+      '超过 14 天的历史记录应被裁剪'
+    );
 
     const emptySyncRes = collector.syncDailyUsageCompareState(
       { state: D.createEmptyState(), nowMs },
@@ -67,7 +79,7 @@ test('后端持久化与随机端口重启恢复：新端口 localStorage 为空
     const coldLocalState = D.createEmptyState();
     const restored = D.mergeStates(emptySyncRes.state, coldLocalState, nowMs);
     D.applyQuotaSnapshot(restored, makeQuotaSnap(acct, at(2026, 12, 19, 9, 0), 0.95, 0.84));
-    D.applyQuotaSnapshot(restored, makeQuotaSnap(acct, at(2026, 12, 19, 10, 30), 0.78, 0.80));
+    D.applyQuotaSnapshot(restored, makeQuotaSnap(acct, at(2026, 12, 19, 10, 30), 0.78, 0.8));
 
     const dailyMap = {
       '2026-12-18': { input: 100000, cache: 280000, output: 20000, total: 400000 },
@@ -92,82 +104,144 @@ test('账本 1 分钟分时桶 + task_quota_history_v1.json 权威回填：冷�
   const nowMidday = new Date(2026, 11, 19, 14, 30, 30);
 
   const finalCallsEntries = [
-    ['c1', {
-      accountScopeKey: acct,
-      date: '2026-12-18',
-      timestamp: at(2026, 12, 18, 14, 0, 10),
-      inputTokens: 20000, cacheTokens: 75000, outputTokens: 5000, totalTokens: 100000
-    }],
-    ['c2', {
-      accountScopeKey: acct,
-      date: '2026-12-18',
-      created_at: new Date(at(2026, 12, 18, 14, 30, 5)).toISOString(),
-      inputTokens: 10000, cacheTokens: 45000, outputTokens: 5000, totalTokens: 60000
-    }],
-    ['c3', {
-      accountScopeKey: acct,
-      date: '2026-12-18',
-      timestamp: at(2026, 12, 18, 18, 0, 0),
-      inputTokens: 50000, cacheTokens: 140000, outputTokens: 10000, totalTokens: 200000
-    }],
-    ['c_date_only', {
-      accountScopeKey: acct,
-      date: '2026-12-18',
-      inputTokens: 1000, cacheTokens: 0, outputTokens: 0, totalTokens: 1000
-    }],
-    ['c_today_1', {
-      accountScopeKey: acct,
-      date: '2026-12-19',
-      timestamp: at(2026, 12, 19, 9, 15, 0),
-      inputTokens: 30000, cacheTokens: 80000, outputTokens: 10000, totalTokens: 120000
-    }]
+    [
+      'c1',
+      {
+        accountScopeKey: acct,
+        date: '2026-12-18',
+        timestamp: at(2026, 12, 18, 14, 0, 10),
+        inputTokens: 20000,
+        cacheTokens: 75000,
+        outputTokens: 5000,
+        totalTokens: 100000
+      }
+    ],
+    [
+      'c2',
+      {
+        accountScopeKey: acct,
+        date: '2026-12-18',
+        created_at: new Date(at(2026, 12, 18, 14, 30, 5)).toISOString(),
+        inputTokens: 10000,
+        cacheTokens: 45000,
+        outputTokens: 5000,
+        totalTokens: 60000
+      }
+    ],
+    [
+      'c3',
+      {
+        accountScopeKey: acct,
+        date: '2026-12-18',
+        timestamp: at(2026, 12, 18, 18, 0, 0),
+        inputTokens: 50000,
+        cacheTokens: 140000,
+        outputTokens: 10000,
+        totalTokens: 200000
+      }
+    ],
+    [
+      'c_date_only',
+      {
+        accountScopeKey: acct,
+        date: '2026-12-18',
+        inputTokens: 1000,
+        cacheTokens: 0,
+        outputTokens: 0,
+        totalTokens: 1000
+      }
+    ],
+    [
+      'c_today_1',
+      {
+        accountScopeKey: acct,
+        date: '2026-12-19',
+        timestamp: at(2026, 12, 19, 9, 15, 0),
+        inputTokens: 30000,
+        cacheTokens: 80000,
+        outputTokens: 10000,
+        totalTokens: 120000
+      }
+    ]
   ];
 
   const taskQuotaHistory = {
     schemaVersion: 1,
-    sessions: [{
-      sessionId: 'sess-1',
-      entries: [
-        {
-          taskId: 't-y1',
-          accountScopeKey: acct,
-          accountSegments: [{
-            segmentIndex: 0,
+    sessions: [
+      {
+        sessionId: 'sess-1',
+        entries: [
+          {
+            taskId: 't-y1',
             accountScopeKey: acct,
-            startedAtMs: at(2026, 12, 18, 14, 10, 0),
-            endedAtMs: at(2026, 12, 18, 14, 15, 0),
+            accountSegments: [
+              {
+                segmentIndex: 0,
+                accountScopeKey: acct,
+                startedAtMs: at(2026, 12, 18, 14, 10, 0),
+                endedAtMs: at(2026, 12, 18, 14, 15, 0),
+                windows: {
+                  '5h': {
+                    status: 'observed',
+                    attributedDeltaPp: 8,
+                    after: { sampledAtMs: at(2026, 12, 18, 14, 15, 0) }
+                  },
+                  weekly: {
+                    status: 'observed',
+                    realDeltaPp: 2,
+                    after: { sampledAtMs: at(2026, 12, 18, 14, 15, 0) }
+                  }
+                }
+              }
+            ],
             windows: {
-              '5h': { status: 'observed', attributedDeltaPp: 8, after: { sampledAtMs: at(2026, 12, 18, 14, 15, 0) } },
-              weekly: { status: 'observed', realDeltaPp: 2, after: { sampledAtMs: at(2026, 12, 18, 14, 15, 0) } }
+              '5h': {
+                status: 'observed',
+                attributedDeltaPp: 8,
+                after: { sampledAtMs: at(2026, 12, 18, 14, 15, 0) }
+              },
+              weekly: {
+                status: 'observed',
+                realDeltaPp: 2,
+                after: { sampledAtMs: at(2026, 12, 18, 14, 15, 0) }
+              }
             }
-          }],
-          windows: {
-            '5h': { status: 'observed', attributedDeltaPp: 8, after: { sampledAtMs: at(2026, 12, 18, 14, 15, 0) } },
-            weekly: { status: 'observed', realDeltaPp: 2, after: { sampledAtMs: at(2026, 12, 18, 14, 15, 0) } }
+          },
+          {
+            taskId: 't-y2',
+            accountScopeKey: acct,
+            windows: {
+              '5h': {
+                status: 'observed',
+                attributedDeltaPp: 12,
+                after: { sampledAtMs: at(2026, 12, 18, 18, 10, 0) }
+              },
+              weekly: {
+                status: 'observed',
+                estimatedDeltaPp: 3,
+                after: { sampledAtMs: at(2026, 12, 18, 18, 10, 0) }
+              }
+            }
+          },
+          {
+            taskId: 't-today1',
+            accountScopeKey: acct,
+            endedAtMs: at(2026, 12, 19, 9, 20, 0),
+            windows: {
+              '5h': { status: 'observed', attributedDeltaPp: 5 },
+              weekly: { status: 'observed', attributedDeltaPp: 1 }
+            }
           }
-        },
-        {
-          taskId: 't-y2',
-          accountScopeKey: acct,
-          windows: {
-            '5h': { status: 'observed', attributedDeltaPp: 12, after: { sampledAtMs: at(2026, 12, 18, 18, 10, 0) } },
-            weekly: { status: 'observed', estimatedDeltaPp: 3, after: { sampledAtMs: at(2026, 12, 18, 18, 10, 0) } }
-          }
-        },
-        {
-          taskId: 't-today1',
-          accountScopeKey: acct,
-          endedAtMs: at(2026, 12, 19, 9, 20, 0),
-          windows: {
-            '5h': { status: 'observed', attributedDeltaPp: 5 },
-            weekly: { status: 'observed', attributedDeltaPp: 1 }
-          }
-        }
-      ]
-    }]
+        ]
+      }
+    ]
   };
 
-  assert.equal(collector.resolveCallPreciseTimestampMs({ date: '2026-12-18' }), null, '纯日期字符串不得误当精确分时时间戳');
+  assert.equal(
+    collector.resolveCallPreciseTimestampMs({ date: '2026-12-18' }),
+    null,
+    '纯日期字符串不得误当精确分时时间戳'
+  );
 
   const todayStartMs = new Date(2026, 11, 19).getTime();
   const yesterdayStartMs = new Date(2026, 11, 18).getTime();
@@ -185,30 +259,61 @@ test('账本 1 分钟分时桶 + task_quota_history_v1.json 权威回填：冷�
     now: nowMorning
   });
   const accUsage = breakdown.byAccount[acct];
-  assert.ok(accUsage && accUsage.intradayBackfill, 'usageByAccount 应附带 1 分钟分时回填 intradayBackfill');
+  assert.ok(
+    accUsage && accUsage.intradayBackfill,
+    'usageByAccount 应附带 1 分钟分时回填 intradayBackfill'
+  );
   assert.equal(accUsage.intradayBackfill.bucketMinutes, 1);
   assert.equal(accUsage.intradayBackfill.hasHistoryBeforeToday, true);
   assert.equal(accUsage.intradayBackfill.yesterdayTokenBuckets1m[840], 100000);
   assert.equal(accUsage.intradayBackfill.yesterdayTokenBuckets1m[870], 60000);
-  assert.equal(accUsage.intradayBackfill.yesterdayTokenBuckets1m[480], undefined, '纯 date 记录绝不能错落至 08:00 (480)');
+  assert.equal(
+    accUsage.intradayBackfill.yesterdayTokenBuckets1m[480],
+    undefined,
+    '纯 date 记录绝不能错落至 08:00 (480)'
+  );
 
   const emptyState = D.createEmptyState();
-  const cmpMorning = D.buildDailyComparison(emptyState, acct, nowMorning.getTime(), accUsage.dailyMap, {
-    intradayBackfill: accUsage.intradayBackfill
-  });
+  const cmpMorning = D.buildDailyComparison(
+    emptyState,
+    acct,
+    nowMorning.getTime(),
+    accUsage.dailyMap,
+    {
+      intradayBackfill: accUsage.intradayBackfill
+    }
+  );
   assert.equal(cmpMorning.today.tokens, 120000);
-  assert.equal(cmpMorning.yesterdaySameTime.tokens, 0, '权威账本确认昨日 09:30 前无请求时昨日同刻应为确凿 0 而非 null');
+  assert.equal(
+    cmpMorning.yesterdaySameTime.tokens,
+    0,
+    '权威账本确认昨日 09:30 前无请求时昨日同刻应为确凿 0 而非 null'
+  );
   assert.equal(cmpMorning.delta.tokens, 120000, '今日有消耗时应算出正增量');
-  assert.equal(cmpMorning.today.q5, 5, '冷启动无实时快照时应从 task_quota_history 回填今日 5H 消耗');
-  assert.equal(cmpMorning.today.q7, 1, '冷启动无实时快照时应从 task_quota_history 回填今日 7D 消耗');
+  assert.equal(
+    cmpMorning.today.q5,
+    5,
+    '冷启动无实时快照时应从 task_quota_history 回填今日 5H 消耗'
+  );
+  assert.equal(
+    cmpMorning.today.q7,
+    1,
+    '冷启动无实时快照时应从 task_quota_history 回填今日 7D 消耗'
+  );
   assert.equal(cmpMorning.yesterdaySameTime.q5, 0, '昨日 09:30 前无任务消耗时 5H 昨日同刻应为 0');
   assert.equal(cmpMorning.yesterdaySameTime.q7, 0, '昨日 09:30 前无任务消耗时 7D 昨日同刻应为 0');
   assert.equal(cmpMorning.delta.q5, 5);
   assert.equal(cmpMorning.delta.q7, 1);
 
-  const cmpMidday = D.buildDailyComparison(emptyState, acct, nowMidday.getTime(), accUsage.dailyMap, {
-    intradayBackfill: accUsage.intradayBackfill
-  });
+  const cmpMidday = D.buildDailyComparison(
+    emptyState,
+    acct,
+    nowMidday.getTime(),
+    accUsage.dailyMap,
+    {
+      intradayBackfill: accUsage.intradayBackfill
+    }
+  );
   assert.equal(Math.round(cmpMidday.yesterdaySameTime.tokens), 130000);
   assert.equal(Math.round(cmpMidday.delta.tokens), -10000);
   assert.equal(cmpMidday.yesterdaySameTime.q5, 8);
@@ -221,8 +326,14 @@ test('账本 1 分钟分时桶 + task_quota_history_v1.json 权威回填：冷�
 
 test('账号键大小写/邮箱归一化、多窗格克隆栏 daily 胶囊、对比卡片升级与前端门禁校验', () => {
   const stA = D.createEmptyState();
-  D.applyQuotaSnapshot(stA, makeQuotaSnap('ACCT_AABBCCDD11223344', at(2026, 12, 18, 9, 0), 1.0, 0.9));
-  D.applyQuotaSnapshot(stA, makeQuotaSnap('ACCT_AABBCCDD11223344', at(2026, 12, 18, 10, 0), 0.85, 0.86));
+  D.applyQuotaSnapshot(
+    stA,
+    makeQuotaSnap('ACCT_AABBCCDD11223344', at(2026, 12, 18, 9, 0), 1.0, 0.9)
+  );
+  D.applyQuotaSnapshot(
+    stA,
+    makeQuotaSnap('ACCT_AABBCCDD11223344', at(2026, 12, 18, 10, 0), 0.85, 0.86)
+  );
   D.recordCheckpoint(stA, 'ACCT_AABBCCDD11223344', at(2026, 12, 18, 10, 0), { total: 50000 });
   const merged = D.mergeStates(stA, D.createEmptyState(), at(2026, 12, 19, 10, 0));
   const cmpCase = D.buildDailyComparison(merged, 'acct_aabbccdd11223344', at(2026, 12, 19, 10, 0), {
@@ -240,23 +351,54 @@ test('账号键大小写/邮箱归一化、多窗格克隆栏 daily 胶囊、对
   const liveHostJs = fs.readFileSync(path.join(root, 'lib/live-host.js'), 'utf8');
   const installerJs = fs.readFileSync(path.join(root, 'lib/modular-installer.js'), 'utf8');
 
-  assert.ok(mainJs.includes("const dailyBtn = makeBtn('daily', 'csb-daily-pill');"), '多窗格克隆栏必须创建 daily 胶囊');
-  assert.ok(mainJs.includes('data-csb-role\', \'daily-text\'') || mainJs.includes("dailyTxt.setAttribute('data-csb-role', 'daily-text')"), '克隆栏必须包含 daily-text 同步节点');
-  assert.ok(mainJs.includes('function syncPaneCloneDailyPills('), 'renderDailyUsagePill 必须同步所有克隆栏 daily 胶囊');
-  assert.ok(mainJs.includes('function resolveDailyAccountLookup('), '渲染器必须包含邮箱/大小写/acct_xxx 账号键归一化匹配');
-  assert.ok(mainJs.includes('csb-daily-bars') && mainJs.includes('csb-daily-refresh-btn'), '对比卡片必须包含双轨可视化微条与手动即时刷新按钮');
-  assert.ok(mainJs.includes("card.style.pointerEvents = allowInteractive ? 'auto' : 'none'"), '固定展开 #csb-card-daily 时必须允许 pointer-events: auto');
+  assert.ok(
+    mainJs.includes("const dailyBtn = makeBtn('daily', 'csb-daily-pill');"),
+    '多窗格克隆栏必须创建 daily 胶囊'
+  );
+  assert.ok(
+    mainJs.includes("data-csb-role', 'daily-text'") ||
+      mainJs.includes("dailyTxt.setAttribute('data-csb-role', 'daily-text')"),
+    '克隆栏必须包含 daily-text 同步节点'
+  );
+  assert.ok(
+    mainJs.includes('function syncPaneCloneDailyPills('),
+    'renderDailyUsagePill 必须同步所有克隆栏 daily 胶囊'
+  );
+  assert.ok(
+    mainJs.includes('function resolveDailyAccountLookup('),
+    '渲染器必须包含邮箱/大小写/acct_xxx 账号键归一化匹配'
+  );
+  assert.ok(
+    mainJs.includes('csb-daily-bars') && mainJs.includes('csb-daily-refresh-btn'),
+    '对比卡片必须包含双轨可视化微条与手动即时刷新按钮'
+  );
+  assert.ok(
+    mainJs.includes("card.style.pointerEvents = allowInteractive ? 'auto' : 'none'"),
+    '固定展开 #csb-card-daily 时必须允许 pointer-events: auto'
+  );
 
-  assert.ok(meterMainJs.includes("ipcMain.handle('context-meter:sync-daily-usage-compare'"), '主进程必须暴露 sync-daily-usage-compare IPC');
-  assert.ok(liveHostJs.includes("'/sync-daily-usage-compare'"), 'live-host 必须暴露 /sync-daily-usage-compare 路由');
-  assert.ok(installerJs.includes('syncDailyUsageCompare:'), 'preload contextMeterAPI 必须暴露 syncDailyUsageCompare');
+  assert.ok(
+    meterMainJs.includes("ipcMain.handle('context-meter:sync-daily-usage-compare'"),
+    '主进程必须暴露 sync-daily-usage-compare IPC'
+  );
+  assert.ok(
+    liveHostJs.includes("'/sync-daily-usage-compare'"),
+    'live-host 必须暴露 /sync-daily-usage-compare 路由'
+  );
+  assert.ok(
+    installerJs.includes('syncDailyUsageCompare:'),
+    'preload contextMeterAPI 必须暴露 syncDailyUsageCompare'
+  );
 
   const dailyCssStart = stylesCss.indexOf('.csb-daily-pill .csb-text {');
   const dailyCssEnd = stylesCss.indexOf('.ag-rp-session-mount {', dailyCssStart);
   assert.ok(dailyCssStart > 0 && dailyCssEnd > dailyCssStart);
   const dailyCssSlice = stylesCss.slice(dailyCssStart, dailyCssEnd);
   assert.ok(dailyCssSlice.length > 100);
-  assert.ok(!/font-weight\s*:\s*(?:[6-9]\d\d|bold)\b/i.test(dailyCssSlice), '每日对比卡片样式严禁使用 font-weight >= 600 或 bold');
+  assert.ok(
+    !/font-weight\s*:\s*(?:[6-9]\d\d|bold)\b/i.test(dailyCssSlice),
+    '每日对比卡片样式严禁使用 font-weight >= 600 或 bold'
+  );
   assert.ok(!/SF Pro Rounded/i.test(dailyCssSlice), '样式严禁使用 SF Pro Rounded');
   assert.ok(!/:has\(/i.test(dailyCssSlice), '样式严禁使用 :has( 选择器');
   for (const rel of [

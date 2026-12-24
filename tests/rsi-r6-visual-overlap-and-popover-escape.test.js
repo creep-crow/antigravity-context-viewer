@@ -3,7 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = (() => {
-  try { return require('jsdom'); } catch { return { JSDOM: null }; }
+  try {
+    return require('jsdom');
+  } catch {
+    return { JSDOM: null };
+  }
 })();
 
 const cmdkMod = require('../src/renderer/command-palette-and-nav.js');
@@ -34,12 +38,15 @@ function createLightDomStub() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
+          return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       const plain = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -50,8 +57,12 @@ function createLightDomStub() {
       if (k === 'id') this.id = String(v);
       if (k === 'class') this.className = String(v);
     }
-    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
-    removeAttribute(k) { this.attributes.delete(String(k)); }
+    getAttribute(k) {
+      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
+    }
+    removeAttribute(k) {
+      this.attributes.delete(String(k));
+    }
     appendChild(ch) {
       if (!ch) return ch;
       ch.remove?.();
@@ -100,26 +111,42 @@ function createLightDomStub() {
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       if (!e.target) e.target = this;
-      e.preventDefault = () => { e.defaultPrevented = true; };
-      e.stopPropagation = () => { e.stopped = true; };
+      e.preventDefault = () => {
+        e.defaultPrevented = true;
+      };
+      e.stopPropagation = () => {
+        e.stopped = true;
+      };
       const set = this.listeners.get(e.type);
-      if (set) { for (const fn of Array.from(set)) fn(e); }
+      if (set) {
+        for (const fn of Array.from(set)) fn(e);
+      }
       return !e.defaultPrevented;
     }
-    click() { this.dispatchEvent({ type: 'click' }); }
-    getBoundingClientRect() { return this._rect; }
+    click() {
+      this.dispatchEvent({ type: 'click' });
+    }
+    getBoundingClientRect() {
+      return this._rect;
+    }
     matches(sel) {
-      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
-        if (!part) return false;
-        if (part.startsWith('#')) return this.id === part.slice(1);
-        if (part.startsWith('.')) return String(this.className || '').split(/\s+/).includes(part.slice(1));
-        const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-        if (attrM) {
-          const val = this.getAttribute(attrM[1]);
-          return attrM[2] !== undefined ? val === attrM[2] : val !== null;
-        }
-        return this.tagName === part.toUpperCase();
-      });
+      return String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .some((part) => {
+          if (!part) return false;
+          if (part.startsWith('#')) return this.id === part.slice(1);
+          if (part.startsWith('.'))
+            return String(this.className || '')
+              .split(/\s+/)
+              .includes(part.slice(1));
+          const attrM = part.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+          if (attrM) {
+            const val = this.getAttribute(attrM[1]);
+            return attrM[2] !== undefined ? val === attrM[2] : val !== null;
+          }
+          return this.tagName === part.toUpperCase();
+        });
     }
     closest(sel) {
       let cur = this;
@@ -140,12 +167,16 @@ function createLightDomStub() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-    get firstChild() { return this.children[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
   }
 
@@ -155,15 +186,21 @@ function createLightDomStub() {
     body: null,
     documentElement: null,
     listeners: new Map(),
-    createElement(tag) { return new El(tag, doc); },
+    createElement(tag) {
+      return new El(tag, doc);
+    },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = this.listeners.get(ev.type);
-      if (set) { for (const fn of Array.from(set)) fn(ev); }
+      if (set) {
+        for (const fn of Array.from(set)) fn(ev);
+      }
     },
     getElementById(id) {
       const walk = (n) => {
@@ -177,24 +214,45 @@ function createLightDomStub() {
       };
       return walk(this.documentElement);
     },
-    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return this.documentElement.querySelector(sel); }
+    querySelectorAll(sel) {
+      return this.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return this.documentElement.querySelector(sel);
+    }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
   doc.body = new El('body', doc);
   doc.documentElement.appendChild(doc.head);
   doc.documentElement.appendChild(doc.body);
-  const win = { innerWidth: 1365, innerHeight: 912, document: doc, navigator: { clipboard: { writeText: async () => {} } } };
+  const win = {
+    innerWidth: 1365,
+    innerHeight: 912,
+    document: doc,
+    navigator: { clipboard: { writeText: async () => {} } }
+  };
   doc.defaultView = win;
   return { doc, win };
 }
 
 test('RSI R6-1: 代码块 .ag-cb-bar/.ag-cb-btn 与星标 .ag-msg-star 支持宿主正文全局无根前缀样式，彻底消灭裸文字连写', () => {
   const css = cmdkMod.buildCommandPaletteAndNavCss();
-  assert.match(css, /(?:^|\n)\.ag-cb-bar,\s*\n#ag-cmdk-nav-root \.ag-cb-bar/, '代码块工具栏必须支持 #ag-cmdk-nav-root 外部全局选择器');
-  assert.match(css, /(?:^|\n)\.ag-cb-btn,\s*\n#ag-cmdk-nav-root \.ag-cb-btn/, '代码块按钮必须支持 #ag-cmdk-nav-root 外部全局选择器');
-  assert.match(css, /\.ag-cb-bar\.is-inline\s*\{/, '挂入代码折叠条时必须提供 .is-inline 内联无边框规则');
+  assert.match(
+    css,
+    /(?:^|\n)\.ag-cb-bar,\s*\n#ag-cmdk-nav-root \.ag-cb-bar/,
+    '代码块工具栏必须支持 #ag-cmdk-nav-root 外部全局选择器'
+  );
+  assert.match(
+    css,
+    /(?:^|\n)\.ag-cb-btn,\s*\n#ag-cmdk-nav-root \.ag-cb-btn/,
+    '代码块按钮必须支持 #ag-cmdk-nav-root 外部全局选择器'
+  );
+  assert.match(
+    css,
+    /\.ag-cb-bar\.is-inline\s*\{/,
+    '挂入代码折叠条时必须提供 .is-inline 内联无边框规则'
+  );
   assert.match(css, /white-space:\s*nowrap/, '代码块动作按钮必须禁止文字折行');
 });
 
@@ -205,7 +263,11 @@ test('RSI R6-2: 提问书签浮条 syncNavCapsuleGeometry 跟随对话视口右�
   convView._rect = { left: 256, top: 40, right: 1065, bottom: 900, width: 809, height: 860 };
   doc.body.appendChild(convView);
 
-  const ctrl = cmdkMod.createCommandPaletteAndNavController({ document: doc, lang: 'zh-CN', observeChatDom: false });
+  const ctrl = cmdkMod.createCommandPaletteAndNavController({
+    document: doc,
+    lang: 'zh-CN',
+    observeChatDom: false
+  });
   ctrl.start();
 
   const geo1 = ctrl.syncNavCapsuleGeometry();
@@ -222,7 +284,11 @@ test('RSI R6-2: 提问书签浮条 syncNavCapsuleGeometry 跟随对话视口右�
   nestedOv._rect = { left: 1026, top: 40, right: 1345, bottom: 900, width: 319, height: 860 };
   convView.appendChild(nestedOv);
   const geoNested = ctrl.syncNavCapsuleGeometry();
-  assert.equal(geoNested.rightPx, 351, '嵌套 overview-panel (left=1026) 展开时浮条应移至 1365-1026+12=351px 零压概览文字');
+  assert.equal(
+    geoNested.rightPx,
+    351,
+    '嵌套 overview-panel (left=1026) 展开时浮条应移至 1365-1026+12=351px 零压概览文字'
+  );
 
   const clPage = doc.createElement('div');
   clPage.id = 'ag-community-lounge-page';
@@ -258,20 +324,24 @@ test('RSI R6-3: 顶栏磁盘胶囊优先锚定 pane-titlebar-toolbar 避开窗�
     window: win,
     lang: 'zh-CN',
     observeMutations: false,
-    writeClipboard: (txt) => { copiedText = txt; },
+    writeClipboard: (txt) => {
+      copiedText = txt;
+    },
     getActiveConversationId: () => 'conv-1',
     initialSnapshot: {
-      sessions: [{
-        conversationId: 'conv-1',
-        title: '测试会话',
-        totalBytes: 564224,
-        transcriptBytes: 234496,
-        mediaBytes: 87347,
-        tempSystemBytes: 7987,
-        artifactOtherBytes: 234394,
-        reclaimableBytes: 4096,
-        fileCount: 9
-      }]
+      sessions: [
+        {
+          conversationId: 'conv-1',
+          title: '测试会话',
+          totalBytes: 564224,
+          transcriptBytes: 234496,
+          mediaBytes: 87347,
+          tempSystemBytes: 7987,
+          artifactOtherBytes: 234394,
+          reclaimableBytes: 4096,
+          fileCount: 9
+        }
+      ]
     }
   });
   ctrl.start();
@@ -280,9 +350,17 @@ test('RSI R6-3: 顶栏磁盘胶囊优先锚定 pane-titlebar-toolbar 避开窗�
   const pill = doc.getElementById('ag-topbar-storage-pill');
   const pop = doc.getElementById('ag-topbar-storage-popover');
   assert.ok(wrap && pill && pop);
-  assert.equal(wrap.parentElement, toolbar, '胶囊应优先挂入 pane-titlebar-toolbar 而非落入 custom-window-controls 右侧');
+  assert.equal(
+    wrap.parentElement,
+    toolbar,
+    '胶囊应优先挂入 pane-titlebar-toolbar 而非落入 custom-window-controls 右侧'
+  );
   assert.equal(toolbar.firstChild, wrap, '胶囊应位于工具栏起点远离右上角窗口控制三键');
-  assert.equal(pop.parentElement, doc.body, '四分类明细浮层必须挂于 document.body 以逃逸 @container/titlebar 裁剪');
+  assert.equal(
+    pop.parentElement,
+    doc.body,
+    '四分类明细浮层必须挂于 document.body 以逃逸 @container/titlebar 裁剪'
+  );
 
   pill._rect = { left: 820, top: 6, right: 892, bottom: 30, width: 72, height: 24 };
   const coords = ctrl.openTopbarPopover();
@@ -301,8 +379,16 @@ test('RSI R6-3: 顶栏磁盘胶囊优先锚定 pane-titlebar-toolbar 避开窗�
 
 test('RSI R6-4: 批量管理按钮强制 nowrap 零断字、动作坞居中避让输入框单行排布、且支持多选态 Ctrl+A 全选与 Esc 退出', () => {
   const css = batchMod.buildSessionBatchCss();
-  assert.match(css, /\.ag-sbm-toggle-btn\s*\{[\s\S]*?white-space:\s*nowrap/, '批量管理切换键必须 nowrap 防止断行');
-  assert.match(css, /\.ag-sbm-dock-actions\s*\{[\s\S]*?flex-wrap:\s*nowrap/, '批量动作坞必须单行排布防止删除键掉至第二行');
+  assert.match(
+    css,
+    /\.ag-sbm-toggle-btn\s*\{[\s\S]*?white-space:\s*nowrap/,
+    '批量管理切换键必须 nowrap 防止断行'
+  );
+  assert.match(
+    css,
+    /\.ag-sbm-dock-actions\s*\{[\s\S]*?flex-wrap:\s*nowrap/,
+    '批量动作坞必须单行排布防止删除键掉至第二行'
+  );
 
   const { doc, win } = createLightDomStub();
   const sidebar = doc.createElement('aside');
@@ -340,7 +426,11 @@ test('RSI R6-4: 批量管理按钮强制 nowrap 零断字、动作坞居中避�
   assert.ok(dock);
   assert.equal(dock.getAttribute('data-open'), 'true');
   assert.equal(dock.style.left, '661px', '动作坞水平中心应对齐对话主区中心');
-  assert.equal(dock.style.bottom, '166px', '动作坞底部应悬浮于聊天输入框 (top=760) 正上方 14px (912-760+14=166)');
+  assert.equal(
+    dock.style.bottom,
+    '166px',
+    '动作坞底部应悬浮于聊天输入框 (top=760) 正上方 14px (912-760+14=166)'
+  );
 
   doc.dispatchEvent({
     type: 'keydown',
@@ -357,8 +447,14 @@ test('RSI R6-5: main.js 静态契约确保精简模式下清理 [data-testid="au
   const fs = require('node:fs');
   const path = require('node:path');
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.ok(mainSrc.includes('querySelectorAll(\'[data-testid="aux-pane-split"]\')'), '应扫描 aux-pane-split 直接子分栏');
-  assert.ok(mainSrc.includes('child.style.flexBasis = \'0px\''), '应将关闭态右侧辅助子分栏残留的 flexBasis 归零以释放主对话区 100% 宽度');
+  assert.ok(
+    mainSrc.includes('querySelectorAll(\'[data-testid="aux-pane-split"]\')'),
+    '应扫描 aux-pane-split 直接子分栏'
+  );
+  assert.ok(
+    mainSrc.includes("child.style.flexBasis = '0px'"),
+    '应将关闭态右侧辅助子分栏残留的 flexBasis 归零以释放主对话区 100% 宽度'
+  );
 });
 
 test('RSI R6-6: 导航胶囊正常对话可见且不误杀非模态面板，在账号额度/设置/全屏独立页/模态弹窗及关闭开关下通过 CSS+JS 双重隐藏', () => {
@@ -379,8 +475,8 @@ test('RSI R6-6: 导航胶囊正常对话可见且不误杀非模态面板，在�
     '禁止在主文档样式表中使用 body:has(...) 选择器，防止任意 DOM 变更触发整页 UpdateLayoutTree'
   );
   assert.ok(
-    css.includes('html[data-om-fullpage-active="true"] #ag-cmdk-nav-root .ag-nav-capsule')
-      && css.includes('html[data-ag-nav-obscured="true"] #ag-cmdk-nav-root .ag-nav-capsule'),
+    css.includes('html[data-om-fullpage-active="true"] #ag-cmdk-nav-root .ag-nav-capsule') &&
+      css.includes('html[data-ag-nav-obscured="true"] #ag-cmdk-nav-root .ag-nav-capsule'),
     '必须通过 html 属性提供纯 CSS 隐藏规则覆盖全屏独立页、原生设置弹窗与账号额度页'
   );
 
@@ -499,4 +595,3 @@ test('RSI R6-6: 导航胶囊正常对话可见且不误杀非模态面板，在�
 
   ctrl.dispose();
 });
-

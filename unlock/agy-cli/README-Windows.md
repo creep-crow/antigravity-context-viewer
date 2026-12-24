@@ -5,11 +5,11 @@
 
 ## 结论
 
-| 项 | 状态 |
-|---|---|
-| 补丁 1（`offersContextWindow` → `return true`） | ✅ 已打，字节落盘 |
-| 补丁 2（`AutoCompactOverride` 恢复环境变量） | ⛔ 未打 —— 上游脚本写明 x86-64 塞不进 8 字节桩，需 trampoline |
-| 目标（/model 里能选 512K） | 补丁 1 已覆盖，无需补丁 2 |
+| 项                                              | 状态                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------- |
+| 补丁 1（`offersContextWindow` → `return true`） | ✅ 已打，字节落盘                                             |
+| 补丁 2（`AutoCompactOverride` 恢复环境变量）    | ⛔ 未打 —— 上游脚本写明 x86-64 塞不进 8 字节桩，需 trampoline |
+| 目标（/model 里能选 512K）                      | 补丁 1 已覆盖，无需补丁 2                                     |
 
 ## 与原包的三处差异（原样打会失败）
 
@@ -75,4 +75,5 @@ bash apply.sh                                   # 在本目录内执行
 cp ~/.antigravity-unlock-backups/_agy_backup_<日期>_<时间>_<版本>/agy_<版本>.orig.exe \
    "$LOCALAPPDATA/agy/bin/agy.exe"
 ```
+
 或直接用 updater 留下的 `agy.exe.<ts>.old`。

@@ -26,7 +26,9 @@ function createFakeCdpClient({ probeBlocked = false, initialBridgeId = null, onE
     calls,
     evals,
     isClosed: () => closed,
-    setStoredBridgeId: (nextId) => { storedBridgeId = nextId; },
+    setStoredBridgeId: (nextId) => {
+      storedBridgeId = nextId;
+    },
     emitClose: () => {
       if (closed) return;
       closed = true;
@@ -56,7 +58,11 @@ function createFakeCdpClient({ probeBlocked = false, initialBridgeId = null, onE
         return true;
       }
       if (expr.includes('cdp_session_fetch_failed')) {
-        return { ok: true, status: 200, text: JSON.stringify({ ok: true, bridgeId: storedBridgeId }) };
+        return {
+          ok: true,
+          status: 200,
+          text: JSON.stringify({ ok: true, bridgeId: storedBridgeId })
+        };
       }
       return true;
     },
@@ -95,26 +101,51 @@ test('R7-03: syncPages caches direct probe by origin + remote flag across SPA co
   try {
     const wsUrl = 'ws://127.0.0.1:9222/devtools/page/spa-1';
     await mgr.syncPages([
-      { id: 'spa-1', url: 'http://127.0.0.1:41001/c/11111111-1111-1111-1111-111111111111', title: 'Antigravity', webSocketDebuggerUrl: wsUrl }
+      {
+        id: 'spa-1',
+        url: 'http://127.0.0.1:41001/c/11111111-1111-1111-1111-111111111111',
+        title: 'Antigravity',
+        webSocketDebuggerUrl: wsUrl
+      }
     ]);
     assert.equal(createdClients.length, 1);
     assert.equal(createdClients[0].client.isClosed(), true);
 
     await mgr.syncPages([
-      { id: 'spa-1', url: 'http://127.0.0.1:41001/c/22222222-2222-2222-2222-222222222222', title: 'Antigravity', webSocketDebuggerUrl: wsUrl }
+      {
+        id: 'spa-1',
+        url: 'http://127.0.0.1:41001/c/22222222-2222-2222-2222-222222222222',
+        title: 'Antigravity',
+        webSocketDebuggerUrl: wsUrl
+      }
     ]);
     await mgr.syncPages([
-      { id: 'spa-1', url: 'http://127.0.0.1:41001/c/33333333-3333-3333-3333-333333333333?tab=diff#bottom', title: 'Antigravity - Chat', webSocketDebuggerUrl: wsUrl }
+      {
+        id: 'spa-1',
+        url: 'http://127.0.0.1:41001/c/33333333-3333-3333-3333-333333333333?tab=diff#bottom',
+        title: 'Antigravity - Chat',
+        webSocketDebuggerUrl: wsUrl
+      }
     ]);
     assert.equal(createdClients.length, 1);
 
     await mgr.syncPages([
-      { id: 'spa-1', url: 'http://127.0.0.1:41002/c/44444444-4444-4444-4444-444444444444', title: 'Antigravity', webSocketDebuggerUrl: wsUrl }
+      {
+        id: 'spa-1',
+        url: 'http://127.0.0.1:41002/c/44444444-4444-4444-4444-444444444444',
+        title: 'Antigravity',
+        webSocketDebuggerUrl: wsUrl
+      }
     ]);
     assert.equal(createdClients.length, 2);
 
     await mgr.syncPages([
-      { id: 'spa-1', url: 'http://127.0.0.1:41002/c/55555555-5555-5555-5555-555555555555', title: 'Repo (SSH: prod-box)', webSocketDebuggerUrl: wsUrl }
+      {
+        id: 'spa-1',
+        url: 'http://127.0.0.1:41002/c/55555555-5555-5555-5555-555555555555',
+        title: 'Repo (SSH: prod-box)',
+        webSocketDebuggerUrl: wsUrl
+      }
     ]);
     assert.equal(createdClients.length, 3);
     assert.equal(mgr.hasBridgeForOrigin('http://127.0.0.1:41002'), true);
@@ -147,25 +178,44 @@ test('R7-03: attachPage cleans stale bridgesByOrigin on origin change, backfills
     const ws1 = 'ws://127.0.0.1:9222/devtools/page/p1';
     const ws2 = 'ws://127.0.0.1:9222/devtools/page/p2';
 
-    const attach1 = await mgr.attachPage({ id: 'p1', url: `${originA}/c/1`, webSocketDebuggerUrl: ws1 });
+    const attach1 = await mgr.attachPage({
+      id: 'p1',
+      url: `${originA}/c/1`,
+      webSocketDebuggerUrl: ws1
+    });
     assert.equal(attach1.ok, true);
     assert.equal(mgr.hasBridgeForOrigin(originA), true);
 
-    const reuseMove = await mgr.attachPage({ id: 'p1', url: `${originB}/c/2`, webSocketDebuggerUrl: ws1 });
+    const reuseMove = await mgr.attachPage({
+      id: 'p1',
+      url: `${originB}/c/2`,
+      webSocketDebuggerUrl: ws1
+    });
     assert.equal(reuseMove.ok, true);
     assert.equal(reuseMove.reused, true);
     assert.equal(mgr.hasBridgeForOrigin(originB), true);
     assert.equal(mgr.hasBridgeForOrigin(originA), false);
 
-    const reboundMove = await mgr.attachPage({ id: 'p1', url: `${originC}/c/3`, webSocketDebuggerUrl: ws1 }, { force: true });
+    const reboundMove = await mgr.attachPage(
+      { id: 'p1', url: `${originC}/c/3`, webSocketDebuggerUrl: ws1 },
+      { force: true }
+    );
     assert.equal(reboundMove.ok, true);
     assert.equal(reboundMove.rebound, true);
     assert.equal(mgr.hasBridgeForOrigin(originC), true);
     assert.equal(mgr.hasBridgeForOrigin(originB), false);
 
-    const p2Attach = await mgr.attachPage({ id: 'p2', url: `${originC}/c/4`, webSocketDebuggerUrl: ws2 });
+    const p2Attach = await mgr.attachPage({
+      id: 'p2',
+      url: `${originC}/c/4`,
+      webSocketDebuggerUrl: ws2
+    });
     assert.equal(p2Attach.ok, true);
-    const p1BackToA = await mgr.attachPage({ id: 'p1', url: `${originA}/c/5`, webSocketDebuggerUrl: ws1 });
+    const p1BackToA = await mgr.attachPage({
+      id: 'p1',
+      url: `${originA}/c/5`,
+      webSocketDebuggerUrl: ws1
+    });
     assert.equal(p1BackToA.ok, true);
     assert.equal(mgr.hasBridgeForOrigin(originA), true);
     assert.equal(mgr.hasBridgeForOrigin(originC), true);
@@ -183,7 +233,11 @@ test('R7-03: attachPage cleans stale bridgesByOrigin on origin change, backfills
 
     const ws1New = 'ws://127.0.0.1:9222/devtools/page/p1-v2';
     const oldClient1 = clientsByWs.get(ws1);
-    const replaceRes = await mgr.attachPage({ id: 'p1', url: `${originB}/c/6`, webSocketDebuggerUrl: ws1New });
+    const replaceRes = await mgr.attachPage({
+      id: 'p1',
+      url: `${originB}/c/6`,
+      webSocketDebuggerUrl: ws1New
+    });
     assert.equal(replaceRes.ok, true);
     assert.equal(oldClient1.isClosed(), true);
     assert.equal(mgr.hasBridgeForOrigin(originA), false);
@@ -209,10 +263,7 @@ test('R7-03: convergeLiveOrigins bounds currentOrigins to active and initial ori
     ['http://127.0.0.1:43003', 'https://evil.example.com', 'http://127.0.0.1:43000'],
     initial
   );
-  assert.deepEqual(round2, [
-    'http://127.0.0.1:43003',
-    'http://127.0.0.1:43000'
-  ]);
+  assert.deepEqual(round2, ['http://127.0.0.1:43003', 'http://127.0.0.1:43000']);
 
   const src = fs.readFileSync(path.join(ROOT, 'lib', 'live-host.js'), 'utf8');
   assert.ok(src.includes('const nextOrigins = convergeLiveOrigins(cdpState.origins, envOrigins);'));
@@ -229,7 +280,14 @@ test('R7-04: quotePosixShellSingle and WSL export snippets eliminate shell expan
 
   const evilUser = "Alice$(touch /tmp/pwn)`id`'x'";
   const probe = {
-    runtime: { platform: 'linux', isWsl: true, wslVersion: 2, distroName: 'Ubuntu-24.04', hasInterop: true, hostKind: 'wsl2' },
+    runtime: {
+      platform: 'linux',
+      isWsl: true,
+      wslVersion: 2,
+      distroName: 'Ubuntu-24.04',
+      hasInterop: true,
+      hostKind: 'wsl2'
+    },
     mountPrefix: '/mnt',
     discoverySource: 'mnt_users_scored',
     winUserProfileWsl: `/mnt/c/Users/${evilUser}`,
@@ -245,16 +303,22 @@ test('R7-04: quotePosixShellSingle and WSL export snippets eliminate shell expan
   assert.equal(plan.envSnippet.includes('export AG_METER_STATE_DIR="'), false);
   assert.ok(plan.steps.some((step) => step.includes(`AG_METER_STATE_DIR=${expectedQuoted}`)));
 
-  const unconfiguredPlan = wslUtils.buildWslPluginSyncPlan({
-    ...probe,
-    winUserProfileWsl: null,
-    winStateDir: null,
-    exists: { winStateDir: false, winHostAppData: false, winPlugin: false, wslPlugin: false }
-  }, {
-    platform: 'linux',
-    env: { WSL_DISTRO_NAME: 'Ubuntu-24.04', WSL_INTEROP: '/run/WSL/1_interop' }
-  });
-  assert.equal(unconfiguredPlan.envSnippet, "export AG_METER_WIN_USERPROFILE='/mnt/c/Users/<YourWindowsUser>'");
+  const unconfiguredPlan = wslUtils.buildWslPluginSyncPlan(
+    {
+      ...probe,
+      winUserProfileWsl: null,
+      winStateDir: null,
+      exists: { winStateDir: false, winHostAppData: false, winPlugin: false, wslPlugin: false }
+    },
+    {
+      platform: 'linux',
+      env: { WSL_DISTRO_NAME: 'Ubuntu-24.04', WSL_INTEROP: '/run/WSL/1_interop' }
+    }
+  );
+  assert.equal(
+    unconfiguredPlan.envSnippet,
+    "export AG_METER_WIN_USERPROFILE='/mnt/c/Users/<YourWindowsUser>'"
+  );
 });
 
 test('R7-04: resolveWslSharedStateDir returns normalized Linux absolute path on WSL', () => {
@@ -262,11 +326,20 @@ test('R7-04: resolveWslSharedStateDir returns normalized Linux absolute path on 
   const sandbox = makeSandboxDir('ag-r7-04-state-');
   try {
     const physicalMnt = path.join(sandbox, 'mnt');
-    const winStatePhysical = path.join(physicalMnt, 'c', 'Users', 'Alice', 'AppData', 'Local', 'AntigravityContextMeter');
+    const winStatePhysical = path.join(
+      physicalMnt,
+      'c',
+      'Users',
+      'Alice',
+      'AppData',
+      'Local',
+      'AntigravityContextMeter'
+    );
     fs.mkdirSync(winStatePhysical, { recursive: true });
     const mapVirt = (p) => {
       const s = String(p || '').replace(/\\/g, '/');
-      if (s === '/mnt' || s.startsWith('/mnt/')) return path.join(physicalMnt, s.slice('/mnt'.length));
+      if (s === '/mnt' || s.startsWith('/mnt/'))
+        return path.join(physicalMnt, s.slice('/mnt'.length));
       return p;
     };
     const fakeFs = {
@@ -331,19 +404,27 @@ test('R7-04: windowsPathToWslPath blocks cross-distro UNC and toWslCandidate req
       '/home/bob/repo'
     );
     assert.equal(
-      wslUtils.windowsPathToWslPath('\\\\wsl.localhost\\OtherDistro\\home\\bob\\repo', { distroName: 'Ubuntu-24.04' }),
+      wslUtils.windowsPathToWslPath('\\\\wsl.localhost\\OtherDistro\\home\\bob\\repo', {
+        distroName: 'Ubuntu-24.04'
+      }),
       null
     );
     assert.equal(
-      wslUtils.windowsPathToWslPath('\\\\wsl$\\Debian\\etc\\hosts', { env: { WSL_DISTRO_NAME: 'Ubuntu-24.04' } }),
+      wslUtils.windowsPathToWslPath('\\\\wsl$\\Debian\\etc\\hosts', {
+        env: { WSL_DISTRO_NAME: 'Ubuntu-24.04' }
+      }),
       null
     );
     assert.equal(
-      wslUtils.windowsPathToWslPath('\\\\?\\UNC\\wsl.localhost\\Kali\\tmp\\demo', { distroName: 'Ubuntu-24.04' }),
+      wslUtils.windowsPathToWslPath('\\\\?\\UNC\\wsl.localhost\\Kali\\tmp\\demo', {
+        distroName: 'Ubuntu-24.04'
+      }),
       null
     );
     assert.equal(
-      wslUtils.windowsPathToWslPath('\\\\wsl.localhost\\ubuntu-24.04\\home\\alice\\.gemini', { distroName: 'Ubuntu-24.04' }),
+      wslUtils.windowsPathToWslPath('\\\\wsl.localhost\\ubuntu-24.04\\home\\alice\\.gemini', {
+        distroName: 'Ubuntu-24.04'
+      }),
       '/home/alice/.gemini'
     );
 

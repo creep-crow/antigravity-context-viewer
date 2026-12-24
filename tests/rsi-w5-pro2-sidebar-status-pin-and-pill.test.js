@@ -39,9 +39,15 @@ function createHarness() {
       parentNode: null,
       children,
       style: {
-        setProperty(k, v) { this[k] = String(v); },
-        getPropertyValue(k) { return this[k] || ''; },
-        removeProperty(k) { delete this[k]; }
+        setProperty(k, v) {
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this[k] || '';
+        },
+        removeProperty(k) {
+          delete this[k];
+        }
       },
       dataset: {},
       hidden: false,
@@ -55,24 +61,39 @@ function createHarness() {
       shadowRoot: null,
       _innerHTML: '',
       _textContent: '',
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const prev = attrs.get('id');
         if (prev && ownerDoc._byId.get(prev) === el) ownerDoc._byId.delete(prev);
         attrs.set('id', String(v || ''));
         if (v) ownerDoc._byId.set(String(v), el);
       },
-      get className() { return Array.from(classes).join(' '); },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
       set className(v) {
         classes.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
       },
       classList: {
-        add(...cs) { cs.forEach((c) => classes.add(c)); },
-        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-        contains(c) { return classes.has(c); }
+        add(...cs) {
+          cs.forEach((c) => classes.add(c));
+        },
+        remove(...cs) {
+          cs.forEach((c) => classes.delete(c));
+        },
+        contains(c) {
+          return classes.has(c);
+        }
       },
-      get innerHTML() { return el._innerHTML; },
+      get innerHTML() {
+        return el._innerHTML;
+      },
       set innerHTML(v) {
         el._innerHTML = String(v ?? '');
         children.length = 0;
@@ -86,18 +107,25 @@ function createHarness() {
         el._textContent = String(v ?? '');
         children.length = 0;
       },
-      get firstChild() { return children[0] || null; },
-      get firstElementChild() { return children[0] || null; },
-      get childElementCount() { return children.length; },
+      get firstChild() {
+        return children[0] || null;
+      },
+      get firstElementChild() {
+        return children[0] || null;
+      },
+      get childElementCount() {
+        return children.length;
+      },
       get nextElementSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
       },
       get isConnected() {
         let cur = el;
         while (cur) {
-          if (cur === ownerDoc.body || cur === ownerDoc.head || cur === ownerDoc.documentElement) return true;
+          if (cur === ownerDoc.body || cur === ownerDoc.head || cur === ownerDoc.documentElement)
+            return true;
           if (cur.host) cur = cur.host;
           else cur = cur.parentElement;
         }
@@ -110,9 +138,15 @@ function createHarness() {
         if (key === 'id' && val) ownerDoc._byId.set(val, el);
         if (key === 'class') el.className = val;
       },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       attachShadow() {
         const sr = makeEl('#shadow-root', ownerDoc);
         sr.host = el;
@@ -156,38 +190,43 @@ function createHarness() {
         return children.some((c) => c.contains?.(node));
       },
       matches(sel) {
-        return String(sel || '').split(',').some((raw) => {
-          const s = raw.trim();
-          if (!s) return false;
-          if (s.startsWith('#')) return el.id === s.slice(1);
-          if (s.startsWith('.')) return classes.has(s.slice(1));
-          const notRe = /:not\(\[([^=\]]+)(?:="([^"]*)")?\]\)/g;
-          let clean = s;
-          const negChecks = [];
-          let nm;
-          while ((nm = notRe.exec(s)) !== null) {
-            negChecks.push([nm[1], nm[2]]);
-          }
-          clean = clean.replace(notRe, '');
-          for (const [nk, nv] of negChecks) {
-            const matchedNeg = nv === undefined ? attrs.has(nk) : attrs.get(nk) === nv;
-            if (matchedNeg) return false;
-          }
-          const tagAndRest = clean.match(/^([a-zA-Z0-9_-]+)?((?:\[[^\]]+\])+)$/);
-          if (tagAndRest) {
-            if (tagAndRest[1] && el.tagName !== tagAndRest[1].toUpperCase()) return false;
-            const attrParts = tagAndRest[2].match(/\[[^\]]+\]/g) || [];
-            return attrParts.every((part) => {
-              const inner = part.slice(1, -1);
-              const eq = inner.indexOf('=');
-              if (eq === -1) return attrs.has(inner);
-              const k = inner.slice(0, eq).trim();
-              const v = inner.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
-              return attrs.get(k) === v;
-            });
-          }
-          return el.tagName === clean.toUpperCase();
-        });
+        return String(sel || '')
+          .split(',')
+          .some((raw) => {
+            const s = raw.trim();
+            if (!s) return false;
+            if (s.startsWith('#')) return el.id === s.slice(1);
+            if (s.startsWith('.')) return classes.has(s.slice(1));
+            const notRe = /:not\(\[([^=\]]+)(?:="([^"]*)")?\]\)/g;
+            let clean = s;
+            const negChecks = [];
+            let nm;
+            while ((nm = notRe.exec(s)) !== null) {
+              negChecks.push([nm[1], nm[2]]);
+            }
+            clean = clean.replace(notRe, '');
+            for (const [nk, nv] of negChecks) {
+              const matchedNeg = nv === undefined ? attrs.has(nk) : attrs.get(nk) === nv;
+              if (matchedNeg) return false;
+            }
+            const tagAndRest = clean.match(/^([a-zA-Z0-9_-]+)?((?:\[[^\]]+\])+)$/);
+            if (tagAndRest) {
+              if (tagAndRest[1] && el.tagName !== tagAndRest[1].toUpperCase()) return false;
+              const attrParts = tagAndRest[2].match(/\[[^\]]+\]/g) || [];
+              return attrParts.every((part) => {
+                const inner = part.slice(1, -1);
+                const eq = inner.indexOf('=');
+                if (eq === -1) return attrs.has(inner);
+                const k = inner.slice(0, eq).trim();
+                const v = inner
+                  .slice(eq + 1)
+                  .trim()
+                  .replace(/^["']|["']$/g, '');
+                return attrs.get(k) === v;
+              });
+            }
+            return el.tagName === clean.toUpperCase();
+          });
       },
       closest(sel) {
         let cur = el;
@@ -208,7 +247,9 @@ function createHarness() {
         walk(el);
         return out;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, new Set());
         listeners.get(type).add(fn);
@@ -229,7 +270,9 @@ function createHarness() {
           stopped = true;
         };
         if (typeof eventObj.preventDefault !== 'function') {
-          eventObj.preventDefault = () => { eventObj.defaultPrevented = true; };
+          eventObj.preventDefault = () => {
+            eventObj.defaultPrevented = true;
+          };
         }
         let cur = el;
         while (cur) {
@@ -276,9 +319,15 @@ function createHarness() {
     visibilityState: 'visible',
     activeElement: null,
     _byId: new Map(),
-    createElement(tag) { return makeEl(tag, doc); },
-    getElementById(id) { return doc._byId.get(id) || null; },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    createElement(tag) {
+      return makeEl(tag, doc);
+    },
+    getElementById(id) {
+      return doc._byId.get(id) || null;
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
     querySelectorAll(sel) {
       stats.querySelectorAllCalls += 1;
       return doc.documentElement.querySelectorAll(sel);
@@ -293,10 +342,14 @@ function createHarness() {
     dispatchEvent(ev) {
       const eventObj = ev || {};
       if (typeof eventObj.preventDefault !== 'function') {
-        eventObj.preventDefault = () => { eventObj.defaultPrevented = true; };
+        eventObj.preventDefault = () => {
+          eventObj.defaultPrevented = true;
+        };
       }
       if (typeof eventObj.stopPropagation !== 'function') {
-        eventObj.stopPropagation = () => { eventObj.propagationStopped = true; };
+        eventObj.stopPropagation = () => {
+          eventObj.propagationStopped = true;
+        };
       }
       const set = docListeners.get(eventObj.type);
       if (set) {
@@ -313,9 +366,14 @@ function createHarness() {
   doc.documentElement.appendChild(doc.body);
 
   class MockMutationObserver {
-    constructor(cb) { this._cb = cb; this.disconnected = false; }
+    constructor(cb) {
+      this._cb = cb;
+      this.disconnected = false;
+    }
     observe() {}
-    disconnect() { this.disconnected = true; }
+    disconnect() {
+      this.disconnected = true;
+    }
   }
 
   const win = {
@@ -423,9 +481,15 @@ function buildRow(doc, id, title, pinned = false) {
 function createMemoryStorage(initial = {}) {
   const store = new Map(Object.entries(initial));
   return {
-    getItem(k) { return store.has(k) ? store.get(k) : null; },
-    setItem(k, v) { store.set(String(k), String(v)); },
-    removeItem(k) { store.delete(String(k)); }
+    getItem(k) {
+      return store.has(k) ? store.get(k) : null;
+    },
+    setItem(k, v) {
+      store.set(String(k), String(v));
+    },
+    removeItem(k) {
+      store.delete(String(k));
+    }
   };
 }
 
@@ -489,7 +553,9 @@ test('R5-03a: Kebab 回退保留单条托管轮询链，命中即停防退场菜
 
   const lateMenuItem = h.doc.createElement('div');
   lateMenuItem.setAttribute('data-testid', 'conversation-pin-menu-item');
-  lateMenuItem.addEventListener('click', () => { secondMenuClicks += 1; });
+  lateMenuItem.addEventListener('click', () => {
+    secondMenuClicks += 1;
+  });
   h.doc.body.appendChild(lateMenuItem);
 
   ctrl.dispose();
@@ -528,21 +594,42 @@ test('R5-03b: sidebar-quick-pin 与 sidebar-status 移除全局 pointermove 扫�
   assert.equal(h.dispatchedWinEvents.filter((e) => e.type === 'keyup').length, 0);
 
   h.win.dispatchEvent({ type: 'keyup', key: 'a', code: 'KeyA', ctrlKey: false, metaKey: false });
-  assert.equal(h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length, 0);
+  assert.equal(
+    h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
+    0
+  );
 
-  h.win.dispatchEvent({ type: 'keyup', key: 'Control', code: 'ControlRight', ctrlKey: false, metaKey: false });
-  assert.equal(h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length, 1);
+  h.win.dispatchEvent({
+    type: 'keyup',
+    key: 'Control',
+    code: 'ControlRight',
+    ctrlKey: false,
+    metaKey: false
+  });
+  assert.equal(
+    h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
+    1
+  );
 
   h.win.dispatchEvent({ type: 'blur' });
-  assert.equal(h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length, 2);
+  assert.equal(
+    h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
+    2
+  );
 
   h.win.dispatchEvent({ type: 'focus' });
-  assert.equal(h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length, 3);
+  assert.equal(
+    h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
+    3
+  );
 
   badge.hidden = true;
   h.win.dispatchEvent({ type: 'blur' });
   h.win.dispatchEvent({ type: 'focus' });
-  assert.equal(h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length, 3);
+  assert.equal(
+    h.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
+    3
+  );
 
   quickPinCtrl.dispose();
   assert.equal(h.winListeners.get('keyup')?.size || 0, 0);
@@ -572,14 +659,29 @@ test('R5-03b: sidebar-quick-pin 与 sidebar-status 移除全局 pointermove 扫�
   }
   assert.equal(h2.stats.querySelectorAllCalls, qsaBeforeStatusMove);
 
-  h2.win.dispatchEvent({ type: 'keyup', key: 'Meta', code: 'MetaLeft', ctrlKey: false, metaKey: false });
-  assert.equal(h2.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length, 1);
+  h2.win.dispatchEvent({
+    type: 'keyup',
+    key: 'Meta',
+    code: 'MetaLeft',
+    ctrlKey: false,
+    metaKey: false
+  });
+  assert.equal(
+    h2.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
+    1
+  );
 
   h2.win.dispatchEvent({ type: 'blur' });
-  assert.equal(h2.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length, 2);
+  assert.equal(
+    h2.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
+    2
+  );
 
   h2.win.dispatchEvent({ type: 'focus' });
-  assert.equal(h2.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length, 3);
+  assert.equal(
+    h2.dispatchedWinEvents.filter((e) => e.type === 'keyup' && e.code === 'ControlLeft').length,
+    3
+  );
 
   statusCtrl.dispose();
   assert.equal(h2.winListeners.get('keyup')?.size || 0, 0);
@@ -602,7 +704,13 @@ test('R5-04a: status-pill 规范菜单 ARIA 角色、打开聚焦当前激活项
     pluginLang: 'zh-CN'
   });
   h.doc.body.appendChild(ctrl.host);
-  ctrl.sync({ sessionId: 'sess-alpha', status: 'in_review', theme: 'dark', langPref: 'zh', pluginLang: 'zh-CN' });
+  ctrl.sync({
+    sessionId: 'sess-alpha',
+    status: 'in_review',
+    theme: 'dark',
+    langPref: 'zh',
+    pluginLang: 'zh-CN'
+  });
 
   const caretBtn = ctrl.host.shadowRoot.querySelector('#ag-status-pill-caret-btn');
   ctrl.openMenu({ triggerEl: caretBtn });

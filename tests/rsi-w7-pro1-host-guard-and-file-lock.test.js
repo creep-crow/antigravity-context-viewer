@@ -25,8 +25,12 @@ function runNodeChild(code, envExtra = {}) {
     });
     let stdout = '';
     let stderr = '';
-    child.stdout.on('data', (d) => { stdout += d.toString('utf8'); });
-    child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
+    child.stdout.on('data', (d) => {
+      stdout += d.toString('utf8');
+    });
+    child.stderr.on('data', (d) => {
+      stderr += d.toString('utf8');
+    });
     child.on('error', reject);
     child.on('close', (exitCode) => resolve({ exitCode, stdout, stderr }));
   });
@@ -100,7 +104,10 @@ test('R7-01-1: writeTargetGuardLock 基于 wx + instanceToken 排他抢占与多
   const diskAfterConflict = hostGuard.readTargetGuardLock(stateDir, targetKey);
   assert.equal(diskAfterConflict.instanceToken, 'inst-alpha');
 
-  assert.equal(hostGuard.releaseTargetGuardLock(stateDir, targetKey, process.pid, 'wrong-token'), false);
+  assert.equal(
+    hostGuard.releaseTargetGuardLock(stateDir, targetKey, process.pid, 'wrong-token'),
+    false
+  );
   assert.equal(fs.existsSync(paths.lockPath), true);
 
   const refreshed = hostGuard.writeTargetGuardLock(stateDir, targetKey, {
@@ -131,13 +138,21 @@ test('R7-01-1: writeTargetGuardLock 基于 wx + instanceToken 排他抢占与多
     stateDir,
     platform: 'win32',
     instanceToken: 'inst-beta',
-    _resolveTarget: () => ({ ok: true, targetKey, asarPath: path.join(root, 'app.asar'), source: 'custom' })
+    _resolveTarget: () => ({
+      ok: true,
+      targetKey,
+      asarPath: path.join(root, 'app.asar'),
+      source: 'custom'
+    })
   });
   assert.equal(yieldTick.ok, true);
   assert.equal(yieldTick.action, 'yield_to_active_guard');
   assert.equal(yieldTick.status, 'duplicate_guard_exited');
 
-  assert.equal(hostGuard.releaseTargetGuardLock(stateDir, targetKey, process.pid, 'inst-alpha'), true);
+  assert.equal(
+    hostGuard.releaseTargetGuardLock(stateDir, targetKey, process.pid, 'inst-alpha'),
+    true
+  );
   assert.equal(fs.existsSync(paths.lockPath), false);
 
   const raceKey = 'target-multi-proc';
@@ -165,10 +180,12 @@ test('R7-01-1: writeTargetGuardLock 基于 wx + instanceToken 排他抢占与多
   `;
 
   const results = await Promise.all(
-    Array.from({ length: 6 }, () => runNodeChild(workerScript, {
-      TEST_STATE_DIR: stateDir,
-      TEST_TARGET_KEY: raceKey
-    }))
+    Array.from({ length: 6 }, () =>
+      runNodeChild(workerScript, {
+        TEST_STATE_DIR: stateDir,
+        TEST_TARGET_KEY: raceKey
+      })
+    )
   );
 
   for (const r of results) {
@@ -197,26 +214,45 @@ test('R7-01-2: writeTargetGuardLock 自动清理已退出进程死锁与超宽�
   fs.mkdirSync(paths.targetDir, { recursive: true });
 
   fs.writeFileSync(paths.lockPath, '', 'utf8');
-  const freshAttempt = hostGuard.writeTargetGuardLock(stateDir, targetKey, {
-    pid: process.pid,
-    instanceToken: 'inst-fresh'
-  }, { emptyGraceMs: 5000 });
+  const freshAttempt = hostGuard.writeTargetGuardLock(
+    stateDir,
+    targetKey,
+    {
+      pid: process.pid,
+      instanceToken: 'inst-fresh'
+    },
+    { emptyGraceMs: 5000 }
+  );
   assert.equal(freshAttempt.acquired, false);
 
   const oldSec = (Date.now() - 4000) / 1000;
   fs.utimesSync(paths.lockPath, oldSec, oldSec);
-  const reclaimedEmpty = hostGuard.writeTargetGuardLock(stateDir, targetKey, {
-    pid: process.pid,
-    instanceToken: 'inst-after-empty'
-  }, { emptyGraceMs: 1500 });
+  const reclaimedEmpty = hostGuard.writeTargetGuardLock(
+    stateDir,
+    targetKey,
+    {
+      pid: process.pid,
+      instanceToken: 'inst-after-empty'
+    },
+    { emptyGraceMs: 1500 }
+  );
   assert.equal(reclaimedEmpty.acquired, true);
   assert.equal(reclaimedEmpty.instanceToken, 'inst-after-empty');
 
-  fs.writeFileSync(paths.lockPath, JSON.stringify({ pid: 999999, instanceToken: 'dead-tok' }), 'utf8');
-  const reclaimedDead = hostGuard.writeTargetGuardLock(stateDir, targetKey, {
-    pid: process.pid,
-    instanceToken: 'inst-after-dead'
-  }, { _isPidAlive: () => false });
+  fs.writeFileSync(
+    paths.lockPath,
+    JSON.stringify({ pid: 999999, instanceToken: 'dead-tok' }),
+    'utf8'
+  );
+  const reclaimedDead = hostGuard.writeTargetGuardLock(
+    stateDir,
+    targetKey,
+    {
+      pid: process.pid,
+      instanceToken: 'inst-after-dead'
+    },
+    { _isPidAlive: () => false }
+  );
   assert.equal(reclaimedDead.acquired, true);
   assert.equal(reclaimedDead.instanceToken, 'inst-after-dead');
 });
@@ -239,7 +275,8 @@ test('R7-01-3: checkHostInstallerRunning 精准识别 Windows 静默更新进程
     const res = await hostGuard.checkHostInstallerRunning('D:\\Antigravity\\resources\\app.asar', {
       platform: 'win32',
       bypassTestShortCircuit: true,
-      _execFileSync: () => `"explorer.exe","100","Console","1","12,000 K"\r\n"${image}","2048","Console","1","28,000 K"\r\n`
+      _execFileSync: () =>
+        `"explorer.exe","100","Console","1","12,000 K"\r\n"${image}","2048","Console","1","28,000 K"\r\n`
     });
     assert.equal(res.running, true, image);
     assert.equal(res.uncertain, false, image);
@@ -261,12 +298,18 @@ test('R7-01-3: checkHostInstallerRunning 精准识别 Windows 静默更新进程
     customPath: fakeAsar,
     platform: 'win32',
     debounceStableChecks: 1,
-    _resolveTarget: () => ({ ok: true, asarPath: fakeAsar, targetKey: computeAsarTargetKey(fakeAsar), source: 'custom' }),
-    _isInstallerRunning: async () => hostGuard.checkHostInstallerRunning(fakeAsar, {
-      platform: 'win32',
-      bypassTestShortCircuit: true,
-      _execFileSync: () => '"inno_updater.exe","3333","Console","1","15,000 K"\r\n'
+    _resolveTarget: () => ({
+      ok: true,
+      asarPath: fakeAsar,
+      targetKey: computeAsarTargetKey(fakeAsar),
+      source: 'custom'
     }),
+    _isInstallerRunning: async () =>
+      hostGuard.checkHostInstallerRunning(fakeAsar, {
+        platform: 'win32',
+        bypassTestShortCircuit: true,
+        _execFileSync: () => '"inno_updater.exe","3333","Console","1","15,000 K"\r\n'
+      }),
     _isHostRunning: async () => false,
     _recoverHost: async () => {
       recoverCalled = true;
@@ -278,7 +321,10 @@ test('R7-01-3: checkHostInstallerRunning 精准识别 Windows 静默更新进程
   assert.equal(tick.action, 'wait_installer_exit');
   assert.equal(tick.status, 'waiting_host_update_stable');
   assert.equal(recoverCalled, false);
-  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'), beforeSha);
+  assert.equal(
+    crypto.createHash('sha256').update(fs.readFileSync(fakeAsar)).digest('hex'),
+    beforeSha
+  );
 });
 
 test('R7-01-4: writeTargetGuardState 共享索引并发互斥保护、ensureWindowsSilentLauncher 与日志截断随机临时文件原子替换', async (t) => {
@@ -298,22 +344,29 @@ test('R7-01-4: writeTargetGuardState 共享索引并发互斥保护、ensureWind
   assert.equal(fs.existsSync(vbsOut.vbsPath), true);
   assert.equal(vbsProxy.getRenameAttempts(), 3);
   assert.equal(vbsProxy.writtenTmpPaths.length, 1);
-  assert.match(path.basename(vbsProxy.writtenTmpPaths[0]), /^\.host-guard-launcher\.vbs\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/);
+  assert.match(
+    path.basename(vbsProxy.writtenTmpPaths[0]),
+    /^\.host-guard-launcher\.vbs\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/
+  );
   assert.equal(fs.readdirSync(stateDir).filter((f) => f.endsWith('.tmp')).length, 0);
 
   const originalVbs = fs.readFileSync(vbsOut.vbsPath, 'utf8');
   const failingVbsProxy = createTransientRenameFsProxy(99, 'EPERM');
-  assert.throws(() => hostGuard.ensureWindowsSilentLauncher({
-    stateDir,
-    nodePath: 'C:\\Other\\node.exe',
-    cliPath: path.join(stateDir, 'live-runtime', 'cli.js'),
-    _fs: failingVbsProxy.fs
-  }));
+  assert.throws(() =>
+    hostGuard.ensureWindowsSilentLauncher({
+      stateDir,
+      nodePath: 'C:\\Other\\node.exe',
+      cliPath: path.join(stateDir, 'live-runtime', 'cli.js'),
+      _fs: failingVbsProxy.fs
+    })
+  );
   assert.equal(fs.readFileSync(vbsOut.vbsPath, 'utf8'), originalVbs);
   assert.equal(fs.readdirSync(stateDir).filter((f) => f.endsWith('.tmp')).length, 0);
 
   const logPath = hostGuard.getGuardLogPath(stateDir);
-  const seedLines = Array.from({ length: 260 }, (_, idx) => JSON.stringify({ seq: idx, event: 'seed', msg: 'x'.repeat(32) }));
+  const seedLines = Array.from({ length: 260 }, (_, idx) =>
+    JSON.stringify({ seq: idx, event: 'seed', msg: 'x'.repeat(32) })
+  );
   fs.writeFileSync(logPath, seedLines.join('\n') + '\n', 'utf8');
   const logProxy = createTransientRenameFsProxy(2, 'EPERM');
   const writtenLogPath = hostGuard.appendGuardDiagnosticLog(
@@ -324,8 +377,15 @@ test('R7-01-4: writeTargetGuardState 共享索引并发互斥保护、ensureWind
   assert.equal(writtenLogPath, logPath);
   assert.equal(logProxy.getRenameAttempts(), 3);
   assert.equal(logProxy.writtenTmpPaths.length, 1);
-  assert.match(path.basename(logProxy.writtenTmpPaths[0]), /^\.host-guard\.log\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/);
-  const truncatedLines = fs.readFileSync(logPath, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  assert.match(
+    path.basename(logProxy.writtenTmpPaths[0]),
+    /^\.host-guard\.log\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/
+  );
+  const truncatedLines = fs
+    .readFileSync(logPath, 'utf8')
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => JSON.parse(line));
   assert.equal(truncatedLines.length, 201);
   assert.equal(truncatedLines[0].seq, 60);
   assert.equal(truncatedLines[200].event, 'after_atomic_truncate');
@@ -349,10 +409,12 @@ test('R7-01-4: writeTargetGuardState 共享索引并发互斥保护、ensureWind
 
   const keys = Array.from({ length: 8 }, (_, idx) => `target-concurrent-${idx}`);
   const writerRuns = await Promise.all(
-    keys.map((key) => runNodeChild(writerCode, {
-      TEST_STATE_DIR: indexStateDir,
-      TEST_TARGET_KEY: key
-    }))
+    keys.map((key) =>
+      runNodeChild(writerCode, {
+        TEST_STATE_DIR: indexStateDir,
+        TEST_TARGET_KEY: key
+      })
+    )
   );
   for (const run of writerRuns) {
     assert.equal(run.exitCode, 0, run.stderr);
@@ -367,7 +429,10 @@ test('R7-01-4: writeTargetGuardState 共享索引并发互斥保护、ensureWind
     const targetState = hostGuard.readTargetGuardState(indexStateDir, key);
     assert.equal(targetState.hostVersion, '2.40.3');
   }
-  assert.equal(fs.readdirSync(indexStateDir).filter((f) => f.endsWith('.tmp') || f.endsWith('.lock')).length, 0);
+  assert.equal(
+    fs.readdirSync(indexStateDir).filter((f) => f.endsWith('.tmp') || f.endsWith('.lock')).length,
+    0
+  );
 });
 
 test('R7-02-1: acquireFileLock 回收超宽限期 0 字节与残损锁，并在等待循环中按需动态回收', (t) => {
@@ -430,11 +495,12 @@ test('R7-02-2: acquireFileLock 对 Windows PID 复用抛 EPERM 的超龄孤儿�
   assert.equal(modulesConfig.DEFAULT_EMPTY_LOCK_GRACE_MS, 1500);
 
   assert.throws(
-    () => modulesConfig.acquireFileLock(target, 25, {
-      maxStaleMs: 5000,
-      pollMs: 10,
-      _kill: epermKill
-    }),
+    () =>
+      modulesConfig.acquireFileLock(target, 25, {
+        maxStaleMs: 5000,
+        pollMs: 10,
+        _kill: epermKill
+      }),
     /获取目标文件互斥锁超时/
   );
   assert.equal(fs.readFileSync(lockPath, 'utf8'), '44444');
@@ -476,21 +542,27 @@ test('R7-02-3: writeLaunchProxyStatus 使用同目录随机后缀临时文件与
   const statusPath = modulesConfig.getLaunchProxyStatusPath({ stateDir });
 
   const retryProxy = createTransientRenameFsProxy(2, 'EBUSY');
-  const writeRes = modulesConfig.writeLaunchProxyStatus({
-    bypassed: true,
-    reason: 'proxy_port_unreachable',
-    proxyUrl: 'http://user:secret@127.0.0.1:7897',
-    entry: 'test-entry'
-  }, {
-    stateDir,
-    fs: retryProxy.fs,
-    renameRetryDelaysMs: [5, 5, 5]
-  });
+  const writeRes = modulesConfig.writeLaunchProxyStatus(
+    {
+      bypassed: true,
+      reason: 'proxy_port_unreachable',
+      proxyUrl: 'http://user:secret@127.0.0.1:7897',
+      entry: 'test-entry'
+    },
+    {
+      stateDir,
+      fs: retryProxy.fs,
+      renameRetryDelaysMs: [5, 5, 5]
+    }
+  );
 
   assert.equal(writeRes.ok, true);
   assert.equal(retryProxy.getRenameAttempts(), 3);
   assert.equal(retryProxy.writtenTmpPaths.length, 1);
-  assert.match(path.basename(retryProxy.writtenTmpPaths[0]), /^\.launch-proxy-status\.json\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/);
+  assert.match(
+    path.basename(retryProxy.writtenTmpPaths[0]),
+    /^\.launch-proxy-status\.json\.\d+\.\d+\.[0-9a-f]{12}\.tmp$/
+  );
   const persisted = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
   assert.equal(persisted.bypassed, true);
   assert.equal(persisted.reason, 'proxy_port_unreachable');
@@ -498,15 +570,18 @@ test('R7-02-3: writeLaunchProxyStatus 使用同目录随机后缀临时文件与
   assert.equal(fs.readdirSync(stateDir).filter((f) => f.endsWith('.tmp')).length, 0);
 
   const failProxy = createTransientRenameFsProxy(99, 'EPERM');
-  const failRes = modulesConfig.writeLaunchProxyStatus({
-    bypassed: false,
-    reason: null,
-    proxyUrl: 'http://127.0.0.1:7897'
-  }, {
-    stateDir,
-    fs: failProxy.fs,
-    renameRetryDelaysMs: [5, 5]
-  });
+  const failRes = modulesConfig.writeLaunchProxyStatus(
+    {
+      bypassed: false,
+      reason: null,
+      proxyUrl: 'http://127.0.0.1:7897'
+    },
+    {
+      stateDir,
+      fs: failProxy.fs,
+      renameRetryDelaysMs: [5, 5]
+    }
+  );
   assert.equal(failRes.ok, false);
   assert.equal(fs.readdirSync(stateDir).filter((f) => f.endsWith('.tmp')).length, 0);
   const intact = JSON.parse(fs.readFileSync(statusPath, 'utf8'));

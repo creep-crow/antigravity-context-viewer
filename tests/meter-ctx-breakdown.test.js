@@ -10,13 +10,27 @@ function sampleContext() {
     usedTokens: 320938,
     maxTokens: 512000,
     groups: [
-      { label: 'System Prompt', tokens: 5706, children: [{ label: 'identity', tokens: 99 }, { label: 'artifacts', tokens: 1329 }] },
+      {
+        label: 'System Prompt',
+        tokens: 5706,
+        children: [
+          { label: 'identity', tokens: 99 },
+          { label: 'artifacts', tokens: 1329 }
+        ]
+      },
       { label: 'Mcp Tools', tokens: 524, children: [{ label: 'mcp_servers', tokens: 524 }] },
       { label: 'Subagents', tokens: 1741, children: [{ label: 'subagents', tokens: 1741 }] },
       { label: 'Skills', tokens: 10339, children: [{ label: 'skills', tokens: 10339 }] },
       { label: 'Plugins', tokens: 1632, children: [{ label: 'featured_plugins', tokens: 1632 }] },
       { label: 'Rules', tokens: 14041, children: [{ label: 'user_rules', tokens: 14041 }] },
-      { label: 'Tools', tokens: 9814, children: [{ label: 'read_file', tokens: 254 }, { label: 'run_command', tokens: 510 }] },
+      {
+        label: 'Tools',
+        tokens: 9814,
+        children: [
+          { label: 'read_file', tokens: 254 },
+          { label: 'run_command', tokens: 510 }
+        ]
+      },
       {
         label: 'Chat Messages',
         tokens: 277141,
@@ -38,30 +52,39 @@ test('ctx-breakdown 归一化官方分段：键名、颜色、百分比、子项
   assert.equal(view.max, 512000);
   assert.equal(view.pct, 62.7);
   assert.equal(view.groups.length, 8);
-  assert.deepEqual(view.groups.map(g => g.key), ['messages', 'rules', 'skills', 'tools', 'system', 'subagents', 'plugins', 'mcp']);
+  assert.deepEqual(
+    view.groups.map((g) => g.key),
+    ['messages', 'rules', 'skills', 'tools', 'system', 'subagents', 'plugins', 'mcp']
+  );
   const messages = view.groups[0];
   assert.equal(messages.label, 'Chat Messages');
   assert.equal(messages.displayLabel, '对话消息');
   assert.equal(messages.tokens, 277141);
   assert.equal(messages.pct, 86.4);
-  assert.deepEqual(messages.children.map(c => c.label), [
-    '4391: CHECKPOINT',
-    '4393: GENERIC',
-    '4392: PLANNER_RESPONSE',
-    '3800: USER_INPUT'
-  ]);
+  assert.deepEqual(
+    messages.children.map((c) => c.label),
+    ['4391: CHECKPOINT', '4393: GENERIC', '4392: PLANNER_RESPONSE', '3800: USER_INPUT']
+  );
   assert.equal(messages.children[0].pct, 4.4);
 
   const en = ctxBreakdown.normalizeDbContext(sampleContext(), 'en');
   assert.equal(en.groups[0].displayLabel, 'Chat messages');
   const tw = ctxBreakdown.normalizeDbContext(sampleContext(), 'zh-TW');
-  assert.equal(tw.groups.find(g => g.key === 'plugins').displayLabel, '外掛');
+  assert.equal(tw.groups.find((g) => g.key === 'plugins').displayLabel, '外掛');
 });
 
 test('ctx-breakdown 缺失或空分段返回 null，部分字段缺失时用分段合计兜底', () => {
   assert.equal(ctxBreakdown.normalizeDbContext(null, 'zh-CN'), null);
   assert.equal(ctxBreakdown.normalizeDbContext({ groups: [] }, 'zh-CN'), null);
-  const fallback = ctxBreakdown.normalizeDbContext({ groups: [{ label: 'Skills', tokens: 100 }, { label: 'Tools', tokens: 50 }] }, 'zh-CN');
+  const fallback = ctxBreakdown.normalizeDbContext(
+    {
+      groups: [
+        { label: 'Skills', tokens: 100 },
+        { label: 'Tools', tokens: 50 }
+      ]
+    },
+    'zh-CN'
+  );
   assert.equal(fallback.used, 150);
   assert.equal(fallback.max, null);
   assert.equal(fallback.pct, null);
@@ -70,7 +93,7 @@ test('ctx-breakdown 缺失或空分段返回 null，部分字段缺失时用分�
 
 test('ctx-breakdown 旧 7 分类映射：对话消息按类型拆分，工具与 MCP 合并', () => {
   const mapped = ctxBreakdown.mapDbContextToCategories(sampleContext());
-  const byKey = new Map(mapped.items.map(it => [it.key, it]));
+  const byKey = new Map(mapped.items.map((it) => [it.key, it]));
   assert.equal(byKey.get('system').tokens, 5706);
   assert.equal(byKey.get('skills').tokens, 10339);
   assert.equal(byKey.get('tools').tokens, 9814 + 524);
@@ -101,19 +124,37 @@ function makeDomShim() {
       ownerDocument: doc,
       nodeType: 1,
       children: [],
-      get childNodes() { return this.children; },
-      get firstChild() { return this.children[0] || null; },
-      style: { setProperty() {}, removeProperty() {}, getPropertyValue() { return ''; } },
+      get childNodes() {
+        return this.children;
+      },
+      get firstChild() {
+        return this.children[0] || null;
+      },
+      style: {
+        setProperty() {},
+        removeProperty() {},
+        getPropertyValue() {
+          return '';
+        }
+      },
       classList: {
         _s: new Set(),
-        add(c) { this._s.add(c); },
-        remove(c) { this._s.delete(c); },
+        add(c) {
+          this._s.add(c);
+        },
+        remove(c) {
+          this._s.delete(c);
+        },
         toggle(c, force) {
-          if (force === undefined) return this._s.has(c) ? (this._s.delete(c), false) : (this._s.add(c), true);
-          if (force) this._s.add(c); else this._s.delete(c);
+          if (force === undefined)
+            return this._s.has(c) ? (this._s.delete(c), false) : (this._s.add(c), true);
+          if (force) this._s.add(c);
+          else this._s.delete(c);
           return Boolean(force);
         },
-        contains(c) { return this._s.has(c); }
+        contains(c) {
+          return this._s.has(c);
+        }
       },
       _attrs: new Map(),
       _listeners: new Map(),
@@ -125,9 +166,15 @@ function makeDomShim() {
       scrollTop: 0,
       scrollHeight: 0,
       clientHeight: 0,
-      setAttribute(k, v) { this._attrs.set(k, String(v)); },
-      getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; },
-      removeAttribute(k) { this._attrs.delete(k); },
+      setAttribute(k, v) {
+        this._attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return this._attrs.has(k) ? this._attrs.get(k) : null;
+      },
+      removeAttribute(k) {
+        this._attrs.delete(k);
+      },
       appendChild(child) {
         if (!child) return child;
         if (child.nodeType === 11) {
@@ -139,8 +186,13 @@ function makeDomShim() {
         child.parentNode = this;
         return child;
       },
-      append(...kids) { for (const k of kids) this.appendChild(k); },
-      replaceChildren(...kids) { this.children = []; for (const k of kids) this.appendChild(k); },
+      append(...kids) {
+        for (const k of kids) this.appendChild(k);
+      },
+      replaceChildren(...kids) {
+        this.children = [];
+        for (const k of kids) this.appendChild(k);
+      },
       remove() {},
       addEventListener(type, cb) {
         const arr = this._listeners.get(type) || [];
@@ -149,7 +201,8 @@ function makeDomShim() {
       },
       removeEventListener() {},
       dispatch(type, ev = {}) {
-        for (const cb of (this._listeners.get(type) || [])) cb({ target: this, preventDefault() {}, stopPropagation() {}, ...ev });
+        for (const cb of this._listeners.get(type) || [])
+          cb({ target: this, preventDefault() {}, stopPropagation() {}, ...ev });
       },
       cloneNode(deep) {
         const copy = createEl(doc, this.tagName);
@@ -158,22 +211,45 @@ function makeDomShim() {
         copy.title = this.title;
         for (const [k, v] of this._attrs) copy._attrs.set(k, v);
         for (const c of this.classList._s) copy.classList.add(c);
-        if (deep) for (const kid of this.children) copy.appendChild(kid && kid.cloneNode ? kid.cloneNode(true) : kid);
+        if (deep)
+          for (const kid of this.children)
+            copy.appendChild(kid && kid.cloneNode ? kid.cloneNode(true) : kid);
         return copy;
-      },      querySelector() { return null; },
-      querySelectorAll() { return []; },
-      getRootNode() { return doc; }
+      },
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      getRootNode() {
+        return doc;
+      }
     };
     return el;
   }
   const doc = {
     nodeType: 9,
-    createElement(tag) { return createEl(doc, tag); },
-    createElementNS(_ns, tag) { return createEl(doc, tag); },
-    createDocumentFragment() { const f = createEl(doc, 'fragment'); f.nodeType = 11; return f; },
-    getElementById() { return null; },
-    querySelector() { return null; },
-    createTextNode(text) { return { nodeType: 3, textContent: String(text) }; }
+    createElement(tag) {
+      return createEl(doc, tag);
+    },
+    createElementNS(_ns, tag) {
+      return createEl(doc, tag);
+    },
+    createDocumentFragment() {
+      const f = createEl(doc, 'fragment');
+      f.nodeType = 11;
+      return f;
+    },
+    getElementById() {
+      return null;
+    },
+    querySelector() {
+      return null;
+    },
+    createTextNode(text) {
+      return { nodeType: 3, textContent: String(text) };
+    }
   };
   doc.head = createEl(doc, 'head');
   doc.body = createEl(doc, 'body');
@@ -210,9 +286,18 @@ test('上下文解剖：双轨用量与逐项负载占比、展开和收起', ()
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const breakdownSrc = fsMod.readFileSync(pathMod.join(__dirname, '..', 'src/renderer/ctx-breakdown.js'), 'utf8');
-  const inspectorSrc = fsMod.readFileSync(pathMod.join(__dirname, '..', 'src/renderer/context-inspector.js'), 'utf8');
-  vm.runInContext(`${breakdownSrc}\n${inspectorSrc}\n;globalThis.__renderInspector = renderContextInspectorInto;`, sandbox);
+  const breakdownSrc = fsMod.readFileSync(
+    pathMod.join(__dirname, '..', 'src/renderer/ctx-breakdown.js'),
+    'utf8'
+  );
+  const inspectorSrc = fsMod.readFileSync(
+    pathMod.join(__dirname, '..', 'src/renderer/context-inspector.js'),
+    'utf8'
+  );
+  vm.runInContext(
+    `${breakdownSrc}\n${inspectorSrc}\n;globalThis.__renderInspector = renderContextInspectorInto;`,
+    sandbox
+  );
 
   const container = doc.createElement('div');
   doc.body.appendChild(container);
@@ -225,30 +310,46 @@ test('上下文解剖：双轨用量与逐项负载占比、展开和收起', ()
   const ctrl = sandbox.__renderInspector(container, data, { lang: 'zh-CN', active: true });
   assert.ok(ctrl && typeof ctrl.update === 'function');
 
-  const findClass = cls => {
+  const findClass = (cls) => {
     const found = [];
-    walkElements(container, el => { if (el.className === cls) found.push(el); });
+    walkElements(container, (el) => {
+      if (el.className === cls) found.push(el);
+    });
     return found;
   };
-  assert.deepEqual(findClass('om-scale').map(el => el.getAttribute('data-track')), ['context','cache']);
-  assert.equal(findClass('om-load').length,8);
+  assert.deepEqual(
+    findClass('om-scale').map((el) => el.getAttribute('data-track')),
+    ['context', 'cache']
+  );
+  assert.equal(findClass('om-load').length, 8);
   assert.match(textOf(findClass('om-readout')[0]), /320\.9k \/ 512\.0k/i);
-  const messages = () => findClass('om-load').find(el => textOf(el).includes('对话消息'));
-  assert.match(messages().title,/86\.35%/);
+  const messages = () => findClass('om-load').find((el) => textOf(el).includes('对话消息'));
+  assert.match(messages().title, /86\.35%/);
   messages().dispatch('click');
-  assert.equal(findClass('om-source').length,4);
-  assert.match(textOf(findClass('om-source')[0]),/CHECKPOINT/);
+  assert.equal(findClass('om-source').length, 4);
+  assert.match(textOf(findClass('om-source')[0]), /CHECKPOINT/);
   messages().dispatch('click');
-  assert.equal(findClass('om-source').length,0);
+  assert.equal(findClass('om-source').length, 0);
 
   const legacy = doc.createElement('div');
   doc.body.appendChild(legacy);
-  sandbox.__renderInspector(legacy, {
-    timeline: { turns: [], fileActivities: [], commandExecutions: [] },
-    breakdown: { items: [{ key: 'system', tokens: 300 }, { key: 'assistant', tokens: 700 }] }
-  }, { lang: 'zh-CN', active: true });
+  sandbox.__renderInspector(
+    legacy,
+    {
+      timeline: { turns: [], fileActivities: [], commandExecutions: [] },
+      breakdown: {
+        items: [
+          { key: 'system', tokens: 300 },
+          { key: 'assistant', tokens: 700 }
+        ]
+      }
+    },
+    { lang: 'zh-CN', active: true }
+  );
   let legacyLegend = 0;
-  walkElements(legacy, (el) => { if (el.className === 'om-load') legacyLegend += 1; });
+  walkElements(legacy, (el) => {
+    if (el.className === 'om-load') legacyLegend += 1;
+  });
   assert.equal(legacyLegend, 2, '无真实分段时显示有数据的两个分类');
 });
 
@@ -267,9 +368,18 @@ function loadInspectorSandbox() {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const breakdownSrc = fsMod.readFileSync(pathMod.join(__dirname, '..', 'src/renderer/ctx-breakdown.js'), 'utf8');
-  const inspectorSrc = fsMod.readFileSync(pathMod.join(__dirname, '..', 'src/renderer/context-inspector.js'), 'utf8');
-  vm.runInContext(`${breakdownSrc}\n${inspectorSrc}\n;globalThis.__renderInspector = renderContextInspectorInto;`, sandbox);
+  const breakdownSrc = fsMod.readFileSync(
+    pathMod.join(__dirname, '..', 'src/renderer/ctx-breakdown.js'),
+    'utf8'
+  );
+  const inspectorSrc = fsMod.readFileSync(
+    pathMod.join(__dirname, '..', 'src/renderer/context-inspector.js'),
+    'utf8'
+  );
+  vm.runInContext(
+    `${breakdownSrc}\n${inspectorSrc}\n;globalThis.__renderInspector = renderContextInspectorInto;`,
+    sandbox
+  );
   return { doc, sandbox };
 }
 
@@ -278,20 +388,59 @@ test('上下文时间线：指标切换、压缩里程碑标记与滚轮锚点�
   const container = doc.createElement('div');
   doc.body.appendChild(container);
   const calls = [
-    { callId: 'c1', stepIndex: 1, turnIndex: 1, inputTokens: 1000, cacheReadTokens: 4000, outputTokens: 200, durationSec: 4.2, ttftSec: 1.1, streamingTps: 48.5, timestamp: 1700000000000 },
-    { callId: 'c2', stepIndex: 2, turnIndex: 1, inputTokens: 1200, cacheReadTokens: 6000, outputTokens: 300, durationSec: 9.6, ttftSec: 1.4, streamingTps: 31.2, timestamp: 1700000009000 },
-    { callId: 'c3', stepIndex: 3, turnIndex: 2, inputTokens: 900, cacheReadTokens: 8000, outputTokens: 250, durationSec: 6.1, ttftSec: 0.9, streamingTps: 41, timestamp: 1700000015000 }
+    {
+      callId: 'c1',
+      stepIndex: 1,
+      turnIndex: 1,
+      inputTokens: 1000,
+      cacheReadTokens: 4000,
+      outputTokens: 200,
+      durationSec: 4.2,
+      ttftSec: 1.1,
+      streamingTps: 48.5,
+      timestamp: 1700000000000
+    },
+    {
+      callId: 'c2',
+      stepIndex: 2,
+      turnIndex: 1,
+      inputTokens: 1200,
+      cacheReadTokens: 6000,
+      outputTokens: 300,
+      durationSec: 9.6,
+      ttftSec: 1.4,
+      streamingTps: 31.2,
+      timestamp: 1700000009000
+    },
+    {
+      callId: 'c3',
+      stepIndex: 3,
+      turnIndex: 2,
+      inputTokens: 900,
+      cacheReadTokens: 8000,
+      outputTokens: 250,
+      durationSec: 6.1,
+      ttftSec: 0.9,
+      streamingTps: 41,
+      timestamp: 1700000015000
+    }
   ];
-  sandbox.__renderInspector(container, {
-    calls,
-    contextChangeEvents: [{ type: 'compact', stepIndex: 2 }],
-    timeline: { turns: [], fileActivities: [], commandExecutions: [] },
-    breakdown: { items: [] }
-  }, { lang: 'zh-CN', active: true });
+  sandbox.__renderInspector(
+    container,
+    {
+      calls,
+      contextChangeEvents: [{ type: 'compact', stepIndex: 2 }],
+      timeline: { turns: [], fileActivities: [], commandExecutions: [] },
+      breakdown: { items: [] }
+    },
+    { lang: 'zh-CN', active: true }
+  );
 
   function find(pred) {
     let hit = null;
-    walkElements(container, (el) => { if (!hit && pred(el)) hit = el; });
+    walkElements(container, (el) => {
+      if (!hit && pred(el)) hit = el;
+    });
     return hit;
   }
   const chartEl = () => find((el) => String(el.className || '').includes('om-ctx-timeline-chart'));
@@ -302,18 +451,26 @@ test('上下文时间线：指标切换、压缩里程碑标记与滚轮锚点�
   assert.equal(chart.getAttribute('data-om-timeline-zoom'), '1');
 
   const bars = [];
-  walkElements(chart, (el) => { if (el.getAttribute('data-om-timeline-bar') === 'true') bars.push(el); });
+  walkElements(chart, (el) => {
+    if (el.getAttribute('data-om-timeline-bar') === 'true') bars.push(el);
+  });
   assert.equal(bars.length, 3, '三个请求各一根柱');
-  const marked = bars.filter((el) => el.children.some((c) => c.getAttribute && c.getAttribute('data-om-bar-mark') === 'compact'));
+  const marked = bars.filter((el) =>
+    el.children.some((c) => c.getAttribute && c.getAttribute('data-om-bar-mark') === 'compact')
+  );
   assert.equal(marked.length, 1, '压缩事件在对应柱上留里程碑标记');
 
-  const durationBtn = find((el) => String(el.className || '').includes('om-ctx-seg-btn') && textOf(el) === '耗时');
+  const durationBtn = find(
+    (el) => String(el.className || '').includes('om-ctx-seg-btn') && textOf(el) === '耗时'
+  );
   assert.ok(durationBtn, '存在耗时指标按钮');
   durationBtn.dispatch('click');
   chart = chartEl();
   assert.equal(chart.getAttribute('data-om-timeline-metric'), 'duration', '切换指标后重绘');
   const durationStacks = [];
-  walkElements(chart, (el) => { if (String(el.className || '').includes('om-ctx-tbar-stack')) durationStacks.push(el); });
+  walkElements(chart, (el) => {
+    if (String(el.className || '').includes('om-ctx-tbar-stack')) durationStacks.push(el);
+  });
   assert.equal(durationStacks.length, 3);
   assert.equal(durationStacks[0].children.length, 1, '非 token 指标使用单色柱');
 
@@ -322,7 +479,11 @@ test('上下文时间线：指标切换、压缩里程碑标记与滚轮锚点�
   assert.ok(zoomAfterWheel > 1, '滚轮向上放大');
   const zoomBtn = find((el) => String(el.className || '').includes('om-ctx-zoom-btn'));
   assert.ok(zoomBtn);
-  assert.match(textOf(zoomBtn), new RegExp(`^×${zoomAfterWheel.toFixed(1).replace('.', '\\.')}$`), '缩放按钮显示当前倍率');
+  assert.match(
+    textOf(zoomBtn),
+    new RegExp(`^×${zoomAfterWheel.toFixed(1).replace('.', '\\.')}$`),
+    '缩放按钮显示当前倍率'
+  );
 
   chart.dispatch('wheel', { deltaY: 300, clientX: 12 });
   assert.ok(Number(chart.getAttribute('data-om-timeline-zoom')) < zoomAfterWheel, '滚轮向下缩小');
@@ -351,7 +512,7 @@ test('ctx-breakdown treemap：面积守恒、不越界、不重叠、键完整',
   ];
   const rects = ctxBreakdown.layoutTreemap(items, { width: W, height: H });
   assert.equal(rects.length, items.length);
-  assert.deepEqual(new Set(rects.map(r => r.key)), new Set(items.map(i => i.key)));
+  assert.deepEqual(new Set(rects.map((r) => r.key)), new Set(items.map((i) => i.key)));
 
   const area = rects.reduce((sum, r) => sum + r.w * r.h, 0);
   assert.ok(Math.abs(area - W * H) <= W * H * 0.01, `面积守恒, got ${area}`);
@@ -371,8 +532,14 @@ test('ctx-breakdown treemap：面积守恒、不越界、不重叠、键完整',
   }
 
   assert.deepEqual(ctxBreakdown.layoutTreemap([], { width: W, height: H }), []);
-  assert.deepEqual(ctxBreakdown.layoutTreemap([{ key: 'a', tokens: 0 }], { width: W, height: H }), []);
-  const single = ctxBreakdown.layoutTreemap([{ key: 'only', tokens: 10 }], { width: 100, height: 50 });
+  assert.deepEqual(
+    ctxBreakdown.layoutTreemap([{ key: 'a', tokens: 0 }], { width: W, height: H }),
+    []
+  );
+  const single = ctxBreakdown.layoutTreemap([{ key: 'only', tokens: 10 }], {
+    width: 100,
+    height: 50
+  });
   assert.equal(single.length, 1);
   assert.equal(Math.round(single[0].w), 100);
   assert.equal(Math.round(single[0].h), 50);
@@ -382,7 +549,10 @@ test('注入清单：分段、分页与原文联动', () => {
   const { doc, sandbox } = loadInspectorSandbox();
   const container = doc.createElement('div');
   doc.body.appendChild(container);
-  const manyChildren = Array.from({ length: 60 }, (_, i) => ({ label: `step-${i + 1}: GENERIC`, tokens: 100 + i }));
+  const manyChildren = Array.from({ length: 60 }, (_, i) => ({
+    label: `step-${i + 1}: GENERIC`,
+    tokens: 100 + i
+  }));
   const dbContext = {
     usedTokens: 5000,
     maxTokens: 20000,
@@ -392,20 +562,28 @@ test('注入清单：分段、分页与原文联动', () => {
       { label: 'Tools', tokens: 900, children: [{ label: 'read_file', tokens: 900 }] }
     ]
   };
-  sandbox.__renderInspector(container, {
-    dbContext, sourceItems: [{label:'step-1: GENERIC',fullSnippet:'<demo>source</demo>'}],
-    timeline: { turns: [], fileActivities: [], commandExecutions: [] },
-    breakdown: { items: [] }
-  }, { lang: 'zh-CN', active: true });
+  sandbox.__renderInspector(
+    container,
+    {
+      dbContext,
+      sourceItems: [{ label: 'step-1: GENERIC', fullSnippet: '<demo>source</demo>' }],
+      timeline: { turns: [], fileActivities: [], commandExecutions: [] },
+      breakdown: { items: [] }
+    },
+    { lang: 'zh-CN', active: true }
+  );
 
   function findAll(pred) {
     const hits = [];
-    walkElements(container, (el) => { if (pred(el)) hits.push(el); });
+    walkElements(container, (el) => {
+      if (pred(el)) hits.push(el);
+    });
     return hits;
   }
-  assert.equal(findAll(el => el.className === 'om-load').length,3);
-  const messagesHdr = findAll((el) => el.className === 'om-load')
-    .find((el) => textOf(el).includes('对话消息'));
+  assert.equal(findAll((el) => el.className === 'om-load').length, 3);
+  const messagesHdr = findAll((el) => el.className === 'om-load').find((el) =>
+    textOf(el).includes('对话消息')
+  );
   assert.ok(messagesHdr, '对话消息分组可展开');
   if (messagesHdr.getAttribute('aria-expanded') !== 'true') messagesHdr.dispatch('click');
   let kidRows = findAll((el) => el.className === 'om-source');
@@ -418,9 +596,9 @@ test('注入清单：分段、分页与原文联动', () => {
   assert.equal(kidRows.length, 60, '显示更多后补齐剩余子项');
 
   kidRows.at(-1).dispatch('click');
-  assert.match(textOf(findAll(el => el.className === 'om-lens')[0]),/<demo>source<\/demo>/);
-  assert.equal(findAll(el => el.tagName === 'DEMO').length,0);
-  assert.equal(findAll(el => el.className === 'om-ctx-treemap').length,0);
+  assert.match(textOf(findAll((el) => el.className === 'om-lens')[0]), /<demo>source<\/demo>/);
+  assert.equal(findAll((el) => el.tagName === 'DEMO').length, 0);
+  assert.equal(findAll((el) => el.className === 'om-ctx-treemap').length, 0);
 });
 
 test('单步明细卡：选中请求展示该步官方分段与子项', () => {
@@ -428,9 +606,36 @@ test('单步明细卡：选中请求展示该步官方分段与子项', () => {
   const container = doc.createElement('div');
   doc.body.appendChild(container);
   const calls = [
-    { callId: 'c1', stepIndex: 1, turnIndex: 1, inputTokens: 4000, cacheReadTokens: 800, outputTokens: 200, durationSec: 4, timestamp: 1700000000000 },
-    { callId: 'c2', stepIndex: 2, turnIndex: 1, inputTokens: 5000, cacheReadTokens: 700, outputTokens: 300, durationSec: 6, timestamp: 1700000009000 },
-    { callId: 'c3', stepIndex: 3, turnIndex: 2, inputTokens: 6000, cacheReadTokens: 900, outputTokens: 400, durationSec: 7, timestamp: 1700000018000 }
+    {
+      callId: 'c1',
+      stepIndex: 1,
+      turnIndex: 1,
+      inputTokens: 4000,
+      cacheReadTokens: 800,
+      outputTokens: 200,
+      durationSec: 4,
+      timestamp: 1700000000000
+    },
+    {
+      callId: 'c2',
+      stepIndex: 2,
+      turnIndex: 1,
+      inputTokens: 5000,
+      cacheReadTokens: 700,
+      outputTokens: 300,
+      durationSec: 6,
+      timestamp: 1700000009000
+    },
+    {
+      callId: 'c3',
+      stepIndex: 3,
+      turnIndex: 2,
+      inputTokens: 6000,
+      cacheReadTokens: 900,
+      outputTokens: 400,
+      durationSec: 7,
+      timestamp: 1700000018000
+    }
   ];
   const contextByStep = [
     {
@@ -438,7 +643,14 @@ test('单步明细卡：选中请求展示该步官方分段与子项', () => {
       usedTokens: 5000,
       maxTokens: 20000,
       groups: [
-        { label: 'Tools', tokens: 2000, children: [{ label: 'read_file', tokens: 1200 }, { label: 'run_command', tokens: 800 }] },
+        {
+          label: 'Tools',
+          tokens: 2000,
+          children: [
+            { label: 'read_file', tokens: 1200 },
+            { label: 'run_command', tokens: 800 }
+          ]
+        },
         { label: 'Skills', tokens: 1000, children: [] }
       ]
     },
@@ -455,16 +667,22 @@ test('单步明细卡：选中请求展示该步官方分段与子项', () => {
       groups: []
     }
   ];
-  sandbox.__renderInspector(container, {
-    calls,
-    contextByStep,
-    timeline: { turns: [], fileActivities: [], commandExecutions: [] },
-    breakdown: { items: [] }
-  }, { lang: 'zh-CN', active: true });
+  sandbox.__renderInspector(
+    container,
+    {
+      calls,
+      contextByStep,
+      timeline: { turns: [], fileActivities: [], commandExecutions: [] },
+      breakdown: { items: [] }
+    },
+    { lang: 'zh-CN', active: true }
+  );
 
   function findByAttr(attr, val) {
     let hit = null;
-    walkElements(container, (el) => { if (!hit && el.getAttribute(attr) === val) hit = el; });
+    walkElements(container, (el) => {
+      if (!hit && el.getAttribute(attr) === val) hit = el;
+    });
     return hit;
   }
   let block = findByAttr('data-om-step-real-context', '3');
@@ -492,12 +710,18 @@ test('单步明细卡：选中请求展示该步官方分段与子项', () => {
 
   const plain = doc.createElement('div');
   doc.body.appendChild(plain);
-  sandbox.__renderInspector(plain, {
-    calls,
-    timeline: { turns: [], fileActivities: [], commandExecutions: [] },
-    breakdown: { items: [] }
-  }, { lang: 'zh-CN', active: true });
+  sandbox.__renderInspector(
+    plain,
+    {
+      calls,
+      timeline: { turns: [], fileActivities: [], commandExecutions: [] },
+      breakdown: { items: [] }
+    },
+    { lang: 'zh-CN', active: true }
+  );
   let realBlocks = 0;
-  walkElements(plain, (el) => { if (el.getAttribute('data-om-step-real-context')) realBlocks += 1; });
+  walkElements(plain, (el) => {
+    if (el.getAttribute('data-om-step-real-context')) realBlocks += 1;
+  });
   assert.equal(realBlocks, 0, '无按步官方数据时不显示该区块');
 });

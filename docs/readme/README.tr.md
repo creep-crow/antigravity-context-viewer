@@ -84,14 +84,14 @@ Kompakt ve Tam mod için ayrı önayarlar kaydedin. Model bütçeleri, TUN gerek
 
 ## Mimari ve hızlı yapılandırma
 
-| Görev | Nerede bulunur | Veri kaynağı ve sınırlar |
-| --- | --- | --- |
-| İsteği incele | Oturum başlığı → Bağlam Anatomisi / Tur Akışı | Güncel oturum verileri ve erişilebilir kaynak metinler. Önbellek süresi tahmindir. |
-| Kullanımı gözden geçir | Kullanım profili ve Bağlam Özeti | Yerel SQLite kaydı. API referans değerleri tahmindir, fatura değildir. |
-| Kotayı kontrol et | Ayarlar → Hesaplar ve Kota | İstemci anlık görüntülerine dayanır; pasif hesaplar gecikmeli olabilir. |
-| Bütçe belirle | Ayarlar → Modeller → Model Bazlı Ayarlar | Yerel CloudCode vekili istemci ve sunucu sınırları içinde uygular. |
-| Bağlamı kurtar | Ayarlar → Context Viewer → Sıkıştırma ve Çekirdek | Rehydrate, yerel geçmişten 45 KB’a kadar geri yüklemek için Python kullanır. |
-| Arayüzü değiştir | Ayarlar → Context Viewer → Dil ve Hakkında | 21 panel dili ve koyu, açık veya sistem teması. |
+| Görev                  | Nerede bulunur                                    | Veri kaynağı ve sınırlar                                                           |
+| ---------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| İsteği incele          | Oturum başlığı → Bağlam Anatomisi / Tur Akışı     | Güncel oturum verileri ve erişilebilir kaynak metinler. Önbellek süresi tahmindir. |
+| Kullanımı gözden geçir | Kullanım profili ve Bağlam Özeti                  | Yerel SQLite kaydı. API referans değerleri tahmindir, fatura değildir.             |
+| Kotayı kontrol et      | Ayarlar → Hesaplar ve Kota                        | İstemci anlık görüntülerine dayanır; pasif hesaplar gecikmeli olabilir.            |
+| Bütçe belirle          | Ayarlar → Modeller → Model Bazlı Ayarlar          | Yerel CloudCode vekili istemci ve sunucu sınırları içinde uygular.                 |
+| Bağlamı kurtar         | Ayarlar → Context Viewer → Sıkıştırma ve Çekirdek | Rehydrate, yerel geçmişten 45 KB’a kadar geri yüklemek için Python kullanır.       |
+| Arayüzü değiştir       | Ayarlar → Context Viewer → Dil ve Hakkında        | 21 panel dili ve koyu, açık veya sistem teması.                                    |
 
 ## Kapsam, Platform Uyumluluğu ve Arayüz Dilleri
 
@@ -133,6 +133,7 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Yapay Zeka Ajanı Kuralları ([`AGENTS.md`](../../AGENTS.md))**:
+>
 > - **Harici bağımlılık yok**: Yerleşik saf Node.js ASAR motoru ([`lib/asar-engine.js`](../../lib/asar-engine.js)); `npm install` gerekmez.
 > - **`node cli.js live` kapsamı**: Yalnızca ön uç arayüzü günceller; `lib/meter-main.js` veya arka plan modüllerini yeniden yüklemez.
 > - **Sohbet içinden ana işlemi zorla kapatmayın**: `status` kontrolünden önce kullanıcının `Antigravity.exe`’yi elle yeniden başlatmasını bekleyin.
@@ -208,7 +209,6 @@ Eski bir `cli.js` `update` veya `install-plugin` komutunu tanımıyorsa [GitHub 
 - **Sınırlar**: Durum çubuğu, yan panel, tam editör sekmesi, oturum dışa aktarma ve yerel bellek/beceri/MCP dosyalarını doğrudan açma. Yalnızca masaüstüne özel işlevler gizlenir.
 
 </details>
-
 
 ---
 

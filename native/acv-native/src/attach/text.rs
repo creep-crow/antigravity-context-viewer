@@ -1,7 +1,7 @@
 use encoding_rs::GB18030;
 
 fn try_decode_utf16_py(raw: &[u8]) -> Option<String> {
-    if raw.len() % 2 != 0 {
+    if !raw.len().is_multiple_of(2) {
         return None;
     }
     let (is_be, slice) = if raw.len() >= 2 && raw[0] == 0xFF && raw[1] == 0xFE {
@@ -12,11 +12,12 @@ fn try_decode_utf16_py(raw: &[u8]) -> Option<String> {
         (cfg!(target_endian = "big"), raw)
     };
     let mut units = Vec::with_capacity(slice.len() / 2);
-    for chunk in slice.chunks_exact(2) {
+    let (chunks, _) = slice.as_chunks::<2>();
+    for chunk in chunks {
         let u = if is_be {
-            u16::from_be_bytes([chunk[0], chunk[1]])
+            u16::from_be_bytes(*chunk)
         } else {
-            u16::from_le_bytes([chunk[0], chunk[1]])
+            u16::from_le_bytes(*chunk)
         };
         units.push(u);
     }

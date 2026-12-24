@@ -14,41 +14,85 @@ const modularInstaller = require(path.join(ROOT, 'lib', 'modular-installer.js'))
 const meterMain = require(path.join(ROOT, 'lib', 'meter-main.js'));
 const iconMod = require(path.join(ROOT, 'lib', 'model-icons.js'));
 
-const SHOT_DIR = process.env.AG_CAPTURE_V1034_SHOTS === '1'
-  ? 'D:\\Downloads\\全量开关原生触感与外部模型即时刷新修复'
-  : null;
+const SHOT_DIR =
+  process.env.AG_CAPTURE_V1034_SHOTS === '1'
+    ? 'D:\\Downloads\\全量开关原生触感与外部模型即时刷新修复'
+    : null;
 
 test('任务1(静态契约)：全部开关 CSS 彻底移除 scale(0.97)/width:20px/1.2超调曲线，ui-feedback 排除全部开关', () => {
   const uiFb = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'ui-feedback.js'), 'utf8');
-  const csUi = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
-  const extUi = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'), 'utf8');
+  const csUi = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
+  const extUi = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'),
+    'utf8'
+  );
   const styles = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
 
-  assert.match(uiFb, /SWITCH_NOT_CLAUSE/, 'ui-feedback.js 必须通过 :not(...) 排除开关元素免受 button:active scale(0.97) 劫持');
-  assert.doesNotMatch(uiFb, /'\[role="switch"\]'[\s\S]{0,120}'\[role="option"\]'/, 'INTERACTIVE_BASE_SEL 不应再直接包含 [role="switch"]');
+  assert.match(
+    uiFb,
+    /SWITCH_NOT_CLAUSE/,
+    'ui-feedback.js 必须通过 :not(...) 排除开关元素免受 button:active scale(0.97) 劫持'
+  );
+  assert.doesNotMatch(
+    uiFb,
+    /'\[role="switch"\]'[\s\S]{0,120}'\[role="option"\]'/,
+    'INTERACTIVE_BASE_SEL 不应再直接包含 [role="switch"]'
+  );
 
   const agNsSwitchStart = csUi.indexOf('.ag-ns-switch {');
   const agNsSwitchEnd = csUi.indexOf('\n.ag-ns-btn {', agNsSwitchStart);
   assert.ok(agNsSwitchStart > 0 && agNsSwitchEnd > agNsSwitchStart);
   const agNsSwitchBlock = csUi.slice(agNsSwitchStart, agNsSwitchEnd);
-  assert.doesNotMatch(agNsSwitchBlock, /cubic-bezier\(0\.22,\s*1\.2/, 'ag-ns-switch 不得含 1.2 超调曲线');
+  assert.doesNotMatch(
+    agNsSwitchBlock,
+    /cubic-bezier\(0\.22,\s*1\.2/,
+    'ag-ns-switch 不得含 1.2 超调曲线'
+  );
   assert.doesNotMatch(agNsSwitchBlock, /width:\s*20px/, 'ag-ns-switch 不得含按压 width: 20px 变形');
-  assert.match(agNsSwitchBlock, /cubic-bezier\(0\.2,\s*0\.8,\s*0\.2,\s*1\)/, 'ag-ns-switch 必须使用 180ms 无超调阻尼过渡');
+  assert.match(
+    agNsSwitchBlock,
+    /cubic-bezier\(0\.2,\s*0\.8,\s*0\.2,\s*1\)/,
+    'ag-ns-switch 必须使用 180ms 无超调阻尼过渡'
+  );
 
-  const extSwitchBlock = extUi.slice(extUi.indexOf('.ctx-ext-switch {'), extUi.indexOf('.ctx-ext-ls-banner {'));
+  const extSwitchBlock = extUi.slice(
+    extUi.indexOf('.ctx-ext-switch {'),
+    extUi.indexOf('.ctx-ext-ls-banner {')
+  );
   assert.doesNotMatch(extSwitchBlock, /scale\(0\.9/, 'ctx-ext-switch 不得含 :active scale 缩放');
-  assert.match(extSwitchBlock, /translate3d\(18px,\s*0,\s*0\)/, 'ctx-ext-switch 应使用 translate3d 平滑平移');
+  assert.match(
+    extSwitchBlock,
+    /translate3d\(18px,\s*0,\s*0\)/,
+    'ctx-ext-switch 应使用 translate3d 平滑平移'
+  );
 
-  const ctxToggleStart = styles.indexOf('.ctx-toggle-track,\n:host([data-theme="light"]) .ctx-toggle-track');
+  const ctxToggleStart = styles.indexOf(
+    '.ctx-toggle-track,\n:host([data-theme="light"]) .ctx-toggle-track'
+  );
   const ctxToggleEnd = styles.indexOf('\n.ctx-segmented {', ctxToggleStart);
   assert.ok(ctxToggleStart > 0 && ctxToggleEnd > ctxToggleStart);
   const switchCssSlices = [
     styles.slice(styles.indexOf('.ctx-toggle-knob {'), styles.indexOf('.ctx-toggle-feedback {')),
-    styles.slice(styles.indexOf(':is(input[type="checkbox"]:not(.ctx-toggle-input, .ctx-speed-rank-check), button.ag-action-switch) {'), styles.indexOf('@container (max-width: 400px)')),
-    styles.slice(styles.indexOf('.quota-switch-lbl input[type="checkbox"]'), styles.indexOf('.auto-switch-grid {')),
+    styles.slice(
+      styles.indexOf(
+        ':is(input[type="checkbox"]:not(.ctx-toggle-input, .ctx-speed-rank-check), button.ag-action-switch) {'
+      ),
+      styles.indexOf('@container (max-width: 400px)')
+    ),
+    styles.slice(
+      styles.indexOf('.quota-switch-lbl input[type="checkbox"]'),
+      styles.indexOf('.auto-switch-grid {')
+    ),
     styles.slice(ctxToggleStart, ctxToggleEnd)
   ].join('\n');
-  assert.doesNotMatch(switchCssSlices, /cubic-bezier\(0\.22,\s*1\.2/, 'styles.css 布尔开关不得残留 1.2 超调曲线');
+  assert.doesNotMatch(
+    switchCssSlices,
+    /cubic-bezier\(0\.22,\s*1\.2/,
+    'styles.css 布尔开关不得残留 1.2 超调曲线'
+  );
   assert.doesNotMatch(styles, /--ag-pill-spring/, 'styles.css 不得残留 467ms 过冲弹簧变量');
 });
 
@@ -75,7 +119,11 @@ test('任务2：DeepSeek 1214 官方 derive 规范化、官方预设精简与旧
   assert.equal(derived.model.label, 'DeepSeek-V4.1-Flash 1214');
   assert.equal(derived.model.vision, true);
 
-  for (const legacyId of ['deepseek-v4.1-flash-1214', 'deepseek-v4.1-flash', 'deepseek-v4-flash-0731']) {
+  for (const legacyId of [
+    'deepseek-v4.1-flash-1214',
+    'deepseek-v4.1-flash',
+    'deepseek-v4-flash-0731'
+  ]) {
     const req = payload(
       {
         id: legacyId,
@@ -87,7 +135,11 @@ test('任务2：DeepSeek 1214 官方 derive 规范化、官方预设精简与旧
       { contents: [{ role: 'user', parts: [{ text: 'hi' }] }] },
       true
     );
-    assert.equal(req.model, 'deepseek-flash', `${legacyId} 发往官方 DeepSeek 端点应自动映射为 deepseek-flash`);
+    assert.equal(
+      req.model,
+      'deepseek-flash',
+      `${legacyId} 发往官方 DeepSeek 端点应自动映射为 deepseek-flash`
+    );
   }
 
   const thirdParty = payload(
@@ -124,10 +176,18 @@ function monitorLsCrashInternal(handle, port, csrf, options) {
   assert.equal(inj.injected, true);
   assert.match(inj.source, /__AG_METER_PLANNED_LS_RESTART__/);
   const cleaned = modularInstaller.cleanLanguageServerSource(inj.source);
-  assert.equal(cleaned.trim(), sampleLsSource.trim(), 'cleanLanguageServerSource 必须 100% 无损还原');
+  assert.equal(
+    cleaned.trim(),
+    sampleLsSource.trim(),
+    'cleanLanguageServerSource 必须 100% 无损还原'
+  );
 
   const decScript = modularInstaller.generateMainWorldDecoratorScript();
-  assert.match(decScript, /__AG_METER_HOST_LS_CLIENT__/, '主世界装饰器必须捕获最新 ConnectRPC client 引用');
+  assert.match(
+    decScript,
+    /__AG_METER_HOST_LS_CLIENT__/,
+    '主世界装饰器必须捕获最新 ConnectRPC client 引用'
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1034-ls-ready-'));
   const cfgFile = path.join(tmpDir, 'context-viewer-models.json');
@@ -152,7 +212,15 @@ function monitorLsCrashInternal(handle, port, csrf, options) {
               baseUrl: 'https://api.deepseek.com/v1',
               apiKey: 'sk-test-ready',
               enabled: true,
-              models: [{ id: 'deepseek-flash', label: 'DeepSeek-V4.1-Flash 1214', enabled: true, levels: ['none', 'low', 'high', 'max'], effort: 'high' }]
+              models: [
+                {
+                  id: 'deepseek-flash',
+                  label: 'DeepSeek-V4.1-Flash 1214',
+                  enabled: true,
+                  levels: ['none', 'low', 'high', 'max'],
+                  effort: 'high'
+                }
+              ]
             }
           ]
         }
@@ -180,54 +248,67 @@ function monitorLsCrashInternal(handle, port, csrf, options) {
     assert.equal(saveRes.newLsPid, 70002);
   } finally {
     try {
-      await require(path.join(ROOT, 'lib', 'cloudcode-proxy.js')).getSharedCloudCodeProxy().stop({ restoreUpstream: false });
-    } catch { }
+      await require(path.join(ROOT, 'lib', 'cloudcode-proxy.js'))
+        .getSharedCloudCodeProxy()
+        .stop({ restoreUpstream: false });
+    } catch {}
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 
-test('任务1+2+3 Chromium 实测：开关原地零重建切换、一键移除所有模型与单行×、同步模型状态与截图取证', { timeout: 90000 }, async () => {
-  const verifyMod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
-  const extUiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'), 'utf8');
-  const uiFbSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'ui-feedback.js'), 'utf8');
-  const inlinedExtUi = extUiSrc.replace("/* @INSERT_MODEL_ICON_SPRITE */ ''", JSON.stringify(iconMod.MODEL_ICON_SPRITE));
+test(
+  '任务1+2+3 Chromium 实测：开关原地零重建切换、一键移除所有模型与单行×、同步模型状态与截图取证',
+  { timeout: 90000 },
+  async () => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href
+    );
+    const extUiSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'),
+      'utf8'
+    );
+    const uiFbSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'ui-feedback.js'), 'utf8');
+    const inlinedExtUi = extUiSrc.replace(
+      "/* @INSERT_MODEL_ICON_SPRITE */ ''",
+      JSON.stringify(iconMod.MODEL_ICON_SPRITE)
+    );
 
-  const zhDict = {
-    'btn.appliedCheck': '✓ 已应用',
-    'btn.appliedHint': '当前设置已生效，修改任意项后可再次应用',
-    'extModels.title': '外部模型与独立计费',
-    'extModels.experimentalBadge': '本地接口路由',
-    'extModels.desc': '默认关闭。仅所选外部模型走自定义接口，官方模型保持直连。',
-    'extModels.enabled': '已开启',
-    'extModels.disabled': '已关闭',
-    'extModels.btn.detect': '自动检测模型列表',
-    'extModels.btn.restorePreset': '载入官方预设',
-    'extModels.btn.addModel': '手动添加模型',
-    'extModels.btn.clearAllModels': '一键移除所有模型',
-    'extModels.btn.removeModel': '移除模型',
-    'extModels.btn.apply': '应用外部模型配置',
-    'extModels.btn.applying': '正在应用…',
-    'extModels.btn.syncing': '正在同步模型…',
-    'extModels.field.providerName': '服务商名称',
-    'extModels.field.protocol': '协议格式',
-    'extModels.field.baseUrl': 'API 基础地址',
-    'extModels.field.apiKey': 'API Key',
-    'extModels.lsAttached': 'Language Server 已挂载 · 外部模型已在原生模型菜单中就绪',
-    'extModels.emptyModels': '当前服务商尚未添加任何模型。'
-  };
+    const zhDict = {
+      'btn.appliedCheck': '✓ 已应用',
+      'btn.appliedHint': '当前设置已生效，修改任意项后可再次应用',
+      'extModels.title': '外部模型与独立计费',
+      'extModels.experimentalBadge': '本地接口路由',
+      'extModels.desc': '默认关闭。仅所选外部模型走自定义接口，官方模型保持直连。',
+      'extModels.enabled': '已开启',
+      'extModels.disabled': '已关闭',
+      'extModels.btn.detect': '自动检测模型列表',
+      'extModels.btn.restorePreset': '载入官方预设',
+      'extModels.btn.addModel': '手动添加模型',
+      'extModels.btn.clearAllModels': '一键移除所有模型',
+      'extModels.btn.removeModel': '移除模型',
+      'extModels.btn.apply': '应用外部模型配置',
+      'extModels.btn.applying': '正在应用…',
+      'extModels.btn.syncing': '正在同步模型…',
+      'extModels.field.providerName': '服务商名称',
+      'extModels.field.protocol': '协议格式',
+      'extModels.field.baseUrl': 'API 基础地址',
+      'extModels.field.apiKey': 'API Key',
+      'extModels.lsAttached': 'Language Server 已挂载 · 外部模型已在原生模型菜单中就绪',
+      'extModels.emptyModels': '当前服务商尚未添加任何模型。'
+    };
 
-  const customHtml = [
-    '<!doctype html><html lang="zh-CN" data-theme="dark" class="dark"><head><meta charset="utf-8" /><style>',
-    ':root { --ag-ns-bg:#15161c; --ag-ns-card-bg:#1b1d25; --ag-ns-inset-bg:rgba(255,255,255,0.05); --ag-ns-input-bg:#121319; --ag-ns-popover-bg:#1f2028; --ag-ns-border:rgba(255,255,255,0.14); --ag-ns-border-strong:rgba(255,255,255,0.28); --ag-ns-text:#f3f4f6; --ag-ns-muted:#9ca3af; --ag-ns-accent:#7c5cff; }',
-    '#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host { display:none !important; }',
-    'body { margin:0; padding:24px; background:#15161c; color:#f3f4f6; font-family:"Segoe UI","Microsoft YaHei UI",system-ui,sans-serif; }',
-    '#app { max-width:820px; margin:0 auto; }',
-    '</style></head><body><div id="app"></div><script>',
-    'const __DICT = ' + JSON.stringify(zhDict) + ';',
-    'function t(k) { return Object.prototype.hasOwnProperty.call(__DICT, k) ? __DICT[k] : k; }',
-    uiFbSrc,
-    inlinedExtUi,
-    `ensureUiFeedbackStyles(document);
+    const customHtml = [
+      '<!doctype html><html lang="zh-CN" data-theme="dark" class="dark"><head><meta charset="utf-8" /><style>',
+      ':root { --ag-ns-bg:#15161c; --ag-ns-card-bg:#1b1d25; --ag-ns-inset-bg:rgba(255,255,255,0.05); --ag-ns-input-bg:#121319; --ag-ns-popover-bg:#1f2028; --ag-ns-border:rgba(255,255,255,0.14); --ag-ns-border-strong:rgba(255,255,255,0.28); --ag-ns-text:#f3f4f6; --ag-ns-muted:#9ca3af; --ag-ns-accent:#7c5cff; }',
+      '#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host { display:none !important; }',
+      'body { margin:0; padding:24px; background:#15161c; color:#f3f4f6; font-family:"Segoe UI","Microsoft YaHei UI",system-ui,sans-serif; }',
+      '#app { max-width:820px; margin:0 auto; }',
+      '</style></head><body><div id="app"></div><script>',
+      'const __DICT = ' + JSON.stringify(zhDict) + ';',
+      'function t(k) { return Object.prototype.hasOwnProperty.call(__DICT, k) ? __DICT[k] : k; }',
+      uiFbSrc,
+      inlinedExtUi,
+      `ensureUiFeedbackStyles(document);
     const styleEl = document.createElement('style');
     styleEl.textContent = buildExternalModelsCenterCss();
     document.head.appendChild(styleEl);
@@ -270,20 +351,27 @@ test('任务1+2+3 Chromium 实测：开关原地零重建切换、一键移除�
       }
     });
     window.__extCtrl.load(true);`,
-    '</script></body></html>'
-  ].join('\n');
+      '</script></body></html>'
+    ].join('\n');
 
-  const session = await verifyMod.launchReworkBrowserSession({ width: 920, height: 760, customHtml });
-  try {
-    await new Promise((r) => setTimeout(r, 250));
+    const session = await verifyMod.launchReworkBrowserSession({
+      width: 920,
+      height: 760,
+      customHtml
+    });
+    try {
+      await new Promise((r) => setTimeout(r, 250));
 
-    if (SHOT_DIR) {
-      fs.mkdirSync(SHOT_DIR, { recursive: true });
-      const shot = await session.cdp.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(SHOT_DIR, '01-external-models-toolbar-and-deepseek-1214.png'), Buffer.from(shot.data, 'base64'));
-    }
+      if (SHOT_DIR) {
+        fs.mkdirSync(SHOT_DIR, { recursive: true });
+        const shot = await session.cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(
+          path.join(SHOT_DIR, '01-external-models-toolbar-and-deepseek-1214.png'),
+          Buffer.from(shot.data, 'base64')
+        );
+      }
 
-    const res = await session.cdp.evaluate(`(async () => {
+      const res = await session.cdp.evaluate(`(async () => {
       // 1. 验证总开关原地切换（DOM 节点引用严格同一实例，0 销毁重建）
       const masterBefore = document.getElementById('ctx-ext-master-switch');
       const masterChecked0 = masterBefore.getAttribute('aria-checked');
@@ -356,33 +444,43 @@ test('任务1+2+3 Chromium 实测：开关原地零重建切换、一键移除�
       };
     })()`);
 
-    assert.equal(res.masterSameNode, true, '点击总开关时严禁销毁重建 DOM 节点');
-    assert.equal(res.masterChecked0, 'true');
-    assert.equal(res.masterChecked1, 'false');
-    assert.equal(res.subSameNode, true, '点击子模型开关时严禁销毁重建 DOM 节点');
-    assert.equal(res.pillCountBefore, '2');
-    assert.equal(res.pillCountAfter, '1');
-    assert.equal(res.hasClearBtn, true);
-    assert.equal(Math.max(...res.heights) - Math.min(...res.heights), 0, `工具栏按钮高度应 0px 偏差，实际: ${JSON.stringify(res.heights)}`);
-    assert.equal(res.quickRmBtns, 2);
-    assert.equal(res.cardsBefore, 2);
-    assert.equal(res.cardsAfterQuickRm, 1);
-    assert.equal(res.cardsAfterClearAll, 0);
-    assert.equal(res.clearBtnDisabledWhenEmpty, true);
-    assert.equal(res.saveBtnDirty, 'dirty');
-    assert.equal(res.saveBtnAfter, 'applied');
-    assert.equal(res.plannedWindowActive, true);
-    assert.equal(res.hostRefreshCalls, 1);
-    assert.equal(res.savedRemovedCount, 2, '两个含 slot 的模型被移除后必须记入 removed 退休槽位');
-  } finally {
-    await session.close();
+      assert.equal(res.masterSameNode, true, '点击总开关时严禁销毁重建 DOM 节点');
+      assert.equal(res.masterChecked0, 'true');
+      assert.equal(res.masterChecked1, 'false');
+      assert.equal(res.subSameNode, true, '点击子模型开关时严禁销毁重建 DOM 节点');
+      assert.equal(res.pillCountBefore, '2');
+      assert.equal(res.pillCountAfter, '1');
+      assert.equal(res.hasClearBtn, true);
+      assert.equal(
+        Math.max(...res.heights) - Math.min(...res.heights),
+        0,
+        `工具栏按钮高度应 0px 偏差，实际: ${JSON.stringify(res.heights)}`
+      );
+      assert.equal(res.quickRmBtns, 2);
+      assert.equal(res.cardsBefore, 2);
+      assert.equal(res.cardsAfterQuickRm, 1);
+      assert.equal(res.cardsAfterClearAll, 0);
+      assert.equal(res.clearBtnDisabledWhenEmpty, true);
+      assert.equal(res.saveBtnDirty, 'dirty');
+      assert.equal(res.saveBtnAfter, 'applied');
+      assert.equal(res.plannedWindowActive, true);
+      assert.equal(res.hostRefreshCalls, 1);
+      assert.equal(res.savedRemovedCount, 2, '两个含 slot 的模型被移除后必须记入 removed 退休槽位');
+    } finally {
+      await session.close();
+    }
   }
-});
+);
 
-test('任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗切换器挂载、浅深色切换与核心宿主开关验收', { timeout: 90000 }, async () => {
-  const verifyMod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
+test(
+  '任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗切换器挂载、浅深色切换与核心宿主开关验收',
+  { timeout: 90000 },
+  async () => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href
+    );
 
-  const hub2401Html = `<!doctype html>
+    const hub2401Html = `<!doctype html>
 <html lang="zh-CN" data-theme="dark" data-agy-theme="dark" class="dark">
 <head>
 <meta charset="utf-8" />
@@ -591,11 +689,15 @@ test('任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗
 </body>
 </html>`;
 
-  const session = await verifyMod.launchReworkBrowserSession({ width: 1440, height: 900, customHtml: hub2401Html });
-  try {
-    await new Promise((r) => setTimeout(r, 700));
+    const session = await verifyMod.launchReworkBrowserSession({
+      width: 1440,
+      height: 900,
+      customHtml: hub2401Html
+    });
+    try {
+      await new Promise((r) => setTimeout(r, 700));
 
-    const showcaseCheck = await session.cdp.evaluate(`(async () => {
+      const showcaseCheck = await session.cdp.evaluate(`(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       let el = document.getElementById('ag-dual-mode-showcase-overlay');
       if (!el && typeof window.__AGCompactRightPane?.createDualModeShowcaseController === 'function') {
@@ -626,13 +728,29 @@ test('任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗
       const stillPresent = Boolean(document.getElementById('ag-dual-mode-showcase-overlay'));
       return { existed: true, hasOldVersion, lightAttr, darkAttr, stillPresent };
     })()`);
-    assert.equal(showcaseCheck.existed, true, '必须完成首次模式引导弹窗验收');
-    assert.equal(showcaseCheck.hasOldVersion, false, '首次模式引导弹窗严禁包含过时的 1.0.17 硬编码');
-    assert.equal(showcaseCheck.lightAttr, 'light', '亮色换肤时 #ag-dual-mode-showcase-overlay 必须立即同步为 data-theme="light"');
-    assert.equal(showcaseCheck.darkAttr, 'dark', '深色换肤时 #ag-dual-mode-showcase-overlay 必须立即同步为 data-theme="dark"');
-    assert.equal(showcaseCheck.stillPresent, false, '关闭首次引导弹窗后必须彻底卸载，不得遮挡主工作区');
+      assert.equal(showcaseCheck.existed, true, '必须完成首次模式引导弹窗验收');
+      assert.equal(
+        showcaseCheck.hasOldVersion,
+        false,
+        '首次模式引导弹窗严禁包含过时的 1.0.17 硬编码'
+      );
+      assert.equal(
+        showcaseCheck.lightAttr,
+        'light',
+        '亮色换肤时 #ag-dual-mode-showcase-overlay 必须立即同步为 data-theme="light"'
+      );
+      assert.equal(
+        showcaseCheck.darkAttr,
+        'dark',
+        '深色换肤时 #ag-dual-mode-showcase-overlay 必须立即同步为 data-theme="dark"'
+      );
+      assert.equal(
+        showcaseCheck.stillPresent,
+        false,
+        '关闭首次引导弹窗后必须彻底卸载，不得遮挡主工作区'
+      );
 
-    const darkState = await session.cdp.evaluate(`(() => {
+      const darkState = await session.cdp.evaluate(`(() => {
       const sw = document.querySelector('[data-ag-theme-tri-switch]');
       const navCluster = document.getElementById('hub-2401-nav-cluster');
       const rect = sw ? sw.getBoundingClientRect() : null;
@@ -662,30 +780,53 @@ test('任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗
       };
     })()`);
 
-    assert.equal(darkState.themeSwitchMounted, true, 'Antigravity 2.40.1 顶栏左上角三态主题开关必须默认挂载');
-    assert.equal(darkState.inside2401NavCluster, true, '三态主题开关必须精准挂载到 2.40.1 左上角导航簇末尾');
-    assert.equal(darkState.appRegion, 'no-drag', '三态主题开关必须设置 no-drag 以确保可点击');
-    assert.equal(darkState.codeCollapseMounted, true, '2.40.1 长代码块折叠条必须挂载');
-    assert.ok(darkState.quickPins >= 1, '2.40.1 侧边栏快捷置顶图钉必须挂载');
-    assert.equal(darkState.composerBarMounted, true, '2.40.1 输入框底部实时状态条必须挂载');
-    assert.equal(darkState.noShowcaseOverlay, true, '拍摄深色实拍前不得存在首次引导模态遮罩');
-    assert.equal(darkState.noWashOverlay, true, '拍摄深色实拍前不得存在换肤雾霾遮罩');
+      assert.equal(
+        darkState.themeSwitchMounted,
+        true,
+        'Antigravity 2.40.1 顶栏左上角三态主题开关必须默认挂载'
+      );
+      assert.equal(
+        darkState.inside2401NavCluster,
+        true,
+        '三态主题开关必须精准挂载到 2.40.1 左上角导航簇末尾'
+      );
+      assert.equal(darkState.appRegion, 'no-drag', '三态主题开关必须设置 no-drag 以确保可点击');
+      assert.equal(darkState.codeCollapseMounted, true, '2.40.1 长代码块折叠条必须挂载');
+      assert.ok(darkState.quickPins >= 1, '2.40.1 侧边栏快捷置顶图钉必须挂载');
+      assert.equal(darkState.composerBarMounted, true, '2.40.1 输入框底部实时状态条必须挂载');
+      assert.equal(darkState.noShowcaseOverlay, true, '拍摄深色实拍前不得存在首次引导模态遮罩');
+      assert.equal(darkState.noWashOverlay, true, '拍摄深色实拍前不得存在换肤雾霾遮罩');
 
-    if (SHOT_DIR) {
-      fs.mkdirSync(SHOT_DIR, { recursive: true });
-      const shotDark = await session.cdp.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(SHOT_DIR, '02-topbar-theme-switch-2401-dark.png'), Buffer.from(shotDark.data, 'base64'));
-    }
+      if (SHOT_DIR) {
+        fs.mkdirSync(SHOT_DIR, { recursive: true });
+        const shotDark = await session.cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(
+          path.join(SHOT_DIR, '02-topbar-theme-switch-2401-dark.png'),
+          Buffer.from(shotDark.data, 'base64')
+        );
+      }
 
-    const clickTarget = await session.cdp.evaluate(`(() => {
+      const clickTarget = await session.cdp.evaluate(`(() => {
       const sw = document.querySelector('[data-ag-theme-tri-switch]');
       const r = sw.getBoundingClientRect();
       return { x: Math.round(r.left + r.width * 0.85), y: Math.round(r.top + r.height * 0.5) };
     })()`);
-    await session.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: clickTarget.x, y: clickTarget.y, button: 'left', clickCount: 1 });
-    await session.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: clickTarget.x, y: clickTarget.y, button: 'left', clickCount: 1 });
+      await session.cdp.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: clickTarget.x,
+        y: clickTarget.y,
+        button: 'left',
+        clickCount: 1
+      });
+      await session.cdp.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: clickTarget.x,
+        y: clickTarget.y,
+        button: 'left',
+        clickCount: 1
+      });
 
-    const lightState = await session.cdp.evaluate(`(async () => {
+      const lightState = await session.cdp.evaluate(`(async () => {
       const t0 = Date.now();
       while (Date.now() - t0 < 1200) {
         const wash = document.querySelector('[data-ag-theme-wash]');
@@ -708,28 +849,59 @@ test('任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗
         effective: st.effective || sw?.getAttribute('data-effective') || ''
       };
     })()`);
-    assert.equal(lightState.hasWash, false, '亮色切换完成后 themeWashEl 必须完全淡出移除，严禁雾霾罩挂屏');
-    assert.equal(lightState.hasShowcase, false, '亮色实拍不得存在模态弹窗遮挡');
-    assert.equal(lightState.htmlTheme, 'light', 'document.documentElement[data-theme] 必须已翻转为 light');
-    assert.equal(lightState.bodyBg, 'rgb(247, 247, 248)', '浅色主题下 body 计算背景色必须为明亮 #f7f7f8');
-    assert.equal(lightState.swMode, 'light', '鼠标真实点击浅色档后左上角主题开关应切换到 light 态');
-    assert.equal(lightState.effective, 'light', '浅色档生效主题应为 light');
+      assert.equal(
+        lightState.hasWash,
+        false,
+        '亮色切换完成后 themeWashEl 必须完全淡出移除，严禁雾霾罩挂屏'
+      );
+      assert.equal(lightState.hasShowcase, false, '亮色实拍不得存在模态弹窗遮挡');
+      assert.equal(
+        lightState.htmlTheme,
+        'light',
+        'document.documentElement[data-theme] 必须已翻转为 light'
+      );
+      assert.equal(
+        lightState.bodyBg,
+        'rgb(247, 247, 248)',
+        '浅色主题下 body 计算背景色必须为明亮 #f7f7f8'
+      );
+      assert.equal(
+        lightState.swMode,
+        'light',
+        '鼠标真实点击浅色档后左上角主题开关应切换到 light 态'
+      );
+      assert.equal(lightState.effective, 'light', '浅色档生效主题应为 light');
 
-    if (SHOT_DIR) {
-      const shotLight = await session.cdp.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(SHOT_DIR, '03-topbar-theme-switch-2401-light.png'), Buffer.from(shotLight.data, 'base64'));
-    }
+      if (SHOT_DIR) {
+        const shotLight = await session.cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(
+          path.join(SHOT_DIR, '03-topbar-theme-switch-2401-light.png'),
+          Buffer.from(shotLight.data, 'base64')
+        );
+      }
 
-    const unsupportedWashCheck = await session.cdp.evaluate(`(async () => {
+      const unsupportedWashCheck = await session.cdp.evaluate(`(async () => {
       window.__mockHostThemeUnsupported = true;
       const sw = document.querySelector('[data-ag-theme-tri-switch]');
       const r = sw.getBoundingClientRect();
       return { x: Math.round(r.left + r.width * 0.15), y: Math.round(r.top + r.height * 0.5) };
     })()`);
-    const tUnsup0 = Date.now();
-    await session.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: unsupportedWashCheck.x, y: unsupportedWashCheck.y, button: 'left', clickCount: 1 });
-    await session.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: unsupportedWashCheck.x, y: unsupportedWashCheck.y, button: 'left', clickCount: 1 });
-    const unsupRes = await session.cdp.evaluate(`(async () => {
+      const tUnsup0 = Date.now();
+      await session.cdp.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: unsupportedWashCheck.x,
+        y: unsupportedWashCheck.y,
+        button: 'left',
+        clickCount: 1
+      });
+      await session.cdp.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: unsupportedWashCheck.x,
+        y: unsupportedWashCheck.y,
+        button: 'left',
+        clickCount: 1
+      });
+      const unsupRes = await session.cdp.evaluate(`(async () => {
       const s0 = Date.now();
       while (Date.now() - s0 < 950) {
         if (!document.querySelector('[data-ag-theme-wash]')) break;
@@ -741,17 +913,20 @@ test('任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗
         washGone: !document.querySelector('[data-ag-theme-wash]')
       };
     })()`);
-    const unsupElapsed = Date.now() - tUnsup0;
-    assert.equal(unsupRes.washGone, true, '宿主桥接 unsupported 时必须立即淡出移除 themeWashEl');
-    assert.ok(unsupElapsed < 850, `宿主桥接 unsupported 时不得挂满 1000ms 超时，实测耗时 ${unsupElapsed}ms`);
+      const unsupElapsed = Date.now() - tUnsup0;
+      assert.equal(unsupRes.washGone, true, '宿主桥接 unsupported 时必须立即淡出移除 themeWashEl');
+      assert.ok(
+        unsupElapsed < 850,
+        `宿主桥接 unsupported 时不得挂满 1000ms 超时，实测耗时 ${unsupElapsed}ms`
+      );
 
-    await session.cdp.evaluate(`(async () => {
+      await session.cdp.evaluate(`(async () => {
       window.__mockHostThemeUnsupported = false;
       await window.contextMeterAPI.hostTheme({ action: 'set', mode: 'dark' });
       window.__AGContextMeter?.setTheme?.('dark');
       await new Promise((r) => setTimeout(r, 120));
     })()`);
-    const backDarkState = await session.cdp.evaluate(`(() => {
+      const backDarkState = await session.cdp.evaluate(`(() => {
       const st = window.__AGContextMeter?.getMenuBarThemeSwitchStateForTest?.() || {};
       return {
         mode: st.mode,
@@ -760,11 +935,11 @@ test('任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗
         hasWash: Boolean(document.querySelector('[data-ag-theme-wash]'))
       };
     })()`);
-    assert.equal(backDarkState.mode, 'dark', '应切回 dark 态');
-    assert.equal(backDarkState.htmlTheme, 'dark', '宿主文档应切回 dark');
-    assert.equal(backDarkState.hasWash, false, '切回深色后不得残留 themeWashEl');
+      assert.equal(backDarkState.mode, 'dark', '应切回 dark 态');
+      assert.equal(backDarkState.htmlTheme, 'dark', '宿主文档应切回 dark');
+      assert.equal(backDarkState.hasWash, false, '切回深色后不得残留 themeWashEl');
 
-    const nativeSettingsVerify = await session.cdp.evaluate(`(async () => {
+      const nativeSettingsVerify = await session.cdp.evaluate(`(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       window.__AGContextMeter?.openContextSettingsForTest?.();
       let pageEl = null;
@@ -850,21 +1025,47 @@ test('任务4+5 Chromium 实测：Antigravity 2.40.1 真实顶栏左上角明暗
       };
     })()`);
 
-    assert.equal(nativeSettingsVerify.mounted, true, '必须真实打开插件原生设置页 #ag-cm-host-settings-page');
-    assert.equal(nativeSettingsVerify.insideNativeModal, true, '插件原生设置页必须挂载于 Antigravity 2.40.1 原生设置弹窗内');
-    assert.ok(nativeSettingsVerify.visibleSwitchCount >= 4, `真实设置页应展示多组可见原生胶囊开关，实测仅 ${nativeSettingsVerify.visibleSwitchCount} 个`);
-    assert.ok(nativeSettingsVerify.scrollContainers.length <= 1, `真实设置页严禁出现双滚动条，实际可滚动容器: ${JSON.stringify(nativeSettingsVerify.scrollContainers)}`);
-    assert.equal(nativeSettingsVerify.sameNode, true, '真实开关点击后 DOM 节点不得销毁重建');
-    assert.notEqual(nativeSettingsVerify.checked0, nativeSettingsVerify.checked1, '真实开关点击后 aria-checked 必须真实切换');
-    assert.equal(nativeSettingsVerify.deltaX, 0, '真实开关切换时横向位置不得发生推拉位移');
-    assert.equal(nativeSettingsVerify.deltaY, 0, '真实开关切换时纵向位置不得发生推拉位移');
-    assert.equal(nativeSettingsVerify.transform, 'none', '真实开关本体不得有 scale(0.97) 缩放变形');
+      assert.equal(
+        nativeSettingsVerify.mounted,
+        true,
+        '必须真实打开插件原生设置页 #ag-cm-host-settings-page'
+      );
+      assert.equal(
+        nativeSettingsVerify.insideNativeModal,
+        true,
+        '插件原生设置页必须挂载于 Antigravity 2.40.1 原生设置弹窗内'
+      );
+      assert.ok(
+        nativeSettingsVerify.visibleSwitchCount >= 4,
+        `真实设置页应展示多组可见原生胶囊开关，实测仅 ${nativeSettingsVerify.visibleSwitchCount} 个`
+      );
+      assert.ok(
+        nativeSettingsVerify.scrollContainers.length <= 1,
+        `真实设置页严禁出现双滚动条，实际可滚动容器: ${JSON.stringify(nativeSettingsVerify.scrollContainers)}`
+      );
+      assert.equal(nativeSettingsVerify.sameNode, true, '真实开关点击后 DOM 节点不得销毁重建');
+      assert.notEqual(
+        nativeSettingsVerify.checked0,
+        nativeSettingsVerify.checked1,
+        '真实开关点击后 aria-checked 必须真实切换'
+      );
+      assert.equal(nativeSettingsVerify.deltaX, 0, '真实开关切换时横向位置不得发生推拉位移');
+      assert.equal(nativeSettingsVerify.deltaY, 0, '真实开关切换时纵向位置不得发生推拉位移');
+      assert.equal(
+        nativeSettingsVerify.transform,
+        'none',
+        '真实开关本体不得有 scale(0.97) 缩放变形'
+      );
 
-    if (SHOT_DIR) {
-      const shotSw = await session.cdp.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(SHOT_DIR, '04-native-switches-smooth-and-2401-features.png'), Buffer.from(shotSw.data, 'base64'));
+      if (SHOT_DIR) {
+        const shotSw = await session.cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(
+          path.join(SHOT_DIR, '04-native-switches-smooth-and-2401-features.png'),
+          Buffer.from(shotSw.data, 'base64')
+        );
+      }
+    } finally {
+      await session.close();
     }
-  } finally {
-    await session.close();
   }
-});
+);

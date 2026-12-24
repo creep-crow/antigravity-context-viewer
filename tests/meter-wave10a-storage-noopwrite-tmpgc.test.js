@@ -336,11 +336,19 @@ test('W10-A-8: pruneStaleJsonTempFilesSync 超过 60 分钟强制回收且防御
         maxAgeMs: badAge,
         isProcessAlive: () => true
       });
-      assert.equal(fs.existsSync(freshDead), true, `maxAgeMs=${String(badAge)} 不应误删新近临时文件`);
+      assert.equal(
+        fs.existsSync(freshDead),
+        true,
+        `maxAgeMs=${String(badAge)} 不应误删新近临时文件`
+      );
       assert.equal(checkRes.scanned >= 1, true);
     }
 
-    assert.equal(fs.existsSync(veryOldAlive), false, '年龄超过 60 分钟的匹配临时文件即使 PID 存活也应回收');
+    assert.equal(
+      fs.existsSync(veryOldAlive),
+      false,
+      '年龄超过 60 分钟的匹配临时文件即使 PID 存活也应回收'
+    );
     assert.equal(fs.existsSync(freshDead), true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

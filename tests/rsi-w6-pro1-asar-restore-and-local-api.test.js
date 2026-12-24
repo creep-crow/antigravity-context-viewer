@@ -65,7 +65,7 @@ function startRawTcpServer(t, onConnection) {
     server.on('error', reject);
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
-      t.after(() => new Promise(done => server.close(() => done())));
+      t.after(() => new Promise((done) => server.close(() => done())));
       resolve({ server, port: addr.port });
     });
   });
@@ -77,7 +77,7 @@ function startHttpServer(t, handler) {
     server.on('error', reject);
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
-      t.after(() => new Promise(done => server.close(() => done())));
+      t.after(() => new Promise((done) => server.close(() => done())));
       resolve({ server, port: addr.port });
     });
   });
@@ -119,28 +119,35 @@ test('R6-01: extractFile 与 extractAll 缺 unpacked 默认抛错拒绝伪造零
   fs.mkdirSync(path.dirname(backupAsar), { recursive: true });
   fs.copyFileSync(asarPath, backupAsar);
 
-  const viaFallbackFile = builtinAsar.extractFile(backupAsar, 'native/addon.node', { fallbackAsarPath: asarPath });
+  const viaFallbackFile = builtinAsar.extractFile(backupAsar, 'native/addon.node', {
+    fallbackAsarPath: asarPath
+  });
   assert.deepEqual(viaFallbackFile, nativePayload);
 
   const fallbackExtractDir = path.join(root, 'extract-fallback');
   builtinAsar.extractAll(backupAsar, fallbackExtractDir, { fallbackAsarPath: asarPath });
-  assert.deepEqual(fs.readFileSync(path.join(fallbackExtractDir, 'native', 'addon.node')), nativePayload);
+  assert.deepEqual(
+    fs.readFileSync(path.join(fallbackExtractDir, 'native', 'addon.node')),
+    nativePayload
+  );
 
   fs.rmSync(asarPath + '.unpacked', { recursive: true, force: true });
 
   assert.throws(
     () => builtinAsar.extractFile(asarPath, 'native/addon.node'),
-    err => /Missing unpacked ASAR entry source/i.test(err.message) && err.code === 'ENOENT'
+    (err) => /Missing unpacked ASAR entry source/i.test(err.message) && err.code === 'ENOENT'
   );
 
   const strictExtractDir = path.join(root, 'extract-strict');
   assert.throws(
     () => builtinAsar.extractAll(asarPath, strictExtractDir),
-    err => /Missing unpacked ASAR entry source/i.test(err.message) && err.code === 'ENOENT'
+    (err) => /Missing unpacked ASAR entry source/i.test(err.message) && err.code === 'ENOENT'
   );
   assert.equal(fs.existsSync(path.join(strictExtractDir, 'native', 'addon.node')), false);
 
-  const diagBuf = builtinAsar.extractFile(asarPath, 'native/addon.node', { allowMissingUnpacked: true });
+  const diagBuf = builtinAsar.extractFile(asarPath, 'native/addon.node', {
+    allowMissingUnpacked: true
+  });
   assert.equal(diagBuf.length, nativePayload.length);
   assert.deepEqual(diagBuf, Buffer.alloc(nativePayload.length));
 
@@ -179,7 +186,11 @@ test('R6-01: createPackageWithOptions 流式分块写盘、跨 4MB 完整性块�
     const origReadlinkSync = fs.readlinkSync;
     fs.readdirSync = function patchedReaddir(dirPath, opts) {
       const list = origReaddirSync.call(fs, dirPath, opts);
-      if (opts && opts.withFileTypes && path.resolve(String(dirPath)) === path.resolve(path.join(srcDir, 'sub'))) {
+      if (
+        opts &&
+        opts.withFileTypes &&
+        path.resolve(String(dirPath)) === path.resolve(path.join(srcDir, 'sub'))
+      ) {
         list.push({
           name: 'alias.txt',
           isDirectory: () => false,
@@ -243,7 +254,7 @@ test('R6-01: createPackageWithOptions 流式分块写盘、跨 4MB 完整性块�
     /ENOSPC/
   );
   assert.equal(sha256File(destAsar), existingSha);
-  const leftovers = fs.readdirSync(path.dirname(destAsar)).filter(f => f.includes('.ag-pack-'));
+  const leftovers = fs.readdirSync(path.dirname(destAsar)).filter((f) => f.includes('.ag-pack-'));
   assert.equal(leftovers.length, 0);
 });
 
@@ -265,14 +276,21 @@ test('R6-01: restore 原位解包透传 fallbackAsarPath 与 installation.json �
   }
   assert.equal(seenRenames.length, 1);
   assert.equal(path.dirname(seenRenames[0].from), path.dirname(manifestFile));
-  assert.match(path.basename(seenRenames[0].from), new RegExp(`^installation\\.json\\.${process.pid}-\\d+-[a-f0-9]+\\.tmp$`));
+  assert.match(
+    path.basename(seenRenames[0].from),
+    new RegExp(`^installation\\.json\\.${process.pid}-\\d+-[a-f0-9]+\\.tmp$`)
+  );
   assert.equal(path.resolve(seenRenames[0].to), path.resolve(manifestFile));
   assert.equal(JSON.parse(fs.readFileSync(manifestFile, 'utf8')).ok, true);
 
   const srcDir = path.join(root, 'host-src');
   fs.mkdirSync(path.join(srcDir, 'dist'), { recursive: true });
   fs.mkdirSync(path.join(srcDir, 'native'), { recursive: true });
-  fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: 'antigravity', version: '2.40.0' }), 'utf8');
+  fs.writeFileSync(
+    path.join(srcDir, 'package.json'),
+    JSON.stringify({ name: 'antigravity', version: '2.40.0' }),
+    'utf8'
+  );
   const injectedUtils = [
     "'use strict';",
     'function setupNodeWrapper(env) { return env; }',
@@ -293,28 +311,40 @@ test('R6-01: restore 原位解包透传 fallbackAsarPath 与 installation.json �
   });
   const fallbackAsar = path.join(root, 'fallback-host', 'app.asar');
   fs.mkdirSync(path.join(fallbackAsar + '.unpacked', 'native'), { recursive: true });
-  fs.copyFileSync(path.join(targetAsar + '.unpacked', 'native', 'mod.node'), path.join(fallbackAsar + '.unpacked', 'native', 'mod.node'));
+  fs.copyFileSync(
+    path.join(targetAsar + '.unpacked', 'native', 'mod.node'),
+    path.join(fallbackAsar + '.unpacked', 'native', 'mod.node')
+  );
   fs.rmSync(targetAsar + '.unpacked', { recursive: true, force: true });
 
   const stateDir = path.join(root, 'restore-state');
   fs.mkdirSync(stateDir, { recursive: true });
   const targetShaBefore = sha256File(targetAsar);
   const restoreManifest = path.join(stateDir, 'installation.json');
-  writeFileAtomic(restoreManifest, JSON.stringify({
-    version: '2.40.0',
-    installed: targetAsar,
-    patchedSha256: targetShaBefore
-  }, null, 2), 'utf8');
+  writeFileAtomic(
+    restoreManifest,
+    JSON.stringify(
+      {
+        version: '2.40.0',
+        installed: targetAsar,
+        patchedSha256: targetShaBefore
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   await assert.rejects(
-    () => restore({
-      path: targetAsar,
-      stateDir,
-      homeDir: root,
-      inPlace: true,
-      skipPluginUnregistration: true,
-      skipMacResign: true
-    }),
+    () =>
+      restore({
+        path: targetAsar,
+        stateDir,
+        homeDir: root,
+        inPlace: true,
+        skipPluginUnregistration: true,
+        skipMacResign: true
+      }),
     /Missing unpacked ASAR entry source/i
   );
   assert.equal(sha256File(targetAsar), targetShaBefore);
@@ -343,11 +373,14 @@ test('R6-01: restore 原位解包透传 fallbackAsarPath 与 installation.json �
 
   assert.equal(res.inPlaceCleaned, true);
   assert.ok(manifestRenames.length >= 1);
-  assert.match(path.basename(manifestRenames[0]), new RegExp(`^installation\\.json\\.${process.pid}-\\d+-[a-f0-9]+\\.tmp$`));
+  assert.match(
+    path.basename(manifestRenames[0]),
+    new RegExp(`^installation\\.json\\.${process.pid}-\\d+-[a-f0-9]+\\.tmp$`)
+  );
   const updatedManifest = JSON.parse(fs.readFileSync(restoreManifest, 'utf8'));
   assert.equal(updatedManifest.uninstalled, true);
   assert.equal(updatedManifest.inPlaceCleaned, true);
-  const leftovers = fs.readdirSync(stateDir).filter(f => f.endsWith('.tmp'));
+  const leftovers = fs.readdirSync(stateDir).filter((f) => f.endsWith('.tmp'));
   assert.equal(leftovers.length, 0);
 });
 
@@ -355,7 +388,12 @@ test('R6-02: request 与 fetchJsonList 跨 TCP 分片 UTF-8 中文零乱码及�
   assert.equal(DEFAULT_MAX_HTTP_RESPONSE_BYTES, 32 * 1024 * 1024);
 
   const sampleText = JSON.stringify([
-    { id: 'p1', type: 'page', title: '上下文监控看板中文分片测试🚀日本語한국어', url: 'http://127.0.0.1:9222/' }
+    {
+      id: 'p1',
+      type: 'page',
+      title: '上下文监控看板中文分片测试🚀日本語한국어',
+      url: 'http://127.0.0.1:9222/'
+    }
   ]);
   const sampleBuf = Buffer.from(sampleText, 'utf8');
 
@@ -404,13 +442,16 @@ test('R6-02: request 与 fetchJsonList 跨 TCP 分片 UTF-8 中文零乱码及�
   assert.equal(pages[0].title.includes('\uFFFD'), false);
 
   await assert.rejects(
-    () => request(`http://127.0.0.1:${port}/too-large`, null, null, 5000, { maxResponseBytes: 4096 }),
-    err => err.code === 'ERR_HTTP_RESPONSE_TOO_LARGE' && /exceeded maximum size limit/i.test(err.message)
+    () =>
+      request(`http://127.0.0.1:${port}/too-large`, null, null, 5000, { maxResponseBytes: 4096 }),
+    (err) =>
+      err.code === 'ERR_HTTP_RESPONSE_TOO_LARGE' && /exceeded maximum size limit/i.test(err.message)
   );
 
   await assert.rejects(
     () => fetchJsonList(port, 5000, { maxResponseBytes: 16 }),
-    err => err.code === 'ERR_HTTP_RESPONSE_TOO_LARGE' && /exceeded maximum size limit/i.test(err.message)
+    (err) =>
+      err.code === 'ERR_HTTP_RESPONSE_TOO_LARGE' && /exceeded maximum size limit/i.test(err.message)
   );
 });
 
@@ -418,20 +459,25 @@ test('R6-02: connectCdpWebSocket 握手头 64KB 上限拦截、64 位帧长溢�
   assert.equal(MAX_CDP_WS_HANDSHAKE_BYTES, 64 * 1024);
   assert.equal(MAX_CDP_WS_FRAME_BYTES, 64 * 1024 * 1024);
 
-  const oversizedHandshakeSrv = await startRawTcpServer(t, socket => {
+  const oversizedHandshakeSrv = await startRawTcpServer(t, (socket) => {
     socket.once('data', () => {
       const junk = Buffer.alloc(70 * 1024, 0x41);
-      socket.write(Buffer.concat([Buffer.from('HTTP/1.1 101 Switching Protocols\r\nX-Pad: '), junk]));
+      socket.write(
+        Buffer.concat([Buffer.from('HTTP/1.1 101 Switching Protocols\r\nX-Pad: '), junk])
+      );
     });
   });
 
   await assert.rejects(
-    () => connectCdpWebSocket(`ws://127.0.0.1:${oversizedHandshakeSrv.port}/devtools/page/1`, { timeoutMs: 3000 }),
-    err => err.code === 'ERR_WS_HANDSHAKE_TOO_LARGE'
+    () =>
+      connectCdpWebSocket(`ws://127.0.0.1:${oversizedHandshakeSrv.port}/devtools/page/1`, {
+        timeoutMs: 3000
+      }),
+    (err) => err.code === 'ERR_WS_HANDSHAKE_TOO_LARGE'
   );
 
-  const invalid64LenSrv = await startRawTcpServer(t, socket => {
-    socket.once('data', chunk => {
+  const invalid64LenSrv = await startRawTcpServer(t, (socket) => {
+    socket.once('data', (chunk) => {
       performRawWsHandshake(socket, chunk, () => {
         setTimeout(() => {
           const badHeader = Buffer.alloc(10);
@@ -444,11 +490,19 @@ test('R6-02: connectCdpWebSocket 握手头 64KB 上限拦截、64 位帧长溢�
     });
   });
 
-  const wsInvalid64 = await connectCdpWebSocket(`ws://127.0.0.1:${invalid64LenSrv.port}/devtools/page/2`, { timeoutMs: 3000 });
+  const wsInvalid64 = await connectCdpWebSocket(
+    `ws://127.0.0.1:${invalid64LenSrv.port}/devtools/page/2`,
+    { timeoutMs: 3000 }
+  );
   const invalid64Err = await new Promise((resolve, reject) => {
     let capturedErr = null;
-    const guard = setTimeout(() => reject(new Error('timeout waiting for invalid 64-bit length close')), 3000);
-    wsInvalid64.addEventListener('error', err => { capturedErr = err; });
+    const guard = setTimeout(
+      () => reject(new Error('timeout waiting for invalid 64-bit length close')),
+      3000
+    );
+    wsInvalid64.addEventListener('error', (err) => {
+      capturedErr = err;
+    });
     wsInvalid64.addEventListener('close', () => {
       clearTimeout(guard);
       resolve(capturedErr);
@@ -458,8 +512,8 @@ test('R6-02: connectCdpWebSocket 握手头 64KB 上限拦截、64 位帧长溢�
   assert.equal(invalid64Err.code, 'ERR_WS_INVALID_FRAME_LENGTH');
   assert.equal(wsInvalid64.isClosed(), true);
 
-  const over64MbSrv = await startRawTcpServer(t, socket => {
-    socket.once('data', chunk => {
+  const over64MbSrv = await startRawTcpServer(t, (socket) => {
+    socket.once('data', (chunk) => {
       performRawWsHandshake(socket, chunk, () => {
         setTimeout(() => {
           const overHeader = Buffer.alloc(10);
@@ -472,11 +526,19 @@ test('R6-02: connectCdpWebSocket 握手头 64KB 上限拦截、64 位帧长溢�
     });
   });
 
-  const wsOver64Mb = await connectCdpWebSocket(`ws://127.0.0.1:${over64MbSrv.port}/devtools/page/3`, { timeoutMs: 3000 });
+  const wsOver64Mb = await connectCdpWebSocket(
+    `ws://127.0.0.1:${over64MbSrv.port}/devtools/page/3`,
+    { timeoutMs: 3000 }
+  );
   const over64MbErr = await new Promise((resolve, reject) => {
     let capturedErr = null;
-    const guard = setTimeout(() => reject(new Error('timeout waiting for oversized 64MB frame close')), 3000);
-    wsOver64Mb.addEventListener('error', err => { capturedErr = err; });
+    const guard = setTimeout(
+      () => reject(new Error('timeout waiting for oversized 64MB frame close')),
+      3000
+    );
+    wsOver64Mb.addEventListener('error', (err) => {
+      capturedErr = err;
+    });
     wsOver64Mb.addEventListener('close', () => {
       clearTimeout(guard);
       resolve(capturedErr);
@@ -486,8 +548,8 @@ test('R6-02: connectCdpWebSocket 握手头 64KB 上限拦截、64 位帧长溢�
   assert.equal(over64MbErr.code, 'ERR_WS_FRAME_TOO_LARGE');
   assert.equal(wsOver64Mb.isClosed(), true);
 
-  const fragOverflowSrv = await startRawTcpServer(t, socket => {
-    socket.once('data', chunk => {
+  const fragOverflowSrv = await startRawTcpServer(t, (socket) => {
+    socket.once('data', (chunk) => {
       performRawWsHandshake(socket, chunk, () => {
         setTimeout(() => {
           const partA = encodeServerWsFrame(0x1, Buffer.alloc(600, 0x61), false);
@@ -498,14 +560,22 @@ test('R6-02: connectCdpWebSocket 握手头 64KB 上限拦截、64 位帧长溢�
     });
   });
 
-  const wsFragOverflow = await connectCdpWebSocket(`ws://127.0.0.1:${fragOverflowSrv.port}/devtools/page/4`, {
-    timeoutMs: 3000,
-    maxFrameBytes: 1024
-  });
+  const wsFragOverflow = await connectCdpWebSocket(
+    `ws://127.0.0.1:${fragOverflowSrv.port}/devtools/page/4`,
+    {
+      timeoutMs: 3000,
+      maxFrameBytes: 1024
+    }
+  );
   const fragErr = await new Promise((resolve, reject) => {
     let capturedErr = null;
-    const guard = setTimeout(() => reject(new Error('timeout waiting for fragmented overflow close')), 3000);
-    wsFragOverflow.addEventListener('error', err => { capturedErr = err; });
+    const guard = setTimeout(
+      () => reject(new Error('timeout waiting for fragmented overflow close')),
+      3000
+    );
+    wsFragOverflow.addEventListener('error', (err) => {
+      capturedErr = err;
+    });
     wsFragOverflow.addEventListener('close', () => {
       clearTimeout(guard);
       resolve(capturedErr);
@@ -516,8 +586,8 @@ test('R6-02: connectCdpWebSocket 握手头 64KB 上限拦截、64 位帧长溢�
   assert.equal(wsFragOverflow.isClosed(), true);
 
   const utf8FragPayload = Buffer.from('分片多字节中文消息验证🎯完整无损', 'utf8');
-  const validFragSrv = await startRawTcpServer(t, socket => {
-    socket.once('data', chunk => {
+  const validFragSrv = await startRawTcpServer(t, (socket) => {
+    socket.once('data', (chunk) => {
       performRawWsHandshake(socket, chunk, () => {
         setTimeout(() => {
           const f1 = encodeServerWsFrame(0x1, utf8FragPayload.subarray(0, 4), false);
@@ -529,10 +599,16 @@ test('R6-02: connectCdpWebSocket 握手头 64KB 上限拦截、64 位帧长溢�
     });
   });
 
-  const wsValidFrag = await connectCdpWebSocket(`ws://127.0.0.1:${validFragSrv.port}/devtools/page/5`, { timeoutMs: 3000 });
+  const wsValidFrag = await connectCdpWebSocket(
+    `ws://127.0.0.1:${validFragSrv.port}/devtools/page/5`,
+    { timeoutMs: 3000 }
+  );
   const receivedText = await new Promise((resolve, reject) => {
-    const guard = setTimeout(() => reject(new Error('timeout waiting for valid fragmented message')), 3000);
-    wsValidFrag.addEventListener('message', ev => {
+    const guard = setTimeout(
+      () => reject(new Error('timeout waiting for valid fragmented message')),
+      3000
+    );
+    wsValidFrag.addEventListener('message', (ev) => {
       clearTimeout(guard);
       resolve(ev.data);
     });

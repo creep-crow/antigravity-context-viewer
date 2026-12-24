@@ -55,13 +55,16 @@ function createUsageFixture() {
 
   const scopeAlice = collector.buildAccountScopeKey('alice@example.com');
   const scopeBob = collector.buildAccountScopeKey('bob@example.com');
-  fs.writeFileSync(path.join(stateDir, 'accounts_v1.json'), JSON.stringify({
-    version: 1,
-    accounts: {
-      [scopeAlice]: { accountScopeKey: scopeAlice, email: 'alice@example.com' },
-      [scopeBob]: { accountScopeKey: scopeBob, email: 'bob@example.com' }
-    }
-  }));
+  fs.writeFileSync(
+    path.join(stateDir, 'accounts_v1.json'),
+    JSON.stringify({
+      version: 1,
+      accounts: {
+        [scopeAlice]: { accountScopeKey: scopeAlice, email: 'alice@example.com' },
+        [scopeBob]: { accountScopeKey: scopeBob, email: 'bob@example.com' }
+      }
+    })
+  );
 
   const now = new Date('2026-12-24T12:00:00Z');
   const dDec24 = '2026-12-24';
@@ -190,7 +193,10 @@ test('daily and monthly breakdowns render aligned tables with per-row USD costs 
     }
 
     const dailyText = cliMonitor.formatCliUsageText(dailyRes);
-    assert.match(dailyText, /Date\s+Input\s+Cache W\s+Cache R\s+Output\s+Total\s+Steps\s+Cost \(USD\)/);
+    assert.match(
+      dailyText,
+      /Date\s+Input\s+Cache W\s+Cache R\s+Output\s+Total\s+Steps\s+Cost \(USD\)/
+    );
     assert.match(dailyText, /2026-11-15/);
     assert.match(dailyText, /2026-12-24/);
     assert.match(dailyText, /\n\s+Total\s+.*\$\d+\.\d{4}/);
@@ -206,21 +212,30 @@ test('daily and monthly breakdowns render aligned tables with per-row USD costs 
     });
     assert.equal(monthlyRes.ok, true);
     assert.equal(monthlyRes.mode, 'monthly');
-    assert.deepEqual(monthlyRes.rows.map((r) => r.month), ['2026-11', '2026-12']);
+    assert.deepEqual(
+      monthlyRes.rows.map((r) => r.month),
+      ['2026-11', '2026-12']
+    );
     assert.equal(monthlyRes.rows[0].activeDays, 1);
     assert.equal(monthlyRes.rows[1].activeDays, 3);
     const sumMonthlyCost = monthlyRes.rows.reduce((s, r) => s + r.costUSD, 0);
     assert.ok(Math.abs(sumMonthlyCost - monthlyRes.referenceCostUSD) < 1e-4);
 
     const monthlyText = cliMonitor.formatCliUsageText(monthlyRes);
-    assert.match(monthlyText, /Month\s+Input\s+Cache W\s+Cache R\s+Output\s+Total\s+Steps\s+Cost \(USD\)/);
+    assert.match(
+      monthlyText,
+      /Month\s+Input\s+Cache W\s+Cache R\s+Output\s+Total\s+Steps\s+Cost \(USD\)/
+    );
     assert.match(monthlyText, /2026-11/);
     assert.match(monthlyText, /2026-12/);
     assert.match(monthlyText, /\n\s+Total\s+.*\$\d+\.\d{4}/);
 
     // Strictly read-only
     assert.equal(fs.readFileSync(fx.ledgerPath, 'utf8'), fx.ledgerBefore);
-    assert.equal(fs.readdirSync(fx.agDir).filter((f) => f.includes('.bak') || f.includes('archive')).length, 0);
+    assert.equal(
+      fs.readdirSync(fx.agDir).filter((f) => f.includes('.bak') || f.includes('archive')).length,
+      0
+    );
   } finally {
     fx.cleanup();
   }
@@ -241,13 +256,17 @@ test('--since and --until filter totals, rows, models, and costs inclusively and
     });
     assert.equal(filtered.ok, true);
     assert.deepEqual(filtered.dateRange, { since: '2026-12-10', until: '2026-12-20' });
-    assert.deepEqual(filtered.rows.map((r) => r.date), ['2026-12-10', '2026-12-20']);
+    assert.deepEqual(
+      filtered.rows.map((r) => r.date),
+      ['2026-12-10', '2026-12-20']
+    );
     assert.equal(filtered.totals.totalTokens, 232000 + 263000);
     assert.equal(filtered.totals.activeDays, 2);
     assert.equal(typeof filtered.referenceCostUSD, 'number');
     assert.ok(filtered.referenceCostUSD > 0);
-    const expectedCost = core.calculateRequestApiCost(fx.calls.c_dec10_gemini).costUSD
-      + core.calculateRequestApiCost(fx.calls.c_week_sonnet).costUSD;
+    const expectedCost =
+      core.calculateRequestApiCost(fx.calls.c_dec10_gemini).costUSD +
+      core.calculateRequestApiCost(fx.calls.c_week_sonnet).costUSD;
     assert.ok(Math.abs(filtered.referenceCostUSD - expectedCost) < 1e-4);
 
     // Invalid calendar date (Feb 30)
@@ -274,10 +293,25 @@ test('--since and --until filter totals, rows, models, and costs inclusively and
     assert.equal(inverted.code, 'INVALID_DATE_RANGE');
 
     // CLI exits with code 1 on inverted range
-    const procBad = spawnSync(process.execPath, [
-      CLI_PATH, 'usage', 'daily', '--since', '2026-12-24', '--until', '2026-12-10',
-      '--ag-dir', fx.agDir, '--cli-dir', fx.cliDir, '--state-dir', fx.stateDir
-    ], { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } });
+    const procBad = spawnSync(
+      process.execPath,
+      [
+        CLI_PATH,
+        'usage',
+        'daily',
+        '--since',
+        '2026-12-24',
+        '--until',
+        '2026-12-10',
+        '--ag-dir',
+        fx.agDir,
+        '--cli-dir',
+        fx.cliDir,
+        '--state-dir',
+        fx.stateDir
+      ],
+      { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } }
+    );
     assert.equal(procBad.status, 1);
   } finally {
     fx.cleanup();
@@ -317,7 +351,8 @@ test('--today, --week, and --model queries populate granular USD costs, cache sa
       now: fx.now
     });
     assert.equal(weekRes.ok, true);
-    const expectedWeekCost = expectedToday.costUSD + core.calculateRequestApiCost(fx.calls.c_week_sonnet).costUSD;
+    const expectedWeekCost =
+      expectedToday.costUSD + core.calculateRequestApiCost(fx.calls.c_week_sonnet).costUSD;
     assert.ok(Math.abs(weekRes.referenceCostUSD - expectedWeekCost) < 1e-4);
     assert.ok(weekRes.cacheSavingsUSD > 0);
 
@@ -331,7 +366,8 @@ test('--today, --week, and --model queries populate granular USD costs, cache sa
       now: fx.now
     });
     assert.equal(modelRes.ok, true);
-    const expectedOpusCost = expectedToday.costUSD + core.calculateRequestApiCost(fx.calls.c_nov15_opus).costUSD;
+    const expectedOpusCost =
+      expectedToday.costUSD + core.calculateRequestApiCost(fx.calls.c_nov15_opus).costUSD;
     assert.ok(Math.abs(modelRes.referenceCostUSD - expectedOpusCost) < 1e-4);
     assert.ok(modelRes.cacheSavingsUSD > 0);
     assert.equal(modelRes.topModels.length, 1);
@@ -345,13 +381,37 @@ test('CSV export produces valid RFC 4180 CSV with no banners/ANSI and rejects --
   const fx = createUsageFixture();
   try {
     // End-to-end CLI daily --csv
-    const procDaily = spawnSync(process.execPath, [
-      CLI_PATH, 'usage', 'daily', '--since', '2026-12-10', '--until', '2026-12-24', '--csv',
-      '--ag-dir', fx.agDir, '--cli-dir', fx.cliDir, '--state-dir', fx.stateDir
-    ], { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } });
+    const procDaily = spawnSync(
+      process.execPath,
+      [
+        CLI_PATH,
+        'usage',
+        'daily',
+        '--since',
+        '2026-12-10',
+        '--until',
+        '2026-12-24',
+        '--csv',
+        '--ag-dir',
+        fx.agDir,
+        '--cli-dir',
+        fx.cliDir,
+        '--state-dir',
+        fx.stateDir
+      ],
+      { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } }
+    );
     assert.equal(procDaily.status, 0, procDaily.stderr);
-    assert.doesNotMatch(procDaily.stdout, /\x1b\[/, 'CSV output must not contain ANSI escape codes');
-    assert.doesNotMatch(procDaily.stdout, /Antigravity 用量统计/, 'CSV output must not contain banner text');
+    assert.doesNotMatch(
+      procDaily.stdout,
+      /\x1b\[/,
+      'CSV output must not contain ANSI escape codes'
+    );
+    assert.doesNotMatch(
+      procDaily.stdout,
+      /Antigravity 用量统计/,
+      'CSV output must not contain banner text'
+    );
     const dailyLines = procDaily.stdout.trim().split('\n');
     assert.equal(
       dailyLines[0],
@@ -365,10 +425,24 @@ test('CSV export produces valid RFC 4180 CSV with no banners/ANSI and rejects --
     assert.ok(Number(firstRow[9]) > 0);
 
     // End-to-end CLI monthly --account alice@example.com --csv
-    const procMonthly = spawnSync(process.execPath, [
-      CLI_PATH, 'usage', 'monthly', '--account', 'alice@example.com', '--csv',
-      '--ag-dir', fx.agDir, '--cli-dir', fx.cliDir, '--state-dir', fx.stateDir
-    ], { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } });
+    const procMonthly = spawnSync(
+      process.execPath,
+      [
+        CLI_PATH,
+        'usage',
+        'monthly',
+        '--account',
+        'alice@example.com',
+        '--csv',
+        '--ag-dir',
+        fx.agDir,
+        '--cli-dir',
+        fx.cliDir,
+        '--state-dir',
+        fx.stateDir
+      ],
+      { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } }
+    );
     assert.equal(procMonthly.status, 0, procMonthly.stderr);
     const monthlyLines = procMonthly.stdout.trim().split('\n');
     assert.equal(
@@ -385,19 +459,9 @@ test('CSV export produces valid RFC 4180 CSV with no banners/ANSI and rejects --
       ok: true,
       mode: 'daily',
       account: 'all',
-      rows: [{
-        date: '2026-12-24',
-        inputTokens: 100,
-        cacheCreationTokens: 0,
-        cacheTokens: 50,
-        outputTokens: 20,
-        totalTokens: 170,
-        steps: 1,
-        costUSD: 0.012345,
-        cacheSavingsUSD: 0.001,
-        models: [{
-          modelKey: 'custom',
-          label: 'Model, "Pro" Edition',
+      rows: [
+        {
+          date: '2026-12-24',
           inputTokens: 100,
           cacheCreationTokens: 0,
           cacheTokens: 50,
@@ -405,28 +469,71 @@ test('CSV export produces valid RFC 4180 CSV with no banners/ANSI and rejects --
           totalTokens: 170,
           steps: 1,
           costUSD: 0.012345,
-          cacheSavingsUSD: 0.001
-        }]
-      }]
+          cacheSavingsUSD: 0.001,
+          models: [
+            {
+              modelKey: 'custom',
+              label: 'Model, "Pro" Edition',
+              inputTokens: 100,
+              cacheCreationTokens: 0,
+              cacheTokens: 50,
+              outputTokens: 20,
+              totalTokens: 170,
+              steps: 1,
+              costUSD: 0.012345,
+              cacheSavingsUSD: 0.001
+            }
+          ]
+        }
+      ]
     });
     const escapedLine = escapedCsv.split('\n')[1];
     assert.ok(escapedLine.includes('"Model, ""Pro"" Edition"'));
     assert.equal(parseCsvLine(escapedLine)[2], 'Model, "Pro" Edition');
 
     // Reject --json + --csv
-    const procConflict = spawnSync(process.execPath, [
-      CLI_PATH, 'usage', 'daily', '--json', '--csv',
-      '--ag-dir', fx.agDir, '--cli-dir', fx.cliDir, '--state-dir', fx.stateDir
-    ], { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } });
+    const procConflict = spawnSync(
+      process.execPath,
+      [
+        CLI_PATH,
+        'usage',
+        'daily',
+        '--json',
+        '--csv',
+        '--ag-dir',
+        fx.agDir,
+        '--cli-dir',
+        fx.cliDir,
+        '--state-dir',
+        fx.stateDir
+      ],
+      { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } }
+    );
     assert.equal(procConflict.status, 1);
     assert.match(procConflict.stderr, /--json.*--csv/);
     assert.equal(procConflict.stdout.trim(), '');
 
     // Error in --csv mode writes error to stderr and leaves stdout empty
-    const procCsvErr = spawnSync(process.execPath, [
-      CLI_PATH, 'usage', 'daily', '--since', '2026-12-30', '--until', '2026-12-01', '--csv',
-      '--ag-dir', fx.agDir, '--cli-dir', fx.cliDir, '--state-dir', fx.stateDir
-    ], { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } });
+    const procCsvErr = spawnSync(
+      process.execPath,
+      [
+        CLI_PATH,
+        'usage',
+        'daily',
+        '--since',
+        '2026-12-30',
+        '--until',
+        '2026-12-01',
+        '--csv',
+        '--ag-dir',
+        fx.agDir,
+        '--cli-dir',
+        fx.cliDir,
+        '--state-dir',
+        fx.stateDir
+      ],
+      { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } }
+    );
     assert.equal(procCsvErr.status, 1);
     assert.equal(procCsvErr.stdout.trim(), '');
     assert.ok(procCsvErr.stderr.trim().length > 0);
@@ -479,7 +586,11 @@ test('request-level prompt-length pricing tiers are preserved in daily cost tota
     };
     fs.writeFileSync(
       path.join(agDir, 'pricing_ledger_v1.json'),
-      JSON.stringify({ version: 1, calls: { c_tier_small: callSmall, c_tier_large: callLarge } }, null, 2)
+      JSON.stringify(
+        { version: 1, calls: { c_tier_small: callSmall, c_tier_large: callLarge } },
+        null,
+        2
+      )
     );
 
     const expectedSmall = core.calculateRequestApiCost(callSmall);
@@ -494,7 +605,10 @@ test('request-level prompt-length pricing tiers are preserved in daily cost tota
       outputTokens: 15000,
       date: dayKey
     }).costUSD;
-    assert.ok(rolledUpWrong > expectedTotal, 'fixture must exercise distinct prompt-length pricing tiers');
+    assert.ok(
+      rolledUpWrong > expectedTotal,
+      'fixture must exercise distinct prompt-length pricing tiers'
+    );
 
     const res = await cliMonitor.queryCliUsage({
       mode: 'daily',
@@ -507,7 +621,10 @@ test('request-level prompt-length pricing tiers are preserved in daily cost tota
     });
     assert.equal(res.ok, true);
     assert.equal(res.rows.length, 1);
-    assert.ok(Math.abs(res.rows[0].costUSD - expectedTotal) < 1e-4, `daily cost ${res.rows[0].costUSD} must match request-level tier sum ${expectedTotal}`);
+    assert.ok(
+      Math.abs(res.rows[0].costUSD - expectedTotal) < 1e-4,
+      `daily cost ${res.rows[0].costUSD} must match request-level tier sum ${expectedTotal}`
+    );
     assert.ok(Math.abs(res.referenceCostUSD - expectedTotal) < 1e-4);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -519,7 +636,16 @@ test('parseCliArgs accepts usage daily/monthly, --since, --until, --csv and reje
   for (const argv of [
     ['usage', 'daily'],
     ['usage', 'monthly', '--csv'],
-    ['usage', 'daily', '--since', '2026-12-10', '--until', '2026-12-24', '--account', 'alice@example.com'],
+    [
+      'usage',
+      'daily',
+      '--since',
+      '2026-12-10',
+      '--until',
+      '2026-12-24',
+      '--account',
+      'alice@example.com'
+    ],
     ['usage', '--today', '--model', 'opus', '--json']
   ]) {
     const r = parseCliArgs(argv);
@@ -550,18 +676,114 @@ test('summary, daily, and monthly CSV exports include all models beyond top 10 a
     // 12 distinct models (all priced) spanning 2 months / 3 days so summary, daily, and monthly
     // exports each aggregate differently while summing to the exact same token and USD cost totals.
     const modelSpecs = [
-      { model: 'claude-opus-5-5', label: 'Claude Opus 5.5', date: '2026-12-24', input: 12000, cw: 1000, cr: 20000, out: 2000 },
-      { model: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', date: '2026-12-24', input: 11000, cw: 500, cr: 18000, out: 1800 },
-      { model: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', date: '2026-12-24', input: 10000, cw: 0, cr: 15000, out: 1500 },
-      { model: 'gemini-4-hydrogen-tiered-high', label: 'Gemini 4 Hydrogen (High)', date: '2026-12-24', input: 9500, cw: 0, cr: 14000, out: 1400 },
-      { model: 'gemini-4-hydrogen-tiered-xhigh', label: 'Gemini 4 Hydrogen (XHigh)', date: '2026-12-20', input: 9000, cw: 0, cr: 13000, out: 1300 },
-      { model: 'gemini-4-neon', label: 'Gemini 4 Neon', date: '2026-12-20', input: 8500, cw: 0, cr: 12000, out: 1200 },
-      { model: 'gemini-4-carbon', label: 'Gemini 4 Carbon', date: '2026-12-20', input: 8000, cw: 0, cr: 11000, out: 1100 },
-      { model: 'gemini-4-argon', label: 'Gemini 4 Argon', date: '2026-12-20', input: 7500, cw: 0, cr: 10000, out: 1000 },
-      { model: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', date: '2026-11-15', input: 7000, cw: 0, cr: 9000, out: 900 },
-      { model: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro', date: '2026-11-15', input: 6500, cw: 0, cr: 8000, out: 800 },
-      { model: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', date: '2026-11-15', input: 6000, cw: 0, cr: 7000, out: 700 },
-      { model: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', date: '2026-11-15', input: 5500, cw: 0, cr: 6000, out: 600 }
+      {
+        model: 'claude-opus-5-5',
+        label: 'Claude Opus 5.5',
+        date: '2026-12-24',
+        input: 12000,
+        cw: 1000,
+        cr: 20000,
+        out: 2000
+      },
+      {
+        model: 'claude-sonnet-5-5',
+        label: 'Claude Sonnet 5.5',
+        date: '2026-12-24',
+        input: 11000,
+        cw: 500,
+        cr: 18000,
+        out: 1800
+      },
+      {
+        model: 'gemini-4-hydrogen',
+        label: 'Gemini 4 Hydrogen',
+        date: '2026-12-24',
+        input: 10000,
+        cw: 0,
+        cr: 15000,
+        out: 1500
+      },
+      {
+        model: 'gemini-4-hydrogen-tiered-high',
+        label: 'Gemini 4 Hydrogen (High)',
+        date: '2026-12-24',
+        input: 9500,
+        cw: 0,
+        cr: 14000,
+        out: 1400
+      },
+      {
+        model: 'gemini-4-hydrogen-tiered-xhigh',
+        label: 'Gemini 4 Hydrogen (XHigh)',
+        date: '2026-12-20',
+        input: 9000,
+        cw: 0,
+        cr: 13000,
+        out: 1300
+      },
+      {
+        model: 'gemini-4-neon',
+        label: 'Gemini 4 Neon',
+        date: '2026-12-20',
+        input: 8500,
+        cw: 0,
+        cr: 12000,
+        out: 1200
+      },
+      {
+        model: 'gemini-4-carbon',
+        label: 'Gemini 4 Carbon',
+        date: '2026-12-20',
+        input: 8000,
+        cw: 0,
+        cr: 11000,
+        out: 1100
+      },
+      {
+        model: 'gemini-4-argon',
+        label: 'Gemini 4 Argon',
+        date: '2026-12-20',
+        input: 7500,
+        cw: 0,
+        cr: 10000,
+        out: 1000
+      },
+      {
+        model: 'gemini-3.8-flash',
+        label: 'Gemini 3.8 Flash',
+        date: '2026-11-15',
+        input: 7000,
+        cw: 0,
+        cr: 9000,
+        out: 900
+      },
+      {
+        model: 'gemini-3.1-pro-preview',
+        label: 'Gemini 3.1 Pro',
+        date: '2026-11-15',
+        input: 6500,
+        cw: 0,
+        cr: 8000,
+        out: 800
+      },
+      {
+        model: 'gemini-3.5-flash-lite',
+        label: 'Gemini 3.5 Flash-Lite',
+        date: '2026-11-15',
+        input: 6000,
+        cw: 0,
+        cr: 7000,
+        out: 700
+      },
+      {
+        model: 'gemini-2.5-pro',
+        label: 'Gemini 2.5 Pro',
+        date: '2026-11-15',
+        input: 5500,
+        cw: 0,
+        cr: 6000,
+        out: 600
+      }
     ];
 
     const calls = {};
@@ -589,7 +811,10 @@ test('summary, daily, and monthly CSV exports include all models beyond top 10 a
       calls[call.callId] = call;
       expectedTotalTokens += total;
       const reqCost = core.calculateRequestApiCost(call);
-      assert.ok(Number.isFinite(reqCost?.costUSD) && reqCost.costUSD > 0, `model ${spec.model} must be priced`);
+      assert.ok(
+        Number.isFinite(reqCost?.costUSD) && reqCost.costUSD > 0,
+        `model ${spec.model} must be priced`
+      );
       expectedCostUSD += reqCost.costUSD;
       expectedCacheSavingsUSD += reqCost.cacheSavingsUSD;
     });
@@ -614,7 +839,11 @@ test('summary, daily, and monthly CSV exports include all models beyond top 10 a
 
     assert.equal(summaryRes.ok, true);
     assert.equal(summaryRes.models.length, 12, 'queryCliUsage must retain all 12 filtered models');
-    assert.equal(summaryRes.topModels.length, 10, 'topModels remains capped at 10 for backward compatibility');
+    assert.equal(
+      summaryRes.topModels.length,
+      10,
+      'topModels remains capped at 10 for backward compatibility'
+    );
     assert.equal(summaryRes.totals.totalTokens, expectedTotalTokens);
 
     // Screen display stays capped at top 6 models
@@ -654,10 +883,11 @@ test('summary, daily, and monthly CSV exports include all models beyond top 10 a
     const dailyCsv = cliMonitor.formatCliUsageCsv(dailyRes);
     const monthlyCsv = cliMonitor.formatCliUsageCsv(monthlyRes);
 
-    const procSummary = spawnSync(process.execPath, [
-      CLI_PATH, 'usage', '--csv',
-      '--ag-dir', agDir, '--cli-dir', cliDir, '--state-dir', stateDir
-    ], { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } });
+    const procSummary = spawnSync(
+      process.execPath,
+      [CLI_PATH, 'usage', '--csv', '--ag-dir', agDir, '--cli-dir', cliDir, '--state-dir', stateDir],
+      { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } }
+    );
     assert.equal(procSummary.status, 0, procSummary.stderr);
 
     const summaryTotals = sumCsvTotals(summaryCsv);
@@ -677,15 +907,43 @@ test('summary, daily, and monthly CSV exports include all models beyond top 10 a
       ['monthly CSV', monthlyTotals]
     ]) {
       assert.equal(totals.totalTokens, expectedTotalTokens, `${label} total_tokens must match`);
-      assert.equal(totals.inputTokens, summaryRes.totals.inputTokens, `${label} input_tokens must match`);
-      assert.equal(totals.cacheWriteTokens, summaryRes.totals.cacheCreationTokens, `${label} cache_write_tokens must match`);
-      assert.equal(totals.cacheReadTokens, summaryRes.totals.cacheTokens, `${label} cache_read_tokens must match`);
-      assert.equal(totals.outputTokens, summaryRes.totals.outputTokens, `${label} output_tokens must match`);
+      assert.equal(
+        totals.inputTokens,
+        summaryRes.totals.inputTokens,
+        `${label} input_tokens must match`
+      );
+      assert.equal(
+        totals.cacheWriteTokens,
+        summaryRes.totals.cacheCreationTokens,
+        `${label} cache_write_tokens must match`
+      );
+      assert.equal(
+        totals.cacheReadTokens,
+        summaryRes.totals.cacheTokens,
+        `${label} cache_read_tokens must match`
+      );
+      assert.equal(
+        totals.outputTokens,
+        summaryRes.totals.outputTokens,
+        `${label} output_tokens must match`
+      );
       assert.equal(totals.steps, 12, `${label} steps must match`);
-      assert.ok(Math.abs(totals.costUSD - summaryRes.referenceCostUSD) < 1e-5, `${label} cost_usd (${totals.costUSD}) must match queryCliUsage referenceCostUSD (${summaryRes.referenceCostUSD})`);
-      assert.ok(Math.abs(totals.cacheSavingsUSD - summaryRes.cacheSavingsUSD) < 1e-5, `${label} cache_savings_usd (${totals.cacheSavingsUSD}) must match queryCliUsage cacheSavingsUSD (${summaryRes.cacheSavingsUSD})`);
-      assert.ok(Math.abs(totals.costUSD - expectedCostUSD) < 1e-3, `${label} cost_usd (${totals.costUSD}) must match expected (${expectedCostUSD})`);
-      assert.ok(Math.abs(totals.cacheSavingsUSD - expectedCacheSavingsUSD) < 1e-3, `${label} cache_savings_usd (${totals.cacheSavingsUSD}) must match expected (${expectedCacheSavingsUSD})`);
+      assert.ok(
+        Math.abs(totals.costUSD - summaryRes.referenceCostUSD) < 1e-5,
+        `${label} cost_usd (${totals.costUSD}) must match queryCliUsage referenceCostUSD (${summaryRes.referenceCostUSD})`
+      );
+      assert.ok(
+        Math.abs(totals.cacheSavingsUSD - summaryRes.cacheSavingsUSD) < 1e-5,
+        `${label} cache_savings_usd (${totals.cacheSavingsUSD}) must match queryCliUsage cacheSavingsUSD (${summaryRes.cacheSavingsUSD})`
+      );
+      assert.ok(
+        Math.abs(totals.costUSD - expectedCostUSD) < 1e-3,
+        `${label} cost_usd (${totals.costUSD}) must match expected (${expectedCostUSD})`
+      );
+      assert.ok(
+        Math.abs(totals.cacheSavingsUSD - expectedCacheSavingsUSD) < 1e-3,
+        `${label} cache_savings_usd (${totals.cacheSavingsUSD}) must match expected (${expectedCacheSavingsUSD})`
+      );
     }
 
     assert.equal(summaryTotals.totalTokens, dailyTotals.totalTokens);

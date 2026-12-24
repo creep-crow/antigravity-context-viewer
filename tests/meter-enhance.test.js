@@ -40,20 +40,40 @@ function buildMockEnhancePe64(opts = {}) {
 
   const prefix = 'google3/third_party/jetski/prompt/template_provider/templates/';
   const longDummy = (label, minLen) => {
-    const base = `<!-- ${label} stock section -->\n` + 'Keep original helpful behavior. '.repeat(Math.ceil(minLen / 30));
+    const base =
+      `<!-- ${label} stock section -->\n` +
+      'Keep original helpful behavior. '.repeat(Math.ceil(minLen / 30));
     return base.slice(0, minLen);
   };
 
   const slots = [
-    { shortName: 'system_prompts/identity.tmpl', content: 'You are Antigravity, an agentic AI coding assistant.\n' },
+    {
+      shortName: 'system_prompts/identity.tmpl',
+      content: 'You are Antigravity, an agentic AI coding assistant.\n'
+    },
     { shortName: 'system_prompts/guidelines.tmpl', content: longDummy('guidelines', 900) },
     { shortName: 'system_prompts/function_call.tmpl', content: longDummy('function_call', 800) },
-    { shortName: 'system_prompts/communication_style.tmpl', content: longDummy('communication_style', 2400) },
+    {
+      shortName: 'system_prompts/communication_style.tmpl',
+      content: longDummy('communication_style', 2400)
+    },
     { shortName: 'system_prompts/artifacts.tmpl', content: longDummy('artifacts', 120) },
-    { shortName: 'system_prompts/persistent_context.tmpl', content: longDummy('persistent_context', 120) },
-    { shortName: 'system_prompts/knowledge_items.tmpl', content: longDummy('knowledge_items', 120) },
-    { shortName: 'system_prompts/planning_mode_artifacts.tmpl', content: longDummy('planning_mode_artifacts', 120) },
-    { shortName: 'system_prompts/conversation_transcript.tmpl', content: longDummy('conversation_transcript', 120) },
+    {
+      shortName: 'system_prompts/persistent_context.tmpl',
+      content: longDummy('persistent_context', 120)
+    },
+    {
+      shortName: 'system_prompts/knowledge_items.tmpl',
+      content: longDummy('knowledge_items', 120)
+    },
+    {
+      shortName: 'system_prompts/planning_mode_artifacts.tmpl',
+      content: longDummy('planning_mode_artifacts', 120)
+    },
+    {
+      shortName: 'system_prompts/conversation_transcript.tmpl',
+      content: longDummy('conversation_transcript', 120)
+    },
     { shortName: 'system_prompts/slash_commands.tmpl', content: longDummy('slash_commands', 120) },
     { shortName: 'system_prompts/plugins.tmpl', content: longDummy('plugins', 120) }
   ];
@@ -101,8 +121,20 @@ test('Prompt Tier 3/4 防幻觉载荷遵循真实工具契约、无过时截止�
   assert.ok(combined.includes('edit_file'));
   assert.ok(combined.includes('run_command'));
 
-  for (const forbidden of ['view_file', 'replace_file_content', 'write_to_file', 'knowledge cutoff', 'March 2025', 'purple', '紫蓝']) {
-    assert.equal(combined.toLowerCase().includes(forbidden.toLowerCase()), false, `载荷不应包含: ${forbidden}`);
+  for (const forbidden of [
+    'view_file',
+    'replace_file_content',
+    'write_to_file',
+    'knowledge cutoff',
+    'March 2025',
+    'purple',
+    '紫蓝'
+  ]) {
+    assert.equal(
+      combined.toLowerCase().includes(forbidden.toLowerCase()),
+      false,
+      `载荷不应包含: ${forbidden}`
+    );
   }
 });
 
@@ -156,7 +188,10 @@ test('客户端语言与品牌选项默认不暗中启用，支持三态品牌�
   assert.equal(modulesCfg.normalizeBrandTitle('translated'), 'translated');
   assert.equal(modulesCfg.normalizeBrandTitle('unknown-val'), 'english');
 
-  const runtimeCode = fs.readFileSync(path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'), 'utf8');
+  const runtimeCode = fs.readFileSync(
+    path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
   const testBrandMode = (mode, rawTitle) => {
     const textNode = { nodeType: 3, nodeValue: rawTitle };
     const parentEl = {
@@ -201,7 +236,10 @@ test('安全隔离回归：测试下缺失 targets 或误传单数字段时绝�
     const fakeExe = path.join(tmpDir, 'language_server.exe');
     fs.writeFileSync(fakeExe, buildMockEnhancePe64());
 
-    const rTypo = enhance.applyEnhancePatch({ promptTier: 1 }, { targetPath: fakeExe, backupDir: path.join(tmpDir, 'bak') });
+    const rTypo = enhance.applyEnhancePatch(
+      { promptTier: 1 },
+      { targetPath: fakeExe, backupDir: path.join(tmpDir, 'bak') }
+    );
     assert.equal(rTypo.ok, false);
     assert.equal(rTypo.code, 'INVALID_TARGET_OPTION');
 
@@ -222,7 +260,8 @@ test('安全隔离回归：测试下缺失 targets 或误传单数字段时绝�
 test('identity.tmpl 含内嵌 {{- /* LINT.IfChange */ -}} 注释时不截断，activeSlotBytes 精确计入有效字节', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-enhance-ident-'));
   try {
-    const rawIdentity = 'Header identity text.\n{{- /* LINT.IfChange("identity") */ -}}\nMore core rules kept intact.\n{{- /* LINT.ThenChange("ref") */ -}}';
+    const rawIdentity =
+      'Header identity text.\n{{- /* LINT.IfChange("identity") */ -}}\nMore core rules kept intact.\n{{- /* LINT.ThenChange("ref") */ -}}';
     const base = buildMockEnhancePe64();
     const bigBuf = Buffer.alloc(0x10000, 0);
     base.copy(bigBuf, 0, 0, base.length);
@@ -243,7 +282,11 @@ test('identity.tmpl 含内嵌 {{- /* LINT.IfChange */ -}} 注释时不截断，a
     const parsed = enhance.parsePeEmbedTemplates(bigBuf);
     const identSlot = parsed.get('system_prompts/identity.tmpl');
     assert.ok(identSlot);
-    assert.equal(identSlot.activeBytes, dataLen, '含中间模板注释时 activeBytes 必须保留后续正文并等于实际长度');
+    assert.equal(
+      identSlot.activeBytes,
+      dataLen,
+      '含中间模板注释时 activeBytes 必须保留后续正文并等于实际长度'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -273,7 +316,9 @@ test('异步增强链路：状态缓存失效、并发串行锁、冷启动恢�
     };
 
     let timerTicks = 0;
-    const heartbeat = setInterval(() => { timerTicks++; }, 5);
+    const heartbeat = setInterval(() => {
+      timerTicks++;
+    }, 5);
     const [rA, rB] = await Promise.all([
       enhance.applyEnhancePatchAsync({ promptTier: 2, chineseTitle: false }, opts),
       enhance.applyEnhancePatchAsync({ promptTier: 4, chineseTitle: true }, opts)
@@ -476,7 +521,10 @@ test('macOS Mach-O arm64 适配：embed.FS 槽位解析、0~4 档切换、中文
     });
     assert.equal(unsupportedArchStatus.supported, false);
 
-    const shaBeforeCsFail = require('crypto').createHash('sha256').update(fs.readFileSync(binPath)).digest('hex');
+    const shaBeforeCsFail = require('crypto')
+      .createHash('sha256')
+      .update(fs.readFileSync(binPath))
+      .digest('hex');
     const csFailRes = await enhance.applyEnhancePatchAsync(
       { promptTier: 4, chineseTitle: true },
       {
@@ -491,8 +539,15 @@ test('macOS Mach-O arm64 适配：embed.FS 槽位解析、0~4 档切换、中文
       }
     );
     assert.equal(csFailRes.ok, false);
-    const shaAfterCsFail = require('crypto').createHash('sha256').update(fs.readFileSync(binPath)).digest('hex');
-    assert.equal(shaAfterCsFail, shaBeforeCsFail, 'codesign 失败后增强目标原文件 SHA256 必须一字节不变');
+    const shaAfterCsFail = require('crypto')
+      .createHash('sha256')
+      .update(fs.readFileSync(binPath))
+      .digest('hex');
+    assert.equal(
+      shaAfterCsFail,
+      shaBeforeCsFail,
+      'codesign 失败后增强目标原文件 SHA256 必须一字节不变'
+    );
   } finally {
     enhance.invalidateBinaryCache();
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -502,14 +557,25 @@ test('macOS Mach-O arm64 适配：embed.FS 槽位解析、0~4 档切换、中文
 test('Linux resolveStandaloneAgyPath、resolveTargetBinaries 与精确 language_server 进程识别', () => {
   const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-linux-enhance-'));
   try {
-    const lsPath = path.join(tmpHome, '.local', 'opt', 'antigravity-app-2.37.0', 'resources', 'bin', 'language_server');
+    const lsPath = path.join(
+      tmpHome,
+      '.local',
+      'opt',
+      'antigravity-app-2.37.0',
+      'resources',
+      'bin',
+      'language_server'
+    );
     const agyPath = path.join(tmpHome, '.local', 'bin', 'agy');
     fs.mkdirSync(path.dirname(lsPath), { recursive: true });
     fs.mkdirSync(path.dirname(agyPath), { recursive: true });
     fs.writeFileSync(lsPath, 'ls');
     fs.writeFileSync(agyPath, 'agy');
 
-    assert.equal(enhance.resolveStandaloneAgyPath('', tmpHome, 'linux', { isolated: true }), agyPath);
+    assert.equal(
+      enhance.resolveStandaloneAgyPath('', tmpHome, 'linux', { isolated: true }),
+      agyPath
+    );
     const targets = enhance.resolveTargetBinaries({
       platform: 'linux',
       homeDir: tmpHome,
@@ -540,7 +606,15 @@ test('Linux resolveStandaloneAgyPath、resolveTargetBinaries 与精确 language_
 test('PR #184 回归 2: Linux includeCli=false 时即使 agy 命中已知路径也必须排除，目标语言服务可重启且独立 CLI 不收 SIGTERM', async () => {
   const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-linux-cli-exclude-'));
   try {
-    const lsPath = path.join(tmpHome, '.local', 'opt', 'antigravity-app-2.37.0', 'resources', 'bin', 'language_server');
+    const lsPath = path.join(
+      tmpHome,
+      '.local',
+      'opt',
+      'antigravity-app-2.37.0',
+      'resources',
+      'bin',
+      'language_server'
+    );
     const agyPath = path.join(tmpHome, '.local', 'bin', 'agy');
     const customAgyPath = '/opt/custom/bin/agy';
     fs.mkdirSync(path.dirname(lsPath), { recursive: true });

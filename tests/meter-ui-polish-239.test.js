@@ -20,7 +20,10 @@ test('全部20种语言概览分类术语统一: Skills->技能, 注入内容->�
   assert.ok(COMPACT_I18N.en.catInjection);
 
   const localesDir = path.join(__dirname, '..', 'src/renderer/locales');
-  const files = fs.readdirSync(localesDir).filter(f => f.endsWith('.json')).sort();
+  const files = fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
   assert.equal(files.length, 18);
   for (const file of files) {
     const dict = JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8'));
@@ -28,5 +31,9 @@ test('全部20种语言概览分类术语统一: Skills->技能, 注入内容->�
     assert.ok(dict['compactRightPane.catInjection'], `${file} 缺少 compactRightPane.catInjection`);
   }
 
-  assert.equal(fs.existsSync(path.join(__dirname, '..', 'src/renderer/conversation-details.js')), false, '多余的 conversation-details.js 应已移除');
+  assert.equal(
+    fs.existsSync(path.join(__dirname, '..', 'src/renderer/conversation-details.js')),
+    false,
+    '多余的 conversation-details.js 应已移除'
+  );
 });

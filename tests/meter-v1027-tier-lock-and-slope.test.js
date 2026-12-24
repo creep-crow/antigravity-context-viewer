@@ -74,7 +74,10 @@ test('切片 1-1: 官方返回明确 subscription_tier 时自动锁定，手选�
     {
       quotaSnapshot: {
         pools: [
-          { poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h' }, { windowKey: 'weekly' }] },
+          {
+            poolKey: 'shared_gemini_main',
+            buckets: [{ windowKey: '5h' }, { windowKey: 'weekly' }]
+          },
           { poolKey: 'shared_3p_pool', buckets: [{ windowKey: '5h' }, { windowKey: 'weekly' }] }
         ]
       }
@@ -103,8 +106,18 @@ test('切片 1-2: 真实账本斜率倒推抗离群过滤、支持高精度 rema
       costUsd: 4.5,
       isReliableContinuous: true,
       bucketDeltas: {
-        '5h': { windowKey: '5h', startRemainingFraction: 1.0, endRemainingFraction: 0.9, deltaPp: -10 },
-        weekly: { windowKey: 'weekly', startRemainingFraction: 1.0, endRemainingFraction: 0.975, deltaPp: -2.5 }
+        '5h': {
+          windowKey: '5h',
+          startRemainingFraction: 1.0,
+          endRemainingFraction: 0.9,
+          deltaPp: -10
+        },
+        weekly: {
+          windowKey: 'weekly',
+          startRemainingFraction: 1.0,
+          endRemainingFraction: 0.975,
+          deltaPp: -2.5
+        }
       }
     },
     {
@@ -116,8 +129,18 @@ test('切片 1-2: 真实账本斜率倒推抗离群过滤、支持高精度 rema
       costUsd: 9.0,
       isReliableContinuous: true,
       bucketDeltas: {
-        '5h': { windowKey: '5h', startRemainingFraction: 0.9, endRemainingFraction: 0.7, deltaPp: -20 },
-        weekly: { windowKey: 'weekly', startRemainingFraction: 0.975, endRemainingFraction: 0.925, deltaPp: -5.0 }
+        '5h': {
+          windowKey: '5h',
+          startRemainingFraction: 0.9,
+          endRemainingFraction: 0.7,
+          deltaPp: -20
+        },
+        weekly: {
+          windowKey: 'weekly',
+          startRemainingFraction: 0.975,
+          endRemainingFraction: 0.925,
+          deltaPp: -5.0
+        }
       }
     },
     {
@@ -129,8 +152,18 @@ test('切片 1-2: 真实账本斜率倒推抗离群过滤、支持高精度 rema
       costUsd: 4.5,
       isReliableContinuous: true,
       bucketDeltas: {
-        '5h': { windowKey: '5h', startRemainingFraction: 0.7, endRemainingFraction: 0.6, deltaPp: -10 },
-        weekly: { windowKey: 'weekly', startRemainingFraction: 0.925, endRemainingFraction: 0.90, deltaPp: -2.5 }
+        '5h': {
+          windowKey: '5h',
+          startRemainingFraction: 0.7,
+          endRemainingFraction: 0.6,
+          deltaPp: -10
+        },
+        weekly: {
+          windowKey: 'weekly',
+          startRemainingFraction: 0.925,
+          endRemainingFraction: 0.9,
+          deltaPp: -2.5
+        }
       }
     },
     {
@@ -142,8 +175,18 @@ test('切片 1-2: 真实账本斜率倒推抗离群过滤、支持高精度 rema
       costUsd: 0.015,
       isReliableContinuous: true,
       bucketDeltas: {
-        '5h': { windowKey: '5h', startRemainingFraction: 0.6, endRemainingFraction: 0.35, deltaPp: -25 },
-        weekly: { windowKey: 'weekly', startRemainingFraction: 0.90, endRemainingFraction: 0.85, deltaPp: -5.0 }
+        '5h': {
+          windowKey: '5h',
+          startRemainingFraction: 0.6,
+          endRemainingFraction: 0.35,
+          deltaPp: -25
+        },
+        weekly: {
+          windowKey: 'weekly',
+          startRemainingFraction: 0.9,
+          endRemainingFraction: 0.85,
+          deltaPp: -5.0
+        }
       }
     }
   ];
@@ -168,7 +211,7 @@ test('切片 1-2: 真实账本斜率倒推抗离群过滤、支持高精度 rema
     accountScopeKey: scope,
     poolKey: 'shared_gemini_main',
     windowKey: 'weekly',
-    remainingFraction: 0.90,
+    remainingFraction: 0.9,
     quotaIntervals: intervals
   });
   assert.equal(est7d.source, 'history_interval');
@@ -185,7 +228,11 @@ test('切片 1-2: 真实账本斜率倒推抗离群过滤、支持高精度 rema
     poolWindowUsage: { windowLedgerTokens: 10000000, windowCostUsd: 2.5 }
   });
   assert.equal(estPrecise.source, 'window_ledger');
-  assert.equal(estPrecise.estTotalTokens, 400000000, '10M / 0.025 应严格为 400M，而非被整数 98% 误算为 500M');
+  assert.equal(
+    estPrecise.estTotalTokens,
+    400000000,
+    '10M / 0.025 应严格为 400M，而非被整数 98% 误算为 500M'
+  );
   assert.equal(estPrecise.estRemainingTokens, 390000000);
   assert.equal(estPrecise.estTotalApiUsd, 100);
   assert.equal(estPrecise.estRemainingApiUsd, 97.5);
@@ -194,11 +241,15 @@ test('切片 1-2: 真实账本斜率倒推抗离群过滤、支持高精度 rema
 test('切片 1-3: AccountsManager.sanitizeAccountForView 联动锁定官方档位，且前端反推复用高精度 remainingFraction', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1027-tierlock-'));
   try {
-    fs.writeFileSync(path.join(tmpDir, 'custom_plan_v1.json'), JSON.stringify({
-      accounts: {
-        'pro.user@example.com': { account: 'pro.user@example.com', planTierOverride: 'ultra_20x' }
-      }
-    }), 'utf8');
+    fs.writeFileSync(
+      path.join(tmpDir, 'custom_plan_v1.json'),
+      JSON.stringify({
+        accounts: {
+          'pro.user@example.com': { account: 'pro.user@example.com', planTierOverride: 'ultra_20x' }
+        }
+      }),
+      'utf8'
+    );
 
     const mgr = accountsMod.createAccountsManager({
       stateDir: tmpDir,
@@ -210,24 +261,33 @@ test('切片 1-3: AccountsManager.sanitizeAccountForView 联动锁定官方档�
       accessToken: 'tok-a',
       refreshToken: 'ref-a'
     });
-    mgr.syncActiveHostQuotaSnapshot({
-      fetchedAtMs: Date.now(),
-      userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
-      snapshot: {
-        pools: [{
-          poolKey: 'shared_gemini_main',
-          title: 'Gemini',
-          remainingFraction: 0.975,
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.9, resetAtMs: Date.now() + 3600 * 1000 },
-            { windowKey: 'weekly', remainingFraction: 0.975, resetAtMs: Date.now() + 5 * 86400 * 1000 }
+    mgr.syncActiveHostQuotaSnapshot(
+      {
+        fetchedAtMs: Date.now(),
+        userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
+        snapshot: {
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.975,
+              buckets: [
+                { windowKey: '5h', remainingFraction: 0.9, resetAtMs: Date.now() + 3600 * 1000 },
+                {
+                  windowKey: 'weekly',
+                  remainingFraction: 0.975,
+                  resetAtMs: Date.now() + 5 * 86400 * 1000
+                }
+              ]
+            }
           ]
-        }]
-      }
-    }, 'pro.user@example.com');
+        }
+      },
+      'pro.user@example.com'
+    );
 
     const overview = mgr.getOverviewState();
-    const acc = overview.accounts.find(a => a.email === 'pro.user@example.com');
+    const acc = overview.accounts.find((a) => a.email === 'pro.user@example.com');
     assert.ok(acc);
     assert.equal(acc.tierCode, 'PRO', '官方明确返回 PRO 时必须自动锁定，严禁被手选 ultra_20x 覆盖');
     assert.equal(acc.tierSpecKey, 'pro');
@@ -250,7 +310,7 @@ test('切片 1-3: AccountsManager.sanitizeAccountForView 联动锁定官方档�
         }
       }
     });
-    const weeklyBucket = acc.quotaSnapshot.pools[0].buckets.find(b => b.windowKey === 'weekly');
+    const weeklyBucket = acc.quotaSnapshot.pools[0].buckets.find((b) => b.windowKey === 'weekly');
     const est = contextSettingsUi.resolveAccountBarTokenEstimate(
       acc,
       { barKey: 'gemini:7d', hasVal: true, pct: 98, isIncomplete: false, assumedReset: false },

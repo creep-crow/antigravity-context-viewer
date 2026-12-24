@@ -20,16 +20,36 @@ test('切片15-1: buildCompactQuotaModel 精准隔离 Carbon/Argon 与 Gemini �
         poolKey: 'shared_gemini_main',
         title: 'Gemini',
         buckets: [
-          { bucketId: 'gemini_five_hour', windowKey: 'five_hour', remainingFraction: 0.9, resetAtMs: reset5hSec },
-          { bucketId: 'gemini_7day', windowKey: '7day', remainingFraction: 0.88, reset_time: reset7dIso }
+          {
+            bucketId: 'gemini_five_hour',
+            windowKey: 'five_hour',
+            remainingFraction: 0.9,
+            resetAtMs: reset5hSec
+          },
+          {
+            bucketId: 'gemini_7day',
+            windowKey: '7day',
+            remainingFraction: 0.88,
+            reset_time: reset7dIso
+          }
         ]
       },
       {
         poolKey: 'shared_gemini_carbon',
         title: 'Gemini 4 Carbon',
         buckets: [
-          { bucketId: 'carbon_five_hour', windowKey: 'five_hour', remainingFraction: 0.42, resetAtMs: reset5hSec },
-          { bucketId: 'carbon_week', windowKey: 'week', remainingFraction: 0.55, reset_time: reset7dIso }
+          {
+            bucketId: 'carbon_five_hour',
+            windowKey: 'five_hour',
+            remainingFraction: 0.42,
+            resetAtMs: reset5hSec
+          },
+          {
+            bucketId: 'carbon_week',
+            windowKey: 'week',
+            remainingFraction: 0.55,
+            reset_time: reset7dIso
+          }
         ]
       }
     ]
@@ -50,8 +70,8 @@ test('切片15-1: buildCompactQuotaModel 精准隔离 Carbon/Argon 与 Gemini �
   });
 
   assert.equal(carbonModel.isStale, false);
-  const w5h = carbonModel.windows.find(w => w.windowKey === '5h');
-  const w7d = carbonModel.windows.find(w => w.windowKey === 'weekly');
+  const w5h = carbonModel.windows.find((w) => w.windowKey === '5h');
+  const w7d = carbonModel.windows.find((w) => w.windowKey === 'weekly');
   assert.equal(w5h.hasData, true);
   assert.equal(Math.round(w5h.remainingPct), 42);
   assert.equal(w5h.resetAtMs, reset5hSec * 1000);
@@ -68,7 +88,7 @@ test('切片15-1: buildCompactQuotaModel 精准隔离 Carbon/Argon 与 Gemini �
     activeModel: 'gemini-4-neon',
     quotaView: reversedView
   });
-  const m5h = mainModel.windows.find(w => w.windowKey === '5h');
+  const m5h = mainModel.windows.find((w) => w.windowKey === '5h');
   assert.equal(Math.round(m5h.remainingPct), 90);
 });
 
@@ -132,7 +152,7 @@ test('切片15-2: computeCompactQuotaDepletionForecast 与 buildCompactQuotaMode
       ]
     }
   });
-  const np5h = noPermModel.windows.find(w => w.windowKey === '5h');
+  const np5h = noPermModel.windows.find((w) => w.windowKey === '5h');
   assert.equal(np5h.noPermission, true);
   assert.equal(np5h.hasData, false);
   assert.equal(np5h.remainingPct, null);
@@ -140,5 +160,8 @@ test('切片15-2: computeCompactQuotaDepletionForecast 与 buildCompactQuotaMode
 
   assert.equal(compactPane.resolveQuotaUsageTier(false), 'unknown');
   assert.equal(compactPane.resolveQuotaUsageTier(''), 'unknown');
-  assert.equal(compactPane.buildQuotaSegments(true).every(s => s.fillRatio === 0), true);
+  assert.equal(
+    compactPane.buildQuotaSegments(true).every((s) => s.fillRatio === 0),
+    true
+  );
 });

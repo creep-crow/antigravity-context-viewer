@@ -67,9 +67,11 @@ function createRichMockDom() {
         styleObj[k] = String(v);
       },
       getPropertyValue(k) {
-        return props.has(String(k)) ? props.get(String(k)) : (styleObj[k] || '');
+        return props.has(String(k)) ? props.get(String(k)) : styleObj[k] || '';
       },
-      getPropertyPriority() { return ''; },
+      getPropertyPriority() {
+        return '';
+      },
       removeProperty(k) {
         node._writeCounters.styleRemove += 1;
         props.delete(String(k));
@@ -94,7 +96,12 @@ function createRichMockDom() {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(String(str || '').trim().split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncToNode() {
       this._node._className = Array.from(this._set).join(' ');
@@ -231,25 +238,47 @@ function createRichMockDom() {
       return false;
     }
 
-    get id() { return this._attrs.get('id') || ''; }
-    set id(v) { this.setAttribute('id', v); }
+    get id() {
+      return this._attrs.get('id') || '';
+    }
+    set id(v) {
+      this.setAttribute('id', v);
+    }
 
-    get title() { return this._attrs.get('title') || ''; }
-    set title(v) { this.setAttribute('title', v); }
+    get title() {
+      return this._attrs.get('title') || '';
+    }
+    set title(v) {
+      this.setAttribute('title', v);
+    }
 
-    get dir() { return this._attrs.get('dir') || ''; }
-    set dir(v) { this.setAttribute('dir', v); }
+    get dir() {
+      return this._attrs.get('dir') || '';
+    }
+    set dir(v) {
+      this.setAttribute('dir', v);
+    }
 
-    get className() { return this._className; }
+    get className() {
+      return this._className;
+    }
     set className(v) {
       this._className = String(v || '');
       this.classList._syncFromString(this._className);
     }
 
-    get children() { return this._children.filter(c => c.nodeType === 1); }
-    get childNodes() { return this._children; }
-    get childElementCount() { return this.children.length; }
-    get firstChild() { return this._children[0] || null; }
+    get children() {
+      return this._children.filter((c) => c.nodeType === 1);
+    }
+    get childNodes() {
+      return this._children;
+    }
+    get childElementCount() {
+      return this.children.length;
+    }
+    get firstChild() {
+      return this._children[0] || null;
+    }
     get lastElementChild() {
       const ch = this.children;
       return ch.length ? ch[ch.length - 1] : null;
@@ -257,18 +286,18 @@ function createRichMockDom() {
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement._children.indexOf(this);
-      return idx >= 0 ? (this.parentElement._children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement._children[idx + 1] || null : null;
     }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const ch = this.parentElement.children;
       const idx = ch.indexOf(this);
-      return idx >= 0 ? (ch[idx + 1] || null) : null;
+      return idx >= 0 ? ch[idx + 1] || null : null;
     }
 
     get textContent() {
       if (this._children.length === 0) return this._textContent;
-      return this._children.map(c => c.textContent).join('');
+      return this._children.map((c) => c.textContent).join('');
     }
     set textContent(v) {
       this._writeCounters.textContent += 1;
@@ -277,7 +306,9 @@ function createRichMockDom() {
       this._textContent = String(v ?? '');
     }
 
-    get innerHTML() { return this._innerHTML || ''; }
+    get innerHTML() {
+      return this._innerHTML || '';
+    }
     set innerHTML(html) {
       this._writeCounters.innerHTML += 1;
       this._innerHTML = String(html || '');
@@ -417,7 +448,13 @@ function createRichMockDom() {
       if (this.ownerDocument) this.ownerDocument.activeElement = this;
     }
     click() {
-      this.dispatchEvent({ type: 'click', target: this, stopPropagation() {}, preventDefault() {}, composedPath: () => [this] });
+      this.dispatchEvent({
+        type: 'click',
+        target: this,
+        stopPropagation() {},
+        preventDefault() {},
+        composedPath: () => [this]
+      });
     }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, new Set());
@@ -427,7 +464,14 @@ function createRichMockDom() {
       this._listeners.get(type)?.delete(fn);
     }
     dispatchEvent(ev) {
-      const event = { target: this, stopPropagation() {}, preventDefault() {}, stopImmediatePropagation() {}, composedPath: () => [this], ...ev };
+      const event = {
+        target: this,
+        stopPropagation() {},
+        preventDefault() {},
+        stopImmediatePropagation() {},
+        composedPath: () => [this],
+        ...ev
+      };
       for (const fn of Array.from(this._listeners.get(event.type) || [])) {
         fn(event);
       }
@@ -451,7 +495,8 @@ function createRichMockDom() {
       const isClose = m[1] === '/';
       const tag = m[2];
       const attrStr = m[3] || '';
-      const selfClose = m[4] === '/' || /^(input|img|br|hr|path|circle|rect|line|stop|ellipse)$/i.test(tag);
+      const selfClose =
+        m[4] === '/' || /^(input|img|br|hr|path|circle|rect|line|stop|ellipse)$/i.test(tag);
       if (isClose) {
         if (stack.length > 1) stack.pop();
         continue;
@@ -481,17 +526,29 @@ function createRichMockDom() {
     activeElement: null,
     _qsaCalls: 0,
     defaultView: null,
-    createElement(tag) { return new MockElement(tag, doc, 1); },
-    createElementNS(_ns, tag) { return new MockElement(tag, doc, 1); },
+    createElement(tag) {
+      return new MockElement(tag, doc, 1);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag, doc, 1);
+    },
     createTextNode(txt) {
       const t = new MockElement('#text', doc, 3);
       t._textContent = String(txt ?? '');
       return t;
     },
-    createDocumentFragment() { return new MockElement('#fragment', doc, 11); },
-    getElementById(id) { return doc.documentElement.getElementById(id); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    createDocumentFragment() {
+      return new MockElement('#fragment', doc, 11);
+    },
+    getElementById(id) {
+      return doc.documentElement.getElementById(id);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -500,7 +557,13 @@ function createRichMockDom() {
       docListeners.get(type)?.delete(fn);
     },
     dispatchEvent(ev) {
-      const event = { target: doc.body, stopPropagation() {}, preventDefault() {}, composedPath: () => [ev?.target || doc.body], ...ev };
+      const event = {
+        target: doc.body,
+        stopPropagation() {},
+        preventDefault() {},
+        composedPath: () => [ev?.target || doc.body],
+        ...ev
+      };
       for (const fn of Array.from(docListeners.get(event.type) || [])) fn(event);
     },
     getListenerCount(type) {
@@ -566,7 +629,15 @@ function createRichMockDom() {
     const walk = (n) => {
       if (!n || !n._writeCounters) return;
       const c = n._writeCounters;
-      total += c.setAttribute + c.removeAttribute + c.textContent + c.styleSet + c.styleRemove + c.styleAssign + c.replaceChildren + c.innerHTML;
+      total +=
+        c.setAttribute +
+        c.removeAttribute +
+        c.textContent +
+        c.styleSet +
+        c.styleRemove +
+        c.styleAssign +
+        c.replaceChildren +
+        c.innerHTML;
       for (const ch of n._children || []) walk(ch);
       if (n.shadowRoot) walk(n.shadowRoot);
     };
@@ -640,7 +711,11 @@ test('W1-B-1: 顶栏五槽位胶囊相同快照重复渲染零冗余 DOM 改写�
     const r = ctrl.render(snapshot);
     assert.equal(r.applied, true);
   }
-  assert.equal(env.sumDomWrites(rootEl), 0, '顶栏五槽位胶囊重复渲染相同快照时必须保持严格零冗余 DOM 改写');
+  assert.equal(
+    env.sumDomWrites(rootEl),
+    0,
+    '顶栏五槽位胶囊重复渲染相同快照时必须保持严格零冗余 DOM 改写'
+  );
 
   ctrl.openGroup('stats-group');
   assert.equal(ctrl.getState().statsOpen, true);
@@ -648,7 +723,11 @@ test('W1-B-1: 顶栏五槽位胶囊相同快照重复渲染零冗余 DOM 改写�
   closeBtn.focus();
   env.doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
   assert.equal(ctrl.getState().statsOpen, false, 'Escape 必须收起已展开的工具组');
-  assert.equal(env.doc.activeElement?.id, 'ag-v2-mtb-tool-stats-bars', 'Escape 关闭后焦点必须平滑归还当前激活代表项');
+  assert.equal(
+    env.doc.activeElement?.id,
+    'ag-v2-mtb-tool-stats-bars',
+    'Escape 关闭后焦点必须平滑归还当前激活代表项'
+  );
 
   const docBefore = env.doc.getListenerCount();
   const winBefore = env.win.getListenerCount();
@@ -699,7 +778,8 @@ test('W1-B-2: 精简右栏与经典顶栏条相同快照零冗余改写、hidden
     };
     const qModel = compactMod.buildCompactQuotaModel({
       lang: 'zh-CN',
-      accountEmail: 'super-long-developer-account-name-overflow-check@enterprise-example-domain.com',
+      accountEmail:
+        'super-long-developer-account-name-overflow-check@enterprise-example-domain.com',
       quotaView: {
         syncState: 'ok',
         fetchedAtMs: Date.now(),
@@ -708,8 +788,16 @@ test('W1-B-2: 精简右栏与经典顶栏条相同快照零冗余改写、hidden
           key: 'gemini',
           title: 'Gemini 3.1 Pro Ultra High Reasoning Long Pool Title',
           buckets: [
-            { windowKey: '5h', remainingFraction: 0.66, countdownText: '3h 42m remaining until next cycle reset' },
-            { windowKey: 'weekly', remainingFraction: 0.81, countdownText: '4d 11h remaining until weekly reset' }
+            {
+              windowKey: '5h',
+              remainingFraction: 0.66,
+              countdownText: '3h 42m remaining until next cycle reset'
+            },
+            {
+              windowKey: 'weekly',
+              remainingFraction: 0.81,
+              countdownText: '4d 11h remaining until weekly reset'
+            }
           ]
         }
       },
@@ -753,26 +841,49 @@ test('W1-B-2: 精简右栏与经典顶栏条相同快照零冗余改写、hidden
     scrollObs.trigger([]);
     scrollObs.trigger([]);
     env.flushRaf();
-    assert.equal(env.doc._qsaCalls, 0, '直接子节点与尾序未变时 MutationObserver 必须快速短路零额外扫描');
+    assert.equal(
+      env.doc._qsaCalls,
+      0,
+      '直接子节点与尾序未变时 MutationObserver 必须快速短路零额外扫描'
+    );
 
     assert.equal(ctrl.getListenerStats().timerCount, 1, '可见态冷却倒计时应处于活动状态');
     env.doc.hidden = true;
     env.doc.visibilityState = 'hidden';
     env.doc.dispatchEvent({ type: 'visibilitychange' });
-    assert.equal(rootEl.getAttribute('data-page-hidden'), 'true', 'hidden 态应打标暂停呼吸脉冲动画');
-    assert.equal(ctrl.getListenerStats().timerCount, 0, 'hidden 态必须暂停全部周期定时器实现零空闲轮询');
+    assert.equal(
+      rootEl.getAttribute('data-page-hidden'),
+      'true',
+      'hidden 态应打标暂停呼吸脉冲动画'
+    );
+    assert.equal(
+      ctrl.getListenerStats().timerCount,
+      0,
+      'hidden 态必须暂停全部周期定时器实现零空闲轮询'
+    );
 
     overview.remove();
     const missRes = ctrl.render(ctxModel, qModel);
     assert.equal(missRes.mounted, false);
-    assert.equal(ctrl.getListenerStats().timerCount, 0, 'hidden 态概览缺失时不得启动 setInterval 轮询');
+    assert.equal(
+      ctrl.getListenerStats().timerCount,
+      0,
+      'hidden 态概览缺失时不得启动 setInterval 轮询'
+    );
 
     env.doc.body.appendChild(overview);
     env.doc.hidden = false;
     env.doc.visibilityState = 'visible';
     env.doc.dispatchEvent({ type: 'visibilitychange' });
-    assert.equal(ctrl.getState().mounted, true, '恢复可见时 visibilitychange 必须立即补检并完成挂载');
-    assert.equal(env.doc.getElementById(compactMod.COMPACT_ROOT_ID)?.getAttribute('data-page-hidden'), 'false');
+    assert.equal(
+      ctrl.getState().mounted,
+      true,
+      '恢复可见时 visibilitychange 必须立即补检并完成挂载'
+    );
+    assert.equal(
+      env.doc.getElementById(compactMod.COMPACT_ROOT_ID)?.getAttribute('data-page-hidden'),
+      'false'
+    );
 
     const topAnchor = env.doc.createElement('div');
     env.doc.body.appendChild(topAnchor);
@@ -786,7 +897,11 @@ test('W1-B-2: 精简右栏与经典顶栏条相同快照零冗余改写、hidden
       assert.equal(tr.skipped, true);
     }
     assert.equal(env.sumDomWrites(topHost), 0, '经典顶栏数字条重复相同快照渲染必须零冗余 DOM 改写');
-    assert.equal(env.doc._qsaCalls, 0, '经典顶栏数字条健康挂载后重复渲染不得触发全页 querySelectorAll');
+    assert.equal(
+      env.doc._qsaCalls,
+      0,
+      '经典顶栏数字条健康挂载后重复渲染不得触发全页 querySelectorAll'
+    );
 
     topbarCtrl.dispose();
     assert.equal(topbarCtrl.getListenerStats().listenerCount, 0);
@@ -795,8 +910,15 @@ test('W1-B-2: 精简右栏与经典顶栏条相同快照零冗余改写、hidden
     assert.equal(statsAfter.observerCount, 0, 'dispose 后 observerCount 必须归零');
     assert.equal(statsAfter.listenerCount, 0, 'dispose 后 listenerCount 必须归零');
     assert.equal(statsAfter.timerCount, 0, 'dispose 后 timerCount 必须归零');
-    assert.equal(ctrl.getState().remountTimerActive, false, 'dispose 后 remountTimerActive 必须为 false');
-    assert.ok(env.mutationObservers.every(mo => mo.disconnected), 'dispose 后所有 MutationObserver 必须全部 disconnect');
+    assert.equal(
+      ctrl.getState().remountTimerActive,
+      false,
+      'dispose 后 remountTimerActive 必须为 false'
+    );
+    assert.ok(
+      env.mutationObservers.every((mo) => mo.disconnected),
+      'dispose 后所有 MutationObserver 必须全部 disconnect'
+    );
   } finally {
     global.MutationObserver = prevMO;
     global.requestAnimationFrame = prevRaf;
@@ -832,7 +954,8 @@ test('W1-B-3: 侧栏账号卡双弧环零冗余改写、双 Observer hidden 降�
     sidebar.appendChild(nativeSettings);
     env.doc.body.appendChild(sidebar);
 
-    const longEmail = 'very-long-enterprise-user-address-that-must-ellipsis@subdomain.megacorp-example.org';
+    const longEmail =
+      'very-long-enterprise-user-address-that-must-ellipsis@subdomain.megacorp-example.org';
     const longPool = 'Gemini 3.1 Ultra Enterprise Reasoning Shared Model Pool Alpha';
     const stateObj = {
       lang: 'zh-CN',
@@ -846,27 +969,50 @@ test('W1-B-3: 侧栏账号卡双弧环零冗余改写、双 Observer hidden 降�
           planLabel: 'Google AI Ultra 20x',
           hasRefreshToken: true,
           quotaSnapshot: {
-            pools: [{
-              poolKey: 'shared_gemini_main',
-              title: longPool,
-              buckets: [
-                { windowKey: '5h', remainingFraction: 0.78, countdownText: '4h 18m remaining before reset' },
-                { windowKey: 'weekly', remainingFraction: 0.64, countdownText: '5d 09h remaining before weekly reset' }
-              ]
-            }]
+            pools: [
+              {
+                poolKey: 'shared_gemini_main',
+                title: longPool,
+                buckets: [
+                  {
+                    windowKey: '5h',
+                    remainingFraction: 0.78,
+                    countdownText: '4h 18m remaining before reset'
+                  },
+                  {
+                    windowKey: 'weekly',
+                    remainingFraction: 0.64,
+                    countdownText: '5d 09h remaining before weekly reset'
+                  }
+                ]
+              }
+            ]
           }
         }
       ],
       quotaView: {
-        currentModel: { productLabel: 'Gemini 3.1 Pro High Thinking Extended', poolKey: 'shared_gemini_main' },
-        pools: [{
-          poolKey: 'shared_gemini_main',
-          title: longPool,
-          buckets: [
-            { windowKey: '5h', remainingFraction: 0.78, countdownText: '4h 18m remaining before reset' },
-            { windowKey: 'weekly', remainingFraction: 0.64, countdownText: '5d 09h remaining before weekly reset' }
-          ]
-        }]
+        currentModel: {
+          productLabel: 'Gemini 3.1 Pro High Thinking Extended',
+          poolKey: 'shared_gemini_main'
+        },
+        pools: [
+          {
+            poolKey: 'shared_gemini_main',
+            title: longPool,
+            buckets: [
+              {
+                windowKey: '5h',
+                remainingFraction: 0.78,
+                countdownText: '4h 18m remaining before reset'
+              },
+              {
+                windowKey: 'weekly',
+                remainingFraction: 0.64,
+                countdownText: '5d 09h remaining before weekly reset'
+              }
+            ]
+          }
+        ]
       }
     };
 
@@ -889,12 +1035,27 @@ test('W1-B-3: 侧栏账号卡双弧环零冗余改写、双 Observer hidden 降�
     ctrl.render(false);
     ctrl.render(true);
     ctrl.render(true);
-    assert.equal(arc5h._writeCounters.setAttribute, 0, '双弧 5H 填充弧相同值重复渲染不得重复写 stroke-dasharray');
-    assert.equal(arcWeek._writeCounters.setAttribute, 0, '双弧 7D 填充弧相同值重复渲染不得重复写 stroke-dasharray');
+    assert.equal(
+      arc5h._writeCounters.setAttribute,
+      0,
+      '双弧 5H 填充弧相同值重复渲染不得重复写 stroke-dasharray'
+    );
+    assert.equal(
+      arcWeek._writeCounters.setAttribute,
+      0,
+      '双弧 7D 填充弧相同值重复渲染不得重复写 stroke-dasharray'
+    );
     assert.equal(ringBtn._writeCounters.setAttribute, 0, '双弧按钮相同状态重复渲染不得重复写属性');
-    assert.equal(statusDot._writeCounters.setAttribute, 0, '状态圆点相同 data-tone 重复渲染不得重复写属性');
+    assert.equal(
+      statusDot._writeCounters.setAttribute,
+      0,
+      '状态圆点相同 data-tone 重复渲染不得重复写属性'
+    );
 
-    assert.equal(sr.getElementById('ag-sa-name').title, 'UltraLongDeveloperDisplayNameForNarrowSidebarCheck');
+    assert.equal(
+      sr.getElementById('ag-sa-name').title,
+      'UltraLongDeveloperDisplayNameForNarrowSidebarCheck'
+    );
     assert.equal(sr.getElementById('ag-sa-sub').title, longEmail);
 
     env.win.innerWidth = 300;
@@ -902,12 +1063,25 @@ test('W1-B-3: 侧栏账号卡双弧环零冗余改写、双 Observer hidden 降�
     assert.equal(ctrl.openQuotaCard(), true);
     const quotaCard = quotaPortalSr.getElementById('ag-sa-quota-card');
     assert.equal(quotaCard.hidden, false);
-    assert.equal(quotaCard.classList.contains('is-open'), true, '双弧额度详情卡打开必须应用 GPU is-open 过渡类');
-    assert.ok(quotaPortalSr.getElementById('ag-sa-quota-card-sub').title.includes(longPool), '超长模型池名必须有完整 title 悬停提示');
-    assert.ok(quotaPortalSr.getElementById('ag-sa-quota-reset-5h').title.includes('4h 18m'), '超长倒计时文案必须有完整 title 悬停提示');
+    assert.equal(
+      quotaCard.classList.contains('is-open'),
+      true,
+      '双弧额度详情卡打开必须应用 GPU is-open 过渡类'
+    );
+    assert.ok(
+      quotaPortalSr.getElementById('ag-sa-quota-card-sub').title.includes(longPool),
+      '超长模型池名必须有完整 title 悬停提示'
+    );
+    assert.ok(
+      quotaPortalSr.getElementById('ag-sa-quota-reset-5h').title.includes('4h 18m'),
+      '超长倒计时文案必须有完整 title 悬停提示'
+    );
     const cardLeft = parseInt(quotaCard.style.left, 10);
     const cardW = parseInt(quotaCard.style.width, 10);
-    assert.ok(cardLeft >= 8 && cardLeft + cardW <= env.win.innerWidth - 8, `详情卡必须被夹紧在视口内 (left=${cardLeft}, w=${cardW}, vw=${env.win.innerWidth})`);
+    assert.ok(
+      cardLeft >= 8 && cardLeft + cardW <= env.win.innerWidth - 8,
+      `详情卡必须被夹紧在视口内 (left=${cardLeft}, w=${cardW}, vw=${env.win.innerWidth})`
+    );
 
     env.win.dispatchEvent({ type: 'keydown', key: 'Escape' });
     assert.equal(ctrl.getStateForTest().quotaCardOpen, false);
@@ -917,16 +1091,26 @@ test('W1-B-3: 侧栏账号卡双弧环零冗余改写、双 Observer hidden 降�
     assert.equal(ctrl.getStateForTest().menuOpen, true);
     const outsideNode = env.doc.createElement('div');
     env.doc.body.appendChild(outsideNode);
-    env.doc.dispatchEvent({ type: 'click', target: outsideNode, composedPath: () => [outsideNode, env.doc.body] });
+    env.doc.dispatchEvent({
+      type: 'click',
+      target: outsideNode,
+      composedPath: () => [outsideNode, env.doc.body]
+    });
     assert.equal(ctrl.getStateForTest().menuOpen, false, '点击外部必须安全收起账号切换浮层');
 
-    const bodyObs = env.mutationObservers.find(mo => mo.targets.some(t => t.target === env.doc.body));
+    const bodyObs = env.mutationObservers.find((mo) =>
+      mo.targets.some((t) => t.target === env.doc.body)
+    );
     assert.ok(bodyObs, '应创建 body MutationObserver');
     env.doc._qsaCalls = 0;
     const randomDiv = env.doc.createElement('div');
     bodyObs.trigger([{ target: env.doc.body, addedNodes: [randomDiv] }]);
     env.flushRaf();
-    assert.equal(env.doc._qsaCalls, 0, '挂载健康存活且新增节点非设置按钮时必须快速短路零 querySelectorAll');
+    assert.equal(
+      env.doc._qsaCalls,
+      0,
+      '挂载健康存活且新增节点非设置按钮时必须快速短路零 querySelectorAll'
+    );
 
     env.doc.hidden = true;
     env.doc.visibilityState = 'hidden';
@@ -934,27 +1118,53 @@ test('W1-B-3: 侧栏账号卡双弧环零冗余改写、双 Observer hidden 降�
     const timersBeforeHidden = ctrl.getStateForTest().pendingTimerCount;
     bodyObs.trigger([{ target: env.doc.body, addedNodes: [nativeSettings] }]);
     env.flushRaf();
-    assert.equal(ctrl.getStateForTest().hasSyncTimer, false, 'hidden 态触发 MutationObserver 不得调度 syncTimer');
-    assert.equal(ctrl.getStateForTest().pendingTimerCount, timersBeforeHidden, 'hidden 态触发 MutationObserver 不得新增任何定时器或 rAF');
+    assert.equal(
+      ctrl.getStateForTest().hasSyncTimer,
+      false,
+      'hidden 态触发 MutationObserver 不得调度 syncTimer'
+    );
+    assert.equal(
+      ctrl.getStateForTest().pendingTimerCount,
+      timersBeforeHidden,
+      'hidden 态触发 MutationObserver 不得新增任何定时器或 rAF'
+    );
     assert.equal(env.doc._qsaCalls, 0, 'hidden 态不得执行 DOM 扫描');
 
     ctrl.getHostElement().remove();
     env.doc.hidden = false;
     env.doc.visibilityState = 'visible';
     env.doc.dispatchEvent({ type: 'visibilitychange' });
-    assert.equal(ctrl.getStateForTest().mounted, true, '恢复可见时 visibilitychange 必须立即补检重挂');
+    assert.equal(
+      ctrl.getStateForTest().mounted,
+      true,
+      '恢复可见时 visibilitychange 必须立即补检重挂'
+    );
     assert.equal(ctrl.getHostElement().isConnected, true);
 
     ctrl.dispose();
     const stAfter = ctrl.getStateForTest();
     assert.equal(stAfter.disposed, true);
     assert.equal(stAfter.observerActive, false, 'dispose 后 body MutationObserver 必须清理');
-    assert.equal(stAfter.sidebarStateObserverActive, false, 'dispose 后 sidebarStateObserver 必须清理');
+    assert.equal(
+      stAfter.sidebarStateObserverActive,
+      false,
+      'dispose 后 sidebarStateObserver 必须清理'
+    );
     assert.equal(stAfter.resizeObserverActive, false, 'dispose 后 ResizeObserver 必须清理');
-    assert.equal(stAfter.hasVisibilityListener, false, 'dispose 后 visibilitychange 监听器必须清理');
+    assert.equal(
+      stAfter.hasVisibilityListener,
+      false,
+      'dispose 后 visibilitychange 监听器必须清理'
+    );
     assert.equal(stAfter.pendingTimerCount, 0, 'dispose 后全部定时器与 rAF 必须归零');
-    assert.ok(env.mutationObservers.every(mo => mo.disconnected), 'dispose 后全部 MutationObserver 实例必须 disconnect');
-    assert.ok(env.resizeObservers.every(ro => ro.disconnected), 'dispose 后全部 ResizeObserver 实例必须 disconnect');
+    assert.ok(
+      env.mutationObservers.every((mo) => mo.disconnected),
+      'dispose 后全部 MutationObserver 实例必须 disconnect'
+    );
+    assert.ok(
+      env.resizeObservers.every((ro) => ro.disconnected),
+      'dispose 后全部 ResizeObserver 实例必须 disconnect'
+    );
     assert.equal(nativeSettings.hidden, false, 'dispose 后必须还原宿主原生设置按钮可见性');
   } finally {
     global.document = prevDoc;
@@ -968,29 +1178,72 @@ test('W1-B-3: 侧栏账号卡双弧环零冗余改写、双 Observer hidden 降�
 
 test('W1-B-4: GPU 合成层动效、prefers-reduced-motion 完整兜底、PRO/ULTRA 配色令牌与零粗体/零禁用词门禁', () => {
   const compactSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/compact-right-pane.js'), 'utf8');
-  const morphSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/morph-indicator-toolbar.js'), 'utf8');
+  const morphSrc = fs.readFileSync(
+    path.join(ROOT, 'src/renderer/morph-indicator-toolbar.js'),
+    'utf8'
+  );
   const sidebarSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/sidebar-account.js'), 'utf8');
 
-  assert.match(compactSrc, /@keyframes ag-cp-kx-drawer-in[\s\S]*translate3d/, '精简右栏内核脉冲流水单应使用 GPU translate3d 合成层入场动画');
-  assert.match(compactSrc, /@keyframes ag-cp-menu-pop-in[\s\S]*translate3d/, '精简右栏自动压缩浮层应使用 GPU translate3d 合成层弹出动画');
-  assert.match(compactSrc, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ag-cp-link-btn\.is-spinning/, '精简右栏 reduced-motion 必须覆盖刷新按钮旋转与浮层过渡');
+  assert.match(
+    compactSrc,
+    /@keyframes ag-cp-kx-drawer-in[\s\S]*translate3d/,
+    '精简右栏内核脉冲流水单应使用 GPU translate3d 合成层入场动画'
+  );
+  assert.match(
+    compactSrc,
+    /@keyframes ag-cp-menu-pop-in[\s\S]*translate3d/,
+    '精简右栏自动压缩浮层应使用 GPU translate3d 合成层弹出动画'
+  );
+  assert.match(
+    compactSrc,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ag-cp-link-btn\.is-spinning/,
+    '精简右栏 reduced-motion 必须覆盖刷新按钮旋转与浮层过渡'
+  );
 
-  assert.match(morphSrc, /@keyframes ag-v2-mtb-popover-in[\s\S]*translate3d/, '顶栏额度预览浮层应使用 GPU translate3d 合成层动效');
-  assert.match(morphSrc, /\.ag-v2-mtb-slot:active:not\(:disabled\):not\(\[aria-disabled="true"\]\)[\s\S]*scale\(0\.94\)/, '顶栏胶囊槽位应有按压微缩放反馈');
-  assert.match(morphSrc, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ag-v2-mtb-quota-preview/, '顶栏 reduced-motion 必须覆盖预览浮层与圆环刷新动画');
+  assert.match(
+    morphSrc,
+    /@keyframes ag-v2-mtb-popover-in[\s\S]*translate3d/,
+    '顶栏额度预览浮层应使用 GPU translate3d 合成层动效'
+  );
+  assert.match(
+    morphSrc,
+    /\.ag-v2-mtb-slot:active:not\(:disabled\):not\(\[aria-disabled="true"\]\)[\s\S]*scale\(0\.94\)/,
+    '顶栏胶囊槽位应有按压微缩放反馈'
+  );
+  assert.match(
+    morphSrc,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.ag-v2-mtb-quota-preview/,
+    '顶栏 reduced-motion 必须覆盖预览浮层与圆环刷新动画'
+  );
 
-  assert.match(sidebarSrc, /\.sa-quota-card\.is-open[\s\S]*translate3d\(0, 0, 0\) scale\(1\)/, '侧栏双弧额度详情卡必须使用 GPU translate3d + opacity 弹性展开');
-  assert.match(sidebarSrc, /\.sa-quota-card\.is-closing[\s\S]*var\(--sa-ease-close\)/, '侧栏双弧额度详情卡必须使用 GPU 弹性收起曲线');
+  assert.match(
+    sidebarSrc,
+    /\.sa-quota-card\.is-open[\s\S]*translate3d\(0, 0, 0\) scale\(1\)/,
+    '侧栏双弧额度详情卡必须使用 GPU translate3d + opacity 弹性展开'
+  );
+  assert.match(
+    sidebarSrc,
+    /\.sa-quota-card\.is-closing[\s\S]*var\(--sa-ease-close\)/,
+    '侧栏双弧额度详情卡必须使用 GPU 弹性收起曲线'
+  );
   assert.match(sidebarSrc, /\.sa-action\.is-spin-once svg/, '侧栏刷新按钮应有点击单圈旋转反馈');
-  assert.match(sidebarSrc, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sa-quota-card,\s*\.sa-quota-tip/, '侧栏 reduced-motion 必须覆盖双弧详情卡与短提示');
+  assert.match(
+    sidebarSrc,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.sa-quota-card,\s*\.sa-quota-tip/,
+    '侧栏 reduced-motion 必须覆盖双弧详情卡与短提示'
+  );
 
   assert.ok(
     sidebarSrc.includes('linear-gradient(135deg, #2563eb 0%, #4f46e5 48%, #7c3aed 100%)'),
     'sidebar-account.js 原版 PRO 蓝紫渐变胶囊配色令牌不得改动'
   );
   assert.ok(
-    sidebarSrc.includes('linear-gradient(125deg, #8b7d68 0%, #6d6150 38%, #544a3c 72%, #7d705d 100%)')
-      && sidebarSrc.includes('linear-gradient(125deg, #be3e6c 0%, #c67b2e 34%, #7c3aed 68%, #0f8678 100%)'),
+    sidebarSrc.includes(
+      'linear-gradient(125deg, #8b7d68 0%, #6d6150 38%, #544a3c 72%, #7d705d 100%)'
+    ) &&
+      sidebarSrc.includes(
+        'linear-gradient(125deg, #be3e6c 0%, #c67b2e 34%, #7c3aed 68%, #0f8678 100%)'
+      ),
     'sidebar-account.js 原版 ULTRA 金属质感配色令牌不得改动'
   );
 

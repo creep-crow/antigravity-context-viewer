@@ -204,13 +204,14 @@ const SENSITIVE_STEM_PARTS: &[&str] = &[
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 
 pub type FileSlot = (String, String);
+pub type EligibleFiles = (Vec<FileSlot>, Vec<FileSlot>, Vec<FileSlot>);
 
 pub fn eligible_files(
     segments: &[Segment],
     payload: &Map<String, Value>,
     do_redact: bool,
     deadline: Instant,
-) -> Result<(Vec<FileSlot>, Vec<FileSlot>, Vec<FileSlot>), Abort> {
+) -> Result<EligibleFiles, Abort> {
     let mut raw_roots: Vec<String> = Vec::new();
     match payload.get("workspacePaths") {
         Some(Value::Array(arr)) => {
@@ -308,10 +309,7 @@ pub fn eligible_files(
             return Ok(());
         }
 
-        let fname = rp
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("");
+        let fname = rp.file_name().and_then(|s| s.to_str()).unwrap_or("");
         let nm = fname.to_lowercase();
         let suffix = py_purepath_suffix(fname).to_lowercase();
         let stem = py_purepath_stem(fname).to_lowercase();

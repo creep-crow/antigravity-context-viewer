@@ -15,7 +15,12 @@ function makeTmpStateDir(tag) {
   return dir;
 }
 
-function makeHostQuotaPayload({ email = 'demo.worker@example.com', g5h = 1, g7d = 0.85, fetchedAtMs = T0 } = {}) {
+function makeHostQuotaPayload({
+  email = 'demo.worker@example.com',
+  g5h = 1,
+  g7d = 0.85,
+  fetchedAtMs = T0
+} = {}) {
   return {
     ok: true,
     email,
@@ -31,8 +36,18 @@ function makeHostQuotaPayload({ email = 'demo.worker@example.com', g5h = 1, g7d 
           title: 'Gemini',
           sourceType: 'quota_summary_and_configs',
           buckets: [
-            { bucketId: 'gemini-5h', windowKey: '5h', remainingFraction: g5h, resetTimeIso: '2026-12-01T09:00:00Z' },
-            { bucketId: 'gemini-weekly', windowKey: 'weekly', remainingFraction: g7d, resetTimeIso: '2026-12-07T09:00:00Z' }
+            {
+              bucketId: 'gemini-5h',
+              windowKey: '5h',
+              remainingFraction: g5h,
+              resetTimeIso: '2026-12-01T09:00:00Z'
+            },
+            {
+              bucketId: 'gemini-weekly',
+              windowKey: 'weekly',
+              remainingFraction: g7d,
+              resetTimeIso: '2026-12-07T09:00:00Z'
+            }
           ]
         }
       ]
@@ -40,8 +55,24 @@ function makeHostQuotaPayload({ email = 'demo.worker@example.com', g5h = 1, g7d 
   };
 }
 
-function recordSettledTurn({ tracker, taskId, sessionId, hostEmail, start5h = 1, start7d = 0.85, drop5hPp = 2.5, drop7dPp = 1.25, turnStepIndex = 3, lastCallId = 'call-a' }) {
-  const startRaw = makeHostQuotaPayload({ email: hostEmail, g5h: start5h, g7d: start7d, fetchedAtMs: T0 });
+function recordSettledTurn({
+  tracker,
+  taskId,
+  sessionId,
+  hostEmail,
+  start5h = 1,
+  start7d = 0.85,
+  drop5hPp = 2.5,
+  drop7dPp = 1.25,
+  turnStepIndex = 3,
+  lastCallId = 'call-a'
+}) {
+  const startRaw = makeHostQuotaPayload({
+    email: hostEmail,
+    g5h: start5h,
+    g7d: start7d,
+    fetchedAtMs: T0
+  });
   const endRaw = makeHostQuotaPayload({
     email: hostEmail,
     g5h: start5h - drop5hPp / 100,
@@ -57,7 +88,11 @@ function recordSettledTurn({ tracker, taskId, sessionId, hostEmail, start5h = 1,
     modelId: 'gemini-4-neon-medium',
     nowMs: T0 + 500
   });
-  const obs = tracker.finishTask(taskId, { taskStatus: 'completed', endSnapshot: endRaw, nowMs: T0 + 20000 });
+  const obs = tracker.finishTask(taskId, {
+    taskStatus: 'completed',
+    endSnapshot: endRaw,
+    nowMs: T0 + 20000
+  });
   return {
     ...obs,
     turnStepIndex,
@@ -68,7 +103,11 @@ function recordSettledTurn({ tracker, taskId, sessionId, hostEmail, start5h = 1,
 
 function readHistoryFile(stateDir) {
   const file = path.join(stateDir, taskQuota.TASK_QUOTA_HISTORY_FILE);
-  return { file, exists: fs.existsSync(file), text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '' };
+  return {
+    file,
+    exists: fs.existsSync(file),
+    text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+  };
 }
 
 test('逐轮额度快照：结算 → 落盘 → 模拟重启新建 tracker → 历史轮次仍返回完整 5H/7D 与前后快照', () => {
@@ -80,7 +119,12 @@ test('逐轮额度快照：结算 → 落盘 → 模拟重启新建 tracker → 
     const sessHist = new Map();
     historyA.set('sess-restart', sessHist);
 
-    const obs = recordSettledTurn({ tracker: trackerA, taskId: 'sess-restart::user_7', sessionId: 'sess-restart', hostEmail: 'demo.worker@example.com' });
+    const obs = recordSettledTurn({
+      tracker: trackerA,
+      taskId: 'sess-restart::user_7',
+      sessionId: 'sess-restart',
+      hostEmail: 'demo.worker@example.com'
+    });
     assert.equal(obs.windows['5h'].status, 'observed');
     assert.equal(obs.windows['5h'].deltaPp, 2.5);
     assert.equal(obs.windows.weekly.status, 'observed');
@@ -96,13 +140,20 @@ test('逐轮额度快照：结算 → 落盘 → 模拟重启新建 tracker → 
     assert.ok(JSON.parse(text).sessions.length === 1);
 
     assert.ok(!text.includes('demo.worker@example.com'), '严禁写入明文邮箱');
-    assert.ok(!/access[_-]?token|refresh[_-]?token|id[_-]?token|authorization|cookie|password/i.test(text), '严禁写入 Token 或凭据');
+    assert.ok(
+      !/access[_-]?token|refresh[_-]?token|id[_-]?token|authorization|cookie|password/i.test(text),
+      '严禁写入 Token 或凭据'
+    );
     assert.ok(text.includes('acct_'), '必须保留哈希后的 accountScopeKey');
 
     collector.resetTaskQuotaHistoryForTest();
     const trackerB = taskQuota.createTaskQuotaTracker({ syncWindowMs: 60000 });
     assert.equal(collector.getSessionTaskQuotaHistory().size, 0, '重置后内存历史必须为空');
-    assert.equal(trackerB.getTaskObservation('sess-restart::user_7', T0 + 21000), null, '新 tracker 不认识旧 taskId');
+    assert.equal(
+      trackerB.getTaskObservation('sess-restart::user_7', T0 + 21000),
+      null,
+      '新 tracker 不认识旧 taskId'
+    );
 
     const restored = collector.ensureTaskQuotaHistoryLoaded({ stateDir });
     assert.equal(restored, true, '必须从磁盘恢复出历史轮次');
@@ -151,7 +202,14 @@ test('逐轮额度快照：磁盘旧轮 + 内存新轮按 taskId 去重合并且
     const sessHist = new Map();
     history.set('sess-merge', sessHist);
 
-    const turn1 = recordSettledTurn({ tracker, taskId: 'sess-merge::user_3', sessionId: 'sess-merge', hostEmail: 'merge@example.com', turnStepIndex: 3, lastCallId: 'call-3' });
+    const turn1 = recordSettledTurn({
+      tracker,
+      taskId: 'sess-merge::user_3',
+      sessionId: 'sess-merge',
+      hostEmail: 'merge@example.com',
+      turnStepIndex: 3,
+      lastCallId: 'call-3'
+    });
     sessHist.set(turn1.taskId, turn1);
     assert.equal(collector.flushTaskQuotaHistoryToDisk({ stateDir }).ok, true);
 
@@ -177,12 +235,19 @@ test('逐轮额度快照：磁盘旧轮 + 内存新轮按 taskId 去重合并且
     const payload = JSON.parse(readHistoryFile(stateDir).text);
     const entries = payload.sessions[0].entries;
     assert.equal(entries.length, 2, '两轮不同 taskId 必须都在');
-    assert.deepEqual(entries.map(e => e.taskId), ['sess-merge::user_3', 'sess-merge::user_9'], '按旧 → 新顺序落盘');
+    assert.deepEqual(
+      entries.map((e) => e.taskId),
+      ['sess-merge::user_3', 'sess-merge::user_9'],
+      '按旧 → 新顺序落盘'
+    );
     const again = collector.flushTaskQuotaHistoryToDisk({ stateDir });
     assert.equal(again.skipped, true);
     assert.equal(again.reason, 'unchanged');
 
-    const merged = taskQuota.mergeTaskQuotaHistoryEntries([turn1], [{ ...turn1, turnStepIndex: 4 }]);
+    const merged = taskQuota.mergeTaskQuotaHistoryEntries(
+      [turn1],
+      [{ ...turn1, turnStepIndex: 4 }]
+    );
     assert.equal(merged.length, 1);
     assert.equal(merged[0].turnStepIndex, 4, '内存新快照覆盖磁盘旧快照');
   } finally {
@@ -211,12 +276,25 @@ test('逐轮额度快照：按会话 / 总条数滚动保留最近记录，文�
     history.set(`sess-${s}`, m);
   }
   const payload = taskQuota.buildTaskQuotaHistoryPayload(history, { nowMs: T0 });
-  assert.ok(payload.sessions.length <= taskQuota.TASK_QUOTA_HISTORY_MAX_SESSIONS, '会话数必须有上限');
-  assert.ok(payload.totalEntries <= taskQuota.TASK_QUOTA_HISTORY_MAX_TOTAL_ENTRIES, '总条数必须有上限');
-  const sessAPayload = payload.sessions.find(s => s.sessionId === 'sess-a');
+  assert.ok(
+    payload.sessions.length <= taskQuota.TASK_QUOTA_HISTORY_MAX_SESSIONS,
+    '会话数必须有上限'
+  );
+  assert.ok(
+    payload.totalEntries <= taskQuota.TASK_QUOTA_HISTORY_MAX_TOTAL_ENTRIES,
+    '总条数必须有上限'
+  );
+  const sessAPayload = payload.sessions.find((s) => s.sessionId === 'sess-a');
   if (sessAPayload) {
-    assert.ok(sessAPayload.entries.length <= taskQuota.TASK_QUOTA_HISTORY_MAX_ENTRIES_PER_SESSION, '单会话条数必须有上限');
-    assert.equal(sessAPayload.entries[sessAPayload.entries.length - 1].taskId, 't-29', '滚动保留的是最近记录');
+    assert.ok(
+      sessAPayload.entries.length <= taskQuota.TASK_QUOTA_HISTORY_MAX_ENTRIES_PER_SESSION,
+      '单会话条数必须有上限'
+    );
+    assert.equal(
+      sessAPayload.entries[sessAPayload.entries.length - 1].taskId,
+      't-29',
+      '滚动保留的是最近记录'
+    );
   }
 });
 
@@ -228,21 +306,46 @@ test('逐轮额度快照：持久化文件损坏 / 垃圾结构时安全降级�
       { name: '半截 JSON', content: '{"schemaVersion":1,"sessions":[{"sessionId":"s",' },
       { name: '空文件', content: '' },
       { name: '非对象根节点', content: '["nope"]' },
-      { name: '会话字段类型全错', content: JSON.stringify({ schemaVersion: 1, sessions: [{ sessionId: 42, entries: 'nope' }] }) },
-      { name: '条目缺少 windows', content: JSON.stringify({ schemaVersion: 1, sessions: [{ sessionId: 's', entries: [{ taskId: 'x' }] }] }) },
-      { name: '未来版本', content: JSON.stringify({ schemaVersion: 99, sessions: [{ sessionId: 's', entries: [{ taskId: 'x', windows: {} }] }] }) }
+      {
+        name: '会话字段类型全错',
+        content: JSON.stringify({
+          schemaVersion: 1,
+          sessions: [{ sessionId: 42, entries: 'nope' }]
+        })
+      },
+      {
+        name: '条目缺少 windows',
+        content: JSON.stringify({
+          schemaVersion: 1,
+          sessions: [{ sessionId: 's', entries: [{ taskId: 'x' }] }]
+        })
+      },
+      {
+        name: '未来版本',
+        content: JSON.stringify({
+          schemaVersion: 99,
+          sessions: [{ sessionId: 's', entries: [{ taskId: 'x', windows: {} }] }]
+        })
+      }
     ];
     for (const c of cases) {
       collector.resetTaskQuotaHistoryForTest();
       fs.writeFileSync(file, c.content, 'utf8');
       let restored = null;
-      assert.doesNotThrow(() => { restored = collector.ensureTaskQuotaHistoryLoaded({ stateDir }); }, `${c.name}: 载入不得抛错`);
+      assert.doesNotThrow(() => {
+        restored = collector.ensureTaskQuotaHistoryLoaded({ stateDir });
+      }, `${c.name}: 载入不得抛错`);
       assert.equal(restored, false, `${c.name}: 必须降级为空`);
       assert.equal(collector.getSessionTaskQuotaHistory().size, 0, `${c.name}: 内存历史保持为空`);
       const tracker = taskQuota.createTaskQuotaTracker({ syncWindowMs: 60000 });
       const hist = new Map();
       collector.getSessionTaskQuotaHistory().set('sess-after-corrupt', hist);
-      const obs = recordSettledTurn({ tracker, taskId: 'sess-after-corrupt::user_1', sessionId: 'sess-after-corrupt', hostEmail: 'x@example.com' });
+      const obs = recordSettledTurn({
+        tracker,
+        taskId: 'sess-after-corrupt::user_1',
+        sessionId: 'sess-after-corrupt',
+        hostEmail: 'x@example.com'
+      });
       hist.set(obs.taskId, obs);
       const res = collector.flushTaskQuotaHistoryToDisk({ stateDir });
       assert.equal(res.ok, true, `${c.name}: 损坏后必须仍能写入新历史`);
@@ -263,7 +366,12 @@ test('逐轮额度快照：序列化白名单剔除明文邮箱与凭据，账�
     accountMasked: 'ev***er@example.com',
     email: 'demo.worker@example.com',
     accessToken: 'ya29.SECRET',
-    nested: { idToken: 'SECRET', cookie: 'a=b', userEmail: 'leak@example.com', note: 'contact leak@example.com now' },
+    nested: {
+      idToken: 'SECRET',
+      cookie: 'a=b',
+      userEmail: 'leak@example.com',
+      note: 'contact leak@example.com now'
+    },
     windows: { '5h': { status: 'observed', deltaPp: 1, note: 'from leak@example.com' } }
   };
   const out = taskQuota.serializeTaskQuotaHistoryEntry(dirty);
@@ -308,26 +416,57 @@ test('逐轮额度基线回补：后端晚于提交检测到新一轮时，用�
   const tracker = collector.getTaskQuotaTracker();
   const origin = 'https://127.0.0.1:59999';
   try {
-    collector.setCachedQuotaStateForTest(origin, makeHostQuotaPayload({ email, g5h: 0.9, g7d: 0.8, fetchedAtMs: T0 + 1000000 }));
+    collector.setCachedQuotaStateForTest(
+      origin,
+      makeHostQuotaPayload({ email, g5h: 0.9, g7d: 0.8, fetchedAtMs: T0 + 1000000 })
+    );
     assert.strictEqual(collector.seedTaskQuotaBaselineFromCache(scopeKey, T0 + 1030000), true);
-    tracker.beginTask({ taskId: 'seed-ok', sessionId: 's-seed', accountScopeKey: scopeKey, poolKey: 'shared_gemini_main', nowMs: T0 + 1030000 });
+    tracker.beginTask({
+      taskId: 'seed-ok',
+      sessionId: 's-seed',
+      accountScopeKey: scopeKey,
+      poolKey: 'shared_gemini_main',
+      nowMs: T0 + 1030000
+    });
     const done = tracker.finishTask('seed-ok', {
       taskStatus: 'completed',
-      endSnapshot: makeHostQuotaPayload({ email, g5h: 0.88, g7d: 0.795, fetchedAtMs: T0 + 1060000 }),
+      endSnapshot: makeHostQuotaPayload({
+        email,
+        g5h: 0.88,
+        g7d: 0.795,
+        fetchedAtMs: T0 + 1060000
+      }),
       nowMs: T0 + 1060000
     });
-    assert.notStrictEqual(done.windows['5h'].status, 'missing_start', '有基线时 5H 不得记为 missing_start');
+    assert.notStrictEqual(
+      done.windows['5h'].status,
+      'missing_start',
+      '有基线时 5H 不得记为 missing_start'
+    );
 
     const email2 = 'baseline.stale@example.com';
     const scope2 = collector.buildAccountScopeKey(email2);
-    collector.setCachedQuotaStateForTest(origin, makeHostQuotaPayload({ email: email2, fetchedAtMs: T0 + 2000000 }));
-    assert.strictEqual(collector.seedTaskQuotaBaselineFromCache(scope2, T0 + 2000000 + 10 * 60 * 1000), false);
-    assert.strictEqual(collector.seedTaskQuotaBaselineFromCache(scope2, T0 + 2000000 - 5000), false);
+    collector.setCachedQuotaStateForTest(
+      origin,
+      makeHostQuotaPayload({ email: email2, fetchedAtMs: T0 + 2000000 })
+    );
+    assert.strictEqual(
+      collector.seedTaskQuotaBaselineFromCache(scope2, T0 + 2000000 + 10 * 60 * 1000),
+      false
+    );
+    assert.strictEqual(
+      collector.seedTaskQuotaBaselineFromCache(scope2, T0 + 2000000 - 5000),
+      false
+    );
   } finally {
     collector.setCachedQuotaStateForTest(origin, null);
   }
   const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-collector.js'), 'utf8');
-  assert.match(src, /seedTaskQuotaBaselineFromCache\(activeQuotaScopeKey, scannedAt\);\s*taskQuotaObservation = sharedTaskQuotaTracker\.beginTask\(/, 'beginTask 前必须先尝试回补基线');
+  assert.match(
+    src,
+    /seedTaskQuotaBaselineFromCache\(activeQuotaScopeKey, scannedAt\);\s*taskQuotaObservation = sharedTaskQuotaTracker\.beginTask\(/,
+    'beginTask 前必须先尝试回补基线'
+  );
 });
 
 test('短回合补记：两次扫描之间就已结束的回合，按真实起止时刻用开始前/结束后拉取结算，且只补记 10 分钟内', () => {
@@ -335,15 +474,51 @@ test('短回合补记：两次扫描之间就已结束的回合，按真实起�
   const scopeKey = collector.buildAccountScopeKey(email);
   const start = T0 + 5000000;
   const end = start + 4000;
-  collector.rememberQuotaFetchForTaskQuota(makeHostQuotaPayload({ email, g5h: 0.9, g7d: 0.8, fetchedAtMs: start - 20000 }));
-  collector.rememberQuotaFetchForTaskQuota(makeHostQuotaPayload({ email, g5h: 0.898, g7d: 0.7994, fetchedAtMs: end + 15000 }));
-  const obs = collector.recordRetroTaskQuota({ taskId: 'retro-1', sessionId: 's-retro', accountScopeKey: scopeKey, poolKey: 'shared_gemini_main', startMs: start, endMs: end, nowMs: end + 30000 });
+  collector.rememberQuotaFetchForTaskQuota(
+    makeHostQuotaPayload({ email, g5h: 0.9, g7d: 0.8, fetchedAtMs: start - 20000 })
+  );
+  collector.rememberQuotaFetchForTaskQuota(
+    makeHostQuotaPayload({ email, g5h: 0.898, g7d: 0.7994, fetchedAtMs: end + 15000 })
+  );
+  const obs = collector.recordRetroTaskQuota({
+    taskId: 'retro-1',
+    sessionId: 's-retro',
+    accountScopeKey: scopeKey,
+    poolKey: 'shared_gemini_main',
+    startMs: start,
+    endMs: end,
+    nowMs: end + 30000
+  });
   assert.ok(obs, '应建立补记任务');
   assert.strictEqual(obs.taskStatus, 'completed');
-  assert.notStrictEqual(obs.windows['5h'].status, 'missing_start', '开始前 120s 内的拉取应作为基线');
+  assert.notStrictEqual(
+    obs.windows['5h'].status,
+    'missing_start',
+    '开始前 120s 内的拉取应作为基线'
+  );
   assert.notStrictEqual(obs.windows['5h'].status, 'pending_sync', '结束后 90s 内的拉取应完成结算');
-  assert.strictEqual(collector.recordRetroTaskQuota({ taskId: 'retro-1', sessionId: 's-retro', accountScopeKey: scopeKey, startMs: start, endMs: end, nowMs: end + 40000 }), null);
-  assert.strictEqual(collector.recordRetroTaskQuota({ taskId: 'retro-old', sessionId: 's-retro', accountScopeKey: scopeKey, startMs: start, endMs: end, nowMs: start + 11 * 60 * 1000 }), null);
+  assert.strictEqual(
+    collector.recordRetroTaskQuota({
+      taskId: 'retro-1',
+      sessionId: 's-retro',
+      accountScopeKey: scopeKey,
+      startMs: start,
+      endMs: end,
+      nowMs: end + 40000
+    }),
+    null
+  );
+  assert.strictEqual(
+    collector.recordRetroTaskQuota({
+      taskId: 'retro-old',
+      sessionId: 's-retro',
+      accountScopeKey: scopeKey,
+      startMs: start,
+      endMs: end,
+      nowMs: start + 11 * 60 * 1000
+    }),
+    null
+  );
 });
 
 test('待同步回合在额度拉取结算后立即刷新历史条目（不等下一次会话扫描，退出前即可落盘为已结算）', () => {
@@ -351,13 +526,31 @@ test('待同步回合在额度拉取结算后立即刷新历史条目（不等�
   const scopeKey = collector.buildAccountScopeKey(email);
   const tracker = collector.getTaskQuotaTracker();
   const start = T0 + 9000000;
-  tracker.recordSnapshot(makeHostQuotaPayload({ email, g5h: 0.9, g7d: 0.8, fetchedAtMs: start - 10000 }), { nowMs: start - 10000 });
-  tracker.beginTask({ taskId: 'pending-1', sessionId: 's-pending', accountScopeKey: scopeKey, poolKey: 'shared_gemini_main', nowMs: start });
-  const pendingObs = tracker.finishTask('pending-1', { taskStatus: 'completed', nowMs: start + 3000 });
+  tracker.recordSnapshot(
+    makeHostQuotaPayload({ email, g5h: 0.9, g7d: 0.8, fetchedAtMs: start - 10000 }),
+    { nowMs: start - 10000 }
+  );
+  tracker.beginTask({
+    taskId: 'pending-1',
+    sessionId: 's-pending',
+    accountScopeKey: scopeKey,
+    poolKey: 'shared_gemini_main',
+    nowMs: start
+  });
+  const pendingObs = tracker.finishTask('pending-1', {
+    taskStatus: 'completed',
+    nowMs: start + 3000
+  });
   assert.strictEqual(pendingObs.windows['5h'].status, 'pending_sync');
   const hist = collector.getSessionTaskQuotaHistory();
-  hist.set('s-pending', new Map([['pending-1', { ...pendingObs, turnStepIndex: 9, lastCallId: 'c9', callIds: ['c9'] }]]));
-  tracker.recordSnapshot(makeHostQuotaPayload({ email, g5h: 0.897, g7d: 0.799, fetchedAtMs: start + 20000 }), { nowMs: start + 20000 });
+  hist.set(
+    's-pending',
+    new Map([['pending-1', { ...pendingObs, turnStepIndex: 9, lastCallId: 'c9', callIds: ['c9'] }]])
+  );
+  tracker.recordSnapshot(
+    makeHostQuotaPayload({ email, g5h: 0.897, g7d: 0.799, fetchedAtMs: start + 20000 }),
+    { nowMs: start + 20000 }
+  );
   const changed = collector.refreshPendingTaskQuotaHistory(start + 21000);
   assert.ok(changed >= 1, '应刷新至少一条待同步条目');
   const entry = hist.get('s-pending').get('pending-1');
@@ -370,29 +563,80 @@ test('渲染层逐轮额度回传：只采纳已结算观测、覆盖后端缺�
   const hist = collector.getSessionTaskQuotaHistory();
   const sid = 's-renderer-merge';
   const obsSettled = {
-    taskId: `${sid}::call-x`, sessionId: sid, taskStatus: 'completed', accountMasked: 'r***@example.com',
+    taskId: `${sid}::call-x`,
+    sessionId: sid,
+    taskStatus: 'completed',
+    accountMasked: 'r***@example.com',
     email: 'leak@example.com',
-    windows: { '5h': { windowKey: '5h', status: 'observed', consumedPp: 0.2 }, weekly: { windowKey: 'weekly', status: 'observed', consumedPp: 0.06 } }
+    windows: {
+      '5h': { windowKey: '5h', status: 'observed', consumedPp: 0.2 },
+      weekly: { windowKey: 'weekly', status: 'observed', consumedPp: 0.06 }
+    }
   };
-  hist.set(sid, new Map([[`${sid}::user_12`, { taskId: `${sid}::user_12`, sessionId: sid, turnStepIndex: 12, windows: { '5h': { status: 'missing_start' }, weekly: { status: 'missing_start' } } }]]));
-  const r1 = collector.mergeRendererTaskQuotaObservation({ observation: obsSettled, sessionId: sid, turnStepIndex: 12, callIds: ['call-x'] });
+  hist.set(
+    sid,
+    new Map([
+      [
+        `${sid}::user_12`,
+        {
+          taskId: `${sid}::user_12`,
+          sessionId: sid,
+          turnStepIndex: 12,
+          windows: { '5h': { status: 'missing_start' }, weekly: { status: 'missing_start' } }
+        }
+      ]
+    ])
+  );
+  const r1 = collector.mergeRendererTaskQuotaObservation({
+    observation: obsSettled,
+    sessionId: sid,
+    turnStepIndex: 12,
+    callIds: ['call-x']
+  });
   assert.strictEqual(r1.merged, true);
   const merged = hist.get(sid).get(`${sid}::user_12`);
   assert.strictEqual(merged.windows['5h'].status, 'observed');
   assert.strictEqual(merged.turnStepIndex, 12);
-  assert.ok(!JSON.stringify(merged).includes('leak@example.com'), '回传内容中的邮箱不得进入持久化条目');
-  hist.get(sid).set(`${sid}::user_13`, { taskId: `${sid}::user_13`, sessionId: sid, turnStepIndex: 13, windows: { '5h': { status: 'observed_zero' }, weekly: { status: 'observed_zero' } } });
-  const r2 = collector.mergeRendererTaskQuotaObservation({ observation: obsSettled, sessionId: sid, turnStepIndex: 13 });
+  assert.ok(
+    !JSON.stringify(merged).includes('leak@example.com'),
+    '回传内容中的邮箱不得进入持久化条目'
+  );
+  hist.get(sid).set(`${sid}::user_13`, {
+    taskId: `${sid}::user_13`,
+    sessionId: sid,
+    turnStepIndex: 13,
+    windows: { '5h': { status: 'observed_zero' }, weekly: { status: 'observed_zero' } }
+  });
+  const r2 = collector.mergeRendererTaskQuotaObservation({
+    observation: obsSettled,
+    sessionId: sid,
+    turnStepIndex: 13
+  });
   assert.strictEqual(r2.merged, false);
   assert.strictEqual(hist.get(sid).get(`${sid}::user_13`).windows['5h'].status, 'observed_zero');
-  const r3 = collector.mergeRendererTaskQuotaObservation({ observation: { ...obsSettled, windows: { '5h': { status: 'pending_sync' } } }, sessionId: sid, turnStepIndex: 14 });
+  const r3 = collector.mergeRendererTaskQuotaObservation({
+    observation: { ...obsSettled, windows: { '5h': { status: 'pending_sync' } } },
+    sessionId: sid,
+    turnStepIndex: 14
+  });
   assert.strictEqual(r3.merged, false);
   assert.strictEqual(collector.mergeRendererTaskQuotaObservation({}).ok, false);
   hist.delete(sid);
   const main = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
-  assert.match(main, /ipcMain\.handle\('context-meter:record-task-quota'[\s\S]{0,200}isLocalMainFrameSender\(event\)/, 'IPC 必须校验发送方');
-  const preload = fs.readFileSync(path.join(__dirname, '..', 'lib', 'modular-installer.js'), 'utf8');
-  assert.ok(preload.includes('recordTaskQuota: (payload) => electron_1.ipcRenderer.invoke("context-meter:record-task-quota", payload)'));
+  assert.match(
+    main,
+    /ipcMain\.handle\('context-meter:record-task-quota'[\s\S]{0,200}isLocalMainFrameSender\(event\)/,
+    'IPC 必须校验发送方'
+  );
+  const preload = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'modular-installer.js'),
+    'utf8'
+  );
+  assert.ok(
+    preload.includes(
+      'recordTaskQuota: (payload) => electron_1.ipcRenderer.invoke("context-meter:record-task-quota", payload)'
+    )
+  );
   const lh = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
   assert.ok(lh.includes("'/record-task-quota'"));
 });
@@ -404,17 +648,61 @@ test('重启恢复：上次退出时仍待同步且同步窗口已过的条目�
     const sid = 'sess-expired';
     const pastDeadline = Date.now() - 60000;
     const futureDeadline = Date.now() + 60000;
-    collector.getSessionTaskQuotaHistory().set(sid, new Map([
-      [`${sid}::user_1`, { schemaVersion: 1, taskId: `${sid}::user_1`, sessionId: sid, taskStatus: 'completed', turnStepIndex: 1, windows: { '5h': { windowKey: '5h', status: 'pending_sync', syncWindowDeadlineMs: pastDeadline }, weekly: { windowKey: 'weekly', status: 'observed', consumedPp: 0.1 } } }],
-      [`${sid}::user_3`, { schemaVersion: 1, taskId: `${sid}::user_3`, sessionId: sid, taskStatus: 'completed', turnStepIndex: 3, windows: { '5h': { windowKey: '5h', status: 'pending_sync', syncWindowDeadlineMs: futureDeadline } } }]
-    ]));
+    collector.getSessionTaskQuotaHistory().set(
+      sid,
+      new Map([
+        [
+          `${sid}::user_1`,
+          {
+            schemaVersion: 1,
+            taskId: `${sid}::user_1`,
+            sessionId: sid,
+            taskStatus: 'completed',
+            turnStepIndex: 1,
+            windows: {
+              '5h': { windowKey: '5h', status: 'pending_sync', syncWindowDeadlineMs: pastDeadline },
+              weekly: { windowKey: 'weekly', status: 'observed', consumedPp: 0.1 }
+            }
+          }
+        ],
+        [
+          `${sid}::user_3`,
+          {
+            schemaVersion: 1,
+            taskId: `${sid}::user_3`,
+            sessionId: sid,
+            taskStatus: 'completed',
+            turnStepIndex: 3,
+            windows: {
+              '5h': {
+                windowKey: '5h',
+                status: 'pending_sync',
+                syncWindowDeadlineMs: futureDeadline
+              }
+            }
+          }
+        ]
+      ])
+    );
     assert.equal(collector.flushTaskQuotaHistoryToDisk({ stateDir }).ok, true);
     collector.resetTaskQuotaHistoryForTest();
     assert.equal(collector.ensureTaskQuotaHistoryLoaded({ stateDir }), true);
     const hist = collector.getSessionTaskQuotaHistory().get(sid);
-    assert.equal(hist.get(`${sid}::user_1`).windows['5h'].status, 'missing_end', '过期待同步应标记为缺结束样本');
-    assert.equal(hist.get(`${sid}::user_1`).windows.weekly.status, 'observed', '已结算窗口保持不变');
-    assert.equal(hist.get(`${sid}::user_3`).windows['5h'].status, 'pending_sync', '尚在同步窗口内的保持待同步');
+    assert.equal(
+      hist.get(`${sid}::user_1`).windows['5h'].status,
+      'missing_end',
+      '过期待同步应标记为缺结束样本'
+    );
+    assert.equal(
+      hist.get(`${sid}::user_1`).windows.weekly.status,
+      'observed',
+      '已结算窗口保持不变'
+    );
+    assert.equal(
+      hist.get(`${sid}::user_3`).windows['5h'].status,
+      'pending_sync',
+      '尚在同步窗口内的保持待同步'
+    );
   } finally {
     collector.resetTaskQuotaHistoryForTest();
     fs.rmSync(stateDir, { recursive: true, force: true });

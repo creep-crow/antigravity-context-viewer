@@ -34,14 +34,28 @@ function createDomNode(tagName = 'DIV') {
     style: {
       display: '',
       opacity: '',
-      setProperty(k, v) { props.set(k, String(v)); },
-      removeProperty(k) { props.delete(k); },
-      getPropertyValue(k) { return props.get(k) || ''; }
+      setProperty(k, v) {
+        props.set(k, String(v));
+      },
+      removeProperty(k) {
+        props.delete(k);
+      },
+      getPropertyValue(k) {
+        return props.get(k) || '';
+      }
     },
-    get id() { return attrs.get('id') || ''; },
-    set id(v) { attrs.set('id', String(v)); },
-    get className() { return attrs.get('class') || ''; },
-    set className(v) { attrs.set('class', String(v || '')); },
+    get id() {
+      return attrs.get('id') || '';
+    },
+    set id(v) {
+      attrs.set('id', String(v));
+    },
+    get className() {
+      return attrs.get('class') || '';
+    },
+    set className(v) {
+      attrs.set('class', String(v || ''));
+    },
     classList: {
       add(...cs) {
         const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -51,7 +65,7 @@ function createDomNode(tagName = 'DIV') {
         attrs.set('class', cur.join(' '));
       },
       remove(...cs) {
-        const cur = (attrs.get('class') || '').split(/\s+/).filter(x => x && !cs.includes(x));
+        const cur = (attrs.get('class') || '').split(/\s+/).filter((x) => x && !cs.includes(x));
         attrs.set('class', cur.join(' '));
       },
       toggle(c, force) {
@@ -67,7 +81,11 @@ function createDomNode(tagName = 'DIV') {
     },
     get textContent() {
       if (node.childNodes.length > 0) {
-        return node.childNodes.map(ch => (ch.nodeType === 3 ? String(ch.nodeValue || '') : String(ch.textContent || ''))).join('');
+        return node.childNodes
+          .map((ch) =>
+            ch.nodeType === 3 ? String(ch.nodeValue || '') : String(ch.textContent || '')
+          )
+          .join('');
       }
       return node._ownText;
     },
@@ -86,13 +104,24 @@ function createDomNode(tagName = 'DIV') {
       if (!node.parentElement) return null;
       const sibs = node.parentElement.children;
       const idx = sibs.indexOf(node);
-      return (idx >= 0 && idx + 1 < sibs.length) ? sibs[idx + 1] : null;
+      return idx >= 0 && idx + 1 < sibs.length ? sibs[idx + 1] : null;
     },
-    setAttribute(k, v) { attrs.set(k, String(v)); },
-    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-    removeAttribute(k) { attrs.delete(k); },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+    },
+    getAttribute(k) {
+      return attrs.has(k) ? attrs.get(k) : null;
+    },
+    removeAttribute(k) {
+      attrs.delete(k);
+    },
     appendText(str) {
-      const txt = { nodeType: 3, nodeValue: String(str ?? ''), textContent: String(str ?? ''), parentElement: node };
+      const txt = {
+        nodeType: 3,
+        nodeValue: String(str ?? ''),
+        textContent: String(str ?? ''),
+        parentElement: node
+      };
       node.childNodes.push(txt);
       return txt;
     },
@@ -111,8 +140,8 @@ function createDomNode(tagName = 'DIV') {
     remove() {
       if (node.parentElement) {
         const p = node.parentElement;
-        p.childNodes = p.childNodes.filter(x => x !== node);
-        p.children = p.children.filter(x => x !== node);
+        p.childNodes = p.childNodes.filter((x) => x !== node);
+        p.children = p.children.filter((x) => x !== node);
       }
       node.parentElement = null;
     },
@@ -157,7 +186,13 @@ function createDomNode(tagName = 'DIV') {
     },
     click() {
       if (node.disabled) return;
-      node.dispatchEvent({ type: 'click', target: node, currentTarget: node, preventDefault() {}, stopPropagation() {} });
+      node.dispatchEvent({
+        type: 'click',
+        target: node,
+        currentTarget: node,
+        preventDefault() {},
+        stopPropagation() {}
+      });
     },
     getBoundingClientRect() {
       return { left: 100, top: 100, width: 120, height: 32, right: 220, bottom: 132 };
@@ -210,7 +245,10 @@ function matchesSingleSelector(el, rawSel) {
 }
 
 function matchesSimpleSelectorList(el, selector) {
-  const parts = String(selector || '').split(',').map(s => s.trim()).filter(Boolean);
+  const parts = String(selector || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   for (const part of parts) {
     if (matchesSingleSelector(el, part)) return true;
   }
@@ -232,8 +270,12 @@ function createRendererSandbox({
   const host = createDomNode('DIV');
   host.attachShadow = () => ({
     set innerHTML(_v) {},
-    querySelectorAll() { return []; },
-    querySelector() { return null; },
+    querySelectorAll() {
+      return [];
+    },
+    querySelector() {
+      return null;
+    },
     getElementById(id) {
       if (!shadowElements.has(id)) {
         const node = createDomNode(id.startsWith('btn-') ? 'BUTTON' : 'DIV');
@@ -246,7 +288,11 @@ function createRendererSandbox({
 
   let firstCreate = true;
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-1111-1111-111111111111'
+    },
     document: {
       documentElement: rootEl,
       body: bodyEl,
@@ -292,9 +338,14 @@ function createRendererSandbox({
       return id;
     },
     clearTimeout,
-    setInterval() { return 1; },
+    setInterval() {
+      return 1;
+    },
     clearInterval() {},
-    requestAnimationFrame(cb) { cb(); return 1; },
+    requestAnimationFrame(cb) {
+      cb();
+      return 1;
+    },
     cancelAnimationFrame() {},
     fetch: () => new Promise(() => {}),
     console,
@@ -403,17 +454,30 @@ test('测试 1 (Bug 1): 常驻 live-host 对 /anti-silence-nudge-status 抛 HTTP
 
   try {
     await env.api.refreshAntiSilenceNudgeStatusForTest();
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
 
-    assert.ok(liveInvokeLog.includes('/anti-silence-nudge-status'), '首跳应先尝试命中的 live-host 桥接');
-    assert.ok(ipcStatusCalls >= 1, 'live-host 抛 HTTP 404 后必须自动回退调用 Electron IPC getAntiSilenceNudgeStatus');
+    assert.ok(
+      liveInvokeLog.includes('/anti-silence-nudge-status'),
+      '首跳应先尝试命中的 live-host 桥接'
+    );
+    assert.ok(
+      ipcStatusCalls >= 1,
+      'live-host 抛 HTTP 404 后必须自动回退调用 Electron IPC getAntiSilenceNudgeStatus'
+    );
 
     const backendState = env.api.getBackendStatusForTest();
     assert.equal(backendState.liveHealthy, false, 'live-host 抛错后必须标记 liveHealthy = false');
-    assert.equal(backendState.hotReloadFallback, true, 'live-host 抛错后必须标记 hotReloadFallback = true');
+    assert.equal(
+      backendState.hotReloadFallback,
+      true,
+      'live-host 抛错后必须标记 hotReloadFallback = true'
+    );
 
     const nudgeState = env.api.getAntiSilenceNudgeStateForTest().currentAntiSilenceNudgeStatus;
-    assert.ok(nudgeState && nudgeState.supported === true && nudgeState.enabled === false, '状态数据必须成功读取');
+    assert.ok(
+      nudgeState && nudgeState.supported === true && nudgeState.enabled === false,
+      '状态数据必须成功读取'
+    );
 
     const badgeEl = env.getShadowEl('nudge-badge');
     const switchEl = env.getShadowEl('btn-nudge-switch');
@@ -423,25 +487,43 @@ test('测试 1 (Bug 1): 常驻 live-host 对 /anti-silence-nudge-status 抛 HTTP
 
     const hostSnap = env.api.getHostSettingsSnapshotForTest();
     assert.ok(hostSnap && hostSnap.status, '应能获取原生设置页快照');
-    assert.equal(hostSnap.status.nudgeBadgeText, '未开启', '原生设置页 #ag-ns-nudge-badge 对应文案必须为「未开启」');
-    assert.equal(hostSnap.status.switchFeedback?.antiSilenceNudgeEnabled?.disabled, false, '原生设置页开关 #ag-ns-sw-antiSilenceNudgeEnabled 必须可点击 (disabled === false)');
+    assert.equal(
+      hostSnap.status.nudgeBadgeText,
+      '未开启',
+      '原生设置页 #ag-ns-nudge-badge 对应文案必须为「未开启」'
+    );
+    assert.equal(
+      hostSnap.status.switchFeedback?.antiSilenceNudgeEnabled?.disabled,
+      false,
+      '原生设置页开关 #ag-ns-sw-antiSilenceNudgeEnabled 必须可点击 (disabled === false)'
+    );
 
     const nsNudgeBadge = createDomNode('SPAN');
     nsNudgeBadge.id = 'ag-ns-nudge-badge';
     nsNudgeBadge.textContent = hostSnap.status.nudgeBadgeText;
     const nsNudgeSwitch = createDomNode('BUTTON');
     nsNudgeSwitch.id = 'ag-ns-sw-antiSilenceNudgeEnabled';
-    nsNudgeSwitch.disabled = Boolean(hostSnap.status.switchFeedback?.antiSilenceNudgeEnabled?.disabled);
+    nsNudgeSwitch.disabled = Boolean(
+      hostSnap.status.switchFeedback?.antiSilenceNudgeEnabled?.disabled
+    );
     assert.equal(nsNudgeBadge.textContent, '未开启');
     assert.equal(nsNudgeSwitch.disabled, false);
 
     switchEl.click();
-    await new Promise(r => setTimeout(r, 30));
-    assert.equal(ipcApplyCalls, 1, '点击开关应通过回退后的 Electron IPC 调用 applyAntiSilenceNudge');
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(
+      ipcApplyCalls,
+      1,
+      '点击开关应通过回退后的 Electron IPC 调用 applyAntiSilenceNudge'
+    );
     assert.equal(badgeEl.textContent, '已开启', '开启后 #nudge-badge 必须更新为「已开启」');
     assert.equal(switchEl.getAttribute('aria-checked'), 'true');
     const hostSnapAfter = env.api.getHostSettingsSnapshotForTest();
-    assert.equal(hostSnapAfter.status.nudgeBadgeText, '已开启', '开启后原生设置页 #ag-ns-nudge-badge 必须同步更新为「已开启」');
+    assert.equal(
+      hostSnapAfter.status.nudgeBadgeText,
+      '已开启',
+      '开启后原生设置页 #ag-ns-nudge-badge 必须同步更新为「已开启」'
+    );
   } finally {
     env.api.dispose();
   }
@@ -450,10 +532,17 @@ test('测试 1 (Bug 1): 常驻 live-host 对 /anti-silence-nudge-status 抛 HTTP
 test('测试 1B (Bug 1 同步校验): syncLiveRuntimeBundle 将 silent_turn_nudge.py 与 rehydrate_after_compact.py 一并同步进 live-runtime', () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-live-rt-sync-'));
   try {
-    const outDir = collector.syncLiveRuntimeBundle(ROOT_DIR, { stateDir: tmpRoot, version: '1.0.36' });
+    const outDir = collector.syncLiveRuntimeBundle(ROOT_DIR, {
+      stateDir: tmpRoot,
+      version: '1.0.36'
+    });
     assert.ok(outDir, 'syncLiveRuntimeBundle 必须返回目标目录');
     assert.equal(fs.existsSync(path.join(outDir, 'rehydrate', 'rehydrate_after_compact.py')), true);
-    assert.equal(fs.existsSync(path.join(outDir, 'rehydrate', 'silent_turn_nudge.py')), true, 'live-runtime 必须同步 silent_turn_nudge.py');
+    assert.equal(
+      fs.existsSync(path.join(outDir, 'rehydrate', 'silent_turn_nudge.py')),
+      true,
+      'live-runtime 必须同步 silent_turn_nudge.py'
+    );
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -605,35 +694,55 @@ test('测试 3 (Bug 2 角色边界护栏): 最后一条为 user-message 时 shou
   }
 
   assert.equal(domTurns.length, 3);
-  assert.equal(domTurns[domTurns.length - 1].role, 'user', '最后一条未回复用户消息必须保持 role === user');
+  assert.equal(
+    domTurns[domTurns.length - 1].role,
+    'user',
+    '最后一条未回复用户消息必须保持 role === user'
+  );
 
   const ctxMulti = nextPrompt.buildPredictionContext({ cascadeId: 'c-user-tail', turns: domTurns });
-  assert.deepEqual(nextPrompt.shouldPreAbstain(ctxMulti), { abstain: true, reason: 'last_turn_is_user' });
+  assert.deepEqual(nextPrompt.shouldPreAbstain(ctxMulti), {
+    abstain: true,
+    reason: 'last_turn_is_user'
+  });
 
   const ctxSingle = nextPrompt.buildPredictionContext({
     cascadeId: 'c-user-only',
     turns: [{ role: 'user', sourceType: 'user', text: '为什么把旧提交合掉了', status: 'completed' }]
   });
-  assert.deepEqual(nextPrompt.shouldPreAbstain(ctxSingle), { abstain: true, reason: 'last_turn_is_user' });
+  assert.deepEqual(nextPrompt.shouldPreAbstain(ctxSingle), {
+    abstain: true,
+    reason: 'last_turn_is_user'
+  });
 
   const predictOut = await nextPrompt.predictNextPromptAsync(
     { cascadeId: 'c-user-tail', turns: domTurns },
-    { generateFn: () => { throw new Error('助手未回复时不应发起预测请求'); } }
+    {
+      generateFn: () => {
+        throw new Error('助手未回复时不应发起预测请求');
+      }
+    }
   );
   assert.equal(predictOut.abstained, true);
   assert.equal(predictOut.reason, 'last_turn_is_user');
   assert.equal(predictOut.requestCount, 0);
 
-  const { systemPrompt } = nextPrompt.buildPredictionPrompts({
-    language: 'zh-CN',
-    recentGoals: [],
-    preferences: [],
-    taskChecklist: { completed: [], inProgress: [], pending: [] },
-    olderTurns: [],
-    lastUserText: '为什么把旧提交合掉了',
-    lastAssistantText: '当时为了保证主干稳定做了收拢'
-  }, 'enhanced');
-  assert.match(systemPrompt, /Role boundary: You ONLY write what the human developer \(USER\) will type next/);
+  const { systemPrompt } = nextPrompt.buildPredictionPrompts(
+    {
+      language: 'zh-CN',
+      recentGoals: [],
+      preferences: [],
+      taskChecklist: { completed: [], inProgress: [], pending: [] },
+      olderTurns: [],
+      lastUserText: '为什么把旧提交合掉了',
+      lastAssistantText: '当时为了保证主干稳定做了收拢'
+    },
+    'enhanced'
+  );
+  assert.match(
+    systemPrompt,
+    /Role boundary: You ONLY write what the human developer \(USER\) will type next/
+  );
 
   const leakedSamples = [
     '其实你在当时的大改版期也是为了保证主干能顺利运行才那样做的，而且大家的贡献都好好的保留在 Git 提交历史和贡献者榜单里呢',
@@ -657,6 +766,9 @@ test('测试 3 (Bug 2 角色边界护栏): 最后一条为 user-message 时 shou
   }
 
   const validUserPrompt = '把刚才的回归测试和 i18n 校验再完整跑一遍';
-  assert.equal(nextPrompt.sanitizeAndValidateSuggestion(validUserPrompt, { taskChecklist: { completed: [] } }), validUserPrompt);
+  assert.equal(
+    nextPrompt.sanitizeAndValidateSuggestion(validUserPrompt, { taskChecklist: { completed: [] } }),
+    validUserPrompt
+  );
   assert.equal(typingPredictor.parsePredictedIntent(validUserPrompt), validUserPrompt);
 });

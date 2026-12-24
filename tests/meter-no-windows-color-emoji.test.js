@@ -10,7 +10,8 @@ const RENDERER_DIR = path.join(ROOT_DIR, 'src', 'renderer');
 
 const SCANNED_EXTENSIONS = new Set(['.js', '.html', '.css', '.json']);
 
-const FORBIDDEN_EMOJI_RE = /[\u{1F000}-\u{1FAFF}\uFE0F🔄💬📈📊💾🧾⚡📋🌐🖥🔍🎨👤🧠✨📦🖊🟢⚪⏳🚀✅💰🌏❌🎉🩹🛡💡🧊📄📂🔒🔓🧲💎🌗🌓📡🔥⚠⚙✎☀🌙⭐✔✖]/gu;
+const FORBIDDEN_EMOJI_RE =
+  /[\u{1F000}-\u{1FAFF}\uFE0F🔄💬📈📊💾🧾⚡📋🌐🖥🔍🎨👤🧠✨📦🖊🟢⚪⏳🚀✅💰🌏❌🎉🩹🛡💡🧊📄📂🔒🔓🧲💎🌗🌓📡🔥⚠⚙✎☀🌙⭐✔✖]/gu;
 
 function collectRendererFiles(dir, out = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -81,15 +82,33 @@ test('#overflow-menu items use crisp monochrome stroke SVGs and strictly preserv
     const match = menuHtml.match(btnRe);
     assert.ok(match, `Button #${item.id} must exist inside #overflow-menu`);
     const btnHtml = match[0];
-    assert.ok(btnHtml.includes(`data-i18n="${item.i18nKey}"`), `#${item.id} must keep data-i18n="${item.i18nKey}"`);
-    assert.match(btnHtml, /<svg\b[^>]*viewBox="0 0 16 16"[^>]*>/, `#${item.id} must render a 16x16 monochrome SVG icon`);
-    assert.match(btnHtml, /stroke="currentColor"/, `#${item.id} SVG must use stroke="currentColor"`);
+    assert.ok(
+      btnHtml.includes(`data-i18n="${item.i18nKey}"`),
+      `#${item.id} must keep data-i18n="${item.i18nKey}"`
+    );
+    assert.match(
+      btnHtml,
+      /<svg\b[^>]*viewBox="0 0 16 16"[^>]*>/,
+      `#${item.id} must render a 16x16 monochrome SVG icon`
+    );
+    assert.match(
+      btnHtml,
+      /stroke="currentColor"/,
+      `#${item.id} SVG must use stroke="currentColor"`
+    );
     assert.match(btnHtml, /fill="none"/, `#${item.id} SVG must use fill="none"`);
   }
 
   const cliMatch = menuHtml.match(/<button[^>]*id="overflow-cli-btn"[\s\S]*?<\/button>/);
   assert.ok(cliMatch, 'Button #overflow-cli-btn must exist inside #overflow-menu');
   const cliHtml = cliMatch[0];
-  assert.ok(cliHtml.includes('data-i18n="overflow.cli"'), '#overflow-cli-btn must keep data-i18n="overflow.cli"');
-  assert.match(cliHtml, /<span[^>]*class="cli-icon"[^>]*>\s*(?:&gt;_|>_)\s*<\/span>/, '#overflow-cli-btn must preserve the >_ CLI icon unchanged');
+  assert.ok(
+    cliHtml.includes('data-i18n="overflow.cli"'),
+    '#overflow-cli-btn must keep data-i18n="overflow.cli"'
+  );
+  assert.match(
+    cliHtml,
+    /<span[^>]*class="cli-icon"[^>]*>\s*(?:&gt;_|>_)\s*<\/span>/,
+    '#overflow-cli-btn must preserve the >_ CLI icon unchanged'
+  );
 });

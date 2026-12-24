@@ -40,7 +40,9 @@ function createMiniDom() {
       this._owner = owner;
     }
     _tokens() {
-      return String(this._owner.className || '').split(/\s+/).filter(Boolean);
+      return String(this._owner.className || '')
+        .split(/\s+/)
+        .filter(Boolean);
     }
     contains(cls) {
       return this._tokens().includes(cls);
@@ -101,7 +103,7 @@ function createMiniDom() {
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
 
     get id() {
@@ -248,8 +250,12 @@ function createMiniDom() {
       const ev = event || { type: '' };
       if (!ev.target) ev.target = this;
       let stopped = false;
-      ev.stopPropagation = () => { stopped = true; };
-      ev.preventDefault = () => { ev.defaultPrevented = true; };
+      ev.stopPropagation = () => {
+        stopped = true;
+      };
+      ev.preventDefault = () => {
+        ev.defaultPrevented = true;
+      };
       let cur = this;
       while (cur) {
         const set = cur.listeners.get(ev.type);
@@ -276,7 +282,10 @@ function createMiniDom() {
     }
 
     querySelectorAll(selector) {
-      const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const groups = String(selector || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const out = [];
       const walk = (node) => {
         for (const child of node.children) {
@@ -463,11 +472,66 @@ test('1. buildStorageHealthReport 健康分级算法：healthy / moderate / bloa
 
   const bloatedReport = storageStats.buildStorageHealthReport({
     sessions: [
-      { conversationId: 'huge-1', title: '4K 视频渲染流', totalBytes: 180 * MB, mediaBytes: 130 * MB, tempSystemBytes: 40 * MB, transcriptBytes: 8 * MB, artifactOtherBytes: 2 * MB, reclaimableBytes: 36 * MB, reclaimableFileCount: 15, fileCount: 60 },
-      { conversationId: 'huge-2', title: '全库重构压测', totalBytes: 120 * MB, mediaBytes: 10 * MB, tempSystemBytes: 95 * MB, transcriptBytes: 12 * MB, artifactOtherBytes: 3 * MB, reclaimableBytes: 85 * MB, reclaimableFileCount: 42, fileCount: 90 },
-      { conversationId: 'huge-3', title: '多代理编队巡检', totalBytes: 75 * MB, mediaBytes: 50 * MB, tempSystemBytes: 18 * MB, transcriptBytes: 5 * MB, artifactOtherBytes: 2 * MB, reclaimableBytes: 14 * MB, reclaimableFileCount: 9, fileCount: 35 },
-      { conversationId: 'huge-4', title: '历史归档备份', totalBytes: 55 * MB, mediaBytes: 5 * MB, tempSystemBytes: 40 * MB, transcriptBytes: 8 * MB, artifactOtherBytes: 2 * MB, reclaimableBytes: 32 * MB, reclaimableFileCount: 11, fileCount: 25 },
-      { conversationId: 'tiny-5', title: '短会话', totalBytes: 2 * MB, mediaBytes: 0, tempSystemBytes: 0, transcriptBytes: 2 * MB, artifactOtherBytes: 0, reclaimableBytes: 0, reclaimableFileCount: 0, fileCount: 2 }
+      {
+        conversationId: 'huge-1',
+        title: '4K 视频渲染流',
+        totalBytes: 180 * MB,
+        mediaBytes: 130 * MB,
+        tempSystemBytes: 40 * MB,
+        transcriptBytes: 8 * MB,
+        artifactOtherBytes: 2 * MB,
+        reclaimableBytes: 36 * MB,
+        reclaimableFileCount: 15,
+        fileCount: 60
+      },
+      {
+        conversationId: 'huge-2',
+        title: '全库重构压测',
+        totalBytes: 120 * MB,
+        mediaBytes: 10 * MB,
+        tempSystemBytes: 95 * MB,
+        transcriptBytes: 12 * MB,
+        artifactOtherBytes: 3 * MB,
+        reclaimableBytes: 85 * MB,
+        reclaimableFileCount: 42,
+        fileCount: 90
+      },
+      {
+        conversationId: 'huge-3',
+        title: '多代理编队巡检',
+        totalBytes: 75 * MB,
+        mediaBytes: 50 * MB,
+        tempSystemBytes: 18 * MB,
+        transcriptBytes: 5 * MB,
+        artifactOtherBytes: 2 * MB,
+        reclaimableBytes: 14 * MB,
+        reclaimableFileCount: 9,
+        fileCount: 35
+      },
+      {
+        conversationId: 'huge-4',
+        title: '历史归档备份',
+        totalBytes: 55 * MB,
+        mediaBytes: 5 * MB,
+        tempSystemBytes: 40 * MB,
+        transcriptBytes: 8 * MB,
+        artifactOtherBytes: 2 * MB,
+        reclaimableBytes: 32 * MB,
+        reclaimableFileCount: 11,
+        fileCount: 25
+      },
+      {
+        conversationId: 'tiny-5',
+        title: '短会话',
+        totalBytes: 2 * MB,
+        mediaBytes: 0,
+        tempSystemBytes: 0,
+        transcriptBytes: 2 * MB,
+        artifactOtherBytes: 0,
+        reclaimableBytes: 0,
+        reclaimableFileCount: 0,
+        fileCount: 2
+      }
     ]
   });
 
@@ -512,10 +576,26 @@ test('2. scanAllSessionsStorage 真实磁盘扫描自动附带 healthReport 并�
 
   const sessBig = 'conv-disk-big';
   const sessMedia = 'conv-disk-media';
-  await writeAgedFile(path.join(appDataDir, 'brain', sessBig, 'transcript.jsonl'), 64 * 1024, oldMtime);
-  await writeAgedFile(path.join(appDataDir, 'brain', sessBig, '.system_generated', 'steps', '1', 'output.txt'), 240 * 1024, oldMtime);
-  await writeAgedFile(path.join(appDataDir, 'brain', sessMedia, 'transcript.jsonl'), 20 * 1024, oldMtime);
-  await writeAgedFile(path.join(appDataDir, 'brain', sessMedia, '.user_uploaded', 'shot.png'), 120 * 1024, oldMtime);
+  await writeAgedFile(
+    path.join(appDataDir, 'brain', sessBig, 'transcript.jsonl'),
+    64 * 1024,
+    oldMtime
+  );
+  await writeAgedFile(
+    path.join(appDataDir, 'brain', sessBig, '.system_generated', 'steps', '1', 'output.txt'),
+    240 * 1024,
+    oldMtime
+  );
+  await writeAgedFile(
+    path.join(appDataDir, 'brain', sessMedia, 'transcript.jsonl'),
+    20 * 1024,
+    oldMtime
+  );
+  await writeAgedFile(
+    path.join(appDataDir, 'brain', sessMedia, '.user_uploaded', 'shot.png'),
+    120 * 1024,
+    oldMtime
+  );
 
   const scanner = storageStats.createSessionStorageScanner({
     appDataDir,
@@ -555,8 +635,16 @@ test('3. 存储清理中心 UI：空间健康快诊横条、仅看巨型会话 (
       assert.ok(num <= 500, `font-weight 必须 <= 500，实际发现 ${num}`);
     }
   }
-  assert.match(css, /\.ag-scc-search-input:focus[\s\S]*?outline:\s*none/, '搜索输入框 :focus 必须禁用外框');
-  assert.match(css, /\.ag-scc-chip-btn\s*\{[\s\S]*?transition:\s*transform 120ms ease,\s*opacity 120ms ease;/, '快诊芯片动效仅限 transform 与 opacity');
+  assert.match(
+    css,
+    /\.ag-scc-search-input:focus[\s\S]*?outline:\s*none/,
+    '搜索输入框 :focus 必须禁用外框'
+  );
+  assert.match(
+    css,
+    /\.ag-scc-chip-btn\s*\{[\s\S]*?transition:\s*transform 120ms ease,\s*opacity 120ms ease;/,
+    '快诊芯片动效仅限 transform 与 opacity'
+  );
 
   const { document: doc, window: win, clipboardWrites } = createMiniDom();
   const copiedPayloads = [];
@@ -637,10 +725,15 @@ test('3. 存储清理中心 UI：空间健康快诊横条、仅看巨型会话 (
   assert.equal(activeHugeChip.getAttribute('data-active'), 'true');
   assert.equal(activeHugeChip.getAttribute('aria-pressed'), 'true');
 
-  const filteredIds = doc.getElementById('ag-storage-cleanup-modal')
+  const filteredIds = doc
+    .getElementById('ag-storage-cleanup-modal')
     .querySelectorAll('.ag-scc-row')
     .map((r) => r.getAttribute('data-session-row-id'));
-  assert.deepEqual(filteredIds, ['sess-huge-logs', 'sess-huge-media'], '开启巨型过滤后应仅展示 >50MB 会话并按总占用降序');
+  assert.deepEqual(
+    filteredIds,
+    ['sess-huge-logs', 'sess-huge-media'],
+    '开启巨型过滤后应仅展示 >50MB 会话并按总占用降序'
+  );
 
   activeHugeChip.click();
   assert.equal(

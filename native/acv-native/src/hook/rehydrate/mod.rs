@@ -85,7 +85,10 @@ fn run_inner(deadline: Instant) -> Result<(), Abort> {
             state.insert("checked_ino".to_string(), json!(scan.ino));
             state.insert("checked_dev".to_string(), json!(scan.dev));
             state.insert("checked_mtime_ns".to_string(), json!(scan.mtime_ns));
-            state.insert("checked_digest".to_string(), Value::String(scan.digest.clone()));
+            state.insert(
+                "checked_digest".to_string(),
+                Value::String(scan.digest.clone()),
+            );
             state.insert("max_step".to_string(), json!(scan.max_step));
             if let Some(cp) = scan.latest_cp {
                 state.insert(
@@ -118,7 +121,10 @@ fn run_inner(deadline: Instant) -> Result<(), Abort> {
     sb.insert("checked_ino".to_string(), json!(scan.ino));
     sb.insert("checked_dev".to_string(), json!(scan.dev));
     sb.insert("checked_mtime_ns".to_string(), json!(scan.mtime_ns));
-    sb.insert("checked_digest".to_string(), Value::String(scan.digest.clone()));
+    sb.insert(
+        "checked_digest".to_string(),
+        Value::String(scan.digest.clone()),
+    );
     sb.insert("max_step".to_string(), json!(scan.max_step));
 
     let Some(cp) = scan.latest_cp else {
@@ -149,7 +155,8 @@ fn run_inner(deadline: Instant) -> Result<(), Abort> {
         finish_done(&mut sb);
         return Ok(());
     }
-    let pending_is_tok = matches!(state.get("pending_cp_token"), Some(Value::String(s)) if s == &tok);
+    let pending_is_tok =
+        matches!(state.get("pending_cp_token"), Some(Value::String(s)) if s == &tok);
     if !existed && !pending_is_tok && scan.max_step - cp > 16 {
         finish_done(&mut sb);
         return Ok(());
@@ -163,7 +170,10 @@ fn run_inner(deadline: Instant) -> Result<(), Abort> {
         Segment::empty()
     } else {
         let mut sb_in_prog = sb.clone();
-        sb_in_prog.insert("in_progress_cp_token".to_string(), Value::String(tok.clone()));
+        sb_in_prog.insert(
+            "in_progress_cp_token".to_string(),
+            Value::String(tok.clone()),
+        );
         let _ = save_state(&state_path, &sb_in_prog);
         stream_full(&full_path, Some(cp), &uid, cp - 1, true, deadline)?
     };
@@ -226,7 +236,8 @@ fn run_inner(deadline: Instant) -> Result<(), Abort> {
     };
 
     let cid_for_walk = seg.cid.clone();
-    let (segs, diag, hold) = walk_ancestors(seg, brain_opt, &cid_for_walk, &tok, &mut sb, deadline)?;
+    let (segs, diag, hold) =
+        walk_ancestors(seg, brain_opt, &cid_for_walk, &tok, &mut sb, deadline)?;
     if hold {
         sb.insert("pending_cp_token".to_string(), Value::String(tok.clone()));
         let _ = save_state(&state_path, &sb);

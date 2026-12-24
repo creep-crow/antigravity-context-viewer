@@ -14,7 +14,8 @@ const accountsMod = require(path.join(ROOT, 'lib', 'meter-accounts.js'));
 const ctxUi = require(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'));
 
 const createUsageBillingCenter = new Function(
-  fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'usage-billing-center.js'), 'utf8') + '\n; return createUsageBillingCenter;'
+  fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'usage-billing-center.js'), 'utf8') +
+    '\n; return createUsageBillingCenter;'
 )();
 
 function makeTempDir(prefix) {
@@ -34,21 +35,44 @@ function makeMockCredStore() {
 function buildMiniDom() {
   const listenersMap = new WeakMap();
   class MiniClassList {
-    constructor(el) { this._el = el; this._set = new Set(); }
-    _syncFromStr(s) {
-      this._set = new Set(String(s || '').split(/\s+/).filter(Boolean));
+    constructor(el) {
+      this._el = el;
+      this._set = new Set();
     }
-    _toStr() { return Array.from(this._set).join(' '); }
-    add(...names) { for (const n of names) if (n) this._set.add(n); }
-    remove(...names) { for (const n of names) this._set.delete(n); }
-    contains(n) { return this._set.has(n); }
+    _syncFromStr(s) {
+      this._set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
+    _toStr() {
+      return Array.from(this._set).join(' ');
+    }
+    add(...names) {
+      for (const n of names) if (n) this._set.add(n);
+    }
+    remove(...names) {
+      for (const n of names) this._set.delete(n);
+    }
+    contains(n) {
+      return this._set.has(n);
+    }
     toggle(n, force) {
       if (force === undefined) {
-        if (this._set.has(n)) { this._set.delete(n); return false; }
-        this._set.add(n); return true;
+        if (this._set.has(n)) {
+          this._set.delete(n);
+          return false;
+        }
+        this._set.add(n);
+        return true;
       }
-      if (force) { this._set.add(n); return true; }
-      this._set.delete(n); return false;
+      if (force) {
+        this._set.add(n);
+        return true;
+      }
+      this._set.delete(n);
+      return false;
     }
   }
   class MiniEl {
@@ -62,8 +86,14 @@ function buildMiniDom() {
       this.dataset = {};
       this.style = {
         _props: new Map(),
-        setProperty(k, v) { this._props.set(k, String(v)); this[k] = String(v); },
-        removeProperty(k) { this._props.delete(k); delete this[k]; }
+        setProperty(k, v) {
+          this._props.set(k, String(v));
+          this[k] = String(v);
+        },
+        removeProperty(k) {
+          this._props.delete(k);
+          delete this[k];
+        }
       };
       this.classList = new MiniClassList(this);
       this.hidden = false;
@@ -79,25 +109,44 @@ function buildMiniDom() {
       this.offsetWidth = 80;
       this.offsetLeft = 0;
     }
-    get parentElement() { return this.parentNode; }
-    get isConnected() { return Boolean(this.parentNode || this === this.ownerDocument.body || this._isRoot); }
-    get id() { return this.attrs.get('id') || ''; }
-    set id(v) { this.setAttribute('id', v); }
-    get className() { return this.classList._toStr(); }
-    set className(v) { this.classList._syncFromStr(v); this.attrs.set('class', this.classList._toStr()); }
+    get parentElement() {
+      return this.parentNode;
+    }
+    get isConnected() {
+      return Boolean(this.parentNode || this === this.ownerDocument.body || this._isRoot);
+    }
+    get id() {
+      return this.attrs.get('id') || '';
+    }
+    set id(v) {
+      this.setAttribute('id', v);
+    }
+    get className() {
+      return this.classList._toStr();
+    }
+    set className(v) {
+      this.classList._syncFromStr(v);
+      this.attrs.set('class', this.classList._toStr());
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return this.children.map(c => c.textContent).join('');
+      return this.children.map((c) => c.textContent).join('');
     }
     set textContent(v) {
-      this.children.forEach(c => { c.parentNode = null; });
+      this.children.forEach((c) => {
+        c.parentNode = null;
+      });
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
-      this.children.forEach(c => { c.parentNode = null; });
+      this.children.forEach((c) => {
+        c.parentNode = null;
+      });
       this.children = [];
       this._textContent = '';
     }
@@ -117,7 +166,9 @@ function buildMiniDom() {
       if (k === 'class') return this.classList._toStr();
       return this.attrs.has(k) ? this.attrs.get(k) : null;
     }
-    hasAttribute(k) { return this.attrs.has(k); }
+    hasAttribute(k) {
+      return this.attrs.has(k);
+    }
     removeAttribute(k) {
       this.attrs.delete(k);
       if (k === 'title') this.title = '';
@@ -139,31 +190,47 @@ function buildMiniDom() {
     }
     removeChild(child) {
       const idx = this.children.indexOf(child);
-      if (idx >= 0) { this.children.splice(idx, 1); child.parentNode = null; }
+      if (idx >= 0) {
+        this.children.splice(idx, 1);
+        child.parentNode = null;
+      }
       return child;
     }
-    remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+    remove() {
+      if (this.parentNode) this.parentNode.removeChild(this);
+    }
     replaceChildren(...nodes) {
-      this.children.forEach(c => { c.parentNode = null; });
+      this.children.forEach((c) => {
+        c.parentNode = null;
+      });
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
-    get firstElementChild() { return this.children[0] || null; }
+    get firstElementChild() {
+      return this.children[0] || null;
+    }
     get nextElementSibling() {
       if (!this.parentNode) return null;
       const i = this.parentNode.children.indexOf(this);
-      return i >= 0 ? (this.parentNode.children[i + 1] || null) : null;
+      return i >= 0 ? this.parentNode.children[i + 1] || null : null;
     }
     get previousElementSibling() {
       if (!this.parentNode) return null;
       const i = this.parentNode.children.indexOf(this);
       return i > 0 ? this.parentNode.children[i - 1] : null;
     }
-    focus() { this.ownerDocument.activeElement = this; }
-    blur() { if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = null; }
+    focus() {
+      this.ownerDocument.activeElement = this;
+    }
+    blur() {
+      if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = null;
+    }
     addEventListener(type, fn) {
       let map = listenersMap.get(this);
-      if (!map) { map = new Map(); listenersMap.set(this, map); }
+      if (!map) {
+        map = new Map();
+        listenersMap.set(this, map);
+      }
       if (!map.has(type)) map.set(type, []);
       map.get(type).push(fn);
     }
@@ -174,19 +241,25 @@ function buildMiniDom() {
       if (idx >= 0) arr.splice(idx, 1);
     }
     dispatchEvent(ev) {
-      const event = Object.assign({
-        target: this,
-        currentTarget: this,
-        bubbles: true,
-        preventDefault() {},
-        stopPropagation() {},
-        composedPath() {
-          const p = [];
-          let cur = this.target;
-          while (cur) { p.push(cur); cur = cur.parentNode; }
-          return p;
-        }
-      }, ev);
+      const event = Object.assign(
+        {
+          target: this,
+          currentTarget: this,
+          bubbles: true,
+          preventDefault() {},
+          stopPropagation() {},
+          composedPath() {
+            const p = [];
+            let cur = this.target;
+            while (cur) {
+              p.push(cur);
+              cur = cur.parentNode;
+            }
+            return p;
+          }
+        },
+        ev
+      );
       let cur = this;
       while (cur) {
         event.currentTarget = cur;
@@ -202,7 +275,7 @@ function buildMiniDom() {
       this.dispatchEvent({ type: 'click', bubbles: true });
     }
     matches(sel) {
-      return sel.split(',').some(part => {
+      return sel.split(',').some((part) => {
         const s = part.trim();
         if (!s) return false;
         if (s.startsWith('#')) return this.id === s.slice(1);
@@ -244,14 +317,33 @@ function buildMiniDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-    getElementById(id) { return this.querySelector(`#${id}`); }
-    getBoundingClientRect() { return { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight }; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
+    getElementById(id) {
+      return this.querySelector(`#${id}`);
+    }
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight };
+    }
     getContext() {
       return {
-        clearRect() {}, fillRect() {}, strokeRect() {}, rect() {}, beginPath() {}, moveTo() {}, lineTo() {},
-        roundRect() {}, clip() {}, save() {}, restore() {}, fill() {}, stroke() {}, fillText() {},
-        setLineDash() {}, arc() {}
+        clearRect() {},
+        fillRect() {},
+        strokeRect() {},
+        rect() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        roundRect() {},
+        clip() {},
+        save() {},
+        restore() {},
+        fill() {},
+        stroke() {},
+        fillText() {},
+        setLineDash() {},
+        arc() {}
       };
     }
   }
@@ -260,13 +352,21 @@ function buildMiniDom() {
     defaultView: {
       devicePixelRatio: 1,
       matchMedia: () => ({ matches: true }),
-      getComputedStyle: () => ({ color: '#ececef', fontFamily: 'system-ui', backgroundColor: '#191919' }),
+      getComputedStyle: () => ({
+        color: '#ececef',
+        fontFamily: 'system-ui',
+        backgroundColor: '#191919'
+      }),
       getSelection: () => ({ toString: () => '' }),
       requestAnimationFrame: (fn) => setTimeout(() => fn(Date.now()), 0),
       cancelAnimationFrame: (id) => clearTimeout(id)
     },
-    createElement(tag) { return new MiniEl(tag, doc); },
-    createElementNS(_ns, tag) { return new MiniEl(tag, doc); },
+    createElement(tag) {
+      return new MiniEl(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MiniEl(tag, doc);
+    },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -294,42 +394,57 @@ test('1. 开启直连 Google 开关（含别名字段）后未登录备用账号
   const missingCredEmail = 'missing-cred@example.com';
   const activeEmail = 'active-ultra@example.com';
 
-  fs.writeFileSync(path.join(stateDir, 'accounts_v1.json'), JSON.stringify({
-    version: 1,
-    activeAccountEmail: activeEmail,
-    accounts: {
-      [activeEmail]: {
-        email: activeEmail,
-        accountScopeKey: accountsMod.buildAccountScopeKey(activeEmail),
-        name: 'Active Ultra',
-        source: 'antigravity_tools_import',
-        tierId: 'g1-ultra-tier',
-        tierName: 'Google AI Ultra',
-        credential: { accessToken: 'tok-active', refreshToken: 'ref-active', expiresAt: futureExpIso },
-        lastQuotaUpdatedAtMs: nowMs - 60000
+  fs.writeFileSync(
+    path.join(stateDir, 'accounts_v1.json'),
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: activeEmail,
+        accounts: {
+          [activeEmail]: {
+            email: activeEmail,
+            accountScopeKey: accountsMod.buildAccountScopeKey(activeEmail),
+            name: 'Active Ultra',
+            source: 'antigravity_tools_import',
+            tierId: 'g1-ultra-tier',
+            tierName: 'Google AI Ultra',
+            credential: {
+              accessToken: 'tok-active',
+              refreshToken: 'ref-active',
+              expiresAt: futureExpIso
+            },
+            lastQuotaUpdatedAtMs: nowMs - 60000
+          },
+          [standbyEmail]: {
+            email: standbyEmail,
+            accountScopeKey: accountsMod.buildAccountScopeKey(standbyEmail),
+            name: 'Standby Pro',
+            source: 'antigravity_tools_import',
+            tierId: 'g1-pro-tier',
+            tierName: 'Google AI Pro',
+            credential: {
+              accessToken: 'stale-access-token',
+              refreshToken: 'valid-standby-refresh-token',
+              expiresAt: futureExpIso
+            },
+            lastQuotaUpdatedAtMs: nowMs - 24 * 3600 * 1000
+          },
+          [missingCredEmail]: {
+            email: missingCredEmail,
+            accountScopeKey: accountsMod.buildAccountScopeKey(missingCredEmail),
+            name: 'Missing Cred',
+            source: 'manual',
+            tierId: 'g1-pro-tier',
+            tierName: 'Google AI Pro',
+            credential: { accessToken: '', refreshToken: '', expiresAt: null },
+            lastQuotaUpdatedAtMs: nowMs - 48 * 3600 * 1000
+          }
+        }
       },
-      [standbyEmail]: {
-        email: standbyEmail,
-        accountScopeKey: accountsMod.buildAccountScopeKey(standbyEmail),
-        name: 'Standby Pro',
-        source: 'antigravity_tools_import',
-        tierId: 'g1-pro-tier',
-        tierName: 'Google AI Pro',
-        credential: { accessToken: 'stale-access-token', refreshToken: 'valid-standby-refresh-token', expiresAt: futureExpIso },
-        lastQuotaUpdatedAtMs: nowMs - 24 * 3600 * 1000
-      },
-      [missingCredEmail]: {
-        email: missingCredEmail,
-        accountScopeKey: accountsMod.buildAccountScopeKey(missingCredEmail),
-        name: 'Missing Cred',
-        source: 'manual',
-        tierId: 'g1-pro-tier',
-        tierName: 'Google AI Pro',
-        credential: { accessToken: '', refreshToken: '', expiresAt: null },
-        lastQuotaUpdatedAtMs: nowMs - 48 * 3600 * 1000
-      }
-    }
-  }, null, 2));
+      null,
+      2
+    )
+  );
 
   const seenCalls = [];
   let refreshedOnce = false;
@@ -343,65 +458,113 @@ test('1. 开启直连 Google 开关（含别名字段）后未登录备用账号
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          access_token: 'fresh-standby-access-token',
-          expires_in: 3600,
-          token_type: 'Bearer'
-        })
+        text: async () =>
+          JSON.stringify({
+            access_token: 'fresh-standby-access-token',
+            expires_in: 3600,
+            token_type: 'Bearer'
+          })
       };
     }
     if (auth === 'Bearer stale-access-token') {
-      return { ok: false, status: 401, text: async () => JSON.stringify({ error: 'UNAUTHENTICATED' }) };
+      return {
+        ok: false,
+        status: 401,
+        text: async () => JSON.stringify({ error: 'UNAUTHENTICATED' })
+      };
     }
     if (u.includes(':loadCodeAssist')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          cloudaicompanionProject: 'proj-standby-pro',
-          paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
-        })
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: 'proj-standby-pro',
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
       };
     }
     if (u.includes(':fetchAvailableModels')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          models: {
-            'gemini-4-neon-high': { displayName: 'Gemini Neon', model: 'gemini-4-neon-high', quotaInfo: { remainingFraction: 0.88 } },
-            'gemini-4-carbon-high': { displayName: 'Gemini Carbon', model: 'gemini-4-carbon-high', quotaInfo: { remainingFraction: 0.88 } },
-            'gemini-4-hydrogen-high': { displayName: 'Gemini Hydrogen', model: 'gemini-4-hydrogen-high', quotaInfo: { remainingFraction: 0.88 } },
-            'claude-sonnet-5-5-high': { displayName: 'Claude Sonnet 5.5', model: 'claude-sonnet-5-5-high', quotaInfo: { remainingFraction: 0.72 } },
-            'gpt-oss-120b': { displayName: 'GPT-OSS 120B', model: 'gpt-oss-120b', quotaInfo: { remainingFraction: 0.72 } }
-          }
-        })
+        text: async () =>
+          JSON.stringify({
+            models: {
+              'gemini-4-neon-high': {
+                displayName: 'Gemini Neon',
+                model: 'gemini-4-neon-high',
+                quotaInfo: { remainingFraction: 0.88 }
+              },
+              'gemini-4-carbon-high': {
+                displayName: 'Gemini Carbon',
+                model: 'gemini-4-carbon-high',
+                quotaInfo: { remainingFraction: 0.88 }
+              },
+              'gemini-4-hydrogen-high': {
+                displayName: 'Gemini Hydrogen',
+                model: 'gemini-4-hydrogen-high',
+                quotaInfo: { remainingFraction: 0.88 }
+              },
+              'claude-sonnet-5-5-high': {
+                displayName: 'Claude Sonnet 5.5',
+                model: 'claude-sonnet-5-5-high',
+                quotaInfo: { remainingFraction: 0.72 }
+              },
+              'gpt-oss-120b': {
+                displayName: 'GPT-OSS 120B',
+                model: 'gpt-oss-120b',
+                quotaInfo: { remainingFraction: 0.72 }
+              }
+            }
+          })
       };
     }
     if (u.includes(':retrieveUserQuotaSummary')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          groups: [
-            {
-              groupId: 'gemini-main',
-              displayName: 'Gemini',
-              buckets: [
-                { bucketId: '5h', window: '5h', remainingFraction: 0.88, resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString() },
-                { bucketId: 'weekly', window: 'weekly', remainingFraction: 0.94, resetTime: new Date(nowMs + 5 * 86400 * 1000).toISOString() }
-              ]
-            },
-            {
-              groupId: '3p-pool',
-              displayName: 'Claude / GPT',
-              buckets: [
-                { bucketId: '5h', window: '5h', remainingFraction: 0.72, resetTime: new Date(nowMs + 3 * 3600 * 1000).toISOString() },
-                { bucketId: 'weekly', window: 'weekly', remainingFraction: 0.81, resetTime: new Date(nowMs + 6 * 86400 * 1000).toISOString() }
-              ]
-            }
-          ]
-        })
+        text: async () =>
+          JSON.stringify({
+            groups: [
+              {
+                groupId: 'gemini-main',
+                displayName: 'Gemini',
+                buckets: [
+                  {
+                    bucketId: '5h',
+                    window: '5h',
+                    remainingFraction: 0.88,
+                    resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString()
+                  },
+                  {
+                    bucketId: 'weekly',
+                    window: 'weekly',
+                    remainingFraction: 0.94,
+                    resetTime: new Date(nowMs + 5 * 86400 * 1000).toISOString()
+                  }
+                ]
+              },
+              {
+                groupId: '3p-pool',
+                displayName: 'Claude / GPT',
+                buckets: [
+                  {
+                    bucketId: '5h',
+                    window: '5h',
+                    remainingFraction: 0.72,
+                    resetTime: new Date(nowMs + 3 * 3600 * 1000).toISOString()
+                  },
+                  {
+                    bucketId: 'weekly',
+                    window: 'weekly',
+                    remainingFraction: 0.81,
+                    resetTime: new Date(nowMs + 6 * 86400 * 1000).toISOString()
+                  }
+                ]
+              }
+            ]
+          })
       };
     }
     return { ok: false, status: 404, text: async () => 'not found' };
@@ -423,19 +586,38 @@ test('1. 开启直连 Google 开关（含别名字段）后未登录备用账号
       force: true
     });
     assert.equal(res.ok, true, `未登录备用账号直连刷新必须成功: ${res.error || ''}`);
-    assert.equal(refreshedOnce, true, '旧 access_token 返 401 时必须自动触发 OAuth refresh_token 强刷重试');
+    assert.equal(
+      refreshedOnce,
+      true,
+      '旧 access_token 返 401 时必须自动触发 OAuth refresh_token 强刷重试'
+    );
     assert.equal(res.account.quotaSource, 'cloudcode_direct');
     assert.ok(res.account.lastQuotaUpdatedAtMs >= nowMs, '刷新时间戳必须更新为最新时间');
 
-    const gemPool = res.account.quotaSnapshot.pools.find(p => p.poolKey === 'shared_gemini_main');
-    const p3Pool = res.account.quotaSnapshot.pools.find(p => p.poolKey === 'shared_3p_pool');
+    const gemPool = res.account.quotaSnapshot.pools.find((p) => p.poolKey === 'shared_gemini_main');
+    const p3Pool = res.account.quotaSnapshot.pools.find((p) => p.poolKey === 'shared_3p_pool');
     assert.ok(gemPool && p3Pool, '必须包含 Gemini 与 Claude/GPT 双配额池');
-    assert.equal(Math.round(gemPool.buckets.find(b => b.windowKey === '5h').remainingFraction * 100), 88);
-    assert.equal(Math.round(gemPool.buckets.find(b => b.windowKey === 'weekly').remainingFraction * 100), 94);
-    assert.equal(Math.round(p3Pool.buckets.find(b => b.windowKey === '5h').remainingFraction * 100), 72);
+    assert.equal(
+      Math.round(gemPool.buckets.find((b) => b.windowKey === '5h').remainingFraction * 100),
+      88
+    );
+    assert.equal(
+      Math.round(gemPool.buckets.find((b) => b.windowKey === 'weekly').remainingFraction * 100),
+      94
+    );
+    assert.equal(
+      Math.round(p3Pool.buckets.find((b) => b.windowKey === '5h').remainingFraction * 100),
+      72
+    );
 
     assert.equal(res.account.verifiedModels.status, 'verified');
-    assert.deepEqual(res.account.verifiedModels.families, ['Neon', 'Carbon', 'Hydrogen', 'Claude 5.5', 'GPT-OSS']);
+    assert.deepEqual(res.account.verifiedModels.families, [
+      'Neon',
+      'Carbon',
+      'Hydrogen',
+      'Claude 5.5',
+      'GPT-OSS'
+    ]);
     assert.ok(res.account.verifiedModels.models.includes('Claude Sonnet 5.5'));
     assert.ok(!res.account.verifiedModels.families.includes('Helium'));
 
@@ -447,29 +629,36 @@ test('1. 开启直连 Google 开关（含别名字段）后未登录备用账号
     assert.equal(missRes.ok, false);
     assert.match(missRes.error || '', /refresh_token|重新导入|重新授权/);
 
-    const batchRes = await accountsMod.dispatchAccountsAction(mgr, { action: 'refresh_quota', force: true });
+    const batchRes = await accountsMod.dispatchAccountsAction(mgr, {
+      action: 'refresh_quota',
+      force: true
+    });
     assert.equal(batchRes.skippedMissingCred, 1);
-    const missEntry = batchRes.results.find(r => r.email === missingCredEmail);
+    const missEntry = batchRes.results.find((r) => r.email === missingCredEmail);
     assert.ok(missEntry && missEntry.reason === 'missing_refresh_token');
     assert.match(missEntry.error, /refresh_token/);
 
     const connectTargets = [];
-    const proxyServer = http.createServer((_req, resp) => { resp.writeHead(405); resp.end(); });
+    const proxyServer = http.createServer((_req, resp) => {
+      resp.writeHead(405);
+      resp.end();
+    });
     proxyServer.on('connect', (req, clientSocket) => {
       connectTargets.push(req.url);
       clientSocket.write('HTTP/1.1 502 Bad Gateway\r\n\r\n');
       clientSocket.destroy();
     });
-    await new Promise(resolve => proxyServer.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
     const proxyPort = proxyServer.address().port;
     try {
       await assert.rejects(
-        () => accountsMod.fetchJsonWithProxy(
-          'https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist',
-          { method: 'POST', stage: 'quota_fetch', timeoutMs: 3000 },
-          null,
-          { proxyUrl: `http://127.0.0.1:${proxyPort}` }
-        ),
+        () =>
+          accountsMod.fetchJsonWithProxy(
+            'https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist',
+            { method: 'POST', stage: 'quota_fetch', timeoutMs: 3000 },
+            null,
+            { proxyUrl: `http://127.0.0.1:${proxyPort}` }
+          ),
         /CONNECT 失败: HTTP 502/
       );
       assert.ok(
@@ -477,7 +666,7 @@ test('1. 开启直连 Google 开关（含别名字段）后未登录备用账号
         `直连 CloudCode 请求必须经配置的本地代理 CONNECT 通道发出，实测: ${JSON.stringify(connectTargets)}`
       );
     } finally {
-      await new Promise(resolve => proxyServer.close(resolve));
+      await new Promise((resolve) => proxyServer.close(resolve));
     }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -527,21 +716,31 @@ test('2. 实时套餐可用模型核实：区分 Ultra 与 Pro 真实可用模�
       {
         poolKey: 'shared_3p_pool',
         noPermission: false,
-        models: [
-          { productLabel: 'Claude Sonnet 5.5', noPermission: false }
-        ]
+        models: [{ productLabel: 'Claude Sonnet 5.5', noPermission: false }]
       }
     ]
   };
 
-  const ultraVerified = accountsMod.deriveVerifiedAccountModels(ultraSnap, { tierCode: 'ULTRA', quotaSource: 'host_local_snapshot' });
-  const proVerified = accountsMod.deriveVerifiedAccountModels(proSnap, { tierCode: 'PRO', quotaSource: 'cloudcode_direct' });
-  const emptyVerified = accountsMod.deriveVerifiedAccountModels(null, { tierCode: 'PRO', tierName: 'Google AI Pro' });
+  const ultraVerified = accountsMod.deriveVerifiedAccountModels(ultraSnap, {
+    tierCode: 'ULTRA',
+    quotaSource: 'host_local_snapshot'
+  });
+  const proVerified = accountsMod.deriveVerifiedAccountModels(proSnap, {
+    tierCode: 'PRO',
+    quotaSource: 'cloudcode_direct'
+  });
+  const emptyVerified = accountsMod.deriveVerifiedAccountModels(null, {
+    tierCode: 'PRO',
+    tierName: 'Google AI Pro'
+  });
 
   assert.equal(ultraVerified.status, 'verified');
   assert.ok(ultraVerified.families.includes('Helium'), 'Ultra 实测解锁 Helium 必须实时展示');
-  assert.ok(ultraVerified.families.includes('Orchestrator'), 'Ultra 实测解锁 Orchestrator 必须实时展示');
-  assert.ok(!ultraVerified.families.some(f => /argon/i.test(f)), '已退役 Argon 不得出现');
+  assert.ok(
+    ultraVerified.families.includes('Orchestrator'),
+    'Ultra 实测解锁 Orchestrator 必须实时展示'
+  );
+  assert.ok(!ultraVerified.families.some((f) => /argon/i.test(f)), '已退役 Argon 不得出现');
 
   assert.equal(proVerified.status, 'verified');
   assert.ok(!proVerified.families.includes('Helium'), 'Pro 无权限的 Helium 不得展示');
@@ -552,26 +751,55 @@ test('2. 实时套餐可用模型核实：区分 Ultra 与 Pro 真实可用模�
   assert.deepEqual(emptyVerified.families, []);
   assert.equal(emptyVerified.inferredTierHint, 'Google AI Pro');
 
-  const uiMetaUltra = ctxUi.resolveAccountVerifiedModelsMeta({ verifiedModels: ultraVerified, tierName: 'Google AI Ultra' }, {}, 'zh-CN', nowMs);
+  const uiMetaUltra = ctxUi.resolveAccountVerifiedModelsMeta(
+    { verifiedModels: ultraVerified, tierName: 'Google AI Ultra' },
+    {},
+    'zh-CN',
+    nowMs
+  );
   assert.equal(uiMetaUltra.verified, true);
   assert.match(uiMetaUltra.tooltip, /实时核实可用模型/);
   assert.match(uiMetaUltra.tooltip, /Gemini Helium/);
   assert.match(uiMetaUltra.tooltip, /Claude Opus 5\.5/);
 
-  const uiMetaEmpty = ctxUi.resolveAccountVerifiedModelsMeta({ verifiedModels: emptyVerified, tierName: 'Google AI Pro' }, {}, 'zh-CN', nowMs);
+  const uiMetaEmpty = ctxUi.resolveAccountVerifiedModelsMeta(
+    { verifiedModels: emptyVerified, tierName: 'Google AI Pro' },
+    {},
+    'zh-CN',
+    nowMs
+  );
   assert.equal(uiMetaEmpty.verified, false);
   assert.equal(uiMetaEmpty.unverifiedLabel, '模型待核实');
   assert.match(uiMetaEmpty.tooltip, /Google AI Pro/);
 });
 
 test('3. 视觉对齐与模型过滤：零节日帽饰 SVG/DOM，PRO 徽标严格保持原版蓝紫渐变胶囊，agentModelSorts 准确提取 Helium/Orchestrator 并剔除下架 Flash/Argon 与外接 DeepSeek', async () => {
-  const uiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const uiSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   const css = ctxUi.buildNativeSettingsPageCss();
 
-  assert.doesNotMatch(uiSrc, /sa-xmas-hat|ag-active-avatar-hat-svg|圣诞|santa/i, '源码严禁残留节日帽饰 SVG 或圣诞字样');
-  assert.doesNotMatch(css, /#ag-ac-root\s+\.ag-ac-mini-tag\.ag-plan-tier-badge\[data-tier="pro"\]/, '严禁将原版 PRO 蓝紫渐变徽标覆写为暗灰深碳银蓝');
-  assert.match(css, /--ag-ac-pro-bg:\s*linear-gradient\(135deg,\s*#2563eb\s+0%,\s*#4f46e5\s+48%,\s*#7c3aed\s+100%\)/i, 'PRO 兜底徽标必须与侧栏原版蓝紫渐变胶囊一致');
-  assert.match(css, /\.ag-ac-mini-tag\.ag-plan-tier-badge\s*\{[^}]*border-radius:\s*999px/i, 'PRO 套餐徽标必须保持原版圆角胶囊形态');
+  assert.doesNotMatch(
+    uiSrc,
+    /sa-xmas-hat|ag-active-avatar-hat-svg|圣诞|santa/i,
+    '源码严禁残留节日帽饰 SVG 或圣诞字样'
+  );
+  assert.doesNotMatch(
+    css,
+    /#ag-ac-root\s+\.ag-ac-mini-tag\.ag-plan-tier-badge\[data-tier="pro"\]/,
+    '严禁将原版 PRO 蓝紫渐变徽标覆写为暗灰深碳银蓝'
+  );
+  assert.match(
+    css,
+    /--ag-ac-pro-bg:\s*linear-gradient\(135deg,\s*#2563eb\s+0%,\s*#4f46e5\s+48%,\s*#7c3aed\s+100%\)/i,
+    'PRO 兜底徽标必须与侧栏原版蓝紫渐变胶囊一致'
+  );
+  assert.match(
+    css,
+    /\.ag-ac-mini-tag\.ag-plan-tier-badge\s*\{[^}]*border-radius:\s*999px/i,
+    'PRO 套餐徽标必须保持原版圆角胶囊形态'
+  );
   assert.match(css, /--ag-ns-switch-on:\s*#2f6feb/i, '布尔开关保持中性钴蓝令牌');
 
   const nowMs = Date.now();
@@ -581,66 +809,143 @@ test('3. 视觉对齐与模型过滤：零节日帽饰 SVG/DOM，PRO 徽标严�
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          cloudaicompanionProject: 'aicode-consumers',
-          paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
-        })
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: 'aicode-consumers',
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
       };
     }
     if (u.includes(':fetchAvailableModels')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          agentModelSorts: [{
-            displayName: 'Recommended',
-            groups: [{
-              modelIds: [
-                'gemini-4-neon-high', 'gemini-4-neon-medium',
-                'gemini-4-carbon-medium', 'gemini-4-carbon-high',
-                'gemini-helium-high', 'gemini-helium-xhigh', 'gemini-helium-medium',
-                'gemini-4-hydrogen-medium', 'gemini-4-hydrogen-high',
-                'claude-opus-5-5-medium', 'claude-sonnet-5-5-medium'
-              ]
-            }]
-          }],
-          imageGenerationModelIds: ['gemini-nano-banana-3', 'gemini-3.1-flash-image'],
-          tieredModelIds: {
-            flashLite: ['gemini-3.5-flash-lite'],
-            flash: ['gemini-3.8-flash-tiered'],
-            pro: ['gemini-3.8-flash-tiered']
-          },
-          models: {
-            'gemini-4-neon-high': { displayName: 'Gemini Neon (High)', model: 'MODEL_PLACEHOLDER_M532', quotaInfo: { remainingFraction: 1 } },
-            'gemini-4-neon-medium': { displayName: 'Gemini Neon (Medium)', model: 'MODEL_PLACEHOLDER_M533', quotaInfo: { remainingFraction: 1 } },
-            'gemini-4-carbon-medium': { displayName: 'Gemini Carbon (Medium)', model: 'MODEL_PLACEHOLDER_M437', quotaInfo: { remainingFraction: 1 } },
-            'gemini-4-carbon-high': { displayName: 'Gemini Carbon (High)', model: 'MODEL_PLACEHOLDER_M427', quotaInfo: { remainingFraction: 1 } },
-            'gemini-helium-high': { displayName: 'Gemini Helium (High)', model: 'MODEL_PLACEHOLDER_M556', quotaInfo: { remainingFraction: 1 } },
-            'gemini-helium-xhigh': { displayName: 'Gemini Helium (XHigh)', model: 'MODEL_PLACEHOLDER_M559', quotaInfo: { remainingFraction: 1 } },
-            'gemini-helium-medium': { displayName: 'Gemini Helium (Medium)', model: 'MODEL_PLACEHOLDER_M557', quotaInfo: { remainingFraction: 1 } },
-            'gemini-4-hydrogen-medium': { displayName: 'Gemini Hydrogen (Medium)', model: 'MODEL_PLACEHOLDER_M526', quotaInfo: { remainingFraction: 1 } },
-            'gemini-4-hydrogen-high': { displayName: 'Gemini Hydrogen (High)', model: 'MODEL_PLACEHOLDER_M525', quotaInfo: { remainingFraction: 1 } },
-            'claude-opus-5-5-medium': { displayName: 'Claude Opus 5.5 (Medium)', model: 'MODEL_PLACEHOLDER_M401', quotaInfo: { remainingFraction: 0.97 } },
-            'claude-sonnet-5-5-medium': { displayName: 'Claude Sonnet 5.5 (Medium)', model: 'MODEL_PLACEHOLDER_M404', quotaInfo: { remainingFraction: 0.97 } },
-            'gemini-3.1-flash-image': { displayName: 'Gemini 3.1 Flash Image', model: 'MODEL_PLACEHOLDER_M21' },
-            'gemini-3.5-flash-lite': { displayName: 'Gemini 3.5 Flash Lite', model: 'MODEL_PLACEHOLDER_M198' },
-            'gemini-3.8-flash-tiered': { model: 'MODEL_PLACEHOLDER_M322' },
-            'gemini-nano-banana-3': { displayName: 'Nano Banana 3', model: 'MODEL_PLACEHOLDER_M470' },
-            'gemini-4-argon-high': { displayName: 'Gemini 4 Argon (High)', model: 'MODEL_PLACEHOLDER_M417' }
-          }
-        })
+        text: async () =>
+          JSON.stringify({
+            agentModelSorts: [
+              {
+                displayName: 'Recommended',
+                groups: [
+                  {
+                    modelIds: [
+                      'gemini-4-neon-high',
+                      'gemini-4-neon-medium',
+                      'gemini-4-carbon-medium',
+                      'gemini-4-carbon-high',
+                      'gemini-helium-high',
+                      'gemini-helium-xhigh',
+                      'gemini-helium-medium',
+                      'gemini-4-hydrogen-medium',
+                      'gemini-4-hydrogen-high',
+                      'claude-opus-5-5-medium',
+                      'claude-sonnet-5-5-medium'
+                    ]
+                  }
+                ]
+              }
+            ],
+            imageGenerationModelIds: ['gemini-nano-banana-3', 'gemini-3.1-flash-image'],
+            tieredModelIds: {
+              flashLite: ['gemini-3.5-flash-lite'],
+              flash: ['gemini-3.8-flash-tiered'],
+              pro: ['gemini-3.8-flash-tiered']
+            },
+            models: {
+              'gemini-4-neon-high': {
+                displayName: 'Gemini Neon (High)',
+                model: 'MODEL_PLACEHOLDER_M532',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'gemini-4-neon-medium': {
+                displayName: 'Gemini Neon (Medium)',
+                model: 'MODEL_PLACEHOLDER_M533',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'gemini-4-carbon-medium': {
+                displayName: 'Gemini Carbon (Medium)',
+                model: 'MODEL_PLACEHOLDER_M437',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'gemini-4-carbon-high': {
+                displayName: 'Gemini Carbon (High)',
+                model: 'MODEL_PLACEHOLDER_M427',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'gemini-helium-high': {
+                displayName: 'Gemini Helium (High)',
+                model: 'MODEL_PLACEHOLDER_M556',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'gemini-helium-xhigh': {
+                displayName: 'Gemini Helium (XHigh)',
+                model: 'MODEL_PLACEHOLDER_M559',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'gemini-helium-medium': {
+                displayName: 'Gemini Helium (Medium)',
+                model: 'MODEL_PLACEHOLDER_M557',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'gemini-4-hydrogen-medium': {
+                displayName: 'Gemini Hydrogen (Medium)',
+                model: 'MODEL_PLACEHOLDER_M526',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'gemini-4-hydrogen-high': {
+                displayName: 'Gemini Hydrogen (High)',
+                model: 'MODEL_PLACEHOLDER_M525',
+                quotaInfo: { remainingFraction: 1 }
+              },
+              'claude-opus-5-5-medium': {
+                displayName: 'Claude Opus 5.5 (Medium)',
+                model: 'MODEL_PLACEHOLDER_M401',
+                quotaInfo: { remainingFraction: 0.97 }
+              },
+              'claude-sonnet-5-5-medium': {
+                displayName: 'Claude Sonnet 5.5 (Medium)',
+                model: 'MODEL_PLACEHOLDER_M404',
+                quotaInfo: { remainingFraction: 0.97 }
+              },
+              'gemini-3.1-flash-image': {
+                displayName: 'Gemini 3.1 Flash Image',
+                model: 'MODEL_PLACEHOLDER_M21'
+              },
+              'gemini-3.5-flash-lite': {
+                displayName: 'Gemini 3.5 Flash Lite',
+                model: 'MODEL_PLACEHOLDER_M198'
+              },
+              'gemini-3.8-flash-tiered': { model: 'MODEL_PLACEHOLDER_M322' },
+              'gemini-nano-banana-3': {
+                displayName: 'Nano Banana 3',
+                model: 'MODEL_PLACEHOLDER_M470'
+              },
+              'gemini-4-argon-high': {
+                displayName: 'Gemini 4 Argon (High)',
+                model: 'MODEL_PLACEHOLDER_M417'
+              }
+            }
+          })
       };
     }
     if (u.includes(':retrieveUserQuotaSummary')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          groups: [
-            { groupId: 'gemini', displayName: 'Gemini', buckets: [{ bucketId: '5h', window: '5h', remainingFraction: 1 }] },
-            { groupId: '3p', displayName: 'Claude', buckets: [{ bucketId: '5h', window: '5h', remainingFraction: 0.97 }] }
-          ]
-        })
+        text: async () =>
+          JSON.stringify({
+            groups: [
+              {
+                groupId: 'gemini',
+                displayName: 'Gemini',
+                buckets: [{ bucketId: '5h', window: '5h', remainingFraction: 1 }]
+              },
+              {
+                groupId: '3p',
+                displayName: 'Claude',
+                buckets: [{ bucketId: '5h', window: '5h', remainingFraction: 0.97 }]
+              }
+            ]
+          })
       };
     }
     return { ok: false, status: 404, text: async () => 'not found' };
@@ -656,27 +961,71 @@ test('3. 视觉对齐与模型过滤：零节日帽饰 SVG/DOM，PRO 徽标严�
     ['Neon', 'Carbon', 'Helium', 'Hydrogen', 'Orchestrator', 'Claude 5.5'],
     `直连必须完整识别客户端模型选择器上架的 6 大家族并剔除 Flash/Argon: ${JSON.stringify(ccRes.verifiedModels)}`
   );
-  assert.ok(!ccRes.verifiedModels.models.some((m) => /flash|argon|banana/i.test(m)), `可用模型清单严禁混入下架 Flash/Argon/画图模型: ${JSON.stringify(ccRes.verifiedModels.models)}`);
+  assert.ok(
+    !ccRes.verifiedModels.models.some((m) => /flash|argon|banana/i.test(m)),
+    `可用模型清单严禁混入下架 Flash/Argon/画图模型: ${JSON.stringify(ccRes.verifiedModels.models)}`
+  );
 
   const hostMixedSnap = {
     fetchedAtMs: nowMs,
     groupedModels: {
       baseModels: [
-        { key: 'product:google:gemini-neon', label: 'Gemini Neon', defaultModelId: 'gemini-4-neon-high' },
-        { key: 'product:google:gemini-carbon', label: 'Gemini Carbon', defaultModelId: 'gemini-4-carbon-medium' },
-        { key: 'product:google:gemini-helium', label: 'Gemini Helium', defaultModelId: 'gemini-helium-medium' },
-        { key: 'product:google:gemini-hydrogen', label: 'Gemini Hydrogen', defaultModelId: 'gemini-4-hydrogen-medium' },
-        { key: 'product:anthropic:claude-opus-5.5', label: 'Claude Opus 5.5', defaultModelId: 'claude-opus-5-5-medium' },
-        { key: 'product:anthropic:claude-sonnet-5.5', label: 'Claude Sonnet 5.5', defaultModelId: 'claude-sonnet-5-5-medium' },
-        { key: 'product:deepseek:deepseek-v4.1-flash', label: 'DeepSeek-V4.1-Flash', defaultModelId: 'cv-f0636ce024011f5a9165-high', vendor: 'DeepSeek' },
-        { key: 'product:google:gemini-3.8-flash-tiered', label: 'gemini-3.8-flash-tiered', defaultModelId: 'gemini-3.8-flash-tiered' }
+        {
+          key: 'product:google:gemini-neon',
+          label: 'Gemini Neon',
+          defaultModelId: 'gemini-4-neon-high'
+        },
+        {
+          key: 'product:google:gemini-carbon',
+          label: 'Gemini Carbon',
+          defaultModelId: 'gemini-4-carbon-medium'
+        },
+        {
+          key: 'product:google:gemini-helium',
+          label: 'Gemini Helium',
+          defaultModelId: 'gemini-helium-medium'
+        },
+        {
+          key: 'product:google:gemini-hydrogen',
+          label: 'Gemini Hydrogen',
+          defaultModelId: 'gemini-4-hydrogen-medium'
+        },
+        {
+          key: 'product:anthropic:claude-opus-5.5',
+          label: 'Claude Opus 5.5',
+          defaultModelId: 'claude-opus-5-5-medium'
+        },
+        {
+          key: 'product:anthropic:claude-sonnet-5.5',
+          label: 'Claude Sonnet 5.5',
+          defaultModelId: 'claude-sonnet-5-5-medium'
+        },
+        {
+          key: 'product:deepseek:deepseek-v4.1-flash',
+          label: 'DeepSeek-V4.1-Flash',
+          defaultModelId: 'cv-f0636ce024011f5a9165-high',
+          vendor: 'DeepSeek'
+        },
+        {
+          key: 'product:google:gemini-3.8-flash-tiered',
+          label: 'gemini-3.8-flash-tiered',
+          defaultModelId: 'gemini-3.8-flash-tiered'
+        }
       ],
       orchestrator: {
         hasOrchestrator: true,
         allUnavailable: false,
         presets: [
-          { modelId: 'gemini-pro-orchestrator-neon', label: 'Orchestrator (Neon)', alias: 'MODEL_PLACEHOLDER_M537' },
-          { modelId: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)', alias: 'MODEL_PLACEHOLDER_M667' }
+          {
+            modelId: 'gemini-pro-orchestrator-neon',
+            label: 'Orchestrator (Neon)',
+            alias: 'MODEL_PLACEHOLDER_M537'
+          },
+          {
+            modelId: 'gemini-pro-orchestrator',
+            label: 'Orchestrator (Carbon)',
+            alias: 'MODEL_PLACEHOLDER_M667'
+          }
         ]
       }
     },
@@ -685,23 +1034,70 @@ test('3. 视觉对齐与模型过滤：零节日帽饰 SVG/DOM，PRO 徽标严�
         poolKey: 'shared_gemini_main',
         noPermission: false,
         models: [
-          { productLabel: 'Gemini Neon', productKey: 'product:google:gemini-neon', modelIds: ['gemini-4-neon-high'] },
-          { productLabel: 'Gemini Helium', productKey: 'product:google:gemini-helium', modelIds: ['gemini-helium-high'] },
-          { productLabel: 'DeepSeek-V4.1-Flash', productKey: 'product:deepseek:deepseek-v4.1-flash', vendor: 'DeepSeek', modelIds: ['cv-f0636ce024011f5a9165-high'], aliases: ['MODEL_PLACEHOLDER_M1500'] }
+          {
+            productLabel: 'Gemini Neon',
+            productKey: 'product:google:gemini-neon',
+            modelIds: ['gemini-4-neon-high']
+          },
+          {
+            productLabel: 'Gemini Helium',
+            productKey: 'product:google:gemini-helium',
+            modelIds: ['gemini-helium-high']
+          },
+          {
+            productLabel: 'DeepSeek-V4.1-Flash',
+            productKey: 'product:deepseek:deepseek-v4.1-flash',
+            vendor: 'DeepSeek',
+            modelIds: ['cv-f0636ce024011f5a9165-high'],
+            aliases: ['MODEL_PLACEHOLDER_M1500']
+          }
         ]
       }
     ]
   };
-  const hostVerified = accountsMod.deriveVerifiedAccountModels(hostMixedSnap, { tierCode: 'ULTRA', quotaSource: 'host_local_snapshot' });
-  assert.deepEqual(hostVerified.families, ['Neon', 'Carbon', 'Helium', 'Hydrogen', 'Orchestrator', 'Claude 5.5']);
-  assert.ok(!hostVerified.models.some((m) => /deepseek|cv-|3\.8-flash/i.test(m)), `必须彻底剔除外接 DeepSeek 与下架 3.8 Flash: ${JSON.stringify(hostVerified.models)}`);
+  const hostVerified = accountsMod.deriveVerifiedAccountModels(hostMixedSnap, {
+    tierCode: 'ULTRA',
+    quotaSource: 'host_local_snapshot'
+  });
+  assert.deepEqual(hostVerified.families, [
+    'Neon',
+    'Carbon',
+    'Helium',
+    'Hydrogen',
+    'Orchestrator',
+    'Claude 5.5'
+  ]);
+  assert.ok(
+    !hostVerified.models.some((m) => /deepseek|cv-|3\.8-flash/i.test(m)),
+    `必须彻底剔除外接 DeepSeek 与下架 3.8 Flash: ${JSON.stringify(hostVerified.models)}`
+  );
 
-  const uiHostMeta = ctxUi.resolveAccountVerifiedModelsMeta({
-    verifiedModels: { status: 'verified', families: ['Neon', 'Flash', 'Argon', 'DeepSeek'], models: ['Gemini Neon', 'Gemini 3.8 Flash', 'DeepSeek-V4.1-Flash'], verifiedAtMs: nowMs },
-    quotaSnapshot: hostMixedSnap
-  }, {}, 'zh-CN', nowMs);
-  assert.deepEqual(uiHostMeta.families, ['Neon', 'Carbon', 'Helium', 'Hydrogen', 'Orchestrator', 'Claude 5.5']);
-  assert.ok(!/DeepSeek|3\.8 Flash|Argon/i.test(uiHostMeta.tooltip), `前端 tooltip 同样严禁残留外接或下架模型: ${uiHostMeta.tooltip}`);
+  const uiHostMeta = ctxUi.resolveAccountVerifiedModelsMeta(
+    {
+      verifiedModels: {
+        status: 'verified',
+        families: ['Neon', 'Flash', 'Argon', 'DeepSeek'],
+        models: ['Gemini Neon', 'Gemini 3.8 Flash', 'DeepSeek-V4.1-Flash'],
+        verifiedAtMs: nowMs
+      },
+      quotaSnapshot: hostMixedSnap
+    },
+    {},
+    'zh-CN',
+    nowMs
+  );
+  assert.deepEqual(uiHostMeta.families, [
+    'Neon',
+    'Carbon',
+    'Helium',
+    'Hydrogen',
+    'Orchestrator',
+    'Claude 5.5'
+  ]);
+  assert.ok(
+    !/DeepSeek|3\.8 Flash|Argon/i.test(uiHostMeta.tooltip),
+    `前端 tooltip 同样严禁残留外接或下架模型: ${uiHostMeta.tooltip}`
+  );
 });
 
 test('4. usage-billing-center.js 布尔开关点击零抽动：Canvas 与容器子节点引用保持不变，支持失败原地回滚', async () => {
@@ -713,16 +1109,23 @@ test('4. usage-billing-center.js 布尔开关点击零抽动：Canvas 与容器�
     const sr = doc.createElement('shadow-root');
     sr._isRoot = true;
     Object.defineProperty(sr, 'innerHTML', {
-      get() { return this._innerHTML; },
+      get() {
+        return this._innerHTML;
+      },
       set(val) {
         this._innerHTML = String(val || '');
         this.children = [];
         const mainEl = doc.createElement('main');
         mainEl.className = 'ub';
         let innerSetCount = 0;
-        const origDesc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(mainEl), 'innerHTML');
+        const origDesc = Object.getOwnPropertyDescriptor(
+          Object.getPrototypeOf(mainEl),
+          'innerHTML'
+        );
         Object.defineProperty(mainEl, 'innerHTML', {
-          get() { return origDesc.get.call(this); },
+          get() {
+            return origDesc.get.call(this);
+          },
           set(htmlStr) {
             innerSetCount += 1;
             mainEl._innerSetCount = innerSetCount;
@@ -768,7 +1171,10 @@ test('4. usage-billing-center.js 布尔开关点击零抽动：Canvas 与容器�
   const prevResizeObserver = globalThis.ResizeObserver;
   const prevWindow = globalThis.window;
   const prevGetComputedStyle = globalThis.getComputedStyle;
-  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
   globalThis.window = doc.defaultView;
   globalThis.getComputedStyle = doc.defaultView.getComputedStyle;
 
@@ -778,31 +1184,40 @@ test('4. usage-billing-center.js 布尔开关点击零抽动：Canvas 与容器�
   const nowMs = Date.now();
   const snap = {
     fetchedAtMs: nowMs - 60000,
-    pools: [{
-      poolKey: 'shared_gemini_main',
-      buckets: [
-        { windowKey: '5h', remainingFraction: 0.85, resetAtMs: nowMs + 3 * 3600 * 1000 },
-        { windowKey: 'weekly', remainingFraction: 0.92, resetAtMs: nowMs + 5 * 86400 * 1000 }
-      ]
-    }]
+    pools: [
+      {
+        poolKey: 'shared_gemini_main',
+        buckets: [
+          { windowKey: '5h', remainingFraction: 0.85, resetAtMs: nowMs + 3 * 3600 * 1000 },
+          { windowKey: 'weekly', remainingFraction: 0.92, resetAtMs: nowMs + 5 * 86400 * 1000 }
+        ]
+      }
+    ]
   };
 
   let api = null;
   try {
     api = createUsageBillingCenter({
-      t: k => k,
+      t: (k) => k,
       locale: () => 'zh-CN',
       now: () => nowMs,
       preferences: () => prefs,
       persist: async (key, val) => {
         persistCalls.push({ key, val });
-        await new Promise(r => setTimeout(r, 15));
+        await new Promise((r) => setTimeout(r, 15));
         if (failNext) return { ok: false };
         prefs[key] = val;
         return { ok: true };
       },
       read: () => ({
-        accounts: [{ email: 'u@example.com', isActive: true, accountScopeKey: 'acct_0123456789abcdef', quotaSnapshot: snap }],
+        accounts: [
+          {
+            email: 'u@example.com',
+            isActive: true,
+            accountScopeKey: 'acct_0123456789abcdef',
+            quotaSnapshot: snap
+          }
+        ],
         scope: 'acct_0123456789abcdef',
         snapshot: snap,
         plan: { tierName: 'Google AI Pro', email: 'u@example.com' },
@@ -822,19 +1237,27 @@ test('4. usage-billing-center.js 布尔开关点击零抽动：Canvas 与容器�
     lowSwitch.dispatchEvent({ type: 'change', bubbles: true });
     assert.equal(lowSwitch.disabled, false, '切换开关时不得置 disabled 引起灰显闪烁');
     assert.equal(lowSwitch.getAttribute('aria-checked'), 'true');
-    await new Promise(r => setTimeout(r, 35));
+    await new Promise((r) => setTimeout(r, 35));
 
     assert.equal(rootMain._innerSetCount, beforeSetCount, '开关切换严禁触发 root.innerHTML 重建');
     assert.equal(rootMain.querySelector('.bh-canvas'), beforeCanvas, 'Canvas 节点引用必须保持不变');
-    assert.equal(rootMain.querySelector('section'), beforeSection, 'Section 根子节点引用必须保持不变');
-    assert.equal(rootMain.querySelector('[data-pref="low"]'), lowSwitch, '开关节点引用必须保持不变');
+    assert.equal(
+      rootMain.querySelector('section'),
+      beforeSection,
+      'Section 根子节点引用必须保持不变'
+    );
+    assert.equal(
+      rootMain.querySelector('[data-pref="low"]'),
+      lowSwitch,
+      '开关节点引用必须保持不变'
+    );
     assert.equal(prefs.usageBilling_low, true);
     assert.equal(rootMain.querySelector('.ub-err').hidden, true);
 
     failNext = true;
     lowSwitch.checked = false;
     lowSwitch.dispatchEvent({ type: 'change', bubbles: true });
-    await new Promise(r => setTimeout(r, 35));
+    await new Promise((r) => setTimeout(r, 35));
 
     assert.equal(rootMain._innerSetCount, beforeSetCount, '失败回滚也严禁触发 root.innerHTML 重建');
     assert.equal(lowSwitch.checked, true, '保存失败时必须原地回滚 checkbox 状态');
@@ -924,11 +1347,24 @@ test('5. context-settings-ui.js 账号页底部开关零整表重建抽动、乐
           status: 'verified',
           verifiedAtMs: nowMs - 60000,
           families: ['Neon', 'Helium', 'Carbon', 'Hydrogen', 'Claude 5.5'],
-          models: ['Gemini Neon', 'Gemini Helium', 'Gemini Carbon', 'Gemini Hydrogen', 'Claude Opus 5.5']
+          models: [
+            'Gemini Neon',
+            'Gemini Helium',
+            'Gemini Carbon',
+            'Gemini Hydrogen',
+            'Claude Opus 5.5'
+          ]
         },
         quotaSnapshot: {
           fetchedAtMs: nowMs - 60000,
-          pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.9, resetAtMs: nowMs + 3 * 3600 * 1000 }] }]
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              buckets: [
+                { windowKey: '5h', remainingFraction: 0.9, resetAtMs: nowMs + 3 * 3600 * 1000 }
+              ]
+            }
+          ]
         }
       },
       {
@@ -943,7 +1379,14 @@ test('5. context-settings-ui.js 账号页底部开关零整表重建抽动、乐
         lastQuotaUpdatedAtMs: oldTs,
         quotaSnapshot: {
           fetchedAtMs: oldTs,
-          pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.5, resetAtMs: oldTs + 5 * 3600 * 1000 }] }]
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              buckets: [
+                { windowKey: '5h', remainingFraction: 0.5, resetAtMs: oldTs + 5 * 3600 * 1000 }
+              ]
+            }
+          ]
         }
       }
     ]
@@ -957,17 +1400,32 @@ test('5. context-settings-ui.js 账号页底部开关零整表重建抽动、乐
   });
   ctxUi.renderHostAccountsPage(root, accountsData);
 
-  assert.equal(root.querySelectorAll('[data-ag-active-avatar-hat]').length, 0, '头像不得渲染或残留任何帽饰 DOM');
+  assert.equal(
+    root.querySelectorAll('[data-ag-active-avatar-hat]').length,
+    0,
+    '头像不得渲染或残留任何帽饰 DOM'
+  );
 
   const beforeRowItems = rowsBox.querySelectorAll('.ag-ac-item');
   assert.equal(beforeRowItems.length, 2);
   const ultraRowRef = beforeRowItems[0];
   const standbyRowRef = beforeRowItems[1];
 
-  const ultraBadges = ultraRowRef.querySelectorAll('[data-ac-model-badge]').map(n => n.textContent);
-  assert.ok(ultraBadges.includes('Helium'), `Ultra 必须展示实时核实的 Helium 徽标: ${JSON.stringify(ultraBadges)}`);
-  const standbyBadges = standbyRowRef.querySelectorAll('[data-ac-model-badge]').map(n => n.textContent);
-  assert.deepEqual(standbyBadges, ['模型待核实'], `无实时模型列表时不得写死静态标签: ${JSON.stringify(standbyBadges)}`);
+  const ultraBadges = ultraRowRef
+    .querySelectorAll('[data-ac-model-badge]')
+    .map((n) => n.textContent);
+  assert.ok(
+    ultraBadges.includes('Helium'),
+    `Ultra 必须展示实时核实的 Helium 徽标: ${JSON.stringify(ultraBadges)}`
+  );
+  const standbyBadges = standbyRowRef
+    .querySelectorAll('[data-ac-model-badge]')
+    .map((n) => n.textContent);
+  assert.deepEqual(
+    standbyBadges,
+    ['模型待核实'],
+    `无实时模型列表时不得写死静态标签: ${JSON.stringify(standbyBadges)}`
+  );
 
   directSw.click();
   assert.equal(dqModal.hidden, false);
@@ -975,18 +1433,43 @@ test('5. context-settings-ui.js 账号页底部开关零整表重建抽动、乐
   assert.equal(directSw.getAttribute('aria-checked'), 'true');
   assert.equal(directSw.classList.contains('is-on'), true);
   assert.equal(backupNote.hidden, true);
-  assert.equal(changeEvents.some(e => e.k === 'directBackupAccountQuotaQueryEnabled' && e.v === true), true);
+  assert.equal(
+    changeEvents.some((e) => e.k === 'directBackupAccountQuotaQueryEnabled' && e.v === true),
+    true
+  );
 
-  ctxUi.renderHostAccountsPage(root, { ...accountsData, directBackupAccountQuotaQueryEnabled: false });
-  assert.equal(directSw.getAttribute('aria-checked'), 'true', '短时乐观写锁期内不得被滞后旧回包弹回');
+  ctxUi.renderHostAccountsPage(root, {
+    ...accountsData,
+    directBackupAccountQuotaQueryEnabled: false
+  });
+  assert.equal(
+    directSw.getAttribute('aria-checked'),
+    'true',
+    '短时乐观写锁期内不得被滞后旧回包弹回'
+  );
 
-  ctxUi.renderHostAccountsPage(root, { ...accountsData, directBackupAccountQuotaQueryEnabled: true });
+  ctxUi.renderHostAccountsPage(root, {
+    ...accountsData,
+    directBackupAccountQuotaQueryEnabled: true
+  });
   const afterRowItems = rowsBox.querySelectorAll('.ag-ac-item');
   assert.equal(afterRowItems.length, 2);
-  assert.equal(afterRowItems[0], ultraRowRef, '切换直连开关时账号列表行 DOM 引用必须保持不变（零抽动）');
-  assert.equal(afterRowItems[1], standbyRowRef, '切换直连开关时备用账号行 DOM 引用必须保持不变（零抽动）');
+  assert.equal(
+    afterRowItems[0],
+    ultraRowRef,
+    '切换直连开关时账号列表行 DOM 引用必须保持不变（零抽动）'
+  );
+  assert.equal(
+    afterRowItems[1],
+    standbyRowRef,
+    '切换直连开关时备用账号行 DOM 引用必须保持不变（零抽动）'
+  );
   const standbyRfBtn = standbyRowRef.querySelector('[data-ac-op="refresh"]');
-  assert.equal(standbyRfBtn.getAttribute('data-can-refresh'), 'true', '开启直连开关后原地刷新按钮必须变为可刷新态');
+  assert.equal(
+    standbyRfBtn.getAttribute('data-can-refresh'),
+    'true',
+    '开启直连开关后原地刷新按钮必须变为可刷新态'
+  );
 
   const freshTs = Date.now() + 500;
   let overviewFetchCalls = 0;
@@ -1007,13 +1490,23 @@ test('5. context-settings-ui.js 账号页底部开关零整表重建抽动、乐
             },
             quotaSnapshot: {
               fetchedAtMs: freshTs,
-              pools: [{
-                poolKey: 'shared_gemini_main',
-                buckets: [
-                  { windowKey: '5h', remainingFraction: 0.84, resetAtMs: freshTs + 4 * 3600 * 1000 },
-                  { windowKey: 'weekly', remainingFraction: 0.91, resetAtMs: freshTs + 6 * 86400 * 1000 }
-                ]
-              }]
+              pools: [
+                {
+                  poolKey: 'shared_gemini_main',
+                  buckets: [
+                    {
+                      windowKey: '5h',
+                      remainingFraction: 0.84,
+                      resetAtMs: freshTs + 4 * 3600 * 1000
+                    },
+                    {
+                      windowKey: 'weekly',
+                      remainingFraction: 0.91,
+                      resetAtMs: freshTs + 6 * 86400 * 1000
+                    }
+                  ]
+                }
+              ]
             }
           }
         ]
@@ -1022,22 +1515,35 @@ test('5. context-settings-ui.js 账号页底部开关零整表重建抽动、乐
   };
 
   ctxUi.beginAccountQuotaRefreshMotion(root, 'standby@example.com');
-  assert.equal(standbyRowRef.querySelector('[data-ac-op="refresh"]').classList.contains('is-spinning'), true);
+  assert.equal(
+    standbyRowRef.querySelector('[data-ac-op="refresh"]').classList.contains('is-spinning'),
+    true
+  );
 
   ctxUi.completeAccountQuotaRefreshMotion(root, 'standby@example.com', {
     ok: true,
     data: { ...accountsData, directBackupAccountQuotaQueryEnabled: true }
   });
-  await new Promise(r => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 60));
 
   assert.equal(overviewFetchCalls, 1, '收到滞后快照时必须自动补拉一次 getAccountsOverview()');
-  const updatedStandbyRow = rowsBox.querySelector('.ag-ac-item[data-account-email="standby@example.com"]');
+  const updatedStandbyRow = rowsBox.querySelector(
+    '.ag-ac-item[data-account-email="standby@example.com"]'
+  );
   assert.ok(updatedStandbyRow, '刷新后必须存在备用账号行');
-  const updatedPctText = updatedStandbyRow.querySelector('[data-bar-key="gemini:5h"]')?.querySelector('.ag-ac-pool-pct')?.textContent;
+  const updatedPctText = updatedStandbyRow
+    .querySelector('[data-bar-key="gemini:5h"]')
+    ?.querySelector('.ag-ac-pool-pct')?.textContent;
   assert.equal(updatedPctText, '84%', '刷新后必须立即展示最新 5H 实时百分比而非旧的 ≈ 已重置');
   const updatedLastText = updatedStandbyRow.querySelector('.ag-ac-last-cell')?.textContent || '';
-  assert.match(updatedLastText, /刚刚/, `刷新后必须展示「刚刚」最新刷新时间，实测: ${updatedLastText}`);
-  const updatedModelBadges = updatedStandbyRow.querySelectorAll('[data-ac-model-badge]').map(n => n.textContent);
+  assert.match(
+    updatedLastText,
+    /刚刚/,
+    `刷新后必须展示「刚刚」最新刷新时间，实测: ${updatedLastText}`
+  );
+  const updatedModelBadges = updatedStandbyRow
+    .querySelectorAll('[data-ac-model-badge]')
+    .map((n) => n.textContent);
   assert.deepEqual(updatedModelBadges, ['Neon', 'Carbon', 'Hydrogen', 'Claude 5.5']);
 });
 
@@ -1066,13 +1572,21 @@ test('6. context-settings-ui.js 通用设置页布尔开关原地乐观切换 + 
 
   const beforeSwRef = nsRoot.querySelector('#ag-ns-sw-hoverCardsEnabled');
   sw.click();
-  assert.equal(sw.getAttribute('aria-checked'), 'true', '点击开关必须第一时间原地更新 aria-checked');
+  assert.equal(
+    sw.getAttribute('aria-checked'),
+    'true',
+    '点击开关必须第一时间原地更新 aria-checked'
+  );
   assert.equal(sw.classList.contains('is-on'), true, '点击开关必须第一时间原地更新 is-on 类名');
   assert.equal(changes.length, 1);
   assert.deepEqual(changes[0], { k: 'hoverCardsEnabled', v: true });
 
   ctxUi.renderContextSettingsUI(root, { settings: { hoverCardsEnabled: false }, status: {} });
-  assert.equal(nsRoot.querySelector('#ag-ns-sw-hoverCardsEnabled'), beforeSwRef, '设置页开关切换绝不可重建 DOM 节点');
+  assert.equal(
+    nsRoot.querySelector('#ag-ns-sw-hoverCardsEnabled'),
+    beforeSwRef,
+    '设置页开关切换绝不可重建 DOM 节点'
+  );
   assert.equal(sw.getAttribute('aria-checked'), 'true', '短时乐观写锁期间不得被滞后旧配置弹回抽动');
 
   ctxUi.renderContextSettingsUI(root, {
@@ -1081,4 +1595,3 @@ test('6. context-settings-ui.js 通用设置页布尔开关原地乐观切换 + 
   });
   assert.equal(sw.getAttribute('aria-checked'), 'false', '持久化明确失败时必须回滚开关状态');
 });
-

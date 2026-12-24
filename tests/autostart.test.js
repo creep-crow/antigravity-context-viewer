@@ -68,7 +68,10 @@ test('autostart 3: LaunchAgent plist 结构正确并转义特殊字符', () => {
     homeDir: '/tmp/home',
     logPath: '/tmp/home/Library/Logs/ag.log'
   });
-  assert.match(plist, /<key>Label<\/key>\s*<string>com\.elviscjn\.antigravity-context-meter<\/string>/);
+  assert.match(
+    plist,
+    /<key>Label<\/key>\s*<string>com\.elviscjn\.antigravity-context-meter<\/string>/
+  );
   assert.match(plist, /<key>RunAtLoad<\/key>\s*<true\/>/);
   assert.match(plist, /<key>KeepAlive<\/key>\s*<false\/>/);
   assert.match(plist, /<string>\/opt\/node &amp; co\/bin\/node<\/string>/);
@@ -83,7 +86,14 @@ test('autostart 3: LaunchAgent plist 结构正确并转义特殊字符', () => {
 test('autostart 4: darwin 启用/幂等/停用全流程只写临时目录', async () => {
   const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-autostart-'));
   const { exec, calls } = makeExecStub();
-  const opts = { platform: 'darwin', homeDir, exec, scriptPath: path.join(homeDir, 'cli.js'), nodePath: '/opt/homebrew/bin/node', port: 58322 };
+  const opts = {
+    platform: 'darwin',
+    homeDir,
+    exec,
+    scriptPath: path.join(homeDir, 'cli.js'),
+    nodePath: '/opt/homebrew/bin/node',
+    port: 58322
+  };
 
   try {
     const befores = getAutostartStatus({ platform: 'darwin', homeDir });
@@ -126,17 +136,28 @@ test('autostart 5: linux 平台明确返回 unsupported，不产生任何写入'
 });
 
 test('autostart 6: Windows Run 键写入带引号的命令并支持状态读取与移除', async () => {
-  const cmd = buildWindowsRunCommand({ nodePath: 'C:\\Program Files\\nodejs\\node.exe', scriptPath: 'C:\\tools\\cli.js', port: 58322 });
+  const cmd = buildWindowsRunCommand({
+    nodePath: 'C:\\Program Files\\nodejs\\node.exe',
+    scriptPath: 'C:\\tools\\cli.js',
+    port: 58322
+  });
   assert.equal(cmd, '"C:\\Program Files\\nodejs\\node.exe" C:\\tools\\cli.js watch --port 58322');
 
   const { exec, calls } = makeExecStub({
-    'reg query': 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    AntigravityContextMeter    REG_SZ    C:\\node.exe cli.js watch\r\n'
+    'reg query':
+      'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    AntigravityContextMeter    REG_SZ    C:\\node.exe cli.js watch\r\n'
   });
   const status = getAutostartStatus({ platform: 'win32', homeDir: 'C:\\Users\\a', exec });
   assert.equal(status.enabled, true);
   assert.equal(status.command, 'C:\\node.exe cli.js watch');
 
-  const enabled = await enableAutostart({ platform: 'win32', homeDir: 'C:\\Users\\a', exec, nodePath: 'C:\\node.exe', scriptPath: 'C:\\tools\\cli.js' });
+  const enabled = await enableAutostart({
+    platform: 'win32',
+    homeDir: 'C:\\Users\\a',
+    exec,
+    nodePath: 'C:\\node.exe',
+    scriptPath: 'C:\\tools\\cli.js'
+  });
   assert.equal(enabled.ok, true);
   assert.equal(enabled.action, 'already_enabled');
 
@@ -146,7 +167,14 @@ test('autostart 6: Windows Run 键写入带引号的命令并支持状态读取�
 
 test('autostart 7: Windows 未写入时启用会调用 reg add 携带 /f', async () => {
   const { exec, calls } = makeExecStub({ 'reg query': new Error('not found') });
-  const res = await enableAutostart({ platform: 'win32', homeDir: 'C:\\Users\\a', exec, nodePath: 'C:\\node.exe', scriptPath: 'C:\\tools\\cli.js', port: 58322 });
+  const res = await enableAutostart({
+    platform: 'win32',
+    homeDir: 'C:\\Users\\a',
+    exec,
+    nodePath: 'C:\\node.exe',
+    scriptPath: 'C:\\tools\\cli.js',
+    port: 58322
+  });
   assert.equal(res.ok, true);
   assert.equal(res.action, 'enabled');
   const addCall = calls.find((c) => c[0] === 'reg' && c[1] === 'add');
@@ -165,7 +193,13 @@ test('autostart 8: Node 查找优先当前运行 Node(排除 Electron)，其次 
     _isElectron: false,
     _execPath: nvmNode,
     env: { PATH: '/Users/dev/.volta/bin:/usr/local/bin:/usr/bin' },
-    _existsSync: (p) => [nvmNode, '/Users/dev/.volta/bin/node', '/opt/homebrew/bin/node', '/usr/local/bin/node'].includes(p),
+    _existsSync: (p) =>
+      [
+        nvmNode,
+        '/Users/dev/.volta/bin/node',
+        '/opt/homebrew/bin/node',
+        '/usr/local/bin/node'
+      ].includes(p),
     _probeNodeVersion: (p) => (p === nvmNode ? 'v24.14.0\n' : 'v17.9.0\n')
   });
   assert.equal(pickedCurrent, nvmNode);
@@ -197,7 +231,8 @@ test('autostart 8: Node 查找优先当前运行 Node(排除 Electron)，其次 
     _isElectron: true,
     _execPath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
     env: { PATH: '/Users/dev/.broken/bin:/usr/bin' },
-    _existsSync: (p) => ['/Users/dev/.broken/bin/node', '/usr/local/bin/node', '/opt/homebrew/bin/node'].includes(p),
+    _existsSync: (p) =>
+      ['/Users/dev/.broken/bin/node', '/usr/local/bin/node', '/opt/homebrew/bin/node'].includes(p),
     _execFileSync: (bin) => {
       if (bin === '/Users/dev/.broken/bin/node') throw new Error('dyld error');
       if (bin === '/opt/homebrew/bin/node') return 'v22.3.9\n';
@@ -262,7 +297,9 @@ test('autostart 9: macOS 启动器重装仅清理插件旧入口保留用户文�
     assert.equal(fs.existsSync(legacyEntry), false);
     assert.equal(fs.existsSync(path.join(macosDir, 'launch-antigravity-meter')), true);
     assert.equal(fs.existsSync(userFile), true);
-    assert.ok(signCalls.some((c) => c[0] === 'codesign' && c.includes('--force') && c.includes('--sign')));
+    assert.ok(
+      signCalls.some((c) => c[0] === 'codesign' && c.includes('--force') && c.includes('--sign'))
+    );
 
     const nativeSignCalls = [];
     const nativeRes = installNativeMacLauncherApp({
@@ -319,11 +356,14 @@ test('autostart 10: 支持 --no-launch/--relaunch/--chinese 与可选 KeepAlive�
     assert.ok(args.includes('--relaunch'));
     assert.ok(args.includes('--chinese'));
 
-    saveModulesConfig({
-      modules: {
-        chinese: { enabled: true, language: 'zh-CN', brandTitle: 'english' }
-      }
-    }, { stateDir });
+    saveModulesConfig(
+      {
+        modules: {
+          chinese: { enabled: true, language: 'zh-CN', brandTitle: 'english' }
+        }
+      },
+      { stateDir }
+    );
 
     const { exec } = makeExecStub();
     const res = await enableAutostart({
@@ -429,7 +469,8 @@ test('autostart 11: macOS Homebrew Cellar Node 优先解析同前缀稳定入口
     _isElectron: false,
     _execPath: armCellar,
     env: { PATH: '/opt/homebrew/bin:/usr/bin' },
-    _existsSync: (p) => [armCellar, '/opt/homebrew/bin/node', '/opt/homebrew/opt/node/bin/node'].includes(p),
+    _existsSync: (p) =>
+      [armCellar, '/opt/homebrew/bin/node', '/opt/homebrew/opt/node/bin/node'].includes(p),
     _realpathSync: (p) => {
       if (p === '/opt/homebrew/bin/node' || p === '/opt/homebrew/opt/node/bin/node') {
         return '/opt/homebrew/Cellar/node/22.15.0/bin/node';
@@ -572,7 +613,10 @@ test('autostart 12: macOS LaunchAgent 在 KeepAlive 模式下保持 ProcessType=
 </plist>`;
     const fixedMinimal = upgradeLegacyLaunchAgentPlist(minimalLegacy);
     assert.equal(needsLaunchAgentPlistUpgrade(fixedMinimal), false);
-    assert.match(fixedMinimal, /<key>HOME<\/key>\s*<string>\/tmp\/home<\/string>\s*<\/dict>\s*<key>ProcessType<\/key>\s*<string>Interactive<\/string>\s*<key>AbandonProcessGroup<\/key>\s*<true\/>\s*<\/dict>\s*<\/plist>/);
+    assert.match(
+      fixedMinimal,
+      /<key>HOME<\/key>\s*<string>\/tmp\/home<\/string>\s*<\/dict>\s*<key>ProcessType<\/key>\s*<string>Interactive<\/string>\s*<key>AbandonProcessGroup<\/key>\s*<true\/>\s*<\/dict>\s*<\/plist>/
+    );
   } finally {
     fs.rmSync(tmpHome, { recursive: true, force: true });
   }

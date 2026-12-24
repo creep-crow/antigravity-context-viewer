@@ -84,14 +84,14 @@ Salva preset separati per modalità Compatta e Completa. Gestisci limiti per mod
 
 ## Architettura e guida rapida
 
-| Attività | Dove trovare | Fonte e limiti |
-| --- | --- | --- |
+| Attività            | Dove trovare                                             | Fonte e limiti                                                                 |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Ispeziona richiesta | Intestazione sessione → Anatomia contesto / Flusso turni | Dati della sessione corrente e sorgenti disponibili. Il timer cache è stimato. |
-| Rivedi utilizzo | Profilo utilizzo e Riepilogo contesto | Registro SQLite locale. I valori API sono stime, non addebiti. |
-| Controlla quote | Impostazioni → Account e quote | Istantanee client; gli account inattivi possono non essere aggiornati. |
-| Imposta budget | Impostazioni → Modelli → Impostazioni per modello | Il proxy locale CloudCode applica i limiti nel perimetro client/server. |
-| Recupera contesto | Impostazioni → Context Viewer → Compattazione e core | Rehydrate utilizza Python per ripristinare fino a 45 KB dallo storico locale. |
-| Cambia interfaccia | Impostazioni → Context Viewer → Lingua e info | 21 lingue del pannello e tema scuro, chiaro o di sistema. |
+| Rivedi utilizzo     | Profilo utilizzo e Riepilogo contesto                    | Registro SQLite locale. I valori API sono stime, non addebiti.                 |
+| Controlla quote     | Impostazioni → Account e quote                           | Istantanee client; gli account inattivi possono non essere aggiornati.         |
+| Imposta budget      | Impostazioni → Modelli → Impostazioni per modello        | Il proxy locale CloudCode applica i limiti nel perimetro client/server.        |
+| Recupera contesto   | Impostazioni → Context Viewer → Compattazione e core     | Rehydrate utilizza Python per ripristinare fino a 45 KB dallo storico locale.  |
+| Cambia interfaccia  | Impostazioni → Context Viewer → Lingua e info            | 21 lingue del pannello e tema scuro, chiaro o di sistema.                      |
 
 ## Ambito, compatibilità e lingue
 
@@ -133,6 +133,7 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Regole per agenti IA (vedi [`AGENTS.md`](../../AGENTS.md))**:
+>
 > - **Zero dipendenze esterne**: Motore ASAR in Node.js puro ([`lib/asar-engine.js`](../../lib/asar-engine.js)); nessun `npm install`.
 > - **Ambito di `node cli.js live`**: L’iniezione CDP aggiorna solo il renderer front-end; non ricarica `lib/meter-main.js` né i moduli di background.
 > - **Non terminare l’host dalla sessione**: Lascia che l’utente riavvii `Antigravity.exe` manualmente prima di verificare `status`.
@@ -208,7 +209,6 @@ Verificata su **Visual Studio Code** con 21 lingue e isolamento rigoroso per wor
 - **Limiti**: Barra di stato, barra laterale, scheda completa, esportazione sessione e apertura diretta di file locali memoria/skill/MCP. Funzioni solo desktop escluse.
 
 </details>
-
 
 ---
 

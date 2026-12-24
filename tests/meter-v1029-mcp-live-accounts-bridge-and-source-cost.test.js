@@ -39,73 +39,80 @@ test('v1.0.29 切片 6-1: MCP 直接接入真实 AccountsManager.getOverviewStat
       refreshToken: '1//secret_backup_refresh_789012'
     });
 
-    mgr.syncActiveHostQuotaSnapshot({
-      fetchedAtMs: nowMs,
-      userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
-      snapshot: {
-        syncState: 'fresh',
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            title: 'Gemini',
-            remainingFraction: 0.10,
-            buckets: [
-              { windowKey: 'five_hour', remainingFraction: 0.10, resetTimeIso: reset5hIso },
-              { windowKey: 'weekly', remainingFraction: 0.17, resetAtMs: reset7dMs }
-            ]
-          },
-          {
-            poolKey: 'shared_3p_pool',
-            title: 'Claude / GPT',
-            noPermission: true,
-            remainingFraction: 0,
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0 }
-            ]
-          }
-        ]
-      }
-    }, 'active.pro@example.com');
+    mgr.syncActiveHostQuotaSnapshot(
+      {
+        fetchedAtMs: nowMs,
+        userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
+        snapshot: {
+          syncState: 'fresh',
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.1,
+              buckets: [
+                { windowKey: 'five_hour', remainingFraction: 0.1, resetTimeIso: reset5hIso },
+                { windowKey: 'weekly', remainingFraction: 0.17, resetAtMs: reset7dMs }
+              ]
+            },
+            {
+              poolKey: 'shared_3p_pool',
+              title: 'Claude / GPT',
+              noPermission: true,
+              remainingFraction: 0,
+              buckets: [{ windowKey: '5h', remainingFraction: 0 }]
+            }
+          ]
+        }
+      },
+      'active.pro@example.com'
+    );
 
-    mgr.syncActiveHostQuotaSnapshot({
-      fetchedAtMs: nowMs,
-      userTier: { id: 'g1-ultra-5x', name: 'Google AI Ultra 5x' },
-      snapshot: {
-        syncState: 'fresh',
-        pools: [
-          {
-            poolKey: 'shared_gemini_main',
-            title: 'Gemini',
-            remainingFraction: 0.88,
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0.92, resetTimeIso: reset5hIso },
-              { windowKey: '7d', remainingFraction: 0.88, resetAtMs: reset7dMs }
-            ]
-          },
-          {
-            poolKey: 'shared_3p_pool',
-            title: 'Claude / GPT',
-            remainingFraction: 0.94,
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0.96, resetTimeIso: reset5hIso },
-              { windowKey: 'weekly', remainingFraction: 0.94, resetAtMs: reset7dMs }
-            ]
-          }
-        ]
-      }
-    }, 'backup.ultra@example.com');
+    mgr.syncActiveHostQuotaSnapshot(
+      {
+        fetchedAtMs: nowMs,
+        userTier: { id: 'g1-ultra-5x', name: 'Google AI Ultra 5x' },
+        snapshot: {
+          syncState: 'fresh',
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.88,
+              buckets: [
+                { windowKey: '5h', remainingFraction: 0.92, resetTimeIso: reset5hIso },
+                { windowKey: '7d', remainingFraction: 0.88, resetAtMs: reset7dMs }
+              ]
+            },
+            {
+              poolKey: 'shared_3p_pool',
+              title: 'Claude / GPT',
+              remainingFraction: 0.94,
+              buckets: [
+                { windowKey: '5h', remainingFraction: 0.96, resetTimeIso: reset5hIso },
+                { windowKey: 'weekly', remainingFraction: 0.94, resetAtMs: reset7dMs }
+              ]
+            }
+          ]
+        }
+      },
+      'backup.ultra@example.com'
+    );
 
     const storeFile = path.join(tmpDir, 'accounts_v1.json');
     const rawStore = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
     rawStore.activeAccountEmail = 'active.pro@example.com';
     fs.writeFileSync(storeFile, JSON.stringify(rawStore, null, 2), 'utf8');
 
-    const rpcRes = await mcp.handleMcpJsonRpcMessage({
-      jsonrpc: '2.0',
-      id: 42,
-      method: 'tools/call',
-      params: { name: 'get_accounts_quota', arguments: {} }
-    }, { accountsManager: mgr, nowMs });
+    const rpcRes = await mcp.handleMcpJsonRpcMessage(
+      {
+        jsonrpc: '2.0',
+        id: 42,
+        method: 'tools/call',
+        params: { name: 'get_accounts_quota', arguments: {} }
+      },
+      { accountsManager: mgr, nowMs }
+    );
 
     assert.equal(rpcRes.result.isError, false);
     const sc = rpcRes.result.structuredContent;
@@ -127,7 +134,12 @@ test('v1.0.29 切片 6-1: MCP 直接接入真实 AccountsManager.getOverviewStat
     assert.equal(sc.recommendedFallback.quotas.claude7dPct, 94);
     assert.equal(sc.recommendedFallback.compositeScore, 93);
 
-    for (const forbidden of ['active.pro@example.com', 'backup.ultra@example.com', 'ya29.secret', '1//secret']) {
+    for (const forbidden of [
+      'active.pro@example.com',
+      'backup.ultra@example.com',
+      'ya29.secret',
+      '1//secret'
+    ]) {
       assert.equal(rawText.includes(forbidden), false, `MCP 输出严禁包含敏感信息: ${forbidden}`);
     }
   } finally {
@@ -194,9 +206,16 @@ test('v1.0.29 切片 6-2: collectTokenHistoryAsync 单遍分源成本统计兼�
     const deskCost = history.costEstimateBySource?.desktop?.pricedCostUSD || 0;
     const cliCost = history.costEstimateBySource?.cli?.pricedCostUSD || 0;
     assert.equal(history.costEstimateBySource?.desktop?.pricedRequestsCount, 1);
-    assert.equal(history.costEstimateBySource?.cli?.pricedRequestsCount, 1, '大写 CLI 必须被正确计入 costEstimateBySource.cli');
+    assert.equal(
+      history.costEstimateBySource?.cli?.pricedRequestsCount,
+      1,
+      '大写 CLI 必须被正确计入 costEstimateBySource.cli'
+    );
     assert.ok(cliCost > 0 && deskCost > 0);
-    assert.ok(Math.abs(allCost - (deskCost + cliCost)) < 1e-6, `成本分源应严格守恒: all=${allCost}, desk+cli=${deskCost + cliCost}`);
+    assert.ok(
+      Math.abs(allCost - (deskCost + cliCost)) < 1e-6,
+      `成本分源应严格守恒: all=${allCost}, desk+cli=${deskCost + cliCost}`
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

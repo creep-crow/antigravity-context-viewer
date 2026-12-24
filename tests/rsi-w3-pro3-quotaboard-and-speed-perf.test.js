@@ -12,8 +12,14 @@ const core = require('../lib/meter-core');
 const AGModelSpeedCompare = require('../src/renderer/model-speed-compare');
 
 const ROOT = path.resolve(__dirname, '..');
-const QUOTA_BOARD_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-board.js'), 'utf8');
-const SPEED_COMPARE_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'model-speed-compare.js'), 'utf8');
+const QUOTA_BOARD_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'quota-board.js'),
+  'utf8'
+);
+const SPEED_COMPARE_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'model-speed-compare.js'),
+  'utf8'
+);
 
 function createInteractiveDomEnv(opts = {}) {
   let nowMs = Number(opts.startMs) || 1000;
@@ -78,7 +84,17 @@ function createInteractiveDomEnv(opts = {}) {
     const roots = [];
     const stack = [];
     const tokenRe = /<\/?([a-zA-Z0-9-]+)([^>]*)>|([^<]+)/g;
-    const voidTags = new Set(['input', 'br', 'hr', 'img', 'path', 'line', 'circle', 'rect', 'stop']);
+    const voidTags = new Set([
+      'input',
+      'br',
+      'hr',
+      'img',
+      'path',
+      'line',
+      'circle',
+      'rect',
+      'stop'
+    ]);
     let match;
     while ((match = tokenRe.exec(String(html || ''))) !== null) {
       const full = match[0];
@@ -107,7 +123,14 @@ function createInteractiveDomEnv(opts = {}) {
       let am;
       while ((am = attrRe.exec(attrPart)) !== null) {
         const k = am[1];
-        const rawVal = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
+        const rawVal =
+          am[2] !== undefined
+            ? am[2]
+            : am[3] !== undefined
+              ? am[3]
+              : am[4] !== undefined
+                ? am[4]
+                : '';
         const val = decodeHtmlEntities(rawVal);
         if (k === 'style') {
           for (const part of val.split(';')) {
@@ -136,30 +159,33 @@ function createInteractiveDomEnv(opts = {}) {
 
   function makeStyleObj() {
     const props = new Map();
-    return new Proxy({
-      cssText: '',
-      setProperty(k, v) {
-        const key = String(k);
-        const val = String(v ?? '');
-        props.set(key, val);
-        this[key] = val;
-        const camel = key.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
-        if (camel !== key) this[camel] = val;
+    return new Proxy(
+      {
+        cssText: '',
+        setProperty(k, v) {
+          const key = String(k);
+          const val = String(v ?? '');
+          props.set(key, val);
+          this[key] = val;
+          const camel = key.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+          if (camel !== key) this[camel] = val;
+        },
+        getPropertyValue(k) {
+          return props.has(String(k)) ? props.get(String(k)) : this[k] || '';
+        },
+        removeProperty(k) {
+          props.delete(String(k));
+          delete this[k];
+        }
       },
-      getPropertyValue(k) {
-        return props.has(String(k)) ? props.get(String(k)) : (this[k] || '');
-      },
-      removeProperty(k) {
-        props.delete(String(k));
-        delete this[k];
+      {
+        set(target, prop, value) {
+          target[prop] = value;
+          if (typeof prop === 'string') props.set(prop, String(value ?? ''));
+          return true;
+        }
       }
-    }, {
-      set(target, prop, value) {
-        target[prop] = value;
-        if (typeof prop === 'string') props.set(prop, String(value ?? ''));
-        return true;
-      }
-    });
+    );
   }
 
   function propagateConnect(node, connected) {
@@ -174,7 +200,10 @@ function createInteractiveDomEnv(opts = {}) {
     if (!s) return false;
     if (s.startsWith('#')) return node.id === s.slice(1);
     if (s.startsWith('.')) {
-      return s.slice(1).split('.').every((cls) => node.classList.contains(cls));
+      return s
+        .slice(1)
+        .split('.')
+        .every((cls) => node.classList.contains(cls));
     }
     const attrMatch = s.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
     if (attrMatch) {
@@ -187,8 +216,13 @@ function createInteractiveDomEnv(opts = {}) {
     }
     const tagCls = s.match(/^([a-zA-Z0-9-]+)((?:\.[a-zA-Z0-9_-]+)+)$/);
     if (tagCls) {
-      return node.tagName.toLowerCase() === tagCls[1].toLowerCase()
-        && tagCls[2].slice(1).split('.').every((cls) => node.classList.contains(cls));
+      return (
+        node.tagName.toLowerCase() === tagCls[1].toLowerCase() &&
+        tagCls[2]
+          .slice(1)
+          .split('.')
+          .every((cls) => node.classList.contains(cls))
+      );
     }
     return node.tagName.toLowerCase() === s.toLowerCase();
   }
@@ -206,7 +240,9 @@ function createInteractiveDomEnv(opts = {}) {
       tagName: String(tag || 'div').toUpperCase(),
       ownerDocument: ownerDoc,
       parentNode: null,
-      get parentElement() { return this.parentNode; },
+      get parentElement() {
+        return this.parentNode;
+      },
       children,
       style,
       dataset: {},
@@ -220,32 +256,51 @@ function createInteractiveDomEnv(opts = {}) {
       clientHeight: 360,
       _text: '',
       _html: '',
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const val = String(v || '');
         attrs.set('id', val);
         if (val) ownerDoc._byId.set(val, el);
       },
-      get className() { return Array.from(classSet).join(' '); },
+      get className() {
+        return Array.from(classSet).join(' ');
+      },
       set className(v) {
         classSet.clear();
-        for (const tok of String(v || '').split(/\s+/).filter(Boolean)) classSet.add(tok);
+        for (const tok of String(v || '')
+          .split(/\s+/)
+          .filter(Boolean))
+          classSet.add(tok);
       },
       classList: {
-        add(...cs) { for (const c of cs) if (c) classSet.add(c); },
-        remove(...cs) { for (const c of cs) classSet.delete(c); },
-        contains(c) { return classSet.has(c); },
+        add(...cs) {
+          for (const c of cs) if (c) classSet.add(c);
+        },
+        remove(...cs) {
+          for (const c of cs) classSet.delete(c);
+        },
+        contains(c) {
+          return classSet.has(c);
+        },
         toggle(c, force) {
           if (force === undefined) {
-            if (classSet.has(c)) { classSet.delete(c); return false; }
+            if (classSet.has(c)) {
+              classSet.delete(c);
+              return false;
+            }
             classSet.add(c);
             return true;
           }
-          if (force) classSet.add(c); else classSet.delete(c);
+          if (force) classSet.add(c);
+          else classSet.delete(c);
           return Boolean(force);
         }
       },
-      get firstChild() { return children[0] || null; },
+      get firstChild() {
+        return children[0] || null;
+      },
       get textContent() {
         if (!children.length) return el._text;
         return el._text + children.map((c) => c.textContent).join('');
@@ -258,7 +313,9 @@ function createInteractiveDomEnv(opts = {}) {
         }
         children.length = 0;
       },
-      get innerHTML() { return el._html; },
+      get innerHTML() {
+        return el._html;
+      },
       set innerHTML(v) {
         el._html = String(v ?? '');
         for (const c of children) {
@@ -333,13 +390,22 @@ function createInteractiveDomEnv(opts = {}) {
           target: ev.target || el,
           stopped: false,
           defaultPrevented: false,
-          stopPropagation() { this.stopped = true; },
-          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() {
+            this.stopped = true;
+          },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
           ...ev
         };
         const list = listeners.get(event.type);
         if (list) for (const fn of Array.from(list)) fn(event);
-        if (!event.stopped && event.bubbles !== false && el.parentNode && typeof el.parentNode.dispatchEvent === 'function') {
+        if (
+          !event.stopped &&
+          event.bubbles !== false &&
+          el.parentNode &&
+          typeof el.parentNode.dispatchEvent === 'function'
+        ) {
           el.parentNode.dispatchEvent(event);
         }
         return event;
@@ -347,7 +413,9 @@ function createInteractiveDomEnv(opts = {}) {
       click() {
         return el.dispatchEvent({ type: 'click' });
       },
-      focus() { ownerDoc.activeElement = el; },
+      focus() {
+        ownerDoc.activeElement = el;
+      },
       blur() {},
       contains(target) {
         if (!target) return false;
@@ -356,12 +424,18 @@ function createInteractiveDomEnv(opts = {}) {
       },
       matches(sel) {
         validateCssSelectorOrThrow(sel);
-        const parts = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean);
         return parts.some((p) => matchSimpleSelector(el, p));
       },
       closest(sel) {
         validateCssSelectorOrThrow(sel);
-        const parts = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean);
         let cur = el;
         while (cur) {
           if (parts.some((p) => matchSimpleSelector(cur, p))) return cur;
@@ -372,7 +446,10 @@ function createInteractiveDomEnv(opts = {}) {
       querySelectorAll(sel) {
         validateCssSelectorOrThrow(sel);
         const results = [];
-        const groups = String(sel || '').split(',').map((p) => p.trim()).filter(Boolean);
+        const groups = String(sel || '')
+          .split(',')
+          .map((p) => p.trim())
+          .filter(Boolean);
         const matchesChain = (node, chain) => {
           const parts = chain.split(/\s+/).filter(Boolean);
           if (!parts.length) return false;
@@ -436,11 +513,21 @@ function createInteractiveDomEnv(opts = {}) {
     visibilityState: 'visible',
     activeElement: null,
     _byId: new Map(),
-    createElement(tag) { return makeEl(tag, doc); },
-    createElementNS(_ns, tag) { return makeEl(tag, doc); },
-    getElementById(id) { return doc._byId.get(String(id)) || null; },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    createElement(tag) {
+      return makeEl(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return makeEl(tag, doc);
+    },
+    getElementById(id) {
+      return doc._byId.get(String(id)) || null;
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -594,7 +681,8 @@ function loadQuotaBoardInEnv(env, extra = {}) {
     currentPanelLanguage: 'en',
     t: (k) => k,
     resolveTheme: () => 'dark',
-    openColorPicker: (slotKey, anchor, title) => openColorPickerCalls.push({ slotKey, anchor, title }),
+    openColorPicker: (slotKey, anchor, title) =>
+      openColorPickerCalls.push({ slotKey, anchor, title }),
     formatCountdownMsCompact: () => '1h 20m',
     formatQuotaWindowTitle: (b) => String(b?.windowKey || '5h'),
     ...extra
@@ -602,7 +690,8 @@ function loadQuotaBoardInEnv(env, extra = {}) {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(
-    QUOTA_BOARD_SRC + '\nthis.__exports = { qbIsDocumentHidden, buildQuotaBoardItemsFromView, createQuotaBoardController, QUOTA_BOARD_MOTION_CSS };',
+    QUOTA_BOARD_SRC +
+      '\nthis.__exports = { qbIsDocumentHidden, buildQuotaBoardItemsFromView, createQuotaBoardController, QUOTA_BOARD_MOTION_CSS };',
     sandbox
   );
   return { ...sandbox.__exports, openColorPickerCalls };
@@ -617,8 +706,22 @@ function makeQuotaSampleView(nowMs) {
         poolKey: 'shared_gemini_main',
         models: ['gemini-4-neon-high'],
         buckets: [
-          { bucketId: 'gemini_weekly', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.82, hasResetTime: true, resetAtMs: nowMs + 86400000 },
-          { bucketId: 'gemini_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.64, hasResetTime: true, resetAtMs: nowMs + 7200000 }
+          {
+            bucketId: 'gemini_weekly',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.82,
+            hasResetTime: true,
+            resetAtMs: nowMs + 86400000
+          },
+          {
+            bucketId: 'gemini_5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.64,
+            hasResetTime: true,
+            resetAtMs: nowMs + 7200000
+          }
         ]
       }
     ]
@@ -642,13 +745,15 @@ function makeSpeedRecordsWithModels(modelSpecs, includeAgentSessions = false) {
         source: 'desktop',
         accountScopeKey: 'acct_main',
         cascadeId: includeAgentSessions ? `sess-${sp.key}-${sessionIdx}` : undefined,
-        stepIndex: includeAgentSessions ? ((i % 4) + 1) : undefined,
+        stepIndex: includeAgentSessions ? (i % 4) + 1 : undefined,
         model: sp.name,
         modelKey: sp.key,
         modelLabel: sp.name,
         effort: sp.effort || 'High',
         date: `2026-12-${String(1 + (i % 10)).padStart(2, '0')}`,
-        timestamp: Date.parse(`2026-12-${String(1 + (i % 10)).padStart(2, '0')}T09:${String(i).padStart(2, '0')}:00Z`),
+        timestamp: Date.parse(
+          `2026-12-${String(1 + (i % 10)).padStart(2, '0')}T09:${String(i).padStart(2, '0')}:00Z`
+        ),
         inputTokens: 1600,
         cacheReadTokens: 2000,
         outputTokens: outTok,
@@ -783,7 +888,10 @@ test('R3-09: startPendingNetworkScan and tickLiveCountdowns stop rAF idle spin w
   assert.equal(env.rafQueue.size, 0);
 
   ctrl.destroy();
-  assert.equal(env.resizeObservers.every((ro) => ro.disconnected), true);
+  assert.equal(
+    env.resizeObservers.every((ro) => ro.disconnected),
+    true
+  );
   assert.ok(runId > 0);
 });
 
@@ -924,7 +1032,10 @@ test('R3-10: 120ms visibility cache eliminates layout thrashing during race and 
 
   assert.equal(cmp.getActiveDiagnostics().wfRaceRunning, true);
   assert.ok(wsRectsDelta <= 6, `expected <= 6 wsEl rect reads in 500ms race, got ${wsRectsDelta}`);
-  assert.ok(computedDelta <= 12, `expected <= 12 getComputedStyle calls in 500ms race, got ${computedDelta}`);
+  assert.ok(
+    computedDelta <= 12,
+    `expected <= 12 getComputedStyle calls in 500ms race, got ${computedDelta}`
+  );
 
   outerPanel.setAttribute('data-collapsed', 'true');
   env.triggerResizeObservers();
@@ -945,7 +1056,10 @@ test('R3-10: 120ms visibility cache eliminates layout thrashing during race and 
 });
 
 test('R3-10: renderAgent resolves rows via querySelectorAll Map without selector injection SyntaxError on hostile model IDs', () => {
-  assert.equal(SPEED_COMPARE_SRC.includes('host.querySelector(`[data-agent-row="${r.m.id}"]`)'), false);
+  assert.equal(
+    SPEED_COMPARE_SRC.includes('host.querySelector(`[data-agent-row="${r.m.id}"]`)'),
+    false
+  );
   assert.match(SPEED_COMPARE_SRC, /querySelectorAll\(\s*['"]\[data-agent-row\]['"]\s*\)/);
 
   const env = createInteractiveDomEnv();
@@ -953,8 +1067,22 @@ test('R3-10: renderAgent resolves rows via querySelectorAll Map without selector
   env.doc.body.appendChild(containerEl);
 
   const hostileSpecs = [
-    { id: 'custom/"gpt-4o"(v2)\\alpha[1]', family: 'Custom GPT-4o', familySlug: 'custom-gpt-4o', tps: 190, ttft: 1.5, count: 16 },
-    { id: "ext/'claude-4'(pro)\\beta]", family: 'External Claude 4', familySlug: 'ext-claude-4', tps: 150, ttft: 1.1, count: 16 }
+    {
+      id: 'custom/"gpt-4o"(v2)\\alpha[1]',
+      family: 'Custom GPT-4o',
+      familySlug: 'custom-gpt-4o',
+      tps: 190,
+      ttft: 1.5,
+      count: 16
+    },
+    {
+      id: "ext/'claude-4'(pro)\\beta]",
+      family: 'External Claude 4',
+      familySlug: 'ext-claude-4',
+      tps: 150,
+      ttft: 1.1,
+      count: 16
+    }
   ];
   const records = [];
   let seq = 0;
@@ -974,7 +1102,9 @@ test('R3-10: renderAgent resolves rows via querySelectorAll Map without selector
         familySlug: sp.familySlug,
         tierKey: 'high',
         date: `2026-12-${String(1 + (i % 10)).padStart(2, '0')}`,
-        timestamp: Date.parse(`2026-12-${String(1 + (i % 10)).padStart(2, '0')}T09:${String(i).padStart(2, '0')}:00Z`),
+        timestamp: Date.parse(
+          `2026-12-${String(1 + (i % 10)).padStart(2, '0')}T09:${String(i).padStart(2, '0')}:00Z`
+        ),
         inputTokens: 1600,
         cacheReadTokens: 2000,
         outputTokens: outTok,

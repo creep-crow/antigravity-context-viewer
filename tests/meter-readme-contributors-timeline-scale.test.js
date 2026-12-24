@@ -34,9 +34,7 @@ function assertXmlTagsBalanced(svgText, label) {
   assert.doesNotMatch(svgText, /<foreignObject\b/i, `${label}: must not contain <foreignObject>`);
   assert.doesNotMatch(svgText, /\bhref=["']https?:\/\//i, `${label}: must not embed external URLs`);
 
-  const stripped = svgText
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<style[\s\S]*?<\/style>/g, '');
+  const stripped = svgText.replace(/<!--[\s\S]*?-->/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
   const stack = [];
   const tagRe = /<(\/?)([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g;
   let m;
@@ -45,7 +43,11 @@ function assertXmlTagsBalanced(svgText, label) {
     if (selfClose === '/') continue;
     if (isClose) {
       const top = stack.pop();
-      assert.equal(top, tagName, `${label}: mismatched closing tag </${tagName}> (expected </${top}>)`);
+      assert.equal(
+        top,
+        tagName,
+        `${label}: mismatched closing tag </${tagName}> (expected </${top}>)`
+      );
     } else {
       stack.push(tagName);
     }
@@ -54,7 +56,9 @@ function assertXmlTagsBalanced(svgText, label) {
 }
 
 function extractContributorsTable(markdown) {
-  const headingMatch = markdown.match(/^##\s+(?:Contributors|贡献者与参与共建)\r?\n[\s\S]*?(?=^##\s+|\Z)/m);
+  const headingMatch = markdown.match(
+    /^##\s+(?:Contributors|贡献者与参与共建)\r?\n[\s\S]*?(?=^##\s+|\Z)/m
+  );
   assert.ok(headingMatch, 'Contributors section heading must exist');
   const tableMatch = headingMatch[0].match(/<table><tr>[\s\S]*?<\/tr><\/table>/);
   assert.ok(tableMatch, 'Contributors section must contain single-row <table><tr>...</tr></table>');
@@ -109,29 +113,53 @@ test('5-segment dark & light timeline SVGs exist, are valid XML, aligned on axis
       assert.ok(loginTags.length >= 6, `${fileName}: must render at least 6 contributor cards`);
       for (const tag of loginTags) {
         const sizeM = tag.match(/font-size="([\d.]+)"/);
-        assert.ok(sizeM && Number(sizeM[1]) >= 15, `${fileName}: card-login font-size must be >= 15px (${tag})`);
+        assert.ok(
+          sizeM && Number(sizeM[1]) >= 15,
+          `${fileName}: card-login font-size must be >= 15px (${tag})`
+        );
         assert.match(tag, /font-weight="700"/, `${fileName}: card-login must be Bold`);
       }
 
       const avatarImgs = [...svg.matchAll(/<image\b[^>]*width="(\d+)"[^>]*height="(\d+)"[^>]*>/g)];
-      assert.equal(avatarImgs.length, loginTags.length, `${fileName}: every contributor card must have an avatar image`);
+      assert.equal(
+        avatarImgs.length,
+        loginTags.length,
+        `${fileName}: every contributor card must have an avatar image`
+      );
       for (const imgM of avatarImgs) {
         const w = Number(imgM[1]);
         const h = Number(imgM[2]);
-        assert.ok(w >= 42 && w <= 46 && h >= 42 && h <= 46, `${fileName}: avatar size ${w}x${h} must be 42~46px`);
+        assert.ok(
+          w >= 42 && w <= 46 && h >= 42 && h <= 46,
+          `${fileName}: avatar size ${w}x${h} must be 42~46px`
+        );
       }
 
-      assert.match(svg, /<g class="bottom-date-axis">[\s\S]*font-size="13\.5" font-weight="700"/, `${fileName}: bottom date ticks must be 13.5px Bold`);
+      assert.match(
+        svg,
+        /<g class="bottom-date-axis">[\s\S]*font-size="13\.5" font-weight="700"/,
+        `${fileName}: bottom date ticks must be 13.5px Bold`
+      );
 
       if (seg === 5) {
-        assert.ok(svg.includes('Awaiting Your PR'), `${fileName}: segment 5 must contain Awaiting Your PR`);
+        assert.ok(
+          svg.includes('Awaiting Your PR'),
+          `${fileName}: segment 5 must contain Awaiting Your PR`
+        );
         assert.ok(svg.includes('期待你的贡献'), `${fileName}: segment 5 must contain 期待你的贡献`);
-        assert.ok(svg.includes('CONTRIBUTING.md'), `${fileName}: segment 5 must guide to CONTRIBUTING.md`);
+        assert.ok(
+          svg.includes('CONTRIBUTING.md'),
+          `${fileName}: segment 5 must guide to CONTRIBUTING.md`
+        );
       }
     }
   }
 
-  assert.equal(axisYValues.size, 1, `All 5 segments must share identical axis Y coordinate, got: ${[...axisYValues].join(', ')}`);
+  assert.equal(
+    axisYValues.size,
+    1,
+    `All 5 segments must share identical axis Y coordinate, got: ${[...axisYValues].join(', ')}`
+  );
 });
 
 test('all latest external contributors are included and strictly only >5 PR contributors use Amber Gold highlight', () => {
@@ -139,8 +167,12 @@ test('all latest external contributors are included and strictly only >5 PR cont
     const allCards = new Map();
 
     for (let seg = 1; seg <= 5; seg++) {
-      const svg = fs.readFileSync(path.join(ASSETS_DIR, `contributors-timeline-s${seg}-${theme}.svg`), 'utf8');
-      const cardRe = /<g class="contrib-card" data-login="([^"]+)" data-prs="(\d+)" data-tier="(amber|cyan)">([\s\S]*?)<\/g>(?=\s*(?:<g class="contrib-card"|<\/g>))/g;
+      const svg = fs.readFileSync(
+        path.join(ASSETS_DIR, `contributors-timeline-s${seg}-${theme}.svg`),
+        'utf8'
+      );
+      const cardRe =
+        /<g class="contrib-card" data-login="([^"]+)" data-prs="(\d+)" data-tier="(amber|cyan)">([\s\S]*?)<\/g>(?=\s*(?:<g class="contrib-card"|<\/g>))/g;
       let m;
       while ((m = cardRe.exec(svg)) !== null) {
         const [, login, prsRaw, tier, inner] = m;
@@ -150,26 +182,62 @@ test('all latest external contributors are included and strictly only >5 PR cont
 
         if (prs > 5) {
           assert.equal(tier, 'amber', `${theme} @${login} (${prs} PRs > 5) must use amber tier`);
-          assert.ok(inner.includes(`★ ${prs} PRs`), `${theme} @${login} must display ★ ${prs} PRs amber badge`);
-          assert.match(inner, AMBER_HEX_RE, `${theme} @${login} must include amber highlight colors`);
+          assert.ok(
+            inner.includes(`★ ${prs} PRs`),
+            `${theme} @${login} must display ★ ${prs} PRs amber badge`
+          );
+          assert.match(
+            inner,
+            AMBER_HEX_RE,
+            `${theme} @${login} must include amber highlight colors`
+          );
         } else {
           assert.equal(tier, 'cyan', `${theme} @${login} (${prs} PRs <= 5) must use cyan tier`);
-          assert.doesNotMatch(inner, /★\s*\d+\s*PRs/, `${theme} @${login} (<= 5 PRs) must not display amber star badge`);
-          assert.doesNotMatch(inner, AMBER_HEX_RE, `${theme} @${login} (<= 5 PRs) must not use amber highlight colors`);
+          assert.doesNotMatch(
+            inner,
+            /★\s*\d+\s*PRs/,
+            `${theme} @${login} (<= 5 PRs) must not display amber star badge`
+          );
+          assert.doesNotMatch(
+            inner,
+            AMBER_HEX_RE,
+            `${theme} @${login} (<= 5 PRs) must not use amber highlight colors`
+          );
         }
       }
     }
 
-    assert.ok(allCards.size >= 43, `${theme}: expected >= 43 external contributors, got ${allCards.size}`);
+    assert.ok(
+      allCards.size >= 43,
+      `${theme}: expected >= 43 external contributors, got ${allCards.size}`
+    );
     assert.ok(allCards.has('buyaoqifiyiyi'), `${theme}: must include @buyaoqifiyiyi (PR #508)`);
     assert.ok(allCards.has('ruohaoli63'), `${theme}: must include @ruohaoli63 (PR #505)`);
     assert.ok(allCards.has('Hyshmily'), `${theme}: must include @Hyshmily (PR #481)`);
-    assert.ok(allCards.get('Leon40818').prs >= 37, `${theme}: @Leon40818 should include latest PRs (#502/#504/#506)`);
-    assert.equal(allCards.get('Blackwatch927').tier, 'amber', `${theme}: @Blackwatch927 (>5 PRs) must be amber`);
-    assert.equal(allCards.get('NUTTCHGROUP').tier, 'amber', `${theme}: @NUTTCHGROUP (>5 PRs) must be amber`);
-    assert.equal(allCards.get('AizawaHikaru233').tier, 'cyan', `${theme}: @AizawaHikaru233 (4 PRs <= 5) must stay cyan`);
+    assert.ok(
+      allCards.get('Leon40818').prs >= 37,
+      `${theme}: @Leon40818 should include latest PRs (#502/#504/#506)`
+    );
+    assert.equal(
+      allCards.get('Blackwatch927').tier,
+      'amber',
+      `${theme}: @Blackwatch927 (>5 PRs) must be amber`
+    );
+    assert.equal(
+      allCards.get('NUTTCHGROUP').tier,
+      'amber',
+      `${theme}: @NUTTCHGROUP (>5 PRs) must be amber`
+    );
+    assert.equal(
+      allCards.get('AizawaHikaru233').tier,
+      'cyan',
+      `${theme}: @AizawaHikaru233 (4 PRs <= 5) must stay cyan`
+    );
 
-    const amberLogins = [...allCards.entries()].filter(([, v]) => v.tier === 'amber').map(([k]) => k).sort();
+    const amberLogins = [...allCards.entries()]
+      .filter(([, v]) => v.tier === 'amber')
+      .map(([k]) => k)
+      .sort();
     assert.deepEqual(amberLogins, ['Blackwatch927', 'Leon40818', 'NUTTCHGROUP']);
   }
 });
@@ -181,7 +249,11 @@ test('all 3 README files use 5-column horizontal scroll table with dark/light <p
     const tableHtml = extractContributorsTable(md);
 
     const tdMatches = [...tableHtml.matchAll(/<td\b[^>]*valign="top"[^>]*>([\s\S]*?)<\/td>/g)];
-    assert.equal(tdMatches.length, 5, `${spec.relPath}: must have exactly 5 <td valign="top"> cells`);
+    assert.equal(
+      tdMatches.length,
+      5,
+      `${spec.relPath}: must have exactly 5 <td valign="top"> cells`
+    );
 
     tdMatches.forEach((tdMatch, idx) => {
       const segNum = idx + 1;
@@ -189,21 +261,42 @@ test('all 3 README files use 5-column horizontal scroll table with dark/light <p
       const darkRel = `${spec.assetPrefix}contributors-timeline-s${segNum}-dark.svg`;
       const lightRel = `${spec.assetPrefix}contributors-timeline-s${segNum}-light.svg`;
 
-      assert.ok(cell.includes(`media="(prefers-color-scheme: dark)" srcset="${darkRel}"`), `${spec.relPath} col ${segNum}: missing dark <source>`);
-      assert.ok(cell.includes(`media="(prefers-color-scheme: light)" srcset="${lightRel}"`), `${spec.relPath} col ${segNum}: missing light <source>`);
-      assert.ok(cell.includes('width="900"') && cell.includes('height="490"'), `${spec.relPath} col ${segNum}: <img> must specify width="900" height="490"`);
+      assert.ok(
+        cell.includes(`media="(prefers-color-scheme: dark)" srcset="${darkRel}"`),
+        `${spec.relPath} col ${segNum}: missing dark <source>`
+      );
+      assert.ok(
+        cell.includes(`media="(prefers-color-scheme: light)" srcset="${lightRel}"`),
+        `${spec.relPath} col ${segNum}: missing light <source>`
+      );
+      assert.ok(
+        cell.includes('width="900"') && cell.includes('height="490"'),
+        `${spec.relPath} col ${segNum}: <img> must specify width="900" height="490"`
+      );
 
       const resolvedDark = path.resolve(path.dirname(absPath), darkRel);
       const resolvedLight = path.resolve(path.dirname(absPath), lightRel);
-      assert.ok(fs.existsSync(resolvedDark), `${spec.relPath} col ${segNum}: missing ${resolvedDark}`);
-      assert.ok(fs.existsSync(resolvedLight), `${spec.relPath} col ${segNum}: missing ${resolvedLight}`);
+      assert.ok(
+        fs.existsSync(resolvedDark),
+        `${spec.relPath} col ${segNum}: missing ${resolvedDark}`
+      );
+      assert.ok(
+        fs.existsSync(resolvedLight),
+        `${spec.relPath} col ${segNum}: missing ${resolvedLight}`
+      );
 
       const strutMatch = cell.match(/<sub><code>([^<]+)<\/code><\/sub>/);
       assert.ok(strutMatch, `${spec.relPath} col ${segNum}: missing <sub><code> width strut`);
       const strutBody = strutMatch[1];
-      assert.ok(!/ /.test(strutBody), `${spec.relPath} col ${segNum}: width strut must contain zero plain ASCII spaces`);
+      assert.ok(
+        !/ /.test(strutBody),
+        `${spec.relPath} col ${segNum}: width strut must contain zero plain ASCII spaces`
+      );
       const boxDrawCount = (strutBody.match(/&#9472;/g) || []).length;
-      assert.ok(boxDrawCount >= 100, `${spec.relPath} col ${segNum}: width strut needs >= 100 &#9472; chars, got ${boxDrawCount}`);
+      assert.ok(
+        boxDrawCount >= 100,
+        `${spec.relPath} col ${segNum}: width strut needs >= 100 &#9472; chars, got ${boxDrawCount}`
+      );
     });
   }
 });

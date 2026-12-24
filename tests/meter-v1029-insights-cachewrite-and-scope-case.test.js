@@ -9,20 +9,39 @@ test('切片14-1: resolveUnifiedLedgerSnapshot 跨大小写账号/CLI源对齐�
   const upperScope = 'ACCT_ALPHA_001';
   const lowerScope = 'acct_alpha_001';
   const payload = {
-    accounts: [
-      { email: 'Alpha@Example.com', accountScopeKey: upperScope, isActive: true }
-    ],
+    accounts: [{ email: 'Alpha@Example.com', accountScopeKey: upperScope, isActive: true }],
     dailyMap: {
-      '2026-12-14': { input: 20000, cacheWrite: 80000, cache: 100000, output: 10000, total: 210000, steps: 2 }
+      '2026-12-14': {
+        input: 20000,
+        cacheWrite: 80000,
+        cache: 100000,
+        output: 10000,
+        total: 210000,
+        steps: 2
+      }
     },
     usageByAccount: {
       [upperScope]: {
         dailyMapBySource: {
           all: {
-            '2026-12-14': { input: 20000, cacheWrite: 80000, cache: 100000, output: 10000, total: 210000, steps: 2 }
+            '2026-12-14': {
+              input: 20000,
+              cacheWrite: 80000,
+              cache: 100000,
+              output: 10000,
+              total: 210000,
+              steps: 2
+            }
           },
           cli: {
-            '2026-12-14': { input: 20000, cacheWrite: 80000, cache: 100000, output: 10000, total: 210000, steps: 2 }
+            '2026-12-14': {
+              input: 20000,
+              cacheWrite: 80000,
+              cache: 100000,
+              output: 10000,
+              total: 210000,
+              steps: 2
+            }
           }
         },
         dailyModelMapBySource: {
@@ -38,7 +57,15 @@ test('切片14-1: resolveUnifiedLedgerSnapshot 跨大小写账号/CLI源对齐�
     crossSessionInsights: {
       dailyByAccount: {
         [lowerScope]: {
-          '2026-12-14': { input: 20000, cacheWrite: 80000, cache: 100000, output: 10000, tokens: 210000, calls: 2, costUSD: 1.5 }
+          '2026-12-14': {
+            input: 20000,
+            cacheWrite: 80000,
+            cache: 100000,
+            output: 10000,
+            tokens: 210000,
+            calls: 2,
+            costUSD: 1.5
+          }
         }
       },
       sessionArchives: [
@@ -114,7 +141,13 @@ test('切片14-2: computeCacheOverviewMetrics 与 computeProfileHomeMetrics 写�
       cacheHitPct: null
     },
     sessions: [
-      { cascadeId: 's1', date: '2026-12-14', modelLabel: 'claude-opus-5-5', cacheReadPct: 62.5, totalTokens: 210000 }
+      {
+        cascadeId: 's1',
+        date: '2026-12-14',
+        modelLabel: 'claude-opus-5-5',
+        cacheReadPct: 62.5,
+        totalTokens: 210000
+      }
     ],
     costEstimate: {
       cacheSavingsUSD: 4.5
@@ -152,7 +185,10 @@ test('切片14-2: computeCacheOverviewMetrics 与 computeProfileHomeMetrics 写�
     sessions: [{ cacheReadPct: false }]
   });
   assert.equal(fallbackCache.sessionHitPct, null);
-  assert.ok(Math.abs(fallbackCache.savedUsd - 0.45) < 1e-6, `expected 0.45, got ${fallbackCache.savedUsd}`);
+  assert.ok(
+    Math.abs(fallbackCache.savedUsd - 0.45) < 1e-6,
+    `expected 0.45, got ${fallbackCache.savedUsd}`
+  );
 
   const home = insightsMod.computeProfileHomeMetrics(ledger);
   assert.equal(home.topModel.tokens, 210000);
@@ -166,5 +202,8 @@ test('切片14-3: createContextInsightsPageController.filterSessions 大小写�
     { sessionId: 's2', accountScopeKeys: ['acct_other', 'Acct_Case_Test'] },
     { sessionId: 's3', accountScopeKey: 'acct_other' }
   ]);
-  assert.deepEqual(res.map((s) => s.sessionId), ['s1', 's2']);
+  assert.deepEqual(
+    res.map((s) => s.sessionId),
+    ['s1', 's2']
+  );
 });

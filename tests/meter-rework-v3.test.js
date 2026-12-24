@@ -9,13 +9,16 @@ const { pathToFileURL } = require('node:url');
 let helperPromise = null;
 function loadVerifyHelpers() {
   if (!helperPromise) {
-    const modUrl = pathToFileURL(path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')).href;
+    const modUrl = pathToFileURL(
+      path.join(__dirname, '..', 'scripts', 'verify-rework-v3.mjs')
+    ).href;
     helperPromise = import(modUrl);
   }
   return helperPromise;
 }
 
-const TRADITIONAL_CHAR_RE = /[體臺為後書與無開關設顯頁切換網鍵條項覽態號額計統資紀錄訊檢視圖點擊儲刪並終端預覽瀏覽編輯彙階對組協編總極遙]/;
+const TRADITIONAL_CHAR_RE =
+  /[體臺為後書與無開關設顯頁切換網鍵條項覽態號額計統資紀錄訊檢視圖點擊儲刪並終端預覽瀏覽編輯彙階對組協編總極遙]/;
 const PAREN_RE = /[()（）]/;
 
 async function inspectSelfHealFallback(cdp) {
@@ -93,8 +96,15 @@ test('挂载根脱离 document 时自动重挂载自愈（最多 3 次、间隔 
       true,
       `挂载根脱离 document 后必须在 3 次重挂载窗口内自动恢复渲染，实得: ${JSON.stringify(healed)}`
     );
-    assert.equal(healed.snap.hostConnected, true, '自愈后 #ag-context-meter 必须重新连接至 document');
-    assert.ok(healed.snap.hostBox.cw > 0 && healed.snap.hostBox.ch > 0, `自愈后挂载根尺寸必须非零，实得 ${healed.snap.hostBox.cw}x${healed.snap.hostBox.ch}`);
+    assert.equal(
+      healed.snap.hostConnected,
+      true,
+      '自愈后 #ag-context-meter 必须重新连接至 document'
+    );
+    assert.ok(
+      healed.snap.hostBox.cw > 0 && healed.snap.hostBox.ch > 0,
+      `自愈后挂载根尺寸必须非零，实得 ${healed.snap.hostBox.cw}x${healed.snap.hostBox.ch}`
+    );
     assert.equal(healed.snap.shadowHasContent, true, '自愈后右侧内容区必须渲染真实内容而非空白');
   } finally {
     await session.close();
@@ -146,7 +156,9 @@ test('容器 0x0 空白自愈（最多 3 次间隔 200ms）、3 次失败本地�
       await new Promise((r) => setTimeout(r, 80));
     }
 
-    const visibleFallbacks = (fallbackCheck?.fallbacks || []).filter((f) => f.visible && f.hasRetryBtn);
+    const visibleFallbacks = (fallbackCheck?.fallbacks || []).filter(
+      (f) => f.visible && f.hasRetryBtn
+    );
     const visibleFallback = visibleFallbacks[0];
     assert.ok(
       visibleFallback,
@@ -220,9 +232,16 @@ test('单插件 / 并排 / 单浏览器 / 标签页四态连续切换 20 轮（3
     captureScreenshots: false
   });
 
-  assert.ok(result.buildId && result.buildId !== 'unknown', `必须获取到有效 buildId，实得 ${result.buildId}`);
+  assert.ok(
+    result.buildId && result.buildId !== 'unknown',
+    `必须获取到有效 buildId，实得 ${result.buildId}`
+  );
   assert.equal(result.logData.transitions.length, 80, '20 轮 × 4 态必须产生 80 条切换记录');
-  assert.equal(result.logData.timeOriginInvariant, true, '20 轮切换全程 window.performance.timeOrigin 必须保持不变（零重载）');
+  assert.equal(
+    result.logData.timeOriginInvariant,
+    true,
+    '20 轮切换全程 window.performance.timeOrigin 必须保持不变（零重载）'
+  );
   assert.equal(
     result.logData.failedCount,
     0,
@@ -230,7 +249,10 @@ test('单插件 / 并排 / 单浏览器 / 标签页四态连续切换 20 轮（3
       result.logData.transitions.filter((t) => !t.ok).slice(0, 5)
     )}`
   );
-  assert.ok(result.logData.maxElapsedMs <= 300, `每次切换须在 300ms 内就绪，实测最大耗时 ${result.logData.maxElapsedMs}ms`);
+  assert.ok(
+    result.logData.maxElapsedMs <= 300,
+    `每次切换须在 300ms 内就绪，实测最大耗时 ${result.logData.maxElapsedMs}ms`
+  );
 });
 
 const HARDCODED_PURPLE_RGB_SET = new Set([
@@ -411,11 +433,23 @@ test('辅助栏头栏精简（仅语言切换/GitHub/关闭 + 不可点纯文字
 
     assert.equal(headerAudit.found, true, '必须存在辅助栏头栏或合并后的顶栏操作区');
     if (headerAudit.merged) {
-      assert.equal(headerAudit.origHidden, true, '侧栏顶栏合并态下原 #panel > .panel-header-bar 必须隐藏以释放首屏高度');
+      assert.equal(
+        headerAudit.origHidden,
+        true,
+        '侧栏顶栏合并态下原 #panel > .panel-header-bar 必须隐藏以释放首屏高度'
+      );
     }
-    const nonLangItems = headerAudit.interactiveItems.filter((it) => !it.dataLang && !/^(简|繁|EN)$/i.test(it.text));
-    const langItems = headerAudit.interactiveItems.filter((it) => it.dataLang || /^(简|繁|EN)$/i.test(it.text));
-    assert.equal(langItems.length, 3, `头栏必须有 简/繁/EN 三枚语言切换项，实得: ${JSON.stringify(langItems)}`);
+    const nonLangItems = headerAudit.interactiveItems.filter(
+      (it) => !it.dataLang && !/^(简|繁|EN)$/i.test(it.text)
+    );
+    const langItems = headerAudit.interactiveItems.filter(
+      (it) => it.dataLang || /^(简|繁|EN)$/i.test(it.text)
+    );
+    assert.equal(
+      langItems.length,
+      3,
+      `头栏必须有 简/繁/EN 三枚语言切换项，实得: ${JSON.stringify(langItems)}`
+    );
     assert.equal(
       nonLangItems.length,
       2,
@@ -434,7 +468,11 @@ test('辅助栏头栏精简（仅语言切换/GitHub/关闭 + 不可点纯文字
       `头栏必须保留关闭按钮，实得: ${JSON.stringify(nonLangItems)}`
     );
     if (headerAudit.verPresent) {
-      assert.notEqual(headerAudit.verRole, 'button', '版本号 #v 必须为纯文字，不得带 role="button"');
+      assert.notEqual(
+        headerAudit.verRole,
+        'button',
+        '版本号 #v 必须为纯文字，不得带 role="button"'
+      );
       assert.notEqual(headerAudit.verCursor, 'pointer', '版本号 #v 不得为可点击指针样式');
     }
 
@@ -463,7 +501,11 @@ test('辅助栏头栏精简（仅语言切换/GitHub/关闭 + 不可点纯文字
       };
     })()`);
     assert.equal(langSwitchRes.ok, true, '必须能找到并点击语言切换按钮');
-    assert.notEqual(langSwitchRes.enAfter, langSwitchRes.zhBefore, '点击 EN 后头栏/面板可见文案必须即时切换为英文');
+    assert.notEqual(
+      langSwitchRes.enAfter,
+      langSwitchRes.zhBefore,
+      '点击 EN 后头栏/面板可见文案必须即时切换为英文'
+    );
     assert.equal(langSwitchRes.timeOrigin, initialTimeOrigin, '语言即时切换不得触发页面重载');
   } finally {
     await session.close();
@@ -522,7 +564,11 @@ test('唯一布局入口（标签页/并排+互换）、设置页双向同步、
       ['标签页', '并排'],
       `标签页态下唯一布局入口只允许显示「标签页 / 并排」二选一，实得: ${JSON.stringify(layoutEntryCheck.inTab.buttons)}`
     );
-    assert.equal(layoutEntryCheck.modeAfterClickSplit, 'split', '点击「并排」必须切换到 split 模式');
+    assert.equal(
+      layoutEntryCheck.modeAfterClickSplit,
+      'split',
+      '点击「并排」必须切换到 split 模式'
+    );
     assert.deepEqual(
       layoutEntryCheck.inSplit.buttons.map((b) => b.text),
       ['标签页', '并排', '互换'],
@@ -561,9 +607,21 @@ test('唯一布局入口（标签页/并排+互换）、设置页双向同步、
         modeAfterSettingsTab
       };
     })()`);
-    assert.equal(syncCheck.hasSettingsSeg, true, '宿主设置页必须存在 auxCoexistMode 布局模式设置项');
-    assert.equal(syncCheck.valWhenAuxSplit, 'split', '辅助栏切到并排后，设置页布局模式必须即时同步为 split');
-    assert.equal(syncCheck.modeAfterSettingsTab, 'tab', '设置页切回标签页后，辅助栏布局模式必须即时同步为 tab');
+    assert.equal(
+      syncCheck.hasSettingsSeg,
+      true,
+      '宿主设置页必须存在 auxCoexistMode 布局模式设置项'
+    );
+    assert.equal(
+      syncCheck.valWhenAuxSplit,
+      'split',
+      '辅助栏切到并排后，设置页布局模式必须即时同步为 split'
+    );
+    assert.equal(
+      syncCheck.modeAfterSettingsTab,
+      'tab',
+      '设置页切回标签页后，辅助栏布局模式必须即时同步为 tab'
+    );
 
     const modeBeforeHotkey = await cdp.evaluate(`window.__AGContextMeter?.getAuxCoexistMode?.()`);
     await cdp.evaluate(`(() => {
@@ -627,16 +685,36 @@ test('唯一布局入口（标签页/并排+互换）、设置页双向同步、
         restoredShortcut
       };
     })()`);
-    assert.equal(customHotkeyCheck.foundInput, true, '设置页必须提供 #ag-ns-input-auxLayoutShortcut 快捷键录制项');
-    assert.equal(customHotkeyCheck.recordedValue, 'Ctrl+Alt+K', `按键录制后输入框值必须更新为 Ctrl+Alt+K，实得: ${customHotkeyCheck.recordedValue}`);
-    assert.equal(customHotkeyCheck.savedShortcut, 'Ctrl+Alt+K', `修改后的快捷键必须保存为 Ctrl+Alt+K，实得: ${customHotkeyCheck.savedShortcut}`);
-    assert.equal(customHotkeyCheck.afterOldL, customHotkeyCheck.beforeOldL, '改键为 Ctrl+Alt+K 后旧键 Ctrl+Alt+L 不得再误触');
+    assert.equal(
+      customHotkeyCheck.foundInput,
+      true,
+      '设置页必须提供 #ag-ns-input-auxLayoutShortcut 快捷键录制项'
+    );
+    assert.equal(
+      customHotkeyCheck.recordedValue,
+      'Ctrl+Alt+K',
+      `按键录制后输入框值必须更新为 Ctrl+Alt+K，实得: ${customHotkeyCheck.recordedValue}`
+    );
+    assert.equal(
+      customHotkeyCheck.savedShortcut,
+      'Ctrl+Alt+K',
+      `修改后的快捷键必须保存为 Ctrl+Alt+K，实得: ${customHotkeyCheck.savedShortcut}`
+    );
+    assert.equal(
+      customHotkeyCheck.afterOldL,
+      customHotkeyCheck.beforeOldL,
+      '改键为 Ctrl+Alt+K 后旧键 Ctrl+Alt+L 不得再误触'
+    );
     assert.notEqual(
       customHotkeyCheck.afterNewK,
       customHotkeyCheck.afterOldL,
       `修改快捷键为 Ctrl+Alt+K 后按下新快捷键必须触发切换（前=${customHotkeyCheck.afterOldL}, 后=${customHotkeyCheck.afterNewK}）`
     );
-    assert.equal(customHotkeyCheck.restoredShortcut, 'Ctrl+Alt+L', '点击恢复默认后快捷键必须恢复为 Ctrl+Alt+L');
+    assert.equal(
+      customHotkeyCheck.restoredShortcut,
+      'Ctrl+Alt+L',
+      '点击恢复默认后快捷键必须恢复为 Ctrl+Alt+L'
+    );
   } finally {
     await session.close();
   }
@@ -674,7 +752,11 @@ test('加号常驻三态覆盖（只开插件标签、先插件再浏览器、Sw
     })()`);
     await new Promise((r) => setTimeout(r, 120));
     const s1 = await checkPlus();
-    assert.equal(s1.ok && s1.clickable, true, `只开插件标签时 strip 末尾加号必须常驻可见且可点: ${JSON.stringify(s1)}`);
+    assert.equal(
+      s1.ok && s1.clickable,
+      true,
+      `只开插件标签时 strip 末尾加号必须常驻可见且可点: ${JSON.stringify(s1)}`
+    );
 
     await cdp.evaluate(`document.getElementById('host-plus-btn').click()`);
     await new Promise((r) => setTimeout(r, 120));
@@ -683,8 +765,15 @@ test('加号常驻三态覆盖（只开插件标签、先插件再浏览器、Sw
       clicks: window.__plusClickCount,
       browserTabPresent: Boolean(document.querySelector('button[data-tab-id="browser__main"]'))
     })`);
-    assert.ok(s2Meta.clicks >= 1 && s2Meta.browserTabPresent, `点击加号必须成功拉出原生浏览器标签: ${JSON.stringify(s2Meta)}`);
-    assert.equal(s2.ok && s2.clickable, true, `先开插件再开浏览器后末尾加号必须仍常驻可见可点: ${JSON.stringify(s2)}`);
+    assert.ok(
+      s2Meta.clicks >= 1 && s2Meta.browserTabPresent,
+      `点击加号必须成功拉出原生浏览器标签: ${JSON.stringify(s2Meta)}`
+    );
+    assert.equal(
+      s2.ok && s2.clickable,
+      true,
+      `先开插件再开浏览器后末尾加号必须仍常驻可见可点: ${JSON.stringify(s2)}`
+    );
 
     await cdp.evaluate(`window.__setNativeTabsForTest(['browser', 'swarm'])`);
     for (let i = 0; i < 5; i++) {
@@ -694,7 +783,11 @@ test('加号常驻三态覆盖（只开插件标签、先插件再浏览器、Sw
       await new Promise((r) => setTimeout(r, 40));
     }
     const s3 = await checkPlus();
-    assert.equal(s3.ok && s3.clickable, true, `Swarm 与插件反复切换 5 轮后末尾加号必须仍常驻可见可点: ${JSON.stringify(s3)}`);
+    assert.equal(
+      s3.ok && s3.clickable,
+      true,
+      `Swarm 与插件反复切换 5 轮后末尾加号必须仍常驻可见可点: ${JSON.stringify(s3)}`
+    );
   } finally {
     await session.close();
   }
@@ -718,10 +811,21 @@ test('主窗会话头「打开 IDE」左邻挂载（安全区 >=12px、无遮挡
     await new Promise((r) => setTimeout(r, 260));
 
     const anchorCheck = await helpers.findMainCapsuleShadowInfo(cdp);
-    assert.equal(anchorCheck.hasCapsuleHost, true, `主窗会话头必须挂载五槽位胶囊宿主 [data-om-main-capsule-host]: ${JSON.stringify(anchorCheck)}`);
-    assert.equal(anchorCheck.inConvHeader, true, `五槽位胶囊必须挂在主窗会话头内部，不得飘在窗口外或辅助栏: ${JSON.stringify(anchorCheck)}`);
+    assert.equal(
+      anchorCheck.hasCapsuleHost,
+      true,
+      `主窗会话头必须挂载五槽位胶囊宿主 [data-om-main-capsule-host]: ${JSON.stringify(anchorCheck)}`
+    );
+    assert.equal(
+      anchorCheck.inConvHeader,
+      true,
+      `五槽位胶囊必须挂在主窗会话头内部，不得飘在窗口外或辅助栏: ${JSON.stringify(anchorCheck)}`
+    );
     assert.equal(anchorCheck.auxHasCapsule, false, '辅助栏内部严禁再出现五槽位胶囊');
-    assert.ok(anchorCheck.capsuleRect && anchorCheck.openIdeRect, '胶囊与打开 IDE 按钮必须均具有有效几何');
+    assert.ok(
+      anchorCheck.capsuleRect && anchorCheck.openIdeRect,
+      '胶囊与打开 IDE 按钮必须均具有有效几何'
+    );
     const gapToOpenIde = anchorCheck.openIdeRect.left - anchorCheck.capsuleRect.right;
     assert.ok(
       gapToOpenIde >= 10,
@@ -759,7 +863,11 @@ test('主窗会话头「打开 IDE」左邻挂载（安全区 >=12px、无遮挡
       };
     })()`);
     assert.equal(toggleCheck.foundSwitch, true, '设置页必须提供五槽位胶囊独立开关');
-    assert.equal(toggleCheck.removedWhenOff, true, '关闭五槽位胶囊独立开关后必须彻底卸载胶囊 DOM 无残影');
+    assert.equal(
+      toggleCheck.removedWhenOff,
+      true,
+      '关闭五槽位胶囊独立开关后必须彻底卸载胶囊 DOM 无残影'
+    );
     assert.equal(toggleCheck.restoredWhenOn, true, '重新开启独立开关后必须恢复主窗五槽位胶囊');
   } finally {
     await session.close();
@@ -828,9 +936,20 @@ test('五槽位全交互（槽1 5H/7D+1500ms节流+右键/Alt左键、槽2浮层
       return { found: true, beforeWin, after1Win, countAfter1, countAfterBurst, quotaOpenByRight, quotaOpenByAlt };
     })()`);
     assert.equal(slot1Res.found, true, '必须存在槽位 1 额度圆环');
-    assert.notEqual(slot1Res.after1Win, slot1Res.beforeWin, `单击槽位 1 必须轮切 5H/7D（前=${slot1Res.beforeWin}, 后=${slot1Res.after1Win}）`);
-    assert.ok(slot1Res.countAfterBurst <= Math.max(1, slot1Res.countAfter1), `1500ms 内连点槽位 1 必须节流防雪崩: after1=${slot1Res.countAfter1}, burst=${slot1Res.countAfterBurst}`);
-    assert.equal(slot1Res.quotaOpenByRight || slot1Res.quotaOpenByAlt, true, `右键与 Alt+左键必须展开额度面板: ${JSON.stringify(slot1Res)}`);
+    assert.notEqual(
+      slot1Res.after1Win,
+      slot1Res.beforeWin,
+      `单击槽位 1 必须轮切 5H/7D（前=${slot1Res.beforeWin}, 后=${slot1Res.after1Win}）`
+    );
+    assert.ok(
+      slot1Res.countAfterBurst <= Math.max(1, slot1Res.countAfter1),
+      `1500ms 内连点槽位 1 必须节流防雪崩: after1=${slot1Res.countAfter1}, burst=${slot1Res.countAfterBurst}`
+    );
+    assert.equal(
+      slot1Res.quotaOpenByRight || slot1Res.quotaOpenByAlt,
+      true,
+      `右键与 Alt+左键必须展开额度面板: ${JSON.stringify(slot1Res)}`
+    );
 
     const slot2Res = await cdp.evaluate(`(async () => {
       const h = document.querySelector('[data-om-main-capsule-host]');
@@ -849,8 +968,15 @@ test('五槽位全交互（槽1 5H/7D+1500ms节流+右键/Alt左键、槽2浮层
       return { found: true, pctText, panelOpen };
     })()`);
     assert.equal(slot2Res.found, true, '必须存在槽位 2 上下文进度圆环');
-    assert.ok(slot2Res.pctText.length > 0, `槽位 2 圆环内必须存在百分比显示元素，实得: "${slot2Res.pctText}"`);
-    assert.equal(slot2Res.panelOpen, true, `单击槽位 2 必须展开上下文详情浮层: ${JSON.stringify(slot2Res)}`);
+    assert.ok(
+      slot2Res.pctText.length > 0,
+      `槽位 2 圆环内必须存在百分比显示元素，实得: "${slot2Res.pctText}"`
+    );
+    assert.equal(
+      slot2Res.panelOpen,
+      true,
+      `单击槽位 2 必须展开上下文详情浮层: ${JSON.stringify(slot2Res)}`
+    );
 
     const slot3Res = await cdp.evaluate(`(async () => {
       const h = document.querySelector('[data-om-main-capsule-host]');
@@ -930,17 +1056,42 @@ test('五槽位全交互（槽1 5H/7D+1500ms节流+右键/Alt左键、槽2浮层
       return { found: true, wideLayoutMode, narrowLayoutMode, openAfterClick, subItems, pillBg, closedByX, closedByEsc, closedByOutside, pinAfterLock, ttftClosedWhenStatsOpen, statsSubItems };
     })()`);
     assert.equal(slot3Res.found, true, '必须存在槽位 3 状态工具组');
-    assert.equal(slot3Res.wideLayoutMode, 'flat', `宽窗下主窗胶囊应默认 flat 平铺模式，实得: ${slot3Res.wideLayoutMode}`);
-    assert.equal(slot3Res.narrowLayoutMode, 'submenu', `窄窗(<760px)下主窗胶囊应切为 submenu 折叠模式，实得: ${slot3Res.narrowLayoutMode}`);
+    assert.equal(
+      slot3Res.wideLayoutMode,
+      'flat',
+      `宽窗下主窗胶囊应默认 flat 平铺模式，实得: ${slot3Res.wideLayoutMode}`
+    );
+    assert.equal(
+      slot3Res.narrowLayoutMode,
+      'submenu',
+      `窄窗(<760px)下主窗胶囊应切为 submenu 折叠模式，实得: ${slot3Res.narrowLayoutMode}`
+    );
     assert.equal(slot3Res.openAfterClick, true, '窄窗折叠态下单击槽位 3 必须原位横向展开');
-    assert.ok(slot3Res.subItems.length >= 3, `槽位 3 必须包含沙漏/仪表盘/双人切号至少 3 个子项，实得: ${JSON.stringify(slot3Res.subItems)}`);
-    assert.equal(HARDCODED_PURPLE_RGB_SET.has(slot3Res.pillBg), false, `槽位 3 高亮滑块严禁硬编码紫，实得 bg=${slot3Res.pillBg}`);
+    assert.ok(
+      slot3Res.subItems.length >= 3,
+      `槽位 3 必须包含沙漏/仪表盘/双人切号至少 3 个子项，实得: ${JSON.stringify(slot3Res.subItems)}`
+    );
+    assert.equal(
+      HARDCODED_PURPLE_RGB_SET.has(slot3Res.pillBg),
+      false,
+      `槽位 3 高亮滑块严禁硬编码紫，实得 bg=${slot3Res.pillBg}`
+    );
     assert.equal(slot3Res.closedByX, true, '点击叉形按钮必须收起槽位 3');
     assert.equal(slot3Res.closedByEsc, true, '按 Esc 必须收起槽位 3');
     assert.equal(slot3Res.closedByOutside, true, '点击空白处必须收起槽位 3');
-    assert.ok(slot3Res.pinAfterLock && slot3Res.pinAfterLock !== 'auto', `手动锁定沙漏后必须持久化偏好，实得: ${slot3Res.pinAfterLock}`);
-    assert.equal(slot3Res.ttftClosedWhenStatsOpen, true, '展开槽位 4 时槽位 3 必须自动收起（同一时刻仅展开一组）');
-    assert.ok(slot3Res.statsSubItems.length >= 2, `槽位 4 展开菜单必须同时提供个人主页与详细上下文等入口，实得: ${JSON.stringify(slot3Res.statsSubItems)}`);
+    assert.ok(
+      slot3Res.pinAfterLock && slot3Res.pinAfterLock !== 'auto',
+      `手动锁定沙漏后必须持久化偏好，实得: ${slot3Res.pinAfterLock}`
+    );
+    assert.equal(
+      slot3Res.ttftClosedWhenStatsOpen,
+      true,
+      '展开槽位 4 时槽位 3 必须自动收起（同一时刻仅展开一组）'
+    );
+    assert.ok(
+      slot3Res.statsSubItems.length >= 2,
+      `槽位 4 展开菜单必须同时提供个人主页与详细上下文等入口，实得: ${JSON.stringify(slot3Res.statsSubItems)}`
+    );
 
     const slot5Res = await cdp.evaluate(`(async () => {
       const h = document.querySelector('[data-om-main-capsule-host]');
@@ -961,7 +1112,11 @@ test('五槽位全交互（槽1 5H/7D+1500ms节流+右键/Alt左键、槽2浮层
       return { found: true, initialColor, monoColor, hasMonoSetting: Boolean(monoBtn) };
     })()`);
     assert.equal(slot5Res.found, true, '必须存在槽位 5 CLI 入口');
-    assert.equal(HARDCODED_PURPLE_RGB_SET.has(slot5Res.initialColor), false, `CLI 图标默认色严禁为硬编码紫，实得 ${slot5Res.initialColor}`);
+    assert.equal(
+      HARDCODED_PURPLE_RGB_SET.has(slot5Res.initialColor),
+      false,
+      `CLI 图标默认色严禁为硬编码紫，实得 ${slot5Res.initialColor}`
+    );
     assert.equal(slot5Res.hasMonoSetting, true, '设置页外观区必须存在 CLI 图标颜色选项');
   } finally {
     await session.close();
@@ -985,13 +1140,24 @@ test('动态伸缩三条规则（仅浏览器完整常驻、开插件缩进把�
     })()`);
     await new Promise((r) => setTimeout(r, 240));
     const r1 = await helpers.findMainCapsuleShadowInfo(cdp);
-    assert.equal(r1.retracted, false, `规则一：仅开浏览器时胶囊应常驻完整形态而非收起: ${JSON.stringify(r1)}`);
-    assert.ok(r1.visibleSlots.length >= 5, `规则一：1200px 宽下应完整显示 5 槽位，实得 ${JSON.stringify(r1.visibleSlots)}`);
+    assert.equal(
+      r1.retracted,
+      false,
+      `规则一：仅开浏览器时胶囊应常驻完整形态而非收起: ${JSON.stringify(r1)}`
+    );
+    assert.ok(
+      r1.visibleSlots.length >= 5,
+      `规则一：1200px 宽下应完整显示 5 槽位，实得 ${JSON.stringify(r1.visibleSlots)}`
+    );
 
     await cdp.evaluate(`window.__AGContextMeter?.switchAuxMode?.('tab', { persist: false })`);
     await new Promise((r) => setTimeout(r, 240));
     const r2Wide = await helpers.findMainCapsuleShadowInfo(cdp);
-    assert.equal(r2Wide.retracted, false, `规则二（宽窗）：1200px 宽下辅助栏打开插件时主窗胶囊应保持常驻不误收起: ${JSON.stringify(r2Wide)}`);
+    assert.equal(
+      r2Wide.retracted,
+      false,
+      `规则二（宽窗）：1200px 宽下辅助栏打开插件时主窗胶囊应保持常驻不误收起: ${JSON.stringify(r2Wide)}`
+    );
     await cdp.evaluate(`window.__setMainSessionWidthForTest(700)`);
     await new Promise((r) => setTimeout(r, 280));
     const r2Tucked = await helpers.findMainCapsuleShadowInfo(cdp);
@@ -1007,7 +1173,11 @@ test('动态伸缩三条规则（仅浏览器完整常驻、开插件缩进把�
     })()`);
     await new Promise((r) => setTimeout(r, 260));
     const r2Expanded = await helpers.findMainCapsuleShadowInfo(cdp);
-    assert.equal(r2Expanded.retracted, false, `规则二：点击呼出把手后必须展开胶囊与辅助栏并存: ${JSON.stringify(r2Expanded)}`);
+    assert.equal(
+      r2Expanded.retracted,
+      false,
+      `规则二：点击呼出把手后必须展开胶囊与辅助栏并存: ${JSON.stringify(r2Expanded)}`
+    );
 
     await cdp.evaluate(`window.__AGContextMeter?.switchAuxMode?.('browser', { persist: false })`);
     const widths = [1200, 1000, 820, 680, 1200];
@@ -1112,27 +1282,64 @@ test('清除辅助栏「对话轨迹上下文编队」残留、会话标题下�
       const on = read();
       return { off, on };
     })()`);
-    assert.equal(layoutGuard.on.composerTop, layoutGuard.off.composerTop, '开启四视角不得让输入框下移');
-    assert.equal(layoutGuard.on.composerBottom, layoutGuard.off.composerBottom, '开启四视角不得让底栏下移');
-    assert.equal(layoutGuard.on.convHeight, layoutGuard.off.convHeight, '开启四视角不得压缩原生会话区高度');
-    assert.ok(layoutGuard.on.composerBottom <= layoutGuard.on.viewportH, '输入框与底栏必须完整落在视口内');
+    assert.equal(
+      layoutGuard.on.composerTop,
+      layoutGuard.off.composerTop,
+      '开启四视角不得让输入框下移'
+    );
+    assert.equal(
+      layoutGuard.on.composerBottom,
+      layoutGuard.off.composerBottom,
+      '开启四视角不得让底栏下移'
+    );
+    assert.equal(
+      layoutGuard.on.convHeight,
+      layoutGuard.off.convHeight,
+      '开启四视角不得压缩原生会话区高度'
+    );
+    assert.ok(
+      layoutGuard.on.composerBottom <= layoutGuard.on.viewportH,
+      '输入框与底栏必须完整落在视口内'
+    );
 
     assert.equal(audit.hasAuxResidue, false, '辅助栏内严禁再出现「对话轨迹上下文编队」错误残留');
     assert.equal(audit.hasTabsBar, true, '会话标题正下方必须挂载 [data-om-session-tabs]');
     assert.equal(audit.belowHeader, true, '[data-om-session-tabs] 必须位于会话标题行正下方');
-    assert.equal(audit.aboveConversationBottom, true, '[data-om-session-tabs] 必须落在会话区内且不越界');
+    assert.equal(
+      audit.aboveConversationBottom,
+      true,
+      '[data-om-session-tabs] 必须落在会话区内且不越界'
+    );
     assert.equal(audit.barInOverlayRoot, true, '[data-om-session-tabs] 必须挂在零位移覆盖根上');
-    assert.equal(audit.sameWidthLeftAligned, true, '[data-om-session-tabs] 必须与会话标题行同宽左对齐');
+    assert.equal(
+      audit.sameWidthLeftAligned,
+      true,
+      '[data-om-session-tabs] 必须与会话标题行同宽左对齐'
+    );
     const tabLabels = audit.tabButtons.map((b) => b.text);
     for (const reqLabel of ['对话', '时间线', '上下文']) {
-      assert.ok(tabLabels.includes(reqLabel), `四视角 Tab 条必须包含「${reqLabel}」，实得: ${JSON.stringify(tabLabels)}`);
+      assert.ok(
+        tabLabels.includes(reqLabel),
+        `四视角 Tab 条必须包含「${reqLabel}」，实得: ${JSON.stringify(tabLabels)}`
+      );
     }
     const swarmTab = audit.tabButtons.find((b) => b.key === 'collab');
-    assert.ok(swarmTab, `四视角 Tab 条必须包含第 4 个 swarm 标签，实得: ${JSON.stringify(audit.tabButtons)}`);
+    assert.ok(
+      swarmTab,
+      `四视角 Tab 条必须包含第 4 个 swarm 标签，实得: ${JSON.stringify(audit.tabButtons)}`
+    );
     assert.equal(swarmTab.hasIcon, true, 'swarm 标签必须使用官方小蜜蜂图标而不是文字');
-    assert.equal(swarmTab.text, '', `swarm 标签不得再显示文字，实得: ${JSON.stringify(swarmTab.text)}`);
+    assert.equal(
+      swarmTab.text,
+      '',
+      `swarm 标签不得再显示文字，实得: ${JSON.stringify(swarmTab.text)}`
+    );
     const defaultActive = audit.tabButtons.find((b) => b.selected);
-    assert.equal(defaultActive?.text, '对话', `默认激活视角必须为「对话」，实得: ${JSON.stringify(defaultActive)}`);
+    assert.equal(
+      defaultActive?.text,
+      '对话',
+      `默认激活视角必须为「对话」，实得: ${JSON.stringify(defaultActive)}`
+    );
 
     const resetCheck = await cdp.evaluate(`(async () => {
       window.__AGContextMeter?.switchSessionViewTab?.('trace');
@@ -1151,7 +1358,11 @@ test('清除辅助栏「对话轨迹上下文编队」残留、会话标题下�
       return { activeBefore, activeAfter };
     })()`);
     assert.equal(resetCheck.activeBefore, 'trace', '切换至轨迹视图应生效');
-    assert.equal(resetCheck.activeAfter, 'chat', `切换新会话后必须自动重置回「对话」，实得: ${resetCheck.activeAfter}`);
+    assert.equal(
+      resetCheck.activeAfter,
+      'chat',
+      `切换新会话后必须自动重置回「对话」，实得: ${resetCheck.activeAfter}`
+    );
 
     const toggleCheck = await cdp.evaluate(`(async () => {
       window.__toggleHostSettingsModal(true);
@@ -1177,8 +1388,16 @@ test('清除辅助栏「对话轨迹上下文编队」残留、会话标题下�
       return { found: true, goneWhenOff, convVisibleWhenOff, backWhenOn };
     })()`);
     assert.equal(toggleCheck.found, true, '设置页必须提供四视角 Tab 独立开关');
-    assert.equal(toggleCheck.goneWhenOff, true, '关闭四视角开关后 [data-om-session-tabs] 必须彻底卸载无残影');
-    assert.equal(toggleCheck.convVisibleWhenOff, true, '关闭四视角开关后原生对话区必须正常显示无黑洞');
+    assert.equal(
+      toggleCheck.goneWhenOff,
+      true,
+      '关闭四视角开关后 [data-om-session-tabs] 必须彻底卸载无残影'
+    );
+    assert.equal(
+      toggleCheck.convVisibleWhenOff,
+      true,
+      '关闭四视角开关后原生对话区必须正常显示无黑洞'
+    );
     assert.equal(toggleCheck.backWhenOn, true, '重新开启四视角开关后必须恢复 Tab 条');
   } finally {
     await session.close();
@@ -1210,7 +1429,10 @@ test('四视角切换保活原生对话（DOM 节点不变、scrollTop 准确不
         scrollTop: Math.round(msgs.scrollTop)
       };
     })()`);
-    assert.ok(prep.scrollTop >= 80, `夹具对话区必须真实可滚动，实得 scrollTop=${prep.scrollTop} (scrollH=${prep.scrollHeight}, clientH=${prep.clientHeight})`);
+    assert.ok(
+      prep.scrollTop >= 80,
+      `夹具对话区必须真实可滚动，实得 scrollTop=${prep.scrollTop} (scrollH=${prep.scrollHeight}, clientH=${prep.clientHeight})`
+    );
 
     const viewMetrics = {};
     for (const v of ['trace', 'context', 'collab']) {
@@ -1235,7 +1457,11 @@ test('四视角切换保活原生对话（DOM 节点不变、scrollTop 准确不
       })()`);
       assert.equal(viewMetrics[v].visible, true, `切换至 ${v} 视图必须可见`);
       assert.equal(viewMetrics[v].independentScroll, true, `${v} 视图必须拥有独立滚动容器`);
-      assert.equal(viewMetrics[v].browserUnaffected, true, `切换至 ${v} 视图时右侧浏览器分栏不得受影响`);
+      assert.equal(
+        viewMetrics[v].browserUnaffected,
+        true,
+        `切换至 ${v} 视图时右侧浏览器分栏不得受影响`
+      );
     }
 
     await cdp.evaluate(`window.__AGContextMeter?.switchSessionViewTab?.('chat')`);
@@ -1296,10 +1522,18 @@ test('轨迹 / 上下文 / 编队三大视图业务区块、联动交互、零�
       return { found: true, hasFilters, hasSearch, hasSwimlane, hasRow: Boolean(firstRow), expandedOk, hasParens: /[()（）]/.test(txt) };
     })()`);
     assert.equal(traceAudit.found, true, '必须渲染轨迹视图');
-    assert.equal(traceAudit.hasFilters, true, '轨迹视图顶部必须包含 时长/轮次/调用/子调用 四个筛选胶囊');
+    assert.equal(
+      traceAudit.hasFilters,
+      true,
+      '轨迹视图顶部必须包含 时长/轮次/调用/子调用 四个筛选胶囊'
+    );
     assert.equal(traceAudit.hasSearch, true, '轨迹视图必须包含关键词搜索框');
     assert.equal(traceAudit.hasSwimlane, true, '轨迹视图必须渲染时间轴泳道');
-    assert.equal(traceAudit.hasRow && traceAudit.expandedOk, true, `轨迹流水行点击必须原地展开详情: ${JSON.stringify(traceAudit)}`);
+    assert.equal(
+      traceAudit.hasRow && traceAudit.expandedOk,
+      true,
+      `轨迹流水行点击必须原地展开详情: ${JSON.stringify(traceAudit)}`
+    );
 
     await cdp.evaluate(`window.__AGContextMeter?.switchSessionViewTab?.('context')`);
     await new Promise((r) => setTimeout(r, 220));
@@ -1327,13 +1561,22 @@ test('轨迹 / 上下文 / 编队三大视图业务区块、联动交互、零�
       return { found: true, missingHeadings, hasExternalBrand, barCount: bars.length, barLinked };
     })()`);
     assert.equal(ctxAudit.found, true, '必须渲染上下文视图');
-    assert.deepEqual(ctxAudit.missingHeadings, [], `上下文视图缺少必须的 5 行业务区块: ${JSON.stringify(ctxAudit.missingHeadings)}`);
+    assert.deepEqual(
+      ctxAudit.missingHeadings,
+      [],
+      `上下文视图缺少必须的 5 行业务区块: ${JSON.stringify(ctxAudit.missingHeadings)}`
+    );
     assert.equal(ctxAudit.hasExternalBrand, false, '上下文视图严禁出现任何第三方品牌推广位');
-    assert.ok(ctxAudit.barCount >= 2 && ctxAudit.barLinked, `上下文时间线柱图点击必须联动单步详情检查卡: ${JSON.stringify(ctxAudit)}`);
+    assert.ok(
+      ctxAudit.barCount >= 2 && ctxAudit.barLinked,
+      `上下文时间线柱图点击必须联动单步详情检查卡: ${JSON.stringify(ctxAudit)}`
+    );
 
     await cdp.evaluate(`window.__AGContextMeter?.switchSessionViewTab?.('collab')`);
     await new Promise((r) => setTimeout(r, 200));
-    const collabEarly = await cdp.evaluate(`window.__AGContextMeter?.getSwarmMountStateForTest?.()`);
+    const collabEarly = await cdp.evaluate(
+      `window.__AGContextMeter?.getSwarmMountStateForTest?.()`
+    );
     assert.ok(collabEarly, '必须提供编队挂载状态');
     assert.equal(collabEarly.customFleetRendered, false, '编队标签严禁渲染自制 Fleet');
     await new Promise((r) => setTimeout(r, 3200));
@@ -1348,7 +1591,12 @@ test('轨迹 / 上下文 / 编队三大视图业务区块、联动交互、零�
       };
     })()`);
     assert.equal(collabAudit.hasCustomFleetText, false, '编队视图严禁出现自制 Fleet 的区块');
-    assert.ok(collabAudit.nativeFrame || collabAudit.placeholder === 'unavailable' || collabAudit.placeholder === 'loading', `编队只能是原生 Swarm、加载态或不可用态: ${JSON.stringify(collabAudit)}`);
+    assert.ok(
+      collabAudit.nativeFrame ||
+        collabAudit.placeholder === 'unavailable' ||
+        collabAudit.placeholder === 'loading',
+      `编队只能是原生 Swarm、加载态或不可用态: ${JSON.stringify(collabAudit)}`
+    );
   } finally {
     await session.close();
   }
@@ -1415,7 +1663,11 @@ test('时间筛选 7d/30d/all 连续自然日含今天（零跳日）、热力�
     })()`);
 
     const checkContinuous = (dates, expectedLen, label) => {
-      assert.equal(dates.length, expectedLen, `${label} 必须固定为 ${expectedLen} 天，实得 ${dates.length}: ${JSON.stringify(dates)}`);
+      assert.equal(
+        dates.length,
+        expectedLen,
+        `${label} 必须固定为 ${expectedLen} 天，实得 ${dates.length}: ${JSON.stringify(dates)}`
+      );
       for (let i = 1; i < dates.length; i++) {
         const prevMs = Date.parse(dates[i - 1] + 'T00:00:00Z');
         const curMs = Date.parse(dates[i] + 'T00:00:00Z');
@@ -1429,7 +1681,10 @@ test('时间筛选 7d/30d/all 连续自然日含今天（零跳日）、热力�
     checkContinuous(dateAudit.r7.heatDates, 56, '热力图固定 8 周');
     checkContinuous(dateAudit.r30.heatDates, 56, '切到近 30 天热力图仍固定 8 周');
     checkContinuous(dateAudit.rAll.heatDates, 56, '切到全部时间热力图仍固定 8 周');
-    assert.ok(dateAudit.r7.heatDates.includes(dateAudit.todayKey), `热力图必须包含今天 ${dateAudit.todayKey}`);
+    assert.ok(
+      dateAudit.r7.heatDates.includes(dateAudit.todayKey),
+      `热力图必须包含今天 ${dateAudit.todayKey}`
+    );
     assert.equal(dateAudit.cellClickLocked, true, '热力图任意小格点击必须进入选中锁定态');
     assert.equal(dateAudit.cellClickUnlocked, true, '再次点击热力图已锁小格必须取消锁定');
   } finally {
@@ -1492,16 +1747,50 @@ test('四列排行非空、迷你占比条填充 width>0 零紫色、3–6 列�
     })()`);
 
     assert.equal(gridAudit.found, true, '必须渲染详细上下文页');
-    assert.equal(gridAudit.hasFourRankings, true, '第 3 行必须包含 项目分布/技能加载/工具调用/命令执行 四列排行卡');
-    assert.equal(gridAudit.hasRealProject, true, '项目分布排行卡不得为空，必须聚合真实项目名（如 project1 / AntigravityContextMeter）');
-    assert.ok(gridAudit.nonZeroFillsCount >= 4, `四列排行卡迷你占比条 .ag-ci-rank-fill 必须真实渲染非零宽高，实得 ${gridAudit.nonZeroFillsCount}/${gridAudit.fillsTotal}`);
-    assert.ok(new Set(gridAudit.fillColors).size >= 3, `排行条必须使用按名称生成的彩色色板，实得 ${JSON.stringify(gridAudit.fillColors)}`);
-    assert.ok(gridAudit.cardCount >= 4, `第 4 行必须渲染多张会话网格卡片，实得 ${gridAudit.cardCount}`);
-    assert.equal(gridAudit.gridDisplay, 'grid', `会话区必须采用自适应 CSS Grid 卡片网格，实得 display=${gridAudit.gridDisplay}`);
-    assert.ok(gridAudit.gridCols >= 3 && gridAudit.gridCols <= 6, `会话卡片网格在宽屏应为 3–6 列自适应，实得 ${gridAudit.gridCols} 列`);
-    assert.ok(gridAudit.cardTitles.includes('Replying With Ok'), `会话卡片标题必须取真实会话标题 Replying With Ok，实得 ${JSON.stringify(gridAudit.cardTitles)}`);
-    assert.equal(gridAudit.cardTitles.includes('只回答 ok'), false, '严禁用首条用户消息「只回答 ok」代替真实会话标题');
-    assert.ok(gridAudit.hasMiniRings >= 4, `每张会话卡左侧应带迷你环形上下文进度图，实得 ${gridAudit.hasMiniRings}`);
+    assert.equal(
+      gridAudit.hasFourRankings,
+      true,
+      '第 3 行必须包含 项目分布/技能加载/工具调用/命令执行 四列排行卡'
+    );
+    assert.equal(
+      gridAudit.hasRealProject,
+      true,
+      '项目分布排行卡不得为空，必须聚合真实项目名（如 project1 / AntigravityContextMeter）'
+    );
+    assert.ok(
+      gridAudit.nonZeroFillsCount >= 4,
+      `四列排行卡迷你占比条 .ag-ci-rank-fill 必须真实渲染非零宽高，实得 ${gridAudit.nonZeroFillsCount}/${gridAudit.fillsTotal}`
+    );
+    assert.ok(
+      new Set(gridAudit.fillColors).size >= 3,
+      `排行条必须使用按名称生成的彩色色板，实得 ${JSON.stringify(gridAudit.fillColors)}`
+    );
+    assert.ok(
+      gridAudit.cardCount >= 4,
+      `第 4 行必须渲染多张会话网格卡片，实得 ${gridAudit.cardCount}`
+    );
+    assert.equal(
+      gridAudit.gridDisplay,
+      'grid',
+      `会话区必须采用自适应 CSS Grid 卡片网格，实得 display=${gridAudit.gridDisplay}`
+    );
+    assert.ok(
+      gridAudit.gridCols >= 3 && gridAudit.gridCols <= 6,
+      `会话卡片网格在宽屏应为 3–6 列自适应，实得 ${gridAudit.gridCols} 列`
+    );
+    assert.ok(
+      gridAudit.cardTitles.includes('Replying With Ok'),
+      `会话卡片标题必须取真实会话标题 Replying With Ok，实得 ${JSON.stringify(gridAudit.cardTitles)}`
+    );
+    assert.equal(
+      gridAudit.cardTitles.includes('只回答 ok'),
+      false,
+      '严禁用首条用户消息「只回答 ok」代替真实会话标题'
+    );
+    assert.ok(
+      gridAudit.hasMiniRings >= 4,
+      `每张会话卡左侧应带迷你环形上下文进度图，实得 ${gridAudit.hasMiniRings}`
+    );
   } finally {
     await session.close();
   }
@@ -1549,7 +1838,10 @@ test('全插件金额口径一致（详细上下文与本机已记录用量/个�
     })()`);
 
     const parsedDetailed = Number(String(costAudit.detailedCostText || '').replace(/[^0-9.]/g, ''));
-    assert.ok(Number.isFinite(parsedDetailed) && parsedDetailed > 0, `详细上下文必须显示有效美元估价，实得 "${costAudit.detailedCostText}"`);
+    assert.ok(
+      Number.isFinite(parsedDetailed) && parsedDetailed > 0,
+      `详细上下文必须显示有效美元估价，实得 "${costAudit.detailedCostText}"`
+    );
     assert.ok(
       Math.abs(parsedDetailed - costAudit.sumDailyInsights) < 0.05,
       `详细上下文估价(${parsedDetailed}) 必须与账本逐请求精确估价合计(${costAudit.sumDailyInsights}) 一致（同口径 $1766.40）`
@@ -1649,16 +1941,51 @@ test('全页实色不透明背景、零标题叠字、并排模式无右边缘�
       };
     })()`);
 
-    assert.equal(layerAudit.isOpaque, true, `详细上下文全页必须为实色不透明背景，实得 bg=${layerAudit.bgColor}`);
-    assert.equal(layerAudit.titleCoveredByPage, true, '详细上下文全页必须完整接管主内容区，严禁透出或与对话标题叠字');
-    assert.equal(layerAudit.coversWorkspace, true, `详细上下文必须覆盖整个工作区: page=${JSON.stringify(layerAudit.pageRect)}, slot=${JSON.stringify(layerAudit.slotRect)}`);
-    assert.equal(layerAudit.preservesTitleBar, true, `详细上下文必须紧贴宿主标题栏下沿保留原生标题栏可拖拽: page=${JSON.stringify(layerAudit.pageRect)}, titleBarBottom=${layerAudit.titleBarBottom}`);
-    assert.equal(layerAudit.noHorizOverflow, true, `并排模式下详细上下文内部不得出现横向溢出裁切: clippedCards=${JSON.stringify(layerAudit.clippedCards)}`);
-    assert.deepEqual(layerAudit.clippedCards, [], `并排模式下任何卡片（含活跃度热力图）右缘不得被裁切出界，被裁卡片: ${JSON.stringify(layerAudit.clippedCards)}`);
-    assert.equal(layerAudit.crushedRankNames, 0, `并排模式下四列排行卡项目/技能/工具/命令名称不得被挤压至不可读（<20px），被压扁项数: ${layerAudit.crushedRankNames}/${layerAudit.rankNamesCount}`);
+    assert.equal(
+      layerAudit.isOpaque,
+      true,
+      `详细上下文全页必须为实色不透明背景，实得 bg=${layerAudit.bgColor}`
+    );
+    assert.equal(
+      layerAudit.titleCoveredByPage,
+      true,
+      '详细上下文全页必须完整接管主内容区，严禁透出或与对话标题叠字'
+    );
+    assert.equal(
+      layerAudit.coversWorkspace,
+      true,
+      `详细上下文必须覆盖整个工作区: page=${JSON.stringify(layerAudit.pageRect)}, slot=${JSON.stringify(layerAudit.slotRect)}`
+    );
+    assert.equal(
+      layerAudit.preservesTitleBar,
+      true,
+      `详细上下文必须紧贴宿主标题栏下沿保留原生标题栏可拖拽: page=${JSON.stringify(layerAudit.pageRect)}, titleBarBottom=${layerAudit.titleBarBottom}`
+    );
+    assert.equal(
+      layerAudit.noHorizOverflow,
+      true,
+      `并排模式下详细上下文内部不得出现横向溢出裁切: clippedCards=${JSON.stringify(layerAudit.clippedCards)}`
+    );
+    assert.deepEqual(
+      layerAudit.clippedCards,
+      [],
+      `并排模式下任何卡片（含活跃度热力图）右缘不得被裁切出界，被裁卡片: ${JSON.stringify(layerAudit.clippedCards)}`
+    );
+    assert.equal(
+      layerAudit.crushedRankNames,
+      0,
+      `并排模式下四列排行卡项目/技能/工具/命令名称不得被挤压至不可读（<20px），被压扁项数: ${layerAudit.crushedRankNames}/${layerAudit.rankNamesCount}`
+    );
     assert.equal(layerAudit.hasPopover, true, '点击左下角账号胶囊必须弹出账号上拉菜单');
-    assert.ok(layerAudit.popZ > layerAudit.pageZ, `账号上拉菜单 z-index(${layerAudit.popZ}) 必须严格高于详细上下文全页(${layerAudit.pageZ})`);
-    assert.equal(layerAudit.popOnTop && layerAudit.popUncropped, true, `账号上拉菜单必须 100% 完整浮于全页视图最上层不被裁切: ${JSON.stringify(layerAudit)}`);
+    assert.ok(
+      layerAudit.popZ > layerAudit.pageZ,
+      `账号上拉菜单 z-index(${layerAudit.popZ}) 必须严格高于详细上下文全页(${layerAudit.pageZ})`
+    );
+    assert.equal(
+      layerAudit.popOnTop && layerAudit.popUncropped,
+      true,
+      `账号上拉菜单必须 100% 完整浮于全页视图最上层不被裁切: ${JSON.stringify(layerAudit)}`
+    );
   } finally {
     await session.close();
   }
@@ -1750,11 +2077,31 @@ test('左下角账号点击保活切号菜单、3 处入口统一开同一 #ag-p
       };
     })()`);
 
-    assert.equal(entryAudit.popVisible && entryAudit.notOpenedDirectly, true, `左下角账号点击必须保活账号切换上拉菜单而非直接开个人主页: ${JSON.stringify(entryAudit)}`);
-    assert.equal(entryAudit.openedFromAccountMenu, true, '入口 1（账号上拉菜单顶部项）必须打开 #ag-profile-home-page');
-    assert.equal(entryAudit.openedFromCapsule, true, `入口 2（主窗胶囊第 4 槽）必须打开同一个 #ag-profile-home-page: ${JSON.stringify(entryAudit.capDbg)}`);
-    assert.equal(entryAudit.openedFromDetailed, true, '入口 3（详细上下文顶部按钮）必须打开同一个 #ag-profile-home-page');
-    assert.equal(entryAudit.oldOverlayVisible, false, '全界面严禁存在第二个旧版 #panel-tokens 居中浮层');
+    assert.equal(
+      entryAudit.popVisible && entryAudit.notOpenedDirectly,
+      true,
+      `左下角账号点击必须保活账号切换上拉菜单而非直接开个人主页: ${JSON.stringify(entryAudit)}`
+    );
+    assert.equal(
+      entryAudit.openedFromAccountMenu,
+      true,
+      '入口 1（账号上拉菜单顶部项）必须打开 #ag-profile-home-page'
+    );
+    assert.equal(
+      entryAudit.openedFromCapsule,
+      true,
+      `入口 2（主窗胶囊第 4 槽）必须打开同一个 #ag-profile-home-page: ${JSON.stringify(entryAudit.capDbg)}`
+    );
+    assert.equal(
+      entryAudit.openedFromDetailed,
+      true,
+      '入口 3（详细上下文顶部按钮）必须打开同一个 #ag-profile-home-page'
+    );
+    assert.equal(
+      entryAudit.oldOverlayVisible,
+      false,
+      '全界面严禁存在第二个旧版 #panel-tokens 居中浮层'
+    );
 
     const swAudit = await cdp.evaluate(`(async () => {
       window.__toggleHostSettingsModal(true);
@@ -1777,7 +2124,11 @@ test('左下角账号点击保活切号菜单、3 处入口统一开同一 #ag-p
       return { found: true, goneWhenOff, backWhenOn };
     })()`);
     assert.equal(swAudit.found, true, '设置页必须提供个人用量主页独立开关 profileHomeEnabled');
-    assert.equal(swAudit.goneWhenOff, true, '关闭 profileHomeEnabled 后必须卸载/隐藏个人主页不留黑洞');
+    assert.equal(
+      swAudit.goneWhenOff,
+      true,
+      '关闭 profileHomeEnabled 后必须卸载/隐藏个人主页不留黑洞'
+    );
     assert.equal(swAudit.backWhenOn, true, '重新开启 profileHomeEnabled 后必须恢复个人主页');
   } finally {
     await session.close();
@@ -1836,11 +2187,31 @@ test('个人主页首屏（头像/用户名/5项胶囊）、零精选作品与�
 
     assert.equal(contentAudit.found, true, '必须渲染个人主页 #ag-profile-home-page');
     assert.equal(contentAudit.hasAvatar, true, '首屏必须包含居中头像或首字母降级头像');
-    assert.deepEqual(contentAudit.missingHero, [], `首屏五项数据胶囊条缺少项: ${JSON.stringify(contentAudit.missingHero)}`);
-    assert.deepEqual(contentAudit.hitForbidden, [], `严禁保留「精选作品/热门插件」，命中: ${JSON.stringify(contentAudit.hitForbidden)}`);
-    assert.deepEqual(contentAudit.forbiddenActionBtns, [], `严禁保留「编辑/私有/分享」按钮，命中: ${JSON.stringify(contentAudit.forbiddenActionBtns)}`);
-    assert.deepEqual(contentAudit.missing12, [], `个人主页 12 项迁移内容缺失: ${JSON.stringify(contentAudit.missing12)}`);
-    assert.equal(contentAudit.hasMatchingCost, true, `个人主页累计折合金额必须与详细上下文同口径 $1766.40 一致，实得: "${contentAudit.matchedCost}"`);
+    assert.deepEqual(
+      contentAudit.missingHero,
+      [],
+      `首屏五项数据胶囊条缺少项: ${JSON.stringify(contentAudit.missingHero)}`
+    );
+    assert.deepEqual(
+      contentAudit.hitForbidden,
+      [],
+      `严禁保留「精选作品/热门插件」，命中: ${JSON.stringify(contentAudit.hitForbidden)}`
+    );
+    assert.deepEqual(
+      contentAudit.forbiddenActionBtns,
+      [],
+      `严禁保留「编辑/私有/分享」按钮，命中: ${JSON.stringify(contentAudit.forbiddenActionBtns)}`
+    );
+    assert.deepEqual(
+      contentAudit.missing12,
+      [],
+      `个人主页 12 项迁移内容缺失: ${JSON.stringify(contentAudit.missing12)}`
+    );
+    assert.equal(
+      contentAudit.hasMatchingCost,
+      true,
+      `个人主页累计折合金额必须与详细上下文同口径 $1766.40 一致，实得: "${contentAudit.matchedCost}"`
+    );
   } finally {
     await session.close();
   }
@@ -1948,8 +2319,16 @@ test('个人主页热力图方向铁律（左起最早日→右末列今日、�
       };
     })()`);
 
-    assert.equal(hmAudit.allInfo.firstDate, hmAudit.earliestKey, `累计总量热力图第一列必须是最早使用日期 ${hmAudit.earliestKey}，实得 ${hmAudit.allInfo.firstDate}`);
-    assert.equal(hmAudit.allInfo.lastDate, hmAudit.todayKey, `热力图最后一列必须是今天 ${hmAudit.todayKey}，实得 ${hmAudit.allInfo.lastDate}`);
+    assert.equal(
+      hmAudit.allInfo.firstDate,
+      hmAudit.earliestKey,
+      `累计总量热力图第一列必须是最早使用日期 ${hmAudit.earliestKey}，实得 ${hmAudit.allInfo.firstDate}`
+    );
+    assert.equal(
+      hmAudit.allInfo.lastDate,
+      hmAudit.todayKey,
+      `热力图最后一列必须是今天 ${hmAudit.todayKey}，实得 ${hmAudit.allInfo.lastDate}`
+    );
     assert.equal(hmAudit.allInfo.leftToRight, true, '热力图物理排版必须从左向右递增');
     assert.ok(
       hmAudit.allInfo.radiusPx >= hmAudit.allInfo.cellWidth * 0.25 - 0.5,
@@ -1958,19 +2337,39 @@ test('个人主页热力图方向铁律（左起最早日→右末列今日、�
     for (let i = 1; i < hmAudit.allInfo.dates.length; i++) {
       const prevMs = Date.parse(hmAudit.allInfo.dates[i - 1] + 'T00:00:00Z');
       const curMs = Date.parse(hmAudit.allInfo.dates[i] + 'T00:00:00Z');
-      assert.equal(curMs - prevMs, 86400000, `热力图自然日不得跳日: ${hmAudit.allInfo.dates[i - 1]} -> ${hmAudit.allInfo.dates[i]}`);
+      assert.equal(
+        curMs - prevMs,
+        86400000,
+        `热力图自然日不得跳日: ${hmAudit.allInfo.dates[i - 1]} -> ${hmAudit.allInfo.dates[i]}`
+      );
     }
     for (const [rk, r] of Object.entries(hmAudit.rangeResults)) {
       assert.equal(r.hasBtn, true, `必须存在热力图五档按钮 ${rk}`);
-      assert.equal(r.lastDate, hmAudit.todayKey, `切换至 ${rk} 档后末列仍必须是今天 ${hmAudit.todayKey}，实得 ${r.lastDate}`);
+      assert.equal(
+        r.lastDate,
+        hmAudit.todayKey,
+        `切换至 ${rk} 档后末列仍必须是今天 ${hmAudit.todayKey}，实得 ${r.lastDate}`
+      );
       assert.equal(r.leftToRight, true, `切换至 ${rk} 档后方向仍必须左起`);
     }
     for (const c of hmAudit.allInfo.colors) {
-      assert.equal(HARDCODED_PURPLE_RGB_SET.has(c), false, `热力图默认色阶严禁硬编码紫色，实得 ${c}`);
+      assert.equal(
+        HARDCODED_PURPLE_RGB_SET.has(c),
+        false,
+        `热力图默认色阶严禁硬编码紫色，实得 ${c}`
+      );
     }
-    assert.equal(hmAudit.dataSelected && hmAudit.dataDetailVisible, true, '点击有数据热力图格必须选中高亮并展开当日明细');
+    assert.equal(
+      hmAudit.dataSelected && hmAudit.dataDetailVisible,
+      true,
+      '点击有数据热力图格必须选中高亮并展开当日明细'
+    );
     assert.equal(hmAudit.dataDeselected, true, '再次点击已选中热力图格必须取消锁定');
-    assert.equal(hmAudit.emptySelected && hmAudit.emptyDetailVisible, true, '点击无数据空日热力图格同样必须选中并展示当日零值明细（零死区）');
+    assert.equal(
+      hmAudit.emptySelected && hmAudit.emptyDetailVisible,
+      true,
+      '点击无数据空日热力图格同样必须选中并展示当日零值明细（零死区）'
+    );
   } finally {
     await session.close();
   }
@@ -2075,9 +2474,21 @@ test('简体全界面三语扫描（零 Refresh/Cancel/Toggle/Monitor/Saving/Loa
       })()`);
 
     const rAux = await scanPluginSurfaces('aux-panel');
-    assert.deepEqual(rAux.forbiddenWords, [], `辅助栏简体不得含英文词表残留: ${JSON.stringify(rAux.forbiddenWords)}`);
-    assert.deepEqual(rAux.tradHits, [], `辅助栏简体不得含繁体泄漏: ${JSON.stringify(rAux.tradHits)}`);
-    assert.deepEqual(rAux.threeEnWordHits, [], `辅助栏简体不得含连续 3 英文词句: ${JSON.stringify(rAux.threeEnWordHits)}`);
+    assert.deepEqual(
+      rAux.forbiddenWords,
+      [],
+      `辅助栏简体不得含英文词表残留: ${JSON.stringify(rAux.forbiddenWords)}`
+    );
+    assert.deepEqual(
+      rAux.tradHits,
+      [],
+      `辅助栏简体不得含繁体泄漏: ${JSON.stringify(rAux.tradHits)}`
+    );
+    assert.deepEqual(
+      rAux.threeEnWordHits,
+      [],
+      `辅助栏简体不得含连续 3 英文词句: ${JSON.stringify(rAux.threeEnWordHits)}`
+    );
 
     await cdp.evaluate(`(async () => {
       window.__toggleHostSettingsModal(true);
@@ -2086,32 +2497,84 @@ test('简体全界面三语扫描（零 Refresh/Cancel/Toggle/Monitor/Saving/Loa
       await new Promise((r) => setTimeout(r, 180));
     })()`);
     const rAccounts = await scanPluginSurfaces('accounts-page');
-    assert.deepEqual(rAccounts.forbiddenWords, [], `账号与额度页简体严禁含 Refresh/Cancel/Toggle/Monitor/Saving/Loading: ${JSON.stringify(rAccounts.forbiddenWords)}`);
-    assert.deepEqual(rAccounts.tradHits, [], `账号与额度页简体严禁含繁体泄漏: ${JSON.stringify(rAccounts.tradHits)}`);
-    assert.deepEqual(rAccounts.parenHits, [], `账号与额度页可见文案严禁中英文括号: ${JSON.stringify(rAccounts.parenHits)}`);
-    assert.deepEqual(rAccounts.threeEnWordHits, [], `账号与额度页简体严禁含连续 3 英文词残句: ${JSON.stringify(rAccounts.threeEnWordHits)}`);
+    assert.deepEqual(
+      rAccounts.forbiddenWords,
+      [],
+      `账号与额度页简体严禁含 Refresh/Cancel/Toggle/Monitor/Saving/Loading: ${JSON.stringify(rAccounts.forbiddenWords)}`
+    );
+    assert.deepEqual(
+      rAccounts.tradHits,
+      [],
+      `账号与额度页简体严禁含繁体泄漏: ${JSON.stringify(rAccounts.tradHits)}`
+    );
+    assert.deepEqual(
+      rAccounts.parenHits,
+      [],
+      `账号与额度页可见文案严禁中英文括号: ${JSON.stringify(rAccounts.parenHits)}`
+    );
+    assert.deepEqual(
+      rAccounts.threeEnWordHits,
+      [],
+      `账号与额度页简体严禁含连续 3 英文词残句: ${JSON.stringify(rAccounts.threeEnWordHits)}`
+    );
 
     await cdp.evaluate(`(async () => {
       document.getElementById('ag-cm-host-settings-nav')?.click();
       await new Promise((r) => setTimeout(r, 150));
     })()`);
     const rSettings = await scanPluginSurfaces('settings-page');
-    assert.deepEqual(rSettings.forbiddenWords, [], `设置页简体严禁含英文词表残留: ${JSON.stringify(rSettings.forbiddenWords)}`);
-    assert.deepEqual(rSettings.tradHits, [], `设置页简体严禁含繁体泄漏: ${JSON.stringify(rSettings.tradHits)}`);
-    assert.deepEqual(rSettings.parenHits, [], `设置页简体可见文案严禁中英文括号: ${JSON.stringify(rSettings.parenHits)}`);
+    assert.deepEqual(
+      rSettings.forbiddenWords,
+      [],
+      `设置页简体严禁含英文词表残留: ${JSON.stringify(rSettings.forbiddenWords)}`
+    );
+    assert.deepEqual(
+      rSettings.tradHits,
+      [],
+      `设置页简体严禁含繁体泄漏: ${JSON.stringify(rSettings.tradHits)}`
+    );
+    assert.deepEqual(
+      rSettings.parenHits,
+      [],
+      `设置页简体可见文案严禁中英文括号: ${JSON.stringify(rSettings.parenHits)}`
+    );
     await cdp.evaluate(`window.__toggleHostSettingsModal(false)`);
 
     await helpers.openDetailedContextFullpage(cdp);
     const rDetailed = await scanPluginSurfaces('detailed-context');
-    assert.deepEqual(rDetailed.forbiddenWords, [], `详细上下文页简体严禁英文残留: ${JSON.stringify(rDetailed.forbiddenWords)}`);
-    assert.deepEqual(rDetailed.tradHits, [], `详细上下文页简体严禁繁体泄漏: ${JSON.stringify(rDetailed.tradHits)}`);
-    assert.deepEqual(rDetailed.parenHits, [], `详细上下文页可见文案严禁中英文括号: ${JSON.stringify(rDetailed.parenHits)}`);
+    assert.deepEqual(
+      rDetailed.forbiddenWords,
+      [],
+      `详细上下文页简体严禁英文残留: ${JSON.stringify(rDetailed.forbiddenWords)}`
+    );
+    assert.deepEqual(
+      rDetailed.tradHits,
+      [],
+      `详细上下文页简体严禁繁体泄漏: ${JSON.stringify(rDetailed.tradHits)}`
+    );
+    assert.deepEqual(
+      rDetailed.parenHits,
+      [],
+      `详细上下文页可见文案严禁中英文括号: ${JSON.stringify(rDetailed.parenHits)}`
+    );
 
     await helpers.openProfileHomeFullpage(cdp);
     const rProfile = await scanPluginSurfaces('profile-home');
-    assert.deepEqual(rProfile.forbiddenWords, [], `个人主页简体严禁英文残留: ${JSON.stringify(rProfile.forbiddenWords)}`);
-    assert.deepEqual(rProfile.tradHits, [], `个人主页简体严禁繁体泄漏: ${JSON.stringify(rProfile.tradHits)}`);
-    assert.deepEqual(rProfile.parenHits, [], `个人主页可见文案严禁中英文括号: ${JSON.stringify(rProfile.parenHits)}`);
+    assert.deepEqual(
+      rProfile.forbiddenWords,
+      [],
+      `个人主页简体严禁英文残留: ${JSON.stringify(rProfile.forbiddenWords)}`
+    );
+    assert.deepEqual(
+      rProfile.tradHits,
+      [],
+      `个人主页简体严禁繁体泄漏: ${JSON.stringify(rProfile.tradHits)}`
+    );
+    assert.deepEqual(
+      rProfile.parenHits,
+      [],
+      `个人主页可见文案严禁中英文括号: ${JSON.stringify(rProfile.parenHits)}`
+    );
 
     const langSync = await cdp.evaluate(`(async () => {
       const sr = document.getElementById('ag-context-meter').shadowRoot;
@@ -2128,10 +2591,18 @@ test('简体全界面三语扫描（零 Refresh/Cancel/Toggle/Monitor/Saving/Loa
       const zh2 = getProfileText();
       return { zh1, en1, tw1, zh2, timeOrigin: window.performance.timeOrigin };
     })()`);
-    assert.notEqual(langSync.en1, langSync.zh1, '切换 EN 时所有 Shadow DOM（含个人主页）必须即时刷新为英文');
+    assert.notEqual(
+      langSync.en1,
+      langSync.zh1,
+      '切换 EN 时所有 Shadow DOM（含个人主页）必须即时刷新为英文'
+    );
     assert.notEqual(langSync.tw1, langSync.en1, '切换 繁 时所有 Shadow DOM 必须即时刷新为繁体');
     assert.equal(langSync.zh2, langSync.zh1, '切回 简 后所有 Shadow DOM 必须完整恢复简体');
-    assert.equal(langSync.timeOrigin, initialTimeOrigin, '三语全 Shadow DOM 实时切换严禁触发页面重载');
+    assert.equal(
+      langSync.timeOrigin,
+      initialTimeOrigin,
+      '三语全 Shadow DOM 实时切换严禁触发页面重载'
+    );
   } finally {
     await session.close();
   }
@@ -2222,9 +2693,15 @@ test('渲染层零硬编码紫色字面量静态扫描 + 浅/深双主题关键�
     const darkRes = await measureContrast('dark', '#2563eb');
     const lightRes = await measureContrast('light', '#2563eb');
     assert.equal(darkRes.found, true, '暗色模式下必须找到强调色激活按钮');
-    assert.ok(darkRes.ratio >= 4.5, `暗色主题强调色激活按钮文字对比度必须 >= 4.5:1，实测 ${darkRes.ratio}:1 (bg=${darkRes.bg}, fg=${darkRes.fg})`);
+    assert.ok(
+      darkRes.ratio >= 4.5,
+      `暗色主题强调色激活按钮文字对比度必须 >= 4.5:1，实测 ${darkRes.ratio}:1 (bg=${darkRes.bg}, fg=${darkRes.fg})`
+    );
     assert.equal(lightRes.found, true, '浅色模式下必须找到强调色激活按钮');
-    assert.ok(lightRes.ratio >= 4.5, `浅色主题强调色激活按钮文字对比度必须 >= 4.5:1，实测 ${lightRes.ratio}:1 (bg=${lightRes.bg}, fg=${lightRes.fg})`);
+    assert.ok(
+      lightRes.ratio >= 4.5,
+      `浅色主题强调色激活按钮文字对比度必须 >= 4.5:1，实测 ${lightRes.ratio}:1 (bg=${lightRes.bg}, fg=${lightRes.fg})`
+    );
   } finally {
     await session.close();
   }
@@ -2277,12 +2754,20 @@ test('悬浮球在详细上下文 / 个人主页 / 设置页打开时自动隐�
     await helpers.openDetailedContextFullpage(cdp);
     await new Promise((r) => setTimeout(r, 180));
     const onDetailed = await probeOrb();
-    assert.equal(onDetailed.visible, false, `打开详细上下文全页时悬浮球必须隐藏避让，实得: ${JSON.stringify(onDetailed)}`);
+    assert.equal(
+      onDetailed.visible,
+      false,
+      `打开详细上下文全页时悬浮球必须隐藏避让，实得: ${JSON.stringify(onDetailed)}`
+    );
 
     await helpers.openProfileHomeFullpage(cdp);
     await new Promise((r) => setTimeout(r, 180));
     const onProfile = await probeOrb();
-    assert.equal(onProfile.visible, false, `打开个人用量主页时悬浮球必须隐藏避让，实得: ${JSON.stringify(onProfile)}`);
+    assert.equal(
+      onProfile.visible,
+      false,
+      `打开个人用量主页时悬浮球必须隐藏避让，实得: ${JSON.stringify(onProfile)}`
+    );
     await cdp.evaluate(`window.__AGContextMeter?.closePersonalProfileHome?.()`);
     await new Promise((r) => setTimeout(r, 140));
 
@@ -2291,16 +2776,24 @@ test('悬浮球在详细上下文 / 个人主页 / 设置页打开时自动隐�
       await new Promise((r) => setTimeout(r, 160));
     })()`);
     const onSettings = await probeOrb();
-    assert.equal(onSettings.visible, false, `打开设置页时悬浮球必须隐藏避让，实得: ${JSON.stringify(onSettings)}`);
+    assert.equal(
+      onSettings.visible,
+      false,
+      `打开设置页时悬浮球必须隐藏避让，实得: ${JSON.stringify(onSettings)}`
+    );
 
     await cdp.evaluate(`window.__toggleHostSettingsModal(false)`);
     await new Promise((r) => setTimeout(r, 220));
     const onChatRestored = await probeOrb();
     if (onChatBefore.visible) {
-      assert.equal(onChatRestored.visible, true, `关闭全页返回对话页后悬浮球必须自动恢复显示: ${JSON.stringify(onChatRestored)}`);
+      assert.equal(
+        onChatRestored.visible,
+        true,
+        `关闭全页返回对话页后悬浮球必须自动恢复显示: ${JSON.stringify(onChatRestored)}`
+      );
       assert.ok(
         Math.abs(onChatRestored.rect.left - onChatBefore.rect.left) <= 4 &&
-        Math.abs(onChatRestored.rect.top - onChatBefore.rect.top) <= 4,
+          Math.abs(onChatRestored.rect.top - onChatBefore.rect.top) <= 4,
         `恢复后悬浮球坐标必须保持原记忆位置: before=${JSON.stringify(onChatBefore.rect)}, after=${JSON.stringify(onChatRestored.rect)}`
       );
     }
@@ -2310,8 +2803,14 @@ test('悬浮球在详细上下文 / 个人主页 / 设置页打开时自动隐�
 });
 
 test('静态契约：ui-feedback 开关排除子句使用 :where() 降为零权重且胶囊 :active 规则使用 #ag-v2-mtb-root ID 提权', () => {
-  const uiFbSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'ui-feedback.js'), 'utf8');
-  const mtbSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'morph-indicator-toolbar.js'), 'utf8');
+  const uiFbSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'ui-feedback.js'),
+    'utf8'
+  );
+  const mtbSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'morph-indicator-toolbar.js'),
+    'utf8'
+  );
   assert.match(
     uiFbSrc,
     /const SWITCH_NOT_CLAUSE\s*=\s*':where\(:not\(/,
@@ -2324,7 +2823,10 @@ test('静态契约：ui-feedback 开关排除子句使用 :where() 降为零权�
     '#ag-v2-mtb-root .ag-v2-mtb-group[data-open="true"] button.ag-v2-mtb-sub-btn:active:not(:disabled):not([aria-disabled="true"])',
     '#ag-v2-mtb-root[data-layout="flat"] .ag-v2-mtb-group--flat-able button.ag-v2-mtb-sub-btn:active:not(:disabled):not([aria-disabled="true"])'
   ]) {
-    assert.ok(mtbSrc.includes(expected), `morph-indicator-toolbar.js 必须保留高权重 :active 规则: ${expected}`);
+    assert.ok(
+      mtbSrc.includes(expected),
+      `morph-indicator-toolbar.js 必须保留高权重 :active 规则: ${expected}`
+    );
   }
 });
 
@@ -2340,7 +2842,13 @@ test('胶囊第 4 槽展开后长按 120ms 仍保持 translateX/translateY 位�
   const { cdp } = session;
   const clickWithHold = async (pt, holdMs = 120) => {
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: pt.x,
+      y: pt.y,
+      button: 'left',
+      clickCount: 1
+    });
     if (holdMs > 0) await new Promise((r) => setTimeout(r, holdMs));
     const midHit = await cdp.evaluate(`(() => {
       const sr = document.querySelector('[data-om-main-capsule-host]')?.shadowRoot;
@@ -2354,7 +2862,13 @@ test('胶囊第 4 槽展开后长按 120ms 仍保持 translateX/translateY 位�
         transform: btn ? getComputedStyle(btn).transform : null
       };
     })()`);
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: pt.x,
+      y: pt.y,
+      button: 'left',
+      clickCount: 1
+    });
     return midHit;
   };
   try {
@@ -2368,8 +2882,14 @@ test('胶囊第 4 槽展开后长按 120ms 仍保持 translateX/translateY 位�
     await clickWithHold(triggerPt, 80);
     await new Promise((r) => setTimeout(r, 300));
 
-    for (const targetId of ['ag-v2-mtb-tool-stats-bars', 'ag-v2-mtb-tool-stats-trend', 'ag-v2-mtb-tool-stats-donut']) {
-      const isOpenNow = await cdp.evaluate(`document.querySelector('[data-om-main-capsule-host]')?.shadowRoot?.getElementById('ag-v2-mtb-group-stats')?.getAttribute('data-open')`);
+    for (const targetId of [
+      'ag-v2-mtb-tool-stats-bars',
+      'ag-v2-mtb-tool-stats-trend',
+      'ag-v2-mtb-tool-stats-donut'
+    ]) {
+      const isOpenNow = await cdp.evaluate(
+        `document.querySelector('[data-om-main-capsule-host]')?.shadowRoot?.getElementById('ag-v2-mtb-group-stats')?.getAttribute('data-open')`
+      );
       if (isOpenNow !== 'true') {
         const reopenPt = await cdp.evaluate(`(() => {
           const sr = document.querySelector('[data-om-main-capsule-host]')?.shadowRoot;
@@ -2388,14 +2908,23 @@ test('胶囊第 4 槽展开后长按 120ms 仍保持 translateX/translateY 位�
       assert.ok(pt, `展开后必须找到 ${targetId}`);
 
       const midHit = await clickWithHold(pt, 120);
-      assert.equal(midHit.hitId, targetId, `按住 120ms 期间指针下必须仍是 ${targetId}，不得回弹瞬移到 left:0，实得: ${JSON.stringify(midHit)}`);
-      assert.ok(Math.abs(midHit.left - pt.left) <= 2, `按住 120ms 期间 ${targetId} 横坐标不得偏移: before=${pt.left}, during=${midHit.left}`);
+      assert.equal(
+        midHit.hitId,
+        targetId,
+        `按住 120ms 期间指针下必须仍是 ${targetId}，不得回弹瞬移到 left:0，实得: ${JSON.stringify(midHit)}`
+      );
+      assert.ok(
+        Math.abs(midHit.left - pt.left) <= 2,
+        `按住 120ms 期间 ${targetId} 横坐标不得偏移: before=${pt.left}, during=${midHit.left}`
+      );
       await new Promise((r) => setTimeout(r, 200));
       await cdp.evaluate(`window.__AGContextMeter?.closePersonalProfileHome?.()`);
       await new Promise((r) => setTimeout(r, 140));
     }
 
-    const isOpenForClose = await cdp.evaluate(`document.querySelector('[data-om-main-capsule-host]')?.shadowRoot?.getElementById('ag-v2-mtb-group-stats')?.getAttribute('data-open')`);
+    const isOpenForClose = await cdp.evaluate(
+      `document.querySelector('[data-om-main-capsule-host]')?.shadowRoot?.getElementById('ag-v2-mtb-group-stats')?.getAttribute('data-open')`
+    );
     if (isOpenForClose !== 'true') {
       const reopenPt = await cdp.evaluate(`(() => {
         const sr = document.querySelector('[data-om-main-capsule-host]')?.shadowRoot;
@@ -2413,7 +2942,10 @@ test('胶囊第 4 槽展开后长按 120ms 仍保持 translateX/translateY 位�
     })()`);
     assert.ok(closePt, '展开后必须找到关闭按钮 ×');
     const closeMid = await clickWithHold(closePt, 120);
-    assert.ok(Math.abs(closeMid.top - closePt.top) <= 2, `关闭按钮 × 按住 120ms 垂直坐标不得偏移: before=${closePt.top}, during=${closeMid.top}`);
+    assert.ok(
+      Math.abs(closeMid.top - closePt.top) <= 2,
+      `关闭按钮 × 按住 120ms 垂直坐标不得偏移: before=${closePt.top}, during=${closeMid.top}`
+    );
 
     const cliPt = await cdp.evaluate(`(() => {
       const sr = document.querySelector('[data-om-main-capsule-host]')?.shadowRoot;
@@ -2422,15 +2954,13 @@ test('胶囊第 4 槽展开后长按 120ms 仍保持 translateX/translateY 位�
     })()`);
     if (cliPt) {
       const cliMid = await clickWithHold(cliPt, 120);
-      assert.match(String(cliMid.transform), /0\.92/, `CLI 按钮按住 120ms 应保持 scale(0.92)，实得: ${cliMid.transform}`);
+      assert.match(
+        String(cliMid.transform),
+        /0\.92/,
+        `CLI 按钮按住 120ms 应保持 scale(0.92)，实得: ${cliMid.transform}`
+      );
     }
   } finally {
     await session.close();
   }
 });
-
-
-
-
-
-

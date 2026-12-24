@@ -71,9 +71,14 @@ fn t4_json_nesting_depth_989_ok_991_err() {
 
 #[test]
 fn t5_blake2s_vectors_match_cpython() {
-    assert_eq!(cp_uid(10, Some(&json!("2026-12-17T00:00:00Z"))), "b356e204bdbd");
+    assert_eq!(
+        cp_uid(10, Some(&json!("2026-12-17T00:00:00Z"))),
+        "b356e204bdbd"
+    );
 
-    let tmp_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("test-tmp");
+    let tmp_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("test-tmp");
     fs::create_dir_all(&tmp_dir).unwrap();
     let p = tmp_dir.join(format!("acv_b2s_test_{}.bin", std::process::id()));
     let mut data = vec![b'a'; 65_535];
@@ -138,8 +143,14 @@ fn test_step_re_and_parse_tok() {
         find_step_index_hint(br#"{"text": "\"step_index\": 99", "step_index": -3}"#),
         Some(-3)
     );
-    assert_eq!(parse_tok(Some(&json!("12:abcdef"))).unwrap(), Some((12, "abcdef".to_string())));
-    assert_eq!(parse_tok(Some(&json!("-5:abc"))).unwrap(), Some((-5, "abc".to_string())));
+    assert_eq!(
+        parse_tok(Some(&json!("12:abcdef"))).unwrap(),
+        Some((12, "abcdef".to_string()))
+    );
+    assert_eq!(
+        parse_tok(Some(&json!("-5:abc"))).unwrap(),
+        Some((-5, "abc".to_string()))
+    );
     assert!(parse_tok(Some(&json!("--5:abc"))).is_err());
 }
 
@@ -155,11 +166,26 @@ fn test_fences_and_u8slice() {
 
 #[test]
 fn test_parse_iso_timestamp_matches_cpython312() {
-    assert_eq!(parse_iso_timestamp("2026-12-17T06:46:30Z"), Some(1797489990.0));
-    assert_eq!(parse_iso_timestamp("2026-12-17T06:46:30.123456789Z"), Some(1797489990.123456));
-    assert_eq!(parse_iso_timestamp("2026-12-17T06:46:30+08:00"), Some(1797461190.0));
-    assert_eq!(parse_iso_timestamp("2026-12-17T06:46:30+0800"), Some(1797461190.0));
-    assert_eq!(parse_iso_timestamp("2026-12-17 06:46:30"), Some(1797489990.0));
+    assert_eq!(
+        parse_iso_timestamp("2026-12-17T06:46:30Z"),
+        Some(1797489990.0)
+    );
+    assert_eq!(
+        parse_iso_timestamp("2026-12-17T06:46:30.123456789Z"),
+        Some(1797489990.123456)
+    );
+    assert_eq!(
+        parse_iso_timestamp("2026-12-17T06:46:30+08:00"),
+        Some(1797461190.0)
+    );
+    assert_eq!(
+        parse_iso_timestamp("2026-12-17T06:46:30+0800"),
+        Some(1797461190.0)
+    );
+    assert_eq!(
+        parse_iso_timestamp("2026-12-17 06:46:30"),
+        Some(1797489990.0)
+    );
     assert_eq!(parse_iso_timestamp("2026-12-17"), Some(1797465600.0));
     assert_eq!(parse_iso_timestamp("2026-12-17T06:46:30z"), None);
     assert_eq!(parse_iso_timestamp("not-a-date"), None);
@@ -185,11 +211,20 @@ fn test_path_guards_and_suffix() {
 fn test_redact_core_cases() {
     assert_eq!(redact("Bearer abc.def_123==").unwrap(), "Bearer [REDACTED]");
     assert_eq!(redact("password=hunter22").unwrap(), "password=[REDACTED]");
-    assert_eq!(redact("const password = getPw()").unwrap(), "const password = getPw()");
-    assert_eq!(redact("token: process.env.X").unwrap(), "token: process.env.X");
+    assert_eq!(
+        redact("const password = getPw()").unwrap(),
+        "const password = getPw()"
+    );
+    assert_eq!(
+        redact("token: process.env.X").unwrap(),
+        "token: process.env.X"
+    );
     assert_eq!(redact("api_key=$VAR").unwrap(), "api_key=$VAR");
     assert_eq!(redact("fn(secret=value)").unwrap(), "fn(secret=value)");
-    assert_eq!(redact("export TOKEN=abcdef123").unwrap(), "export TOKEN=[REDACTED]");
+    assert_eq!(
+        redact("export TOKEN=abcdef123").unwrap(),
+        "export TOKEN=[REDACTED]"
+    );
     assert_eq!(
         redact(r#""client_secret": "xyz123456""#).unwrap(),
         r#""client_secret": "[REDACTED]""#
@@ -222,8 +257,8 @@ fn test_constant_sets_match_python_source() {
         let marker = format!("{} = ", name);
         let start = py_src.find(&marker).expect(name) + marker.len();
         let rest = &py_src[start..];
-        let end = if rest.starts_with("frozenset({") {
-            rest.find("})").unwrap() + 2
+        let end = if rest.starts_with("frozenset(") {
+            rest.find(')').unwrap() + 1
         } else if rest.starts_with('(') {
             rest.find(')').unwrap() + 1
         } else {
@@ -329,13 +364,27 @@ fn test_session_digest_cli_and_streaming_boundaries() {
 
     let [s0, e0] = d.tail_offsets[0];
     let [s1, e1] = d.tail_offsets[1];
-    assert_eq!(std::str::from_utf8(&bytes[s0 as usize..e0 as usize]).unwrap(), l3);
-    assert_eq!(std::str::from_utf8(&bytes[s1 as usize..e1 as usize]).unwrap(), l4);
+    assert_eq!(
+        std::str::from_utf8(&bytes[s0 as usize..e0 as usize]).unwrap(),
+        l3
+    );
+    assert_eq!(
+        std::str::from_utf8(&bytes[s1 as usize..e1 as usize]).unwrap(),
+        l4
+    );
 
     assert_eq!(scan_session_file("", 8).unwrap_err(), "invalid_path");
-    assert_eq!(scan_session_file("relative/t.jsonl", 8).unwrap_err(), "invalid_path");
-    assert_eq!(scan_session_file("C:\\tmp\\NUL", 8).unwrap_err(), "invalid_path");
-    let tmp_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("test-tmp");
+    assert_eq!(
+        scan_session_file("relative/t.jsonl", 8).unwrap_err(),
+        "invalid_path"
+    );
+    assert_eq!(
+        scan_session_file("C:\\tmp\\NUL", 8).unwrap_err(),
+        "invalid_path"
+    );
+    let tmp_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("test-tmp");
     fs::create_dir_all(&tmp_dir).unwrap();
     let dir_str = tmp_dir.to_string_lossy().to_string();
     assert_eq!(scan_session_file(&dir_str, 8).unwrap_err(), "is_directory");

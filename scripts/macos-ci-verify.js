@@ -16,16 +16,27 @@ function sha256File(p) {
 }
 
 function runAndVerifyExec(binPath, label) {
-  const ver = spawnSync('codesign', ['--verify', '--deep', '--strict', '--verbose=2', binPath], { encoding: 'utf8' });
-  console.log(`[CI][${label}] codesign verify exit=${ver.status}\n${ver.stderr || ver.stdout || ''}`.trim());
+  const ver = spawnSync('codesign', ['--verify', '--deep', '--strict', '--verbose=2', binPath], {
+    encoding: 'utf8'
+  });
+  console.log(
+    `[CI][${label}] codesign verify exit=${ver.status}\n${ver.stderr || ver.stdout || ''}`.trim()
+  );
   assert.equal(ver.status, 0, `[${label}] codesign --verify --deep --strict 必须通过`);
 
-  const ent = spawnSync('codesign', ['-d', '--entitlements', '-', '--xml', binPath], { encoding: 'utf8' });
+  const ent = spawnSync('codesign', ['-d', '--entitlements', '-', '--xml', binPath], {
+    encoding: 'utf8'
+  });
   const entText = String(ent.stdout || '') + String(ent.stderr || '');
-  assert.ok(entText.includes('com.apple.security.cs.allow-jit'), `[${label}] 必须保留原始 entitlements (allow-jit)`);
+  assert.ok(
+    entText.includes('com.apple.security.cs.allow-jit'),
+    `[${label}] 必须保留原始 entitlements (allow-jit)`
+  );
 
   const run = spawnSync(binPath, [], { encoding: 'utf8', timeout: 5000 });
-  console.log(`[CI][${label}] exec exit=${run.status} signal=${run.signal || 'none'} stdout=${JSON.stringify((run.stdout || '').trim())}`);
+  console.log(
+    `[CI][${label}] exec exit=${run.status} signal=${run.signal || 'none'} stdout=${JSON.stringify((run.stdout || '').trim())}`
+  );
   assert.equal(run.signal, null, `[${label}] 进程不得被 AMFI/签名校验 SIGKILL`);
   assert.equal(run.status, 0, `[${label}] 可执行文件运行退出码必须为 0`);
   assert.match(run.stdout || '', /MACOS_CI_REAL_MACHO_OK/);
@@ -34,7 +45,10 @@ function runAndVerifyExec(binPath, label) {
 function buildClangArm64Source() {
   const titleRules = enhance.CHINESE_TITLE_RULES || [];
   const ruleDecls = titleRules
-    .map((r, i) => `__attribute__((section("__TEXT,__cstring"))) __attribute__((used)) static const char title_rule_${i}[] = ${JSON.stringify(r.oldText)};`)
+    .map(
+      (r, i) =>
+        `__attribute__((section("__TEXT,__cstring"))) __attribute__((used)) static const char title_rule_${i}[] = ${JSON.stringify(r.oldText)};`
+    )
     .join('\n');
 
   const slots = [
@@ -48,14 +62,22 @@ function buildClangArm64Source() {
   ];
   const prefix = 'google3/third_party/jetski/prompt/template_provider/templates/system_prompts/';
 
-  const slotDecls = slots.map((s, i) => `
+  const slotDecls = slots
+    .map(
+      (s, i) => `
 __attribute__((section("__TEXT,__const"))) __attribute__((used)) static const char slot_name_${i}[] = ${JSON.stringify(prefix + s.name)};
 __attribute__((section("__TEXT,__const"))) __attribute__((used)) static const char slot_body_${i}[] = ${JSON.stringify(s.text)};
-`).join('\n');
+`
+    )
+    .join('\n');
 
-  const tableDecls = slots.map((s, i) => `
+  const tableDecls = slots
+    .map(
+      (s, i) => `
   { slot_name_${i}, sizeof(slot_name_${i}) - 1, slot_body_${i}, sizeof(slot_body_${i}) - 1 },
-`).join('');
+`
+    )
+    .join('');
 
   return `
 #include <stdio.h>
@@ -120,15 +142,21 @@ int main(void) {
 function populateRealMachOGoMetadata(binPath) {
   const buf = fs.readFileSync(binPath);
   const macho = parseMachO64(buf);
-  assert.ok(macho && macho.format === 'Mach-O' && macho.arch === 'arm64', 'Clang 产物必须为有效 Mach-O arm64');
+  assert.ok(
+    macho && macho.format === 'Mach-O' && macho.arch === 'arm64',
+    'Clang 产物必须为有效 Mach-O arm64'
+  );
   assert.equal(macho.hasLinkedit, true, 'Clang 产物必须含 __LINKEDIT');
 
-  const textSect = macho.sections.find(s => s.sectname === '__text');
+  const textSect = macho.sections.find((s) => s.sectname === '__text');
   assert.ok(textSect, '必须存在 __TEXT,__text');
 
   const clampSig = Buffer.from('04009dd26400a0f27f00046b04009dd26400a0f26330849a', 'hex');
   const clampOff = buf.indexOf(clampSig, textSect.offset);
-  assert.ok(clampOff >= textSect.offset && clampOff < textSect.offset + textSect.size, '应在 __text 中找到 Gate 3A clamp');
+  assert.ok(
+    clampOff >= textSect.offset && clampOff < textSect.offset + textSect.size,
+    '应在 __text 中找到 Gate 3A clamp'
+  );
 
   const markerOff = buf.indexOf(Buffer.from('1337cafe', 'hex'), clampOff);
   assert.ok(markerOff > clampOff, '应在 __text 中找到实验函数占位');
@@ -145,9 +173,18 @@ function populateRealMachOGoMetadata(binPath) {
 
   const rel = (absOff) => absOff - textSect.offset;
   const funcs = [
-    { name: 'google3/third_party/jetski/cortex/utils/utils.GetCheckpointConfig', entry: Math.max(0, rel(clampOff) - 0x40) },
-    { name: 'google3/third_party/jetski/cortex/config/config.selectCheckpointExperimentKey', entry: rel(markerOff) },
-    { name: 'google3/third_party/jetski/cortex/config/config.applyFeatureProviderCheckpointOverrideConfig', entry: rel(blOff) - 8 }
+    {
+      name: 'google3/third_party/jetski/cortex/utils/utils.GetCheckpointConfig',
+      entry: Math.max(0, rel(clampOff) - 0x40)
+    },
+    {
+      name: 'google3/third_party/jetski/cortex/config/config.selectCheckpointExperimentKey',
+      entry: rel(markerOff)
+    },
+    {
+      name: 'google3/third_party/jetski/cortex/config/config.applyFeatureProviderCheckpointOverrideConfig',
+      entry: rel(blOff) - 8
+    }
   ];
 
   const fnNameOff = 0x100;
@@ -185,7 +222,9 @@ async function main() {
   try {
     console.log(`[CI] 隔离临时工作目录: ${workDir} | arch=${process.arch}`);
     const entPlist = path.join(workDir, 'entitlements.plist');
-    fs.writeFileSync(entPlist, `<?xml version="1.0" encoding="UTF-8"?>
+    fs.writeFileSync(
+      entPlist,
+      `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -194,7 +233,9 @@ async function main() {
   <key>com.apple.security.cs.disable-library-validation</key>
   <true/>
 </dict>
-</plist>\n`, 'utf8');
+</plist>\n`,
+      'utf8'
+    );
 
     const cSrcPath = path.join(workDir, 'sample.c');
     fs.writeFileSync(cSrcPath, buildClangArm64Source(), 'utf8');
@@ -202,13 +243,25 @@ async function main() {
     if (process.arch === 'x64') {
       const intelBin = path.join(workDir, 'language_server_x86_64');
       execFileSync('clang', ['-O0', cSrcPath, '-o', intelBin], { stdio: 'inherit' });
-      execFileSync('codesign', ['--force', '--sign', '-', '--options', 'runtime', '--entitlements', entPlist, intelBin], { stdio: 'inherit' });
+      execFileSync(
+        'codesign',
+        ['--force', '--sign', '-', '--options', 'runtime', '--entitlements', entPlist, intelBin],
+        { stdio: 'inherit' }
+      );
       const origSha = sha256File(intelBin);
-      const st = unlock.analyzeBinary(intelBin, { backupDir: path.join(workDir, 'bak_x64'), skipProcessCheck: true });
+      const st = unlock.analyzeBinary(intelBin, {
+        backupDir: path.join(workDir, 'bak_x64'),
+        skipProcessCheck: true
+      });
       assert.equal(st.format, 'Mach-O');
       assert.equal(st.arch, 'x86-64');
       assert.equal(st.status, 'unsupported');
-      const applyRes = unlock.applyUnlock({ targetPath: intelBin, backupDir: path.join(workDir, 'bak_x64'), mode: 'fixed', limitTokens: 512000 });
+      const applyRes = unlock.applyUnlock({
+        targetPath: intelBin,
+        backupDir: path.join(workDir, 'bak_x64'),
+        mode: 'fixed',
+        limitTokens: 512000
+      });
       assert.equal(applyRes.ok, false);
       assert.equal(sha256File(intelBin), origSha, 'Intel x86-64 原文件 SHA256 必须零变化');
       console.log(`[CI][x64-reject] 原文件 SHA256=${origSha} 拒绝写入验证通过`);
@@ -222,7 +275,11 @@ async function main() {
 
     execFileSync('clang', ['-arch', 'arm64', '-O0', cSrcPath, '-o', binPath], { stdio: 'inherit' });
     populateRealMachOGoMetadata(binPath);
-    execFileSync('codesign', ['--force', '--sign', '-', '--options', 'runtime', '--entitlements', entPlist, binPath], { stdio: 'inherit' });
+    execFileSync(
+      'codesign',
+      ['--force', '--sign', '-', '--options', 'runtime', '--entitlements', entPlist, binPath],
+      { stdio: 'inherit' }
+    );
 
     const origSha = sha256File(binPath);
     console.log(`[CI][arm64] 原始已签名样本 SHA256=${origSha}`);
@@ -233,7 +290,12 @@ async function main() {
     fs.writeFileSync(x64OnlyC, 'int main(void){return 0;}\n');
     execFileSync('clang', ['-arch', 'x86_64', x64OnlyC, '-o', intelStub], { stdio: 'inherit' });
     const intelOrigSha = sha256File(intelStub);
-    const intelReject = unlock.applyUnlock({ targetPath: intelStub, backupDir: path.join(workDir, 'bak_i'), mode: 'fixed', limitTokens: 512000 });
+    const intelReject = unlock.applyUnlock({
+      targetPath: intelStub,
+      backupDir: path.join(workDir, 'bak_i'),
+      mode: 'fixed',
+      limitTokens: 512000
+    });
     assert.equal(intelReject.ok, false);
     assert.equal(sha256File(intelStub), intelOrigSha);
     console.log(`[CI][arm64-reject-x64] x86_64 样本拒绝写入验证通过 SHA256=${intelOrigSha}`);
@@ -279,7 +341,9 @@ async function main() {
       skipProcessCheck: true
     };
     const enhSt = await enhance.getEnhanceStatusAsync(enhOpts);
-    console.log(`[CI][enhance-status] supported=${enhSt.supported} titleMatched=${enhSt.summary?.titleMatchedCount ?? 0} slotCount=${enhSt.summary?.slotCount ?? 0}`);
+    console.log(
+      `[CI][enhance-status] supported=${enhSt.supported} titleMatched=${enhSt.summary?.titleMatchedCount ?? 0} slotCount=${enhSt.summary?.slotCount ?? 0}`
+    );
     if (enhSt.supported && (enhSt.summary?.titleMatchedCount || 0) > 0) {
       const enhApply = await enhance.applyEnhancePatchAsync({ chineseTitle: true }, enhOpts);
       assert.equal(enhApply.ok, true);
@@ -295,15 +359,21 @@ async function main() {
     const asar = require('../asar-engine');
     const asarFixtureDir = path.join(workDir, 'asar_src');
     fs.mkdirSync(path.join(asarFixtureDir, 'dist'), { recursive: true });
-    fs.writeFileSync(path.join(asarFixtureDir, 'package.json'), JSON.stringify({ name: 'antigravity', version: '2.99.0' }));
-    fs.writeFileSync(path.join(asarFixtureDir, 'dist', 'utils.js'), [
-      'function setupNodeWrapper(env) {}',
-      'function createWindow(url, storageManager, options) {',
-      '  void win.loadURL(url);',
-      '  return win;',
-      '}',
-      'module.exports = { setupNodeWrapper, createWindow };'
-    ].join('\n'));
+    fs.writeFileSync(
+      path.join(asarFixtureDir, 'package.json'),
+      JSON.stringify({ name: 'antigravity', version: '2.99.0' })
+    );
+    fs.writeFileSync(
+      path.join(asarFixtureDir, 'dist', 'utils.js'),
+      [
+        'function setupNodeWrapper(env) {}',
+        'function createWindow(url, storageManager, options) {',
+        '  void win.loadURL(url);',
+        '  return win;',
+        '}',
+        'module.exports = { setupNodeWrapper, createWindow };'
+      ].join('\n')
+    );
     await asar.builtinAsar.createPackage(asarFixtureDir, dummyAsar);
 
     const checkRun = spawnSync(process.execPath, [cli, 'check', '--path', dummyAsar], {
@@ -332,13 +402,24 @@ async function main() {
       const asyncProcs = await listMacProcessesAsync();
       const syncSelf = syncProcs.find((p) => p.pid === process.pid);
       const asyncSelf = asyncProcs.find((p) => p.pid === process.pid);
-      assert.ok(syncSelf && Number.isFinite(syncSelf.startTimeMs), '中文 locale 下 listMacProcessesSync 必须识别当前真实进程');
-      assert.ok(asyncSelf && Number.isFinite(asyncSelf.startTimeMs), '中文 locale 下 listMacProcessesAsync 必须识别当前真实进程');
-      console.log(`[CI][macOS zh_CN ps] syncCount=${syncProcs.length} asyncCount=${asyncProcs.length} selfPid=${process.pid}`);
+      assert.ok(
+        syncSelf && Number.isFinite(syncSelf.startTimeMs),
+        '中文 locale 下 listMacProcessesSync 必须识别当前真实进程'
+      );
+      assert.ok(
+        asyncSelf && Number.isFinite(asyncSelf.startTimeMs),
+        '中文 locale 下 listMacProcessesAsync 必须识别当前真实进程'
+      );
+      console.log(
+        `[CI][macOS zh_CN ps] syncCount=${syncProcs.length} asyncCount=${asyncProcs.length} selfPid=${process.pid}`
+      );
     } finally {
-      if (prevLang === undefined) delete process.env.LANG; else process.env.LANG = prevLang;
-      if (prevLcAll === undefined) delete process.env.LC_ALL; else process.env.LC_ALL = prevLcAll;
-      if (prevLcTime === undefined) delete process.env.LC_TIME; else process.env.LC_TIME = prevLcTime;
+      if (prevLang === undefined) delete process.env.LANG;
+      else process.env.LANG = prevLang;
+      if (prevLcAll === undefined) delete process.env.LC_ALL;
+      else process.env.LC_ALL = prevLcAll;
+      if (prevLcTime === undefined) delete process.env.LC_TIME;
+      else process.env.LC_TIME = prevLcTime;
     }
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });

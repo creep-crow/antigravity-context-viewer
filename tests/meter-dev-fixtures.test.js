@@ -7,9 +7,13 @@ const path = require('node:path');
 
 const { generateDevFixtures, removeDevFixtures } = require('../scripts/generate-dev-fixtures');
 let readLocalMediaSlice = null;
-try { ({ readLocalMediaSlice } = require('../lib/meter-media-preview')); } catch { }
+try {
+  ({ readLocalMediaSlice } = require('../lib/meter-media-preview'));
+} catch {}
 let probeLocalHtmlRisk = null;
-try { ({ probeLocalHtmlRisk } = require('../lib/meter-file-reveal')); } catch { }
+try {
+  ({ probeLocalHtmlRisk } = require('../lib/meter-file-reveal'));
+} catch {}
 
 test('Wave 7 (#11): generate-dev-fixtures creates valid HTML/media/native corpus in temp dir with zero repo pollution', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-dev-fixtures-'));
@@ -28,7 +32,10 @@ test('Wave 7 (#11): generate-dev-fixtures creates valid HTML/media/native corpus
 
     const minHtmlPath = path.join(tmpDir, 'html', 'minified-single-line.html');
     const minLines = fs.readFileSync(minHtmlPath, 'utf8').split(/\r?\n/);
-    assert.ok(Math.max(...minLines.map(l => l.length)) >= 10000, 'minified HTML must contain an ultra-long line');
+    assert.ok(
+      Math.max(...minLines.map((l) => l.length)) >= 10000,
+      'minified HTML must contain an ultra-long line'
+    );
     if (typeof probeLocalHtmlRisk === 'function') {
       assert.equal(probeLocalHtmlRisk(minHtmlPath).risky, true);
     }
@@ -80,19 +87,40 @@ test('Wave 7 (#11): generate-dev-fixtures creates valid HTML/media/native corpus
     assert.throws(() => removeDevFixtures(path.resolve(__dirname, '..', 'src')), /protected path/);
     assert.throws(() => removeDevFixtures(os.homedir()), /protected path/);
     assert.throws(() => removeDevFixtures(os.tmpdir()), /protected path/);
-    assert.throws(() => generateDevFixtures({ outDir: path.resolve(__dirname, '..', 'src'), clean: false }), /protected path/);
-    assert.throws(() => generateDevFixtures({ outDir: path.resolve(__dirname, '..', 'lib', 'nested'), clean: false }), /protected path/);
+    assert.throws(
+      () => generateDevFixtures({ outDir: path.resolve(__dirname, '..', 'src'), clean: false }),
+      /protected path/
+    );
+    assert.throws(
+      () =>
+        generateDevFixtures({
+          outDir: path.resolve(__dirname, '..', 'lib', 'nested'),
+          clean: false
+        }),
+      /protected path/
+    );
     const symTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-dev-sym-target-'));
     const symLink = path.join(os.tmpdir(), `ag-dev-sym-link-${Date.now()}`);
     const protLink = path.join(os.tmpdir(), `ag-dev-prot-link-${Date.now()}`);
     try {
       fs.symlinkSync(symTarget, symLink, process.platform === 'win32' ? 'junction' : 'dir');
       assert.throws(() => removeDevFixtures(symLink), /symlink|junction/);
-      fs.symlinkSync(path.resolve(__dirname, '..', 'src'), protLink, process.platform === 'win32' ? 'junction' : 'dir');
-      assert.throws(() => generateDevFixtures({ outDir: path.join(protLink, 'nested-out'), clean: false }), /protected path/);
+      fs.symlinkSync(
+        path.resolve(__dirname, '..', 'src'),
+        protLink,
+        process.platform === 'win32' ? 'junction' : 'dir'
+      );
+      assert.throws(
+        () => generateDevFixtures({ outDir: path.join(protLink, 'nested-out'), clean: false }),
+        /protected path/
+      );
     } finally {
-      try { fs.unlinkSync(symLink); } catch { }
-      try { fs.unlinkSync(protLink); } catch { }
+      try {
+        fs.unlinkSync(symLink);
+      } catch {}
+      try {
+        fs.unlinkSync(protLink);
+      } catch {}
       fs.rmSync(symTarget, { recursive: true, force: true });
     }
   } finally {

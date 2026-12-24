@@ -22,7 +22,15 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 async function runInChromium(html, routes = {}) {
@@ -38,7 +46,9 @@ async function runInChromium(html, routes = {}) {
     }
     if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
       const entry = routes[reqPath];
-      res.writeHead(200, { 'Content-Type': entry.contentType || 'application/javascript; charset=utf-8' });
+      res.writeHead(200, {
+        'Content-Type': entry.contentType || 'application/javascript; charset=utf-8'
+      });
       res.end(entry.body);
       return;
     }
@@ -98,13 +108,25 @@ async function runInChromium(html, routes = {}) {
     let pageTarget = null;
     for (let i = 0; i < 40; i++) {
       const list = await new Promise((resolve, reject) => {
-        http.get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
-          let buf = '';
-          r.on('data', (d) => { buf += d.toString('utf8'); });
-          r.on('end', () => { try { resolve(JSON.parse(buf)); } catch (e) { reject(e); } });
-        }).on('error', reject);
+        http
+          .get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
+            let buf = '';
+            r.on('data', (d) => {
+              buf += d.toString('utf8');
+            });
+            r.on('end', () => {
+              try {
+                resolve(JSON.parse(buf));
+              } catch (e) {
+                reject(e);
+              }
+            });
+          })
+          .on('error', reject);
       });
-      pageTarget = (Array.isArray(list) ? list : []).find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`));
+      pageTarget = (Array.isArray(list) ? list : []).find(
+        (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`)
+      );
       if (pageTarget?.webSocketDebuggerUrl) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -126,20 +148,27 @@ async function runInChromium(html, routes = {}) {
         else p.resolve(msg.result);
       }
     });
-    const cdpCall = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++rpcId;
-      pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
-    });
+    const cdpCall = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const id = ++rpcId;
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
     const evalVal = async (expression) => {
-      const r = await cdpCall('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      const r = await cdpCall('Runtime.evaluate', {
+        expression,
+        returnByValue: true,
+        awaitPromise: true
+      });
       if (r?.exceptionDetails) throw new Error(r.exceptionDetails.text || 'JS eval error');
       return r?.result?.value;
     };
     try {
       await cdpCall('Runtime.enable');
       for (let i = 0; i < 160; i++) {
-        const state = await evalVal('({ done: Boolean(window.__TEST_DONE__), err: window.__TEST_ERROR__ || null })');
+        const state = await evalVal(
+          '({ done: Boolean(window.__TEST_DONE__), err: window.__TEST_ERROR__ || null })'
+        );
         if (state?.err) throw new Error(`Page error: ${state.err}`);
         if (state?.done) break;
         await new Promise((r) => setTimeout(r, 100));
@@ -147,14 +176,20 @@ async function runInChromium(html, routes = {}) {
       const result = await evalVal('window.__TEST_RESULT__');
       return { skipped: false, result };
     } finally {
-      try { ws.close(); } catch { }
+      try {
+        ws.close();
+      } catch {}
     }
   } finally {
     if (cdpProc) {
-      try { cdpProc.kill('SIGKILL'); } catch { }
+      try {
+        cdpProc.kill('SIGKILL');
+      } catch {}
     }
     await new Promise((resolve) => server.close(resolve));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 }
 
@@ -460,41 +495,125 @@ test('Issue #484: composer status bar float cards render in top-layer body porta
 
   const r = res.result;
   assert.ok(r, 'Expected Chromium E2E result');
-  assert.equal(r.hasFloatHost, true, 'Expected #ag-context-meter-csb-float-host mounted in document.body');
-  assert.equal(r.floatHostComputedZ, '2147483635', `Expected top portal z-index 2147483635, got ${r.floatHostComputedZ}`);
-  assert.equal(r.floatHostInBody, true, 'Expected csbFloatHost mounted directly under document.body');
-  assert.equal(r.floatHostAfterGlowInDom, true, 'Expected csbFloatHost moved after composer glow canvas in document.body on card open');
+  assert.equal(
+    r.hasFloatHost,
+    true,
+    'Expected #ag-context-meter-csb-float-host mounted in document.body'
+  );
+  assert.equal(
+    r.floatHostComputedZ,
+    '2147483635',
+    `Expected top portal z-index 2147483635, got ${r.floatHostComputedZ}`
+  );
+  assert.equal(
+    r.floatHostInBody,
+    true,
+    'Expected csbFloatHost mounted directly under document.body'
+  );
+  assert.equal(
+    r.floatHostAfterGlowInDom,
+    true,
+    'Expected csbFloatHost moved after composer glow canvas in document.body on card open'
+  );
 
   for (const item of r.migratedCards) {
     assert.equal(item.inFloatPortal, true, `${item.id} must live inside csbFloatShadow`);
     assert.equal(item.inMainShadow, false, `${item.id} must no longer live inside main shadow`);
   }
 
-  assert.equal(r.dailyVisible, true, `Daily float card must be visible: ${JSON.stringify(r.overlapPoint)}`);
-  assert.ok(r.floatHostIdx >= 0, `csbFloatHost must hit at overlap point, hitStack=${JSON.stringify(r.hitStack)}`);
-  assert.ok(r.glowCanvasIdx >= 0, `mock glow canvas must also occupy overlap point, hitStack=${JSON.stringify(r.hitStack)}`);
+  assert.equal(
+    r.dailyVisible,
+    true,
+    `Daily float card must be visible: ${JSON.stringify(r.overlapPoint)}`
+  );
+  assert.ok(
+    r.floatHostIdx >= 0,
+    `csbFloatHost must hit at overlap point, hitStack=${JSON.stringify(r.hitStack)}`
+  );
+  assert.ok(
+    r.glowCanvasIdx >= 0,
+    `mock glow canvas must also occupy overlap point, hitStack=${JSON.stringify(r.hitStack)}`
+  );
   assert.ok(
     r.floatHostIdx < r.glowCanvasIdx,
     `csbFloatHost (idx=${r.floatHostIdx}) MUST stack strictly ABOVE composer glow canvas (idx=${r.glowCanvasIdx}), hitStack=${JSON.stringify(r.hitStack)}`
   );
-  assert.equal(r.tokensVisible, true, `Tokens multi-line float card must be visible on hover: hitStack=${JSON.stringify(r.tokensHitStack)}`);
+  assert.equal(
+    r.tokensVisible,
+    true,
+    `Tokens multi-line float card must be visible on hover: hitStack=${JSON.stringify(r.tokensHitStack)}`
+  );
   assert.ok(
-    r.tokensFloatHostIdx >= 0 && r.tokensGlowCanvasIdx >= 0 && r.tokensFloatHostIdx < r.tokensGlowCanvasIdx,
+    r.tokensFloatHostIdx >= 0 &&
+      r.tokensGlowCanvasIdx >= 0 &&
+      r.tokensFloatHostIdx < r.tokensGlowCanvasIdx,
     `Tokens card csbFloatHost (idx=${r.tokensFloatHostIdx}) MUST stack strictly ABOVE composer glow canvas (idx=${r.tokensGlowCanvasIdx}), hitStack=${JSON.stringify(r.tokensHitStack)}, overlap=${JSON.stringify(r.tokensOverlap)}`
   );
   assert.equal(r.stillOpenAfterInnerClick, true, 'Clicking inside daily card must keep card open');
-  assert.equal(r.lightThemeMirrored, true, 'data-theme="light" must mirror immediately to csbFloatHost');
-  assert.notEqual(r.darkBg, r.lightBg, `Card background must adapt across dark/light themes (dark=${r.darkBg}, light=${r.lightBg})`);
-  assert.equal(r.hiddenInFullpage, true, 'csbFloatHost must hide under html[data-om-fullpage-active="true"]');
-  assert.equal(r.hiddenInMarketplace, true, 'Cards inside csbFloatHost must hide when marketplace is active');
-  assert.equal(r.mainHostInlineZ, '', 'Main host inline zIndex must stay untouched when portal handles elevation');
-  assert.ok(r.speedLabelEn && !/[\u4e00-\u9fff]/.test(r.speedLabelEn), `Expected English startup translation in csbFloatShadow, got: ${r.speedLabelEn}`);
-  assert.ok(r.tokensLabelEn && !/[\u4e00-\u9fff]/.test(r.tokensLabelEn), `Expected English tokens label in csbFloatShadow, got: ${r.tokensLabelEn}`);
-  assert.equal(r.floatHostDirAr, 'rtl', `Expected RTL dir on csbFloatHost in Arabic, got: ${r.floatHostDirAr}`);
-  assert.ok(r.speedLabelAr && r.speedLabelAr !== r.speedLabelEn && !/[\u4e00-\u9fff]/.test(r.speedLabelAr), `Expected Arabic runtime translation in csbFloatShadow, got: ${r.speedLabelAr}`);
-  assert.equal(r.floatHostDirZh, 'ltr', `Expected LTR dir on csbFloatHost in zh-CN, got: ${r.floatHostDirZh}`);
-  assert.ok(r.speedLabelZh && /[\u4e00-\u9fff]/.test(r.speedLabelZh) && r.speedLabelZh !== r.speedLabelEn, `Expected runtime zh-CN translation update in csbFloatShadow, got: ${r.speedLabelZh}`);
-  assert.equal(r.floatHostConnectedWhileDisabled, false, 'pluginToggleGate disable must detach csbFloatHost with zero orphans');
-  assert.equal(r.floatHostConnectedAfterReenable, true, 'pluginToggleGate re-enable must re-attach csbFloatHost cleanly');
-  assert.equal(r.floatHostCountAfterReload, 1, 'Hot-reload must leave strictly 1 csbFloatHost with 0 orphans');
+  assert.equal(
+    r.lightThemeMirrored,
+    true,
+    'data-theme="light" must mirror immediately to csbFloatHost'
+  );
+  assert.notEqual(
+    r.darkBg,
+    r.lightBg,
+    `Card background must adapt across dark/light themes (dark=${r.darkBg}, light=${r.lightBg})`
+  );
+  assert.equal(
+    r.hiddenInFullpage,
+    true,
+    'csbFloatHost must hide under html[data-om-fullpage-active="true"]'
+  );
+  assert.equal(
+    r.hiddenInMarketplace,
+    true,
+    'Cards inside csbFloatHost must hide when marketplace is active'
+  );
+  assert.equal(
+    r.mainHostInlineZ,
+    '',
+    'Main host inline zIndex must stay untouched when portal handles elevation'
+  );
+  assert.ok(
+    r.speedLabelEn && !/[\u4e00-\u9fff]/.test(r.speedLabelEn),
+    `Expected English startup translation in csbFloatShadow, got: ${r.speedLabelEn}`
+  );
+  assert.ok(
+    r.tokensLabelEn && !/[\u4e00-\u9fff]/.test(r.tokensLabelEn),
+    `Expected English tokens label in csbFloatShadow, got: ${r.tokensLabelEn}`
+  );
+  assert.equal(
+    r.floatHostDirAr,
+    'rtl',
+    `Expected RTL dir on csbFloatHost in Arabic, got: ${r.floatHostDirAr}`
+  );
+  assert.ok(
+    r.speedLabelAr && r.speedLabelAr !== r.speedLabelEn && !/[\u4e00-\u9fff]/.test(r.speedLabelAr),
+    `Expected Arabic runtime translation in csbFloatShadow, got: ${r.speedLabelAr}`
+  );
+  assert.equal(
+    r.floatHostDirZh,
+    'ltr',
+    `Expected LTR dir on csbFloatHost in zh-CN, got: ${r.floatHostDirZh}`
+  );
+  assert.ok(
+    r.speedLabelZh && /[\u4e00-\u9fff]/.test(r.speedLabelZh) && r.speedLabelZh !== r.speedLabelEn,
+    `Expected runtime zh-CN translation update in csbFloatShadow, got: ${r.speedLabelZh}`
+  );
+  assert.equal(
+    r.floatHostConnectedWhileDisabled,
+    false,
+    'pluginToggleGate disable must detach csbFloatHost with zero orphans'
+  );
+  assert.equal(
+    r.floatHostConnectedAfterReenable,
+    true,
+    'pluginToggleGate re-enable must re-attach csbFloatHost cleanly'
+  );
+  assert.equal(
+    r.floatHostCountAfterReload,
+    1,
+    'Hot-reload must leave strictly 1 csbFloatHost with 0 orphans'
+  );
 });

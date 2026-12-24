@@ -123,7 +123,9 @@ test('2. 启用外部模型时，Google 上游探测失败不阻断本地反代�
 });
 
 test('3. ensureLanguageServerBound 在切号/LanguageServer 换端口或 catalogReady=false 时自动重绑并重刷模型目录', async () => {
-  let upstreamPayload = JSON.stringify({ models: { 'gemini-neon': { displayName: 'Gemini Neon' } } });
+  let upstreamPayload = JSON.stringify({
+    models: { 'gemini-neon': { displayName: 'Gemini Neon' } }
+  });
   const fakeUpstream = http.createServer((req, res) => {
     if (req.url.includes('fetchAvailableModels')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -169,7 +171,11 @@ test('3. ensureLanguageServerBound 在切号/LanguageServer 换端口或 catalog
       body: '{}'
     });
     const modelsJson = await modelsRes.json();
-    assert.ok(Object.values(modelsJson.models || {}).some((m) => String(m.displayName || '').includes('DeepSeek-V4.1-Flash')));
+    assert.ok(
+      Object.values(modelsJson.models || {}).some((m) =>
+        String(m.displayName || '').includes('DeepSeek-V4.1-Flash')
+      )
+    );
     assert.equal(proxy.getStatus().customModels[0].catalogReady, true);
 
     const countBefore = ls1Calls.length;
@@ -190,8 +196,12 @@ test('3. ensureLanguageServerBound 在切号/LanguageServer 换端口或 catalog
     assert.equal(rebindRes.rebound, true);
     assert.equal(rebindRes.endpointChanged, true);
     assert.equal(proxy.getStatus().boundLsEndpoint, 'http://127.0.0.1:62002');
-    assert.ok(ls2Calls.some((c) => c.method === 'SetCloudCodeURL' && c.payload?.url === started.localUrl));
-    assert.ok(ls2Calls.some((c) => c.method === 'GetUserStatus' && c.payload?.forceRefresh === true));
+    assert.ok(
+      ls2Calls.some((c) => c.method === 'SetCloudCodeURL' && c.payload?.url === started.localUrl)
+    );
+    assert.ok(
+      ls2Calls.some((c) => c.method === 'GetUserStatus' && c.payload?.forceRefresh === true)
+    );
   } finally {
     await proxy.stop({ restoreUpstream: false });
     await new Promise((r) => fakeUpstream.close(r));
@@ -200,7 +210,11 @@ test('3. ensureLanguageServerBound 在切号/LanguageServer 换端口或 catalog
 
 test('4. Antigravity 2.42 model-selector-panel 打开且缺失已启用外部模型时单次自动触发 header-refresh 且绝不死循环', async () => {
   const { JSDOM } = (() => {
-    try { return require('jsdom'); } catch { return {}; }
+    try {
+      return require('jsdom');
+    } catch {
+      return {};
+    }
   })();
 
   if (JSDOM) {
@@ -229,11 +243,22 @@ test('4. Antigravity 2.42 model-selector-panel 打开且缺失已启用外部模
     global.requestAnimationFrame = (fn) => setTimeout(fn, 0);
     try {
       let refreshClicks = 0;
-      const refreshBtn = dom.window.document.querySelector('[data-testid="model-selector-header-refresh"]');
-      refreshBtn.addEventListener('click', () => { refreshClicks += 1; });
+      const refreshBtn = dom.window.document.querySelector(
+        '[data-testid="model-selector-header-refresh"]'
+      );
+      refreshBtn.addEventListener('click', () => {
+        refreshClicks += 1;
+      });
 
       const handle = mountModelIconsInDom([
-        { label: 'DeepSeek-V4.1-Flash', id: 'deepseek-chat', brand: 'deepseek', slot: 10, effort: 'high', supportsEffort: true }
+        {
+          label: 'DeepSeek-V4.1-Flash',
+          id: 'deepseek-chat',
+          brand: 'deepseek',
+          slot: 10,
+          effort: 'high',
+          supportsEffort: true
+        }
       ]);
       await new Promise((r) => setTimeout(r, 140));
       assert.equal(refreshClicks, 1, '缺失外部模型时应自动点击一次 model-selector-header-refresh');
@@ -257,8 +282,14 @@ test('4. Antigravity 2.42 model-selector-panel 打开且缺失已启用外部模
   } else {
     const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'model-icons.js'), 'utf8');
     assert.ok(src.includes('model-selector-panel'), '应适配 2.42 model-selector-panel');
-    assert.ok(src.includes('model-selector-scroll-container'), '应适配 2.42 model-selector-scroll-container');
-    assert.ok(src.includes('model-selector-header-refresh'), '应识别原生 model-selector-header-refresh 刷新按钮');
+    assert.ok(
+      src.includes('model-selector-scroll-container'),
+      '应适配 2.42 model-selector-scroll-container'
+    );
+    assert.ok(
+      src.includes('model-selector-header-refresh'),
+      '应识别原生 model-selector-header-refresh 刷新按钮'
+    );
     assert.ok(src.includes('cvAutoRefreshed'), '应包含同一打开面板单次自动刷新防死循环标记');
     assert.ok(src.includes('AUTO_MENU_REFRESH_COOLDOWN_MS'), '应包含全局冷却时间保护');
   }
@@ -274,8 +305,16 @@ test('5. CONTRIBUTING.md、PR 准入模板与中英主 README 贡献入口契约
 
   assert.ok(fs.existsSync(contributingPath), '根目录应存在 CONTRIBUTING.md');
   const contributing = fs.readFileSync(contributingPath, 'utf8');
-  assert.ok(contributing.includes('Ready for review') && contributing.includes('Draft'), '应明确说明 Draft -> Ready for review 协作约定');
-  assert.ok(contributing.includes('npm test') && contributing.includes('check:i18n-strict') && contributing.includes('check:clean'), '应列出完整本地质量门禁命令');
+  assert.ok(
+    contributing.includes('Ready for review') && contributing.includes('Draft'),
+    '应明确说明 Draft -> Ready for review 协作约定'
+  );
+  assert.ok(
+    contributing.includes('npm test') &&
+      contributing.includes('check:i18n-strict') &&
+      contributing.includes('check:clean'),
+    '应列出完整本地质量门禁命令'
+  );
   assert.ok(contributing.includes('Contributing Guide (English)'), '应同时提供中英双语贡献指南');
 
   const prTpl = fs.readFileSync(prTplPath, 'utf8');
@@ -286,6 +325,12 @@ test('5. CONTRIBUTING.md、PR 准入模板与中英主 README 贡献入口契约
   const zh = fs.readFileSync(readmeZhPath, 'utf8');
   const en = fs.readFileSync(readmeEnPath, 'utf8');
   assert.ok(rootEn.includes('(CONTRIBUTING.md)'), '英文根 README.md 应包含 CONTRIBUTING.md 入口');
-  assert.ok(zh.includes('(../../CONTRIBUTING.md)'), '中文 docs/readme/README.zh-CN.md 应包含 CONTRIBUTING.md 入口');
-  assert.ok(en.includes('(../../CONTRIBUTING.md)'), '英文副本 docs/readme/README.en.md 应包含 CONTRIBUTING.md 入口');
+  assert.ok(
+    zh.includes('(../../CONTRIBUTING.md)'),
+    '中文 docs/readme/README.zh-CN.md 应包含 CONTRIBUTING.md 入口'
+  );
+  assert.ok(
+    en.includes('(../../CONTRIBUTING.md)'),
+    '英文副本 docs/readme/README.en.md 应包含 CONTRIBUTING.md 入口'
+  );
 });

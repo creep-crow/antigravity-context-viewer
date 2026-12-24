@@ -18,10 +18,7 @@ const {
   createTunneledRequestAgent,
   createCloudCodeContextProxy
 } = require('../lib/cloudcode-proxy');
-const {
-  events,
-  generate
-} = require('../lib/custom-generation');
+const { events, generate } = require('../lib/custom-generation');
 const {
   createModels,
   readConfig,
@@ -61,14 +58,21 @@ test('SSE events() uses StringDecoder to preserve 3-byte CJK, 4-byte Emoji and s
     assert.equal(parsed.length, 4, `step=${step} should yield 3 JSON frames + done`);
     assert.equal(parsed[0].delta.thinking, '先分析多字节边界 🧪🎯');
     assert.equal(parsed[1].delta.text, richText);
-    assert.equal(parsed[1].delta.text.includes('\uFFFD'), false, `step=${step} must never emit U+FFFD`);
+    assert.equal(
+      parsed[1].delta.text.includes('\uFFFD'),
+      false,
+      `step=${step} must never emit U+FFFD`
+    );
     assert.equal(parsed[2].type, 'message_stop');
     assert.deepEqual(parsed[3], { done: true });
   }
 
-  const jsonBuf = Buffer.from(JSON.stringify({
-    choices: [{ message: { content: richText }, finish_reason: 'stop' }]
-  }), 'utf8');
+  const jsonBuf = Buffer.from(
+    JSON.stringify({
+      choices: [{ message: { content: richText }, finish_reason: 'stop' }]
+    }),
+    'utf8'
+  );
   const jsonStream = Readable.from(splitBufferByStep(jsonBuf, 2));
   jsonStream.headers = { 'content-type': 'application/json' };
   const nonSseOut = [];
@@ -83,11 +87,15 @@ test('SSE events() uses StringDecoder to preserve 3-byte CJK, 4-byte Emoji and s
 test('End-to-end proxy streaming across Chat/Responses/Claude preserves split UTF-8 multibyte chunks and large tool arguments', async (t) => {
   const expectedThought = '思考过程：检查跨分片中文与 Emoji 🚀🧠✨ 边界安全性。';
   const expectedAnswer = '结论：流式 UTF-8 解码完整无乱码 🎯🔥👨‍💻！';
-  const largeToolCode = Array.from({ length: 120 }, (_, idx) => `const line_${idx} = "中文行_${idx}_🚀";`).join('\n');
+  const largeToolCode = Array.from(
+    { length: 120 },
+    (_, idx) => `const line_${idx} = "中文行_${idx}_🚀";`
+  ).join('\n');
 
   for (const protocol of ['chat', 'responses', 'claude']) {
     const upstreamSrv = http.createServer(async (req, res) => {
-      for await (const _ of req) {  }
+      for await (const _ of req) {
+      }
       if (req.url.startsWith('/v1internal:')) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ models: {} }));
@@ -140,18 +148,25 @@ test('End-to-end proxy streaming across Chat/Responses/Claude preserves split UT
       upstreamUrl: base,
       customModels: {
         enabled: true,
-        providers: [{
-          id: `prov_${protocol}`,
-          protocol,
-          baseUrl: `${base}/v1`,
-          apiKey: 'sk-test-key',
-          models: [{ id: 'utf8-model', slot: 1601, tools: true }]
-        }]
+        providers: [
+          {
+            id: `prov_${protocol}`,
+            protocol,
+            baseUrl: `${base}/v1`,
+            apiKey: 'sk-test-key',
+            models: [{ id: 'utf8-model', slot: 1601, tools: true }]
+          }
+        ]
       }
     });
 
     try {
-      const st = await proxy.applyConfig({ enabled: true, overrides: {}, syncLs: false, skipProbe: true });
+      const st = await proxy.applyConfig({
+        enabled: true,
+        overrides: {},
+        syncLs: false,
+        skipProbe: true
+      });
       const resp = await fetch(`${st.localUrl}/v1internal:streamGenerateContent?alt=sse`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -162,7 +177,11 @@ test('End-to-end proxy streaming across Chat/Responses/Claude preserves split UT
       });
       assert.equal(resp.status, 200);
       const rawOut = await resp.text();
-      assert.equal(rawOut.includes('\uFFFD'), false, `${protocol} output must contain zero U+FFFD replacement chars`);
+      assert.equal(
+        rawOut.includes('\uFFFD'),
+        false,
+        `${protocol} output must contain zero U+FFFD replacement chars`
+      );
 
       const outFrames = rawOut
         .split(/\r?\n\r?\n/)
@@ -195,25 +214,47 @@ test('End-to-end proxy streaming across Chat/Responses/Claude preserves split UT
   }
 
   const codexSrv = http.createServer(async (req, res) => {
-    for await (const _ of req) {  }
+    for await (const _ of req) {
+    }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    res.write(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { thinking: '第一段思考，' } })}\n\n`);
-    res.write(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { thinking: '第二段思考 🚀' } })}\n\n`);
-    res.write(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { text: '代码片段 A + ' } })}\n\n`);
-    res.write(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { text: '代码片段 B ✨' } })}\n\n`);
-    res.end(`data: ${JSON.stringify({ type: 'message_stop', usage: { input_tokens: 10, output_tokens: 8 } })}\n\n`);
+    res.write(
+      `data: ${JSON.stringify({ type: 'content_block_delta', delta: { thinking: '第一段思考，' } })}\n\n`
+    );
+    res.write(
+      `data: ${JSON.stringify({ type: 'content_block_delta', delta: { thinking: '第二段思考 🚀' } })}\n\n`
+    );
+    res.write(
+      `data: ${JSON.stringify({ type: 'content_block_delta', delta: { text: '代码片段 A + ' } })}\n\n`
+    );
+    res.write(
+      `data: ${JSON.stringify({ type: 'content_block_delta', delta: { text: '代码片段 B ✨' } })}\n\n`
+    );
+    res.end(
+      `data: ${JSON.stringify({ type: 'message_stop', usage: { input_tokens: 10, output_tokens: 8 } })}\n\n`
+    );
   });
   codexSrv.listen(0, '127.0.0.1');
   await once(codexSrv, 'listening');
-  t.after(() => { codexSrv.closeAllConnections?.(); codexSrv.close(); });
+  t.after(() => {
+    codexSrv.closeAllConnections?.();
+    codexSrv.close();
+  });
 
   const capturedChunks = [];
   const mockRes = {
     headersSent: false,
     writableEnded: false,
-    writeHead() { this.headersSent = true; },
-    write(c) { capturedChunks.push(String(c)); return true; },
-    end(c) { if (c) capturedChunks.push(String(c)); this.writableEnded = true; }
+    writeHead() {
+      this.headersSent = true;
+    },
+    write(c) {
+      capturedChunks.push(String(c));
+      return true;
+    },
+    end(c) {
+      if (c) capturedChunks.push(String(c));
+      this.writableEnded = true;
+    }
   };
   await generate(
     {
@@ -237,9 +278,13 @@ test('End-to-end proxy streaming across Chat/Responses/Claude preserves split UT
 
 test('Client mid-stream abort immediately destroys upstream streams & sockets with zero leak, while normal direct requests reuse keep-alive sockets', async (t) => {
   let customUpstreamCloseResolve;
-  const customUpstreamClosed = new Promise((r) => { customUpstreamCloseResolve = r; });
+  const customUpstreamClosed = new Promise((r) => {
+    customUpstreamCloseResolve = r;
+  });
   let nativeUpstreamCloseResolve;
-  const nativeUpstreamClosed = new Promise((r) => { nativeUpstreamCloseResolve = r; });
+  const nativeUpstreamClosed = new Promise((r) => {
+    nativeUpstreamCloseResolve = r;
+  });
   const activeUpstreamTimers = new Set();
   let directConnections = 0;
 
@@ -247,7 +292,9 @@ test('Client mid-stream abort immediately destroys upstream streams & sockets wi
     req.resume();
     if (req.url === '/v1/chat/completions') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'first-token-🚀' } }] })}\n\n`);
+      res.write(
+        `data: ${JSON.stringify({ choices: [{ delta: { content: 'first-token-🚀' } }] })}\n\n`
+      );
       const timer = setInterval(() => {
         if (!res.destroyed) {
           res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'tick' } }] })}\n\n`);
@@ -286,7 +333,9 @@ test('Client mid-stream abort immediately destroys upstream streams & sockets wi
     res.writeHead(404);
     res.end();
   });
-  upstreamSrv.on('connection', () => { directConnections += 1; });
+  upstreamSrv.on('connection', () => {
+    directConnections += 1;
+  });
   upstreamSrv.listen(0, '127.0.0.1');
   await once(upstreamSrv, 'listening');
 
@@ -297,13 +346,15 @@ test('Client mid-stream abort immediately destroys upstream streams & sockets wi
     requestTimeoutMs: 120,
     customModels: {
       enabled: true,
-      providers: [{
-        id: 'abort_prov',
-        protocol: 'chat',
-        baseUrl: `${base}/v1`,
-        apiKey: 'sk-abort',
-        models: [{ id: 'abort-model', slot: 1605 }]
-      }]
+      providers: [
+        {
+          id: 'abort_prov',
+          protocol: 'chat',
+          baseUrl: `${base}/v1`,
+          apiKey: 'sk-abort',
+          models: [{ id: 'abort-model', slot: 1605 }]
+        }
+      ]
     }
   });
 
@@ -314,7 +365,12 @@ test('Client mid-stream abort immediately destroys upstream streams & sockets wi
     await new Promise((r) => upstreamSrv.close(r));
   });
 
-  const st = await proxy.applyConfig({ enabled: true, overrides: {}, syncLs: false, skipProbe: true });
+  const st = await proxy.applyConfig({
+    enabled: true,
+    overrides: {},
+    syncLs: false,
+    skipProbe: true
+  });
 
   directConnections = 0;
   for (let i = 0; i < 3; i++) {
@@ -322,61 +378,85 @@ test('Client mid-stream abort immediately destroys upstream streams & sockets wi
     assert.equal(pingRes.status, 200);
     await pingRes.text();
   }
-  assert.equal(directConnections, 1, 'sequential direct upstream requests should reuse 1 keep-alive TCP connection');
+  assert.equal(
+    directConnections,
+    1,
+    'sequential direct upstream requests should reuse 1 keep-alive TCP connection'
+  );
 
   await new Promise((resolve, reject) => {
-    const clientReq = http.request(`${st.localUrl}/v1internal:streamGenerateContent?alt=sse`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
-    }, (clientRes) => {
-      clientRes.once('data', (chunk) => {
-        assert.ok(chunk.toString('utf8').includes('first-token-🚀'));
-        clientReq.destroy();
-        resolve();
-      });
-    });
+    const clientReq = http.request(
+      `${st.localUrl}/v1internal:streamGenerateContent?alt=sse`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      },
+      (clientRes) => {
+        clientRes.once('data', (chunk) => {
+          assert.ok(chunk.toString('utf8').includes('first-token-🚀'));
+          clientReq.destroy();
+          resolve();
+        });
+      }
+    );
     clientReq.on('error', (err) => {
       if (err.code !== 'ECONNRESET') reject(err);
     });
-    clientReq.end(JSON.stringify({
-      modelId: 2605,
-      request: { contents: [{ role: 'user', parts: [{ text: 'stream and cancel' }] }] }
-    }));
+    clientReq.end(
+      JSON.stringify({
+        modelId: 2605,
+        request: { contents: [{ role: 'user', parts: [{ text: 'stream and cancel' }] }] }
+      })
+    );
   });
 
   const customClosedFast = await Promise.race([
     customUpstreamClosed,
     new Promise((r) => setTimeout(() => r(false), 600))
   ]);
-  assert.equal(customClosedFast, true, 'custom model upstream request stream must be destroyed immediately when client disconnects');
+  assert.equal(
+    customClosedFast,
+    true,
+    'custom model upstream request stream must be destroyed immediately when client disconnects'
+  );
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(proxy.getStatus().customModels[0].lastAttempt.state, 'cancelled');
 
   await new Promise((resolve, reject) => {
-    const clientReq = http.request(`${st.localUrl}/v1internal:streamGenerateContent?alt=sse`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
-    }, (clientRes) => {
-      clientRes.once('data', (chunk) => {
-        assert.ok(chunk.toString('utf8').includes('native-chunk-1'));
-        clientReq.destroy();
-        resolve();
-      });
-    });
+    const clientReq = http.request(
+      `${st.localUrl}/v1internal:streamGenerateContent?alt=sse`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      },
+      (clientRes) => {
+        clientRes.once('data', (chunk) => {
+          assert.ok(chunk.toString('utf8').includes('native-chunk-1'));
+          clientReq.destroy();
+          resolve();
+        });
+      }
+    );
     clientReq.on('error', (err) => {
       if (err.code !== 'ECONNRESET') reject(err);
     });
-    clientReq.end(JSON.stringify({
-      model: 'NATIVE_PASSTHROUGH',
-      request: { contents: [{ role: 'user', parts: [{ text: 'stream native and cancel' }] }] }
-    }));
+    clientReq.end(
+      JSON.stringify({
+        model: 'NATIVE_PASSTHROUGH',
+        request: { contents: [{ role: 'user', parts: [{ text: 'stream native and cancel' }] }] }
+      })
+    );
   });
 
   const nativeClosedFast = await Promise.race([
     nativeUpstreamClosed,
     new Promise((r) => setTimeout(() => r(false), 600))
   ]);
-  assert.equal(nativeClosedFast, true, 'native CloudCode upstream stream must be destroyed immediately on client disconnect');
+  assert.equal(
+    nativeClosedFast,
+    true,
+    'native CloudCode upstream stream must be destroyed immediately on client disconnect'
+  );
   assert.equal(activeUpstreamTimers.size, 0, 'all upstream streaming timers must be cleaned up');
 
   const timeoutResp = await fetch(`${st.localUrl}/v1internal:fetchAvailableModels`, {
@@ -387,7 +467,11 @@ test('Client mid-stream abort immediately destroys upstream streams & sockets wi
   assert.equal(timeoutResp.status, 504);
   const timeoutBody = await timeoutResp.json();
   assert.equal(timeoutBody.errorCode, 'timeout');
-  assert.equal(proxy.getStatus().enabled, true, 'single timeout must not double-count into auto-disable threshold (2)');
+  assert.equal(
+    proxy.getStatus().enabled,
+    true,
+    'single timeout must not double-count into auto-disable threshold (2)'
+  );
 
   const acceptedTargetSockets = new Set();
   const stalledTlsTarget = net.createServer((sock) => {
@@ -395,11 +479,14 @@ test('Client mid-stream abort immediately destroys upstream streams & sockets wi
     sock.resume();
     sock.once('close', () => acceptedTargetSockets.delete(sock));
     sock.once('end', () => sock.destroy());
-    sock.on('error', () => { });
+    sock.on('error', () => {});
   });
   await new Promise((r) => stalledTlsTarget.listen(0, '127.0.0.1', r));
   const tunnelSockets = new Set();
-  const connectProxy = http.createServer((_req, res) => { res.writeHead(405); res.end(); });
+  const connectProxy = http.createServer((_req, res) => {
+    res.writeHead(405);
+    res.end();
+  });
   connectProxy.on('connect', (_req, clientSock) => {
     tunnelSockets.add(clientSock);
     clientSock.once('close', () => tunnelSockets.delete(clientSock));
@@ -407,45 +494,86 @@ test('Client mid-stream abort immediately destroys upstream streams & sockets wi
       tunnelSockets.add(targetSock);
       targetSock.once('close', () => {
         tunnelSockets.delete(targetSock);
-        if (!clientSock.destroyed) { try { clientSock.destroy(); } catch { } }
+        if (!clientSock.destroyed) {
+          try {
+            clientSock.destroy();
+          } catch {}
+        }
       });
       clientSock.once('close', () => {
-        if (!targetSock.destroyed) { try { targetSock.destroy(); } catch { } }
+        if (!targetSock.destroyed) {
+          try {
+            targetSock.destroy();
+          } catch {}
+        }
       });
       clientSock.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       targetSock.pipe(clientSock);
       clientSock.pipe(targetSock);
     });
-    targetSock.on('error', () => { try { clientSock.destroy(); } catch { } });
-    clientSock.on('error', () => { try { targetSock.destroy(); } catch { } });
+    targetSock.on('error', () => {
+      try {
+        clientSock.destroy();
+      } catch {}
+    });
+    clientSock.on('error', () => {
+      try {
+        targetSock.destroy();
+      } catch {}
+    });
   });
   await new Promise((r) => connectProxy.listen(0, '127.0.0.1', r));
 
   try {
     await assert.rejects(
-      openUpstreamProxySocket(new URL('https://stalled-tls.invalid:443/v1internal:fetchAvailableModels'), {
-        proxyUrl: `http://127.0.0.1:${connectProxy.address().port}`,
-        noProxy: '',
-        handshakeTimeoutMs: 90
-      }),
+      openUpstreamProxySocket(
+        new URL('https://stalled-tls.invalid:443/v1internal:fetchAvailableModels'),
+        {
+          proxyUrl: `http://127.0.0.1:${connectProxy.address().port}`,
+          noProxy: '',
+          handshakeTimeoutMs: 90
+        }
+      ),
       /TLS handshake timeout/
     );
     for (let i = 0; i < 20 && (tunnelSockets.size > 0 || acceptedTargetSockets.size > 0); i++) {
       await new Promise((r) => setTimeout(r, 15));
     }
-    assert.equal(tunnelSockets.size, 0, 'TLS handshake timeout must destroy tunneled sockets completely');
+    assert.equal(
+      tunnelSockets.size,
+      0,
+      'TLS handshake timeout must destroy tunneled sockets completely'
+    );
   } finally {
-    for (const s of tunnelSockets) { try { s.destroy(); } catch { } }
-    for (const s of acceptedTargetSockets) { try { s.destroy(); } catch { } }
+    for (const s of tunnelSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
+    for (const s of acceptedTargetSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await new Promise((r) => connectProxy.close(r));
     await new Promise((r) => stalledTlsTarget.close(r));
   }
 
   let rawDestroyed = false;
-  const mockRawSock = { destroyed: false, destroy() { this.destroyed = true; rawDestroyed = true; } };
+  const mockRawSock = {
+    destroyed: false,
+    destroy() {
+      this.destroyed = true;
+      rawDestroyed = true;
+    }
+  };
   const unusedTunnelAgent = createTunneledRequestAgent(http, mockRawSock);
   unusedTunnelAgent.destroy();
-  assert.equal(rawDestroyed, true, 'destroying an unconsumed tunnelAgent must destroy its underlying tunneledSocket');
+  assert.equal(
+    rawDestroyed,
+    true,
+    'destroying an unconsumed tunnelAgent must destroy its underlying tunneledSocket'
+  );
 });
 
 test('custom-models readConfig stat cache hits, clone safety, multi-path isolation, write invalidation and illegal field defense', (t) => {
@@ -463,27 +591,37 @@ test('custom-models readConfig stat cache hits, clone safety, multi-path isolati
 
   assert.deepEqual(readConfig(fileMissing), {});
 
-  saveConfig({
-    enabled: true,
-    providers: [{
-      id: 'alpha',
-      protocol: 'chat',
-      baseUrl: 'https://alpha.example/v1',
-      apiKey: 'sk-alpha-1',
-      models: [{ id: 'alpha-m1', slot: 1610, effort: 'high' }]
-    }]
-  }, fileA);
+  saveConfig(
+    {
+      enabled: true,
+      providers: [
+        {
+          id: 'alpha',
+          protocol: 'chat',
+          baseUrl: 'https://alpha.example/v1',
+          apiKey: 'sk-alpha-1',
+          models: [{ id: 'alpha-m1', slot: 1610, effort: 'high' }]
+        }
+      ]
+    },
+    fileA
+  );
 
-  saveConfig({
-    enabled: false,
-    providers: [{
-      id: 'beta',
-      protocol: 'responses',
-      baseUrl: 'https://beta.example/v1',
-      apiKey: 'sk-beta-1',
-      models: [{ id: 'beta-m1', slot: 1620, effort: 'low' }]
-    }]
-  }, fileB);
+  saveConfig(
+    {
+      enabled: false,
+      providers: [
+        {
+          id: 'beta',
+          protocol: 'responses',
+          baseUrl: 'https://beta.example/v1',
+          apiKey: 'sk-beta-1',
+          models: [{ id: 'beta-m1', slot: 1620, effort: 'low' }]
+        }
+      ]
+    },
+    fileB
+  );
 
   const origReadFileSync = fs.readFileSync;
   const diskReads = { a: 0, b: 0 };
@@ -493,7 +631,9 @@ test('custom-models readConfig stat cache hits, clone safety, multi-path isolati
     if (resolved === path.resolve(fileB)) diskReads.b += 1;
     return origReadFileSync.call(this, targetPath, ...rest);
   };
-  t.after(() => { fs.readFileSync = origReadFileSync; });
+  t.after(() => {
+    fs.readFileSync = origReadFileSync;
+  });
 
   const a1 = readConfig(fileA);
   const b1 = readConfig(fileB);
@@ -517,14 +657,26 @@ test('custom-models readConfig stat cache hits, clone safety, multi-path isolati
     assert.equal(bCached.enabled, false);
     assert.equal(bCached.providers[0].apiKey, 'sk-beta-1');
   }
-  assert.equal(diskReads.a, 1, 'repeated readConfig(fileA) with unchanged (mtimeMs, size) must hit memory cache');
-  assert.equal(diskReads.b, 1, 'repeated readConfig(fileB) with unchanged (mtimeMs, size) must hit memory cache');
+  assert.equal(
+    diskReads.a,
+    1,
+    'repeated readConfig(fileA) with unchanged (mtimeMs, size) must hit memory cache'
+  );
+  assert.equal(
+    diskReads.b,
+    1,
+    'repeated readConfig(fileB) with unchanged (mtimeMs, size) must hit memory cache'
+  );
 
   saveQuickEffort(1610, 'low', fileA);
   const aAfterQuick = readConfig(fileA);
   const bStillCached = readConfig(fileB);
   assert.equal(aAfterQuick.providers[0].models[0].effort, 'low');
-  assert.equal(diskReads.a, 2, 'saveQuickEffort/saveConfig must invalidate cache so next read loads fresh disk state');
+  assert.equal(
+    diskReads.a,
+    2,
+    'saveQuickEffort/saveConfig must invalidate cache so next read loads fresh disk state'
+  );
   assert.equal(diskReads.b, 1, 'updating fileA must not invalidate isolated fileB cache');
   assert.equal(bStillCached.providers[0].id, 'beta');
 
@@ -533,7 +685,11 @@ test('custom-models readConfig stat cache hits, clone safety, multi-path isolati
   writeConfig(directNext, fileA);
   const aAfterWriteConfig = readConfig(fileA);
   assert.equal(aAfterWriteConfig.providers[0].apiKey, 'sk-alpha-2');
-  assert.equal(diskReads.a, 3, 'writeConfig must immediately invalidate cache even for identical file byte size');
+  assert.equal(
+    diskReads.a,
+    3,
+    'writeConfig must immediately invalidate cache even for identical file byte size'
+  );
 
   const protoFile = path.join(dirA, 'proto.json');
   fs.writeFileSync(
@@ -542,7 +698,7 @@ test('custom-models readConfig stat cache hits, clone safety, multi-path isolati
     { mode: 0o600 }
   );
   const cleanProto = readConfig(protoFile);
-  assert.equal(({}).pollutedFlag, undefined);
+  assert.equal({}.pollutedFlag, undefined);
   assert.equal(Object.prototype.hasOwnProperty.call(cleanProto, '__proto__'), false);
 
   const arrayRootFile = path.join(dirA, 'bad-root.json');
@@ -554,32 +710,55 @@ test('custom-models readConfig stat cache hits, clone safety, multi-path isolati
     subagentRouting: { mode: 'default', targetModelId: '', slotOverrides: {} },
     providers: []
   });
-  assert.deepEqual(panelConfig({ enabled: 'yes', providers: [null, { id: 'x', protocol: 'chat', models: 'bad' }] }).providers[0].models, []);
+  assert.deepEqual(
+    panelConfig({ enabled: 'yes', providers: [null, { id: 'x', protocol: 'chat', models: 'bad' }] })
+      .providers[0].models,
+    []
+  );
 
   assert.throws(() => createModels(null), /Invalid model settings/);
   assert.throws(() => createModels({ providers: 'not-array' }), /Invalid provider/);
-  assert.throws(() => createModels({
-    providers: [{ id: 'p', protocol: 'chat', baseUrl: 123, apiKey: 'k', models: [] }]
-  }), /Invalid provider/);
-  assert.throws(() => createModels({
-    providers: [{
-      id: 'p',
-      protocol: 'chat',
-      baseUrl: 'https://example.org/v1',
-      apiKey: 'k',
-      models: [{ id: 'm', slot: 1600, effort: 'invalid_level' }]
-    }]
-  }), /Invalid thinking levels/);
-  assert.throws(() => createModels({
-    providers: [{
-      id: 'p',
-      protocol: 'chat',
-      baseUrl: 'https://example.org/v1',
-      apiKey: 'k',
-      models: [{ id: 'm', slot: 1600, thinking: 'yes' }]
-    }]
-  }), /Invalid thinking option/);
-  assert.throws(() => saveConfig({ enabled: true, providers: 'bad' }, fileA), /Invalid model settings/);
+  assert.throws(
+    () =>
+      createModels({
+        providers: [{ id: 'p', protocol: 'chat', baseUrl: 123, apiKey: 'k', models: [] }]
+      }),
+    /Invalid provider/
+  );
+  assert.throws(
+    () =>
+      createModels({
+        providers: [
+          {
+            id: 'p',
+            protocol: 'chat',
+            baseUrl: 'https://example.org/v1',
+            apiKey: 'k',
+            models: [{ id: 'm', slot: 1600, effort: 'invalid_level' }]
+          }
+        ]
+      }),
+    /Invalid thinking levels/
+  );
+  assert.throws(
+    () =>
+      createModels({
+        providers: [
+          {
+            id: 'p',
+            protocol: 'chat',
+            baseUrl: 'https://example.org/v1',
+            apiKey: 'k',
+            models: [{ id: 'm', slot: 1600, thinking: 'yes' }]
+          }
+        ]
+      }),
+    /Invalid thinking option/
+  );
+  assert.throws(
+    () => saveConfig({ enabled: true, providers: 'bad' }, fileA),
+    /Invalid model settings/
+  );
 });
 
 test('rewriteFetchAvailableModelsPayload & custom.rewrite hot-path short-circuits and SHA-1 cache preserve 1M context rules', () => {
@@ -600,7 +779,11 @@ test('rewriteFetchAvailableModelsPayload & custom.rewrite hot-path short-circuit
         experiments: {
           'checkpoint-variant': { stringValue: 'v2' },
           CASCADE_USE_EXPERIMENT_CHECKPOINTER: {
-            stringValue: JSON.stringify({ strategy: 'sliding', max_token_limit: '200000', maxTokens: 200000 })
+            stringValue: JSON.stringify({
+              strategy: 'sliding',
+              max_token_limit: '200000',
+              maxTokens: 200000
+            })
           }
         }
       }
@@ -640,10 +823,17 @@ test('rewriteFetchAvailableModelsPayload & custom.rewrite hot-path short-circuit
     assert.ok(parsesAfterCold >= 1, 'cold rewrite must parse JSON payload');
 
     warmRes = rewriteFetchAvailableModelsPayload(samplePayload, { '*': 'auto' });
-    assert.equal(parseCount, parsesAfterCold, 'warm cache hit with canonicalized identical rule must perform 0 JSON.parse');
+    assert.equal(
+      parseCount,
+      parsesAfterCold,
+      'warm cache hit with canonicalized identical rule must perform 0 JSON.parse'
+    );
 
     pctRes = rewriteFetchAvailableModelsPayload(samplePayload, { '*': '50%' });
-    assert.ok(parseCount > parsesAfterCold, 'distinct override rule must not collide with cached dynamic result');
+    assert.ok(
+      parseCount > parsesAfterCold,
+      'distinct override rule must not collide with cached dynamic result'
+    );
   } finally {
     JSON.parse = origJsonParse;
   }
@@ -653,7 +843,11 @@ test('rewriteFetchAvailableModelsPayload & custom.rewrite hot-path short-circuit
   assert.equal(warmRes.text, coldRes.text);
 
   const parsedDynamic = JSON.parse(coldRes.text);
-  assert.equal(parsedDynamic.models.tab_small.modelExperiments, undefined, 'small <32K ceiling model must remain untouched');
+  assert.equal(
+    parsedDynamic.models.tab_small.modelExperiments,
+    undefined,
+    'small <32K ceiling model must remain untouched'
+  );
   const sonnetExp = parsedDynamic.models['claude-sonnet-5-5-medium'].modelExperiments.experiments;
   const baseCk = JSON.parse(sonnetExp.CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue);
   const variantCk = JSON.parse(sonnetExp['CASCADE_USE_EXPERIMENT_CHECKPOINTER/v2'].stringValue);
@@ -661,27 +855,40 @@ test('rewriteFetchAvailableModelsPayload & custom.rewrite hot-path short-circuit
   assert.equal(baseCk.strategy, 'sliding');
   assert.equal(baseCk.maxTokens, undefined);
   assert.equal(variantCk.max_token_limit, '872000');
-  assert.deepEqual(parsedDynamic.models['claude-sonnet-5-5-medium'].ignoreExperimentNames, ['KEEP_OTHER_EXPERIMENT']);
+  assert.deepEqual(parsedDynamic.models['claude-sonnet-5-5-medium'].ignoreExperimentNames, [
+    'KEEP_OTHER_EXPERIMENT'
+  ]);
 
   const parsedPct = JSON.parse(pctRes.text);
   const pctCk = JSON.parse(
-    parsedPct.models['claude-sonnet-5-5-medium'].modelExperiments.experiments.CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
+    parsedPct.models['claude-sonnet-5-5-medium'].modelExperiments.experiments
+      .CASCADE_USE_EXPERIMENT_CHECKPOINTER.stringValue
   );
   assert.equal(pctCk.max_token_limit, '436000');
 
   const cm = createModels({
     enabled: true,
-    providers: [{
-      id: 'fast_roles',
-      protocol: 'responses',
-      baseUrl: 'https://example.org/v1',
-      apiKey: 'sk-roles',
-      models: [{ id: 'orch', slot: 1633, roles: ['orchestrator'] }]
-    }]
+    providers: [
+      {
+        id: 'fast_roles',
+        protocol: 'responses',
+        baseUrl: 'https://example.org/v1',
+        apiKey: 'sk-roles',
+        models: [{ id: 'orch', slot: 1633, roles: ['orchestrator'] }]
+      }
+    ]
   });
-  const withRoles = cm.rewrite(JSON.stringify({
-    flags: [{ name: 'orchestrator-model-roles', stringValue: '{"orchestrators":["native"],"executors":[]}' }]
-  }), true);
+  const withRoles = cm.rewrite(
+    JSON.stringify({
+      flags: [
+        {
+          name: 'orchestrator-model-roles',
+          stringValue: '{"orchestrators":["native"],"executors":[]}'
+        }
+      ]
+    }),
+    true
+  );
   assert.equal(cm.status()[0].rolesReady, true);
   assert.notEqual(withRoles, '');
 
@@ -693,7 +900,11 @@ test('rewriteFetchAvailableModelsPayload & custom.rewrite hot-path short-circuit
   try {
     const noRoleFlags = '{"flags":[{"name":"unrelated-mendel-flag","boolValue":true}]}';
     assert.equal(cm.rewrite(noRoleFlags, true), noRoleFlags);
-    assert.equal(roleShortCircuitParses, 0, 'listExperiments without orchestrator-model-roles should short-circuit before JSON.parse');
+    assert.equal(
+      roleShortCircuitParses,
+      0,
+      'listExperiments without orchestrator-model-roles should short-circuit before JSON.parse'
+    );
     assert.equal(cm.status()[0].rolesReady, false);
   } finally {
     JSON.parse = origJsonParse;

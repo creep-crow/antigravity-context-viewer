@@ -45,9 +45,29 @@ test('Round 7-1: SQLite 账本流式下推 repriceUnpricedLedgerCalls 零全表�
     }
 
     const unpricedSpecs = [
-      { key: 'unpriced_claude_cw', model: 'claude-sonnet-5-5', inputTokens: 10000, cacheCreationInputTokens: 20000, cacheReadTokens: 50000, outputTokens: 2000, isPriced: false },
-      { key: 'unpriced_gemini_missing', model: 'gemini-4-neon', inputTokens: 50000, outputTokens: 5000 },
-      { key: 'unpriced_claude_opus', model: 'claude-opus-5-5', inputTokens: 8000, cacheCreationTokens: 10000, outputTokens: 1500, isPriced: false }
+      {
+        key: 'unpriced_claude_cw',
+        model: 'claude-sonnet-5-5',
+        inputTokens: 10000,
+        cacheCreationInputTokens: 20000,
+        cacheReadTokens: 50000,
+        outputTokens: 2000,
+        isPriced: false
+      },
+      {
+        key: 'unpriced_gemini_missing',
+        model: 'gemini-4-neon',
+        inputTokens: 50000,
+        outputTokens: 5000
+      },
+      {
+        key: 'unpriced_claude_opus',
+        model: 'claude-opus-5-5',
+        inputTokens: 8000,
+        cacheCreationTokens: 10000,
+        outputTokens: 1500,
+        isPriced: false
+      }
     ];
     for (let i = 0; i < unpricedSpecs.length; i++) {
       const sp = unpricedSpecs[i];
@@ -61,11 +81,17 @@ test('Round 7-1: SQLite 账本流式下推 repriceUnpricedLedgerCalls 零全表�
           source: 'desktop',
           model: sp.model,
           inputTokens: sp.inputTokens,
-          ...(sp.cacheCreationInputTokens ? { cacheCreationInputTokens: sp.cacheCreationInputTokens } : {}),
+          ...(sp.cacheCreationInputTokens
+            ? { cacheCreationInputTokens: sp.cacheCreationInputTokens }
+            : {}),
           ...(sp.cacheCreationTokens ? { cacheCreationTokens: sp.cacheCreationTokens } : {}),
           ...(sp.cacheReadTokens ? { cacheReadTokens: sp.cacheReadTokens } : {}),
           outputTokens: sp.outputTokens,
-          totalTokens: sp.inputTokens + (sp.cacheCreationInputTokens || sp.cacheCreationTokens || 0) + (sp.cacheReadTokens || 0) + sp.outputTokens,
+          totalTokens:
+            sp.inputTokens +
+            (sp.cacheCreationInputTokens || sp.cacheCreationTokens || 0) +
+            (sp.cacheReadTokens || 0) +
+            sp.outputTokens,
           ...(sp.isPriced !== undefined ? { isPriced: sp.isPriced } : {}),
           date: '2026-12-14',
           timestamp: baseTs + 800000 + i * 1000
@@ -86,7 +112,11 @@ test('Round 7-1: SQLite 账本流式下推 repriceUnpricedLedgerCalls 零全表�
     const repricedFirst = collector.repriceUnpricedLedgerCalls(tmpDir);
     const statsAfterFirst = collector.getIncrementalReadStatsForTest();
     assert.equal(repricedFirst, 3, '应仅精准重定价 3 条未计价记录');
-    assert.equal(statsAfterFirst.ledgerFullReads, 0, 'SQLite 流式重定价不得触发 loadPricingLedger 全表反序列化');
+    assert.equal(
+      statsAfterFirst.ledgerFullReads,
+      0,
+      'SQLite 流式重定价不得触发 loadPricingLedger 全表反序列化'
+    );
     assert.equal(statsAfterFirst.sqliteStreamingReprices, 1, '应命中 SQLite 流式重定价通道');
 
     const repricedSecond = collector.repriceUnpricedLedgerCalls(tmpDir);
@@ -98,11 +128,22 @@ test('Round 7-1: SQLite 账本流式下推 repriceUnpricedLedgerCalls 零全表�
     const allAfter = storage.readSqliteLedgerAllSync(ledgerJsonPath);
     assert.equal(Object.keys(allAfter.calls).length, 603);
     assert.equal(allAfter.calls.unpriced_claude_cw.isPriced, true);
-    assert.ok(allAfter.calls.unpriced_claude_cw.costUSD > 0, '写缓存 Claude 调用应算出正数美元成本');
-    assert.equal(allAfter.calls.unpriced_claude_cw.cacheCreationInputTokens, 20000, '写缓存字段不得丢失');
+    assert.ok(
+      allAfter.calls.unpriced_claude_cw.costUSD > 0,
+      '写缓存 Claude 调用应算出正数美元成本'
+    );
+    assert.equal(
+      allAfter.calls.unpriced_claude_cw.cacheCreationInputTokens,
+      20000,
+      '写缓存字段不得丢失'
+    );
     assert.equal(allAfter.calls.unpriced_gemini_missing.isPriced, true);
     assert.ok(allAfter.calls.unpriced_gemini_missing.costUSD > 0);
-    assert.equal(allAfter.calls.priced_call_0000.costUSD, 0.005, '已计价旧记录不得被非 repriceAll 模式篡改');
+    assert.equal(
+      allAfter.calls.priced_call_0000.costUSD,
+      0.005,
+      '已计价旧记录不得被非 repriceAll 模式篡改'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -190,12 +231,15 @@ test('Round 7-2: SQLite 单遍流式 repairAndMigrateAccountLedger 零全表读�
       }
     });
 
-    assert.equal(storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
-      upserts,
-      deletes: [],
-      version: '1.0.0',
-      updatedAt: '2026-12-10T12:00:00Z'
-    }).ok, true);
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
+        upserts,
+        deletes: [],
+        version: '1.0.0',
+        updatedAt: '2026-12-10T12:00:00Z'
+      }).ok,
+      true
+    );
 
     const accounts = [
       { email: 'alpha@example.com', accountScopeKey: scopeA },
@@ -203,7 +247,10 @@ test('Round 7-2: SQLite 单遍流式 repairAndMigrateAccountLedger 零全表读�
     ];
     const nowMs = Date.UTC(2026, 11, 14, 12, 0, 0);
 
-    const summaryBefore = collector.computeAccountApiUsageSummary(accounts, { agDir: tmpDir, nowMs });
+    const summaryBefore = collector.computeAccountApiUsageSummary(accounts, {
+      agDir: tmpDir,
+      nowMs
+    });
     assert.equal(summaryBefore[scopeB].callCount, 3);
 
     collector.clearIncrementalReadCachesForTest();
@@ -226,7 +273,11 @@ test('Round 7-2: SQLite 单遍流式 repairAndMigrateAccountLedger 零全表读�
 
     assert.equal(repRes.ok, true);
     assert.equal(repRes.changed, true);
-    assert.equal(statsAfterRepair.ledgerFullReads, 0, 'SQLite 流式归属修复不得触发 loadPricingLedger 全表读');
+    assert.equal(
+      statsAfterRepair.ledgerFullReads,
+      0,
+      'SQLite 流式归属修复不得触发 loadPricingLedger 全表读'
+    );
     assert.equal(statsAfterRepair.sqliteStreamingRepairs, 1);
     assert.equal(repRes.before.total, 303);
     assert.equal(repRes.before.attributed[scopeB], 3);
@@ -240,9 +291,16 @@ test('Round 7-2: SQLite 单遍流式 repairAndMigrateAccountLedger 零全表读�
     assert.ok(repRes.backupPath && fs.existsSync(repRes.backupPath));
     const bakJson = JSON.parse(fs.readFileSync(repRes.backupPath, 'utf8'));
     assert.equal(Object.keys(bakJson.calls).length, 303);
-    assert.equal(bakJson.calls.wrong_scope_0.accountScopeKey, scopeB, '备份必须保留修复前的原始状态');
+    assert.equal(
+      bakJson.calls.wrong_scope_0.accountScopeKey,
+      scopeB,
+      '备份必须保留修复前的原始状态'
+    );
 
-    const summaryAfter = collector.computeAccountApiUsageSummary(accounts, { agDir: tmpDir, nowMs });
+    const summaryAfter = collector.computeAccountApiUsageSummary(accounts, {
+      agDir: tmpDir,
+      nowMs
+    });
     assert.equal(summaryAfter[scopeB].callCount, 0, '修复后 API 汇总缓存必须立即失效而非返回旧值');
     assert.equal(summaryAfter[scopeA].callCount, 302);
 
@@ -292,11 +350,14 @@ test('Round 7-3: 流式 exportSqliteLedgerToJsonSync 保持复杂记录 100% 语
         }
       }
     ];
-    assert.equal(storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
-      upserts,
-      version: '1.0.0',
-      updatedAt: '2026-12-14T11:22:33Z'
-    }).ok, true);
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
+        upserts,
+        version: '1.0.0',
+        updatedAt: '2026-12-14T11:22:33Z'
+      }).ok,
+      true
+    );
 
     const exp = storage.exportSqliteLedgerToJsonSync(ledgerJsonPath, outPath);
     assert.equal(exp.ok, true);
@@ -308,7 +369,7 @@ test('Round 7-3: 流式 exportSqliteLedgerToJsonSync 保持复杂记录 100% 语
     assert.equal(parsed.calls[specialKey].note, '包含中文与换行\n"引号"');
     assert.equal(parsed.calls.normal_key_2.costUSD, 0.002);
 
-    const leftovers = fs.readdirSync(tmpDir).filter(f => f.endsWith('.tmp'));
+    const leftovers = fs.readdirSync(tmpDir).filter((f) => f.endsWith('.tmp'));
     assert.deepEqual(leftovers, [], '流式导出完成后不得残留 .tmp 文件');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -325,60 +386,90 @@ test('Round 7-4: computeAccountApiUsageSummary 隔离不同 tzOffsetMinutes 缓�
     const callTsBetweenMidnights = Date.UTC(2026, 11, 14, 14, 0, 0);
     const callTsOldForCold = Date.UTC(2026, 9, 1, 10, 0, 0);
 
-    assert.equal(storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
-      upserts: [
-        {
-          key: 'call_midday_utc',
-          value: {
-            callId: 'call_midday_utc',
-            source: 'desktop',
-            model: 'gemini-3-pro',
-            inputTokens: 10000,
-            outputTokens: 1000,
-            totalTokens: 11000,
-            isPriced: true,
-            costUSD: 1.25,
-            date: '2026-12-14',
-            timestamp: callTsBetweenMidnights,
-            accountScopeKey: scopeA
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
+        upserts: [
+          {
+            key: 'call_midday_utc',
+            value: {
+              callId: 'call_midday_utc',
+              source: 'desktop',
+              model: 'gemini-3-pro',
+              inputTokens: 10000,
+              outputTokens: 1000,
+              totalTokens: 11000,
+              isPriced: true,
+              costUSD: 1.25,
+              date: '2026-12-14',
+              timestamp: callTsBetweenMidnights,
+              accountScopeKey: scopeA
+            }
+          },
+          {
+            key: 'call_ancient_1',
+            value: {
+              callId: 'call_ancient_1',
+              source: 'desktop',
+              model: 'gemini-3-pro',
+              inputTokens: 20000,
+              outputTokens: 2000,
+              totalTokens: 22000,
+              isPriced: true,
+              costUSD: 2.5,
+              date: '2026-10-01',
+              timestamp: callTsOldForCold,
+              accountScopeKey: scopeA
+            }
           }
-        },
-        {
-          key: 'call_ancient_1',
-          value: {
-            callId: 'call_ancient_1',
-            source: 'desktop',
-            model: 'gemini-3-pro',
-            inputTokens: 20000,
-            outputTokens: 2000,
-            totalTokens: 22000,
-            isPriced: true,
-            costUSD: 2.5,
-            date: '2026-10-01',
-            timestamp: callTsOldForCold,
-            accountScopeKey: scopeA
-          }
-        }
-      ],
-      version: '1.0.0',
-      updatedAt: '2026-12-14T18:00:00Z'
-    }).ok, true);
+        ],
+        version: '1.0.0',
+        updatedAt: '2026-12-14T18:00:00Z'
+      }).ok,
+      true
+    );
 
     const accounts = [{ email: 'tzuser@example.com', accountScopeKey: scopeA }];
-    const resUtcPlus8 = collector.computeAccountApiUsageSummary(accounts, { agDir: tmpDir, nowMs, tzOffsetMinutes: 480 });
-    const resUtcMinus5 = collector.computeAccountApiUsageSummary(accounts, { agDir: tmpDir, nowMs, tzOffsetMinutes: -300 });
+    const resUtcPlus8 = collector.computeAccountApiUsageSummary(accounts, {
+      agDir: tmpDir,
+      nowMs,
+      tzOffsetMinutes: 480
+    });
+    const resUtcMinus5 = collector.computeAccountApiUsageSummary(accounts, {
+      agDir: tmpDir,
+      nowMs,
+      tzOffsetMinutes: -300
+    });
 
-    assert.equal(resUtcPlus8[scopeA].todayApiCostUsd, 0, 'UTC+8 视角下 14:00Z 属于昨日，今日应为 0');
-    assert.equal(resUtcMinus5[scopeA].todayApiCostUsd, 1.25, 'UTC-5 视角下 14:00Z 属于今日，不得误命中 UTC+8 缓存');
+    assert.equal(
+      resUtcPlus8[scopeA].todayApiCostUsd,
+      0,
+      'UTC+8 视角下 14:00Z 属于昨日，今日应为 0'
+    );
+    assert.equal(
+      resUtcMinus5[scopeA].todayApiCostUsd,
+      1.25,
+      'UTC-5 视角下 14:00Z 属于今日，不得误命中 UTC+8 缓存'
+    );
     assert.equal(resUtcPlus8[scopeA].totalApiCostUsd, 3.75);
 
-    const archRes = storage.archiveOldSqliteLedgerCallsSync(ledgerJsonPath, { retentionDays: 30, nowMs });
+    const archRes = storage.archiveOldSqliteLedgerCallsSync(ledgerJsonPath, {
+      retentionDays: 30,
+      nowMs
+    });
     assert.equal(archRes.ok, true);
     assert.equal(archRes.archivedCount, 1);
     assert.equal(archRes.remainingCount, 1);
 
-    const resAfterArchive = collector.computeAccountApiUsageSummary(accounts, { agDir: tmpDir, nowMs, tzOffsetMinutes: 480 });
-    assert.equal(resAfterArchive[scopeA].totalApiCostUsd, 3.75, '冷归档后热+冷融合总额必须 100% 无损');
+    const resAfterArchive = collector.computeAccountApiUsageSummary(accounts, {
+      agDir: tmpDir,
+      nowMs,
+      tzOffsetMinutes: 480
+    });
+    assert.equal(
+      resAfterArchive[scopeA].totalApiCostUsd,
+      3.75,
+      '冷归档后热+冷融合总额必须 100% 无损'
+    );
     assert.equal(resAfterArchive[scopeA].callCount, 2);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

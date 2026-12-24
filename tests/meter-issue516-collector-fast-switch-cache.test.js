@@ -11,7 +11,10 @@ const collector = require('../lib/meter-collector');
 const core = require('../lib/meter-core');
 const compactMod = require('../src/renderer/compact-right-pane.js');
 
-const FSP_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+const FSP_SRC = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'full-session-panel.js'),
+  'utf8'
+);
 
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -32,49 +35,59 @@ function buildLargeSessionFixture(agDir, cid, stepCount, seedOffset = 0) {
     const tsIso = new Date(baseMs + s * 1000).toISOString();
     const mod = s % 4;
     if (mod === 0) {
-      lines.push(JSON.stringify({
-        step_index: s,
-        type: 'USER_INPUT',
-        source: 'USER_EXPLICIT',
-        created_at: tsIso,
-        content: `会话 ${cid.slice(0, 8)} 第 ${Math.floor(s / 4) + 1} 轮用户问题：核查长会话切换性能 #${s}`
-      }));
+      lines.push(
+        JSON.stringify({
+          step_index: s,
+          type: 'USER_INPUT',
+          source: 'USER_EXPLICIT',
+          created_at: tsIso,
+          content: `会话 ${cid.slice(0, 8)} 第 ${Math.floor(s / 4) + 1} 轮用户问题：核查长会话切换性能 #${s}`
+        })
+      );
     } else if (mod === 1) {
-      lines.push(JSON.stringify({
-        step_index: s,
-        callId: `${cid}-call-${s}`,
-        type: 'PLANNER_RESPONSE',
-        status: 'DONE',
-        created_at: tsIso,
-        model: 'gemini-4-neon',
-        input_tokens: 1800 + (s % 120) * 10 + seedOffset * 50,
-        cache_read_tokens: 12000 + s * 4,
-        output_tokens: 240 + (s % 40),
-        thinking_output_tokens: 60 + (s % 15),
-        content: `助手第 ${s} 步响应：正在检查索引与缓存命中。`,
-        tool_calls: [{ name: 'read_file', args: { Path: `src/mod-${s % 12}.js` }, status: 'completed' }]
-      }));
+      lines.push(
+        JSON.stringify({
+          step_index: s,
+          callId: `${cid}-call-${s}`,
+          type: 'PLANNER_RESPONSE',
+          status: 'DONE',
+          created_at: tsIso,
+          model: 'gemini-4-neon',
+          input_tokens: 1800 + (s % 120) * 10 + seedOffset * 50,
+          cache_read_tokens: 12000 + s * 4,
+          output_tokens: 240 + (s % 40),
+          thinking_output_tokens: 60 + (s % 15),
+          content: `助手第 ${s} 步响应：正在检查索引与缓存命中。`,
+          tool_calls: [
+            { name: 'read_file', args: { Path: `src/mod-${s % 12}.js` }, status: 'completed' }
+          ]
+        })
+      );
     } else if (mod === 2) {
-      lines.push(JSON.stringify({
-        step_index: s,
-        type: 'TOOL_RESULT',
-        status: 'DONE',
-        created_at: tsIso,
-        content: `读取 src/mod-${s % 12}.js 完成，大小 ${(s % 20 + 1) * 512}B`
-      }));
+      lines.push(
+        JSON.stringify({
+          step_index: s,
+          type: 'TOOL_RESULT',
+          status: 'DONE',
+          created_at: tsIso,
+          content: `读取 src/mod-${s % 12}.js 完成，大小 ${((s % 20) + 1) * 512}B`
+        })
+      );
     } else {
-      lines.push(JSON.stringify({
-        step_index: s,
-        callId: `${cid}-call-${s}`,
-        type: 'PLANNER_RESPONSE',
-        status: 'DONE',
-        created_at: tsIso,
-        model: 'gemini-4-neon',
-        input_tokens: 1500 + (s % 80) * 8 + seedOffset * 40,
-        cache_read_tokens: 12400 + s * 4,
-        output_tokens: 190 + (s % 30),
-        content: `第 ${s} 步汇总结论已生成。`
-      }));
+      lines.push(
+        JSON.stringify({
+          step_index: s,
+          callId: `${cid}-call-${s}`,
+          type: 'PLANNER_RESPONSE',
+          status: 'DONE',
+          created_at: tsIso,
+          model: 'gemini-4-neon',
+          input_tokens: 1500 + (s % 80) * 8 + seedOffset * 40,
+          cache_read_tokens: 12400 + s * 4,
+          output_tokens: 190 + (s % 30),
+          content: `第 ${s} 步汇总结论已生成。`
+        })
+      );
     }
   }
 
@@ -92,17 +105,35 @@ function createInstrumentedCompactDom() {
   const docListeners = new Map();
 
   class MockClassList {
-    constructor(el) { this._el = el; this._set = new Set(); }
-    add(...cls) { cls.forEach((c) => this._set.add(c)); this._el._className = [...this._set].join(' '); }
-    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._el._className = [...this._set].join(' '); }
+    constructor(el) {
+      this._el = el;
+      this._set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => this._set.add(c));
+      this._el._className = [...this._set].join(' ');
+    }
+    remove(...cls) {
+      cls.forEach((c) => this._set.delete(c));
+      this._el._className = [...this._set].join(' ');
+    }
     toggle(c, force) {
       const on = force !== undefined ? Boolean(force) : !this._set.has(c);
-      if (on) this._set.add(c); else this._set.delete(c);
+      if (on) this._set.add(c);
+      else this._set.delete(c);
       this._el._className = [...this._set].join(' ');
       return on;
     }
-    contains(c) { return this._set.has(c); }
-    _fromStr(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
+    contains(c) {
+      return this._set.has(c);
+    }
+    _fromStr(s) {
+      this._set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
   }
 
   class MockNode {
@@ -114,8 +145,12 @@ function createInstrumentedCompactDom() {
       this.attributes = new Map();
       this.style = {
         _vars: new Map(),
-        setProperty(k, v) { this._vars.set(k, String(v)); },
-        getPropertyValue(k) { return this._vars.get(k) || ''; }
+        setProperty(k, v) {
+          this._vars.set(k, String(v));
+        },
+        getPropertyValue(k) {
+          return this._vars.get(k) || '';
+        }
       };
       this.hidden = false;
       this.disabled = false;
@@ -126,10 +161,19 @@ function createInstrumentedCompactDom() {
       this.title = '';
       this._listeners = new Map();
     }
-    get id() { return this.attributes.get('id') || ''; }
-    set id(v) { this.attributes.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._fromStr(v); }
+    get id() {
+      return this.attributes.get('id') || '';
+    }
+    set id(v) {
+      this.attributes.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._fromStr(v);
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -138,16 +182,22 @@ function createInstrumentedCompactDom() {
       }
       return false;
     }
-    get childElementCount() { return this.children.filter((c) => c instanceof MockNode).length; }
+    get childElementCount() {
+      return this.children.filter((c) => c instanceof MockNode).length;
+    }
     get lastElementChild() {
       const els = this.children.filter((c) => c instanceof MockNode);
       return els.length ? els[els.length - 1] : null;
     }
     getBoundingClientRect() {
       counters.getBoundingClientRect += 1;
-      return this.hidden ? { left: 0, top: 0, width: 0, height: 0 } : { left: 0, top: 0, width: 340, height: 600 };
+      return this.hidden
+        ? { left: 0, top: 0, width: 0, height: 0 }
+        : { left: 0, top: 0, width: 340, height: 600 };
     }
-    getClientRects() { return this.hidden ? [] : [{ width: 340, height: 600 }]; }
+    getClientRects() {
+      return this.hidden ? [] : [{ width: 340, height: 600 }];
+    }
     get textContent() {
       if (!this.children.length) return this._textContent;
       return this.children.map((c) => c.textContent ?? c.nodeValue ?? '').join('');
@@ -160,11 +210,21 @@ function createInstrumentedCompactDom() {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() { return this._textContent; }
-    setAttribute(k, v) { this.attributes.set(k, String(v)); }
-    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
-    hasAttribute(k) { return this.attributes.has(k); }
-    removeAttribute(k) { this.attributes.delete(k); }
+    get innerHTML() {
+      return this._textContent;
+    }
+    setAttribute(k, v) {
+      this.attributes.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attributes.has(k) ? this.attributes.get(k) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(k);
+    }
+    removeAttribute(k) {
+      this.attributes.delete(k);
+    }
     appendChild(child) {
       if (!child) return child;
       if (child._isFrag) {
@@ -221,7 +281,10 @@ function createInstrumentedCompactDom() {
       return false;
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) return this.classList.contains(p.slice(1));
@@ -255,14 +318,18 @@ function createInstrumentedCompactDom() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, new Set());
       this._listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this._listeners.get(type)?.delete(fn);
+    }
     click() {
-      for (const fn of (this._listeners.get('click') || [])) {
+      for (const fn of this._listeners.get('click') || []) {
         fn({ target: this, currentTarget: this, preventDefault() {}, stopPropagation() {} });
       }
     }
@@ -283,23 +350,38 @@ function createInstrumentedCompactDom() {
       counters.createElement += 1;
       return new MockNode(tag, doc);
     },
-    createTextNode(txt) { return { nodeValue: String(txt ?? ''), textContent: String(txt ?? '') }; },
+    createTextNode(txt) {
+      return { nodeValue: String(txt ?? ''), textContent: String(txt ?? '') };
+    },
     createDocumentFragment() {
-      const frag = { _isFrag: true, children: [], appendChild(c) { this.children.push(c); return c; } };
+      const frag = {
+        _isFrag: true,
+        children: [],
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
+      };
       return frag;
     },
     getElementById(id) {
       return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
     },
-    querySelector(sel) { return doc.body.querySelector(sel); },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      docListeners.get(type)?.delete(fn);
+    },
     dispatchVisibilityChange() {
-      for (const fn of (docListeners.get('visibilitychange') || [])) fn({ type: 'visibilitychange' });
+      for (const fn of docListeners.get('visibilitychange') || []) fn({ type: 'visibilitychange' });
     }
   };
   doc.head = new MockNode('head', doc);
@@ -330,17 +412,35 @@ function createInstrumentedFspSandbox() {
   };
 
   class FspMockClassList {
-    constructor(el) { this._el = el; this._set = new Set(); }
-    add(...cls) { cls.forEach((c) => this._set.add(c)); this._el._className = [...this._set].join(' '); }
-    remove(...cls) { cls.forEach((c) => this._set.delete(c)); this._el._className = [...this._set].join(' '); }
+    constructor(el) {
+      this._el = el;
+      this._set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => this._set.add(c));
+      this._el._className = [...this._set].join(' ');
+    }
+    remove(...cls) {
+      cls.forEach((c) => this._set.delete(c));
+      this._el._className = [...this._set].join(' ');
+    }
     toggle(c, force) {
       const on = force !== undefined ? Boolean(force) : !this._set.has(c);
-      if (on) this._set.add(c); else this._set.delete(c);
+      if (on) this._set.add(c);
+      else this._set.delete(c);
       this._el._className = [...this._set].join(' ');
       return on;
     }
-    contains(c) { return this._set.has(c); }
-    _fromStr(s) { this._set = new Set(String(s || '').split(/\s+/).filter(Boolean)); }
+    contains(c) {
+      return this._set.has(c);
+    }
+    _fromStr(s) {
+      this._set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
   }
 
   class FspMockEl {
@@ -363,44 +463,89 @@ function createInstrumentedFspSandbox() {
         visibility: '',
         opacity: '',
         _vars: new Map(),
-        setProperty(k, v) { this._vars.set(k, String(v)); },
-        getPropertyValue(k) { return this._vars.get(k) || ''; },
-        removeProperty(k) { this._vars.delete(k); }
+        setProperty(k, v) {
+          this._vars.set(k, String(v));
+        },
+        getPropertyValue(k) {
+          return this._vars.get(k) || '';
+        },
+        removeProperty(k) {
+          this._vars.delete(k);
+        }
       };
       this.dataset = {};
       this._listeners = new Map();
     }
-    get id() { return this.attributes.get('id') || ''; }
-    set id(v) { this.attributes.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._fromStr(v); }
-    get clientWidth() { counters.layoutReads += 1; return this.hidden ? 0 : 960; }
-    get clientHeight() { counters.layoutReads += 1; return this.hidden ? 0 : 720; }
-    get offsetWidth() { counters.layoutReads += 1; return this.hidden ? 0 : 960; }
-    get offsetHeight() { counters.layoutReads += 1; return this.hidden ? 0 : 40; }
+    get id() {
+      return this.attributes.get('id') || '';
+    }
+    set id(v) {
+      this.attributes.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._fromStr(v);
+    }
+    get clientWidth() {
+      counters.layoutReads += 1;
+      return this.hidden ? 0 : 960;
+    }
+    get clientHeight() {
+      counters.layoutReads += 1;
+      return this.hidden ? 0 : 720;
+    }
+    get offsetWidth() {
+      counters.layoutReads += 1;
+      return this.hidden ? 0 : 960;
+    }
+    get offsetHeight() {
+      counters.layoutReads += 1;
+      return this.hidden ? 0 : 40;
+    }
     getBoundingClientRect() {
       counters.layoutReads += 1;
-      return this.hidden ? { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 } : { left: 0, top: 0, width: 960, height: 720, right: 960, bottom: 720 };
+      return this.hidden
+        ? { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }
+        : { left: 0, top: 0, width: 960, height: 720, right: 960, bottom: 720 };
     }
-    get textContent() { return this._textContent; }
-    set textContent(v) { this._textContent = String(v ?? ''); }
-    get innerHTML() { return this._innerHTML; }
+    get textContent() {
+      return this._textContent;
+    }
+    set textContent(v) {
+      this._textContent = String(v ?? '');
+    }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       counters.innerHtmlWrites += 1;
       this._innerHTML = String(v ?? '');
       this.children = [];
     }
-    setAttribute(k, v) { this.attributes.set(k, String(v)); }
-    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
-    hasAttribute(k) { return this.attributes.has(k); }
-    removeAttribute(k) { this.attributes.delete(k); }
+    setAttribute(k, v) {
+      this.attributes.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attributes.has(k) ? this.attributes.get(k) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(k);
+    }
+    removeAttribute(k) {
+      this.attributes.delete(k);
+    }
     appendChild(child) {
       if (!child) return child;
       child.parentElement = this;
       this.children.push(child);
       return child;
     }
-    insertBefore(child) { return this.appendChild(child); }
+    insertBefore(child) {
+      return this.appendChild(child);
+    }
     remove() {
       if (!this.parentElement) return;
       const idx = this.parentElement.children.indexOf(this);
@@ -416,7 +561,10 @@ function createInstrumentedFspSandbox() {
       return false;
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => {
         if (p.startsWith('#')) return this.id === p.slice(1);
         if (p.startsWith('.')) return this.classList.contains(p.slice(1));
@@ -450,19 +598,36 @@ function createInstrumentedFspSandbox() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, new Set());
       this._listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this._listeners.get(type)?.delete(fn);
+    }
     getContext() {
       return {
-        setTransform() {}, clearRect() {}, fillRect() {}, strokeRect() {},
-        beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {},
-        fill() {}, stroke() {}, save() {}, restore() {}, clip() {},
+        setTransform() {},
+        clearRect() {},
+        fillRect() {},
+        strokeRect() {},
+        beginPath() {},
+        closePath() {},
+        moveTo() {},
+        lineTo() {},
+        arc() {},
+        fill() {},
+        stroke() {},
+        save() {},
+        restore() {},
+        clip() {},
         measureText: (t) => ({ width: String(t || '').length * 6 }),
-        fillText() {}, strokeText() {}, setLineDash() {},
+        fillText() {},
+        strokeText() {},
+        setLineDash() {},
         createLinearGradient: () => ({ addColorStop() {} })
       };
     }
@@ -531,9 +696,15 @@ function createInstrumentedFspSandbox() {
       }
       return panelEl.querySelector(sel);
     },
-    querySelectorAll(sel) { return panelEl.querySelectorAll(sel); },
-    getElementById(id) { return byId.get(id) || null; },
-    appendChild(child) { return panelEl.appendChild(child); }
+    querySelectorAll(sel) {
+      return panelEl.querySelectorAll(sel);
+    },
+    getElementById(id) {
+      return byId.get(id) || null;
+    },
+    appendChild(child) {
+      return panelEl.appendChild(child);
+    }
   };
 
   const doc = {
@@ -550,10 +721,18 @@ function createInstrumentedFspSandbox() {
       counters.createElement += 1;
       return new FspMockEl(tag);
     },
-    createTextNode(t) { return { nodeValue: String(t ?? ''), textContent: String(t ?? '') }; },
-    getElementById(id) { return byId.get(id) || null; },
-    querySelector(sel) { return shadowRoot.querySelector(sel); },
-    querySelectorAll(sel) { return shadowRoot.querySelectorAll(sel); },
+    createTextNode(t) {
+      return { nodeValue: String(t ?? ''), textContent: String(t ?? '') };
+    },
+    getElementById(id) {
+      return byId.get(id) || null;
+    },
+    querySelector(sel) {
+      return shadowRoot.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return shadowRoot.querySelectorAll(sel);
+    },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -586,9 +765,19 @@ function createInstrumentedFspSandbox() {
       devicePixelRatio: 1,
       addEventListener() {},
       removeEventListener() {},
-      getComputedStyle: () => ({ getPropertyValue: () => '', paddingTop: '0', paddingBottom: '0', marginBottom: '0' })
+      getComputedStyle: () => ({
+        getPropertyValue: () => '',
+        paddingTop: '0',
+        paddingBottom: '0',
+        marginBottom: '0'
+      })
     },
-    getComputedStyle: () => ({ getPropertyValue: () => '', paddingTop: '0', paddingBottom: '0', marginBottom: '0' }),
+    getComputedStyle: () => ({
+      getPropertyValue: () => '',
+      paddingTop: '0',
+      paddingBottom: '0',
+      marginBottom: '0'
+    }),
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     requestAnimationFrame: () => ++rafSeq,
     cancelAnimationFrame() {},
@@ -686,13 +875,37 @@ function makeFspSessionInput(cid, latestStep, totalTokens, updatedAt) {
       totalTokens,
       updatedAt,
       turns: [
-        { turnIndex: 1, stepIndex: latestStep - 3, preview: `任务 ${cid} 第一轮`, calls: [calls[0]] },
-        { turnIndex: 2, stepIndex: latestStep - 1, preview: `任务 ${cid} 第二轮`, calls: [calls[1]] }
+        {
+          turnIndex: 1,
+          stepIndex: latestStep - 3,
+          preview: `任务 ${cid} 第一轮`,
+          calls: [calls[0]]
+        },
+        {
+          turnIndex: 2,
+          stepIndex: latestStep - 1,
+          preview: `任务 ${cid} 第二轮`,
+          calls: [calls[1]]
+        }
       ],
       executionTrace: {
         nodes: [
-          { id: `${cid}-n1`, stepIndex: latestStep - 2, category: 'model', label: 'llm_call', status: 'completed', durationSec: 1.5 },
-          { id: `${cid}-n2`, stepIndex: latestStep, category: 'model', label: 'llm_call', status: 'completed', durationSec: 1.25 }
+          {
+            id: `${cid}-n1`,
+            stepIndex: latestStep - 2,
+            category: 'model',
+            label: 'llm_call',
+            status: 'completed',
+            durationSec: 1.5
+          },
+          {
+            id: `${cid}-n2`,
+            stepIndex: latestStep,
+            category: 'model',
+            label: 'llm_call',
+            status: 'completed',
+            durationSec: 1.25
+          }
         ]
       }
     }
@@ -720,44 +933,47 @@ test('Issue #516 后端 LRU 热摘要缓存：3 个 1,800 步历史长会话来�
     buildLargeSessionFixture(agDir, cidB, 1800, 2);
     buildLargeSessionFixture(agDir, cidC, 1800, 3);
 
-    const recRes = collector.recordModelCalls([
-      {
-        callId: `${cidA}-ledger-seed`,
-        cascadeId: cidA,
-        stepIndex: 1799,
-        model: 'gemini-4-neon',
-        inputTokens: 2100,
-        cacheReadTokens: 16000,
-        outputTokens: 320,
-        totalTokens: 18420,
-        timestamp: Date.UTC(2026, 11, 20, 10, 0, 0),
-        date: '2026-12-20'
-      },
-      {
-        callId: `${cidB}-ledger-seed`,
-        cascadeId: cidB,
-        stepIndex: 1799,
-        model: 'gemini-4-neon',
-        inputTokens: 2200,
-        cacheReadTokens: 17000,
-        outputTokens: 340,
-        totalTokens: 19540,
-        timestamp: Date.UTC(2026, 11, 20, 11, 0, 0),
-        date: '2026-12-20'
-      },
-      {
-        callId: `${cidC}-ledger-seed`,
-        cascadeId: cidC,
-        stepIndex: 1799,
-        model: 'gemini-4-neon',
-        inputTokens: 2300,
-        cacheReadTokens: 18000,
-        outputTokens: 360,
-        totalTokens: 20660,
-        timestamp: Date.UTC(2026, 11, 20, 12, 0, 0),
-        date: '2026-12-20'
-      }
-    ], { agDir });
+    const recRes = collector.recordModelCalls(
+      [
+        {
+          callId: `${cidA}-ledger-seed`,
+          cascadeId: cidA,
+          stepIndex: 1799,
+          model: 'gemini-4-neon',
+          inputTokens: 2100,
+          cacheReadTokens: 16000,
+          outputTokens: 320,
+          totalTokens: 18420,
+          timestamp: Date.UTC(2026, 11, 20, 10, 0, 0),
+          date: '2026-12-20'
+        },
+        {
+          callId: `${cidB}-ledger-seed`,
+          cascadeId: cidB,
+          stepIndex: 1799,
+          model: 'gemini-4-neon',
+          inputTokens: 2200,
+          cacheReadTokens: 17000,
+          outputTokens: 340,
+          totalTokens: 19540,
+          timestamp: Date.UTC(2026, 11, 20, 11, 0, 0),
+          date: '2026-12-20'
+        },
+        {
+          callId: `${cidC}-ledger-seed`,
+          cascadeId: cidC,
+          stepIndex: 1799,
+          model: 'gemini-4-neon',
+          inputTokens: 2300,
+          cacheReadTokens: 18000,
+          outputTokens: 360,
+          totalTokens: 20660,
+          timestamp: Date.UTC(2026, 11, 20, 12, 0, 0),
+          date: '2026-12-20'
+        }
+      ],
+      { agDir }
+    );
     assert.equal(recRes.ok, true);
 
     const baseOpts = { agDir, agCliDir, stateDir, skipWsl: true, budgetTokens: 200000 };
@@ -774,8 +990,14 @@ test('Issue #516 后端 LRU 热摘要缓存：3 个 1,800 步历史长会话来�
       assert.equal(summary.totalSteps, 1800, `${cid} 冷计算步数必须精确为 1800`);
       assert.equal(summary.latestStep, 1799);
       assert.ok(summary.sessionCalls.length >= 900, `${cid} 应包含全部模型调用`);
-      assert.ok(summary.compositionBreakdown && Array.isArray(summary.compositionBreakdown.items), '完整摘要应包含 compositionBreakdown');
-      assert.ok(summary.executionTrace && Array.isArray(summary.executionTrace.nodes), '完整摘要应包含 executionTrace');
+      assert.ok(
+        summary.compositionBreakdown && Array.isArray(summary.compositionBreakdown.items),
+        '完整摘要应包含 compositionBreakdown'
+      );
+      assert.ok(
+        summary.executionTrace && Array.isArray(summary.executionTrace.nodes),
+        '完整摘要应包含 executionTrace'
+      );
       assert.ok(summary.latest && summary.latest.budget === 200000);
     }
 
@@ -783,7 +1005,10 @@ test('Issue #516 后端 LRU 热摘要缓存：3 个 1,800 步历史长会话来�
     assert.equal(statsAfterCold.size, 3);
     assert.equal(statsAfterCold.misses, 3);
     assert.equal(statsAfterCold.hits, 0);
-    assert.ok(statsAfterCold.capacity >= 24 && statsAfterCold.capacity <= 32, `热缓存容量应在 24~32 之间，实际=${statsAfterCold.capacity}`);
+    assert.ok(
+      statsAfterCold.capacity >= 24 && statsAfterCold.capacity <= 32,
+      `热缓存容量应在 24~32 之间，实际=${statsAfterCold.capacity}`
+    );
 
     const warmDurationsMs = [];
     for (const cid of [cidA, cidB, cidC, cidA, cidB, cidC]) {
@@ -792,7 +1017,11 @@ test('Issue #516 后端 LRU 热摘要缓存：3 个 1,800 步历史长会话来�
       const dt = performance.now() - t0;
       warmDurationsMs.push(dt);
       assert.ok(dt < 5, `1,800 步长会话热切命中必须 < 5ms，实际=${dt.toFixed(3)}ms`);
-      assert.deepEqual(JSON.parse(JSON.stringify(hotSummary)), coldSamples[cid], '热缓存命中结果必须与冷计算 100% 深度一致');
+      assert.deepEqual(
+        JSON.parse(JSON.stringify(hotSummary)),
+        coldSamples[cid],
+        '热缓存命中结果必须与冷计算 100% 深度一致'
+      );
     }
 
     const statsAfterWarm = collector.getSessionSummaryHotCacheStats();
@@ -802,17 +1031,38 @@ test('Issue #516 后端 LRU 热摘要缓存：3 个 1,800 步历史长会话来�
     const borrowed = await collector.getSummary(cidA, baseOpts);
     borrowed.totalSteps = 999999;
     borrowed.sessionTitle = 'MUTATED_TITLE';
-    assert.throws(() => { borrowed.sessionCalls.push({ callId: 'injected' }); }, TypeError, '嵌套 sessionCalls 数组应冻结防篡改');
-    assert.throws(() => { borrowed.latest.actual = 0; }, TypeError, '嵌套 latest 对象应冻结防篡改');
+    assert.throws(
+      () => {
+        borrowed.sessionCalls.push({ callId: 'injected' });
+      },
+      TypeError,
+      '嵌套 sessionCalls 数组应冻结防篡改'
+    );
+    assert.throws(
+      () => {
+        borrowed.latest.actual = 0;
+      },
+      TypeError,
+      '嵌套 latest 对象应冻结防篡改'
+    );
     const cleanAgain = await collector.getSummary(cidA, baseOpts);
     assert.equal(cleanAgain.totalSteps, 1800, '外部修改返回顶层字段不得污染热缓存');
     assert.equal(cleanAgain.sessionTitle, coldSamples[cidA].sessionTitle);
     assert.equal(cleanAgain.sessionCalls.length, coldSamples[cidA].sessionCalls.length);
 
-    const tl1 = await collector.collectSessionTimelineAsync(cidA, { ...baseOpts, useWorker: false });
-    const tl2 = await collector.collectSessionTimelineAsync(cidA, { ...baseOpts, useWorker: false });
+    const tl1 = await collector.collectSessionTimelineAsync(cidA, {
+      ...baseOpts,
+      useWorker: false
+    });
+    const tl2 = await collector.collectSessionTimelineAsync(cidA, {
+      ...baseOpts,
+      useWorker: false
+    });
     assert.equal(tl1, tl2, 'collectSessionTimelineAsync 应直接命中主线程缓存复用');
-    assert.ok(collector.getSessionSummaryHotCacheStats().timelineMainThreadCacheHits >= 1, '应记录主线程前置缓存命中次数');
+    assert.ok(
+      collector.getSessionSummaryHotCacheStats().timelineMainThreadCacheHits >= 1,
+      '应记录主线程前置缓存命中次数'
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -847,18 +1097,19 @@ test('Issue #516 零脏读失效矩阵：追加 1801 步、账本写入、.pb �
     assert.equal(sB0.totalSteps, 1800);
     assert.equal(sC0.totalSteps, 1800);
 
-    const step1801Line = JSON.stringify({
-      step_index: 1800,
-      callId: `${cidA}-call-1800-new`,
-      type: 'PLANNER_RESPONSE',
-      status: 'DONE',
-      created_at: new Date(fixA.baseMs + 1801 * 1000).toISOString(),
-      model: 'gemini-4-neon',
-      input_tokens: 3333,
-      cache_read_tokens: 22222,
-      output_tokens: 777,
-      content: '第 1801 步新增响应'
-    }) + '\n';
+    const step1801Line =
+      JSON.stringify({
+        step_index: 1800,
+        callId: `${cidA}-call-1800-new`,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: new Date(fixA.baseMs + 1801 * 1000).toISOString(),
+        model: 'gemini-4-neon',
+        input_tokens: 3333,
+        cache_read_tokens: 22222,
+        output_tokens: 777,
+        content: '第 1801 步新增响应'
+      }) + '\n';
     fs.appendFileSync(fixA.trPath, step1801Line, 'utf8');
 
     const sA1 = await collector.getSummary(cidA, opts);
@@ -871,41 +1122,63 @@ test('Issue #516 零脏读失效矩阵：追加 1801 步、账本写入、.pb �
     const hitsBeforeB = collector.getSessionSummaryHotCacheStats().hits;
     const sBHit = await collector.getSummary(cidB, opts);
     assert.equal(sBHit.totalSteps, 1800);
-    assert.equal(collector.getSessionSummaryHotCacheStats().hits, hitsBeforeB + 1, 'A 的文件变化不应误杀 B 的缓存命中');
+    assert.equal(
+      collector.getSessionSummaryHotCacheStats().hits,
+      hitsBeforeB + 1,
+      'A 的文件变化不应误杀 B 的缓存命中'
+    );
 
-    const recB = collector.recordModelCalls([{
-      callId: `${cidB}-ledger-new-1801`,
-      cascadeId: cidB,
-      stepIndex: 1800,
-      model: 'gemini-4-neon',
-      inputTokens: 4000,
-      cacheReadTokens: 25000,
-      outputTokens: 888,
-      totalTokens: 29888,
-      timestamp: fixB.baseMs + 1802 * 1000,
-      date: '2026-12-20'
-    }], { agDir });
+    const recB = collector.recordModelCalls(
+      [
+        {
+          callId: `${cidB}-ledger-new-1801`,
+          cascadeId: cidB,
+          stepIndex: 1800,
+          model: 'gemini-4-neon',
+          inputTokens: 4000,
+          cacheReadTokens: 25000,
+          outputTokens: 888,
+          totalTokens: 29888,
+          timestamp: fixB.baseMs + 1802 * 1000,
+          date: '2026-12-20'
+        }
+      ],
+      { agDir }
+    );
     assert.equal(recB.ok, true);
     assert.equal(recB.changed, true);
 
     const sB1 = await collector.getSummary(cidB, opts);
     assert.equal(sB1.totalSteps, 1801, '账本写入第 1801 步记录后必须立即失效并反映新步数');
     assert.equal(sB1.sessionCalls.length, sB0.sessionCalls.length + 1);
-    assert.ok(sB1.sessionCalls.some((c) => c.callId === `${cidB}-ledger-new-1801`), '最新账本记录必须立即出现在 sessionCalls');
+    assert.ok(
+      sB1.sessionCalls.some((c) => c.callId === `${cidB}-ledger-new-1801`),
+      '最新账本记录必须立即出现在 sessionCalls'
+    );
 
     const invBeforePb = collector.getSessionSummaryHotCacheStats().invalidations;
     fs.writeFileSync(fixC.pbPath, Buffer.from(`PB-MOCK-${cidC}-UPDATED-BYTES-123456`, 'utf8'));
     const sC1 = await collector.getSummary(cidC, opts);
     assert.equal(sC1.cascadeId, cidC);
-    assert.ok(collector.getSessionSummaryHotCacheStats().invalidations > invBeforePb, '.pb 文件变化必须触发指纹失配');
+    assert.ok(
+      collector.getSessionSummaryHotCacheStats().invalidations > invBeforePb,
+      '.pb 文件变化必须触发指纹失配'
+    );
 
     const sCBudget = await collector.getSummary(cidC, { ...opts, budgetTokens: 100000 });
     assert.equal(sCBudget.latest.budget, 100000, 'budgetTokens 变化必须立即重算新预算');
     const invBeforeBump = collector.getSessionSummaryHotCacheStats().invalidations;
     collector.bumpSessionLiveRevision(cidC, { compactionCount: 2, reason: 'manual_calibration' });
     const sCCalibrated = await collector.getSummary(cidC, { ...opts, budgetTokens: 100000 });
-    assert.ok(collector.getSessionSummaryHotCacheStats().invalidations > invBeforeBump, '内存实时修订号变化必须立即失效缓存');
-    assert.equal(sCCalibrated.latest.compactionCount, 0, '若 transcript 自身 checkpointCount 为 0 仍以真实统计为准，不脏读旧快照');
+    assert.ok(
+      collector.getSessionSummaryHotCacheStats().invalidations > invBeforeBump,
+      '内存实时修订号变化必须立即失效缓存'
+    );
+    assert.equal(
+      sCCalibrated.latest.compactionCount,
+      0,
+      '若 transcript 自身 checkpointCount 为 0 仍以真实统计为准，不脏读旧快照'
+    );
 
     const sCLite = await collector.getSummary(cidC, { ...opts, lite: true });
     assert.equal(sCLite.lite, true);
@@ -924,7 +1197,11 @@ test('Issue #516 零脏读失效矩阵：追加 1801 步、账本写入、.pb �
     assert.equal(mc.getSummaryCacheStats().size, 2);
     const hitsBeforeACheck = mc.getSummaryCacheStats().hits;
     await mc.getSummary(cidA);
-    assert.equal(mc.getSummaryCacheStats().hits, hitsBeforeACheck + 1, '真 LRU 应保留高频切回的 A 并淘汰最久未用的 B');
+    assert.equal(
+      mc.getSummaryCacheStats().hits,
+      hitsBeforeACheck + 1,
+      '真 LRU 应保留高频切回的 A 并淘汰最久未用的 B'
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -982,7 +1259,10 @@ test('compact-right-pane 隐藏态切会话零多余 DOM 重建、展开单帧�
     assert.equal(rA.mounted, true);
     assert.equal(rA.rendered, true);
     assert.equal(ctrl.getState().domRebuildCount, 1);
-    assert.equal(doc.querySelector('#ag-compact-right-pane-root').getAttribute('data-session-id'), 'sess-A');
+    assert.equal(
+      doc.querySelector('#ag-compact-right-pane-root').getAttribute('data-session-id'),
+      'sess-A'
+    );
 
     const cCreateBeforeEq = counters.createElement;
     const cReplaceBeforeEq = counters.replaceChildren;
@@ -993,8 +1273,16 @@ test('compact-right-pane 隐藏态切会话零多余 DOM 重建、展开单帧�
     assert.equal(rSame.skipped, true);
     assert.equal(ctrl.getState().equivSkipCount, 1);
     assert.equal(counters.createElement, cCreateBeforeEq, '同态等价轮询不得创建任何新 DOM 节点');
-    assert.equal(counters.replaceChildren, cReplaceBeforeEq, '同态等价轮询不得触发 replaceChildren 重建');
-    assert.equal(counters.getBoundingClientRect, cRectBeforeEq, '同态等价轮询不得触发 getBoundingClientRect 布局读取');
+    assert.equal(
+      counters.replaceChildren,
+      cReplaceBeforeEq,
+      '同态等价轮询不得触发 replaceChildren 重建'
+    );
+    assert.equal(
+      counters.getBoundingClientRect,
+      cRectBeforeEq,
+      '同态等价轮询不得触发 getBoundingClientRect 布局读取'
+    );
 
     ctrl.setVisible(false);
     const cCreateBeforeHidden = counters.createElement;
@@ -1013,16 +1301,32 @@ test('compact-right-pane 隐藏态切会话零多余 DOM 重建、展开单帧�
     assert.equal(rHiddenC.deferred, true);
     assert.equal(ctrl.getState().hasPendingData, true);
     assert.equal(ctrl.getState().hiddenSkipCount, 2);
-    assert.equal(ctrl.getState().domRebuildCount, rebuildBeforeHidden, '隐藏态切换会话必须零 DOM 重建');
+    assert.equal(
+      ctrl.getState().domRebuildCount,
+      rebuildBeforeHidden,
+      '隐藏态切换会话必须零 DOM 重建'
+    );
     assert.equal(counters.createElement, cCreateBeforeHidden, '隐藏态切换会话不得创建 DOM 节点');
-    assert.equal(counters.replaceChildren, cReplaceBeforeHidden, '隐藏态切换会话不得触发 replaceChildren');
-    assert.equal(counters.getBoundingClientRect, cRectBeforeHidden, '隐藏态切换会话不得触发任何布局读取');
+    assert.equal(
+      counters.replaceChildren,
+      cReplaceBeforeHidden,
+      '隐藏态切换会话不得触发 replaceChildren'
+    );
+    assert.equal(
+      counters.getBoundingClientRect,
+      cRectBeforeHidden,
+      '隐藏态切换会话不得触发任何布局读取'
+    );
 
     const rResume = ctrl.setVisible(true);
     assert.equal(rResume.visible, true);
     assert.equal(rResume.rendered, true);
     assert.equal(ctrl.getState().hasPendingData, false);
-    assert.equal(ctrl.getState().domRebuildCount, rebuildBeforeHidden + 1, '恢复可见后应仅单帧渲染一次最新会话 C');
+    assert.equal(
+      ctrl.getState().domRebuildCount,
+      rebuildBeforeHidden + 1,
+      '恢复可见后应仅单帧渲染一次最新会话 C'
+    );
     const rootAfter = doc.querySelector('#ag-compact-right-pane-root');
     assert.equal(rootAfter.getAttribute('data-session-id'), 'sess-C');
     assert.match(rootAfter.querySelector('[data-testid="ag-compact-used-pct"]').textContent, /56/);
@@ -1041,7 +1345,10 @@ test('compact-right-pane 隐藏态切会话零多余 DOM 重建、展开单帧�
     const rOvResume = ctrl.resumeVisible();
     assert.equal(rOvResume.rendered, true);
     assert.equal(ctrl.getState().domRebuildCount, rebuildBeforeOvHide + 1);
-    assert.equal(doc.querySelector('#ag-compact-right-pane-root').getAttribute('data-session-id'), 'sess-D');
+    assert.equal(
+      doc.querySelector('#ag-compact-right-pane-root').getAttribute('data-session-id'),
+      'sess-D'
+    );
   } finally {
     ctrl.dispose();
     global.MutationObserver = prevMO;
@@ -1083,7 +1390,11 @@ test('full-session-panel 隐藏态切会话零多余 DOM 重建、展开单帧�
     assert.equal(stVisible.ledgerBuildCount, 1, '展开后仅执行 1 次最新会话 C 的账本构建');
     assert.equal(stVisible.domRenderCount, 1, '展开后仅执行 1 次最新会话 C 的单帧渲染');
     assert.equal(stVisible.totals.reqCount, 2, '展开后最新会话 C 的请求数据必须完整呈现');
-    assert.equal(stVisible.totals.totalTokens, 216000, '展开后最新会话 C 的总 token 必须准确对应会话 C（而非被跳过丢弃的 A/B）');
+    assert.equal(
+      stVisible.totals.totalTokens,
+      216000,
+      '展开后最新会话 C 的总 token 必须准确对应会话 C（而非被跳过丢弃的 A/B）'
+    );
 
     const htmlWritesBeforeEq = counters.innerHtmlWrites;
     const layoutSeqBeforeEq = stVisible.layoutSeq;
@@ -1099,7 +1410,11 @@ test('full-session-panel 隐藏态切会话零多余 DOM 重建、展开单帧�
     assert.equal(stAfterEq.ledgerBuildCount, ledgerBuildsBeforeEq, '等价轮询不得重算 ledger');
     assert.equal(stAfterEq.domRenderCount, domRenderBeforeEq, '等价轮询不得触发 DOM 重建');
     assert.equal(stAfterEq.layoutSeq, layoutSeqBeforeEq, '等价轮询不得触发 layout 重排');
-    assert.equal(counters.innerHtmlWrites, htmlWritesBeforeEq, '等价轮询不得触发任何 innerHTML 写入');
+    assert.equal(
+      counters.innerHtmlWrites,
+      htmlWritesBeforeEq,
+      '等价轮询不得触发任何 innerHTML 写入'
+    );
 
     ctrl.setVisible(false);
     const ledgerBeforeHide2 = stAfterEq.ledgerBuildCount;

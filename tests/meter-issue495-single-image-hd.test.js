@@ -7,16 +7,22 @@ const path = require('node:path');
 const { isolateTestProfile } = require('./isolated-profile');
 const profile = isolateTestProfile();
 
-const LIGHTBOX_SRC = fs.readFileSync(path.join(__dirname, '../src/renderer/media-lightbox.js'), 'utf8');
+const LIGHTBOX_SRC = fs.readFileSync(
+  path.join(__dirname, '../src/renderer/media-lightbox.js'),
+  'utf8'
+);
 
-test('Issue #495 (Chromium): j5b cleared inlineData + degraded JI.props.src() thumb + tempmediaStorage ENOENT + 22-hop xI Fiber + non-zero byteOffset Uint8Array + button edge click open HD in 0ms', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 (Chromium): j5b cleared inlineData + degraded JI.props.src() thumb + tempmediaStorage ENOENT + 22-hop xI Fiber + non-zero byteOffset Uint8Array + button edge click open HD in 0ms',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  const report = await evaluate(`(async () => {
+    const report = await evaluate(`(async () => {
     async function makePngBytes(w, h, color) {
       const c = document.createElement('canvas');
       c.width = w;
@@ -156,11 +162,15 @@ test('Issue #495 (Chromium): j5b cleared inlineData + degraded JI.props.src() th
     return { createCallsBeforeClick };
   })()`);
 
-  assert.equal(report.createCallsBeforeClick, 0, 'pre-indexing must store raw bytes/File refs with ZERO eager URL.createObjectURL calls');
+    assert.equal(
+      report.createCallsBeforeClick,
+      0,
+      'pre-indexing must store raw bytes/File refs with ZERO eager URL.createObjectURL calls'
+    );
 
-  await click('document.getElementById("sent-img")');
-  await waitFor('window.__modal495()?.querySelector("dialog[open] img")?.naturalWidth === 420');
-  const firstOpen = await evaluate(`(() => {
+    await click('document.getElementById("sent-img")');
+    await waitFor('window.__modal495()?.querySelector("dialog[open] img")?.naturalWidth === 420');
+    const firstOpen = await evaluate(`(() => {
     const sr = window.__modal495();
     const img = sr.querySelector('img');
     return {
@@ -173,48 +183,73 @@ test('Issue #495 (Chromium): j5b cleared inlineData + degraded JI.props.src() th
       diskReadCount: window.__diskReads495.length
     };
   })()`);
-  assert.equal(firstOpen.w, 420);
-  assert.equal(firstOpen.h, 240);
-  assert.equal(firstOpen.badge, 'hd');
-  assert.equal(firstOpen.title, 'report_shot.png');
-  assert.match(firstOpen.info, /420 × 240/, 'header info must show HD dimensions');
-  assert.match(firstOpen.info, /(?:KiB|B)/, 'header info must show byte size from inlineData');
-  assert.equal(firstOpen.externalHidden, false, 'reveal button must stay enabled by walking 22 Fiber hops to Vwd.mediaItem.uri');
-  assert.equal(firstOpen.diskReadCount, 0, 'HD image must open directly from memory in 0ms without calling readMedia');
+    assert.equal(firstOpen.w, 420);
+    assert.equal(firstOpen.h, 240);
+    assert.equal(firstOpen.badge, 'hd');
+    assert.equal(firstOpen.title, 'report_shot.png');
+    assert.match(firstOpen.info, /420 × 240/, 'header info must show HD dimensions');
+    assert.match(firstOpen.info, /(?:KiB|B)/, 'header info must show byte size from inlineData');
+    assert.equal(
+      firstOpen.externalHidden,
+      false,
+      'reveal button must stay enabled by walking 22 Fiber hops to Vwd.mediaItem.uri'
+    );
+    assert.equal(
+      firstOpen.diskReadCount,
+      0,
+      'HD image must open directly from memory in 0ms without calling readMedia'
+    );
 
-  await click('window.__modal495().querySelector("[data-action=\'reveal\']")');
-  await waitFor('window.__reveals495.length === 1');
-  assert.equal(await evaluate('window.__reveals495[0] === window.__stagedUri495'), true);
-  await key('Escape');
-  await waitFor('!window.__modal495()');
+    await click('window.__modal495().querySelector("[data-action=\'reveal\']")');
+    await waitFor('window.__reveals495.length === 1');
+    assert.equal(await evaluate('window.__reveals495[0] === window.__stagedUri495'), true);
+    await key('Escape');
+    await waitFor('!window.__modal495()');
 
-  const btnEdge = await evaluate(`(() => {
+    const btnEdge = await evaluate(`(() => {
     const r = document.getElementById('sent-btn').getBoundingClientRect();
     return { x: Math.round(r.left + 4), y: Math.round(r.top + 4) };
   })()`);
-  for (const type of ['mousePressed', 'mouseReleased']) {
-    await page.cdp.send('Input.dispatchMouseEvent', { type, x: btnEdge.x, y: btnEdge.y, button: 'left', clickCount: 1 });
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await page.cdp.send('Input.dispatchMouseEvent', {
+        type,
+        x: btnEdge.x,
+        y: btnEdge.y,
+        button: 'left',
+        clickCount: 1
+      });
+    }
+    await waitFor('window.__modal495()?.querySelector("dialog[open] img")?.naturalWidth === 420');
+    assert.equal(
+      await evaluate('window.__modal495().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modal495()');
+
+    await click('document.getElementById("remove-btn")');
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(
+      await evaluate('!window.__modal495()'),
+      true,
+      'remove button must never open lightbox'
+    );
+
+    await evaluate('window.__restoreObjUrl(); window.__v495.dispose();');
   }
-  await waitFor('window.__modal495()?.querySelector("dialog[open] img")?.naturalWidth === 420');
-  assert.equal(await evaluate('window.__modal495().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modal495()');
+);
 
-  await click('document.getElementById("remove-btn")');
-  await new Promise(r => setTimeout(r, 80));
-  assert.equal(await evaluate('!window.__modal495()'), true, 'remove button must never open lightbox');
+test(
+  'Issue #495 (Chromium): degraded JI.props.src() thumbnail never short-circuits Layer 1 capturedList, reads button aria-label, and rejects mismatched filenames',
+  { timeout: 40000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate('window.__restoreObjUrl(); window.__v495.dispose();');
-});
-
-test('Issue #495 (Chromium): degraded JI.props.src() thumbnail never short-circuits Layer 1 capturedList, reads button aria-label, and rejects mismatched filenames', { timeout: 40000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
-
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePngBytes(w, h, color) {
       const c = document.createElement('canvas');
       c.width = w;
@@ -273,29 +308,39 @@ test('Issue #495 (Chromium): degraded JI.props.src() thumbnail never short-circu
     }
   })()`);
 
-  await click('document.getElementById("img-match")');
-  await waitFor('window.__modalL1()?.querySelector("dialog[open] img")?.naturalWidth === 480');
-  assert.equal(await evaluate('window.__modalL1().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  assert.equal(await evaluate('window.__l1Reads.length'), 0);
-  await key('Escape');
-  await waitFor('!window.__modalL1()');
+    await click('document.getElementById("img-match")');
+    await waitFor('window.__modalL1()?.querySelector("dialog[open] img")?.naturalWidth === 480');
+    assert.equal(
+      await evaluate('window.__modalL1().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    assert.equal(await evaluate('window.__l1Reads.length'), 0);
+    await key('Escape');
+    await waitFor('!window.__modalL1()');
 
-  await click('document.getElementById("img-other")');
-  await waitFor('window.__modalL1()?.querySelector("dialog[open] img")?.naturalWidth === 36');
-  assert.equal(await evaluate('window.__modalL1().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
-  await key('Escape');
-  await waitFor('!window.__modalL1()');
-  await evaluate('window.__v495_l1.dispose()');
-});
+    await click('document.getElementById("img-other")');
+    await waitFor('window.__modalL1()?.querySelector("dialog[open] img")?.naturalWidth === 36');
+    assert.equal(
+      await evaluate('window.__modalL1().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalL1()');
+    await evaluate('window.__v495_l1.dispose()');
+  }
+);
 
-test('Issue #495 (Chromium): Wwd props.media[index] fallback resists avatar offset & single->multi->re-single flow stays HD in 0ms', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 (Chromium): Wwd props.media[index] fallback resists avatar offset & single->multi->re-single flow stays HD in 0ms',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePngBytes(w, h, color) {
       const c = document.createElement('canvas');
       c.width = w;
@@ -379,32 +424,39 @@ test('Issue #495 (Chromium): Wwd props.media[index] fallback resists avatar offs
     await new Promise(r => setTimeout(r, 30));
   })()`);
 
-  await click('document.getElementById("m-img-0")');
-  await waitFor('window.__modalWwd()?.querySelector("dialog[open] img")?.naturalWidth === 420');
-  await key('Escape');
-  await waitFor('!window.__modalWwd()');
+    await click('document.getElementById("m-img-0")');
+    await waitFor('window.__modalWwd()?.querySelector("dialog[open] img")?.naturalWidth === 420');
+    await key('Escape');
+    await waitFor('!window.__modalWwd()');
 
-  await click('document.getElementById("m-img-1")');
-  await waitFor('window.__modalWwd()?.querySelector("dialog[open] img")?.naturalWidth === 512');
-  await key('Escape');
-  await waitFor('!window.__modalWwd()');
+    await click('document.getElementById("m-img-1")');
+    await waitFor('window.__modalWwd()?.querySelector("dialog[open] img")?.naturalWidth === 512');
+    await key('Escape');
+    await waitFor('!window.__modalWwd()');
 
-  await click('document.getElementById("resend-a")');
-  await waitFor('window.__modalWwd()?.querySelector("dialog[open] img")?.naturalWidth === 420');
-  assert.equal(await evaluate('window.__modalWwd().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalWwd()');
-  await evaluate('window.__v495_wwd.dispose()');
-});
+    await click('document.getElementById("resend-a")');
+    await waitFor('window.__modalWwd()?.querySelector("dialog[open] img")?.naturalWidth === 420');
+    assert.equal(
+      await evaluate('window.__modalWwd().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalWwd()');
+    await evaluate('window.__v495_wwd.dispose()');
+  }
+);
 
-test('Issue #495 (Chromium): thumbHdStore enforces 24-entry LRU cap, 48 MiB byte cap, and full dispose() cleanup', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 (Chromium): thumbHdStore enforces 24-entry LRU cap, 48 MiB byte cap, and full dispose() cleanup',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  const lruStats = await evaluate(`(async () => {
+    const lruStats = await evaluate(`(async () => {
     async function makePngBytes(w, h, r, g, b) {
       const c = document.createElement('canvas');
       c.width = w;
@@ -470,21 +522,31 @@ test('Issue #495 (Chromium): thumbHdStore enforces 24-entry LRU cap, 48 MiB byte
     return { eagerCallsAfter30 };
   })()`);
 
-  assert.equal(lruStats.eagerCallsAfter30, 0, '30 composer thumbnails must trigger 0 eager createObjectURL calls');
+    assert.equal(
+      lruStats.eagerCallsAfter30,
+      0,
+      '30 composer thumbnails must trigger 0 eager createObjectURL calls'
+    );
 
-  await click('document.getElementById("lru-old")');
-  await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 24');
-  assert.equal(await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
-  await key('Escape');
-  await waitFor('!window.__modalLru()');
+    await click('document.getElementById("lru-old")');
+    await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 24');
+    assert.equal(
+      await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalLru()');
 
-  await click('document.getElementById("lru-new")');
-  await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 360');
-  assert.equal(await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalLru()');
+    await click('document.getElementById("lru-new")');
+    await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 360');
+    assert.equal(
+      await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalLru()');
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makeThumb(seed) {
       const c = document.createElement('canvas');
       c.width = 28; c.height = 18;
@@ -530,19 +592,25 @@ test('Issue #495 (Chromium): thumbHdStore enforces 24-entry LRU cap, 48 MiB byte
       + '</div></section>';
   })()`);
 
-  await click('document.getElementById("big-0")');
-  await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 28');
-  assert.equal(await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
-  await key('Escape');
-  await waitFor('!window.__modalLru()');
+    await click('document.getElementById("big-0")');
+    await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 28');
+    assert.equal(
+      await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalLru()');
 
-  await click('document.getElementById("big-3")');
-  await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 500');
-  assert.equal(await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalLru()');
+    await click('document.getElementById("big-3")');
+    await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 500');
+    assert.equal(
+      await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalLru()');
 
-  await evaluate(`(() => {
+    await evaluate(`(() => {
     window.__v495_lru.dispose();
     const v2 = AGMediaLightbox.createMediaLightbox({
       t: k => k,
@@ -552,22 +620,29 @@ test('Issue #495 (Chromium): thumbHdStore enforces 24-entry LRU cap, 48 MiB byte
     window.__v495_lru2 = v2;
     v2.start();
   })()`);
-  await click('document.getElementById("big-3")');
-  await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 28');
-  assert.equal(await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
-  await key('Escape');
-  await waitFor('!window.__modalLru()');
-  await evaluate('window.__v495_lru2.dispose()');
-});
+    await click('document.getElementById("big-3")');
+    await waitFor('window.__modalLru()?.querySelector("dialog[open] img")?.naturalWidth === 28');
+    assert.equal(
+      await evaluate('window.__modalLru().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalLru()');
+    await evaluate('window.__v495_lru2.dispose()');
+  }
+);
 
-test('Issue #495 (Chromium): multi-turn Layer 1 composer pre-indexing aligns trailing window (Turn 2 paste never maps to Turn 1 image)', { timeout: 40000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 (Chromium): multi-turn Layer 1 composer pre-indexing aligns trailing window (Turn 2 paste never maps to Turn 1 image)',
+  { timeout: 40000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePngBytes(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -626,27 +701,34 @@ test('Issue #495 (Chromium): multi-turn Layer 1 composer pre-indexing aligns tra
       + '<section data-testid="user-input-step"><div data-testid="user-message-media-scroll"><button aria-label="Image 1"><img id="turn2-img" src="' + thumb2 + '" alt="Image 1"></button></div></section>';
   })()`);
 
-  await click('document.getElementById("turn1-img")');
-  await waitFor('window.__modalMt()?.querySelector("dialog[open] img")?.naturalWidth === 380');
-  await key('Escape');
-  await waitFor('!window.__modalMt()');
+    await click('document.getElementById("turn1-img")');
+    await waitFor('window.__modalMt()?.querySelector("dialog[open] img")?.naturalWidth === 380');
+    await key('Escape');
+    await waitFor('!window.__modalMt()');
 
-  await click('document.getElementById("turn2-img")');
-  await waitFor('window.__modalMt()?.querySelector("dialog[open] img")?.naturalWidth === 540');
-  assert.equal(await evaluate('window.__modalMt().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalMt()');
-  await evaluate('window.__v495_mt.dispose()');
-});
+    await click('document.getElementById("turn2-img")');
+    await waitFor('window.__modalMt()?.querySelector("dialog[open] img")?.naturalWidth === 540');
+    assert.equal(
+      await evaluate('window.__modalMt().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalMt()');
+    await evaluate('window.__v495_mt.dispose()');
+  }
+);
 
-test('Issue #495 follow-up (Chromium): real Antigravity 2.43 zh-CN/en/ja localized img[alt] & Ade button[aria-label] never reject thumbHdStore hit', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 follow-up (Chromium): real Antigravity 2.43 zh-CN/en/ja localized img[alt] & Ade button[aria-label] never reject thumbHdStore hit',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePngBytes(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -757,9 +839,9 @@ test('Issue #495 follow-up (Chromium): real Antigravity 2.43 zh-CN/en/ja localiz
     await new Promise(r => setTimeout(r, 30));
   })()`);
 
-  await click('document.getElementById("sent-zh")');
-  await waitFor('window.__modalLoc()?.querySelector("dialog[open] img")?.naturalWidth === 440');
-  const zhRes = await evaluate(`(() => {
+    await click('document.getElementById("sent-zh")');
+    await waitFor('window.__modalLoc()?.querySelector("dialog[open] img")?.naturalWidth === 440');
+    const zhRes = await evaluate(`(() => {
     const sr = window.__modalLoc();
     return {
       badge: sr.querySelector('[data-hd-badge]').dataset.hdBadge,
@@ -767,15 +849,15 @@ test('Issue #495 follow-up (Chromium): real Antigravity 2.43 zh-CN/en/ja localiz
       reads: window.__locReads.length
     };
   })()`);
-  assert.equal(zhRes.badge, 'hd');
-  assert.equal(zhRes.title, 'image.png');
-  assert.equal(zhRes.reads, 0);
-  await key('Escape');
-  await waitFor('!window.__modalLoc()');
+    assert.equal(zhRes.badge, 'hd');
+    assert.equal(zhRes.title, 'image.png');
+    assert.equal(zhRes.reads, 0);
+    await key('Escape');
+    await waitFor('!window.__modalLoc()');
 
-  await click('document.getElementById("sent-en")');
-  await waitFor('window.__modalLoc()?.querySelector("dialog[open] img")?.naturalWidth === 460');
-  const enRes = await evaluate(`(() => {
+    await click('document.getElementById("sent-en")');
+    await waitFor('window.__modalLoc()?.querySelector("dialog[open] img")?.naturalWidth === 460');
+    const enRes = await evaluate(`(() => {
     const sr = window.__modalLoc();
     return {
       badge: sr.querySelector('[data-hd-badge]').dataset.hdBadge,
@@ -783,29 +865,36 @@ test('Issue #495 follow-up (Chromium): real Antigravity 2.43 zh-CN/en/ja localiz
       reads: window.__locReads.length
     };
   })()`);
-  assert.equal(enRes.badge, 'hd');
-  assert.equal(enRes.title, 'diagram_en.png');
-  assert.equal(enRes.reads, 0);
-  await key('Escape');
-  await waitFor('!window.__modalLoc()');
+    assert.equal(enRes.badge, 'hd');
+    assert.equal(enRes.title, 'diagram_en.png');
+    assert.equal(enRes.reads, 0);
+    await key('Escape');
+    await waitFor('!window.__modalLoc()');
 
-  await click('document.getElementById("sent-ja")');
-  await waitFor('window.__modalLoc()?.querySelector("dialog[open] img")?.naturalWidth === 480');
-  assert.equal(await evaluate('window.__modalLoc().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  assert.equal(await evaluate('window.__locReads.length'), 0);
-  await key('Escape');
-  await waitFor('!window.__modalLoc()');
-  await evaluate('window.__v495_loc.dispose()');
-});
+    await click('document.getElementById("sent-ja")');
+    await waitFor('window.__modalLoc()?.querySelector("dialog[open] img")?.naturalWidth === 480');
+    assert.equal(
+      await evaluate('window.__modalLoc().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    assert.equal(await evaluate('window.__locReads.length'), 0);
+    await key('Escape');
+    await waitFor('!window.__modalLoc()');
+    await evaluate('window.__v495_loc.dispose()');
+  }
+);
 
-test('Issue #495 follow-up (Chromium): React 18 double-buffered alternate Fiber & bailout boundary resolve live .user_uploaded URI instead of stale Render-1 tempmediaStorage', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 follow-up (Chromium): React 18 double-buffered alternate Fiber & bailout boundary resolve live .user_uploaded URI instead of stale Render-1 tempmediaStorage',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePngBase64(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -900,30 +989,45 @@ test('Issue #495 follow-up (Chromium): React 18 double-buffered alternate Fiber 
     viewer.start();
   })()`);
 
-  await click('document.getElementById("db-img-1")');
-  await waitFor('window.__modalDb()?.querySelector("dialog[open] img")?.naturalWidth === 460');
-  assert.equal(await evaluate('window.__modalDb().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  assert.deepEqual(await evaluate('window.__dbReads'), ['file:///C:/Users/demo/.gemini/antigravity/brain/cid-1/.user_uploaded/media_1.png']);
-  await key('Escape');
-  await waitFor('!window.__modalDb()');
+    await click('document.getElementById("db-img-1")');
+    await waitFor('window.__modalDb()?.querySelector("dialog[open] img")?.naturalWidth === 460');
+    assert.equal(
+      await evaluate('window.__modalDb().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    assert.deepEqual(await evaluate('window.__dbReads'), [
+      'file:///C:/Users/demo/.gemini/antigravity/brain/cid-1/.user_uploaded/media_1.png'
+    ]);
+    await key('Escape');
+    await waitFor('!window.__modalDb()');
 
-  await click('document.getElementById("db-img-2")');
-  await waitFor('window.__modalDb()?.querySelector("dialog[open] img")?.naturalWidth === 500');
-  assert.equal(await evaluate('window.__modalDb().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  assert.equal(await evaluate('window.__dbReads[1]'), 'file:///C:/Users/demo/.gemini/antigravity/brain/cid-1/.user_uploaded/media_2.png');
-  await key('Escape');
-  await waitFor('!window.__modalDb()');
-  await evaluate('window.__v495_db.dispose()');
-});
+    await click('document.getElementById("db-img-2")');
+    await waitFor('window.__modalDb()?.querySelector("dialog[open] img")?.naturalWidth === 500');
+    assert.equal(
+      await evaluate('window.__modalDb().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    assert.equal(
+      await evaluate('window.__dbReads[1]'),
+      'file:///C:/Users/demo/.gemini/antigravity/brain/cid-1/.user_uploaded/media_2.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalDb()');
+    await evaluate('window.__v495_db.dispose()');
+  }
+);
 
-test('Issue #495 follow-up (Chromium): .tempmediaStorage -> .user_uploaded sibling fallback, clipboardData.items paste capture, and committed .user_uploaded image.png isolation', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 follow-up (Chromium): .tempmediaStorage -> .user_uploaded sibling fallback, clipboardData.items paste capture, and committed .user_uploaded image.png isolation',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -1004,37 +1108,53 @@ test('Issue #495 follow-up (Chromium): .tempmediaStorage -> .user_uploaded sibli
     document.dispatchEvent(pasteEv2);
   })()`);
 
-  await click('document.getElementById("mig-img")');
-  await waitFor('window.__modalFb()?.querySelector("dialog[open] img")?.naturalWidth === 480');
-  assert.equal(await evaluate('window.__modalFb().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await click('window.__modalFb().querySelector("[data-action=\'reveal\']")');
-  await waitFor('window.__fbReveals.length === 1');
-  assert.equal(await evaluate('window.__fbReveals[0]'), 'file:///C:/Users/demo/.gemini/antigravity/brain/cid-9/.user_uploaded/media_hash99.png');
-  await key('Escape');
-  await waitFor('!window.__modalFb()');
+    await click('document.getElementById("mig-img")');
+    await waitFor('window.__modalFb()?.querySelector("dialog[open] img")?.naturalWidth === 480');
+    assert.equal(
+      await evaluate('window.__modalFb().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await click('window.__modalFb().querySelector("[data-action=\'reveal\']")');
+    await waitFor('window.__fbReveals.length === 1');
+    assert.equal(
+      await evaluate('window.__fbReveals[0]'),
+      'file:///C:/Users/demo/.gemini/antigravity/brain/cid-9/.user_uploaded/media_hash99.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalFb()');
 
-  await click('document.getElementById("paste-img")');
-  await waitFor('window.__modalFb()?.querySelector("dialog[open] img")?.naturalWidth === 520');
-  assert.equal(await evaluate('window.__modalFb().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalFb()');
+    await click('document.getElementById("paste-img")');
+    await waitFor('window.__modalFb()?.querySelector("dialog[open] img")?.naturalWidth === 520');
+    assert.equal(
+      await evaluate('window.__modalFb().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalFb()');
 
-  await click('document.getElementById("old-clip-img")');
-  await waitFor('window.__modalFb()?.querySelector("dialog[open] img")?.naturalWidth === 360');
-  assert.equal(await evaluate('window.__modalFb().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalFb()');
-  await evaluate('window.__v495_fb.dispose()');
-});
+    await click('document.getElementById("old-clip-img")');
+    await waitFor('window.__modalFb()?.querySelector("dialog[open] img")?.naturalWidth === 360');
+    assert.equal(
+      await evaluate('window.__modalFb().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalFb()');
+    await evaluate('window.__v495_fb.dispose()');
+  }
+);
 
-test('Issue #495 review (Chromium): real top-level brain/tempmediaStorage (no dot) & <cid>/tempmediaStorage migrate to <cid>/.user_uploaded via cascadeId and reject traversal IDs', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 review (Chromium): real top-level brain/tempmediaStorage (no dot) & <cid>/tempmediaStorage migrate to <cid>/.user_uploaded via cascadeId and reject traversal IDs',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -1101,38 +1221,55 @@ test('Issue #495 review (Chromium): real top-level brain/tempmediaStorage (no do
     viewer.start();
   })()`);
 
-  await click('document.getElementById("top-img")');
-  await waitFor('window.__modalRev1()?.querySelector("dialog[open] img")?.naturalWidth === 470');
-  assert.equal(await evaluate('window.__modalRev1().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await click('window.__modalRev1().querySelector("[data-action=\'reveal\']")');
-  await waitFor('window.__rev1Reveals.length === 1');
-  assert.equal(await evaluate('window.__rev1Reveals[0]'), 'file:///C:/Users/demo/.gemini/antigravity/brain/002d292d-4aef-46b0-84a6-16883d1ac296/.user_uploaded/media_1797787861512_cb14a5f8.png');
-  await key('Escape');
-  await waitFor('!window.__modalRev1()');
+    await click('document.getElementById("top-img")');
+    await waitFor('window.__modalRev1()?.querySelector("dialog[open] img")?.naturalWidth === 470');
+    assert.equal(
+      await evaluate('window.__modalRev1().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await click('window.__modalRev1().querySelector("[data-action=\'reveal\']")');
+    await waitFor('window.__rev1Reveals.length === 1');
+    assert.equal(
+      await evaluate('window.__rev1Reveals[0]'),
+      'file:///C:/Users/demo/.gemini/antigravity/brain/002d292d-4aef-46b0-84a6-16883d1ac296/.user_uploaded/media_1797787861512_cb14a5f8.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev1()');
 
-  await click('document.getElementById("nodot-img")');
-  await waitFor('window.__modalRev1()?.querySelector("dialog[open] img")?.naturalWidth === 490');
-  assert.equal(await evaluate('window.__modalRev1().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalRev1()');
+    await click('document.getElementById("nodot-img")');
+    await waitFor('window.__modalRev1()?.querySelector("dialog[open] img")?.naturalWidth === 490');
+    assert.equal(
+      await evaluate('window.__modalRev1().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev1()');
 
-  await click('document.getElementById("evil-img")');
-  await waitFor('window.__modalRev1()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  const reads = await evaluate('window.__rev1Reads');
-  assert.equal(reads.some(p => p.includes('escape')), false, 'must never construct migration path from traversal cascadeId');
-  await key('Escape');
-  await waitFor('!window.__modalRev1()');
-  await evaluate('window.__vRev1.dispose()');
-});
+    await click('document.getElementById("evil-img")');
+    await waitFor('window.__modalRev1()?.querySelector("dialog[open] img")?.naturalWidth === 30');
+    const reads = await evaluate('window.__rev1Reads');
+    assert.equal(
+      reads.some((p) => p.includes('escape')),
+      false,
+      'must never construct migration path from traversal cascadeId'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev1()');
+    await evaluate('window.__vRev1.dispose()');
+  }
+);
 
-test('Issue #495 review (Chromium): filenames starting with 预览/查看/打开/Open are never mangled & renamed re-attach preserves Turn 1 thumbHdStore cache', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 review (Chromium): filenames starting with 预览/查看/打开/Open are never mangled & renamed re-attach preserves Turn 1 thumbHdStore cache',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -1224,46 +1361,65 @@ test('Issue #495 review (Chromium): filenames starting with 预览/查看/打开
     await new Promise(r => setTimeout(r, 30));
   })()`);
 
-  await click('document.getElementById("sent-zh-verb")');
-  await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 430');
-  assert.equal(await evaluate('window.__modalRev2().querySelector("header strong").textContent'), '预览图.png');
-  await key('Escape');
-  await waitFor('!window.__modalRev2()');
+    await click('document.getElementById("sent-zh-verb")');
+    await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 430');
+    assert.equal(
+      await evaluate('window.__modalRev2().querySelector("header strong").textContent'),
+      '预览图.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev2()');
 
-  await click('document.getElementById("sent-en-verb")');
-  await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 450');
-  assert.equal(await evaluate('window.__modalRev2().querySelector("header strong").textContent'), 'Open Source.png');
-  await key('Escape');
-  await waitFor('!window.__modalRev2()');
+    await click('document.getElementById("sent-en-verb")');
+    await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 450');
+    assert.equal(
+      await evaluate('window.__modalRev2().querySelector("header strong").textContent'),
+      'Open Source.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev2()');
 
-  await click('document.getElementById("sent-l1-verb")');
-  await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 440');
-  assert.equal(await evaluate('window.__modalRev2().querySelector("header strong").textContent'), '预览.png');
-  await key('Escape');
-  await waitFor('!window.__modalRev2()');
+    await click('document.getElementById("sent-l1-verb")');
+    await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 440');
+    assert.equal(
+      await evaluate('window.__modalRev2().querySelector("header strong").textContent'),
+      '预览.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev2()');
 
-  await click('document.getElementById("sent-v1")');
-  await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 470');
-  assert.equal(await evaluate('window.__modalRev2().querySelector("header strong").textContent'), 'design_v1.png');
-  await key('Escape');
-  await waitFor('!window.__modalRev2()');
+    await click('document.getElementById("sent-v1")');
+    await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 470');
+    assert.equal(
+      await evaluate('window.__modalRev2().querySelector("header strong").textContent'),
+      'design_v1.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev2()');
 
-  await click('document.getElementById("sent-v2")');
-  await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 470');
-  assert.equal(await evaluate('window.__modalRev2().querySelector("header strong").textContent'), 'design_final.png');
-  await key('Escape');
-  await waitFor('!window.__modalRev2()');
-  await evaluate('window.__vRev2.dispose()');
-});
+    await click('document.getElementById("sent-v2")');
+    await waitFor('window.__modalRev2()?.querySelector("dialog[open] img")?.naturalWidth === 470');
+    assert.equal(
+      await evaluate('window.__modalRev2().querySelector("header strong").textContent'),
+      'design_final.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev2()');
+    await evaluate('window.__vRev2.dispose()');
+  }
+);
 
-test('Issue #495 review (Chromium): queued-message kfe chips inside .surface-composer stay isolated from Ade composer attachments & never shift Layer 1 index', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 review (Chromium): queued-message kfe chips inside .surface-composer stay isolated from Ade composer attachments & never shift Layer 1 index',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -1321,38 +1477,57 @@ test('Issue #495 review (Chromium): queued-message kfe chips inside .surface-com
     await new Promise(r => setTimeout(r, 40));
   })()`);
 
-  const kfeEdge = await evaluate(`(() => {
+    const kfeEdge = await evaluate(`(() => {
     const r = document.getElementById('kfe-btn').getBoundingClientRect();
     return { x: Math.round(r.left + 3), y: Math.round(r.top + 3) };
   })()`);
-  for (const type of ['mousePressed', 'mouseReleased']) {
-    await page.cdp.send('Input.dispatchMouseEvent', { type, x: kfeEdge.x, y: kfeEdge.y, button: 'left', clickCount: 1 });
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await page.cdp.send('Input.dispatchMouseEvent', {
+        type,
+        x: kfeEdge.x,
+        y: kfeEdge.y,
+        button: 'left',
+        clickCount: 1
+      });
+    }
+    await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 410');
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-progress]").textContent'),
+      '1 / 1'
+    );
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("header strong").textContent'),
+      'queued_shot.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev3()');
+
+    await click('document.getElementById("q-send-now")');
+    assert.equal(await evaluate('window.__qSendNowClicks === 1 && !window.__modalRev3()'), true);
+
+    await click('document.getElementById("ade-only-img")');
+    await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 530');
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-progress]").textContent'),
+      '1 / 1'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev3()');
+    await evaluate('window.__vRev3.dispose()');
   }
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 410');
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-progress]").textContent'), '1 / 1');
-  assert.equal(await evaluate('window.__modalRev3().querySelector("header strong").textContent'), 'queued_shot.png');
-  await key('Escape');
-  await waitFor('!window.__modalRev3()');
+);
 
-  await click('document.getElementById("q-send-now")');
-  assert.equal(await evaluate('window.__qSendNowClicks === 1 && !window.__modalRev3()'), true);
+test(
+  'Issue #495 review (Chromium): same-origin /static/artifacts/ HD fallback (with temp->user_uploaded retry), Wwd ancestor list isolation, and React 18 Render-3 bailout on >600-hop Fiber tree',
+  { timeout: 45000 },
+  async (t) => {
+    const http = require('node:http');
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
 
-  await click('document.getElementById("ade-only-img")');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 530');
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-progress]").textContent'), '1 / 1');
-  await key('Escape');
-  await waitFor('!window.__modalRev3()');
-  await evaluate('window.__vRev3.dispose()');
-});
-
-test('Issue #495 review (Chromium): same-origin /static/artifacts/ HD fallback (with temp->user_uploaded retry), Wwd ancestor list isolation, and React 18 Render-3 bailout on >600-hop Fiber tree', { timeout: 45000 }, async t => {
-  const http = require('node:http');
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-
-  const pngs = await evaluate(`(async () => {
+    const pngs = await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -1368,30 +1543,37 @@ test('Issue #495 review (Chromium): same-origin /static/artifacts/ HD fallback (
     };
   })()`);
 
-  const artCid = 'cid-art-77';
-  const hdArtifactBuf = Buffer.from(pngs.hdArtifact.b64, 'base64');
-  const srv = http.createServer((req, res) => {
-    if (req.url === '/') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<!doctype html><html><body></body></html>');
-      return;
-    }
-    if (req.url === '/static/artifacts/' + artCid + '/.user_uploaded/media_art.png?csrf=tok') {
-      res.writeHead(200, { 'Content-Type': 'image/png' });
-      res.end(hdArtifactBuf);
-      return;
-    }
-    res.writeHead(404);
-    res.end('not found');
-  });
-  await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(0, '127.0.0.1', resolve); });
-  t.after(() => srv.close());
-  const baseUrl = 'http://127.0.0.1:' + srv.address().port + '/';
-  await page.cdp.send('Page.navigate', { url: baseUrl });
-  await waitFor('document.readyState === "complete" && location.href.startsWith(' + JSON.stringify(baseUrl) + ')');
-  await evaluate(LIGHTBOX_SRC);
+    const artCid = 'cid-art-77';
+    const hdArtifactBuf = Buffer.from(pngs.hdArtifact.b64, 'base64');
+    const srv = http.createServer((req, res) => {
+      if (req.url === '/') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<!doctype html><html><body></body></html>');
+        return;
+      }
+      if (req.url === '/static/artifacts/' + artCid + '/.user_uploaded/media_art.png?csrf=tok') {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(hdArtifactBuf);
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    t.after(() => srv.close());
+    const baseUrl = 'http://127.0.0.1:' + srv.address().port + '/';
+    await page.cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      'document.readyState === "complete" && location.href.startsWith(' +
+        JSON.stringify(baseUrl) +
+        ')'
+    );
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     const thumbUrl = ${JSON.stringify(pngs.thumb.dataUrl)};
     const hdDeepB64 = ${JSON.stringify(pngs.hdDeepR3.b64)};
     const hdDeepBytes = ${JSON.stringify(pngs.hdDeepR3.bytes)};
@@ -1500,36 +1682,50 @@ test('Issue #495 review (Chromium): same-origin /static/artifacts/ HD fallback (
     viewer.start();
   })()`);
 
-  await click('document.getElementById("art-img")');
-  await waitFor('window.__modalRev4()?.querySelector("dialog[open] img")?.naturalWidth === 460');
-  assert.equal(await evaluate('window.__modalRev4().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalRev4()');
+    await click('document.getElementById("art-img")');
+    await waitFor('window.__modalRev4()?.querySelector("dialog[open] img")?.naturalWidth === 460');
+    assert.equal(
+      await evaluate('window.__modalRev4().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev4()');
 
-  await evaluate('window.__canRead = true');
+    await evaluate('window.__canRead = true');
 
-  await click('document.getElementById("mix-img")');
-  await waitFor('window.__modalRev4()?.querySelector("dialog[open] img")?.naturalWidth === 510');
-  assert.equal(await evaluate('Boolean(window.__modalRev4().querySelector("video"))'), false, 'photo must not be contaminated by ancestor Wwd.props.media[0] video');
-  await key('Escape');
-  await waitFor('!window.__modalRev4()');
+    await click('document.getElementById("mix-img")');
+    await waitFor('window.__modalRev4()?.querySelector("dialog[open] img")?.naturalWidth === 510');
+    assert.equal(
+      await evaluate('Boolean(window.__modalRev4().querySelector("video"))'),
+      false,
+      'photo must not be contaminated by ancestor Wwd.props.media[0] video'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev4()');
 
-  await click('document.getElementById("deep-img")');
-  await waitFor('window.__modalRev4()?.querySelector("dialog[open] img")?.naturalWidth === 510');
-  assert.equal(await evaluate('window.__modalRev4().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalRev4()');
-  await evaluate('window.__vRev4.dispose()');
-});
+    await click('document.getElementById("deep-img")');
+    await waitFor('window.__modalRev4()?.querySelector("dialog[open] img")?.naturalWidth === 510');
+    assert.equal(
+      await evaluate('window.__modalRev4().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev4()');
+    await evaluate('window.__vRev4.dispose()');
+  }
+);
 
-test('Issue #495 review2 (Chromium): dead memory-source onerror recovers via disk HD (+ migration) & same-origin artifact fallback, invalidates dead cache, and never persists host blob: URLs in thumbHdStore', { timeout: 45000 }, async t => {
-  const http = require('node:http');
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
+test(
+  'Issue #495 review2 (Chromium): dead memory-source onerror recovers via disk HD (+ migration) & same-origin artifact fallback, invalidates dead cache, and never persists host blob: URLs in thumbHdStore',
+  { timeout: 45000 },
+  async (t) => {
+    const http = require('node:http');
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
 
-  const pngs = await evaluate(`(async () => {
+    const pngs = await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -1550,30 +1746,40 @@ test('Issue #495 review2 (Chromium): dead memory-source onerror recovers via dis
     };
   })()`);
 
-  const fullCid = '11223344-5566-4777-8888-99aabbccddee';
-  const hdArtBuf = Buffer.from(pngs.hdArt.b64, 'base64');
-  const srv = http.createServer((req, res) => {
-    if (req.url === '/') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<!doctype html><html><body></body></html>');
-      return;
-    }
-    if (req.url === '/static/artifacts/' + fullCid + '/.user_uploaded/media_art_mem.png?csrf=t1') {
-      res.writeHead(200, { 'Content-Type': 'image/png' });
-      res.end(hdArtBuf);
-      return;
-    }
-    res.writeHead(404);
-    res.end('not found');
-  });
-  await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(0, '127.0.0.1', resolve); });
-  t.after(() => srv.close());
-  const baseUrl = 'http://127.0.0.1:' + srv.address().port + '/';
-  await page.cdp.send('Page.navigate', { url: baseUrl });
-  await waitFor('document.readyState === "complete" && location.href.startsWith(' + JSON.stringify(baseUrl) + ')');
-  await evaluate(LIGHTBOX_SRC);
+    const fullCid = '11223344-5566-4777-8888-99aabbccddee';
+    const hdArtBuf = Buffer.from(pngs.hdArt.b64, 'base64');
+    const srv = http.createServer((req, res) => {
+      if (req.url === '/') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<!doctype html><html><body></body></html>');
+        return;
+      }
+      if (
+        req.url ===
+        '/static/artifacts/' + fullCid + '/.user_uploaded/media_art_mem.png?csrf=t1'
+      ) {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(hdArtBuf);
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    t.after(() => srv.close());
+    const baseUrl = 'http://127.0.0.1:' + srv.address().port + '/';
+    await page.cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      'document.readyState === "complete" && location.href.startsWith(' +
+        JSON.stringify(baseUrl) +
+        ')'
+    );
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     const pngs = ${JSON.stringify(pngs)};
     const cid = ${JSON.stringify(fullCid)};
 
@@ -1690,53 +1896,89 @@ test('Issue #495 review2 (Chromium): dead memory-source onerror recovers via dis
     await new Promise(r => setTimeout(r, 30));
   })()`);
 
-  await click('document.getElementById("sent-host-blob")');
-  await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 460');
-  assert.equal(await evaluate('window.__modalMem().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  assert.equal(await evaluate('window.__memReads.some(p => p.endsWith("host_blob_not_cached.png"))'), true);
-  await key('Escape');
-  await waitFor('!window.__modalMem()');
+    await click('document.getElementById("sent-host-blob")');
+    await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 460');
+    assert.equal(
+      await evaluate('window.__modalMem().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    assert.equal(
+      await evaluate('window.__memReads.some(p => p.endsWith("host_blob_not_cached.png"))'),
+      true
+    );
+    await key('Escape');
+    await waitFor('!window.__modalMem()');
 
-  await click('document.getElementById("sent-dead-mem-disk")');
-  await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 510');
-  assert.equal(await evaluate('window.__modalMem().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  assert.match(await evaluate('window.__modalMem().querySelector(".info").textContent'), /510 × 290/);
-  await click('window.__modalMem().querySelector("[data-action=\'reveal\']")');
-  await waitFor('window.__memReveals.length === 1');
-  assert.equal(await evaluate('window.__memReveals[0]'), 'file:///C:/Users/demo/.gemini/antigravity/brain/' + fullCid + '/.user_uploaded/media_mem_err.png');
-  await key('Escape');
-  await waitFor('!window.__modalMem()');
+    await click('document.getElementById("sent-dead-mem-disk")');
+    await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 510');
+    assert.equal(
+      await evaluate('window.__modalMem().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    assert.match(
+      await evaluate('window.__modalMem().querySelector(".info").textContent'),
+      /510 × 290/
+    );
+    await click('window.__modalMem().querySelector("[data-action=\'reveal\']")');
+    await waitFor('window.__memReveals.length === 1');
+    assert.equal(
+      await evaluate('window.__memReveals[0]'),
+      'file:///C:/Users/demo/.gemini/antigravity/brain/' +
+        fullCid +
+        '/.user_uploaded/media_mem_err.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalMem()');
 
-  await click('document.getElementById("sent-dead-mem-art")');
-  await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 475');
-  assert.equal(await evaluate('window.__modalMem().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalMem()');
+    await click('document.getElementById("sent-dead-mem-art")');
+    await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 475');
+    assert.equal(
+      await evaluate('window.__modalMem().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalMem()');
 
-  await click('document.getElementById("sent-dead-cache")');
-  await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 440');
-  assert.equal(await evaluate('window.__modalMem().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalMem()');
+    await click('document.getElementById("sent-dead-cache")');
+    await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 440');
+    assert.equal(
+      await evaluate('window.__modalMem().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalMem()');
 
-  const readsBeforeSecond = await evaluate('window.__memReads.length');
-  await click('document.getElementById("sent-dead-cache")');
-  await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 440');
-  assert.equal(await evaluate('window.__memReads.length > ' + readsBeforeSecond), true, 'after invalidating dead cache entry, next open must go directly to disk readMedia');
-  assert.equal(await evaluate('window.__modalMem().querySelector("dialog[open] img").getAttribute("src").startsWith("data:image/png;base64,iVBOR")'), true);
-  await key('Escape');
-  await waitFor('!window.__modalMem()');
-  await evaluate('window.__vMem.dispose()');
-});
+    const readsBeforeSecond = await evaluate('window.__memReads.length');
+    await click('document.getElementById("sent-dead-cache")');
+    await waitFor('window.__modalMem()?.querySelector("dialog[open] img")?.naturalWidth === 440');
+    assert.equal(
+      await evaluate('window.__memReads.length > ' + readsBeforeSecond),
+      true,
+      'after invalidating dead cache entry, next open must go directly to disk readMedia'
+    );
+    assert.equal(
+      await evaluate(
+        'window.__modalMem().querySelector("dialog[open] img").getAttribute("src").startsWith("data:image/png;base64,iVBOR")'
+      ),
+      true
+    );
+    await key('Escape');
+    await waitFor('!window.__modalMem()');
+    await evaluate('window.__vMem.dispose()');
+  }
+);
 
-test('Issue #495 review2 (Chromium): rejects 8-char Antigravity 2.43 URL prefix (/c/0fb35528) & discovers full UUID via React 18 dependencies.firstContext and deep user-input-step walk', { timeout: 45000 }, async t => {
-  const http = require('node:http');
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
+test(
+  'Issue #495 review2 (Chromium): rejects 8-char Antigravity 2.43 URL prefix (/c/0fb35528) & discovers full UUID via React 18 dependencies.firstContext and deep user-input-step walk',
+  { timeout: 45000 },
+  async (t) => {
+    const http = require('node:http');
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
 
-  const pngs = await evaluate(`(async () => {
+    const pngs = await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -1754,20 +1996,26 @@ test('Issue #495 review2 (Chromium): rejects 8-char Antigravity 2.43 URL prefix 
     };
   })()`);
 
-  const shortPrefix = '0fb35528';
-  const fullUuid = '0fb35528-a659-46ca-ac92-f2fae4c3e81e';
-  const srv = http.createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<!doctype html><html><body></body></html>');
-  });
-  await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(0, '127.0.0.1', resolve); });
-  t.after(() => srv.close());
-  const shortUrl = 'http://127.0.0.1:' + srv.address().port + '/c/' + shortPrefix;
-  await page.cdp.send('Page.navigate', { url: shortUrl });
-  await waitFor('document.readyState === "complete" && location.pathname === ' + JSON.stringify('/c/' + shortPrefix));
-  await evaluate(LIGHTBOX_SRC);
+    const shortPrefix = '0fb35528';
+    const fullUuid = '0fb35528-a659-46ca-ac92-f2fae4c3e81e';
+    const srv = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><html><body></body></html>');
+    });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    t.after(() => srv.close());
+    const shortUrl = 'http://127.0.0.1:' + srv.address().port + '/c/' + shortPrefix;
+    await page.cdp.send('Page.navigate', { url: shortUrl });
+    await waitFor(
+      'document.readyState === "complete" && location.pathname === ' +
+        JSON.stringify('/c/' + shortPrefix)
+    );
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     const pngs = ${JSON.stringify(pngs)};
     const fullUuid = ${JSON.stringify(fullUuid)};
     const base = 'file:///C:/Users/demo/.gemini/antigravity/brain/';
@@ -1870,48 +2118,68 @@ test('Issue #495 review2 (Chromium): rejects 8-char Antigravity 2.43 URL prefix 
     viewer.start();
   })()`);
 
-  await click('document.getElementById("img-short-only")');
-  await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 28');
-  assert.equal(await evaluate('window.__cidReads.some(p => p.includes("/0fb35528/"))'), false, 'must never construct bogus brain/0fb35528/.user_uploaded path from 8-char URL prefix');
-  await key('Escape');
-  await waitFor('!window.__modalCid()');
+    await click('document.getElementById("img-short-only")');
+    await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 28');
+    assert.equal(
+      await evaluate('window.__cidReads.some(p => p.includes("/0fb35528/"))'),
+      false,
+      'must never construct bogus brain/0fb35528/.user_uploaded path from 8-char URL prefix'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalCid()');
 
-  await click('document.getElementById("img-ctx-curr")');
-  await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 495');
-  assert.equal(await evaluate('window.__modalCid().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalCid()');
+    await click('document.getElementById("img-ctx-curr")');
+    await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 495');
+    assert.equal(
+      await evaluate('window.__modalCid().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalCid()');
 
-  await click('document.getElementById("img-ctx-memo")');
-  await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 485');
-  assert.equal(await evaluate('window.__modalCid().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalCid()');
+    await click('document.getElementById("img-ctx-memo")');
+    await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 485');
+    assert.equal(
+      await evaluate('window.__modalCid().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalCid()');
 
-  await click('document.getElementById("img-deep-step")');
-  await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 505');
-  assert.equal(await evaluate('window.__modalCid().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalCid()');
+    await click('document.getElementById("img-deep-step")');
+    await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 505');
+    assert.equal(
+      await evaluate('window.__modalCid().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalCid()');
 
-  await evaluate('history.replaceState({}, "", "/c/' + fullUuid + '")');
-  await click('document.getElementById("img-full-url")');
-  await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 465');
-  assert.equal(await evaluate('window.__modalCid().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  assert.equal(await evaluate('window.__cidReads.some(p => p.includes("/0fb35528/"))'), false);
-  await key('Escape');
-  await waitFor('!window.__modalCid()');
-  await evaluate('window.__vCid.dispose()');
-});
+    await evaluate('history.replaceState({}, "", "/c/' + fullUuid + '")');
+    await click('document.getElementById("img-full-url")');
+    await waitFor('window.__modalCid()?.querySelector("dialog[open] img")?.naturalWidth === 465');
+    assert.equal(
+      await evaluate('window.__modalCid().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    assert.equal(await evaluate('window.__cidReads.some(p => p.includes("/0fb35528/"))'), false);
+    await key('Escape');
+    await waitFor('!window.__modalCid()');
+    await evaluate('window.__vCid.dispose()');
+  }
+);
 
-test('Issue #495 review2 (Chromium): open lightbox auto-upgrades thumbnail -> HD once .user_uploaded becomes ready (with React 18 alternate re-probe, document.hidden pause/resume, bounded cap, and Escape/dispose timer cancellation)', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
-  await evaluate(LIGHTBOX_SRC);
+test(
+  'Issue #495 review2 (Chromium): open lightbox auto-upgrades thumbnail -> HD once .user_uploaded becomes ready (with React 18 alternate re-probe, document.hidden pause/resume, bounded cap, and Escape/dispose timer cancellation)',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -2033,14 +2301,20 @@ test('Issue #495 review2 (Chromium): open lightbox auto-upgrades thumbnail -> HD
     defaultViewer.start();
   })()`);
 
-  await click('document.getElementById("img-late")');
-  await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 32');
-  assert.equal(await evaluate('window.__modalUpg().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
+    await click('document.getElementById("img-late")');
+    await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 32');
+    assert.equal(
+      await evaluate('window.__modalUpg().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
 
-  await evaluate('setTimeout(() => window.__commitLateRender2(), 200)');
+    await evaluate('setTimeout(() => window.__commitLateRender2(), 200)');
 
-  await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 540', 5000);
-  const upgraded = await evaluate(`(() => {
+    await waitFor(
+      'window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 540',
+      5000
+    );
+    const upgraded = await evaluate(`(() => {
     const sr = window.__modalUpg();
     return {
       badge: sr.querySelector('[data-hd-badge]').dataset.hdBadge,
@@ -2048,78 +2322,103 @@ test('Issue #495 review2 (Chromium): open lightbox auto-upgrades thumbnail -> HD
       readsNow: window.__upgReads.length
     };
   })()`);
-  assert.equal(upgraded.badge, 'hd', 'upgraded badge must switch to hd (Original)');
-  assert.match(upgraded.info, /540 × 300/, 'header dimensions must update to HD size');
-  assert.match(upgraded.info, /(?:KiB|B)/, 'header must display HD byte size after upgrade');
-  await click('window.__modalUpg().querySelector("[data-action=\'reveal\']")');
-  await waitFor('window.__upgReveals.length === 1');
-  assert.equal(await evaluate('window.__upgReveals[0]'), 'file:///C:/Users/demo/.gemini/antigravity/brain/aabbccdd-1122-4333-8444-556677889900/.user_uploaded/media_late.png');
-  await key('Escape');
-  await waitFor('!window.__modalUpg()');
+    assert.equal(upgraded.badge, 'hd', 'upgraded badge must switch to hd (Original)');
+    assert.match(upgraded.info, /540 × 300/, 'header dimensions must update to HD size');
+    assert.match(upgraded.info, /(?:KiB|B)/, 'header must display HD byte size after upgrade');
+    await click('window.__modalUpg().querySelector("[data-action=\'reveal\']")');
+    await waitFor('window.__upgReveals.length === 1');
+    assert.equal(
+      await evaluate('window.__upgReveals[0]'),
+      'file:///C:/Users/demo/.gemini/antigravity/brain/aabbccdd-1122-4333-8444-556677889900/.user_uploaded/media_late.png'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalUpg()');
 
-  await evaluate('window.__makeFastViewer()');
+    await evaluate('window.__makeFastViewer()');
 
-  await click('document.getElementById("img-cancel")');
-  await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 32');
-  await key('Escape');
-  await waitFor('!window.__modalUpg()');
-  const readsAfterEsc = await evaluate('window.__upgReads.length');
-  await evaluate('new Promise(r => setTimeout(r, 450))');
-  assert.equal(await evaluate('window.__upgReads.length'), readsAfterEsc, 'Escape/dispose must cancel all pending upgrade timers with zero ghost readMedia calls');
+    await click('document.getElementById("img-cancel")');
+    await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 32');
+    await key('Escape');
+    await waitFor('!window.__modalUpg()');
+    const readsAfterEsc = await evaluate('window.__upgReads.length');
+    await evaluate('new Promise(r => setTimeout(r, 450))');
+    assert.equal(
+      await evaluate('window.__upgReads.length'),
+      readsAfterEsc,
+      'Escape/dispose must cancel all pending upgrade timers with zero ghost readMedia calls'
+    );
 
-  const readsBeforeBound = await evaluate('window.__upgReads.length');
-  await click('document.getElementById("img-bound")');
-  await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 32');
-  await evaluate('new Promise(r => setTimeout(r, 550))');
-  const boundDelta = await evaluate('window.__upgReads.length - ' + readsBeforeBound);
-  assert.equal(boundDelta, 4, 'bounded auto-upgrade must stop strictly after max attempts (1 initial + 3 retries = 4)');
-  await key('Escape');
-  await waitFor('!window.__modalUpg()');
+    const readsBeforeBound = await evaluate('window.__upgReads.length');
+    await click('document.getElementById("img-bound")');
+    await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 32');
+    await evaluate('new Promise(r => setTimeout(r, 550))');
+    const boundDelta = await evaluate('window.__upgReads.length - ' + readsBeforeBound);
+    assert.equal(
+      boundDelta,
+      4,
+      'bounded auto-upgrade must stop strictly after max attempts (1 initial + 3 retries = 4)'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalUpg()');
 
-  const origHiddenPatched = await evaluate(`(() => {
+    const origHiddenPatched = await evaluate(`(() => {
     window.__origHiddenDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden') || Object.getOwnPropertyDescriptor(document, 'hidden');
     window.__fakeHidden = true;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__fakeHidden });
     return document.hidden === true;
   })()`);
-  assert.equal(origHiddenPatched, true);
-  try {
-    const readsBeforeHidden = await evaluate('window.__upgReads.length');
-    await click('document.getElementById("img-vis")');
-    await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 32');
-    const readsAfterInitialOpen = await evaluate('window.__upgReads.length');
-    assert.ok(readsAfterInitialOpen > readsBeforeHidden);
-    await evaluate('new Promise(r => setTimeout(r, 350))');
-    assert.equal(await evaluate('window.__upgReads.length'), readsAfterInitialOpen, 'upgrade retries must pause completely while document.hidden is true');
+    assert.equal(origHiddenPatched, true);
+    try {
+      const readsBeforeHidden = await evaluate('window.__upgReads.length');
+      await click('document.getElementById("img-vis")');
+      await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 32');
+      const readsAfterInitialOpen = await evaluate('window.__upgReads.length');
+      assert.ok(readsAfterInitialOpen > readsBeforeHidden);
+      await evaluate('new Promise(r => setTimeout(r, 350))');
+      assert.equal(
+        await evaluate('window.__upgReads.length'),
+        readsAfterInitialOpen,
+        'upgrade retries must pause completely while document.hidden is true'
+      );
 
-    await evaluate(`(() => {
+      await evaluate(`(() => {
       window.__visReady = true;
       window.__fakeHidden = false;
       document.dispatchEvent(new Event('visibilitychange'));
     })()`);
-    await waitFor('window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 480', 3000);
-    assert.equal(await evaluate('window.__modalUpg().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-    await key('Escape');
-    await waitFor('!window.__modalUpg()');
-  } finally {
-    await evaluate(`(() => {
+      await waitFor(
+        'window.__modalUpg()?.querySelector("dialog[open] img")?.naturalWidth === 480',
+        3000
+      );
+      assert.equal(
+        await evaluate('window.__modalUpg().querySelector("[data-hd-badge]").dataset.hdBadge'),
+        'hd'
+      );
+      await key('Escape');
+      await waitFor('!window.__modalUpg()');
+    } finally {
+      await evaluate(`(() => {
       try {
         if (window.__origHiddenDesc) Object.defineProperty(document, 'hidden', window.__origHiddenDesc);
         else delete document.hidden;
       } catch {}
       window.__vUpgFast?.dispose();
     })()`);
+    }
   }
-});
+);
 
-test('Issue #495 review3 (Chromium): transient disk errors (media_changed/unavailable), standalone artifact auto-upgrade, detached sourceNode recovery, and permanent rejection cap', { timeout: 45000 }, async t => {
-  const http = require('node:http');
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
+test(
+  'Issue #495 review3 (Chromium): transient disk errors (media_changed/unavailable), standalone artifact auto-upgrade, detached sourceNode recovery, and permanent rejection cap',
+  { timeout: 45000 },
+  async (t) => {
+    const http = require('node:http');
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
 
-  const pngs = await evaluate(`(async () => {
+    const pngs = await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -2141,37 +2440,47 @@ test('Issue #495 review3 (Chromium): transient disk errors (media_changed/unavai
     };
   })()`);
 
-  const cid = '22334455-6677-4888-9999-aabbccddeeff';
-  let artLateReady = false;
-  const hdArtBuf = Buffer.from(pngs.hdArtLate.b64, 'base64');
-  const srv = http.createServer((req, res) => {
-    if (req.url === '/') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<!doctype html><html><body></body></html>');
-      return;
-    }
-    if (req.url === '/static/artifacts/' + cid + '/.user_uploaded/art_late.png?csrf=t2' && artLateReady) {
-      res.writeHead(200, { 'Content-Type': 'image/png' });
-      res.end(hdArtBuf);
-      return;
-    }
-    if (req.url === '/__toggle-art-ready') {
-      artLateReady = true;
-      res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end('ok');
-      return;
-    }
-    res.writeHead(404);
-    res.end('not found');
-  });
-  await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(0, '127.0.0.1', resolve); });
-  t.after(() => srv.close());
-  const baseUrl = 'http://127.0.0.1:' + srv.address().port + '/';
-  await page.cdp.send('Page.navigate', { url: baseUrl });
-  await waitFor('document.readyState === "complete" && location.href.startsWith(' + JSON.stringify(baseUrl) + ')');
-  await evaluate(LIGHTBOX_SRC);
+    const cid = '22334455-6677-4888-9999-aabbccddeeff';
+    let artLateReady = false;
+    const hdArtBuf = Buffer.from(pngs.hdArtLate.b64, 'base64');
+    const srv = http.createServer((req, res) => {
+      if (req.url === '/') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<!doctype html><html><body></body></html>');
+        return;
+      }
+      if (
+        req.url === '/static/artifacts/' + cid + '/.user_uploaded/art_late.png?csrf=t2' &&
+        artLateReady
+      ) {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(hdArtBuf);
+        return;
+      }
+      if (req.url === '/__toggle-art-ready') {
+        artLateReady = true;
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('ok');
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    t.after(() => srv.close());
+    const baseUrl = 'http://127.0.0.1:' + srv.address().port + '/';
+    await page.cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      'document.readyState === "complete" && location.href.startsWith(' +
+        JSON.stringify(baseUrl) +
+        ')'
+    );
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     const pngs = ${JSON.stringify(pngs)};
     const cid = ${JSON.stringify(cid)};
     const base = 'file:///C:/Users/demo/.gemini/antigravity/brain/';
@@ -2261,59 +2570,100 @@ test('Issue #495 review3 (Chromium): transient disk errors (media_changed/unavai
     viewer.start();
   })()`);
 
-  await click('document.getElementById("img-mc")');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
-  await evaluate('window.__mcReady = true');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 515', 3000);
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalRev3()');
+    await click('document.getElementById("img-mc")');
+    await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 30');
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
+    await evaluate('window.__mcReady = true');
+    await waitFor(
+      'window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 515',
+      3000
+    );
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev3()');
 
-  await click('document.getElementById("img-unavail")');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 495', 3000);
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalRev3()');
+    await click('document.getElementById("img-unavail")');
+    await waitFor(
+      'window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 495',
+      3000
+    );
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev3()');
 
-  await evaluate('window.__canRead = false');
-  await click('document.getElementById("img-art-late")');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
-  await evaluate('document.getElementById("step-art").remove(); fetch("/__toggle-art-ready");');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 470', 3000);
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalRev3()');
-  await evaluate('window.__canRead = true');
+    await evaluate('window.__canRead = false');
+    await click('document.getElementById("img-art-late")');
+    await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 30');
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
+    await evaluate('document.getElementById("step-art").remove(); fetch("/__toggle-art-ready");');
+    await waitFor(
+      'window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 470',
+      3000
+    );
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev3()');
+    await evaluate('window.__canRead = true');
 
-  await click('document.getElementById("img-rebound-old")');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
-  await evaluate('window.__remountRebound()');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 530', 3000);
-  assert.equal(await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalRev3()');
+    await click('document.getElementById("img-rebound-old")');
+    await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 30');
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
+    await evaluate('window.__remountRebound()');
+    await waitFor(
+      'window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 530',
+      3000
+    );
+    assert.equal(
+      await evaluate('window.__modalRev3().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev3()');
 
-  const readsBeforeDenied = await evaluate('window.__rev3Reads.length');
-  await click('document.getElementById("img-denied")');
-  await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  await evaluate('new Promise(r => setTimeout(r, 350))');
-  assert.equal(await evaluate('window.__rev3Reads.length - ' + readsBeforeDenied), 1, 'permanent permission_denied with no alternative artifact must perform strictly 1 initial read and zero upgrade retries');
-  await key('Escape');
-  await waitFor('!window.__modalRev3()');
-  await evaluate('window.__vRev3.dispose()');
-});
+    const readsBeforeDenied = await evaluate('window.__rev3Reads.length');
+    await click('document.getElementById("img-denied")');
+    await waitFor('window.__modalRev3()?.querySelector("dialog[open] img")?.naturalWidth === 30');
+    await evaluate('new Promise(r => setTimeout(r, 350))');
+    assert.equal(
+      await evaluate('window.__rev3Reads.length - ' + readsBeforeDenied),
+      1,
+      'permanent permission_denied with no alternative artifact must perform strictly 1 initial read and zero upgrade retries'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalRev3()');
+    await evaluate('window.__vRev3.dispose()');
+  }
+);
 
-test('Issue #495 review3 (Chromium): dead raw inlineData/File blacklist across reopens, multi-slide switch state & cancellation integrity, and data:image/ ranking above host blob:', { timeout: 45000 }, async t => {
-  const http = require('node:http');
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
+test(
+  'Issue #495 review3 (Chromium): dead raw inlineData/File blacklist across reopens, multi-slide switch state & cancellation integrity, and data:image/ ranking above host blob:',
+  { timeout: 45000 },
+  async (t) => {
+    const http = require('node:http');
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
 
-  const pngs = await evaluate(`(async () => {
+    const pngs = await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -2334,37 +2684,47 @@ test('Issue #495 review3 (Chromium): dead raw inlineData/File blacklist across r
     };
   })()`);
 
-  const cid = '33445566-7788-4999-aaaa-bbccddeeff00';
-  let slide1ArtReady = false;
-  const slide1ArtBuf = Buffer.from(pngs.hdSlide1Art.b64, 'base64');
-  const srv = http.createServer((req, res) => {
-    if (req.url === '/') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<!doctype html><html><body></body></html>');
-      return;
-    }
-    if (req.url === '/static/artifacts/' + cid + '/.user_uploaded/slide1_art.png?csrf=s1' && slide1ArtReady) {
-      res.writeHead(200, { 'Content-Type': 'image/png' });
-      res.end(slide1ArtBuf);
-      return;
-    }
-    if (req.url === '/__slide1-art-ready') {
-      slide1ArtReady = true;
-      res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end('ok');
-      return;
-    }
-    res.writeHead(404);
-    res.end('not found');
-  });
-  await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(0, '127.0.0.1', resolve); });
-  t.after(() => srv.close());
-  const baseUrl = 'http://127.0.0.1:' + srv.address().port + '/';
-  await page.cdp.send('Page.navigate', { url: baseUrl });
-  await waitFor('document.readyState === "complete" && location.href.startsWith(' + JSON.stringify(baseUrl) + ')');
-  await evaluate(LIGHTBOX_SRC);
+    const cid = '33445566-7788-4999-aaaa-bbccddeeff00';
+    let slide1ArtReady = false;
+    const slide1ArtBuf = Buffer.from(pngs.hdSlide1Art.b64, 'base64');
+    const srv = http.createServer((req, res) => {
+      if (req.url === '/') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<!doctype html><html><body></body></html>');
+        return;
+      }
+      if (
+        req.url === '/static/artifacts/' + cid + '/.user_uploaded/slide1_art.png?csrf=s1' &&
+        slide1ArtReady
+      ) {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(slide1ArtBuf);
+        return;
+      }
+      if (req.url === '/__slide1-art-ready') {
+        slide1ArtReady = true;
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('ok');
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    t.after(() => srv.close());
+    const baseUrl = 'http://127.0.0.1:' + srv.address().port + '/';
+    await page.cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      'document.readyState === "complete" && location.href.startsWith(' +
+        JSON.stringify(baseUrl) +
+        ')'
+    );
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     const pngs = ${JSON.stringify(pngs)};
     const cid = ${JSON.stringify(cid)};
     const base = 'file:///C:/Users/demo/.gemini/antigravity/brain/' + cid + '/.user_uploaded/';
@@ -2473,59 +2833,105 @@ test('Issue #495 review3 (Chromium): dead raw inlineData/File blacklist across r
     };
   })()`);
 
-  await click('document.getElementById("img-corrupt")');
-  await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 485');
-  assert.equal(await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalR3b()');
-  const blobCountAfterFirst = await evaluate('window.__createObjUrlCount');
-  assert.equal(blobCountAfterFirst, 1, 'first open creates 1 blob URL for corrupt inlineData before blacklisting');
-  await click('document.getElementById("img-corrupt")');
-  await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 485');
-  assert.equal(await evaluate('window.__createObjUrlCount'), blobCountAfterFirst, '2nd open must NOT re-mint a blob URL for blacklisted dead inlineData');
-  await key('Escape');
-  await waitFor('!window.__modalR3b()');
+    await click('document.getElementById("img-corrupt")');
+    await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 485');
+    assert.equal(
+      await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3b()');
+    const blobCountAfterFirst = await evaluate('window.__createObjUrlCount');
+    assert.equal(
+      blobCountAfterFirst,
+      1,
+      'first open creates 1 blob URL for corrupt inlineData before blacklisting'
+    );
+    await click('document.getElementById("img-corrupt")');
+    await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 485');
+    assert.equal(
+      await evaluate('window.__createObjUrlCount'),
+      blobCountAfterFirst,
+      '2nd open must NOT re-mint a blob URL for blacklisted dead inlineData'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3b()');
 
-  await click('document.getElementById("img-s0")');
-  await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  assert.equal(await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb');
-  await evaluate('window.__attachS0Disk()');
-  await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 520', 3000);
-  assert.equal(await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
+    await click('document.getElementById("img-s0")');
+    await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 30');
+    assert.equal(
+      await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb'
+    );
+    await evaluate('window.__attachS0Disk()');
+    await waitFor(
+      'window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 520',
+      3000
+    );
+    assert.equal(
+      await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
 
-  await key('ArrowRight');
-  await waitFor('window.__modalR3b()?.querySelector("[data-progress]")?.textContent === "2 / 2" && window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  await evaluate('window.__s0DiskAvailable = false');
-  await key('ArrowLeft');
-  await waitFor('window.__modalR3b()?.querySelector("[data-progress]")?.textContent === "1 / 2" && window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  assert.equal(await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'), 'thumb', 'revisiting slide 0 after disk becomes unavailable must display thumb badge, never stale hd badge');
+    await key('ArrowRight');
+    await waitFor(
+      'window.__modalR3b()?.querySelector("[data-progress]")?.textContent === "2 / 2" && window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 30'
+    );
+    await evaluate('window.__s0DiskAvailable = false');
+    await key('ArrowLeft');
+    await waitFor(
+      'window.__modalR3b()?.querySelector("[data-progress]")?.textContent === "1 / 2" && window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 30'
+    );
+    assert.equal(
+      await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'thumb',
+      'revisiting slide 0 after disk becomes unavailable must display thumb badge, never stale hd badge'
+    );
 
-  await key('ArrowRight');
-  await waitFor('window.__modalR3b()?.querySelector("[data-progress]")?.textContent === "2 / 2" && window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 30');
-  await evaluate('fetch("/__slide1-art-ready")');
-  await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 465', 3000);
-  const s1Info = await evaluate('({ badge: window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge, info: window.__modalR3b().querySelector(".info").textContent })');
-  assert.equal(s1Info.badge, 'hd');
-  assert.equal(s1Info.info, '465 × 260', 'artifact upgrade after dead memory source must not leak stale memory byte counts');
-  await key('Escape');
-  await waitFor('!window.__modalR3b()');
+    await key('ArrowRight');
+    await waitFor(
+      'window.__modalR3b()?.querySelector("[data-progress]")?.textContent === "2 / 2" && window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 30'
+    );
+    await evaluate('fetch("/__slide1-art-ready")');
+    await waitFor(
+      'window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 465',
+      3000
+    );
+    const s1Info = await evaluate(
+      '({ badge: window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge, info: window.__modalR3b().querySelector(".info").textContent })'
+    );
+    assert.equal(s1Info.badge, 'hd');
+    assert.equal(
+      s1Info.info,
+      '465 × 260',
+      'artifact upgrade after dead memory source must not leak stale memory byte counts'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3b()');
 
-  await click('document.getElementById("img-data-wins")');
-  await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 450');
-  assert.equal(await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalR3b()');
-  await evaluate('window.__vR3b.dispose()');
-});
+    await click('document.getElementById("img-data-wins")');
+    await waitFor('window.__modalR3b()?.querySelector("dialog[open] img")?.naturalWidth === 450');
+    assert.equal(
+      await evaluate('window.__modalR3b().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3b()');
+    await evaluate('window.__vR3b.dispose()');
+  }
+);
 
-test('Issue #495 review3 (Chromium): React Context UUID ignores unrelated bare UUID shadowing, reads direct Provider string value, isolates split-pane views, and verifies getConversationId prefix', { timeout: 45000 }, async t => {
-  const http = require('node:http');
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, profile.homeDir);
-  if (!page) return;
-  const { evaluate, waitFor, click, key } = page;
+test(
+  'Issue #495 review3 (Chromium): React Context UUID ignores unrelated bare UUID shadowing, reads direct Provider string value, isolates split-pane views, and verifies getConversationId prefix',
+  { timeout: 45000 },
+  async (t) => {
+    const http = require('node:http');
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, profile.homeDir);
+    if (!page) return;
+    const { evaluate, waitFor, click, key } = page;
 
-  const pngs = await evaluate(`(async () => {
+    const pngs = await evaluate(`(async () => {
     async function makePng(w, h, color) {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, w, h);
@@ -2543,25 +2949,31 @@ test('Issue #495 review3 (Chromium): React Context UUID ignores unrelated bare U
     };
   })()`);
 
-  const shortPrefix = '0fb35528';
-  const realUuid = '0fb35528-a659-46ca-ac92-f2fae4c3e81e';
-  const accountUuid = '99999999-1111-4222-8333-444444444444';
-  const pane1Uuid = 'aaaaaaaa-1111-4222-8333-111111111111';
-  const pane2Uuid = 'bbbbbbbb-1111-4222-8333-222222222222';
-  const staleUuid = 'dddddddd-1111-4222-8333-444444444444';
+    const shortPrefix = '0fb35528';
+    const realUuid = '0fb35528-a659-46ca-ac92-f2fae4c3e81e';
+    const accountUuid = '99999999-1111-4222-8333-444444444444';
+    const pane1Uuid = 'aaaaaaaa-1111-4222-8333-111111111111';
+    const pane2Uuid = 'bbbbbbbb-1111-4222-8333-222222222222';
+    const staleUuid = 'dddddddd-1111-4222-8333-444444444444';
 
-  const srv = http.createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<!doctype html><html><body></body></html>');
-  });
-  await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(0, '127.0.0.1', resolve); });
-  t.after(() => srv.close());
-  const shortUrl = 'http://127.0.0.1:' + srv.address().port + '/c/' + shortPrefix;
-  await page.cdp.send('Page.navigate', { url: shortUrl });
-  await waitFor('document.readyState === "complete" && location.pathname === ' + JSON.stringify('/c/' + shortPrefix));
-  await evaluate(LIGHTBOX_SRC);
+    const srv = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><html><body></body></html>');
+    });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    t.after(() => srv.close());
+    const shortUrl = 'http://127.0.0.1:' + srv.address().port + '/c/' + shortPrefix;
+    await page.cdp.send('Page.navigate', { url: shortUrl });
+    await waitFor(
+      'document.readyState === "complete" && location.pathname === ' +
+        JSON.stringify('/c/' + shortPrefix)
+    );
+    await evaluate(LIGHTBOX_SRC);
 
-  await evaluate(`(async () => {
+    await evaluate(`(async () => {
     const pngs = ${JSON.stringify(pngs)};
     const realUuid = ${JSON.stringify(realUuid)};
     const accountUuid = ${JSON.stringify(accountUuid)};
@@ -2651,38 +3063,58 @@ test('Issue #495 review3 (Chromium): React Context UUID ignores unrelated bare U
     viewer.start();
   })()`);
 
-  await click('document.getElementById("img-shadow")');
-  await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 500');
-  assert.equal(await evaluate('window.__r3cReads.some(p => p.includes("99999999"))'), false, 'unrelated bare UUID context must not shadow named conversationId');
-  await key('Escape');
-  await waitFor('!window.__modalR3c()');
+    await click('document.getElementById("img-shadow")');
+    await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 500');
+    assert.equal(
+      await evaluate('window.__r3cReads.some(p => p.includes("99999999"))'),
+      false,
+      'unrelated bare UUID context must not shadow named conversationId'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3c()');
 
-  await click('document.getElementById("img-provider")');
-  await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 490');
-  assert.equal(await evaluate('window.__modalR3c().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalR3c()');
+    await click('document.getElementById("img-provider")');
+    await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 490');
+    assert.equal(
+      await evaluate('window.__modalR3c().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3c()');
 
-  await click('document.getElementById("img-pane2")');
-  await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 480');
-  assert.equal(await evaluate('window.__modalR3c().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalR3c()');
+    await click('document.getElementById("img-pane2")');
+    await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 480');
+    assert.equal(
+      await evaluate('window.__modalR3c().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3c()');
 
-  await click('document.getElementById("img-pane3")');
-  await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 28');
-  assert.equal(await evaluate('window.__r3cReads.some(p => p.includes("aaaaaaaa") || p.includes("dddddddd"))'), false, 'must neither steal Pane 1 UUID nor accept prefix-mismatched stale getConversationId');
-  await key('Escape');
-  await waitFor('!window.__modalR3c()');
+    await click('document.getElementById("img-pane3")');
+    await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 28');
+    assert.equal(
+      await evaluate(
+        'window.__r3cReads.some(p => p.includes("aaaaaaaa") || p.includes("dddddddd"))'
+      ),
+      false,
+      'must neither steal Pane 1 UUID nor accept prefix-mismatched stale getConversationId'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3c()');
 
-  await evaluate(`(() => {
+    await evaluate(`(() => {
     document.getElementById('pane-3-unlabeled').setAttribute('data-focused', 'true');
     window.__extCidVal = ${JSON.stringify(realUuid)};
   })()`);
-  await click('document.getElementById("img-pane3")');
-  await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 470');
-  assert.equal(await evaluate('window.__modalR3c().querySelector("[data-hd-badge]").dataset.hdBadge'), 'hd');
-  await key('Escape');
-  await waitFor('!window.__modalR3c()');
-  await evaluate('window.__vR3c.dispose()');
-});
+    await click('document.getElementById("img-pane3")');
+    await waitFor('window.__modalR3c()?.querySelector("dialog[open] img")?.naturalWidth === 470');
+    assert.equal(
+      await evaluate('window.__modalR3c().querySelector("[data-hd-badge]").dataset.hdBadge'),
+      'hd'
+    );
+    await key('Escape');
+    await waitFor('!window.__modalR3c()');
+    await evaluate('window.__vR3c.dispose()');
+  }
+);

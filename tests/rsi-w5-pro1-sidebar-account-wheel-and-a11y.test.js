@@ -12,7 +12,21 @@ function createMockEnvironment() {
     const src = String(html || '');
     const stack = [parent];
     const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*?)(\/?)>|([^<]+)/g;
-    const voidTags = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'path', 'circle', 'rect', 'ellipse', 'line', 'polygon', 'polyline']);
+    const voidTags = new Set([
+      'input',
+      'img',
+      'br',
+      'hr',
+      'meta',
+      'link',
+      'path',
+      'circle',
+      'rect',
+      'ellipse',
+      'line',
+      'polygon',
+      'polyline'
+    ]);
     let m;
     while ((m = tokenRe.exec(src)) !== null) {
       if (m[5] !== undefined) {
@@ -35,7 +49,8 @@ function createMockEnvironment() {
         continue;
       }
       const el = ownerDoc.createElement(tag);
-      const attrRe = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+      const attrRe =
+        /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
       let am;
       while ((am = attrRe.exec(attrStr)) !== null) {
         const name = am[1];
@@ -122,7 +137,12 @@ function createMockEnvironment() {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(String(str || '').trim().split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncToNode() {
       this._node._className = Array.from(this._set).join(' ');
@@ -171,9 +191,15 @@ function createMockEnvironment() {
       this._rect = { left: 16, top: 600, right: 260, bottom: 636, width: 244, height: 36 };
       this.classList = new MockClassList(this);
       this.style = {
-        setProperty(k, v) { this[k] = String(v); },
-        getPropertyValue(k) { return this[k] || ''; },
-        removeProperty(k) { delete this[k]; }
+        setProperty(k, v) {
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this[k] || '';
+        },
+        removeProperty(k) {
+          delete this[k];
+        }
       };
       this.shadowRoot = null;
       this.host = null;
@@ -189,7 +215,13 @@ function createMockEnvironment() {
         return Number.isFinite(parsed) ? parsed : -1;
       }
       const tag = this.tagName.toLowerCase();
-      if (tag === 'button' || tag === 'input' || tag === 'select' || tag === 'textarea' || (tag === 'a' && this._attrs.has('href'))) {
+      if (
+        tag === 'button' ||
+        tag === 'input' ||
+        tag === 'select' ||
+        tag === 'textarea' ||
+        (tag === 'a' && this._attrs.has('href'))
+      ) {
         return 0;
       }
       return -1;
@@ -209,33 +241,59 @@ function createMockEnvironment() {
       return false;
     }
 
-    get id() { return this._attrs.get('id') || ''; }
-    set id(v) { this.setAttribute('id', v); }
+    get id() {
+      return this._attrs.get('id') || '';
+    }
+    set id(v) {
+      this.setAttribute('id', v);
+    }
 
-    get title() { return this._attrs.get('title') || ''; }
-    set title(v) { this.setAttribute('title', v); }
+    get title() {
+      return this._attrs.get('title') || '';
+    }
+    set title(v) {
+      this.setAttribute('title', v);
+    }
 
-    get dir() { return this._attrs.get('dir') || ''; }
-    set dir(v) { this.setAttribute('dir', v); }
+    get dir() {
+      return this._attrs.get('dir') || '';
+    }
+    set dir(v) {
+      this.setAttribute('dir', v);
+    }
 
-    get lang() { return this._attrs.get('lang') || ''; }
-    set lang(v) { this.setAttribute('lang', v); }
+    get lang() {
+      return this._attrs.get('lang') || '';
+    }
+    set lang(v) {
+      this.setAttribute('lang', v);
+    }
 
-    get className() { return this._className; }
+    get className() {
+      return this._className;
+    }
     set className(v) {
       this._className = String(v || '');
       this.classList._syncFromString(this._className);
     }
 
-    get children() { return this._children.filter((c) => c.nodeType === 1); }
-    get childNodes() { return this._children; }
-    get childElementCount() { return this.children.length; }
-    get firstChild() { return this._children[0] || null; }
+    get children() {
+      return this._children.filter((c) => c.nodeType === 1);
+    }
+    get childNodes() {
+      return this._children;
+    }
+    get childElementCount() {
+      return this.children.length;
+    }
+    get firstChild() {
+      return this._children[0] || null;
+    }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const ch = this.parentElement.children;
       const idx = ch.indexOf(this);
-      return idx >= 0 ? (ch[idx + 1] || null) : null;
+      return idx >= 0 ? ch[idx + 1] || null : null;
     }
 
     get textContent() {
@@ -248,7 +306,9 @@ function createMockEnvironment() {
       this._textContent = String(v ?? '');
     }
 
-    get innerHTML() { return this._innerHTML || ''; }
+    get innerHTML() {
+      return this._innerHTML || '';
+    }
     set innerHTML(html) {
       this._innerHTML = String(html || '');
       for (const ch of this._children) ch.parentElement = null;
@@ -401,8 +461,12 @@ function createMockEnvironment() {
         bubbles: true,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
         ...ev
       };
       if (!eventObj.target) eventObj.target = this;
@@ -442,8 +506,12 @@ function createMockEnvironment() {
     dispatchEvent(ev) {
       const eventObj = {
         defaultPrevented: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
         ...ev
       };
       const set = winListeners.get(eventObj.type);
@@ -497,8 +565,12 @@ function createMockEnvironment() {
     dispatchEvent(ev) {
       const eventObj = {
         defaultPrevented: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
         ...ev
       };
       const set = docListeners.get(eventObj.type);
@@ -554,14 +626,16 @@ function mountSidebarFixture(env, overrides = {}) {
         planLabel: 'Google AI Pro',
         hasRefreshToken: true,
         quotaSnapshot: {
-          pools: [{
-            poolKey: 'gemini_main',
-            title: 'Gemini Pro',
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0.82, countdownText: '3h 20m' },
-              { windowKey: 'weekly', remainingFraction: 0.65, countdownText: '4d 10h' }
-            ]
-          }]
+          pools: [
+            {
+              poolKey: 'gemini_main',
+              title: 'Gemini Pro',
+              buckets: [
+                { windowKey: '5h', remainingFraction: 0.82, countdownText: '3h 20m' },
+                { windowKey: 'weekly', remainingFraction: 0.65, countdownText: '4d 10h' }
+              ]
+            }
+          ]
         }
       },
       {
@@ -587,14 +661,16 @@ function mountSidebarFixture(env, overrides = {}) {
     ],
     quotaView: {
       currentModel: { productLabel: 'Gemini 3.1 Pro', poolKey: 'gemini_main' },
-      pools: [{
-        poolKey: 'gemini_main',
-        title: 'Gemini Pro',
-        buckets: [
-          { windowKey: '5h', remainingFraction: 0.82, countdownText: '3h 20m' },
-          { windowKey: 'weekly', remainingFraction: 0.65, countdownText: '4d 10h' }
-        ]
-      }]
+      pools: [
+        {
+          poolKey: 'gemini_main',
+          title: 'Gemini Pro',
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.82, countdownText: '3h 20m' },
+            { windowKey: 'weekly', remainingFraction: 0.65, countdownText: '4d 10h' }
+          ]
+        }
+      ]
     }
   };
 
@@ -658,14 +734,22 @@ test('R5-01A: 3D 国旗滚轮拖拽在 lostpointercapture / window blur / button
     const vp1 = openWheelAndStartDrag(11);
     vp1.dispatchEvent({ type: 'lostpointercapture', pointerId: 11 });
     await new Promise((r) => setTimeout(r, 290));
-    env.doc.dispatchEvent({ type: 'click', target: outsideNode, composedPath: () => [outsideNode, env.doc.body] });
+    env.doc.dispatchEvent({
+      type: 'click',
+      target: outsideNode,
+      composedPath: () => [outsideNode, env.doc.body]
+    });
     assert.equal(ctrl.getStateForTest().menuOpen, false);
     assert.equal(selectedLanguages.length, 0);
 
     openWheelAndStartDrag(12);
     env.win.dispatchEvent({ type: 'blur' });
     await new Promise((r) => setTimeout(r, 290));
-    env.doc.dispatchEvent({ type: 'click', target: outsideNode, composedPath: () => [outsideNode, env.doc.body] });
+    env.doc.dispatchEvent({
+      type: 'click',
+      target: outsideNode,
+      composedPath: () => [outsideNode, env.doc.body]
+    });
     assert.equal(ctrl.getStateForTest().menuOpen, false);
     assert.equal(selectedLanguages.length, 0);
 
@@ -678,7 +762,11 @@ test('R5-01A: 3D 国旗滚轮拖拽在 lostpointercapture / window blur / button
       clientY: 140
     });
     await new Promise((r) => setTimeout(r, 290));
-    env.doc.dispatchEvent({ type: 'click', target: outsideNode, composedPath: () => [outsideNode, env.doc.body] });
+    env.doc.dispatchEvent({
+      type: 'click',
+      target: outsideNode,
+      composedPath: () => [outsideNode, env.doc.body]
+    });
     assert.equal(ctrl.getStateForTest().menuOpen, false);
     assert.equal(selectedLanguages.length, 0);
 
@@ -730,8 +818,13 @@ test('R5-01B: 滚轮 21 个语言子项统一 tabIndex=-1 且具唯一 id，视�
     vpEl.dispatchEvent({ type: 'keydown', key: 'Home' });
     assert.equal(vpEl.getAttribute('aria-activedescendant'), items[0].id);
 
-    const tabbableInWheel = langView.querySelectorAll('button, input, [tabindex]').filter((el) => !el.hidden && !el.disabled && el.tabIndex >= 0);
-    assert.equal(tabbableInWheel.some((el) => el.classList.contains('sa-lw-item')), false);
+    const tabbableInWheel = langView
+      .querySelectorAll('button, input, [tabindex]')
+      .filter((el) => !el.hidden && !el.disabled && el.tabIndex >= 0);
+    assert.equal(
+      tabbableInWheel.some((el) => el.classList.contains('sa-lw-item')),
+      false
+    );
     const searchIdx = tabbableInWheel.indexOf(searchEl);
     const vpIdx = tabbableInWheel.indexOf(vpEl);
     const pillIdx = tabbableInWheel.indexOf(pillEl);
@@ -770,7 +863,9 @@ test('R5-02A: 账号行容器解除 menuitemradio 内嵌重授权控件违规，
       assert.equal(radioBtn.tagName, 'BUTTON');
       assert.equal(radioBtn.parentElement.classList.contains('sa-opt-row'), true);
       assert.equal(radioBtn.parentElement.getAttribute('role'), 'presentation');
-      const nestedInteractive = radioBtn.querySelectorAll('button, a, input, [role="button"], [tabindex="0"]');
+      const nestedInteractive = radioBtn.querySelectorAll(
+        'button, a, input, [role="button"], [tabindex="0"]'
+      );
       assert.equal(nestedInteractive.length, 0);
     }
 
@@ -786,7 +881,9 @@ test('R5-02A: 账号行容器解除 menuitemradio 内嵌重授权控件违规，
     assert.equal(getAddAccountCalls(), 1);
     assert.equal(switchedAccounts.length, 0);
 
-    const readyBtn = radioBtns.find((b) => b.getAttribute('data-account-email') === 'ready@example.com');
+    const readyBtn = radioBtns.find(
+      (b) => b.getAttribute('data-account-email') === 'ready@example.com'
+    );
     assert.ok(readyBtn);
     readyBtn.click();
     await new Promise((r) => setTimeout(r, 20));

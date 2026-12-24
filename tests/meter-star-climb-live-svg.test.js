@@ -27,8 +27,13 @@ function runGeneratorWithStars(stars, outDir) {
 }
 
 function parseBoulderCoords(svg) {
-  const boulderMatch = svg.match(/id="star-boulder"[^>]*data-ball-x="([\d.]+)"[^>]*data-ball-y="([\d.]+)"[^>]*transform="translate\(([\d.]+),\s*([\d.]+)\)"/);
-  assert.ok(boulderMatch, 'SVG should include #star-boulder with data-ball-x, data-ball-y, and translate transform');
+  const boulderMatch = svg.match(
+    /id="star-boulder"[^>]*data-ball-x="([\d.]+)"[^>]*data-ball-y="([\d.]+)"[^>]*transform="translate\(([\d.]+),\s*([\d.]+)\)"/
+  );
+  assert.ok(
+    boulderMatch,
+    'SVG should include #star-boulder with data-ball-x, data-ball-y, and translate transform'
+  );
   const x = Number(boulderMatch[1]);
   const y = Number(boulderMatch[2]);
   assert.equal(x, Number(boulderMatch[3]), 'data-ball-x should match translate X');
@@ -37,7 +42,9 @@ function parseBoulderCoords(svg) {
 }
 
 function parseBotCoords(svg) {
-  const botMatch = svg.match(/id="star-push-bot"[^>]*data-bot-x="([\d.]+)"[^>]*data-bot-y="([\d.]+)"/);
+  const botMatch = svg.match(
+    /id="star-push-bot"[^>]*data-bot-x="([\d.]+)"[^>]*data-bot-y="([\d.]+)"/
+  );
   assert.ok(botMatch, 'SVG should include #star-push-bot with data-bot-x and data-bot-y');
   return { x: Number(botMatch[1]), y: Number(botMatch[2]) };
 }
@@ -61,14 +68,27 @@ test('star-climb-live-svg: --stars 3586/4500/5000/5200 几何与文案实时联�
     const res5000 = runGeneratorWithStars(5000, dir5000);
     const res5200 = runGeneratorWithStars(5200, dir5200);
 
-    for (const [label, svg] of [['dark', res3586.darkSvg], ['light', res3586.lightSvg]]) {
-      assert.match(svg, /width="960"\s+height="300"\s+viewBox="0 0 960 300"/, `${label} SVG should use 960x300 viewBox`);
+    for (const [label, svg] of [
+      ['dark', res3586.darkSvg],
+      ['light', res3586.lightSvg]
+    ]) {
+      assert.match(
+        svg,
+        /width="960"\s+height="300"\s+viewBox="0 0 960 300"/,
+        `${label} SVG should use 960x300 viewBox`
+      );
       assert.ok(svg.includes('3,586'), `${label} SVG should contain 3,586`);
       assert.ok(svg.includes('1,414'), `${label} SVG should contain remaining 1,414`);
       assert.ok(svg.includes('71.7%'), `${label} SVG should contain 71.7%`);
       assert.ok(svg.includes('3,586 ★ NOW'), `${label} SVG should contain 3,586 ★ NOW marker`);
-      assert.ok(svg.includes('Current Stars:'), `${label} SVG should display Current Stars readout`);
-      assert.ok(svg.includes('LIVE · AUTO-SYNCED WITH GITHUB STARS'), `${label} SVG should display live sync indicator`);
+      assert.ok(
+        svg.includes('Current Stars:'),
+        `${label} SVG should display Current Stars readout`
+      );
+      assert.ok(
+        svg.includes('LIVE · AUTO-SYNCED WITH GITHUB STARS'),
+        `${label} SVG should display live sync indicator`
+      );
       assert.ok(svg.includes('<animate'), `${label} SVG should contain pure SVG animate elements`);
       assert.ok(!svg.includes('3,200+'), `${label} SVG must not contain hardcoded 3,200+`);
     }
@@ -86,25 +106,49 @@ test('star-climb-live-svg: --stars 3586/4500/5000/5200 几何与文案实时联�
     const ball4500 = parseBoulderCoords(res4500.darkSvg);
     const ball5000 = parseBoulderCoords(res5000.darkSvg);
 
-    assert.ok(ball4500.x > ball3586.x, `Expected 4500 ballX (${ball4500.x}) > 3586 ballX (${ball3586.x})`);
-    assert.ok(ball4500.y < ball3586.y, `Expected 4500 ballY (${ball4500.y}) < 3586 ballY (${ball3586.y}) so it sits higher uphill`);
-    assert.ok(ball5000.x > ball4500.x, `Expected 5000 ballX (${ball5000.x}) > 4500 ballX (${ball4500.x})`);
-    assert.ok(ball5000.y < ball4500.y, `Expected 5000 ballY (${ball5000.y}) < 4500 ballY (${ball4500.y})`);
+    assert.ok(
+      ball4500.x > ball3586.x,
+      `Expected 4500 ballX (${ball4500.x}) > 3586 ballX (${ball3586.x})`
+    );
+    assert.ok(
+      ball4500.y < ball3586.y,
+      `Expected 4500 ballY (${ball4500.y}) < 3586 ballY (${ball3586.y}) so it sits higher uphill`
+    );
+    assert.ok(
+      ball5000.x > ball4500.x,
+      `Expected 5000 ballX (${ball5000.x}) > 4500 ballX (${ball4500.x})`
+    );
+    assert.ok(
+      ball5000.y < ball4500.y,
+      `Expected 5000 ballY (${ball5000.y}) < 4500 ballY (${ball4500.y})`
+    );
 
     const bot3586 = parseBotCoords(res3586.darkSvg);
     const bot4500 = parseBotCoords(res4500.darkSvg);
-    assert.ok(bot4500.x > bot3586.x && bot4500.y < bot3586.y, 'Pushing bot should also advance uphill with the boulder');
+    assert.ok(
+      bot4500.x > bot3586.x && bot4500.y < bot3586.y,
+      'Pushing bot should also advance uphill with the boulder'
+    );
 
     const bar3586 = parseProgressBarWidth(res3586.darkSvg);
     const bar4500 = parseProgressBarWidth(res4500.darkSvg);
     const bar5000 = parseProgressBarWidth(res5000.darkSvg);
-    assert.ok(bar4500 > bar3586 && bar5000 > bar4500, 'Progress bar fill width should grow monotonically');
+    assert.ok(
+      bar4500 > bar3586 && bar5000 > bar4500,
+      'Progress bar fill width should grow monotonically'
+    );
 
-    for (const [stars, res] of [[5000, res5000], [5200, res5200]]) {
+    for (const [stars, res] of [
+      [5000, res5000],
+      [5200, res5200]
+    ]) {
       const formatted = stars.toLocaleString('en-US');
       assert.ok(res.darkSvg.includes(formatted), `SVG should contain ${formatted}`);
       assert.ok(res.darkSvg.includes('100.0%'), 'Summit SVG should display 100.0%');
-      assert.ok(res.darkSvg.includes('Summit Reached!'), 'Summit SVG should display Summit Reached! copy');
+      assert.ok(
+        res.darkSvg.includes('Summit Reached!'),
+        'Summit SVG should display Summit Reached! copy'
+      );
       assert.ok(res.darkSvg.includes('10,000'), 'Summit SVG should indicate next 10,000 milestone');
       assert.ok(!res.darkSvg.includes('3,200+'), 'Summit SVG must not contain 3,200+');
       assert.equal(res.meta.summitReached, true);
@@ -139,32 +183,76 @@ test('star-climb-live-svg: 仓库双色 SVG 资产已移除 3,200+ 静态旧值'
     assert.ok(fs.existsSync(filePath), `Expected SVG asset to exist: ${filePath}`);
     const content = fs.readFileSync(filePath, 'utf8');
     assert.ok(!content.includes('3,200+'), `${path.basename(filePath)} must not contain 3,200+`);
-    assert.ok(content.includes('3,586'), `${path.basename(filePath)} should reflect current 3,586 stars`);
-    assert.ok(content.includes('71.7%'), `${path.basename(filePath)} should reflect 71.7% progress`);
-    assert.ok(content.includes('1,414'), `${path.basename(filePath)} should reflect 1,414 stars left`);
+    assert.ok(
+      content.includes('3,586'),
+      `${path.basename(filePath)} should reflect current 3,586 stars`
+    );
+    assert.ok(
+      content.includes('71.7%'),
+      `${path.basename(filePath)} should reflect 71.7% progress`
+    );
+    assert.ok(
+      content.includes('1,414'),
+      `${path.basename(filePath)} should reflect 1,414 stars left`
+    );
   }
 });
 
 test('star-climb-live-svg: GitHub Actions 工作流结构完整含 schedule/live-assets 且已移除 watch 触发器', () => {
-  assert.ok(fs.existsSync(WORKFLOW_PATH), 'Workflow file .github/workflows/sync-star-climb-svg.yml should exist');
+  assert.ok(
+    fs.existsSync(WORKFLOW_PATH),
+    'Workflow file .github/workflows/sync-star-climb-svg.yml should exist'
+  );
   const yml = fs.readFileSync(WORKFLOW_PATH, 'utf8');
 
   assert.doesNotMatch(yml, /^\s*watch:\s*$/m, 'Workflow should not trigger on public watch events');
-  assert.doesNotMatch(yml, /types:\s*\[\s*started\s*\]/, 'Workflow should not listen for watch started type');
+  assert.doesNotMatch(
+    yml,
+    /types:\s*\[\s*started\s*\]/,
+    'Workflow should not listen for watch started type'
+  );
   assert.match(yml, /^\s*schedule:\s*$/m, 'Workflow should include schedule trigger');
   assert.match(yml, /cron:\s*['"]\*\/30 \* \* \* \*['"]/, 'Schedule should run every 30 minutes');
-  assert.match(yml, /^\s*workflow_dispatch:\s*$/m, 'Workflow should support manual workflow_dispatch');
+  assert.match(
+    yml,
+    /^\s*workflow_dispatch:\s*$/m,
+    'Workflow should support manual workflow_dispatch'
+  );
   assert.match(yml, /^\s*push:\s*$/m, 'Workflow should trigger on main push');
   assert.match(yml, /branches:\s*\[\s*main\s*\]/, 'Push trigger should target main branch');
-  assert.match(yml, /^permissions:\r?\n\s+contents:\s*read\b/m, 'Workflow root should declare contents: read permission');
+  assert.match(
+    yml,
+    /^permissions:\r?\n\s+contents:\s*read\b/m,
+    'Workflow root should declare contents: read permission'
+  );
   assert.match(yml, /contents:\s*write/, 'Publish job should declare contents: write permission');
   assert.match(yml, /group:\s*sync-star-climb-svg/, 'Workflow should define concurrency group');
-  assert.match(yml, /cancel-in-progress:\s*true/, 'Workflow should cancel in-progress duplicate runs');
+  assert.match(
+    yml,
+    /cancel-in-progress:\s*true/,
+    'Workflow should cancel in-progress duplicate runs'
+  );
   assert.match(yml, /node-version:\s*["']?22["']?/, 'Workflow should set up Node 22');
-  assert.match(yml, /node scripts\/generate-star-climb-svg\.mjs --out-dir \/tmp\/live-star-assets/, 'Workflow should invoke generator into /tmp/live-star-assets');
-  assert.match(yml, /GITHUB_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/, 'Workflow should pass secrets.GITHUB_TOKEN');
-  assert.match(yml, /git checkout --orphan live-assets/, 'Workflow should use orphan live-assets branch');
-  assert.match(yml, /git push --force origin HEAD:refs\/heads\/live-assets/, 'Workflow should force-push single commit to live-assets');
+  assert.match(
+    yml,
+    /node scripts\/generate-star-climb-svg\.mjs --out-dir \/tmp\/live-star-assets/,
+    'Workflow should invoke generator into /tmp/live-star-assets'
+  );
+  assert.match(
+    yml,
+    /GITHUB_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/,
+    'Workflow should pass secrets.GITHUB_TOKEN'
+  );
+  assert.match(
+    yml,
+    /git checkout --orphan live-assets/,
+    'Workflow should use orphan live-assets branch'
+  );
+  assert.match(
+    yml,
+    /git push --force origin HEAD:refs\/heads\/live-assets/,
+    'Workflow should force-push single commit to live-assets'
+  );
   assert.ok(yml.includes('star-climb-5000-dark.svg'), 'Workflow should publish dark SVG');
   assert.ok(yml.includes('star-climb-5000-light.svg'), 'Workflow should publish light SVG');
   assert.ok(yml.includes('star-meta.json'), 'Workflow should publish star-meta.json');

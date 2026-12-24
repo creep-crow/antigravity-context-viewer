@@ -46,14 +46,14 @@ function sendChunkedRawHttpPost({ port, pathname, token, chunks, delayMs = 4 }) 
       else resolve(data);
     };
 
-    socket.on('error', err => {
+    socket.on('error', (err) => {
       if (responseChunks.length > 0) {
         finish(null, Buffer.concat(responseChunks).toString('utf8'));
       } else {
         finish(err);
       }
     });
-    socket.on('data', chunk => responseChunks.push(chunk));
+    socket.on('data', (chunk) => responseChunks.push(chunk));
     socket.on('close', () => {
       finish(null, Buffer.concat(responseChunks).toString('utf8'));
     });
@@ -75,7 +75,7 @@ function sendChunkedRawHttpPost({ port, pathname, token, chunks, delayMs = 4 }) 
           if (socket.destroyed) break;
           socket.write(piece);
           if (delayMs > 0) {
-            await new Promise(r => setTimeout(r, delayMs));
+            await new Promise((r) => setTimeout(r, delayMs));
           }
         }
       } catch (err) {
@@ -118,7 +118,7 @@ test('R4-12a: startIdeBridgeServer 按 Buffer 收集分片避免跨 TCP 分片�
   let receivedSettings = null;
   const bridge = createIdeBridge({
     discoverLiveDaemonHubs: () => [],
-    savePluginSettings: async req => {
+    savePluginSettings: async (req) => {
       receivedSettings = req;
       return { ok: true, saved: req };
     }
@@ -173,22 +173,25 @@ test('R4-12a: startIdeBridgeServer 按 Buffer 收集分片避免跨 TCP 分片�
   const oversizedBuf = Buffer.from('中'.repeat(350000), 'utf8');
   const oversizedStatus = await new Promise((resolve, reject) => {
     let resolved = false;
-    const req = http.request({
-      host: '127.0.0.1',
-      port: srv.port,
-      path: '/save-settings',
-      method: 'POST',
-      headers: {
-        'X-AG-Context-Token': srv.token,
-        'Content-Type': 'application/json; charset=utf-8',
-        'Content-Length': oversizedBuf.length
+    const req = http.request(
+      {
+        host: '127.0.0.1',
+        port: srv.port,
+        path: '/save-settings',
+        method: 'POST',
+        headers: {
+          'X-AG-Context-Token': srv.token,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': oversizedBuf.length
+        }
+      },
+      (res) => {
+        resolved = true;
+        res.resume();
+        res.on('end', () => resolve(res.statusCode));
       }
-    }, res => {
-      resolved = true;
-      res.resume();
-      res.on('end', () => resolve(res.statusCode));
-    });
-    req.on('error', err => {
+    );
+    req.on('error', (err) => {
       if (!resolved) reject(err);
     });
     const chunkSize = 64 * 1024;
@@ -224,7 +227,8 @@ test('R4-12b: createIdeBridge dispose 后拒绝新 dispatch 并拦截在途慢�
     workspacePath: tmpDir,
     snapshotFiles: [snapFile],
     discoverLiveDaemonHubs: () => [mockHub],
-    inspectProcessCommandLines: async () => new Map([[process.pid, `agy.exe --hub --add-dir=${tmpDir}`]]),
+    inspectProcessCommandLines: async () =>
+      new Map([[process.pid, `agy.exe --hub --add-dir=${tmpDir}`]]),
     connect: async () => ({
       call: async () => ({
         trajectorySummaries: {
@@ -250,7 +254,7 @@ test('R4-12b: createIdeBridge dispose 后拒绝新 dispatch 并拦截在途慢�
   });
 
   const inFlightSummary = bridge.dispatch('/ide-status-summary', {});
-  await new Promise(r => setTimeout(r, 15));
+  await new Promise((r) => setTimeout(r, 15));
 
   bridge.dispose();
 
@@ -298,8 +302,14 @@ test('R4-12c: /open-dashboard-browser 复用活跃托管服务实例并在 dispo
   });
   t.after(() => bridgeReuse.dispose());
 
-  const first = await bridgeReuse.dispatch('/open-dashboard-browser', { sessionId: 'sess-alpha', source: 'desktop' });
-  const second = await bridgeReuse.dispatch('/open-dashboard-browser', { sessionId: 'sess-beta', source: 'cli' });
+  const first = await bridgeReuse.dispatch('/open-dashboard-browser', {
+    sessionId: 'sess-alpha',
+    source: 'desktop'
+  });
+  const second = await bridgeReuse.dispatch('/open-dashboard-browser', {
+    sessionId: 'sess-beta',
+    source: 'cli'
+  });
 
   assert.equal(first.ok, true);
   assert.equal(second.ok, true);
@@ -326,8 +336,10 @@ test('R4-12c: /open-dashboard-browser 复用活跃托管服务实例并在 dispo
     }
   });
 
-  const pendingOpen = bridgeDisposeRace.dispatch('/open-dashboard-browser', { sessionId: 'sess-race' });
-  await new Promise(r => setTimeout(r, 10));
+  const pendingOpen = bridgeDisposeRace.dispatch('/open-dashboard-browser', {
+    sessionId: 'sess-race'
+  });
+  await new Promise((r) => setTimeout(r, 10));
   bridgeDisposeRace.dispose();
   slowStartGate.resolve();
 
@@ -361,9 +373,15 @@ function createMockVscodeHarness(initialConfig = {}) {
     backgroundColor: undefined,
     shown: false,
     disposed: false,
-    show() { this.shown = true; },
-    hide() { this.shown = false; },
-    dispose() { this.disposed = true; }
+    show() {
+      this.shown = true;
+    },
+    hide() {
+      this.shown = false;
+    },
+    dispose() {
+      this.disposed = true;
+    }
   };
 
   const makeMockWebview = ({ throwAfterDispose = false } = {}) => {
@@ -375,20 +393,28 @@ function createMockVscodeHarness(initialConfig = {}) {
       options: null,
       html: '',
       posted,
-      markDisposed() { isDisposed = true; },
-      asWebviewUri: uri => ({ toString: () => `vscode-webview://r4-test/${path.basename(uri.fsPath)}` }),
-      postMessage: async msg => {
+      markDisposed() {
+        isDisposed = true;
+      },
+      asWebviewUri: (uri) => ({
+        toString: () => `vscode-webview://r4-test/${path.basename(uri.fsPath)}`
+      }),
+      postMessage: async (msg) => {
         if (isDisposed && throwAfterDispose) {
           throw new Error('Webview is disposed');
         }
         posted.push(msg);
         return true;
       },
-      onDidReceiveMessage: fn => {
+      onDidReceiveMessage: (fn) => {
         msgHandler = fn;
-        return { dispose() { msgHandler = null; } };
+        return {
+          dispose() {
+            msgHandler = null;
+          }
+        };
       },
-      triggerMessage: async msg => {
+      triggerMessage: async (msg) => {
         if (msgHandler) await msgHandler(msg);
       }
     };
@@ -404,8 +430,8 @@ function createMockVscodeHarness(initialConfig = {}) {
       scheduledTimeouts.push({ id, fn, ms, cleared: false, fired: false });
       return id;
     },
-    clearTimeout: id => {
-      const rec = scheduledTimeouts.find(t => t.id === id);
+    clearTimeout: (id) => {
+      const rec = scheduledTimeouts.find((t) => t.id === id);
       if (rec) rec.cleared = true;
     }
   };
@@ -419,16 +445,20 @@ function createMockVscodeHarness(initialConfig = {}) {
     }
   };
 
-  let quickPickResolver = async items => items[0] || null;
+  let quickPickResolver = async (items) => items[0] || null;
   let saveDialogResolver = async () => savedDialogs.shift() || null;
 
   const mockVscode = {
     StatusBarAlignment: { Left: 1, Right: 2 },
     ViewColumn: { Active: 1, Beside: 2 },
-    ThemeColor: class ThemeColor { constructor(id) { this.id = id; } },
+    ThemeColor: class ThemeColor {
+      constructor(id) {
+        this.id = id;
+      }
+    },
     Uri: {
-      file: p => ({ fsPath: p, toString: () => `file://${p}` }),
-      parse: u => ({ toString: () => u })
+      file: (p) => ({ fsPath: p, toString: () => `file://${p}` }),
+      parse: (u) => ({ toString: () => u })
     },
     env: { language: 'en' },
     workspace: {
@@ -436,11 +466,15 @@ function createMockVscodeHarness(initialConfig = {}) {
       getConfiguration: () => ({
         get: (k, def) => (k in cfgValues ? cfgValues[k] : def)
       }),
-      onDidChangeConfiguration: fn => {
+      onDidChangeConfiguration: (fn) => {
         configChangeListener = fn;
-        return { dispose() { configChangeListener = null; } };
+        return {
+          dispose() {
+            configChangeListener = null;
+          }
+        };
       },
-      openTextDocument: async arg => ({ arg })
+      openTextDocument: async (arg) => ({ arg })
     },
     window: {
       createStatusBarItem: () => statusBarItem,
@@ -458,14 +492,24 @@ function createMockVscodeHarness(initialConfig = {}) {
           title,
           visible: true,
           webview: wv,
-          reveal() { this.visible = true; },
-          onDidChangeViewState: fn => {
-            viewStateHandler = fn;
-            return { dispose() { viewStateHandler = null; } };
+          reveal() {
+            this.visible = true;
           },
-          onDidDispose: fn => {
+          onDidChangeViewState: (fn) => {
+            viewStateHandler = fn;
+            return {
+              dispose() {
+                viewStateHandler = null;
+              }
+            };
+          },
+          onDidDispose: (fn) => {
             disposeHandler = fn;
-            return { dispose() { disposeHandler = null; } };
+            return {
+              dispose() {
+                disposeHandler = null;
+              }
+            };
           },
           emitViewState(nextVisible) {
             this.visible = nextVisible;
@@ -481,11 +525,11 @@ function createMockVscodeHarness(initialConfig = {}) {
         createdPanels.push(panel);
         return panel;
       },
-      showTextDocument: async doc => ({ doc }),
+      showTextDocument: async (doc) => ({ doc }),
       showQuickPick: async (items, opts) => quickPickResolver(items, opts),
-      showSaveDialog: async opts => saveDialogResolver(opts),
-      showInformationMessage: msg => infoMessages.push(msg),
-      showErrorMessage: msg => errorMessages.push(msg)
+      showSaveDialog: async (opts) => saveDialogResolver(opts),
+      showInformationMessage: (msg) => infoMessages.push(msg),
+      showErrorMessage: (msg) => errorMessages.push(msg)
     },
     commands: {
       registerCommand: () => ({ dispose() {} })
@@ -504,16 +548,20 @@ function createMockVscodeHarness(initialConfig = {}) {
     errorMessages,
     makeMockWebview,
     getRegisteredProvider: () => registeredProvider,
-    triggerConfigChange: patch => {
+    triggerConfigChange: (patch) => {
       Object.assign(cfgValues, patch);
       if (configChangeListener) {
         configChangeListener({
-          affectsConfiguration: section => section === 'antigravityContextViewer'
+          affectsConfiguration: (section) => section === 'antigravityContextViewer'
         });
       }
     },
-    setQuickPickResolver: fn => { quickPickResolver = fn; },
-    setSaveDialogResolver: fn => { saveDialogResolver = fn; }
+    setQuickPickResolver: (fn) => {
+      quickPickResolver = fn;
+    },
+    setSaveDialogResolver: (fn) => {
+      saveDialogResolver = fn;
+    }
   };
 }
 
@@ -603,16 +651,19 @@ test('R4-11a: refreshAll 在途切会话与改配置递增 epoch，旧慢回包�
 
   await sidebarWv.triggerMessage({ type: 'select-session', sessionId: 'sess-b' });
   slowSessionsGateA.resolve();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
 
   assert.equal(ctrl.getStateForTest().pinnedSessionId, 'sess-b');
-  assert.equal(summaryRequests.some(r => r.sessionId === 'sess-a'), false);
+  assert.equal(
+    summaryRequests.some((r) => r.sessionId === 'sess-a'),
+    false
+  );
   assert.equal(summaryRequests.length, 1);
   assert.equal(summaryRequests[0].sessionId, 'sess-b');
 
   harness.triggerConfigChange({ lowQuotaThresholdPct: 75 });
   slowSummaryGateB.resolve();
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
 
   assert.equal(summaryRequests.length, 2);
   assert.equal(summaryRequests[1].sessionId, 'sess-b');
@@ -644,7 +695,7 @@ test('R4-11b: openDashboardPanel 300ms 兜底定时器读取最新目标面板�
   panel1.webview.posted.length = 0;
 
   harness.flushTimeouts(300);
-  const showMsgs1 = panel1.webview.posted.filter(m => m.type === 'show-panel');
+  const showMsgs1 = panel1.webview.posted.filter((m) => m.type === 'show-panel');
   assert.equal(showMsgs1.length, 1);
   assert.equal(showMsgs1[0].panel, 'quota');
 
@@ -656,7 +707,7 @@ test('R4-11b: openDashboardPanel 300ms 兜底定时器读取最新目标面板�
   panel2.webview.posted.length = 0;
 
   harness.flushTimeouts(300);
-  const showMsgs2 = panel2.webview.posted.filter(m => m.type === 'show-panel');
+  const showMsgs2 = panel2.webview.posted.filter((m) => m.type === 'show-panel');
   assert.equal(showMsgs2.length, 0);
 
   ctrl.dispose();
@@ -703,7 +754,7 @@ test('R4-11c: wireWebviewMessages 拦截已销毁 Webview 的慢回包 postMessa
   ctrl.register({
     subscriptions: [],
     workspaceState: {
-      get: k => (k === 'antigravityContextViewer.pinnedSessionId' ? 'sess-export-1' : null),
+      get: (k) => (k === 'antigravityContextViewer.pinnedSessionId' ? 'sess-export-1' : null),
       update: async () => {}
     }
   });
@@ -735,7 +786,7 @@ test('R4-11c: wireWebviewMessages 拦截已销毁 Webview 的慢回包 postMessa
   const targetHtml = path.join(tmpDir, 'exported-report.html');
   fs.writeFileSync(targetHtml, '<html>old-content</html>', 'utf8');
 
-  harness.setQuickPickResolver(async items => items.find(x => x.format === 'html'));
+  harness.setQuickPickResolver(async (items) => items.find((x) => x.format === 'html'));
   harness.setSaveDialogResolver(async () => ({ fsPath: targetHtml }));
 
   const origRenameSync = fs.renameSync;
@@ -758,7 +809,10 @@ test('R4-11c: wireWebviewMessages 拦截已销毁 Webview 的慢回包 postMessa
   assert.equal(path.dirname(renameCalls[0].src), tmpDir);
   assert.match(path.basename(renameCalls[0].src), /^\.exported-report\.html\.\d+\.[0-9a-f]+\.tmp$/);
   assert.equal(renameCalls[0].dst, path.resolve(targetHtml));
-  assert.equal(fs.readFileSync(targetHtml, 'utf8'), '<!doctype html><html><body>原子导出测试</body></html>');
+  assert.equal(
+    fs.readFileSync(targetHtml, 'utf8'),
+    '<!doctype html><html><body>原子导出测试</body></html>'
+  );
   assert.deepEqual(fs.readdirSync(tmpDir), ['exported-report.html']);
 
   fs.renameSync = () => {
@@ -772,7 +826,10 @@ test('R4-11c: wireWebviewMessages 拦截已销毁 Webview 的慢回包 postMessa
   }
   assert.equal(failRes.ok, false);
   assert.match(failRes.error, /simulated rename failure/);
-  assert.equal(fs.readFileSync(targetHtml, 'utf8'), '<!doctype html><html><body>原子导出测试</body></html>');
+  assert.equal(
+    fs.readFileSync(targetHtml, 'utf8'),
+    '<!doctype html><html><body>原子导出测试</body></html>'
+  );
   assert.deepEqual(fs.readdirSync(tmpDir), ['exported-report.html']);
 
   ctrl.dispose();

@@ -40,8 +40,15 @@ test('native macOS launcher copies icon.icns into AppIcon.icns before codesign a
     _execFileSync: (file, args) => {
       events.push({ file, args });
       if (file === 'codesign') {
-        const iconDest = path.join(outDir, 'Antigravity (Context Viewer).app', 'Contents', 'Resources', 'AppIcon.icns');
-        iconPresentAtCodesign = fs.existsSync(iconDest) && fs.readFileSync(iconDest).equals(expectedIconBytes);
+        const iconDest = path.join(
+          outDir,
+          'Antigravity (Context Viewer).app',
+          'Contents',
+          'Resources',
+          'AppIcon.icns'
+        );
+        iconPresentAtCodesign =
+          fs.existsSync(iconDest) && fs.readFileSync(iconDest).equals(expectedIconBytes);
       }
       return { status: 0 };
     }
@@ -49,14 +56,25 @@ test('native macOS launcher copies icon.icns into AppIcon.icns before codesign a
 
   assert.equal(res.ok, true);
   const targetIcon = path.join(res.appPath, 'Contents', 'Resources', 'AppIcon.icns');
-  assert.equal(fs.existsSync(targetIcon), true, 'AppIcon.icns should be copied from host icon.icns');
-  assert.equal(fs.readFileSync(targetIcon).equals(expectedIconBytes), true, 'copied icon bytes should match source icon.icns');
+  assert.equal(
+    fs.existsSync(targetIcon),
+    true,
+    'AppIcon.icns should be copied from host icon.icns'
+  );
+  assert.equal(
+    fs.readFileSync(targetIcon).equals(expectedIconBytes),
+    true,
+    'copied icon bytes should match source icon.icns'
+  );
   assert.equal(iconPresentAtCodesign, true, 'AppIcon.icns must be written before codesign runs');
 
-  const codesignIdx = events.findIndex(e => e.file === 'codesign');
-  const lsregisterIdx = events.findIndex(e => String(e.file).endsWith('lsregister'));
+  const codesignIdx = events.findIndex((e) => e.file === 'codesign');
+  const lsregisterIdx = events.findIndex((e) => String(e.file).endsWith('lsregister'));
   assert.ok(codesignIdx >= 0, 'codesign should be invoked');
-  assert.ok(lsregisterIdx > codesignIdx, 'lsregister should refresh icon cache after codesign when icon was previously missing');
+  assert.ok(
+    lsregisterIdx > codesignIdx,
+    'lsregister should refresh icon cache after codesign when icon was previously missing'
+  );
   assert.deepEqual(events[lsregisterIdx].args, ['-f', res.appPath]);
 });
 
@@ -87,7 +105,9 @@ test('all three macOS app builders follow icon.icns -> electron.icns -> AppIcon.
     _execFileSync: noopExec
   });
   assert.equal(
-    fs.readFileSync(path.join(nativeRes.appPath, 'Contents', 'Resources', 'AppIcon.icns')).equals(electronIconBytes),
+    fs
+      .readFileSync(path.join(nativeRes.appPath, 'Contents', 'Resources', 'AppIcon.icns'))
+      .equals(electronIconBytes),
     true,
     'native launcher should prefer electron.icns over AppIcon.icns when icon.icns is absent'
   );
@@ -103,7 +123,9 @@ test('all three macOS app builders follow icon.icns -> electron.icns -> AppIcon.
   });
   assert.equal(noTunRes.ok, true);
   assert.equal(
-    fs.readFileSync(path.join(noTunRes.shortcutPath, 'Contents', 'Resources', 'AppIcon.icns')).equals(electronIconBytes),
+    fs
+      .readFileSync(path.join(noTunRes.shortcutPath, 'Contents', 'Resources', 'AppIcon.icns'))
+      .equals(electronIconBytes),
     true,
     'no-tun launcher should prefer electron.icns over AppIcon.icns when icon.icns is absent'
   );
@@ -118,7 +140,9 @@ test('all three macOS app builders follow icon.icns -> electron.icns -> AppIcon.
   });
   assert.equal(dockRes.ok, true);
   assert.equal(
-    fs.readFileSync(path.join(dockRes.appPath, 'Contents', 'Resources', 'AppIcon.icns')).equals(electronIconBytes),
+    fs
+      .readFileSync(path.join(dockRes.appPath, 'Contents', 'Resources', 'AppIcon.icns'))
+      .equals(electronIconBytes),
     true,
     'dock launcher should prefer electron.icns over AppIcon.icns when icon.icns is absent'
   );

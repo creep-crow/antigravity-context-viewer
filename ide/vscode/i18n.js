@@ -4,8 +4,27 @@ const fs = require('fs');
 const path = require('path');
 
 const SUPPORTED_VSCODE_LOCALES = Object.freeze([
-  'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-  'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO'
+  'zh-CN',
+  'zh-TW',
+  'en',
+  'ja',
+  'ko',
+  'es',
+  'fr',
+  'de',
+  'pt-BR',
+  'it',
+  'ru',
+  'uk',
+  'ar',
+  'hi',
+  'id',
+  'vi',
+  'th',
+  'tr',
+  'nl',
+  'pl',
+  'nb-NO'
 ]);
 
 const SUPPORTED_VSCODE_LOCALE_SET = new Set(SUPPORTED_VSCODE_LOCALES);
@@ -24,13 +43,14 @@ const localeCacheStats = {
 };
 
 const MESSAGES = {
-  'en': {
+  en: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Disconnected',
     'status.unknown': 'Unknown',
     'status.noFolder': 'No folder open',
     'status.noWorkspaceSession': 'No session in workspace',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNo running Antigravity local service detected\nClick to open panel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNo running Antigravity local service detected\nClick to open panel',
     'status.session': 'Session',
     'status.model': 'Model',
     'status.context': 'Context',
@@ -70,17 +90,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Currently enabled',
     'session.autoTrackDetail': 'Follow the latest active conversation in this workspace',
     'session.pickPlaceholder': 'Select an Antigravity session to monitor',
-    'account.noneFound': 'No saved accounts found. Open Antigravity Context Viewer to sign in or import the active account.',
+    'account.noneFound':
+      'No saved accounts found. Open Antigravity Context Viewer to sign in or import the active account.',
     'account.currentTag': 'Current',
     'account.modeNoCred': 'Detected · No credentials',
     'account.modeReauth': 'Re-authentication needed',
     'account.modeOAuth': 'OAuth authorized',
     'account.modeImported': 'Imported credentials',
-    'account.pickPlaceholder': 'Select an Antigravity account to switch (updates credentials and reloads this window)',
+    'account.pickPlaceholder':
+      'Select an Antigravity account to switch (updates credentials and reloads this window)',
     'account.alreadyActive': 'This account is already active.',
-    'account.missingCredMsg': 'Account {label} has no valid OAuth credentials and cannot be switched directly. Sign in with Google first to save credentials.',
+    'account.missingCredMsg':
+      'Account {label} has no valid OAuth credentials and cannot be switched directly. Sign in with Google first to save credentials.',
     'account.reauthBtn': 'Sign In',
-    'account.switchConfirmMsg': 'Switch to account {email} and reload this VS Code window?{activeNote}\nThis updates shared local Antigravity credentials across windows. Make sure no generation is running.',
+    'account.switchConfirmMsg':
+      'Switch to account {email} and reload this VS Code window?{activeNote}\nThis updates shared local Antigravity credentials across windows. Make sure no generation is running.',
     'account.switchActiveNote': ' (Current: {activeEmail})',
     'account.switchConfirmBtn': 'Switch & Reload Window',
     'account.reloadUnavailable': 'Cannot invoke VS Code window reload command',
@@ -112,7 +136,8 @@ const MESSAGES = {
     'status.unknown': '未知',
     'status.noFolder': '未打开文件夹',
     'status.noWorkspaceSession': '当前项目无会话',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\n未检测到运行中的 Antigravity 本地服务\n点击打开面板',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\n未检测到运行中的 Antigravity 本地服务\n点击打开面板',
     'status.session': '会话',
     'status.model': '模型',
     'status.context': '上下文',
@@ -152,7 +177,8 @@ const MESSAGES = {
     'session.enabledDesc': '当前已启用',
     'session.autoTrackDetail': '随当前工作区最新活跃对话自动切换',
     'session.pickPlaceholder': '选择要监控的 Antigravity 会话',
-    'account.noneFound': '当前未登记可切换账号，请在 Antigravity Context Viewer 面板中登录添加或导入当前账号。',
+    'account.noneFound':
+      '当前未登记可切换账号，请在 Antigravity Context Viewer 面板中登录添加或导入当前账号。',
     'account.currentTag': '当前',
     'account.modeNoCred': '宿主探测 · 无凭据',
     'account.modeReauth': '需重登授权',
@@ -160,9 +186,11 @@ const MESSAGES = {
     'account.modeImported': '已导入凭据',
     'account.pickPlaceholder': '选择要切换的 Antigravity 账号（确认后将写入凭据并重载当前窗口）',
     'account.alreadyActive': '该账号已是当前活跃账号',
-    'account.missingCredMsg': '账号 {label} 缺少有效 OAuth 凭据，无法直接切换。请先完成 Google 登录授权以保存凭据。',
+    'account.missingCredMsg':
+      '账号 {label} 缺少有效 OAuth 凭据，无法直接切换。请先完成 Google 登录授权以保存凭据。',
     'account.reauthBtn': '去登录授权',
-    'account.switchConfirmMsg': '确认切换到账号 {email} 并重载当前 VS Code 窗口？{activeNote}\n切换会更新本机共享的 Antigravity 凭据（影响本机其他窗口），请确认当前对话已停止生成。',
+    'account.switchConfirmMsg':
+      '确认切换到账号 {email} 并重载当前 VS Code 窗口？{activeNote}\n切换会更新本机共享的 Antigravity 凭据（影响本机其他窗口），请确认当前对话已停止生成。',
     'account.switchActiveNote': '（当前账号: {activeEmail}）',
     'account.switchConfirmBtn': '切换并重载窗口',
     'account.reloadUnavailable': '无法调用 VS Code 窗口重载命令',
@@ -194,7 +222,8 @@ const MESSAGES = {
     'status.unknown': '未知',
     'status.noFolder': '未開啟資料夾',
     'status.noWorkspaceSession': '目前工作區無工作階段',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\n未偵測到執行中的 Antigravity 本機服務\n點擊開啟面板',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\n未偵測到執行中的 Antigravity 本機服務\n點擊開啟面板',
     'status.session': '工作階段',
     'status.model': '模型',
     'status.context': '上下文',
@@ -234,7 +263,8 @@ const MESSAGES = {
     'session.enabledDesc': '目前已啟用',
     'session.autoTrackDetail': '隨目前工作區最新活躍對話自動切換',
     'session.pickPlaceholder': '選擇要監控的 Antigravity 工作階段',
-    'account.noneFound': '尚未登錄可切換帳號，請在 Antigravity Context Viewer 面板中登入新增或匯入目前帳號。',
+    'account.noneFound':
+      '尚未登錄可切換帳號，請在 Antigravity Context Viewer 面板中登入新增或匯入目前帳號。',
     'account.currentTag': '目前',
     'account.modeNoCred': '宿主偵測 · 無憑證',
     'account.modeReauth': '需重新授權',
@@ -242,9 +272,11 @@ const MESSAGES = {
     'account.modeImported': '已匯入憑證',
     'account.pickPlaceholder': '選擇要切換的 Antigravity 帳號（確認後會寫入憑證並重新載入視窗）',
     'account.alreadyActive': '此帳號已是目前的活躍帳號',
-    'account.missingCredMsg': '帳號 {label} 缺少有效的 OAuth 憑證，無法直接切換。請先完成 Google 登入授權以儲存憑證。',
+    'account.missingCredMsg':
+      '帳號 {label} 缺少有效的 OAuth 憑證，無法直接切換。請先完成 Google 登入授權以儲存憑證。',
     'account.reauthBtn': '前往登入授權',
-    'account.switchConfirmMsg': '確定要切換到帳號 {email} 並重新載入目前的 VS Code 視窗？{activeNote}\n切換會更新本機共用的 Antigravity 憑證，請先確認對話已停止生成。',
+    'account.switchConfirmMsg':
+      '確定要切換到帳號 {email} 並重新載入目前的 VS Code 視窗？{activeNote}\n切換會更新本機共用的 Antigravity 憑證，請先確認對話已停止生成。',
     'account.switchActiveNote': '（目前帳號: {activeEmail}）',
     'account.switchConfirmBtn': '切換並重新載入視窗',
     'account.reloadUnavailable': '無法呼叫 VS Code 視窗重新載入命令',
@@ -270,13 +302,14 @@ const MESSAGES = {
     'export.failed': '匯出工作階段失敗: {err}',
     'export.saved': '工作階段已匯出至 {path}'
   },
-  'ja': {
+  ja: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': '未接続',
     'status.unknown': '不明',
     'status.noFolder': 'フォルダ未選択',
     'status.noWorkspaceSession': 'このワークスペースにセッションなし',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\n実行中の Antigravity ローカルサービスが見つかりません\nクリックしてパネルを開く',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\n実行中の Antigravity ローカルサービスが見つかりません\nクリックしてパネルを開く',
     'status.session': 'セッション',
     'status.model': 'モデル',
     'status.context': 'コンテキスト',
@@ -307,17 +340,21 @@ const MESSAGES = {
     'session.enabledDesc': '有効',
     'session.autoTrackDetail': '現在のワークスペースの最新セッションに自動で切り替えます',
     'session.pickPlaceholder': '監視する Antigravity セッションを選択',
-    'account.noneFound': '切り替え可能なアカウントがありません。パネルからログインまたは現在のアカウントをインポートしてください。',
+    'account.noneFound':
+      '切り替え可能なアカウントがありません。パネルからログインまたは現在のアカウントをインポートしてください。',
     'account.currentTag': '現在',
     'account.modeNoCred': '検出済み · 認証情報なし',
     'account.modeReauth': '再認証が必要',
     'account.modeOAuth': 'OAuth 認証済み',
     'account.modeImported': 'インポート済み',
-    'account.pickPlaceholder': '切り替える Antigravity アカウントを選択（認証情報を更新してウィンドウを再読み込み）',
+    'account.pickPlaceholder':
+      '切り替える Antigravity アカウントを選択（認証情報を更新してウィンドウを再読み込み）',
     'account.alreadyActive': 'このアカウントはすでにアクティブです',
-    'account.missingCredMsg': 'アカウント {label} には有効な OAuth 認証情報がありません。先に Google ログインを完了してください。',
+    'account.missingCredMsg':
+      'アカウント {label} には有効な OAuth 認証情報がありません。先に Google ログインを完了してください。',
     'account.reauthBtn': 'ログイン認証',
-    'account.switchConfirmMsg': 'アカウント {email} に切り替えて VS Code ウィンドウを再読み込みしますか？{activeNote}\nローカル共有の Antigravity 認証情報が更新されます。生成中でないことを確認してください。',
+    'account.switchConfirmMsg':
+      'アカウント {email} に切り替えて VS Code ウィンドウを再読み込みしますか？{activeNote}\nローカル共有の Antigravity 認証情報が更新されます。生成中でないことを確認してください。',
     'account.switchActiveNote': '（現在: {activeEmail}）',
     'account.switchConfirmBtn': '切り替えて再読み込み',
     'account.reloadUnavailable': 'VS Code ウィンドウ再読み込みコマンドを呼び出せません',
@@ -343,13 +380,14 @@ const MESSAGES = {
     'export.failed': 'セッションのエクスポートに失敗しました: {err}',
     'export.saved': 'セッションを {path} にエクスポートしました'
   },
-  'ko': {
+  ko: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': '연결 안 됨',
     'status.unknown': '알 수 없음',
     'status.noFolder': '열린 폴더 없음',
     'status.noWorkspaceSession': '현재 작업 영역 세션 없음',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\n실행 중인 Antigravity 로컬 서비스가 감지되지 않았습니다\n클릭하여 패널 열기',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\n실행 중인 Antigravity 로컬 서비스가 감지되지 않았습니다\n클릭하여 패널 열기',
     'status.session': '세션',
     'status.model': '모델',
     'status.context': '컨텍스트',
@@ -380,7 +418,8 @@ const MESSAGES = {
     'session.enabledDesc': '사용 중',
     'session.autoTrackDetail': '현재 작업 영역의 최신 대화를 자동으로 추적합니다',
     'session.pickPlaceholder': '모니터링할 Antigravity 세션 선택',
-    'account.noneFound': '전환할 수 있는 계정이 없습니다. 패널에서 로그인하거나 현재 계정을 가져오세요.',
+    'account.noneFound':
+      '전환할 수 있는 계정이 없습니다. 패널에서 로그인하거나 현재 계정을 가져오세요.',
     'account.currentTag': '현재',
     'account.modeNoCred': '감지됨 · 자격 증명 없음',
     'account.modeReauth': '재인증 필요',
@@ -388,9 +427,11 @@ const MESSAGES = {
     'account.modeImported': '가져온 자격 증명',
     'account.pickPlaceholder': '전환할 Antigravity 계정 선택 (자격 증명 업데이트 후 창 다시 로드)',
     'account.alreadyActive': '이미 활성화된 계정입니다',
-    'account.missingCredMsg': '계정 {label}에 유효한 OAuth 자격 증명이 없습니다. 먼저 Google 로그인을 완료하세요.',
+    'account.missingCredMsg':
+      '계정 {label}에 유효한 OAuth 자격 증명이 없습니다. 먼저 Google 로그인을 완료하세요.',
     'account.reauthBtn': '로그인 인증',
-    'account.switchConfirmMsg': '계정 {email}(으)로 전환하고 VS Code 창을 다시 로드할까요?{activeNote}\n로컬 공유 Antigravity 자격 증명이 업데이트됩니다. 응답 생성 중이 아닌지 확인하세요.',
+    'account.switchConfirmMsg':
+      '계정 {email}(으)로 전환하고 VS Code 창을 다시 로드할까요?{activeNote}\n로컬 공유 Antigravity 자격 증명이 업데이트됩니다. 응답 생성 중이 아닌지 확인하세요.',
     'account.switchActiveNote': ' (현재: {activeEmail})',
     'account.switchConfirmBtn': '전환 및 창 다시 로드',
     'account.reloadUnavailable': 'VS Code 창 다시 로드 명령을 실행할 수 없습니다',
@@ -416,13 +457,14 @@ const MESSAGES = {
     'export.failed': '세션 내보내기 실패: {err}',
     'export.saved': '세션을 {path}에 내보냈습니다'
   },
-  'es': {
+  es: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Desconectado',
     'status.unknown': 'Desconocido',
     'status.noFolder': 'Sin carpeta abierta',
     'status.noWorkspaceSession': 'Sin sesión en el espacio de trabajo',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNo se detectó un servicio local de Antigravity en ejecución\nHaz clic para abrir el panel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNo se detectó un servicio local de Antigravity en ejecución\nHaz clic para abrir el panel',
     'status.session': 'Sesión',
     'status.model': 'Modelo',
     'status.context': 'Contexto',
@@ -451,19 +493,24 @@ const MESSAGES = {
     'session.autoTrack': 'Seguir automáticamente la sesión activa',
     'session.unpinDesc': 'Quitar fijación manual',
     'session.enabledDesc': 'Activado',
-    'session.autoTrackDetail': 'Sigue la conversación activa más reciente de este espacio de trabajo',
+    'session.autoTrackDetail':
+      'Sigue la conversación activa más reciente de este espacio de trabajo',
     'session.pickPlaceholder': 'Selecciona una sesión de Antigravity',
-    'account.noneFound': 'No hay cuentas guardadas. Inicia sesión o importa la cuenta activa en el panel.',
+    'account.noneFound':
+      'No hay cuentas guardadas. Inicia sesión o importa la cuenta activa en el panel.',
     'account.currentTag': 'Actual',
     'account.modeNoCred': 'Detectada · Sin credenciales',
     'account.modeReauth': 'Requiere reautenticación',
     'account.modeOAuth': 'OAuth autorizado',
     'account.modeImported': 'Credenciales importadas',
-    'account.pickPlaceholder': 'Selecciona una cuenta de Antigravity (actualiza credenciales y recarga la ventana)',
+    'account.pickPlaceholder':
+      'Selecciona una cuenta de Antigravity (actualiza credenciales y recarga la ventana)',
     'account.alreadyActive': 'Esta cuenta ya está activa.',
-    'account.missingCredMsg': 'La cuenta {label} no tiene credenciales OAuth válidas. Inicia sesión con Google primero.',
+    'account.missingCredMsg':
+      'La cuenta {label} no tiene credenciales OAuth válidas. Inicia sesión con Google primero.',
     'account.reauthBtn': 'Iniciar sesión',
-    'account.switchConfirmMsg': '¿Cambiar a la cuenta {email} y recargar esta ventana de VS Code?{activeNote}\nEsto actualiza las credenciales compartidas de Antigravity. Asegúrate de que no haya generación activa.',
+    'account.switchConfirmMsg':
+      '¿Cambiar a la cuenta {email} y recargar esta ventana de VS Code?{activeNote}\nEsto actualiza las credenciales compartidas de Antigravity. Asegúrate de que no haya generación activa.',
     'account.switchActiveNote': ' (Actual: {activeEmail})',
     'account.switchConfirmBtn': 'Cambiar y recargar ventana',
     'account.reloadUnavailable': 'No se pudo ejecutar la recarga de ventana de VS Code',
@@ -489,13 +536,14 @@ const MESSAGES = {
     'export.failed': 'No se pudo exportar la sesión: {err}',
     'export.saved': 'Sesión exportada a {path}'
   },
-  'fr': {
+  fr: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Déconnecté',
     'status.unknown': 'Inconnu',
     'status.noFolder': 'Aucun dossier ouvert',
     'status.noWorkspaceSession': 'Aucune session dans cet espace',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nAucun service local Antigravity détecté\nCliquer pour ouvrir le panneau',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nAucun service local Antigravity détecté\nCliquer pour ouvrir le panneau',
     'status.session': 'Session',
     'status.model': 'Modèle',
     'status.context': 'Contexte',
@@ -526,17 +574,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Activé',
     'session.autoTrackDetail': 'Suit automatiquement la dernière conversation active de cet espace',
     'session.pickPlaceholder': 'Sélectionner une session Antigravity',
-    'account.noneFound': 'Aucun compte enregistré. Connectez-vous ou importez le compte actif dans le panneau.',
+    'account.noneFound':
+      'Aucun compte enregistré. Connectez-vous ou importez le compte actif dans le panneau.',
     'account.currentTag': 'Actuel',
     'account.modeNoCred': 'Détecté · Sans identifiants',
     'account.modeReauth': 'Réauthentification requise',
     'account.modeOAuth': 'OAuth autorisé',
     'account.modeImported': 'Identifiants importés',
-    'account.pickPlaceholder': 'Choisir un compte Antigravity (met à jour les identifiants et recharge la fenêtre)',
+    'account.pickPlaceholder':
+      'Choisir un compte Antigravity (met à jour les identifiants et recharge la fenêtre)',
     'account.alreadyActive': 'Ce compte est déjà actif.',
-    'account.missingCredMsg': 'Le compte {label} n’a pas d’identifiants OAuth valides. Connectez-vous d’abord avec Google.',
+    'account.missingCredMsg':
+      'Le compte {label} n’a pas d’identifiants OAuth valides. Connectez-vous d’abord avec Google.',
     'account.reauthBtn': 'Se connecter',
-    'account.switchConfirmMsg': 'Basculer vers le compte {email} et recharger cette fenêtre VS Code ?{activeNote}\nCela met à jour les identifiants Antigravity partagés localement.',
+    'account.switchConfirmMsg':
+      'Basculer vers le compte {email} et recharger cette fenêtre VS Code ?{activeNote}\nCela met à jour les identifiants Antigravity partagés localement.',
     'account.switchActiveNote': ' (Actuel : {activeEmail})',
     'account.switchConfirmBtn': 'Basculer et recharger',
     'account.reloadUnavailable': 'Impossible d’exécuter le rechargement de la fenêtre VS Code',
@@ -562,13 +614,14 @@ const MESSAGES = {
     'export.failed': 'Échec de l’exportation de la session : {err}',
     'export.saved': 'Session exportée vers {path}'
   },
-  'de': {
+  de: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Getrennt',
     'status.unknown': 'Unbekannt',
     'status.noFolder': 'Kein Ordner geöffnet',
     'status.noWorkspaceSession': 'Keine Sitzung im Arbeitsbereich',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nKein laufender lokaler Antigravity-Dienst erkannt\nKlicken zum Öffnen',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nKein laufender lokaler Antigravity-Dienst erkannt\nKlicken zum Öffnen',
     'status.session': 'Sitzung',
     'status.model': 'Modell',
     'status.context': 'Kontext',
@@ -599,17 +652,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Aktiv',
     'session.autoTrackDetail': 'Folgt automatisch dem neuesten Gespräch in diesem Arbeitsbereich',
     'session.pickPlaceholder': 'Antigravity-Sitzung auswählen',
-    'account.noneFound': 'Keine gespeicherten Konten vorhanden. Melden Sie sich im Panel an oder importieren Sie das aktive Konto.',
+    'account.noneFound':
+      'Keine gespeicherten Konten vorhanden. Melden Sie sich im Panel an oder importieren Sie das aktive Konto.',
     'account.currentTag': 'Aktiv',
     'account.modeNoCred': 'Erkannt · Keine Anmeldedaten',
     'account.modeReauth': 'Erneute Anmeldung nötig',
     'account.modeOAuth': 'OAuth autorisiert',
     'account.modeImported': 'Importierte Anmeldedaten',
-    'account.pickPlaceholder': 'Antigravity-Konto auswählen (aktualisiert Anmeldedaten und lädt Fenster neu)',
+    'account.pickPlaceholder':
+      'Antigravity-Konto auswählen (aktualisiert Anmeldedaten und lädt Fenster neu)',
     'account.alreadyActive': 'Dieses Konto ist bereits aktiv.',
-    'account.missingCredMsg': 'Konto {label} hat keine gültigen OAuth-Anmeldedaten. Bitte zuerst mit Google anmelden.',
+    'account.missingCredMsg':
+      'Konto {label} hat keine gültigen OAuth-Anmeldedaten. Bitte zuerst mit Google anmelden.',
     'account.reauthBtn': 'Anmelden',
-    'account.switchConfirmMsg': 'Zu Konto {email} wechseln und dieses VS Code-Fenster neu laden?{activeNote}\nDadurch werden lokal geteilte Antigravity-Anmeldedaten aktualisiert.',
+    'account.switchConfirmMsg':
+      'Zu Konto {email} wechseln und dieses VS Code-Fenster neu laden?{activeNote}\nDadurch werden lokal geteilte Antigravity-Anmeldedaten aktualisiert.',
     'account.switchActiveNote': ' (Aktuell: {activeEmail})',
     'account.switchConfirmBtn': 'Wechseln & neu laden',
     'account.reloadUnavailable': 'VS Code-Befehl zum Neuladen des Fensters nicht verfügbar',
@@ -641,7 +698,8 @@ const MESSAGES = {
     'status.unknown': 'Desconhecido',
     'status.noFolder': 'Nenhuma pasta aberta',
     'status.noWorkspaceSession': 'Sem sessão neste workspace',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNenhum serviço local do Antigravity detectado\nClique para abrir o painel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNenhum serviço local do Antigravity detectado\nClique para abrir o painel',
     'status.session': 'Sessão',
     'status.model': 'Modelo',
     'status.context': 'Contexto',
@@ -678,11 +736,14 @@ const MESSAGES = {
     'account.modeReauth': 'Reautenticação necessária',
     'account.modeOAuth': 'OAuth autorizado',
     'account.modeImported': 'Credenciais importadas',
-    'account.pickPlaceholder': 'Selecione uma conta Antigravity (atualiza credenciais e recarrega a janela)',
+    'account.pickPlaceholder':
+      'Selecione uma conta Antigravity (atualiza credenciais e recarrega a janela)',
     'account.alreadyActive': 'Esta conta já está ativa.',
-    'account.missingCredMsg': 'A conta {label} não possui credenciais OAuth válidas. Faça login com o Google primeiro.',
+    'account.missingCredMsg':
+      'A conta {label} não possui credenciais OAuth válidas. Faça login com o Google primeiro.',
     'account.reauthBtn': 'Fazer login',
-    'account.switchConfirmMsg': 'Trocar para a conta {email} e recarregar esta janela do VS Code?{activeNote}\nIsso atualiza as credenciais locais compartilhadas do Antigravity.',
+    'account.switchConfirmMsg':
+      'Trocar para a conta {email} e recarregar esta janela do VS Code?{activeNote}\nIsso atualiza as credenciais locais compartilhadas do Antigravity.',
     'account.switchActiveNote': ' (Atual: {activeEmail})',
     'account.switchConfirmBtn': 'Trocar e recarregar',
     'account.reloadUnavailable': 'Não é possível chamar o comando de recarga do VS Code',
@@ -708,13 +769,14 @@ const MESSAGES = {
     'export.failed': 'Falha ao exportar a sessão: {err}',
     'export.saved': 'Sessão exportada para {path}'
   },
-  'it': {
+  it: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Disconnesso',
     'status.unknown': 'Sconosciuto',
     'status.noFolder': 'Nessuna cartella aperta',
     'status.noWorkspaceSession': 'Nessuna sessione nell’area di lavoro',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNessun servizio locale Antigravity rilevato\nFai clic per aprire il pannello',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNessun servizio locale Antigravity rilevato\nFai clic per aprire il pannello',
     'status.session': 'Sessione',
     'status.model': 'Modello',
     'status.context': 'Contesto',
@@ -743,7 +805,8 @@ const MESSAGES = {
     'session.autoTrack': 'Segui automaticamente la sessione attiva',
     'session.unpinDesc': 'Rimuovi blocco manuale',
     'session.enabledDesc': 'Attivo',
-    'session.autoTrackDetail': 'Segue automaticamente l’ultima conversazione in questa area di lavoro',
+    'session.autoTrackDetail':
+      'Segue automaticamente l’ultima conversazione in questa area di lavoro',
     'session.pickPlaceholder': 'Seleziona una sessione Antigravity',
     'account.noneFound': 'Nessun account salvato. Accedi o importa l’account attivo dal pannello.',
     'account.currentTag': 'Attuale',
@@ -751,11 +814,14 @@ const MESSAGES = {
     'account.modeReauth': 'Riautenticazione richiesta',
     'account.modeOAuth': 'OAuth autorizzato',
     'account.modeImported': 'Credenziali importate',
-    'account.pickPlaceholder': 'Seleziona un account Antigravity (aggiorna credenziali e ricarica finestra)',
+    'account.pickPlaceholder':
+      'Seleziona un account Antigravity (aggiorna credenziali e ricarica finestra)',
     'account.alreadyActive': 'Questo account è già attivo.',
-    'account.missingCredMsg': 'L’account {label} non dispone di credenziali OAuth valide. Accedi prima con Google.',
+    'account.missingCredMsg':
+      'L’account {label} non dispone di credenziali OAuth valide. Accedi prima con Google.',
     'account.reauthBtn': 'Accedi',
-    'account.switchConfirmMsg': 'Passare all’account {email} e ricaricare questa finestra di VS Code?{activeNote}\nLe credenziali locali condivise di Antigravity verranno aggiornate.',
+    'account.switchConfirmMsg':
+      'Passare all’account {email} e ricaricare questa finestra di VS Code?{activeNote}\nLe credenziali locali condivise di Antigravity verranno aggiornate.',
     'account.switchActiveNote': ' (Attuale: {activeEmail})',
     'account.switchConfirmBtn': 'Cambia e ricarica',
     'account.reloadUnavailable': 'Impossibile eseguire il comando di ricarica finestra',
@@ -781,13 +847,14 @@ const MESSAGES = {
     'export.failed': 'Esportazione della sessione non riuscita: {err}',
     'export.saved': 'Sessione esportata in {path}'
   },
-  'ru': {
+  ru: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Отключено',
     'status.unknown': 'Неизвестно',
     'status.noFolder': 'Папка не открыта',
     'status.noWorkspaceSession': 'Нет сессии в рабочей области',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nЛокальная служба Antigravity не обнаружена\nНажмите, чтобы открыть панель',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nЛокальная служба Antigravity не обнаружена\nНажмите, чтобы открыть панель',
     'status.session': 'Сессия',
     'status.model': 'Модель',
     'status.context': 'Контекст',
@@ -818,17 +885,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Включено',
     'session.autoTrackDetail': 'Следовать за последним диалогом текущей рабочей области',
     'session.pickPlaceholder': 'Выберите сессию Antigravity',
-    'account.noneFound': 'Нет сохранённых аккаунтов. Войдите или импортируйте активный аккаунт в панели.',
+    'account.noneFound':
+      'Нет сохранённых аккаунтов. Войдите или импортируйте активный аккаунт в панели.',
     'account.currentTag': 'Текущий',
     'account.modeNoCred': 'Обнаружен · Нет учётных данных',
     'account.modeReauth': 'Требуется повторный вход',
     'account.modeOAuth': 'OAuth авторизован',
     'account.modeImported': 'Импортированные данные',
-    'account.pickPlaceholder': 'Выберите аккаунт Antigravity (обновит учётные данные и перезагрузит окно)',
+    'account.pickPlaceholder':
+      'Выберите аккаунт Antigravity (обновит учётные данные и перезагрузит окно)',
     'account.alreadyActive': 'Этот аккаунт уже активен.',
-    'account.missingCredMsg': 'У аккаунта {label} нет действительных данных OAuth. Сначала выполните вход через Google.',
+    'account.missingCredMsg':
+      'У аккаунта {label} нет действительных данных OAuth. Сначала выполните вход через Google.',
     'account.reauthBtn': 'Войти',
-    'account.switchConfirmMsg': 'Переключиться на аккаунт {email} и перезагрузить окно VS Code?{activeNote}\nОбновятся локальные общие учётные данные Antigravity.',
+    'account.switchConfirmMsg':
+      'Переключиться на аккаунт {email} и перезагрузить окно VS Code?{activeNote}\nОбновятся локальные общие учётные данные Antigravity.',
     'account.switchActiveNote': ' (Текущий: {activeEmail})',
     'account.switchConfirmBtn': 'Переключить и перезагрузить',
     'account.reloadUnavailable': 'Не удалось вызвать команду перезагрузки окна VS Code',
@@ -854,13 +925,14 @@ const MESSAGES = {
     'export.failed': 'Не удалось экспортировать сеанс: {err}',
     'export.saved': 'Сеанс экспортирован в {path}'
   },
-  'uk': {
+  uk: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Від’єднано',
     'status.unknown': 'Невідомо',
     'status.noFolder': 'Теку не відкрито',
     'status.noWorkspaceSession': 'Немає сесії у робочій області',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nЛокальну службу Antigravity не виявлено\nНатисніть, щоб відкрити панель',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nЛокальну службу Antigravity не виявлено\nНатисніть, щоб відкрити панель',
     'status.session': 'Сесія',
     'status.model': 'Модель',
     'status.context': 'Контекст',
@@ -891,17 +963,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Увімкнено',
     'session.autoTrackDetail': 'Стежити за останнім діалогом цієї робочої області',
     'session.pickPlaceholder': 'Виберіть сесію Antigravity',
-    'account.noneFound': 'Немає збережених облікових записів. Увійдіть або імпортуйте поточний у панелі.',
+    'account.noneFound':
+      'Немає збережених облікових записів. Увійдіть або імпортуйте поточний у панелі.',
     'account.currentTag': 'Поточний',
     'account.modeNoCred': 'Виявлено · Без облікових даних',
     'account.modeReauth': 'Потрібна повторна авторизація',
     'account.modeOAuth': 'OAuth авторизовано',
     'account.modeImported': 'Імпортовані дані',
-    'account.pickPlaceholder': 'Виберіть обліковий запис Antigravity (оновить дані й перезавантажить вікно)',
+    'account.pickPlaceholder':
+      'Виберіть обліковий запис Antigravity (оновить дані й перезавантажить вікно)',
     'account.alreadyActive': 'Цей обліковий запис уже активний.',
-    'account.missingCredMsg': 'Обліковий запис {label} не має дійсних даних OAuth. Спочатку увійдіть через Google.',
+    'account.missingCredMsg':
+      'Обліковий запис {label} не має дійсних даних OAuth. Спочатку увійдіть через Google.',
     'account.reauthBtn': 'Увійти',
-    'account.switchConfirmMsg': 'Перейти на обліковий запис {email} і перезавантажити вікно VS Code?{activeNote}\nБуде оновлено локальні спільні дані Antigravity.',
+    'account.switchConfirmMsg':
+      'Перейти на обліковий запис {email} і перезавантажити вікно VS Code?{activeNote}\nБуде оновлено локальні спільні дані Antigravity.',
     'account.switchActiveNote': ' (Поточний: {activeEmail})',
     'account.switchConfirmBtn': 'Перемкнути й перезавантажити',
     'account.reloadUnavailable': 'Неможливо виконати перезавантаження вікна VS Code',
@@ -927,13 +1003,14 @@ const MESSAGES = {
     'export.failed': 'Не вдалося експортувати сеанс: {err}',
     'export.saved': 'Сеанс експортовано до {path}'
   },
-  'ar': {
+  ar: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'غير متصل',
     'status.unknown': 'غير معروف',
     'status.noFolder': 'لا يوجد مجلد مفتوح',
     'status.noWorkspaceSession': 'لا توجد جلسة في مساحة العمل',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nلم يتم اكتشاف خدمة Antigravity محلية نشطة\nانقر لفتح اللوحة',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nلم يتم اكتشاف خدمة Antigravity محلية نشطة\nانقر لفتح اللوحة',
     'status.session': 'الجلسة',
     'status.model': 'النموذج',
     'status.context': 'السياق',
@@ -970,11 +1047,14 @@ const MESSAGES = {
     'account.modeReauth': 'يتطلب إعادة تسجيل الدخول',
     'account.modeOAuth': 'مفوض عبر OAuth',
     'account.modeImported': 'بيانات مستوردة',
-    'account.pickPlaceholder': 'اختر حساب Antigravity للتبديل (سيحدث بيانات الاعتماد ويعيد تحميل النافذة)',
+    'account.pickPlaceholder':
+      'اختر حساب Antigravity للتبديل (سيحدث بيانات الاعتماد ويعيد تحميل النافذة)',
     'account.alreadyActive': 'هذا الحساب نشط بالفعل.',
-    'account.missingCredMsg': 'الحساب {label} لا يملك بيانات OAuth صالحة. سجّل الدخول عبر Google أولاً.',
+    'account.missingCredMsg':
+      'الحساب {label} لا يملك بيانات OAuth صالحة. سجّل الدخول عبر Google أولاً.',
     'account.reauthBtn': 'تسجيل الدخول',
-    'account.switchConfirmMsg': 'هل تريد التبديل إلى الحساب {email} وإعادة تحميل نافذة VS Code هذه؟{activeNote}\nسيؤدي ذلك لتحديث بيانات Antigravity المحلية المشتركة.',
+    'account.switchConfirmMsg':
+      'هل تريد التبديل إلى الحساب {email} وإعادة تحميل نافذة VS Code هذه؟{activeNote}\nسيؤدي ذلك لتحديث بيانات Antigravity المحلية المشتركة.',
     'account.switchActiveNote': ' (الحالي: {activeEmail})',
     'account.switchConfirmBtn': 'تبديل وإعادة تحميل',
     'account.reloadUnavailable': 'تعذر استدعاء أمر إعادة تحميل نافذة VS Code',
@@ -1000,13 +1080,14 @@ const MESSAGES = {
     'export.failed': 'تعذر تصدير الجلسة: {err}',
     'export.saved': 'تم تصدير الجلسة إلى {path}'
   },
-  'hi': {
+  hi: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'डिस्कनेक्ट',
     'status.unknown': 'अज्ञात',
     'status.noFolder': 'कोई फ़ोल्डर नहीं खुला',
     'status.noWorkspaceSession': 'इस कार्यक्षेत्र में कोई सत्र नहीं',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nकोई चलती हुई Antigravity स्थानीय सेवा नहीं मिली\nपैनल खोलने के लिए क्लिक करें',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nकोई चलती हुई Antigravity स्थानीय सेवा नहीं मिली\nपैनल खोलने के लिए क्लिक करें',
     'status.session': 'सत्र',
     'status.model': 'मॉडल',
     'status.context': 'संदर्भ',
@@ -1037,17 +1118,21 @@ const MESSAGES = {
     'session.enabledDesc': 'सक्रिय',
     'session.autoTrackDetail': 'इस कार्यक्षेत्र की नवीनतम बातचीत का स्वतः अनुसरण करें',
     'session.pickPlaceholder': 'निगरानी के लिए Antigravity सत्र चुनें',
-    'account.noneFound': 'कोई सहेजा गया खाता नहीं मिला। पैनल से साइन इन करें या सक्रिय खाता आयात करें।',
+    'account.noneFound':
+      'कोई सहेजा गया खाता नहीं मिला। पैनल से साइन इन करें या सक्रिय खाता आयात करें।',
     'account.currentTag': 'वर्तमान',
     'account.modeNoCred': 'पहचाना गया · कोई क्रेडेंशियल नहीं',
     'account.modeReauth': 'पुनः प्रमाणीकरण आवश्यक',
     'account.modeOAuth': 'OAuth अधिकृत',
     'account.modeImported': 'आयातित क्रेडेंशियल',
-    'account.pickPlaceholder': 'बदलने के लिए Antigravity खाता चुनें (क्रेडेंशियल अपडेट कर विंडो रीलोड करेगा)',
+    'account.pickPlaceholder':
+      'बदलने के लिए Antigravity खाता चुनें (क्रेडेंशियल अपडेट कर विंडो रीलोड करेगा)',
     'account.alreadyActive': 'यह खाता पहले से सक्रिय है।',
-    'account.missingCredMsg': 'खाते {label} में वैध OAuth क्रेडेंशियल नहीं हैं। कृपया पहले Google साइन इन पूरा करें।',
+    'account.missingCredMsg':
+      'खाते {label} में वैध OAuth क्रेडेंशियल नहीं हैं। कृपया पहले Google साइन इन पूरा करें।',
     'account.reauthBtn': 'साइन इन करें',
-    'account.switchConfirmMsg': 'क्या खाते {email} पर स्विच कर इस VS Code विंडो को रीलोड करें?{activeNote}\nइससे साझा स्थानीय Antigravity क्रेडेंशियल अपडेट होंगे।',
+    'account.switchConfirmMsg':
+      'क्या खाते {email} पर स्विच कर इस VS Code विंडो को रीलोड करें?{activeNote}\nइससे साझा स्थानीय Antigravity क्रेडेंशियल अपडेट होंगे।',
     'account.switchActiveNote': ' (वर्तमान: {activeEmail})',
     'account.switchConfirmBtn': 'स्विच और रीलोड करें',
     'account.reloadUnavailable': 'VS Code विंडो रीलोड कमांड उपलब्ध नहीं है',
@@ -1073,13 +1158,14 @@ const MESSAGES = {
     'export.failed': 'सत्र निर्यात करने में विफल: {err}',
     'export.saved': 'सत्र {path} पर निर्यात किया गया'
   },
-  'id': {
+  id: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Terputus',
     'status.unknown': 'Tidak diketahui',
     'status.noFolder': 'Tidak ada folder terbuka',
     'status.noWorkspaceSession': 'Tidak ada sesi di workspace ini',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nLayanan lokal Antigravity tidak terdeteksi\nKlik untuk membuka panel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nLayanan lokal Antigravity tidak terdeteksi\nKlik untuk membuka panel',
     'status.session': 'Sesi',
     'status.model': 'Model',
     'status.context': 'Konteks',
@@ -1116,11 +1202,14 @@ const MESSAGES = {
     'account.modeReauth': 'Perlu otorisasi ulang',
     'account.modeOAuth': 'OAuth terotorisasi',
     'account.modeImported': 'Kredensial diimpor',
-    'account.pickPlaceholder': 'Pilih akun Antigravity (memperbarui kredensial dan memuat ulang jendela)',
+    'account.pickPlaceholder':
+      'Pilih akun Antigravity (memperbarui kredensial dan memuat ulang jendela)',
     'account.alreadyActive': 'Akun ini sudah aktif.',
-    'account.missingCredMsg': 'Akun {label} tidak memiliki kredensial OAuth yang valid. Masuk dengan Google terlebih dahulu.',
+    'account.missingCredMsg':
+      'Akun {label} tidak memiliki kredensial OAuth yang valid. Masuk dengan Google terlebih dahulu.',
     'account.reauthBtn': 'Masuk',
-    'account.switchConfirmMsg': 'Beralih ke akun {email} dan muat ulang jendela VS Code ini?{activeNote}\nIni memperbarui kredensial lokal Antigravity bersama.',
+    'account.switchConfirmMsg':
+      'Beralih ke akun {email} dan muat ulang jendela VS Code ini?{activeNote}\nIni memperbarui kredensial lokal Antigravity bersama.',
     'account.switchActiveNote': ' (Saat ini: {activeEmail})',
     'account.switchConfirmBtn': 'Beralih & Muat Ulang',
     'account.reloadUnavailable': 'Tidak dapat menjalankan perintah muat ulang jendela VS Code',
@@ -1146,13 +1235,14 @@ const MESSAGES = {
     'export.failed': 'Gagal mengekspor sesi: {err}',
     'export.saved': 'Sesi diekspor ke {path}'
   },
-  'vi': {
+  vi: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Chưa kết nối',
     'status.unknown': 'Không rõ',
     'status.noFolder': 'Chưa mở thư mục',
     'status.noWorkspaceSession': 'Không có phiên trong thư mục này',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nKhông phát hiện dịch vụ cục bộ Antigravity đang chạy\nNhấp để mở bảng điều khiển',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nKhông phát hiện dịch vụ cục bộ Antigravity đang chạy\nNhấp để mở bảng điều khiển',
     'status.session': 'Phiên',
     'status.model': 'Mô hình',
     'status.context': 'Ngữ cảnh',
@@ -1183,17 +1273,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Đang bật',
     'session.autoTrackDetail': 'Tự động theo dõi cuộc trò chuyện mới nhất trong thư mục này',
     'session.pickPlaceholder': 'Chọn phiên Antigravity để theo dõi',
-    'account.noneFound': 'Chưa có tài khoản nào. Hãy đăng nhập hoặc nhập tài khoản hiện tại trong bảng.',
+    'account.noneFound':
+      'Chưa có tài khoản nào. Hãy đăng nhập hoặc nhập tài khoản hiện tại trong bảng.',
     'account.currentTag': 'Hiện tại',
     'account.modeNoCred': 'Đã phát hiện · Không có thông tin xác thực',
     'account.modeReauth': 'Cần đăng nhập lại',
     'account.modeOAuth': 'Đã ủy quyền OAuth',
     'account.modeImported': 'Đã nhập thông tin xác thực',
-    'account.pickPlaceholder': 'Chọn tài khoản Antigravity (cập nhật thông tin xác thực và tải lại cửa sổ)',
+    'account.pickPlaceholder':
+      'Chọn tài khoản Antigravity (cập nhật thông tin xác thực và tải lại cửa sổ)',
     'account.alreadyActive': 'Tài khoản này đang hoạt động.',
-    'account.missingCredMsg': 'Tài khoản {label} không có thông tin OAuth hợp lệ. Vui lòng đăng nhập Google trước.',
+    'account.missingCredMsg':
+      'Tài khoản {label} không có thông tin OAuth hợp lệ. Vui lòng đăng nhập Google trước.',
     'account.reauthBtn': 'Đăng nhập',
-    'account.switchConfirmMsg': 'Chuyển sang tài khoản {email} và tải lại cửa sổ VS Code này?{activeNote}\nThao tác này sẽ cập nhật thông tin xác thực Antigravity dùng chung.',
+    'account.switchConfirmMsg':
+      'Chuyển sang tài khoản {email} và tải lại cửa sổ VS Code này?{activeNote}\nThao tác này sẽ cập nhật thông tin xác thực Antigravity dùng chung.',
     'account.switchActiveNote': ' (Hiện tại: {activeEmail})',
     'account.switchConfirmBtn': 'Chuyển & Tải lại',
     'account.reloadUnavailable': 'Không thể gọi lệnh tải lại cửa sổ VS Code',
@@ -1219,13 +1313,14 @@ const MESSAGES = {
     'export.failed': 'Xuất phiên thất bại: {err}',
     'export.saved': 'Đã xuất phiên tới {path}'
   },
-  'th': {
+  th: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'ไม่ได้เชื่อมต่อ',
     'status.unknown': 'ไม่ทราบ',
     'status.noFolder': 'ยังไม่ได้เปิดโฟลเดอร์',
     'status.noWorkspaceSession': 'ไม่มีเซสชันในพื้นที่ทำงานนี้',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nไม่พบบริการ Antigravity ในเครื่องที่กำลังทำงาน\nคลิกเพื่อเปิดแผง',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nไม่พบบริการ Antigravity ในเครื่องที่กำลังทำงาน\nคลิกเพื่อเปิดแผง',
     'status.session': 'เซสชัน',
     'status.model': 'โมเดล',
     'status.context': 'บริบท',
@@ -1264,9 +1359,11 @@ const MESSAGES = {
     'account.modeImported': 'นำเข้าข้อมูลรับรองแล้ว',
     'account.pickPlaceholder': 'เลือกบัญชี Antigravity (จะอัปเดตข้อมูลรับรองและโหลดหน้าต่างใหม่)',
     'account.alreadyActive': 'บัญชีนี้กำลังใช้งานอยู่แล้ว',
-    'account.missingCredMsg': 'บัญชี {label} ไม่มีข้อมูล OAuth ที่ถูกต้อง กรุณาเข้าสู่ระบบด้วย Google ก่อน',
+    'account.missingCredMsg':
+      'บัญชี {label} ไม่มีข้อมูล OAuth ที่ถูกต้อง กรุณาเข้าสู่ระบบด้วย Google ก่อน',
     'account.reauthBtn': 'เข้าสู่ระบบ',
-    'account.switchConfirmMsg': 'สลับไปยังบัญชี {email} และโหลดหน้าต่าง VS Code นี้ใหม่หรือไม่?{activeNote}\nการสลับจะอัปเดตข้อมูลรับรอง Antigravity ที่ใช้ร่วมกันในเครื่อง',
+    'account.switchConfirmMsg':
+      'สลับไปยังบัญชี {email} และโหลดหน้าต่าง VS Code นี้ใหม่หรือไม่?{activeNote}\nการสลับจะอัปเดตข้อมูลรับรอง Antigravity ที่ใช้ร่วมกันในเครื่อง',
     'account.switchActiveNote': ' (ปัจจุบัน: {activeEmail})',
     'account.switchConfirmBtn': 'สลับและโหลดใหม่',
     'account.reloadUnavailable': 'ไม่สามารถเรียกคำสั่งโหลดหน้าต่าง VS Code ใหม่ได้',
@@ -1292,13 +1389,14 @@ const MESSAGES = {
     'export.failed': 'ส่งออกเซสชันไม่สำเร็จ: {err}',
     'export.saved': 'ส่งออกเซสชันไปยัง {path} แล้ว'
   },
-  'tr': {
+  tr: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Bağlı değil',
     'status.unknown': 'Bilinmiyor',
     'status.noFolder': 'Açık klasör yok',
     'status.noWorkspaceSession': 'Bu çalışma alanında oturum yok',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nÇalışan yerel Antigravity servisi bulunamadı\nPaneli açmak için tıklayın',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nÇalışan yerel Antigravity servisi bulunamadı\nPaneli açmak için tıklayın',
     'status.session': 'Oturum',
     'status.model': 'Model',
     'status.context': 'Bağlam',
@@ -1335,11 +1433,14 @@ const MESSAGES = {
     'account.modeReauth': 'Yeniden yetkilendirme gerekli',
     'account.modeOAuth': 'OAuth yetkili',
     'account.modeImported': 'İçe aktarılan kimlik bilgisi',
-    'account.pickPlaceholder': 'Antigravity hesabı seçin (kimlik bilgilerini günceller ve pencereyi yeniler)',
+    'account.pickPlaceholder':
+      'Antigravity hesabı seçin (kimlik bilgilerini günceller ve pencereyi yeniler)',
     'account.alreadyActive': 'Bu hesap zaten aktif.',
-    'account.missingCredMsg': '{label} hesabında geçerli OAuth kimlik bilgisi yok. Önce Google ile giriş yapın.',
+    'account.missingCredMsg':
+      '{label} hesabında geçerli OAuth kimlik bilgisi yok. Önce Google ile giriş yapın.',
     'account.reauthBtn': 'Giriş Yap',
-    'account.switchConfirmMsg': '{email} hesabına geçip bu VS Code penceresi yeniden yüklensin mi?{activeNote}\nPaylaşılan yerel Antigravity kimlik bilgileri güncellenecektir.',
+    'account.switchConfirmMsg':
+      '{email} hesabına geçip bu VS Code penceresi yeniden yüklensin mi?{activeNote}\nPaylaşılan yerel Antigravity kimlik bilgileri güncellenecektir.',
     'account.switchActiveNote': ' (Geçerli: {activeEmail})',
     'account.switchConfirmBtn': 'Değiştir ve Yenile',
     'account.reloadUnavailable': 'VS Code pencere yenileme komutu çağrılamıyor',
@@ -1365,13 +1466,14 @@ const MESSAGES = {
     'export.failed': 'Oturum dışa aktarılamadı: {err}',
     'export.saved': 'Oturum {path} konumuna dışa aktarıldı'
   },
-  'nl': {
+  nl: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Niet verbonden',
     'status.unknown': 'Onbekend',
     'status.noFolder': 'Geen map geopend',
     'status.noWorkspaceSession': 'Geen sessie in deze werkruimte',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nGeen actieve lokale Antigravity-service gevonden\nKlik om paneel te openen',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nGeen actieve lokale Antigravity-service gevonden\nKlik om paneel te openen',
     'status.session': 'Sessie',
     'status.model': 'Model',
     'status.context': 'Context',
@@ -1402,17 +1504,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Ingeschakeld',
     'session.autoTrackDetail': 'Volgt automatisch het nieuwste gesprek in deze werkruimte',
     'session.pickPlaceholder': 'Kies een Antigravity-sessie',
-    'account.noneFound': 'Geen opgeslagen accounts. Meld je aan of importeer het actieve account in het paneel.',
+    'account.noneFound':
+      'Geen opgeslagen accounts. Meld je aan of importeer het actieve account in het paneel.',
     'account.currentTag': 'Huidig',
     'account.modeNoCred': 'Gedetecteerd · Geen inloggegevens',
     'account.modeReauth': 'Opnieuw aanmelden vereist',
     'account.modeOAuth': 'OAuth geautoriseerd',
     'account.modeImported': 'Geïmporteerde inloggegevens',
-    'account.pickPlaceholder': 'Kies een Antigravity-account (werkt inloggegevens bij en herlaadt venster)',
+    'account.pickPlaceholder':
+      'Kies een Antigravity-account (werkt inloggegevens bij en herlaadt venster)',
     'account.alreadyActive': 'Dit account is al actief.',
-    'account.missingCredMsg': 'Account {label} heeft geen geldige OAuth-gegevens. Meld je eerst aan met Google.',
+    'account.missingCredMsg':
+      'Account {label} heeft geen geldige OAuth-gegevens. Meld je eerst aan met Google.',
     'account.reauthBtn': 'Aanmelden',
-    'account.switchConfirmMsg': 'Overschakelen naar account {email} en dit VS Code-venster herladen?{activeNote}\nDit werkt gedeelde lokale Antigravity-inloggegevens bij.',
+    'account.switchConfirmMsg':
+      'Overschakelen naar account {email} en dit VS Code-venster herladen?{activeNote}\nDit werkt gedeelde lokale Antigravity-inloggegevens bij.',
     'account.switchActiveNote': ' (Huidig: {activeEmail})',
     'account.switchConfirmBtn': 'Wisselen en herladen',
     'account.reloadUnavailable': 'Kan VS Code-herlaadopdracht niet uitvoeren',
@@ -1438,13 +1544,14 @@ const MESSAGES = {
     'export.failed': 'Kan sessie niet exporteren: {err}',
     'export.saved': 'Sessie geëxporteerd naar {path}'
   },
-  'pl': {
+  pl: {
     'app.name': 'Antigravity Context Viewer',
     'status.disconnected': 'Rozłączono',
     'status.unknown': 'Nieznany',
     'status.noFolder': 'Brak otwartego folderu',
     'status.noWorkspaceSession': 'Brak sesji w tym obszarze roboczym',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nNie wykryto działającej lokalnej usługi Antigravity\nKliknij, aby otworzyć panel',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nNie wykryto działającej lokalnej usługi Antigravity\nKliknij, aby otworzyć panel',
     'status.session': 'Sesja',
     'status.model': 'Model',
     'status.context': 'Kontekst',
@@ -1481,11 +1588,14 @@ const MESSAGES = {
     'account.modeReauth': 'Wymagane ponowne logowanie',
     'account.modeOAuth': 'Autoryzacja OAuth',
     'account.modeImported': 'Zaimportowane poświadczenia',
-    'account.pickPlaceholder': 'Wybierz konto Antigravity (zaktualizuje poświadczenia i przeładuje okno)',
+    'account.pickPlaceholder':
+      'Wybierz konto Antigravity (zaktualizuje poświadczenia i przeładuje okno)',
     'account.alreadyActive': 'To konto jest już aktywne.',
-    'account.missingCredMsg': 'Konto {label} nie ma ważnych poświadczeń OAuth. Najpierw zaloguj się przez Google.',
+    'account.missingCredMsg':
+      'Konto {label} nie ma ważnych poświadczeń OAuth. Najpierw zaloguj się przez Google.',
     'account.reauthBtn': 'Zaloguj się',
-    'account.switchConfirmMsg': 'Przełączyć na konto {email} i przeładować to okno VS Code?{activeNote}\nZaktualizuje to współdzielone lokalne poświadczenia Antigravity.',
+    'account.switchConfirmMsg':
+      'Przełączyć na konto {email} i przeładować to okno VS Code?{activeNote}\nZaktualizuje to współdzielone lokalne poświadczenia Antigravity.',
     'account.switchActiveNote': ' (Bieżące: {activeEmail})',
     'account.switchConfirmBtn': 'Przełącz i przeładuj',
     'account.reloadUnavailable': 'Nie można wywołać polecenia przeładowania okna VS Code',
@@ -1517,7 +1627,8 @@ const MESSAGES = {
     'status.unknown': 'Ukjent',
     'status.noFolder': 'Ingen mappe åpen',
     'status.noWorkspaceSession': 'Ingen økt i arbeidsområdet',
-    'status.disconnectedTooltip': 'Antigravity Context Viewer\nIngen kjørende lokal Antigravity-tjeneste oppdaget\nKlikk for å åpne panelet',
+    'status.disconnectedTooltip':
+      'Antigravity Context Viewer\nIngen kjørende lokal Antigravity-tjeneste oppdaget\nKlikk for å åpne panelet',
     'status.session': 'Økt',
     'status.model': 'Modell',
     'status.context': 'Kontekst',
@@ -1548,17 +1659,21 @@ const MESSAGES = {
     'session.enabledDesc': 'Aktivert nå',
     'session.autoTrackDetail': 'Følg siste aktive samtale i dette arbeidsområdet',
     'session.pickPlaceholder': 'Velg en Antigravity-økt å overvåke',
-    'account.noneFound': 'Ingen lagrede kontoer funnet. Åpne Antigravity Context Viewer for å logge inn eller importere den aktive kontoen.',
+    'account.noneFound':
+      'Ingen lagrede kontoer funnet. Åpne Antigravity Context Viewer for å logge inn eller importere den aktive kontoen.',
     'account.currentTag': 'Nåværende',
     'account.modeNoCred': 'Oppdaget · Ingen legitimasjon',
     'account.modeReauth': 'Ny innlogging kreves',
     'account.modeOAuth': 'OAuth-autorisert',
     'account.modeImported': 'Importert legitimasjon',
-    'account.pickPlaceholder': 'Velg en Antigravity-konto å bytte til (oppdaterer legitimasjon og laster vinduet på nytt)',
+    'account.pickPlaceholder':
+      'Velg en Antigravity-konto å bytte til (oppdaterer legitimasjon og laster vinduet på nytt)',
     'account.alreadyActive': 'Denne kontoen er allerede aktiv.',
-    'account.missingCredMsg': 'Kontoen {label} mangler gyldig OAuth-legitimasjon og kan ikke byttes direkte. Logg inn med Google først for å lagre legitimasjon.',
+    'account.missingCredMsg':
+      'Kontoen {label} mangler gyldig OAuth-legitimasjon og kan ikke byttes direkte. Logg inn med Google først for å lagre legitimasjon.',
     'account.reauthBtn': 'Logg inn',
-    'account.switchConfirmMsg': 'Bytte til kontoen {email} og laste dette VS Code-vinduet på nytt?{activeNote}\nDette oppdaterer delt lokal Antigravity-legitimasjon på tvers av vinduer. Kontroller at ingen generering pågår.',
+    'account.switchConfirmMsg':
+      'Bytte til kontoen {email} og laste dette VS Code-vinduet på nytt?{activeNote}\nDette oppdaterer delt lokal Antigravity-legitimasjon på tvers av vinduer. Kontroller at ingen generering pågår.',
     'account.switchActiveNote': ' (Nåværende: {activeEmail})',
     'account.switchConfirmBtn': 'Bytt og last vinduet på nytt',
     'account.reloadUnavailable': 'Kan ikke kjøre kommandoen for å laste VS Code-vinduet på nytt',
@@ -1596,13 +1711,24 @@ function resolveVscodeLang(rawLang) {
   let resolved = 'en';
   if (s) {
     const low = s.toLowerCase();
-    if (low === 'zh-tw' || low === 'zh-hk' || low === 'zh-mo' || low.startsWith('zh-hant')) resolved = 'zh-TW';
-    else if (low === 'zh' || low === 'zh-cn' || low === 'zh-sg' || low.startsWith('zh-hans') || low.startsWith('zh-')) resolved = 'zh-CN';
+    if (low === 'zh-tw' || low === 'zh-hk' || low === 'zh-mo' || low.startsWith('zh-hant'))
+      resolved = 'zh-TW';
+    else if (
+      low === 'zh' ||
+      low === 'zh-cn' ||
+      low === 'zh-sg' ||
+      low.startsWith('zh-hans') ||
+      low.startsWith('zh-')
+    )
+      resolved = 'zh-CN';
     else if (low === 'pt-br' || low.startsWith('pt')) resolved = 'pt-BR';
-    else if (low === 'nb' || low.startsWith('nb-') || low === 'no' || low.startsWith('no-')) resolved = 'nb-NO';
+    else if (low === 'nb' || low.startsWith('nb-') || low === 'no' || low.startsWith('no-'))
+      resolved = 'nb-NO';
     else {
       const base = low.split('-')[0];
-      const exact = SUPPORTED_VSCODE_LOCALES.find(c => c.toLowerCase() === low || c.toLowerCase() === base);
+      const exact = SUPPORTED_VSCODE_LOCALES.find(
+        (c) => c.toLowerCase() === low || c.toLowerCase() === base
+      );
       resolved = exact || 'en';
     }
   }
@@ -1621,7 +1747,9 @@ function t(rawLang, key, params = null) {
   let template = dict[key];
   if (typeof template !== 'string') template = MESSAGES.en[key] || key;
   if (params && typeof params === 'object') {
-    template = template.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined && params[k] !== null ? String(params[k]) : ''));
+    template = template.replace(/\{(\w+)\}/g, (_, k) =>
+      params[k] !== undefined && params[k] !== null ? String(params[k]) : ''
+    );
   }
   return template;
 }
@@ -1645,7 +1773,13 @@ function getWebviewLocaleStrings(rawLang) {
 function normalizePanelLocaleCode(rawLang) {
   if (typeof rawLang !== 'string') return null;
   const trimmed = rawLang.trim();
-  if (!trimmed || trimmed.includes('..') || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('\0')) {
+  if (
+    !trimmed ||
+    trimmed.includes('..') ||
+    trimmed.includes('/') ||
+    trimmed.includes('\\') ||
+    trimmed.includes('\0')
+  ) {
     return null;
   }
   if (!SAFE_RAW_LOCALE_RE.test(trimmed)) return null;
@@ -1666,7 +1800,8 @@ function loadPanelLocaleBundle(rawLang, runtimeDir, options = {}) {
   if (!canonical) {
     if (trimmed) {
       const low = trimmed.toLowerCase().replace(/_/g, '-');
-      const isBuiltin = low === 'en' || low.startsWith('en-') || low === 'zh' || low.startsWith('zh-');
+      const isBuiltin =
+        low === 'en' || low.startsWith('en-') || low === 'zh' || low.startsWith('zh-');
       if (!isBuiltin) {
         localeCacheStats.panelRejected += 1;
       }
@@ -1705,7 +1840,7 @@ function loadPanelLocaleBundle(rawLang, runtimeDir, options = {}) {
           return frozen;
         }
       }
-    } catch { }
+    } catch {}
   }
   return null;
 }

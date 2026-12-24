@@ -14,7 +14,10 @@ const collector = require('../lib/meter-collector');
 const liveHost = require('../lib/live-host');
 const meterMain = require('../lib/meter-main');
 
-const RENDERER_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+const RENDERER_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+  'utf8'
+);
 
 function encodeVarint(n) {
   let v = BigInt(n >>> 0);
@@ -36,7 +39,14 @@ function encodeVarintField(fieldNum, val) {
   return Buffer.concat([encodeVarint((fieldNum << 3) | 0), encodeVarint(val)]);
 }
 
-function buildGenMetadataRowBlob({ stepIndex = 1, responseId = 'bot-1', model = 'gemini-4-hydrogen', modelLabel = 'Gemini 4 Hydrogen (High)', ttftSec = 1, streamSec = 2 } = {}) {
+function buildGenMetadataRowBlob({
+  stepIndex = 1,
+  responseId = 'bot-1',
+  model = 'gemini-4-hydrogen',
+  modelLabel = 'Gemini 4 Hydrogen (High)',
+  ttftSec = 1,
+  streamSec = 2
+} = {}) {
   const f4 = encodeLenField(7, responseId);
   const f11 = encodeVarintField(1, ttftSec);
   const f12 = encodeVarintField(1, streamSec);
@@ -47,13 +57,15 @@ function buildGenMetadataRowBlob({ stepIndex = 1, responseId = 'bot-1', model = 
     encodeLenField(19, model),
     encodeLenField(21, modelLabel)
   ]);
-  return Buffer.concat([
-    encodeLenField(1, metaMsg),
-    encodeVarintField(2, stepIndex)
-  ]);
+  return Buffer.concat([encodeLenField(1, metaMsg), encodeVarintField(2, stepIndex)]);
 }
 
-function buildTrajectoryMetadataBlob({ subagentType = 'research', subagentRole = 'Code Explorer', parentCascadeId = '', rootCascadeId = '' } = {}) {
+function buildTrajectoryMetadataBlob({
+  subagentType = 'research',
+  subagentRole = 'Code Explorer',
+  parentCascadeId = '',
+  rootCascadeId = ''
+} = {}) {
   const parts = [];
   if (subagentType || subagentRole) {
     const f4 = Buffer.concat([
@@ -67,7 +79,10 @@ function buildTrajectoryMetadataBlob({ subagentType = 'research', subagentRole =
   return Buffer.concat(parts);
 }
 
-function createV089DomSandbox({ reducedMotion = false, pathname = '/c/11111111-1111-1111-1111-111111111111' } = {}) {
+function createV089DomSandbox({
+  reducedMotion = false,
+  pathname = '/c/11111111-1111-1111-1111-111111111111'
+} = {}) {
   const elements = new Map();
   const docElements = new Map();
   const listeners = new Map();
@@ -80,19 +95,34 @@ function createV089DomSandbox({ reducedMotion = false, pathname = '/c/11111111-1
       style: {
         display: '',
         opacity: '',
-        setProperty(k, v) { props.set(k, v); },
-        removeProperty(k) { props.delete(k); },
-        getPropertyValue(k) { return props.get(k) || ''; }
+        setProperty(k, v) {
+          props.set(k, v);
+        },
+        removeProperty(k) {
+          props.delete(k);
+        },
+        getPropertyValue(k) {
+          return props.get(k) || '';
+        }
       },
       children: [],
       hidden: false,
       disabled: false,
       textContent: '',
       scrollTop: 0,
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v)); if (v) docElements.set(String(v), node); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v));
+        if (v) docElements.set(String(v), node);
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(c) {
           const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -100,7 +130,7 @@ function createV089DomSandbox({ reducedMotion = false, pathname = '/c/11111111-1
           attrs.set('class', cur.join(' '));
         },
         remove(c) {
-          const cur = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
+          const cur = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
           attrs.set('class', cur.join(' '));
         },
         contains(c) {
@@ -115,9 +145,13 @@ function createV089DomSandbox({ reducedMotion = false, pathname = '/c/11111111-1
         attrs.set(k, String(v));
         if (k === 'id' && v) docElements.set(String(v), node);
       },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
-      remove() { },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      remove() {},
       appendChild(x) {
         if (x) {
           x.parentElement = node;
@@ -128,15 +162,23 @@ function createV089DomSandbox({ reducedMotion = false, pathname = '/c/11111111-1
       },
       contains(target) {
         if (target === node) return true;
-        return node.children.some(c => c.contains?.(target));
+        return node.children.some((c) => c.contains?.(target));
       },
-      matches() { return false; },
+      matches() {
+        return false;
+      },
       replaceChildren(...items) {
         node.children = [];
         for (const it of items) node.appendChild(it);
       },
       querySelectorAll(sel) {
-        if (sel === '[data-i18n]' || sel === '[data-i18n-title]' || sel === '[data-i18n-placeholder]' || sel === '[data-i18n-aria]') return [];
+        if (
+          sel === '[data-i18n]' ||
+          sel === '[data-i18n-title]' ||
+          sel === '[data-i18n-placeholder]' ||
+          sel === '[data-i18n-aria]'
+        )
+          return [];
         const out = [];
         const walk = (n) => {
           if (!n) return;
@@ -146,16 +188,22 @@ function createV089DomSandbox({ reducedMotion = false, pathname = '/c/11111111-1
         node.children.forEach(walk);
         return out;
       },
-      click() { listeners.get(node)?.get('click')?.(); },
-      getBoundingClientRect() { return { left: 100, top: 100, width: 120, height: 24, right: 220, bottom: 124 }; },
-      trigger(type, ev = {}) { listeners.get(node)?.get(type)?.(ev); }
+      click() {
+        listeners.get(node)?.get('click')?.();
+      },
+      getBoundingClientRect() {
+        return { left: 100, top: 100, width: 120, height: 24, right: 220, bottom: 124 };
+      },
+      trigger(type, ev = {}) {
+        listeners.get(node)?.get(type)?.(ev);
+      }
     };
     return node;
   }
 
   const host = makeEl();
   host.attachShadow = () => ({
-    set innerHTML(_v) { },
+    set innerHTML(_v) {},
     getElementById(id) {
       if (!elements.has(id)) {
         const elNode = makeEl();
@@ -164,7 +212,9 @@ function createV089DomSandbox({ reducedMotion = false, pathname = '/c/11111111-1
       }
       return elements.get(id);
     },
-    querySelectorAll() { return []; }
+    querySelectorAll() {
+      return [];
+    }
   });
 
   let first = true;
@@ -173,40 +223,75 @@ function createV089DomSandbox({ reducedMotion = false, pathname = '/c/11111111-1
   const sandbox = {
     location: { protocol: 'https:', hostname: '127.0.0.1', pathname },
     document: {
-      createElement: () => { if (first) { first = false; return host; } return makeEl(); },
-      getElementById: id => docElements.get(id) || null,
-      documentElement: { appendChild() { } },
-      addEventListener() { },
-      removeEventListener() { },
+      createElement: () => {
+        if (first) {
+          first = false;
+          return host;
+        }
+        return makeEl();
+      },
+      getElementById: (id) => docElements.get(id) || null,
+      documentElement: { appendChild() {} },
+      addEventListener() {},
+      removeEventListener() {},
       hidden: false
     },
     window: {
       __APP_CONFIG__: { csrfToken: 'test-csrf' },
       scrollY: scrollVal,
       history: {
-        pushState(_st, _title, url) { if (url) sandbox.location.pathname = String(url); },
-        replaceState(_st, _title, url) { if (url) sandbox.location.pathname = String(url); }
+        pushState(_st, _title, url) {
+          if (url) sandbox.location.pathname = String(url);
+        },
+        replaceState(_st, _title, url) {
+          if (url) sandbox.location.pathname = String(url);
+        }
       },
       contextMeterAPI: {
         scan: async () => ({ ok: true, data: { session: null, scannedAt: Date.now() } }),
-        getSessionTimeline: async () => ({ ok: true, data: { turns: [], unlinkedSubagentCalls: [], totalCalls: 0, mainCallsCount: 0, subagentCallsCount: 0, cacheSummary: core.summarizeCacheReadStats([]) } })
+        getSessionTimeline: async () => ({
+          ok: true,
+          data: {
+            turns: [],
+            unlinkedSubagentCalls: [],
+            totalCalls: 0,
+            mainCallsCount: 0,
+            subagentCallsCount: 0,
+            cacheSummary: core.summarizeCacheReadStats([])
+          }
+        })
       }
     },
     history: {
-      pushState(_st, _title, url) { if (url) sandbox.location.pathname = String(url); },
-      replaceState(_st, _title, url) { if (url) sandbox.location.pathname = String(url); }
+      pushState(_st, _title, url) {
+        if (url) sandbox.location.pathname = String(url);
+      },
+      replaceState(_st, _title, url) {
+        if (url) sandbox.location.pathname = String(url);
+      }
     },
-    matchMedia: (q) => ({ matches: Boolean(reducedMotion && String(q).includes('prefers-reduced-motion')) }),
+    matchMedia: (q) => ({
+      matches: Boolean(reducedMotion && String(q).includes('prefers-reduced-motion'))
+    }),
     __AGContextMeterCore: core,
     AbortController,
     Date,
-    setTimeout: (fn) => { timers.push(fn); return timers.length; },
-    clearTimeout() { },
-    setInterval: (fn) => { intervalFns.push(fn); return intervalFns.length; },
-    clearInterval() { },
+    setTimeout: (fn) => {
+      timers.push(fn);
+      return timers.length;
+    },
+    clearTimeout() {},
+    setInterval: (fn) => {
+      intervalFns.push(fn);
+      return intervalFns.length;
+    },
+    clearInterval() {},
     fetch: async () => ({ ok: true, json: async () => ({ generatorMetadata: [] }) })
   };
-  sandbox.window.scrollTo = (_x, y) => { scrollVal = y; sandbox.window.scrollY = y; };
+  sandbox.window.scrollTo = (_x, y) => {
+    scrollVal = y;
+    sandbox.window.scrollY = y;
+  };
   vm.createContext(sandbox);
   vm.runInContext(RENDERER_SOURCE, sandbox);
 
@@ -232,19 +317,62 @@ test('v0.8.9 1: 模型合计与权威总量严格对账（含缓存/不含缓存
     const d1 = formatLocalDateKey(new Date(t1));
     const d2 = formatLocalDateKey(new Date(t2));
 
-    const b1 = path.join(agDir, 'brain', '11111111-1111-1111-1111-111111111111', '.system_generated', 'logs');
-    const b2 = path.join(agDir, 'brain', '22222222-2222-2222-2222-222222222222', '.system_generated', 'logs');
+    const b1 = path.join(
+      agDir,
+      'brain',
+      '11111111-1111-1111-1111-111111111111',
+      '.system_generated',
+      'logs'
+    );
+    const b2 = path.join(
+      agDir,
+      'brain',
+      '22222222-2222-2222-2222-222222222222',
+      '.system_generated',
+      'logs'
+    );
     fs.mkdirSync(b1, { recursive: true });
     fs.mkdirSync(b2, { recursive: true });
 
-    fs.writeFileSync(path.join(b1, 'transcript.jsonl'), [
-      JSON.stringify({ created_at: t1, step_index: 1, model: 'gemini-4-hydrogen', modelId: 'gemini-4-hydrogen-high', chatModel: { modelDisplayName: 'Gemini 4 Hydrogen (High)' }, input_tokens: 1000, cache_read_tokens: 3000, output_tokens: 500, responseId: 'r_h1' }),
-      JSON.stringify({ created_at: t1, step_index: 2, input_tokens: 400, cache_read_tokens: 600, output_tokens: 200, responseId: 'r_u1' })
-    ].join('\n') + '\n');
+    fs.writeFileSync(
+      path.join(b1, 'transcript.jsonl'),
+      [
+        JSON.stringify({
+          created_at: t1,
+          step_index: 1,
+          model: 'gemini-4-hydrogen',
+          modelId: 'gemini-4-hydrogen-high',
+          chatModel: { modelDisplayName: 'Gemini 4 Hydrogen (High)' },
+          input_tokens: 1000,
+          cache_read_tokens: 3000,
+          output_tokens: 500,
+          responseId: 'r_h1'
+        }),
+        JSON.stringify({
+          created_at: t1,
+          step_index: 2,
+          input_tokens: 400,
+          cache_read_tokens: 600,
+          output_tokens: 200,
+          responseId: 'r_u1'
+        })
+      ].join('\n') + '\n'
+    );
 
-    fs.writeFileSync(path.join(b2, 'transcript.jsonl'), [
-      JSON.stringify({ created_at: t2, step_index: 1, model: 'claude-opus-5-5', input_tokens: 2000, cache_read_tokens: 8000, output_tokens: 1000, responseId: 'r_c1' })
-    ].join('\n') + '\n');
+    fs.writeFileSync(
+      path.join(b2, 'transcript.jsonl'),
+      [
+        JSON.stringify({
+          created_at: t2,
+          step_index: 1,
+          model: 'claude-opus-5-5',
+          input_tokens: 2000,
+          cache_read_tokens: 8000,
+          output_tokens: 1000,
+          responseId: 'r_c1'
+        })
+      ].join('\n') + '\n'
+    );
 
     const res = await collector.collectTokenHistoryAsync({ agDir, wslRoots: [], force: true });
     for (const dateKey of [d1, d2]) {
@@ -254,12 +382,19 @@ test('v0.8.9 1: 模型合计与权威总量严格对账（含缓存/不含缓存
       let sumNoCache = 0;
       for (const rec of Object.values(byModel)) {
         sumTot += rec.total;
-        sumNoCache += (rec.input + rec.output);
+        sumNoCache += rec.input + rec.output;
       }
       assert.equal(sumTot, auth.total, `日期 ${dateKey} 模型合计(含缓存)必须严格等于权威总量`);
-      assert.equal(sumNoCache, auth.input + auth.output, `日期 ${dateKey} 模型合计(不含缓存)必须严格等于权威非缓存总量`);
+      assert.equal(
+        sumNoCache,
+        auth.input + auth.output,
+        `日期 ${dateKey} 模型合计(不含缓存)必须严格等于权威非缓存总量`
+      );
     }
-    assert.ok(res.dailyModelMapBySource.desktop[d1][core.UNATTRIBUTED_MODEL_KEY], '缺模型差额必须保留为未归属，不得推测分配');
+    assert.ok(
+      res.dailyModelMapBySource.desktop[d1][core.UNATTRIBUTED_MODEL_KEY],
+      '缺模型差额必须保留为未归属，不得推测分配'
+    );
     assert.equal(res.dailyModelMapBySource.desktop[d1][core.UNATTRIBUTED_MODEL_KEY].total, 1200);
   } finally {
     fs.rmSync(agDir, { recursive: true, force: true });
@@ -280,14 +415,27 @@ test('v0.8.9 2: SQLite WAL 安全回填保留精确 ID/档位 + 缺 -shm 安全�
     writer = new DatabaseSync(walDbPath);
     writer.exec('PRAGMA journal_mode=WAL; CREATE TABLE gen_metadata (data BLOB);');
     writer.prepare('INSERT INTO gen_metadata (data) VALUES (?)').run(
-      buildGenMetadataRowBlob({ stepIndex: 1, responseId: 'bot-wal-1', model: 'gemini-4-hydrogen', modelLabel: 'Gemini 4 Hydrogen (High)' })
+      buildGenMetadataRowBlob({
+        stepIndex: 1,
+        responseId: 'bot-wal-1',
+        model: 'gemini-4-hydrogen',
+        modelLabel: 'Gemini 4 Hydrogen (High)'
+      })
     );
     writer.exec('PRAGMA wal_checkpoint(TRUNCATE);');
     writer.prepare('INSERT INTO gen_metadata (data) VALUES (?)').run(
-      buildGenMetadataRowBlob({ stepIndex: 2, responseId: 'bot-wal-2', model: 'claude-sonnet-5-5', modelLabel: 'Claude Sonnet 5.5' })
+      buildGenMetadataRowBlob({
+        stepIndex: 2,
+        responseId: 'bot-wal-2',
+        model: 'claude-sonnet-5-5',
+        modelLabel: 'Claude Sonnet 5.5'
+      })
     );
 
-    const dbHashBefore = crypto.createHash('sha256').update(fs.readFileSync(walDbPath)).digest('hex');
+    const dbHashBefore = crypto
+      .createHash('sha256')
+      .update(fs.readFileSync(walDbPath))
+      .digest('hex');
     const walPath = `${walDbPath}-wal`;
     assert.ok(fs.existsSync(walPath) && fs.statSync(walPath).size > 0, '预期构造出非空 WAL');
 
@@ -296,7 +444,10 @@ test('v0.8.9 2: SQLite WAL 安全回填保留精确 ID/档位 + 缺 -shm 安全�
     assert.equal(metaWal.stepMetaMap.get(2)?.model, 'Claude Sonnet 5.5');
     assert.equal(metaWal.stepMetaMap.get(2)?.modelExactId, 'claude-sonnet-5-5');
     assert.equal(metaWal.stepMetaMap.get(2)?.modelLabel, 'Claude Sonnet 5.5');
-    const dbHashAfter = crypto.createHash('sha256').update(fs.readFileSync(walDbPath)).digest('hex');
+    const dbHashAfter = crypto
+      .createHash('sha256')
+      .update(fs.readFileSync(walDbPath))
+      .digest('hex');
     assert.equal(dbHashAfter, dbHashBefore, '只读访问绝不得改写原始 .db 文件');
     writer.close();
     writer = null;
@@ -314,7 +465,11 @@ test('v0.8.9 2: SQLite WAL 安全回填保留精确 ID/档位 + 缺 -shm 安全�
     assert.equal(metaBad.stepMetaMap.size, 0);
     assert.equal(metaBad.stepToModel.size, 0);
   } finally {
-    if (writer) { try { writer.close(); } catch { } }
+    if (writer) {
+      try {
+        writer.close();
+      } catch {}
+    }
     fs.rmSync(agDir, { recursive: true, force: true });
   }
 });
@@ -328,15 +483,18 @@ test('v0.8.9 3: WSL 独立非 UUID 会话不按文件名误合并 & 不同调用
     fs.mkdirSync(winConv, { recursive: true });
     fs.mkdirSync(winBrain, { recursive: true });
     fs.writeFileSync(path.join(winConv, 'default.db'), 'win-db');
-    fs.writeFileSync(path.join(winBrain, 'transcript.jsonl'), JSON.stringify({
-      created_at: '2026-11-16T08:00:00Z',
-      step_index: 1,
-      model: 'gemini-3.8-flash',
-      input_tokens: 1000,
-      cache_read_tokens: 2000,
-      output_tokens: 500,
-      responseId: 'resp-unique-win-1'
-    }) + '\n');
+    fs.writeFileSync(
+      path.join(winBrain, 'transcript.jsonl'),
+      JSON.stringify({
+        created_at: '2026-11-16T08:00:00Z',
+        step_index: 1,
+        model: 'gemini-3.8-flash',
+        input_tokens: 1000,
+        cache_read_tokens: 2000,
+        output_tokens: 500,
+        responseId: 'resp-unique-win-1'
+      }) + '\n'
+    );
 
     const wslAg = path.join(wslRoot, 'home', 'dev', '.gemini', 'antigravity');
     const wslConv = path.join(wslAg, 'conversations');
@@ -344,15 +502,18 @@ test('v0.8.9 3: WSL 独立非 UUID 会话不按文件名误合并 & 不同调用
     fs.mkdirSync(wslConv, { recursive: true });
     fs.mkdirSync(wslBrain, { recursive: true });
     fs.writeFileSync(path.join(wslConv, 'default.db'), 'wsl-db');
-    fs.writeFileSync(path.join(wslBrain, 'transcript.jsonl'), JSON.stringify({
-      created_at: '2026-11-16T08:00:00Z',
-      step_index: 1,
-      model: 'gemini-3.8-flash',
-      input_tokens: 1000,
-      cache_read_tokens: 2000,
-      output_tokens: 500,
-      responseId: 'resp-unique-wsl-2'
-    }) + '\n');
+    fs.writeFileSync(
+      path.join(wslBrain, 'transcript.jsonl'),
+      JSON.stringify({
+        created_at: '2026-11-16T08:00:00Z',
+        step_index: 1,
+        model: 'gemini-3.8-flash',
+        input_tokens: 1000,
+        cache_read_tokens: 2000,
+        output_tokens: 500,
+        responseId: 'resp-unique-wsl-2'
+      }) + '\n'
+    );
 
     const res = await collector.collectTokenHistoryAsync({
       force: true,
@@ -360,7 +521,11 @@ test('v0.8.9 3: WSL 独立非 UUID 会话不按文件名误合并 & 不同调用
       wslRoots: [wslRoot, 'Z:\\__NON_EXISTENT_WSL__\\Ubuntu']
     });
 
-    assert.equal(res.sources.desktop.conversationsCount, 2, '独立 non-UUID 同名会话不得仅按文件名合并');
+    assert.equal(
+      res.sources.desktop.conversationsCount,
+      2,
+      '独立 non-UUID 同名会话不得仅按文件名合并'
+    );
     assert.equal(res.summary.totalSteps, 2, '相同用量的两个独立调用不得被误合并');
     assert.equal(res.summary.grandTotalTokens, 7000);
     assert.equal(fs.existsSync(path.join(wslAg, 'token_usage_archive_v2.json')), false);
@@ -371,12 +536,20 @@ test('v0.8.9 3: WSL 独立非 UUID 会话不按文件名误合并 & 不同调用
 });
 
 test('v0.8.9 4: 缓存读取占比口径（加权求和、缺失与零分母区分）及三端 UI 切换', async () => {
-  const s1 = core.computeCacheReadStats({ inputTokens: 1000, cacheReadTokens: 9000, outputTokens: 500 });
+  const s1 = core.computeCacheReadStats({
+    inputTokens: 1000,
+    cacheReadTokens: 9000,
+    outputTokens: 500
+  });
   assert.equal(s1.totalInput, 10000);
   assert.equal(s1.cacheReadPct, 90);
   assert.equal(s1.cacheStatus, 'hit');
 
-  const sZeroInput = core.computeCacheReadStats({ inputTokens: 0, cacheReadTokens: 0, outputTokens: 50 });
+  const sZeroInput = core.computeCacheReadStats({
+    inputTokens: 0,
+    cacheReadTokens: 0,
+    outputTokens: 50
+  });
   assert.equal(sZeroInput.cacheStatus, 'zero_input');
   assert.equal(sZeroInput.cacheReadRatio, null);
 
@@ -384,7 +557,11 @@ test('v0.8.9 4: 缓存读取占比口径（加权求和、缺失与零分母区�
   assert.equal(sMissing.cacheStatus, 'missing');
   assert.equal(sMissing.cacheReadPct, null);
 
-  const sZeroCache = core.computeCacheReadStats({ inputTokens: 4000, cacheReadTokens: 0, outputTokens: 200 });
+  const sZeroCache = core.computeCacheReadStats({
+    inputTokens: 4000,
+    cacheReadTokens: 0,
+    outputTokens: 200
+  });
   assert.equal(sZeroCache.cacheStatus, 'zero_cache');
   assert.equal(sZeroCache.cacheReadPct, 0);
 
@@ -402,7 +579,9 @@ test('v0.8.9 4: 缓存读取占比口径（加权求和、缺失与零分母区�
       summary: { firstUseDate: '2026-11-16' },
       dailyMapBySource: {
         all: { '2026-11-16': { total: 10500, input: 1000, cache: 9000, output: 500, steps: 2 } },
-        desktop: { '2026-11-16': { total: 10500, input: 1000, cache: 9000, output: 500, steps: 2 } },
+        desktop: {
+          '2026-11-16': { total: 10500, input: 1000, cache: 9000, output: 500, steps: 2 }
+        },
         cli: { '2026-11-16': { total: 5000, input: 0, cache: 0, output: 0, steps: 1 } }
       }
     });
@@ -476,8 +655,27 @@ test('v0.8.9 5: 最新调用卡片替换动画、同快照去重、阅读保护�
 
   const hReduced = createV089DomSandbox({ reducedMotion: true });
   try {
-    hReduced.api.setSessionCallsForTest([{ callId: 'r1', status: 'final', inputTokens: 100, outputTokens: 20, timestamp: 1700000001000 }], { replace: true });
-    hReduced.api.setSessionCallsForTest([{ callId: 'r2', status: 'final', inputTokens: 200, outputTokens: 40, timestamp: 1700000002000 }]);
+    hReduced.api.setSessionCallsForTest(
+      [
+        {
+          callId: 'r1',
+          status: 'final',
+          inputTokens: 100,
+          outputTokens: 20,
+          timestamp: 1700000001000
+        }
+      ],
+      { replace: true }
+    );
+    hReduced.api.setSessionCallsForTest([
+      {
+        callId: 'r2',
+        status: 'final',
+        inputTokens: 200,
+        outputTokens: 40,
+        timestamp: 1700000002000
+      }
+    ]);
     assert.equal(hReduced.api.getLatestCallCardStateForTest().isEntering, false);
   } finally {
     hReduced.api.dispose();
@@ -500,55 +698,126 @@ test('v0.8.9 6: 会话请求时间线、一轮多次调用、真实子代理归�
     fs.mkdirSync(strayLogDir, { recursive: true });
     fs.mkdirSync(convDir, { recursive: true });
 
-    fs.writeFileSync(path.join(parentLogDir, 'transcript.jsonl'), [
-      JSON.stringify({ type: 'USER_INPUT', step_index: 1, content: '第一轮问题', created_at: '2026-11-16T10:00:00Z' }),
-      JSON.stringify({ created_at: '2026-11-16T10:00:02Z', step_index: 2, model: 'gemini-3.8-flash', input_tokens: 500, cache_read_tokens: 500, output_tokens: 100, responseId: 'p1' }),
-      JSON.stringify({ type: 'USER_INPUT', step_index: 3, content: '第二轮并发子代理测试', created_at: '2026-11-16T10:01:00Z' }),
-      JSON.stringify({ created_at: '2026-11-16T10:01:02Z', step_index: 4, model: 'gemini-4-hydrogen', input_tokens: 1000, cache_read_tokens: 3000, output_tokens: 200, responseId: 'p2a', tool_calls: [{ name: 'invoke_subagent', args: { Role: 'Code Explorer', TypeName: 'research' } }] }),
-      JSON.stringify({ type: 'GENERIC', step_index: 5, content: JSON.stringify({ conversationId: childCid }) }),
-      JSON.stringify({ created_at: '2026-11-16T10:01:08Z', step_index: 6, model: 'gemini-4-hydrogen', input_tokens: 2000, cache_read_tokens: 4000, output_tokens: 300, responseId: 'p2b' })
-    ].join('\n') + '\n');
+    fs.writeFileSync(
+      path.join(parentLogDir, 'transcript.jsonl'),
+      [
+        JSON.stringify({
+          type: 'USER_INPUT',
+          step_index: 1,
+          content: '第一轮问题',
+          created_at: '2026-11-16T10:00:00Z'
+        }),
+        JSON.stringify({
+          created_at: '2026-11-16T10:00:02Z',
+          step_index: 2,
+          model: 'gemini-3.8-flash',
+          input_tokens: 500,
+          cache_read_tokens: 500,
+          output_tokens: 100,
+          responseId: 'p1'
+        }),
+        JSON.stringify({
+          type: 'USER_INPUT',
+          step_index: 3,
+          content: '第二轮并发子代理测试',
+          created_at: '2026-11-16T10:01:00Z'
+        }),
+        JSON.stringify({
+          created_at: '2026-11-16T10:01:02Z',
+          step_index: 4,
+          model: 'gemini-4-hydrogen',
+          input_tokens: 1000,
+          cache_read_tokens: 3000,
+          output_tokens: 200,
+          responseId: 'p2a',
+          tool_calls: [
+            { name: 'invoke_subagent', args: { Role: 'Code Explorer', TypeName: 'research' } }
+          ]
+        }),
+        JSON.stringify({
+          type: 'GENERIC',
+          step_index: 5,
+          content: JSON.stringify({ conversationId: childCid })
+        }),
+        JSON.stringify({
+          created_at: '2026-11-16T10:01:08Z',
+          step_index: 6,
+          model: 'gemini-4-hydrogen',
+          input_tokens: 2000,
+          cache_read_tokens: 4000,
+          output_tokens: 300,
+          responseId: 'p2b'
+        })
+      ].join('\n') + '\n'
+    );
 
-    fs.writeFileSync(path.join(childLogDir, 'transcript.jsonl'), JSON.stringify({
-      created_at: '2026-11-16T10:01:05Z',
-      step_index: 1,
-      model: 'gemini-3.8-flash',
-      input_tokens: 600,
-      cache_read_tokens: 1400,
-      output_tokens: 150,
-      responseId: 'sub_real_1'
-    }) + '\n');
+    fs.writeFileSync(
+      path.join(childLogDir, 'transcript.jsonl'),
+      JSON.stringify({
+        created_at: '2026-11-16T10:01:05Z',
+        step_index: 1,
+        model: 'gemini-3.8-flash',
+        input_tokens: 600,
+        cache_read_tokens: 1400,
+        output_tokens: 150,
+        responseId: 'sub_real_1'
+      }) + '\n'
+    );
 
     const childDb = new DatabaseSync(path.join(convDir, `${childCid}.db`));
     childDb.exec('CREATE TABLE trajectory_metadata_blob (data BLOB);');
     childDb.prepare('INSERT INTO trajectory_metadata_blob (data) VALUES (?)').run(
-      buildTrajectoryMetadataBlob({ subagentType: 'research', subagentRole: 'Code Explorer', parentCascadeId: parentCid, rootCascadeId: parentCid })
+      buildTrajectoryMetadataBlob({
+        subagentType: 'research',
+        subagentRole: 'Code Explorer',
+        parentCascadeId: parentCid,
+        rootCascadeId: parentCid
+      })
     );
     childDb.close();
 
-    fs.writeFileSync(path.join(strayLogDir, 'transcript.jsonl'), JSON.stringify({
-      created_at: '2026-11-16T10:01:06Z',
-      step_index: 1,
-      model: 'gemini-3.8-flash',
-      input_tokens: 300,
-      cache_read_tokens: 700,
-      output_tokens: 80,
-      responseId: 'sub_unlinked_1'
-    }) + '\n');
+    fs.writeFileSync(
+      path.join(strayLogDir, 'transcript.jsonl'),
+      JSON.stringify({
+        created_at: '2026-11-16T10:01:06Z',
+        step_index: 1,
+        model: 'gemini-3.8-flash',
+        input_tokens: 300,
+        cache_read_tokens: 700,
+        output_tokens: 80,
+        responseId: 'sub_unlinked_1'
+      }) + '\n'
+    );
     const strayDb = new DatabaseSync(path.join(convDir, `${strayChildCid}.db`));
     strayDb.exec('CREATE TABLE trajectory_metadata_blob (data BLOB);');
     strayDb.prepare('INSERT INTO trajectory_metadata_blob (data) VALUES (?)').run(
-      buildTrajectoryMetadataBlob({ subagentType: 'research', parentCascadeId: '99999999-9999-9999-9999-999999999999', rootCascadeId: parentCid })
+      buildTrajectoryMetadataBlob({
+        subagentType: 'research',
+        parentCascadeId: '99999999-9999-9999-9999-999999999999',
+        rootCascadeId: parentCid
+      })
     );
     strayDb.close();
 
-    const tl = await collector.collectSessionTimelineAsync(parentCid, { agDir, wslRoots: [], force: true });
+    const tl = await collector.collectSessionTimelineAsync(parentCid, {
+      agDir,
+      wslRoots: [],
+      force: true
+    });
     assert.equal(tl.turns.length, 2);
     assert.equal(tl.turns[0].calls.length, 1);
-    assert.equal(tl.turns[1].calls.length, 3, '第 2 轮必须包含 2 次主调用 + 1 次真实关联的子代理调用');
+    assert.equal(
+      tl.turns[1].calls.length,
+      3,
+      '第 2 轮必须包含 2 次主调用 + 1 次真实关联的子代理调用'
+    );
     assert.equal(tl.turns[1].mainCallCount, 2);
     assert.equal(tl.turns[1].subagentCallCount, 1);
-    assert.equal(tl.unlinkedSubagentCalls.length, 1, '无父步骤线索的跨层级子代理必须放入未归属列表，绝不按时间猜测');
+    assert.equal(
+      tl.unlinkedSubagentCalls.length,
+      1,
+      '无父步骤线索的跨层级子代理必须放入未归属列表，绝不按时间猜测'
+    );
 
     const h = createV089DomSandbox({ pathname: `/c/${parentCid}` });
     try {
@@ -585,31 +854,50 @@ test('v0.8.9 7: 1500 条大量历史记录时间线及聚合缓存命中性能�
       fs.mkdirSync(logDir, { recursive: true });
       const lines = [];
       for (let i = 0; i < 100; i++) {
-        lines.push(JSON.stringify({
-          created_at: `2026-11-${String((i % 20) + 1).padStart(2, '0')}T10:00:00Z`,
-          step_index: i + 1,
-          model: i % 2 === 0 ? 'gemini-3.8-flash' : 'gemini-4-hydrogen',
-          input_tokens: 1000,
-          cache_read_tokens: 2000,
-          output_tokens: 300,
-          responseId: `perf_${s}_${i}`
-        }));
+        lines.push(
+          JSON.stringify({
+            created_at: `2026-11-${String((i % 20) + 1).padStart(2, '0')}T10:00:00Z`,
+            step_index: i + 1,
+            model: i % 2 === 0 ? 'gemini-3.8-flash' : 'gemini-4-hydrogen',
+            input_tokens: 1000,
+            cache_read_tokens: 2000,
+            output_tokens: 300,
+            responseId: `perf_${s}_${i}`
+          })
+        );
       }
       fs.writeFileSync(path.join(logDir, 'transcript.jsonl'), lines.join('\n') + '\n');
     }
 
     const tCold0 = performance.now();
-    const res1 = await collector.collectTokenHistoryAsync({ agDir, wslRoots: [], userStatus: null, force: true });
+    const res1 = await collector.collectTokenHistoryAsync({
+      agDir,
+      wslRoots: [],
+      userStatus: null,
+      force: true
+    });
     const coldMs = performance.now() - tCold0;
 
     const tWarm0 = performance.now();
-    const res2 = await collector.collectTokenHistoryAsync({ agDir, wslRoots: [], userStatus: null, force: false });
+    const res2 = await collector.collectTokenHistoryAsync({
+      agDir,
+      wslRoots: [],
+      userStatus: null,
+      force: false
+    });
     const warmMs = performance.now() - tWarm0;
 
     assert.equal(res1.summary.totalSteps, 1500);
     assert.equal(res2.summary.totalSteps, 1500);
-    assert.equal(res2.updatedAt, res1.updatedAt, '热缓存命中必须直接复用缓存时间戳，避免重复全量解析');
-    assert.ok(warmMs < 300, `热缓存命中耗时应保持在合理低耗时 (<300ms)，实际 ${warmMs.toFixed(1)}ms`);
+    assert.equal(
+      res2.updatedAt,
+      res1.updatedAt,
+      '热缓存命中必须直接复用缓存时间戳，避免重复全量解析'
+    );
+    assert.ok(
+      warmMs < 300,
+      `热缓存命中耗时应保持在合理低耗时 (<300ms)，实际 ${warmMs.toFixed(1)}ms`
+    );
     assert.ok(coldMs < 5000, `1500 条冷扫应在合理预算内 (<5000ms)，实际 ${coldMs.toFixed(1)}ms`);
   } finally {
     fs.rmSync(agDir, { recursive: true, force: true });
@@ -627,30 +915,38 @@ test('v0.8.8 请求时间线回归: 11 轮 105 调用防压扁滚动契约、<US
     let stepIdx = 0;
     const rawUserPrompts = [
       '<USER_REQUEST>\n  <ADDITIONAL_METADATA>\n    {"editor":"main.js"}\n  </ADDITIONAL_METADATA>\n请帮我检查渲染层布局为什么被压扁了？\n</USER_REQUEST>',
-      '<USER_REQUEST>\n<USER_SETTINGS_CHANGE>\n{"theme":"dark"}\n</USER_SETTINGS_CHANGE>\n继续构建并核对测试结果，第一行\n第二行详细补充说明与极长上下文描述：' + '详细内容'.repeat(40) + '\n</USER_REQUEST>'
+      '<USER_REQUEST>\n<USER_SETTINGS_CHANGE>\n{"theme":"dark"}\n</USER_SETTINGS_CHANGE>\n继续构建并核对测试结果，第一行\n第二行详细补充说明与极长上下文描述：' +
+        '详细内容'.repeat(40) +
+        '\n</USER_REQUEST>'
     ];
     for (let tIdx = 0; tIdx < 11; tIdx++) {
-      const promptContent = rawUserPrompts[tIdx] || `<USER_REQUEST>\n第 ${tIdx + 1} 轮用户真实指令内容\n</USER_REQUEST>`;
-      lines.push(JSON.stringify({
-        step_index: stepIdx,
-        type: 'USER_INPUT',
-        source: 'USER_EXPLICIT',
-        created_at: `2026-11-18T01:${String(tIdx).padStart(2, '0')}:00Z`,
-        content: promptContent
-      }));
+      const promptContent =
+        rawUserPrompts[tIdx] ||
+        `<USER_REQUEST>\n第 ${tIdx + 1} 轮用户真实指令内容\n</USER_REQUEST>`;
+      lines.push(
+        JSON.stringify({
+          step_index: stepIdx,
+          type: 'USER_INPUT',
+          source: 'USER_EXPLICIT',
+          created_at: `2026-11-18T01:${String(tIdx).padStart(2, '0')}:00Z`,
+          content: promptContent
+        })
+      );
       stepIdx++;
       const callPerTurn = tIdx < 6 ? 10 : 9;
       for (let c = 0; c < callPerTurn; c++) {
-        lines.push(JSON.stringify({
-          step_index: stepIdx,
-          type: 'PLANNER_RESPONSE',
-          created_at: `2026-11-18T01:${String(tIdx).padStart(2, '0')}:${String(10 + c).padStart(2, '0')}Z`,
-          model: 'gemini-4-hydrogen',
-          input_tokens: 1200 + c * 10,
-          cache_read_tokens: 8000,
-          output_tokens: 240,
-          responseId: `req_tl_${tIdx}_${c}`
-        }));
+        lines.push(
+          JSON.stringify({
+            step_index: stepIdx,
+            type: 'PLANNER_RESPONSE',
+            created_at: `2026-11-18T01:${String(tIdx).padStart(2, '0')}:${String(10 + c).padStart(2, '0')}Z`,
+            model: 'gemini-4-hydrogen',
+            input_tokens: 1200 + c * 10,
+            cache_read_tokens: 8000,
+            output_tokens: 240,
+            responseId: `req_tl_${tIdx}_${c}`
+          })
+        );
         stepIdx++;
       }
     }
@@ -658,13 +954,25 @@ test('v0.8.8 请求时间线回归: 11 轮 105 调用防压扁滚动契约、<US
     const rawBefore = lines.join('\n') + '\n';
     fs.writeFileSync(transcriptFile, rawBefore, 'utf8');
 
-    const tl = await collector.collectSessionTimelineAsync(cid, { agDir, wslRoots: [], force: true });
+    const tl = await collector.collectSessionTimelineAsync(cid, {
+      agDir,
+      wslRoots: [],
+      force: true
+    });
     assert.equal(tl.turns.length, 11);
     assert.equal(tl.totalCalls, 105);
-    assert.equal(fs.readFileSync(transcriptFile, 'utf8'), rawBefore, '底层 transcript 原文件绝不能被清洗修改');
+    assert.equal(
+      fs.readFileSync(transcriptFile, 'utf8'),
+      rawBefore,
+      '底层 transcript 原文件绝不能被清洗修改'
+    );
 
     for (const turn of tl.turns) {
-      assert.doesNotMatch(turn.preview, /<\/?(USER_REQUEST|ADDITIONAL_METADATA|USER_SETTINGS_CHANGE)/i, '标题必须彻底剥离内部包装标签');
+      assert.doesNotMatch(
+        turn.preview,
+        /<\/?(USER_REQUEST|ADDITIONAL_METADATA|USER_SETTINGS_CHANGE)/i,
+        '标题必须彻底剥离内部包装标签'
+      );
       assert.ok(turn.preview.length > 0 && turn.preview.length <= 120);
     }
     assert.equal(tl.turns[0].preview, '请帮我检查渲染层布局为什么被压扁了？');
@@ -685,9 +993,17 @@ test('v0.8.8 请求时间线回归: 11 轮 105 调用防压扁滚动契约、<US
         const wasOpen = card.children.length === 2;
         if (!wasOpen) hdr.click();
       }
-      assert.equal(listEl.scrollTop, 280, '同会话连续点击展开/折叠轮次不得把列表滚动条强行重置回顶部');
+      assert.equal(
+        listEl.scrollTop,
+        280,
+        '同会话连续点击展开/折叠轮次不得把列表滚动条强行重置回顶部'
+      );
       for (let i = 0; i < 4; i++) {
-        assert.equal(listEl.children[i].children.length, 2, `第 ${i} 张轮次卡应处于展开态且含明细区`);
+        assert.equal(
+          listEl.children[i].children.length,
+          2,
+          `第 ${i} 张轮次卡应处于展开态且含明细区`
+        );
       }
       for (let i = 0; i < 11; i++) {
         const idxEl = listEl.children[i].children[0].children[0].children[0];
@@ -700,10 +1016,20 @@ test('v0.8.8 请求时间线回归: 11 轮 105 调用防压扁滚动契约、<US
         assert.equal(listEl.children[i].children.length, 1, '每轮应随时可折叠收回');
       }
       for (let i = 0; i < 11; i++) {
-        assert.equal(listEl.children[i].children.length, 1, `全部收回后第 ${i} 轮不得自动反弹重展开`);
+        assert.equal(
+          listEl.children[i].children.length,
+          1,
+          `全部收回后第 ${i} 轮不得自动反弹重展开`
+        );
       }
 
-      assert.equal(core.sanitizeTurnPreviewText('&lt;USER_REQUEST&gt;\n请验证清洗\n&lt;/USER_REQUEST&gt;&lt;ADDITIONAL_METADATA&gt;noise&lt;/ADDITIONAL_METADATA&gt;', 120), '请验证清洗');
+      assert.equal(
+        core.sanitizeTurnPreviewText(
+          '&lt;USER_REQUEST&gt;\n请验证清洗\n&lt;/USER_REQUEST&gt;&lt;ADDITIONAL_METADATA&gt;noise&lt;/ADDITIONAL_METADATA&gt;',
+          120
+        ),
+        '请验证清洗'
+      );
       h.api.setSessionTimelineForTest({
         ...tl,
         subagentNote: 'db_sqlite_unavailable',
@@ -742,8 +1068,14 @@ test('v0.8.8 请求时间线回归: 11 轮 105 调用防压扁滚动契约、<US
       h.api.dispose();
     }
 
-    const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
-    assert.match(cssSrc, /\.session-timeline-list\s*\{[^}]*flex:\s*0 0 auto;[^}]*max-height:\s*min\(360px,\s*46vh\)[^}]*overflow-y:\s*auto/);
+    const cssSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
+      'utf8'
+    );
+    assert.match(
+      cssSrc,
+      /\.session-timeline-list\s*\{[^}]*flex:\s*0 0 auto;[^}]*max-height:\s*min\(360px,\s*46vh\)[^}]*overflow-y:\s*auto/
+    );
     assert.match(cssSrc, /\.timeline-turn-card\s*\{\s*flex:\s*0 0 auto;/);
     assert.match(RENDERER_SOURCE, /\.timeline-turn-card\s*\{[^}]*flex:\s*0 0 auto;/);
   } finally {
@@ -758,9 +1090,13 @@ test('实时请求统计：后端 .db 耗时回填 + recentRequestLogs 排序去
   const cidDesk = 'aaaaaaaa-1111-4111-8111-111111111111';
   const cidCli = 'bbbbbbbb-2222-4222-8222-222222222222';
   try {
-    fs.mkdirSync(path.join(agDir, 'brain', cidDesk, '.system_generated', 'logs'), { recursive: true });
+    fs.mkdirSync(path.join(agDir, 'brain', cidDesk, '.system_generated', 'logs'), {
+      recursive: true
+    });
     fs.mkdirSync(path.join(agDir, 'conversations'), { recursive: true });
-    fs.mkdirSync(path.join(cliDir, 'brain', cidCli, '.system_generated', 'logs'), { recursive: true });
+    fs.mkdirSync(path.join(cliDir, 'brain', cidCli, '.system_generated', 'logs'), {
+      recursive: true
+    });
     fs.mkdirSync(path.join(cliDir, 'conversations'), { recursive: true });
 
     const deskTs = '2026-11-20T01:41:03.000Z';
@@ -780,7 +1116,14 @@ test('实时请求统计：后端 .db 耗时回填 + recentRequestLogs 排序去
     const deskDb = new DatabaseSync(path.join(agDir, 'conversations', `${cidDesk}.db`));
     deskDb.exec('CREATE TABLE gen_metadata (id INTEGER PRIMARY KEY, data BLOB)');
     deskDb.prepare('INSERT INTO gen_metadata (data) VALUES (?)').run(
-      buildGenMetadataRowBlob({ stepIndex: 1, responseId: 'resp-desk-1', model: 'gemini-4-hydrogen', modelLabel: 'Gemini 4 Hydrogen (High)', ttftSec: 4, streamSec: 1 })
+      buildGenMetadataRowBlob({
+        stepIndex: 1,
+        responseId: 'resp-desk-1',
+        model: 'gemini-4-hydrogen',
+        modelLabel: 'Gemini 4 Hydrogen (High)',
+        ttftSec: 4,
+        streamSec: 1
+      })
     );
     deskDb.close();
 
@@ -801,7 +1144,14 @@ test('实时请求统计：后端 .db 耗时回填 + recentRequestLogs 排序去
     const cliDb = new DatabaseSync(path.join(cliDir, 'conversations', `${cidCli}.db`));
     cliDb.exec('CREATE TABLE gen_metadata (id INTEGER PRIMARY KEY, data BLOB)');
     cliDb.prepare('INSERT INTO gen_metadata (data) VALUES (?)').run(
-      buildGenMetadataRowBlob({ stepIndex: 2, responseId: 'resp-cli-1', model: 'gemini-4-carbon', modelLabel: 'Gemini 4 Carbon (High)', ttftSec: 5, streamSec: 29 })
+      buildGenMetadataRowBlob({
+        stepIndex: 2,
+        responseId: 'resp-cli-1',
+        model: 'gemini-4-carbon',
+        modelLabel: 'Gemini 4 Carbon (High)',
+        ttftSec: 5,
+        streamSec: 29
+      })
     );
     cliDb.close();
 
@@ -904,7 +1254,9 @@ test('实时请求统计：后端 .db 耗时回填 + recentRequestLogs 排序去
           accountScopeKey: null
         }
       ];
-      const dm = { '2026-11-20': { total: 423484, input: 25500, cache: 794000, output: 4301, steps: 3 } };
+      const dm = {
+        '2026-11-20': { total: 423484, input: 25500, cache: 794000, output: 4301, steps: 3 }
+      };
       h.api.applyTokenHistoryPayload({
         schemaVersion: '0.8.8',
         firstUseDate: '2026-11-20',
@@ -1042,7 +1394,10 @@ test('动态价格目录：gemini-4-neon 内置价目、models.dev/LiteLLM 双�
     });
     assert.equal(neonCost.isPriced, true);
     assert.equal(neonCost.modelKey, 'gemini-4-neon');
-    assert.ok(Math.abs(neonCost.costUSD - 0.225) < 1e-9, `unexpected neon cost: ${neonCost.costUSD}`);
+    assert.ok(
+      Math.abs(neonCost.costUSD - 0.225) < 1e-9,
+      `unexpected neon cost: ${neonCost.costUSD}`
+    );
 
     const mockModelsDev = {
       google: {
@@ -1122,7 +1477,10 @@ test('动态价格目录：gemini-4-neon 内置价目、models.dev/LiteLLM 双�
       isPriced: false,
       costUSD: null
     };
-    fs.writeFileSync(ledgerPath, JSON.stringify({ version: '1.0.0', calls: { 'req-quartz-1': unpricedCall } }, null, 2));
+    fs.writeFileSync(
+      ledgerPath,
+      JSON.stringify({ version: '1.0.0', calls: { 'req-quartz-1': unpricedCall } }, null, 2)
+    );
 
     core.setDynamicPricingCatalog(null);
     core.setCustomPricingCatalog({});
@@ -1155,7 +1513,9 @@ test('动态价格目录：gemini-4-neon 内置价目、models.dev/LiteLLM 双�
       stateDir,
       agDir,
       force: false,
-      fetcher: async () => { throw new Error('should_not_fetch_within_ttl'); }
+      fetcher: async () => {
+        throw new Error('should_not_fetch_within_ttl');
+      }
     });
     assert.equal(cachedRes.ok, true);
     assert.equal(cachedRes.cached, true);
@@ -1166,15 +1526,25 @@ test('动态价格目录：gemini-4-neon 内置价目、models.dev/LiteLLM 双�
     assert.ok(historyOut.dynamicPricingCatalog);
     assert.ok(historyOut.dynamicPricingCatalog.modelCount >= 2);
     assert.ok(historyOut.dynamicPricingCatalog.models['gemini-5-quartz']);
-    assert.equal(core.calculateRequestApiCost({
-      model: 'gemini-pro-orchestrator-xenon',
-      inputTokens: 1000,
-      outputTokens: 500
-    }).isPriced, false);
+    assert.equal(
+      core.calculateRequestApiCost({
+        model: 'gemini-pro-orchestrator-xenon',
+        inputTokens: 1000,
+        outputTokens: 500
+      }).isPriced,
+      false
+    );
 
-    fs.writeFileSync(collector.getCustomPricingPath(stateDir), JSON.stringify({
-      'gemini-4-neon': { inputPerMillion: 1.0, outputPerMillion: 5.0, cacheReadPerMillion: 0.1 }
-    }, null, 2));
+    fs.writeFileSync(
+      collector.getCustomPricingPath(stateDir),
+      JSON.stringify(
+        {
+          'gemini-4-neon': { inputPerMillion: 1.0, outputPerMillion: 5.0, cacheReadPerMillion: 0.1 }
+        },
+        null,
+        2
+      )
+    );
     collector.loadPersistedPricingCatalog({ stateDir });
     const overridden = core.calculateRequestApiCost({
       model: 'gemini-4-neon',
@@ -1232,7 +1602,9 @@ test('动态价格前端交互：dynamicPricingCatalog 水合即时回算未计�
       modelCount: 168,
       customCount: 0,
       models: {
-        'gemini-5-nova': [{ inputPerMillion: 2.0, outputPerMillion: 10.0, cacheReadPerMillion: 0.2 }]
+        'gemini-5-nova': [
+          { inputPerMillion: 2.0, outputPerMillion: 10.0, cacheReadPerMillion: 0.2 }
+        ]
       },
       customModels: {}
     };
@@ -1284,7 +1656,10 @@ test('动态价格前端交互：dynamicPricingCatalog 水合即时回算未计�
     assert.equal(syncRes.ok, true);
     assert.equal(syncCalls, 1);
     assert.ok(historyCalls >= 1);
-    assert.equal(h.elements.get('req-pricing-sync-note').textContent, '已同步 168 个模型 · 补算 1 条');
+    assert.equal(
+      h.elements.get('req-pricing-sync-note').textContent,
+      '已同步 168 个模型 · 补算 1 条'
+    );
     st = h.api.getRequestsViewStateForTest();
     assert.equal(st.rows[0][8], '$0.320');
 
@@ -1312,34 +1687,42 @@ test('耗时与速度延迟回填回归：transcript 先落盘入缓存且账本
   try {
     const tPath = path.join(logsDir, 'transcript.jsonl');
     const createdIso = '2026-11-20T12:06:38.000Z';
-    fs.writeFileSync(tPath, JSON.stringify({
-      step_index: 5,
-      type: 'PLANNER_RESPONSE',
-      status: 'DONE',
-      created_at: createdIso,
-      model: 'gemini-4-neon',
-      input_tokens: 8100,
-      cache_read_tokens: 240000,
-      output_tokens: 600
-    }) + '\n');
+    fs.writeFileSync(
+      tPath,
+      JSON.stringify({
+        step_index: 5,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: createdIso,
+        model: 'gemini-4-neon',
+        input_tokens: 8100,
+        cache_read_tokens: 240000,
+        output_tokens: 600
+      }) + '\n'
+    );
 
-    collector.recordModelCalls([{
-      callId: `${cid}#5`,
-      cascadeId: cid,
-      stepIndex: 5,
-      source: 'desktop',
-      model: 'gemini-4-neon',
-      inputTokens: 8100,
-      cacheReadTokens: 240000,
-      outputTokens: 600,
-      totalTokens: 248700,
-      ttftSec: 2.0,
-      durationSec: 2.0,
-      status: 'final',
-      date: '2026-11-20',
-      created_at: createdIso,
-      timestamp: Date.parse(createdIso)
-    }], { agDir, allowSynthetic: true });
+    collector.recordModelCalls(
+      [
+        {
+          callId: `${cid}#5`,
+          cascadeId: cid,
+          stepIndex: 5,
+          source: 'desktop',
+          model: 'gemini-4-neon',
+          inputTokens: 8100,
+          cacheReadTokens: 240000,
+          outputTokens: 600,
+          totalTokens: 248700,
+          ttftSec: 2.0,
+          durationSec: 2.0,
+          status: 'final',
+          date: '2026-11-20',
+          created_at: createdIso,
+          timestamp: Date.parse(createdIso)
+        }
+      ],
+      { agDir, allowSynthetic: true }
+    );
 
     const res1 = await collector.collectTokenHistoryAsync({ agDir, force: true });
     assert.equal(res1.recentRequestLogs.length, 1);
@@ -1351,14 +1734,16 @@ test('耗时与速度延迟回填回归：transcript 先落盘入缓存且账本
     const db = new DatabaseSync(dbPath);
     db.exec('CREATE TABLE gen_metadata (id INTEGER PRIMARY KEY, data BLOB);');
     const insertStmt = db.prepare('INSERT INTO gen_metadata (data) VALUES (?)');
-    insertStmt.run(buildGenMetadataRowBlob({
-      stepIndex: 5,
-      responseId: 'resp-late-5',
-      model: 'gemini-4-neon',
-      modelLabel: 'Gemini 4 Neon (XHigh)',
-      ttftSec: 2,
-      streamSec: 4
-    }));
+    insertStmt.run(
+      buildGenMetadataRowBlob({
+        stepIndex: 5,
+        responseId: 'resp-late-5',
+        model: 'gemini-4-neon',
+        modelLabel: 'Gemini 4 Neon (XHigh)',
+        ttftSec: 2,
+        streamSec: 4
+      })
+    );
     db.close();
 
     const res2 = await collector.collectTokenHistoryAsync({ agDir, force: true });
@@ -1384,34 +1769,42 @@ test('加固回归：0 字节新建 .db 安全跳过不建锁 + 超过 200 条�
   try {
     const emptyDbPath = path.join(convDir, '00000000-0000-0000-0000-000000000001.db');
     fs.writeFileSync(emptyDbPath, Buffer.alloc(0));
-    const skippedEmpty = collector.loadConversationDbMeta(emptyDbPath, '00000000-0000-0000-0000-000000000001');
+    const skippedEmpty = collector.loadConversationDbMeta(
+      emptyDbPath,
+      '00000000-0000-0000-0000-000000000001'
+    );
     assert.equal(skippedEmpty.readMode, 'skipped');
     assert.equal(skippedEmpty.skippedReason, 'initializing_empty_db');
 
     const tPath = path.join(logsDir, 'transcript.jsonl');
     const oldIso = '2026-11-20T01:00:00.000Z';
-    fs.writeFileSync(tPath, JSON.stringify({
-      step_index: 1,
-      type: 'PLANNER_RESPONSE',
-      status: 'DONE',
-      created_at: oldIso,
-      model: 'gemini-4-neon',
-      input_tokens: 5000,
-      cache_read_tokens: 50000,
-      output_tokens: 800
-    }) + '\n');
+    fs.writeFileSync(
+      tPath,
+      JSON.stringify({
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: oldIso,
+        model: 'gemini-4-neon',
+        input_tokens: 5000,
+        cache_read_tokens: 50000,
+        output_tokens: 800
+      }) + '\n'
+    );
 
     const dbPath = path.join(convDir, `${cid}.db`);
     const db = new DatabaseSync(dbPath);
     db.exec('CREATE TABLE gen_metadata (id INTEGER PRIMARY KEY, data BLOB);');
-    db.prepare('INSERT INTO gen_metadata (data) VALUES (?)').run(buildGenMetadataRowBlob({
-      stepIndex: 1,
-      responseId: 'resp-old-pruned-1',
-      model: 'gemini-4-neon',
-      modelLabel: 'Gemini 4 Neon (XHigh)',
-      ttftSec: 2,
-      streamSec: 4
-    }));
+    db.prepare('INSERT INTO gen_metadata (data) VALUES (?)').run(
+      buildGenMetadataRowBlob({
+        stepIndex: 1,
+        responseId: 'resp-old-pruned-1',
+        model: 'gemini-4-neon',
+        modelLabel: 'Gemini 4 Neon (XHigh)',
+        ttftSec: 2,
+        streamSec: 4
+      })
+    );
     db.close();
 
     const batch = [];
@@ -1472,7 +1865,7 @@ test('加固回归：0 字节新建 .db 安全跳过不建锁 + 超过 200 条�
     assert.equal(ledgerBefore.calls['resp-old-pruned-1'].streamingTps, undefined);
 
     const scanRes1 = await collector.collectTokenHistoryAsync({ agDir, force: true });
-    const oldRow1 = scanRes1.recentRequestLogs.find(r => r.callId === 'resp-old-pruned-1');
+    const oldRow1 = scanRes1.recentRequestLogs.find((r) => r.callId === 'resp-old-pruned-1');
     assert.ok(oldRow1);
     assert.equal(oldRow1.ttftSec, 2);
     assert.equal(oldRow1.streamingSec, 4);
@@ -1481,7 +1874,7 @@ test('加固回归：0 字节新建 .db 安全跳过不建锁 + 超过 200 条�
 
     const mtimeStable = fs.statSync(ledgerPath).mtimeMs;
     const scanRes2 = await collector.collectTokenHistoryAsync({ agDir, force: true });
-    const oldRow2 = scanRes2.recentRequestLogs.find(r => r.callId === 'resp-old-pruned-1');
+    const oldRow2 = scanRes2.recentRequestLogs.find((r) => r.callId === 'resp-old-pruned-1');
     assert.equal(oldRow2.durationSec, 6);
     assert.equal(oldRow2.streamingTps, 200);
     assert.equal(fs.statSync(ledgerPath).mtimeMs, mtimeStable);
@@ -1505,9 +1898,9 @@ test('输入栏状态条与 5 行卡片：三组信息、精确千分位、缓�
         outputTokens: Math.floor(outp / 83)
       });
     }
-    calls[0].inputTokens += (totalInp - Math.floor(totalInp / 83) * 83);
-    calls[0].cacheReadTokens += (cacheRead - Math.floor(cacheRead / 83) * 83);
-    calls[0].outputTokens += (outp - Math.floor(outp / 83) * 83);
+    calls[0].inputTokens += totalInp - Math.floor(totalInp / 83) * 83;
+    calls[0].cacheReadTokens += cacheRead - Math.floor(cacheRead / 83) * 83;
+    calls[0].outputTokens += outp - Math.floor(outp / 83) * 83;
 
     h.api.setComposerStateForTest({
       allTurns: [1, 2, 3, 4, 5],
@@ -1519,7 +1912,10 @@ test('输入栏状态条与 5 行卡片：三组信息、精确千分位、缓�
     let sb = h.api.getComposerStatusBarStateForTest();
     assert.equal(sb.speedText, '5 轮 83 步 · 213 tok/s');
     assert.equal(sb.tokensText, '12.5M · 缓存 99%');
-    assert.match(h.elements.get('csb-group-tokens').getAttribute('data-tooltip'), /会话缓存命中率 99%/);
+    assert.match(
+      h.elements.get('csb-group-tokens').getAttribute('data-tooltip'),
+      /会话缓存命中率 99%/
+    );
     assert.equal(h.elements.get('csb-group-tokens').title, '', '原生 title 必须清空以杜绝双气泡');
     assert.equal(sb.contextText, '22%');
     assert.equal(sb.cardTotal, '12,536,574 tok');
@@ -1567,10 +1963,18 @@ test('输入栏状态条与 5 行卡片：三组信息、精确千分位、缓�
     h.sandbox.location.pathname = '/c/11111111-1111-1111-1111-111111111111';
     h.tick();
     h.elements.get('badge-tokens').click();
-    assert.equal(h.elements.get('panel-tokens').hidden, false, '返回会话后手动点击顶栏应能正常唤起面板');
+    assert.equal(
+      h.elements.get('panel-tokens').hidden,
+      false,
+      '返回会话后手动点击顶栏应能正常唤起面板'
+    );
 
     h.elements.get('btn-quick-settings').click();
-    assert.equal(h.elements.get('pane-ctx-settings').hidden, false, '点击顶栏配置按钮应直接进入配置页');
+    assert.equal(
+      h.elements.get('pane-ctx-settings').hidden,
+      false,
+      '点击顶栏配置按钮应直接进入配置页'
+    );
     h.elements.get('btn-settings-back').click();
     assert.equal(h.elements.get('pane-ctx-settings').hidden, true, '点击返回按钮应切回会话概览');
 
@@ -1625,7 +2029,11 @@ test('输入栏状态条与 5 行悬停卡：单色线性 SVG 图标、动态圆
 
     if (csbTokens) {
       csbTokens.click();
-      assert.equal(h.elements.get('panel-tokens').hidden, false, '点击 Token 胶囊应打开 Token 看板');
+      assert.equal(
+        h.elements.get('panel-tokens').hidden,
+        false,
+        '点击 Token 胶囊应打开 Token 看板'
+      );
     }
   } finally {
     h.api.dispose();
@@ -1641,7 +2049,9 @@ test('输入框下方摘要与工具栏按钮独立挂载', async () => {
     const bar = {
       children: [],
       style: {},
-      contains(target) { return this.children.includes(target); },
+      contains(target) {
+        return this.children.includes(target);
+      },
       insertBefore(node, ref) {
         const idx = this.children.indexOf(ref);
         if (idx !== -1) {
@@ -1663,11 +2073,36 @@ test('输入框下方摘要与工具栏按钮独立挂载', async () => {
       }
     };
 
-    const addBtn = { parentElement: bar, textContent: '+', getAttribute: () => null, querySelector: () => null };
-    const modelBtn = { parentElement: bar, textContent: 'Claude 3.7 Sonnet', getAttribute: (k) => k === 'aria-label' ? 'Claude 3.7 Sonnet' : null, querySelector: () => null };
-    const permBtn = { parentElement: bar, textContent: '极速', getAttribute: (k) => k === 'aria-label' ? '极速' : null, querySelector: () => null };
-    const micBtn = { parentElement: bar, textContent: '', getAttribute: (k) => k === 'aria-label' ? 'mic' : null, querySelector: () => null };
-    const sendBtn = { parentElement: bar, textContent: '', getAttribute: (k) => k === 'aria-label' ? 'Send' : null, querySelector: () => null };
+    const addBtn = {
+      parentElement: bar,
+      textContent: '+',
+      getAttribute: () => null,
+      querySelector: () => null
+    };
+    const modelBtn = {
+      parentElement: bar,
+      textContent: 'Claude 3.7 Sonnet',
+      getAttribute: (k) => (k === 'aria-label' ? 'Claude 3.7 Sonnet' : null),
+      querySelector: () => null
+    };
+    const permBtn = {
+      parentElement: bar,
+      textContent: '极速',
+      getAttribute: (k) => (k === 'aria-label' ? '极速' : null),
+      querySelector: () => null
+    };
+    const micBtn = {
+      parentElement: bar,
+      textContent: '',
+      getAttribute: (k) => (k === 'aria-label' ? 'mic' : null),
+      querySelector: () => null
+    };
+    const sendBtn = {
+      parentElement: bar,
+      textContent: '',
+      getAttribute: (k) => (k === 'aria-label' ? 'Send' : null),
+      querySelector: () => null
+    };
 
     bar.children = [addBtn, modelBtn, permBtn, micBtn, sendBtn];
 
@@ -1681,8 +2116,12 @@ test('输入框下方摘要与工具栏按钮独立挂载', async () => {
       return [];
     };
 
-    const composer = { after(node) { this.nextElementSibling = node; } };
-    bar.closest = selector => selector === 'form' ? composer : null;
+    const composer = {
+      after(node) {
+        this.nextElementSibling = node;
+      }
+    };
+    bar.closest = (selector) => (selector === 'form' ? composer : null);
     h.api.setComposerQuotaSummaryEnabledForTest(true);
     h.api.ensureComposerStatusBarMountedForTest();
     assert.equal(composer.nextElementSibling, csbBar);
@@ -1697,16 +2136,31 @@ test('输入框下方摘要与工具栏按钮独立挂载', async () => {
 
 test('6. 请求来源图标：使用本项目原创内联矢量 SVG、无第三方 PNG 品牌资产或 exe 提取逻辑、透明等比渲染', () => {
   const legacyAssetPath = path.join(__dirname, '..', 'assets', 'antigravity-icon__full-color.png');
-  assert.equal(fs.existsSync(legacyAssetPath), false, '发布包不得包含第三方品牌 PNG 资产 antigravity-icon__full-color.png');
+  assert.equal(
+    fs.existsSync(legacyAssetPath),
+    false,
+    '发布包不得包含第三方品牌 PNG 资产 antigravity-icon__full-color.png'
+  );
 
   const installJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
-  const pkgReleaseJs = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'package-release.js'), 'utf8');
+  const pkgReleaseJs = fs.readFileSync(
+    path.join(__dirname, '..', 'scripts', 'package-release.js'),
+    'utf8'
+  );
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
   assert.equal(/antigravity-icon__full-color\.png/.test(installJs), false);
   assert.equal(/antigravity-icon__full-color\.png/.test(pkgReleaseJs), false);
   assert.equal(/antigravity-icon__full-color\.png/.test(mainSrc), false);
-  assert.equal(/AG_OFFICIAL_ICON_B64|AG_BUNDLED_ICON_B64|extractIcon/i.test(mainSrc), false, '不得残留从宿主提取图标或第三方品牌 PNG 注入逻辑');
-  assert.match(RENDERER_SOURCE, /data:image\/svg\+xml;utf8,/, '构建后的 meter-renderer.js 必须内联原创矢量 SVG 图标');
+  assert.equal(
+    /AG_OFFICIAL_ICON_B64|AG_BUNDLED_ICON_B64|extractIcon/i.test(mainSrc),
+    false,
+    '不得残留从宿主提取图标或第三方品牌 PNG 注入逻辑'
+  );
+  assert.match(
+    RENDERER_SOURCE,
+    /data:image\/svg\+xml;utf8,/,
+    '构建后的 meter-renderer.js 必须内联原创矢量 SVG 图标'
+  );
 
   const h = createV089DomSandbox();
   try {
@@ -1719,19 +2173,21 @@ test('6. 请求来源图标：使用本项目原创内联矢量 SVG、无第三�
         desktop: { '2026-11-21': { total: 1000, input: 800, cache: 0, output: 200, steps: 1 } }
       },
       summary: { grandTotalTokens: 1000, todayTokens: 1000 },
-      recentRequestLogs: [{
-        callId: 'req-desktop-color-icon',
-        source: 'desktop',
-        createdAt: '2026-11-21T00:10:00Z',
-        model: 'Gemini 3.8 Flash (High)',
-        inputTokens: 800,
-        outputTokens: 200,
-        ttftSec: 1.2,
-        streamingSec: 1.5,
-        durationSec: 2.7,
-        streamingTps: 133,
-        status: 'final'
-      }]
+      recentRequestLogs: [
+        {
+          callId: 'req-desktop-color-icon',
+          source: 'desktop',
+          createdAt: '2026-11-21T00:10:00Z',
+          model: 'Gemini 3.8 Flash (High)',
+          inputTokens: 800,
+          outputTokens: 200,
+          ttftSec: 1.2,
+          streamingSec: 1.5,
+          durationSec: 2.7,
+          streamingTps: 133,
+          status: 'final'
+        }
+      ]
     });
     h.api.switchTokenViewForTest('requests');
     const tbody = h.elements.get('req-live-tbody');
@@ -1745,7 +2201,11 @@ test('6. 请求来源图标：使用本项目原创内联矢量 SVG、无第三�
     assert.match(img.src, /^data:image\/svg\+xml;utf8,/);
     const decodedSvg = decodeURIComponent(img.src.slice('data:image/svg+xml;utf8,'.length));
     assert.match(decodedSvg, /viewBox=.0 0 180 180./);
-    assert.equal(/<script|onload|onerror|onclick/i.test(decodedSvg), false, '内嵌 Antigravity SVG 只能包含纯静态绘图');
+    assert.equal(
+      /<script|onload|onerror|onclick/i.test(decodedSvg),
+      false,
+      '内嵌 Antigravity SVG 只能包含纯静态绘图'
+    );
     assert.equal(img.width, 14);
     assert.equal(img.height, 14);
     assert.match(img.style.cssText, /object-fit:contain/);
@@ -1777,11 +2237,38 @@ test('Issue #77 历史用量守恒与防撞回归：删会话保留旧消耗、�
     const logDirA = path.join(agDir, 'brain', cidA, '.system_generated', 'logs');
     fs.mkdirSync(logDirA, { recursive: true });
     fs.writeFileSync(path.join(agDir, 'conversations', `${cidA}.pb`), 'pbA');
-    fs.writeFileSync(path.join(logDirA, 'transcript.jsonl'), [
-      JSON.stringify({ step_index: 0, callId: 'resp_a_neon', model: 'Gemini 4 Neon (High)', input_tokens: 700, cache_read_tokens: 200, output_tokens: 100, status: 'DONE', created_at: t0 }),
-      JSON.stringify({ step_index: 1, model: 'GPT-OSS 120B (Medium)', input_tokens: 400, cache_read_tokens: 0, output_tokens: 100, status: 'DONE', created_at: t0 }),
-      JSON.stringify({ step_index: 2, input_tokens: 250, cache_read_tokens: 0, output_tokens: 50, status: 'DONE', created_at: t0 })
-    ].join('\n') + '\n');
+    fs.writeFileSync(
+      path.join(logDirA, 'transcript.jsonl'),
+      [
+        JSON.stringify({
+          step_index: 0,
+          callId: 'resp_a_neon',
+          model: 'Gemini 4 Neon (High)',
+          input_tokens: 700,
+          cache_read_tokens: 200,
+          output_tokens: 100,
+          status: 'DONE',
+          created_at: t0
+        }),
+        JSON.stringify({
+          step_index: 1,
+          model: 'GPT-OSS 120B (Medium)',
+          input_tokens: 400,
+          cache_read_tokens: 0,
+          output_tokens: 100,
+          status: 'DONE',
+          created_at: t0
+        }),
+        JSON.stringify({
+          step_index: 2,
+          input_tokens: 250,
+          cache_read_tokens: 0,
+          output_tokens: 50,
+          status: 'DONE',
+          created_at: t0
+        })
+      ].join('\n') + '\n'
+    );
 
     const h1 = await collector.collectTokenHistoryAsync({
       force: true,
@@ -1800,16 +2287,19 @@ test('Issue #77 历史用量守恒与防撞回归：删会话保留旧消耗、�
     const logDirB = path.join(agDir, 'brain', cidB, '.system_generated', 'logs');
     fs.mkdirSync(logDirB, { recursive: true });
     fs.writeFileSync(path.join(agDir, 'conversations', `${cidB}.pb`), 'pbB');
-    fs.writeFileSync(path.join(logDirB, 'transcript.jsonl'), JSON.stringify({
-      step_index: 0,
-      callId: 'resp_b_flash',
-      model: 'Gemini 3.8 Flash',
-      input_tokens: 500,
-      cache_read_tokens: 0,
-      output_tokens: 100,
-      status: 'DONE',
-      created_at: t1
-    }) + '\n');
+    fs.writeFileSync(
+      path.join(logDirB, 'transcript.jsonl'),
+      JSON.stringify({
+        step_index: 0,
+        callId: 'resp_b_flash',
+        model: 'Gemini 3.8 Flash',
+        input_tokens: 500,
+        cache_read_tokens: 0,
+        output_tokens: 100,
+        status: 'DONE',
+        created_at: t1
+      }) + '\n'
+    );
 
     const h2 = await collector.collectTokenHistoryAsync({
       force: true,
@@ -1818,7 +2308,11 @@ test('Issue #77 历史用量守恒与防撞回归：删会话保留旧消耗、�
       stateDir,
       skipWslDiscovery: true
     });
-    assert.equal(h2.dailyMapBySource.desktop[todayStr].total, 2400, '删掉当天已入账会话并新建会话后必须保留旧消耗并继续累加');
+    assert.equal(
+      h2.dailyMapBySource.desktop[todayStr].total,
+      2400,
+      '删掉当天已入账会话并新建会话后必须保留旧消耗并继续累加'
+    );
     assert.equal(h2.summary.grandTotalTokens, 2400);
 
     const cidRew = 'c3333333-3333-4333-8333-333333333333';
@@ -1827,16 +2321,56 @@ test('Issue #77 历史用量守恒与防撞回归：删会话保留旧消耗、�
     fs.mkdirSync(logDirRew, { recursive: true });
     fs.writeFileSync(path.join(agDir, 'conversations', `${cidRew}.pb`), 'pbRew');
     const rewindLines = [
-      JSON.stringify({ step_index: 3, model: 'Gemini 4 Carbon', input_tokens: 100, cache_read_tokens: 0, output_tokens: 50, status: 'RUNNING', created_at: t1 }),
-      JSON.stringify({ step_index: 3, model: 'Gemini 4 Carbon', input_tokens: 100, cache_read_tokens: 0, output_tokens: 300, status: 'DONE', created_at: t1 }),
-      JSON.stringify({ step_index: 3, model: 'Gemini 4 Carbon', input_tokens: 100, cache_read_tokens: 0, output_tokens: 300, status: 'DONE', created_at: t1 }),
-      JSON.stringify({ step_index: 3, model: 'Gemini 4 Carbon', input_tokens: 600, cache_read_tokens: 100, output_tokens: 200, status: 'DONE', created_at: t2 })
+      JSON.stringify({
+        step_index: 3,
+        model: 'Gemini 4 Carbon',
+        input_tokens: 100,
+        cache_read_tokens: 0,
+        output_tokens: 50,
+        status: 'RUNNING',
+        created_at: t1
+      }),
+      JSON.stringify({
+        step_index: 3,
+        model: 'Gemini 4 Carbon',
+        input_tokens: 100,
+        cache_read_tokens: 0,
+        output_tokens: 300,
+        status: 'DONE',
+        created_at: t1
+      }),
+      JSON.stringify({
+        step_index: 3,
+        model: 'Gemini 4 Carbon',
+        input_tokens: 100,
+        cache_read_tokens: 0,
+        output_tokens: 300,
+        status: 'DONE',
+        created_at: t1
+      }),
+      JSON.stringify({
+        step_index: 3,
+        model: 'Gemini 4 Carbon',
+        input_tokens: 600,
+        cache_read_tokens: 100,
+        output_tokens: 200,
+        status: 'DONE',
+        created_at: t2
+      })
     ];
     fs.writeFileSync(logPathRew, rewindLines.join('\n') + '\n');
 
-    const tlParsed = collector.parseTranscriptForSessionTimeline(logPathRew, cidRew, path.join(agDir, 'conversations'), 'desktop');
+    const tlParsed = collector.parseTranscriptForSessionTimeline(
+      logPathRew,
+      cidRew,
+      path.join(agDir, 'conversations'),
+      'desktop'
+    );
     assert.equal(tlParsed.calls.length, 2);
-    assert.deepEqual(tlParsed.calls.map(c => c.totalTokens), [400, 900]);
+    assert.deepEqual(
+      tlParsed.calls.map((c) => c.totalTokens),
+      [400, 900]
+    );
     assert.notEqual(tlParsed.calls[0].callId, tlParsed.calls[1].callId);
 
     const h3 = await collector.collectTokenHistoryAsync({
@@ -1868,12 +2402,19 @@ test('Issue #77 历史用量守恒与防撞回归：删会话保留旧消耗、�
     fs.writeFileSync(ledgerFile, JSON.stringify(ledgerData));
     const spyFs = {
       ...fs,
-      copyFileSync: (...a) => { copyCount++; return origCopy(...a); }
+      copyFileSync: (...a) => {
+        copyCount++;
+        return origCopy(...a);
+      }
     };
     for (let k = 0; k < 25; k++) {
       collector.loadPricingLedger(agDir, { fs: spyFs });
     }
-    assert.equal(copyCount, 0, '10 分钟窗口内 loadPricingLedger 不得高频 copyFileSync 重写 .bak.json');
+    assert.equal(
+      copyCount,
+      0,
+      '10 分钟窗口内 loadPricingLedger 不得高频 copyFileSync 重写 .bak.json'
+    );
     assert.equal(fs.statSync(bakFile).mtimeMs, bakMtimeBefore);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -1887,9 +2428,13 @@ test('Phase 3 (图 5): requestedModel 占位符映射、回退路由保留、短
   const cidDesk = 'cccccccc-3333-4333-8333-333333333333';
   const cidCli = 'dddddddd-4444-4444-8444-444444444444';
   try {
-    fs.mkdirSync(path.join(agDir, 'brain', cidDesk, '.system_generated', 'logs'), { recursive: true });
+    fs.mkdirSync(path.join(agDir, 'brain', cidDesk, '.system_generated', 'logs'), {
+      recursive: true
+    });
     fs.mkdirSync(path.join(agDir, 'conversations'), { recursive: true });
-    fs.mkdirSync(path.join(cliDir, 'brain', cidCli, '.system_generated', 'logs'), { recursive: true });
+    fs.mkdirSync(path.join(cliDir, 'brain', cidCli, '.system_generated', 'logs'), {
+      recursive: true
+    });
     fs.mkdirSync(path.join(cliDir, 'conversations'), { recursive: true });
 
     fs.writeFileSync(
@@ -1937,15 +2482,23 @@ test('Phase 3 (图 5): requestedModel 占位符映射、回退路由保留、短
         userStatus: {
           cascadeModelConfigData: {
             clientModelConfigs: [
-              { modelOrAlias: { model: 'MODEL_PLACEHOLDER_M667' }, modelId: 'gemini-4-carbon', label: 'Orchestrator (Carbon)' },
-              { modelOrAlias: { model: 'MODEL_PLACEHOLDER_M525' }, modelId: 'gemini-4-hydrogen-tiered-high', label: 'Gemini 4 Hydrogen (High)' }
+              {
+                modelOrAlias: { model: 'MODEL_PLACEHOLDER_M667' },
+                modelId: 'gemini-4-carbon',
+                label: 'Orchestrator (Carbon)'
+              },
+              {
+                modelOrAlias: { model: 'MODEL_PLACEHOLDER_M525' },
+                modelId: 'gemini-4-hydrogen-tiered-high',
+                label: 'Gemini 4 Hydrogen (High)'
+              }
             ]
           }
         }
       })
     });
-    const deskLog = history.recentRequestLogs.find(r => r.cascadeId === cidDesk);
-    const cliLog = history.recentRequestLogs.find(r => r.cascadeId === cidCli);
+    const deskLog = history.recentRequestLogs.find((r) => r.cascadeId === cidDesk);
+    const cliLog = history.recentRequestLogs.find((r) => r.cascadeId === cidCli);
     assert.ok(deskLog && cliLog);
     assert.equal(deskLog.requestedModel, 'Orchestrator (Carbon)');
     assert.equal(deskLog.requestedModelRaw, 'MODEL_PLACEHOLDER_M667');
@@ -1960,14 +2513,16 @@ test('Phase 3 (图 5): requestedModel 占位符映射、回退路由保留、短
       agCliDir: cliDir,
       stateDir: path.join(rootDir, 'state')
     });
-    const cliSess = cliScan.sessions.find(s => s.sessionId === cidCli);
+    const cliSess = cliScan.sessions.find((s) => s.sessionId === cidCli);
     assert.ok(cliSess);
     assert.equal(cliSess.requestedModel, 'Gemini 4 Hydrogen High');
     assert.equal(cliSess.latestCallMetrics.rowSpeedTokPerSec, cliLog.streamingTps);
 
     const h = createV089DomSandbox();
     try {
-      const dm = { '2026-11-24': { total: 10000, input: 4000, cache: 5000, output: 1000, steps: 3 } };
+      const dm = {
+        '2026-11-24': { total: 10000, input: 4000, cache: 5000, output: 1000, steps: 3 }
+      };
       h.api.applyTokenHistoryPayload({
         schemaVersion: '0.9.2',
         firstUseDate: '2026-11-24',
@@ -1975,14 +2530,61 @@ test('Phase 3 (图 5): requestedModel 占位符映射、回退路由保留、短
         dailyMapBySource: { all: dm, desktop: dm, cli: dm },
         summary: { grandTotalTokens: 10000, todayTokens: 10000 },
         recentRequestLogs: [
-          { callId: 'r-nonstream', cascadeId: cidDesk, timestamp: 3000, date: '2026-11-24', source: 'desktop', modelKey: 'gemini-4-argon', inputTokens: 100, outputTokens: 120, ttftSec: 2, streamingSec: 0, durationSec: 2, status: 'final' },
-          { callId: 'r-short', cascadeId: cidDesk, timestamp: 1000, date: '2026-11-24', source: 'desktop', requestedModel: 'Orchestrator (Carbon)', requestedModelRaw: 'MODEL_PLACEHOLDER_M667', modelKey: 'gemini-4-argon', inputTokens: 100, outputTokens: 19, ttftSec: 1.2345, streamingSec: 0.15, durationSec: 1.3845, streamingTps: 126.7, status: 'final' },
-          { callId: 'r-fast', cascadeId: cidCli, timestamp: 2000, date: '2026-11-24', source: 'cli', requestedModel: 'Gemini 4 Hydrogen High', modelKey: 'gemini-4-hydrogen', inputTokens: 100, outputTokens: 500, ttftSec: 1, streamingSec: 2.5, durationSec: 3.5, streamingTps: 200, status: 'final' }
+          {
+            callId: 'r-nonstream',
+            cascadeId: cidDesk,
+            timestamp: 3000,
+            date: '2026-11-24',
+            source: 'desktop',
+            modelKey: 'gemini-4-argon',
+            inputTokens: 100,
+            outputTokens: 120,
+            ttftSec: 2,
+            streamingSec: 0,
+            durationSec: 2,
+            status: 'final'
+          },
+          {
+            callId: 'r-short',
+            cascadeId: cidDesk,
+            timestamp: 1000,
+            date: '2026-11-24',
+            source: 'desktop',
+            requestedModel: 'Orchestrator (Carbon)',
+            requestedModelRaw: 'MODEL_PLACEHOLDER_M667',
+            modelKey: 'gemini-4-argon',
+            inputTokens: 100,
+            outputTokens: 19,
+            ttftSec: 1.2345,
+            streamingSec: 0.15,
+            durationSec: 1.3845,
+            streamingTps: 126.7,
+            status: 'final'
+          },
+          {
+            callId: 'r-fast',
+            cascadeId: cidCli,
+            timestamp: 2000,
+            date: '2026-11-24',
+            source: 'cli',
+            requestedModel: 'Gemini 4 Hydrogen High',
+            modelKey: 'gemini-4-hydrogen',
+            inputTokens: 100,
+            outputTokens: 500,
+            ttftSec: 1,
+            streamingSec: 2.5,
+            durationSec: 3.5,
+            streamingTps: 200,
+            status: 'final'
+          }
         ]
       });
       h.api.switchTokenViewForTest('requests');
       h.elements.get('req-sort-bar').trigger('click', {
-        target: { closest: (sel) => (sel === '[data-req-sort]' ? { getAttribute: () => 'speed_desc' } : null) }
+        target: {
+          closest: (sel) =>
+            sel === '[data-req-sort]' ? { getAttribute: () => 'speed_desc' } : null
+        }
       });
       const st = h.api.getRequestsViewStateForTest();
       assert.equal(st.rows[0][11], '200 token/秒');
@@ -1998,15 +2600,13 @@ test('Phase 3 (图 5): requestedModel 占位符映射、回退路由保留、短
 });
 
 test('gen_metadata 官方 usage 与 context_window_metadata 真实分段解码', () => {
-  const child = (label, tokens) => encodeLenField(5, Buffer.concat([
-    encodeLenField(1, label),
-    encodeVarintField(3, tokens)
-  ]));
-  const group = (label, tokens, children) => encodeLenField(1, Buffer.concat([
-    encodeLenField(1, label),
-    encodeVarintField(4, tokens),
-    ...children
-  ]));
+  const child = (label, tokens) =>
+    encodeLenField(5, Buffer.concat([encodeLenField(1, label), encodeVarintField(3, tokens)]));
+  const group = (label, tokens, children) =>
+    encodeLenField(
+      1,
+      Buffer.concat([encodeLenField(1, label), encodeVarintField(4, tokens), ...children])
+    );
   const breakdown = Buffer.concat([
     group('System Prompt', 3000, [child('identity', 99)]),
     group('Chat Messages', 9000, [child('7: USER_INPUT', 4000), child('8: PLANNER_RESPONSE', 5000)])
@@ -2047,7 +2647,10 @@ test('gen_metadata 官方 usage 与 context_window_metadata 真实分段解码',
   assert.equal(entries[0].context.groups[0].label, 'System Prompt');
   assert.equal(entries[0].context.groups[0].tokens, 3000);
   assert.deepEqual(entries[0].context.groups[0].children, [{ label: 'identity', tokens: 99 }]);
-  assert.deepEqual(entries[0].context.groups[1].children.map(c => c.label), ['7: USER_INPUT', '8: PLANNER_RESPONSE']);
+  assert.deepEqual(
+    entries[0].context.groups[1].children.map((c) => c.label),
+    ['7: USER_INPUT', '8: PLANNER_RESPONSE']
+  );
 });
 
 test('selectStepContexts 仅保留最近步, 旧步裁掉子项但保留分组总量', () => {
@@ -2070,10 +2673,18 @@ test('selectStepContexts 仅保留最近步, 旧步裁掉子项但保留分组�
   assert.equal(list.length, 60);
   assert.equal(list[0].stepIndex, 1);
   assert.equal(list[59].stepIndex, 60);
-  assert.equal(list.find(x => x.stepIndex === 20).groups[0].children.length, 0, '第 20 步超出子项窗口');
-  assert.equal(list.find(x => x.stepIndex === 20).groups[0].tokens, 300, '旧步仍保留分组总量');
-  assert.equal(list.find(x => x.stepIndex === 21).groups[0].children.length, 1, '第 21 步进入子项窗口');
-  assert.equal(list.find(x => x.stepIndex === 60).groups[0].children[0].label, 'read_file');
+  assert.equal(
+    list.find((x) => x.stepIndex === 20).groups[0].children.length,
+    0,
+    '第 20 步超出子项窗口'
+  );
+  assert.equal(list.find((x) => x.stepIndex === 20).groups[0].tokens, 300, '旧步仍保留分组总量');
+  assert.equal(
+    list.find((x) => x.stepIndex === 21).groups[0].children.length,
+    1,
+    '第 21 步进入子项窗口'
+  );
+  assert.equal(list.find((x) => x.stepIndex === 60).groups[0].children[0].label, 'read_file');
 
   const capped = collector.selectStepContexts(map, { maxSteps: 10, childSteps: 5 });
   assert.equal(capped.length, 10);
@@ -2108,9 +2719,21 @@ test('perf: collectTokenHistoryAsync 稳定 revision 指纹、构建哈希 stat 
     assert.equal(rId1, rId2);
     fs.writeFileSync(fakeRenderer, '/* v2-updated-length */', 'utf8');
     fs.writeFileSync(fakePkg, '{"version":"0.9.0","x":1}', 'utf8');
-    assert.notEqual(getRendererBuildId(fakeRenderer), rId1, '渲染文件变更后 getRendererBuildId 必须立即更新');
-    assert.notEqual(getHostCoreBuildId(fakeRepo), hId1, '核心文件变更后 getHostCoreBuildId 必须立即更新');
-    assert.notEqual(getWatchBundleBuildId(fakeRepo), bId1, '监听包文件变更后 getWatchBundleBuildId 必须立即更新');
+    assert.notEqual(
+      getRendererBuildId(fakeRenderer),
+      rId1,
+      '渲染文件变更后 getRendererBuildId 必须立即更新'
+    );
+    assert.notEqual(
+      getHostCoreBuildId(fakeRepo),
+      hId1,
+      '核心文件变更后 getHostCoreBuildId 必须立即更新'
+    );
+    assert.notEqual(
+      getWatchBundleBuildId(fakeRepo),
+      bId1,
+      '监听包文件变更后 getWatchBundleBuildId 必须立即更新'
+    );
 
     const agDir = path.join(tmpDir, 'ag');
     const cliDir = path.join(tmpDir, 'cli');
@@ -2124,42 +2747,66 @@ test('perf: collectTokenHistoryAsync 稳定 revision 指纹、构建哈希 stat 
     fs.writeFileSync(path.join(agDir, 'conversations', `${convId}.pb`), 'pb-perf');
     const tIso1 = new Date(Date.now() - 120000).toISOString();
     const tIso2 = new Date(Date.now() - 60000).toISOString();
-    fs.writeFileSync(path.join(logDir, 'transcript.jsonl'), JSON.stringify({
-      step_index: 1,
-      callId: 'perf-call-1',
-      model: 'Gemini 4 Neon (High)',
-      input_tokens: 1000,
-      cache_read_tokens: 500,
-      output_tokens: 200,
-      status: 'DONE',
-      created_at: tIso1
-    }) + '\n');
+    fs.writeFileSync(
+      path.join(logDir, 'transcript.jsonl'),
+      JSON.stringify({
+        step_index: 1,
+        callId: 'perf-call-1',
+        model: 'Gemini 4 Neon (High)',
+        input_tokens: 1000,
+        cache_read_tokens: 500,
+        output_tokens: 200,
+        status: 'DONE',
+        created_at: tIso1
+      }) + '\n'
+    );
 
-    const hist1 = await collector.collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, stateDir, skipWslDiscovery: true });
-    const hist2 = await collector.collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, stateDir, skipWslDiscovery: true });
+    const hist1 = await collector.collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      skipWslDiscovery: true
+    });
+    const hist2 = await collector.collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      skipWslDiscovery: true
+    });
     assert.equal(hist1.summary.grandTotalTokens, 1700);
     assert.match(String(hist1.revision || ''), /^[0-9a-f]{16}$/);
     assert.equal(hist1.revision, hist2.revision, '用量未变化时 revision 必须严格幂等');
 
-    fs.appendFileSync(path.join(logDir, 'transcript.jsonl'), JSON.stringify({
-      step_index: 2,
-      callId: 'perf-call-2',
-      model: 'Gemini 4 Neon (High)',
-      input_tokens: 1200,
-      cache_read_tokens: 600,
-      output_tokens: 300,
-      status: 'DONE',
-      created_at: tIso2
-    }) + '\n');
+    fs.appendFileSync(
+      path.join(logDir, 'transcript.jsonl'),
+      JSON.stringify({
+        step_index: 2,
+        callId: 'perf-call-2',
+        model: 'Gemini 4 Neon (High)',
+        input_tokens: 1200,
+        cache_read_tokens: 600,
+        output_tokens: 300,
+        status: 'DONE',
+        created_at: tIso2
+      }) + '\n'
+    );
     collector.transcriptFileCache.clear();
-    const hist3 = await collector.collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, stateDir, skipWslDiscovery: true });
+    const hist3 = await collector.collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      skipWslDiscovery: true
+    });
     assert.notEqual(hist3.revision, hist1.revision, '新增调用后 revision 必须变化');
 
     let fullTrajectoryCalls = 0;
     const turnId = '11111111-2222-4333-8444-555555555555';
     srv = http.createServer((req, res) => {
       let body = '';
-      req.on('data', c => (body += c));
+      req.on('data', (c) => (body += c));
       req.on('end', () => {
         res.setHeader('Content-Type', 'application/json');
         if (req.url === '/') {
@@ -2168,46 +2815,76 @@ test('perf: collectTokenHistoryAsync 稳定 revision 指纹、构建哈希 stat 
         }
         if (req.url.endsWith('/GetCascadeTrajectory')) {
           fullTrajectoryCalls += 1;
-          res.end(JSON.stringify({ status: 'CASCADE_RUN_STATUS_IDLE', numTotalSteps: 2, numTotalGeneratorMetadata: 1 }));
+          res.end(
+            JSON.stringify({
+              status: 'CASCADE_RUN_STATUS_IDLE',
+              numTotalSteps: 2,
+              numTotalGeneratorMetadata: 1
+            })
+          );
           return;
         }
         if (req.url.endsWith('/GetAllCascadeTrajectories')) {
-          res.end(JSON.stringify({
-            trajectorySummaries: {
-              [turnId]: { status: 'CASCADE_RUN_STATUS_RUNNING', stepCount: 2, lastUserInputStepIndex: 0 }
-            }
-          }));
+          res.end(
+            JSON.stringify({
+              trajectorySummaries: {
+                [turnId]: {
+                  status: 'CASCADE_RUN_STATUS_RUNNING',
+                  stepCount: 2,
+                  lastUserInputStepIndex: 0
+                }
+              }
+            })
+          );
           return;
         }
         if (req.url.endsWith('/GetCascadeTrajectorySteps')) {
-          res.end(JSON.stringify({
-            steps: [
-              { userInput: { userResponse: 'hi' }, metadata: { createdAt: '2026-11-23T06:00:00.000Z' } },
-              { plannerResponse: { response: 'ok' }, metadata: { createdAt: '2026-11-23T06:00:02.000Z' } }
-            ]
-          }));
+          res.end(
+            JSON.stringify({
+              steps: [
+                {
+                  userInput: { userResponse: 'hi' },
+                  metadata: { createdAt: '2026-11-23T06:00:00.000Z' }
+                },
+                {
+                  plannerResponse: { response: 'ok' },
+                  metadata: { createdAt: '2026-11-23T06:00:02.000Z' }
+                }
+              ]
+            })
+          );
           return;
         }
         if (req.url.endsWith('/GetCascadeTrajectoryGeneratorMetadata')) {
-          res.end(JSON.stringify({
-            generatorMetadata: [{
-              stepIndices: [1],
-              chatModel: { usage: { model: 'MODEL_PLACEHOLDER_M535', inputTokens: 500, outputTokens: 80 } }
-            }]
-          }));
+          res.end(
+            JSON.stringify({
+              generatorMetadata: [
+                {
+                  stepIndices: [1],
+                  chatModel: {
+                    usage: { model: 'MODEL_PLACEHOLDER_M535', inputTokens: 500, outputTokens: 80 }
+                  }
+                }
+              ]
+            })
+          );
           return;
         }
         res.end('{}');
       });
     });
-    await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${srv.address().port}`;
     const ts = await collector.collectTurnState(origin, turnId);
-    assert.equal(fullTrajectoryCalls, 0, 'GetAllCascadeTrajectories 可用时不应拉取全量 GetCascadeTrajectory');
+    assert.equal(
+      fullTrajectoryCalls,
+      0,
+      'GetAllCascadeTrajectories 可用时不应拉取全量 GetCascadeTrajectory'
+    );
     assert.equal(ts.numTotalSteps, 2);
     assert.equal(ts.cascadeStatus, 'CASCADE_RUN_STATUS_RUNNING');
   } finally {
-    if (srv) await new Promise(resolve => srv.close(resolve));
+    if (srv) await new Promise((resolve) => srv.close(resolve));
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

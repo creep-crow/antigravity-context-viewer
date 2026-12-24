@@ -65,11 +65,16 @@ test('v1.0.29 WSL2 跨端运行态探测与双向路径转换（全离线纯注�
     'C:\\Users\\Alice\\AppData\\Local'
   );
   assert.equal(
-    wslUtils.wslPathToWindowsUncPath('/home/alice/.gemini/config/plugins/context-viewer', 'Ubuntu-24.04'),
+    wslUtils.wslPathToWindowsUncPath(
+      '/home/alice/.gemini/config/plugins/context-viewer',
+      'Ubuntu-24.04'
+    ),
     '\\\\wsl.localhost\\Ubuntu-24.04\\home\\alice\\.gemini\\config\\plugins\\context-viewer'
   );
   assert.equal(
-    wslUtils.wslPathToWindowsUncPath('/home/alice/.gemini', 'Ubuntu-24.04', { legacyWslDollar: true }),
+    wslUtils.wslPathToWindowsUncPath('/home/alice/.gemini', 'Ubuntu-24.04', {
+      legacyWslDollar: true
+    }),
     '\\\\wsl$\\Ubuntu-24.04\\home\\alice\\.gemini'
   );
 });
@@ -82,9 +87,17 @@ test('v1.0.29 WSL2 沙箱扫描 Windows 宿主用户目录与同步建议（os.t
     fs.mkdirSync(path.join(fakeUsersRoot, 'Public', 'Desktop'), { recursive: true });
     fs.mkdirSync(path.join(fakeUsersRoot, 'Default', 'AppData'), { recursive: true });
     fs.mkdirSync(path.join(fakeUsersRoot, 'GuestUser', 'Documents'), { recursive: true });
-    fs.mkdirSync(path.join(fakeUsersRoot, 'AliceWin', 'AppData', 'Local', 'AntigravityContextMeter'), { recursive: true });
-    fs.mkdirSync(path.join(fakeUsersRoot, 'AliceWin', 'AppData', 'Roaming', 'Antigravity'), { recursive: true });
-    fs.mkdirSync(path.join(fakeUsersRoot, 'AliceWin', '.gemini', 'config', 'plugins', 'context-viewer'), { recursive: true });
+    fs.mkdirSync(
+      path.join(fakeUsersRoot, 'AliceWin', 'AppData', 'Local', 'AntigravityContextMeter'),
+      { recursive: true }
+    );
+    fs.mkdirSync(path.join(fakeUsersRoot, 'AliceWin', 'AppData', 'Roaming', 'Antigravity'), {
+      recursive: true
+    });
+    fs.mkdirSync(
+      path.join(fakeUsersRoot, 'AliceWin', '.gemini', 'config', 'plugins', 'context-viewer'),
+      { recursive: true }
+    );
     fs.mkdirSync(fakeWslHome, { recursive: true });
 
     const res = wslUtils.probeWindowsHostPathsFromWsl({
@@ -120,7 +133,9 @@ test('v1.0.29 WSL2 沙箱扫描 Windows 宿主用户目录与同步建议（os.t
 });
 
 test('v1.0.29 mcp-entry.mjs 默认零工具保活 + 显式 --remote-control 桥接 meter-mcp 双帧沙箱 E2E', async () => {
-  const entryMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
+  const entryMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
+  );
 
   assert.equal(entryMod.isRemoteControlMcpEnabled({}, ['node', 'mcp-entry.mjs']), false);
   const keepaliveTools = await entryMod.dispatchMcpEntryMessage(
@@ -144,10 +159,12 @@ test('v1.0.29 mcp-entry.mjs 默认零工具保活 + 显式 --remote-control 桥�
     output: outKeep,
     enableRemoteControl: false
   });
-  inKeep.write(Buffer.concat([
-    Buffer.from([0xef, 0xbb, 0xbf]),
-    Buffer.from(`${JSON.stringify({ jsonrpc: '2.0', id: 10, method: 'ping' })}\n`, 'utf8')
-  ]));
+  inKeep.write(
+    Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from(`${JSON.stringify({ jsonrpc: '2.0', id: 10, method: 'ping' })}\n`, 'utf8')
+    ])
+  );
   await keepTr.flush();
   keepTr.destroy();
   const keepParsed = JSON.parse(keepChunks.join('').trim());
@@ -155,7 +172,10 @@ test('v1.0.29 mcp-entry.mjs 默认零工具保活 + 显式 --remote-control 桥�
   assert.deepEqual(keepParsed.result, {});
 
   assert.equal(entryMod.isRemoteControlMcpEnabled({ AG_METER_REMOTE_MCP: '1' }, []), true);
-  assert.equal(entryMod.isRemoteControlMcpEnabled({}, ['node', 'mcp-entry.mjs', '--remote-control']), true);
+  assert.equal(
+    entryMod.isRemoteControlMcpEnabled({}, ['node', 'mcp-entry.mjs', '--remote-control']),
+    true
+  );
   assert.equal(entryMod.isRemoteSwitchAllowed({ AG_METER_REMOTE_MCP: '1' }, []), false);
 
   const mockAccountsMgr = {
@@ -210,23 +230,29 @@ test('v1.0.29 mcp-entry.mjs 默认零工具保活 + 显式 --remote-control 桥�
     const body = JSON.stringify(obj);
     return `Content-Length: ${Buffer.byteLength(body, 'utf8')}\r\n\r\n${body}`;
   };
-  inRem.write(frame({
-    jsonrpc: '2.0',
-    id: 1,
-    method: 'initialize',
-    params: { protocolVersion: '2025-11-25' }
-  }));
-  inRem.write(frame({
-    jsonrpc: '2.0',
-    id: 2,
-    method: 'tools/list'
-  }));
-  inRem.write(frame({
-    jsonrpc: '2.0',
-    id: 3,
-    method: 'tools/call',
-    params: { name: 'get_remote_switch_status', arguments: {} }
-  }));
+  inRem.write(
+    frame({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-11-25' }
+    })
+  );
+  inRem.write(
+    frame({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/list'
+    })
+  );
+  inRem.write(
+    frame({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'get_remote_switch_status', arguments: {} }
+    })
+  );
   await remTr.flush();
   remTr.destroy();
 
@@ -243,20 +269,33 @@ test('v1.0.29 mcp-entry.mjs 默认零工具保活 + 显式 --remote-control 桥�
     const m = hdr.match(/Content-Length:\s*(\d+)/i);
     assert.ok(m, 'Remote Control 应回发标准 Content-Length 帧');
     const len = Number(m[1]);
-    const bodyStr = Buffer.from(rawOut.slice(sep + 4), 'utf8').subarray(0, len).toString('utf8');
+    const bodyStr = Buffer.from(rawOut.slice(sep + 4), 'utf8')
+      .subarray(0, len)
+      .toString('utf8');
     frames.push(JSON.parse(bodyStr));
     const totalBytes = Buffer.byteLength(rawOut.slice(0, sep + 4), 'utf8') + len;
     cursor = Buffer.from(rawOut, 'utf8').subarray(0, totalBytes).toString('utf8').length;
   }
 
   assert.equal(frames.length, 3);
-  assert.equal(frames[0].result.protocolVersion, '2025-11-25', '应协商最新 2025-11-25 MCP 协议版本');
+  assert.equal(
+    frames[0].result.protocolVersion,
+    '2025-11-25',
+    '应协商最新 2025-11-25 MCP 协议版本'
+  );
   const toolNames = frames[1].result.tools.map((t) => t.name);
-  assert.deepEqual(toolNames, ['get_accounts_quota', 'get_remote_switch_status'], '默认只读不得暴露 request_account_switch');
+  assert.deepEqual(
+    toolNames,
+    ['get_accounts_quota', 'get_remote_switch_status'],
+    '默认只读不得暴露 request_account_switch'
+  );
   const statusPayload = frames[2].result.structuredContent;
   assert.equal(statusPayload.runtimeEnv.hostKind, 'wsl2');
   assert.equal(statusPayload.runtimeEnv.distroName, 'Ubuntu-24.04');
-  assert.ok(statusPayload.reconnectGuidance.includes('WSL2/Ubuntu-24.04'), 'WSL2 重连指引应明确指出跨 Windows 宿主形态');
+  assert.ok(
+    statusPayload.reconnectGuidance.includes('WSL2/Ubuntu-24.04'),
+    'WSL2 重连指引应明确指出跨 Windows 宿主形态'
+  );
 
   const macGuide = mcp.buildRemoteReconnectGuidance('al***@example.com', {
     pendingRestart: true,
@@ -264,7 +303,6 @@ test('v1.0.29 mcp-entry.mjs 默认零工具保活 + 显式 --remote-control 桥�
   });
   assert.ok(macGuide.includes('(macOS desktop host)'));
 });
-
 
 test('v1.0.29 WSL2 /etc/wsl.conf 自定义 automount.root 解析与沙箱挂载探测', () => {
   const conf = [
@@ -284,7 +322,9 @@ test('v1.0.29 WSL2 /etc/wsl.conf 自定义 automount.root 解析与沙箱挂载�
   try {
     const physicalRoot = path.join(sandbox, 'win-drives');
     const winUser = path.join(physicalRoot, 'c', 'Users', 'DevWin');
-    fs.mkdirSync(path.join(winUser, 'AppData', 'Local', 'AntigravityContextMeter'), { recursive: true });
+    fs.mkdirSync(path.join(winUser, 'AppData', 'Local', 'AntigravityContextMeter'), {
+      recursive: true
+    });
     const mapVirtual = (p) => {
       const s = String(p || '').replace(/\\/g, '/');
       if (s === '/win-drives' || s.startsWith('/win-drives/')) {
@@ -326,7 +366,11 @@ test('v1.0.29 MCP prompts/list & prompts/get 脱敏模板、HTML 跨端运行态
   });
   assert.deepEqual(initRes.result.capabilities.prompts, { listChanged: false });
 
-  const listRes = await mcp.handleMcpJsonRpcMessage({ jsonrpc: '2.0', id: 2, method: 'prompts/list' });
+  const listRes = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'prompts/list'
+  });
   const promptNames = listRes.result.prompts.map((p) => p.name);
   assert.deepEqual(promptNames, ['check_quota_and_switch_plan', 'wsl2_remote_bridge_guide']);
 
@@ -346,17 +390,20 @@ test('v1.0.29 MCP prompts/list & prompts/get 脱敏模板、HTML 跨端运行态
       };
     }
   };
-  const promptRes = await mcp.handleMcpJsonRpcMessage({
-    jsonrpc: '2.0',
-    id: 3,
-    method: 'prompts/get',
-    params: { name: 'check_quota_and_switch_plan', arguments: { refresh: 'false' } }
-  }, {
-    accountsManager: mockMgr,
-    platform: 'linux',
-    env: { WSL_DISTRO_NAME: 'Ubuntu-24.04', WSL_INTEROP: '/run/WSL/11_interop' },
-    procVersion: 'Linux version 6.6.36-microsoft-standard-WSL2'
-  });
+  const promptRes = await mcp.handleMcpJsonRpcMessage(
+    {
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'prompts/get',
+      params: { name: 'check_quota_and_switch_plan', arguments: { refresh: 'false' } }
+    },
+    {
+      accountsManager: mockMgr,
+      platform: 'linux',
+      env: { WSL_DISTRO_NAME: 'Ubuntu-24.04', WSL_INTEROP: '/run/WSL/11_interop' },
+      procVersion: 'Linux version 6.6.36-microsoft-standard-WSL2'
+    }
+  );
   const promptText = promptRes.result.messages[0].content.text;
   assert.ok(promptText.includes('wsl2 (Ubuntu-24.04)'), 'Prompt 应透出脱敏 WSL2 运行态');
   assert.ok(!promptText.includes('secret.user@corp.com'), 'Prompt 绝不得泄露明文邮箱');
@@ -370,17 +417,20 @@ test('v1.0.29 MCP prompts/list & prompts/get 脱敏模板、HTML 跨端运行态
   });
   assert.equal(badPrompt.error.code, -32602);
 
-  const htmlRes = await mcp.handleMcpJsonRpcMessage({
-    jsonrpc: '2.0',
-    id: 5,
-    method: 'resources/read',
-    params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
-  }, {
-    accountsManager: mockMgr,
-    platform: 'linux',
-    env: { WSL_DISTRO_NAME: 'Ubuntu-24.04', WSL_INTEROP: '/run/WSL/11_interop' },
-    procVersion: 'Linux version 6.6.36-microsoft-standard-WSL2'
-  });
+  const htmlRes = await mcp.handleMcpJsonRpcMessage(
+    {
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'resources/read',
+      params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
+    },
+    {
+      accountsManager: mockMgr,
+      platform: 'linux',
+      env: { WSL_DISTRO_NAME: 'Ubuntu-24.04', WSL_INTEROP: '/run/WSL/11_interop' },
+      procVersion: 'Linux version 6.6.36-microsoft-standard-WSL2'
+    }
+  );
   const html = htmlRes.result.contents[0].text;
   assert.ok(html.includes('WSL2 · Ubuntu-24.04'), 'MCP App HTML 应展示 WSL2 跨端运行态徽章');
   assert.ok(!html.includes('secret.user@corp.com'), 'HTML 面板绝不得包含明文邮箱');
@@ -394,13 +444,15 @@ test('v1.0.29 MCP prompts/list & prompts/get 脱敏模板、HTML 跨端运行态
     homeDir: '/Users/dev',
     env: { PATH: '' },
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Electron',
-    _existsSync: (p) => [
-      '/Users/dev/.asdf/shims/node',
-      '/Users/dev/.asdf/installs/nodejs',
-      '/Users/dev/.asdf/installs/nodejs/22.12.0/bin/node',
-      '/Users/dev/.asdf/installs/nodejs/24.1.0/bin/node'
-    ].includes(p),
-    _readdirSync: (dir) => (dir === '/Users/dev/.asdf/installs/nodejs' ? ['22.12.0', '24.1.0'] : []),
+    _existsSync: (p) =>
+      [
+        '/Users/dev/.asdf/shims/node',
+        '/Users/dev/.asdf/installs/nodejs',
+        '/Users/dev/.asdf/installs/nodejs/22.12.0/bin/node',
+        '/Users/dev/.asdf/installs/nodejs/24.1.0/bin/node'
+      ].includes(p),
+    _readdirSync: (dir) =>
+      dir === '/Users/dev/.asdf/installs/nodejs' ? ['22.12.0', '24.1.0'] : [],
     _execFileSync: (bin) => {
       if (bin === '/Users/dev/.asdf/shims/node') throw new Error('asdf shim missing PATH');
       if (bin === '/Users/dev/.asdf/installs/nodejs/24.1.0/bin/node') return 'v24.1.0\n';
@@ -411,15 +463,24 @@ test('v1.0.29 MCP prompts/list & prompts/get 脱敏模板、HTML 跨端运行态
   assert.equal(probe.ok, true);
   assert.equal(probe.source, 'asdf_install');
   assert.equal(probe.nodePath, '/Users/dev/.asdf/installs/nodejs/24.1.0/bin/node');
-  assert.ok(probe.skippedCandidates.some((c) => c.path === '/Users/dev/.asdf/shims/node' && c.reason === 'exec_failed'));
+  assert.ok(
+    probe.skippedCandidates.some(
+      (c) => c.path === '/Users/dev/.asdf/shims/node' && c.reason === 'exec_failed'
+    )
+  );
 });
 
 test('v1.0.29 Context Anatomy Shadow DOM elementFromPoint 框选修复与 IME 防抖静态契约', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-inspector.js'), 'utf8');
-  assert.ok(src.includes('chart.getRootNode'), '时间线拖拽必须优先经 getRootNode().elementFromPoint 穿透 Shadow DOM');
-  assert.ok(src.includes('searchComposing'), '通用检查器搜索框必须具备中文 IME compositionstart/compositionend 保护');
+  assert.ok(
+    src.includes('chart.getRootNode'),
+    '时间线拖拽必须优先经 getRootNode().elementFromPoint 穿透 Shadow DOM'
+  );
+  assert.ok(
+    src.includes('searchComposing'),
+    '通用检查器搜索框必须具备中文 IME compositionstart/compositionend 保护'
+  );
 });
-
 
 test('v1.0.29 WSL2 脱敏 wslBridge 诊断接入 MCP 与 executeRemoteAccountSwitch 透传 runtimeEnv', async () => {
   const sandbox = makeSandboxDir('ag-v1029-wsl-diag-');
@@ -430,14 +491,28 @@ test('v1.0.29 WSL2 脱敏 wslBridge 诊断接入 MCP 与 executeRemoteAccountSwi
     const winStateDir = path.join(winUser, 'AppData', 'Local', 'AntigravityContextMeter');
     fs.mkdirSync(winStateDir, { recursive: true });
     fs.mkdirSync(path.join(winUser, 'AppData', 'Roaming', 'Antigravity'), { recursive: true });
-    fs.mkdirSync(path.join(fakeWslHome, '.gemini', 'config', 'plugins', 'context-viewer'), { recursive: true });
+    fs.mkdirSync(path.join(fakeWslHome, '.gemini', 'config', 'plugins', 'context-viewer'), {
+      recursive: true
+    });
 
     const mockMgr = {
       async getPublicState() {
         return {
           accounts: [
-            { id: '1', email: 'active@example.com', tier: 'PRO', isActive: true, quotas: { gemini5hPct: 10 } },
-            { id: '2', email: 'backup@example.com', tier: 'PRO', isActive: false, quotas: { gemini5hPct: 95 } }
+            {
+              id: '1',
+              email: 'active@example.com',
+              tier: 'PRO',
+              isActive: true,
+              quotas: { gemini5hPct: 10 }
+            },
+            {
+              id: '2',
+              email: 'backup@example.com',
+              tier: 'PRO',
+              isActive: false,
+              quotas: { gemini5hPct: 95 }
+            }
           ]
         };
       }
@@ -463,7 +538,10 @@ test('v1.0.29 WSL2 脱敏 wslBridge 诊断接入 MCP 与 executeRemoteAccountSwi
     assert.equal(status.wslBridge.hasWslPlugin, true);
     assert.equal(status.wslBridge.ready, true);
     const serialized = JSON.stringify(status);
-    assert.ok(!serialized.includes('PrivateWinUser'), 'wslBridge 脱敏摘要绝不得暴露 Windows 用户名隐私');
+    assert.ok(
+      !serialized.includes('PrivateWinUser'),
+      'wslBridge 脱敏摘要绝不得暴露 Windows 用户名隐私'
+    );
 
     const dryRes = await mcp.executeRemoteAccountSwitch(
       { targetIndex: 2, confirm: true, dryRun: true },
@@ -502,12 +580,13 @@ test('v1.0.29 macOS nodenv/n 版本管理器探测与 FSP/设置页中文 IME �
     homeDir: '/Users/dev',
     env: { PATH: '' },
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Electron',
-    _existsSync: (p) => [
-      '/Users/dev/.nodenv/shims/node',
-      '/Users/dev/.nodenv/versions',
-      '/Users/dev/.nodenv/versions/22.10.0/bin/node',
-      '/Users/dev/.nodenv/versions/24.2.0/bin/node'
-    ].includes(p),
+    _existsSync: (p) =>
+      [
+        '/Users/dev/.nodenv/shims/node',
+        '/Users/dev/.nodenv/versions',
+        '/Users/dev/.nodenv/versions/22.10.0/bin/node',
+        '/Users/dev/.nodenv/versions/24.2.0/bin/node'
+      ].includes(p),
     _readdirSync: (dir) => (dir === '/Users/dev/.nodenv/versions' ? ['22.10.0', '24.2.0'] : []),
     _execFileSync: (bin) => {
       if (bin === '/Users/dev/.nodenv/shims/node') throw new Error('shim failed');
@@ -532,21 +611,40 @@ test('v1.0.29 macOS nodenv/n 版本管理器探测与 FSP/设置页中文 IME �
   assert.equal(nProbe.source, 'n_prefix');
   assert.equal(nProbe.nodePath, '/Users/dev/n-home/bin/node');
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  const setSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
-  assert.ok(fspSrc.includes('qComposing') && fspSrc.includes('keyCode === 229'), 'FSP #fsp-q 必须保护中文 IME 选词 Enter');
-  assert.ok(setSrc.includes('_agComposing') && setSrc.includes('acSearchComposing'), '设置页自定义下拉与账号搜索框必须具备 IME 保护');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  const setSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
+  assert.ok(
+    fspSrc.includes('qComposing') && fspSrc.includes('keyCode === 229'),
+    'FSP #fsp-q 必须保护中文 IME 选词 Enter'
+  );
+  assert.ok(
+    setSrc.includes('_agComposing') && setSrc.includes('acSearchComposing'),
+    '设置页自定义下拉与账号搜索框必须具备 IME 保护'
+  );
 });
-
 
 test('v1.0.29 WSL2 共享 stateDir 一站式解析器、MCP HTML WSL2 桥接状态条与 FSP 高刷鼠标 rAF 合并契约', async () => {
   const sandbox = makeSandboxDir('ag-v1029-wsl-state-');
   try {
     const fakeUsersRoot = path.join(sandbox, 'mnt', 'c', 'Users');
-    const winStateDir = path.join(fakeUsersRoot, 'WinOwner', 'AppData', 'Local', 'AntigravityContextMeter');
+    const winStateDir = path.join(
+      fakeUsersRoot,
+      'WinOwner',
+      'AppData',
+      'Local',
+      'AntigravityContextMeter'
+    );
     fs.mkdirSync(winStateDir, { recursive: true });
     const fakeWslHome = path.join(sandbox, 'home', 'wsluser');
-    fs.mkdirSync(path.join(fakeWslHome, '.gemini', 'config', 'plugins', 'context-viewer'), { recursive: true });
+    fs.mkdirSync(path.join(fakeWslHome, '.gemini', 'config', 'plugins', 'context-viewer'), {
+      recursive: true
+    });
 
     const autoRes = wslUtils.resolveWslSharedStateDir({
       platform: 'linux',
@@ -581,39 +679,63 @@ test('v1.0.29 WSL2 共享 stateDir 一站式解析器、MCP HTML WSL2 桥接状�
       homeDir: '/Users/alice'
     });
     assert.equal(macRes.source, 'platform_default');
-    assert.equal(macRes.stateDir, '/Users/alice/Library/Application Support/AntigravityContextMeter');
+    assert.equal(
+      macRes.stateDir,
+      '/Users/alice/Library/Application Support/AntigravityContextMeter'
+    );
     assert.equal(macRes.probe, null);
 
-    const htmlRes = await mcp.handleMcpJsonRpcMessage({
-      jsonrpc: '2.0',
-      id: 99,
-      method: 'resources/read',
-      params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
-    }, {
-      accountsState: { accounts: [{ id: '1', email: 'u@example.com', tier: 'PRO', isActive: true, quotas: { gemini5hPct: 50 } }] },
-      platform: 'linux',
-      env: {
-        WSL_DISTRO_NAME: 'Ubuntu-24.04',
-        WSL_INTEROP: '/run/WSL/8_interop',
-        AG_METER_STATE_DIR: winStateDir.replace(/\\/g, '/')
+    const htmlRes = await mcp.handleMcpJsonRpcMessage(
+      {
+        jsonrpc: '2.0',
+        id: 99,
+        method: 'resources/read',
+        params: { uri: mcp.MCP_ACCOUNTS_UI_URI }
       },
-      procVersion: 'Linux version 6.6.36-microsoft-standard-WSL2',
-      homeDir: fakeWslHome,
-      winUsersRoot: fakeUsersRoot
-    });
+      {
+        accountsState: {
+          accounts: [
+            {
+              id: '1',
+              email: 'u@example.com',
+              tier: 'PRO',
+              isActive: true,
+              quotas: { gemini5hPct: 50 }
+            }
+          ]
+        },
+        platform: 'linux',
+        env: {
+          WSL_DISTRO_NAME: 'Ubuntu-24.04',
+          WSL_INTEROP: '/run/WSL/8_interop',
+          AG_METER_STATE_DIR: winStateDir.replace(/\\/g, '/')
+        },
+        procVersion: 'Linux version 6.6.36-microsoft-standard-WSL2',
+        homeDir: fakeWslHome,
+        winUsersRoot: fakeUsersRoot
+      }
+    );
     const html = htmlRes.result.contents[0].text;
     assert.ok(html.includes('WSL2 host bridge:'), 'WSL2 下 MCP App HTML 应展示 WSL2 桥接状态条');
     assert.ok(html.includes('>Ready<'), '全绿桥接态应显示 Ready 胶囊');
     assert.ok(!html.includes('WinOwner'), 'HTML 状态条绝不得泄露 Windows 用户名');
 
-    const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-    assert.ok(fspSrc.includes('function scheduleSingleCanvasDraw'), 'FSP 应具备高刷鼠标 Canvas 单帧 rAF 合并调度器');
-    assert.ok(fspSrc.includes('e.target?.id === \'fsp-cpname\' && e.key === \'Enter\' && !e.isComposing'), '#fsp-cpname 回车保存应拦截中文 IME 选词');
+    const fspSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+      'utf8'
+    );
+    assert.ok(
+      fspSrc.includes('function scheduleSingleCanvasDraw'),
+      'FSP 应具备高刷鼠标 Canvas 单帧 rAF 合并调度器'
+    );
+    assert.ok(
+      fspSrc.includes("e.target?.id === 'fsp-cpname' && e.key === 'Enter' && !e.isComposing"),
+      '#fsp-cpname 回车保存应拦截中文 IME 选词'
+    );
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }
 });
-
 
 test('v1.0.29 MCP 双目标冲突/越界拦截、WSLENV 路径透传解析、macOS ANSI 版本容错与设置页全量 IME 契约', async () => {
   const macUtils = require(path.join(ROOT, 'lib', 'macos-binary-utils.js'));
@@ -640,40 +762,73 @@ test('v1.0.29 MCP 双目标冲突/越界拦截、WSLENV 路径透传解析、mac
 
   const wslEnvEmpty = wslUtils.inspectWslEnvForwarding('');
   assert.equal(wslEnvEmpty.hasStateDirPathForward, false);
-  assert.equal(wslEnvEmpty.recommendedWslEnvValue, 'AG_METER_STATE_DIR/p:AG_METER_WIN_USERPROFILE/p');
+  assert.equal(
+    wslEnvEmpty.recommendedWslEnvValue,
+    'AG_METER_STATE_DIR/p:AG_METER_WIN_USERPROFILE/p'
+  );
 
   const wslEnvPartial = wslUtils.inspectWslEnvForwarding('GOPATH/p:AG_METER_STATE_DIR/u');
   assert.equal(wslEnvPartial.hasStateDirPathForward, false);
-  assert.equal(wslEnvPartial.recommendedWslEnvValue, 'GOPATH/p:AG_METER_STATE_DIR/up:AG_METER_WIN_USERPROFILE/p');
+  assert.equal(
+    wslEnvPartial.recommendedWslEnvValue,
+    'GOPATH/p:AG_METER_STATE_DIR/up:AG_METER_WIN_USERPROFILE/p'
+  );
 
-  const wslEnvOk = wslUtils.inspectWslEnvForwarding('AG_METER_STATE_DIR/p:AG_METER_WIN_USERPROFILE/p');
+  const wslEnvOk = wslUtils.inspectWslEnvForwarding(
+    'AG_METER_STATE_DIR/p:AG_METER_WIN_USERPROFILE/p'
+  );
   assert.equal(wslEnvOk.hasStateDirPathForward, true);
   assert.equal(wslEnvOk.hasUserProfilePathForward, true);
 
   assert.deepEqual(macUtils.parseNodeVersionTuple('\x1b[32mv24.14.0-rc.1\x1b[0m\n'), [24, 14, 0]);
 
-  const setSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
-  assert.ok(setSrc.includes("emptyDiv.setAttribute('role', 'status')"), '自定义下拉无匹配空态应声明 role="status"');
-  const imeEnterCount = (setSrc.match(/ev\.key === 'Enter' && !ev\.isComposing && ev\.keyCode !== 229/g) || []).length;
-  assert.ok(imeEnterCount >= 3, `设置页关键输入框回车提交应全部受 IME 保护 (actual=${imeEnterCount})`);
+  const setSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
+  assert.ok(
+    setSrc.includes("emptyDiv.setAttribute('role', 'status')"),
+    '自定义下拉无匹配空态应声明 role="status"'
+  );
+  const imeEnterCount = (
+    setSrc.match(/ev\.key === 'Enter' && !ev\.isComposing && ev\.keyCode !== 229/g) || []
+  ).length;
+  assert.ok(
+    imeEnterCount >= 3,
+    `设置页关键输入框回车提交应全部受 IME 保护 (actual=${imeEnterCount})`
+  );
 });
-
 
 test('v1.0.29 MCP snake_case remaining_fraction/reset_time 兼容、WSL2 长路径前缀与 macOS Homebrew opt 兜底', () => {
   const macUtils = require(path.join(ROOT, 'lib', 'macos-binary-utils.js'));
 
-  const s1 = mcp.buildSanitizedAccountSummary({
-    email: 'snake.case@example.com',
-    is_active: true,
-    plan_tier: 'PRO',
-    quota_snapshot: {
-      pools: [
-        { pool_key: 'shared_gemini_main:five_hour', remaining_fraction: 0.17, reset_time: '2026-12-15T05:00:00Z' },
-        { pool_key: 'shared_gemini_main:7d', remaining_fraction: 0.42, reset_time: '2026-12-20T00:00:00Z' },
-        { pool_key: 'shared_3p_pool:five_hour', remaining_fraction: 0.85, reset_time: '2026-12-15T06:00:00Z' }
-      ]
-    }
-  }, 0);
+  const s1 = mcp.buildSanitizedAccountSummary(
+    {
+      email: 'snake.case@example.com',
+      is_active: true,
+      plan_tier: 'PRO',
+      quota_snapshot: {
+        pools: [
+          {
+            pool_key: 'shared_gemini_main:five_hour',
+            remaining_fraction: 0.17,
+            reset_time: '2026-12-15T05:00:00Z'
+          },
+          {
+            pool_key: 'shared_gemini_main:7d',
+            remaining_fraction: 0.42,
+            reset_time: '2026-12-20T00:00:00Z'
+          },
+          {
+            pool_key: 'shared_3p_pool:five_hour',
+            remaining_fraction: 0.85,
+            reset_time: '2026-12-15T06:00:00Z'
+          }
+        ]
+      }
+    },
+    0
+  );
   assert.equal(s1.isActive, true);
   assert.equal(s1.planTier, 'PRO');
   assert.equal(s1.quotas.gemini5hPct, 17);
@@ -682,12 +837,15 @@ test('v1.0.29 MCP snake_case remaining_fraction/reset_time 兼容、WSL2 长路�
   assert.equal(s1.quotas.gemini5hResetAt, '2026-12-15T05:00:00Z');
   assert.equal(s1.minPoolPct, 17);
 
-  const s2 = mcp.buildSanitizedAccountSummary({
-    email: 'flat.quota@example.com',
-    isActive: false,
-    tier: 'ULTRA',
-    quotas: { gemini5hPct: 91, gemini5hResetAt: '2026-12-15T07:00:00Z', claude5hPct: 100 }
-  }, 1);
+  const s2 = mcp.buildSanitizedAccountSummary(
+    {
+      email: 'flat.quota@example.com',
+      isActive: false,
+      tier: 'ULTRA',
+      quotas: { gemini5hPct: 91, gemini5hResetAt: '2026-12-15T07:00:00Z', claude5hPct: 100 }
+    },
+    1
+  );
   assert.equal(s2.planTier, 'ULTRA');
   assert.equal(s2.quotas.gemini5hPct, 91);
   assert.equal(s2.quotas.gemini5hResetAt, '2026-12-15T07:00:00Z');
@@ -714,37 +872,52 @@ test('v1.0.29 MCP snake_case remaining_fraction/reset_time 兼容、WSL2 长路�
   assert.equal(hbOpt.source, 'homebrew_arm64_opt');
   assert.equal(hbOpt.nodePath, '/opt/homebrew/opt/node/bin/node');
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  assert.ok(fspSrc.includes('tip._cachedW') && fspSrc.includes('tip._lastLeft'), 'FSP showFloatTip 应缓存宽高与定位减少 30fps 悬停同步回流');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  assert.ok(
+    fspSrc.includes('tip._cachedW') && fspSrc.includes('tip._lastLeft'),
+    'FSP showFloatTip 应缓存宽高与定位减少 30fps 悬停同步回流'
+  );
 });
-
 
 test('v1.0.29 MCP remaining_fraction 浮点越界钳制与 Carbon/Argon 池感知 + macOS AG_NODE_PATH + FSP 搜索索引缓存', () => {
   const macUtils = require(path.join(ROOT, 'lib', 'macos-binary-utils.js'));
 
-  const clamped = mcp.buildSanitizedAccountSummary({
-    email: 'carbon.pro@example.com',
-    isActive: true,
-    planTier: 'PRO',
-    quota_snapshot: {
-      pools: [
-        { pool_key: 'shared_gemini_main:5h', remaining_fraction: 1.05 },
-        { pool_key: 'shared_gemini_main:7d', remaining_fraction: -0.05 },
-        { pool_key: 'shared_gemini_carbon:5h', remaining_fraction: 0.68, reset_time: '2026-12-15T09:00:00Z' },
-        { pool_key: 'shared_gemini_argon:5h', remaining_fraction: 0.9 }
-      ]
-    }
-  }, 0);
+  const clamped = mcp.buildSanitizedAccountSummary(
+    {
+      email: 'carbon.pro@example.com',
+      isActive: true,
+      planTier: 'PRO',
+      quota_snapshot: {
+        pools: [
+          { pool_key: 'shared_gemini_main:5h', remaining_fraction: 1.05 },
+          { pool_key: 'shared_gemini_main:7d', remaining_fraction: -0.05 },
+          {
+            pool_key: 'shared_gemini_carbon:5h',
+            remaining_fraction: 0.68,
+            reset_time: '2026-12-15T09:00:00Z'
+          },
+          { pool_key: 'shared_gemini_argon:5h', remaining_fraction: 0.9 }
+        ]
+      }
+    },
+    0
+  );
   assert.equal(clamped.quotas.gemini5hPct, 100, 'remaining_fraction=1.05 必须钳制为 100% 而非 1%');
   assert.equal(clamped.quotas.gemini7dPct, 0, 'remaining_fraction=-0.05 必须钳制为 0%');
   assert.equal(clamped.quotas.carbon5hPct, 68);
   assert.equal(clamped.quotas.carbon5hResetAt, '2026-12-15T09:00:00Z');
   assert.equal(clamped.quotas.argon5hPct, 90);
 
-  const plain = mcp.buildSanitizedAccountSummary({
-    email: 'plain@example.com',
-    quotas: { gemini5hPct: 50 }
-  }, 0);
+  const plain = mcp.buildSanitizedAccountSummary(
+    {
+      email: 'plain@example.com',
+      quotas: { gemini5hPct: 50 }
+    },
+    0
+  );
   assert.equal('carbon5hPct' in plain.quotas, false);
   assert.equal('argon5hPct' in plain.quotas, false);
 
@@ -754,17 +927,26 @@ test('v1.0.29 MCP remaining_fraction 浮点越界钳制与 Carbon/Argon 池感�
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Electron',
     _existsSync: (p) => p === '/Users/dev/custom-node/bin/node' || p === '/opt/homebrew/bin/node',
     _readdirSync: () => [],
-    _execFileSync: (bin) => (bin === '/Users/dev/custom-node/bin/node' ? 'v24.14.0\n' : 'v22.14.0\n')
+    _execFileSync: (bin) =>
+      bin === '/Users/dev/custom-node/bin/node' ? 'v24.14.0\n' : 'v22.14.0\n'
   });
   assert.equal(agNodeProbe.ok, true);
   assert.equal(agNodeProbe.source, 'env_ag_node_path');
   assert.equal(agNodeProbe.nodePath, '/Users/dev/custom-node/bin/node');
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  assert.ok(fspSrc.includes('function getCachedSearchBase()'), 'FSP 搜索弹层应缓存预计算的搜索索引基表');
-  assert.ok(fspSrc.includes('tip._cachedW = 0;'), 'hideFloatTip 隐藏时应复位宽高缓存防止窄栏缩放残留旧尺寸');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  assert.ok(
+    fspSrc.includes('function getCachedSearchBase()'),
+    'FSP 搜索弹层应缓存预计算的搜索索引基表'
+  );
+  assert.ok(
+    fspSrc.includes('tip._cachedW = 0;'),
+    'hideFloatTip 隐藏时应复位宽高缓存防止窄栏缩放残留旧尺寸'
+  );
 });
-
 
 test('v1.0.29 MCP Carbon/Argon 独立池告警闭环 + WSL2 同步计划生成器 + macOS 相对 PATH 安全拦截 + 宿主设置侧栏方向键漫游', async () => {
   const macUtils = require(path.join(ROOT, 'lib', 'macos-binary-utils.js'));
@@ -780,8 +962,16 @@ test('v1.0.29 MCP Carbon/Argon 独立池告警闭环 + WSL2 同步计划生成�
           planTier: 'PRO',
           quota_snapshot: {
             pools: [
-              { pool_key: 'shared_gemini_main:5h', remaining_fraction: 0.95, reset_time: '2026-12-15T05:00:00Z' },
-              { pool_key: 'shared_gemini_carbon:5h', remaining_fraction: 0.08, reset_time: '2026-12-15T02:30:00Z' }
+              {
+                pool_key: 'shared_gemini_main:5h',
+                remaining_fraction: 0.95,
+                reset_time: '2026-12-15T05:00:00Z'
+              },
+              {
+                pool_key: 'shared_gemini_carbon:5h',
+                remaining_fraction: 0.08,
+                reset_time: '2026-12-15T02:30:00Z'
+              }
             ]
           }
         },
@@ -810,7 +1000,13 @@ test('v1.0.29 MCP Carbon/Argon 独立池告警闭环 + WSL2 同步计划生成�
   const sandbox = makeSandboxDir('ag-v1029-wsl-plan-');
   try {
     const fakeUsers = path.join(sandbox, 'mnt', 'c', 'Users');
-    const winStateDir = path.join(fakeUsers, 'AliceWin', 'AppData', 'Local', 'AntigravityContextMeter');
+    const winStateDir = path.join(
+      fakeUsers,
+      'AliceWin',
+      'AppData',
+      'Local',
+      'AntigravityContextMeter'
+    );
     const fakeHome = path.join(sandbox, 'home', 'alice');
     fs.mkdirSync(winStateDir, { recursive: true });
     fs.mkdirSync(fakeHome, { recursive: true });
@@ -826,7 +1022,9 @@ test('v1.0.29 MCP Carbon/Argon 独立池告警闭环 + WSL2 同步计划生成�
     assert.equal(planUnbridged.ready, false);
     assert.ok(planUnbridged.steps.length === 2);
 
-    fs.mkdirSync(path.join(fakeHome, '.gemini', 'config', 'plugins', 'context-viewer'), { recursive: true });
+    fs.mkdirSync(path.join(fakeHome, '.gemini', 'config', 'plugins', 'context-viewer'), {
+      recursive: true
+    });
     const planSynced = wslUtils.buildWslPluginSyncPlan(null, {
       platform: 'linux',
       env: {
@@ -851,7 +1049,8 @@ test('v1.0.29 MCP Carbon/Argon 独立池告警闭环 + WSL2 同步计划生成�
     homeDir: '/Users/dev',
     env: { PATH: '.:./bin:/opt/homebrew/bin' },
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Electron',
-    _existsSync: (p) => p === './node' || p === 'node' || p === './bin/node' || p === '/opt/homebrew/bin/node',
+    _existsSync: (p) =>
+      p === './node' || p === 'node' || p === './bin/node' || p === '/opt/homebrew/bin/node',
     _readdirSync: () => [],
     _execFileSync: (bin) => {
       executed.push(bin);
@@ -860,15 +1059,18 @@ test('v1.0.29 MCP Carbon/Argon 独立池告警闭环 + WSL2 同步计划生成�
   });
   assert.equal(safeProbe.ok, true);
   assert.equal(safeProbe.nodePath, '/opt/homebrew/bin/node');
-  assert.ok(executed.every((p) => p.startsWith('/')), `禁止探测执行相对路径 node: ${JSON.stringify(executed)}`);
+  assert.ok(
+    executed.every((p) => p.startsWith('/')),
+    `禁止探测执行相对路径 node: ${JSON.stringify(executed)}`
+  );
 
   const hsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'host-settings.js'), 'utf8');
   assert.ok(
-    hsSrc.includes("key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End'") && hsSrc.includes('.ag-cm-host-nav-item:not([disabled])'),
+    hsSrc.includes("key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End'") &&
+      hsSrc.includes('.ag-cm-host-nav-item:not([disabled])'),
     '宿主设置侧栏插件导航入口应支持上下方向键与 Home/End 漫游'
   );
 });
-
 
 test('v1.0.29 MCP HTML/Markdown Carbon/Argon 展示 + WSL2 非 C 盘系统盘探测 + macOS preserveEntitlements 降级自愈 + FSP 拖拽零回流契约', async () => {
   const macUtils = require(path.join(ROOT, 'lib', 'macos-binary-utils.js'));
@@ -884,7 +1086,11 @@ test('v1.0.29 MCP HTML/Markdown Carbon/Argon 展示 + WSL2 非 C 盘系统盘探
           quota_snapshot: {
             pools: [
               { pool_key: 'shared_gemini_main:5h', remaining_fraction: 0.72 },
-              { pool_key: 'shared_gemini_carbon:5h', remaining_fraction: 0.44, reset_time: '2026-12-15T10:00:00Z' },
+              {
+                pool_key: 'shared_gemini_carbon:5h',
+                remaining_fraction: 0.44,
+                reset_time: '2026-12-15T10:00:00Z'
+              },
               { pool_key: 'shared_gemini_argon:5h', remaining_fraction: 0.88 }
             ]
           }
@@ -892,25 +1098,40 @@ test('v1.0.29 MCP HTML/Markdown Carbon/Argon 展示 + WSL2 非 C 盘系统盘探
       ]
     }
   });
-  assert.ok(snap.summaryMarkdown.includes('Carbon/Argon pools:'), 'Markdown 摘要应透出 Carbon/Argon 独立池汇总行');
-  assert.ok(snap.summaryMarkdown.includes('Carb5H 44%') && snap.summaryMarkdown.includes('Arg5H 88%'));
+  assert.ok(
+    snap.summaryMarkdown.includes('Carbon/Argon pools:'),
+    'Markdown 摘要应透出 Carbon/Argon 独立池汇总行'
+  );
+  assert.ok(
+    snap.summaryMarkdown.includes('Carb5H 44%') && snap.summaryMarkdown.includes('Arg5H 88%')
+  );
   const html = mcp.renderRemoteAccountsMcpAppHtml(snap);
-  assert.ok(html.includes('Carb 5H') && html.includes('44%'), 'MCP App HTML 应渲染 Carbon 5H 进度条');
+  assert.ok(
+    html.includes('Carb 5H') && html.includes('44%'),
+    'MCP App HTML 应渲染 Carbon 5H 进度条'
+  );
   assert.ok(html.includes('Arg 5H') && html.includes('88%'), 'MCP App HTML 应渲染 Argon 5H 进度条');
 
   const sandbox = makeSandboxDir('ag-v1029-wsl-ddrive-');
   try {
     const physicalMnt = path.join(sandbox, 'mnt');
     const winUser = path.join(physicalMnt, 'd', 'Users', 'DriveDUser');
-    fs.mkdirSync(path.join(winUser, 'AppData', 'Local', 'AntigravityContextMeter'), { recursive: true });
+    fs.mkdirSync(path.join(winUser, 'AppData', 'Local', 'AntigravityContextMeter'), {
+      recursive: true
+    });
     const mapVirt = (p) => {
       const s = String(p || '').replace(/\\/g, '/');
-      if (s === '/mnt' || s.startsWith('/mnt/')) return path.join(physicalMnt, s.slice('/mnt'.length));
+      if (s === '/mnt' || s.startsWith('/mnt/'))
+        return path.join(physicalMnt, s.slice('/mnt'.length));
       return p;
     };
     const res = wslUtils.probeWindowsHostPathsFromWsl({
       platform: 'linux',
-      env: { WSL_DISTRO_NAME: 'Ubuntu-24.04', WSL_INTEROP: '/run/WSL/3_interop', AG_METER_WIN_SYSTEM_DRIVE: 'D:' },
+      env: {
+        WSL_DISTRO_NAME: 'Ubuntu-24.04',
+        WSL_INTEROP: '/run/WSL/3_interop',
+        AG_METER_WIN_SYSTEM_DRIVE: 'D:'
+      },
       procVersion: 'Linux version 6.6.36-microsoft-standard-WSL2',
       homeDir: '/home/dev',
       fs: {
@@ -947,7 +1168,10 @@ test('v1.0.29 MCP HTML/Markdown Carbon/Argon 展示 + WSL2 非 C 盘系统盘探
   assert.ok(resSign.recoverySteps.includes('fallback_without_preserve_entitlements'));
   assert.ok(!calls.some((c) => c[0] === 'xattr'), 'entitlements 降级分支不应盲目跑 xattr');
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
   assert.ok(fspSrc.includes('if (st.activeTipCv && !st.activeTipCv.isConnected) hideFloatTip();'));
   assert.ok(fspSrc.includes('if (!wasModifiedBeforeRz && st.modified) renderPresetBar();'));
 });
@@ -968,7 +1192,11 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
         quota_snapshot: {
           pools: [
             { pool_key: 'shared_gemini_main:5h', remaining_fraction: 0.9 },
-            { pool_key: 'shared_gemini_carbon:7d', remaining_fraction: 0.65, reset_time: '2026-12-20T08:00:00Z' }
+            {
+              pool_key: 'shared_gemini_carbon:7d',
+              remaining_fraction: 0.65,
+              reset_time: '2026-12-20T08:00:00Z'
+            }
           ]
         }
       }
@@ -976,28 +1204,46 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
   };
   const errActive = await mcp.executeRemoteAccountSwitch(
     { targetIndex: 1, confirm: true },
-    { allowRemoteSwitch: true, accountsState: snakeState, switchAccount: async () => ({ ok: true }) }
+    {
+      allowRemoteSwitch: true,
+      accountsState: snakeState,
+      switchAccount: async () => ({ ok: true })
+    }
   );
   assert.equal(errActive.ok, false);
   assert.equal(errActive.code, 'ALREADY_ACTIVE', 'snake_case is_active:true 必须拦截重复切号');
 
   const errAuth = await mcp.executeRemoteAccountSwitch(
     { targetIndex: 2, confirm: true },
-    { allowRemoteSwitch: true, accountsState: snakeState, switchAccount: async () => ({ ok: true }) }
+    {
+      allowRemoteSwitch: true,
+      accountsState: snakeState,
+      switchAccount: async () => ({ ok: true })
+    }
   );
   assert.equal(errAuth.ok, false);
-  assert.equal(errAuth.code, 'TARGET_AUTH_INVALID', 'snake_case auth_invalid:true 必须拦截失效账号');
+  assert.equal(
+    errAuth.code,
+    'TARGET_AUTH_INVALID',
+    'snake_case auth_invalid:true 必须拦截失效账号'
+  );
 
   const dryOk = await mcp.executeRemoteAccountSwitch(
     { targetIndex: 3, confirm: true, dryRun: true },
     { allowRemoteSwitch: true, accountsState: snakeState }
   );
   assert.equal(dryOk.ok, true);
-  assert.ok(dryOk.fromMaskedEmail && dryOk.fromMaskedEmail.includes('***'), '应从 snake_case is_active 识别脱敏来源账号');
+  assert.ok(
+    dryOk.fromMaskedEmail && dryOk.fromMaskedEmail.includes('***'),
+    '应从 snake_case is_active 识别脱敏来源账号'
+  );
 
   const snapC7 = await mcp.probeAccountsQuotaReadOnly({ accountsState: snakeState });
   const htmlC7 = mcp.renderRemoteAccountsMcpAppHtml(snapC7);
-  assert.ok(htmlC7.includes('Carb 7D') && htmlC7.includes('65%'), 'MCP App HTML 应渲染 Carbon 7D 进度条');
+  assert.ok(
+    htmlC7.includes('Carb 7D') && htmlC7.includes('65%'),
+    'MCP App HTML 应渲染 Carbon 7D 进度条'
+  );
 
   const cancelResp = await mcp.handleMcpJsonRpcMessage({
     jsonrpc: '2.0',
@@ -1012,10 +1258,12 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
   outBom.on('data', (c) => outChunks.push(c.toString('utf8')));
   const trBom = mcp.createMcpStdioTransport({ input: inBom, output: outBom });
   const bomEnded = new Promise((resolve) => inBom.once('end', resolve));
-  inBom.end(Buffer.concat([
-    Buffer.from([0xef, 0xbb, 0xbf]),
-    Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 77, method: 'ping' }), 'utf8')
-  ]));
+  inBom.end(
+    Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 77, method: 'ping' }), 'utf8')
+    ])
+  );
   await bomEnded;
   await trBom.flush();
   trBom.destroy();
@@ -1023,17 +1271,25 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
   assert.equal(bomParsed.id, 77);
   assert.deepEqual(bomParsed.result, {});
 
-  const entryMod = await import('file://' + path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs').replace(/\\/g, '/'));
+  const entryMod = await import(
+    'file://' + path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs').replace(/\\/g, '/')
+  );
   const keepIn = new PassThrough();
   const keepOut = new PassThrough();
   const keepChunks = [];
   keepOut.on('data', (c) => keepChunks.push(c.toString('utf8')));
-  const keepTr = entryMod.createMcpEntryTransport({ input: keepIn, output: keepOut, enableRemoteControl: false });
+  const keepTr = entryMod.createMcpEntryTransport({
+    input: keepIn,
+    output: keepOut,
+    enableRemoteControl: false
+  });
   const keepEnded = new Promise((resolve) => keepIn.once('end', resolve));
-  keepIn.end(Buffer.concat([
-    Buffer.from([0xef, 0xbb, 0xbf]),
-    Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 88, method: 'tools/list' }), 'utf8')
-  ]));
+  keepIn.end(
+    Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 88, method: 'tools/list' }), 'utf8')
+    ])
+  );
   await keepEnded;
   await keepTr.flush();
   keepTr.destroy();
@@ -1041,7 +1297,10 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
   assert.equal(keepResp.id, 88);
   assert.deepEqual(keepResp.result, { tools: [] });
   const entrySrc = fs.readFileSync(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs'), 'utf8');
-  assert.ok(entrySrc.includes('gracefulExitAfterFlush') && entrySrc.includes('transport.flush?.()'), 'stdin end 时应等待 flush 完成后再退出');
+  assert.ok(
+    entrySrc.includes('gracefulExitAfterFlush') && entrySrc.includes('transport.flush?.()'),
+    'stdin end 时应等待 flush 完成后再退出'
+  );
 
   const sandboxMac = makeSandboxDir('ag-v1029-mac-trailing-');
   try {
@@ -1055,7 +1314,8 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
     );
     const inspected = macUtils.inspectMacAsarIntegrity(`${fakeApp}/`, {
       _platform: 'darwin',
-      _execFileSync: () => 'Authority=Developer ID Application: Google LLC\nTeamIdentifier=EQHXZ8M8AV\n'
+      _execFileSync: () =>
+        'Authority=Developer ID Application: Google LLC\nTeamIdentifier=EQHXZ8M8AV\n'
     });
     assert.equal(inspected.isMacAppBundle, true, '带尾斜杠 .app/ 必须准确识别为 macOS App Bundle');
     assert.equal(inspected.hasAsarIntegrity, true);
@@ -1067,10 +1327,12 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
       homeDir: sandboxMac,
       env: { PATH: '/opt/homebrew/Cellar/node/24.14.0/bin' },
       execPath: '/Applications/Antigravity.app/Contents/MacOS/Electron',
-      _existsSync: (p) => p === '/opt/homebrew/Cellar/node/24.14.0/bin/node' || p === '/opt/homebrew/bin/node',
+      _existsSync: (p) =>
+        p === '/opt/homebrew/Cellar/node/24.14.0/bin/node' || p === '/opt/homebrew/bin/node',
       _readdirSync: () => [],
       _execFileSync: (bin) => {
-        if (bin === '/opt/homebrew/Cellar/node/24.14.0/bin/node') return 'dyld: warning\n\x1b[32mv24.14.0\x1b[0m\n';
+        if (bin === '/opt/homebrew/Cellar/node/24.14.0/bin/node')
+          return 'dyld: warning\n\x1b[32mv24.14.0\x1b[0m\n';
         if (bin === '/opt/homebrew/bin/node') return 'v24.14.0\n';
         throw new Error('unexpected');
       }
@@ -1089,7 +1351,9 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
         if (bin === 'codesign') {
           signAttempt += 1;
           if (signAttempt === 1) {
-            const e1 = new Error('resource fork, Finder information, or similar detritus not allowed');
+            const e1 = new Error(
+              'resource fork, Finder information, or similar detritus not allowed'
+            );
             e1.stderr = e1.message;
             throw e1;
           }
@@ -1106,12 +1370,17 @@ test('v1.0.29 切片43：FSP 抽屉自适应停靠/浮层 + MCP snake_case 切�
     assert.equal(resCombo.ok, true);
     assert.equal(resCombo.recovered, true);
     assert.ok(resCombo.recoverySteps.includes('cleared_xattr_detritus'));
-    assert.ok(resCombo.recoverySteps.includes('fallback_without_preserve_entitlements_after_xattr'));
+    assert.ok(
+      resCombo.recoverySteps.includes('fallback_without_preserve_entitlements_after_xattr')
+    );
   } finally {
     fs.rmSync(sandboxMac, { recursive: true, force: true });
   }
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
   assert.ok(fspSrc.includes('function syncDrawerGeometry('));
   assert.ok(fspSrc.includes("matchMedia('(prefers-reduced-motion: reduce)')"));
 });
@@ -1133,7 +1402,11 @@ test('v1.0.29 切片44：autostart 接通 macOS 多级版本管理器与 Dock �
       throw new Error('ENOENT');
     }
   });
-  assert.equal(foundViaFallback, nvmNode, 'darwin PATH 缺失时 autostart 应通过 macos-binary-utils 回退命中 nvm Node >= 22.4');
+  assert.equal(
+    foundViaFallback,
+    nvmNode,
+    'darwin PATH 缺失时 autostart 应通过 macos-binary-utils 回退命中 nvm Node >= 22.4'
+  );
 
   const launcherScript = autostart.buildMacLauncherScript({
     nodePath: '/opt/homebrew/bin/node',
@@ -1165,7 +1438,9 @@ test('v1.0.29 切片44：autostart 接通 macOS 多级版本管理器与 Dock �
             assert.equal(args.includes('--deep'), false, 'Dock 单壳启动器重签绝不能使用 --deep');
             signTries += 1;
             if (signTries === 1) {
-              const e = new Error('resource fork, Finder information, or similar detritus not allowed');
+              const e = new Error(
+                'resource fork, Finder information, or similar detritus not allowed'
+              );
               e.stderr = e.message;
               throw e;
             }
@@ -1175,8 +1450,15 @@ test('v1.0.29 切片44：autostart 接通 macOS 多级版本管理器与 Dock �
       });
       assert.equal(dockRes.ok, true);
       assert.equal(dockRes.signed, true);
-      assert.equal(dockRes.signRecovered, true, '命中 detritus 自动 xattr -cr 重签成功后应标记 signRecovered=true');
-      assert.ok(calls.some((c) => c[0] === 'xattr' && c[1] === '-cr'), '应在首次 detritus 失败后触发 xattr -cr 清理');
+      assert.equal(
+        dockRes.signRecovered,
+        true,
+        '命中 detritus 自动 xattr -cr 重签成功后应标记 signRecovered=true'
+      );
+      assert.ok(
+        calls.some((c) => c[0] === 'xattr' && c[1] === '-cr'),
+        '应在首次 detritus 失败后触发 xattr -cr 清理'
+      );
     } finally {
       if (prevTestMode === undefined) delete process.env.AG_METER_TEST_MODE;
       else process.env.AG_METER_TEST_MODE = prevTestMode;
@@ -1188,8 +1470,19 @@ test('v1.0.29 切片44：autostart 接通 macOS 多级版本管理器与 Dock �
   const suspSnap = await mcp.probeAccountsQuotaReadOnly({
     accountsState: {
       accounts: [
-        { email: 'bad.active@example.com', isActive: true, suspended: true, planTier: 'PRO', quota: { gemini5hPct: 90, gemini7dPct: 90 } },
-        { email: 'ok.backup@example.com', isActive: false, planTier: 'PRO', quota: { gemini5hPct: 80, gemini7dPct: 80 } }
+        {
+          email: 'bad.active@example.com',
+          isActive: true,
+          suspended: true,
+          planTier: 'PRO',
+          quota: { gemini5hPct: 90, gemini7dPct: 90 }
+        },
+        {
+          email: 'ok.backup@example.com',
+          isActive: false,
+          planTier: 'PRO',
+          quota: { gemini5hPct: 80, gemini7dPct: 80 }
+        }
       ]
     }
   });
@@ -1200,8 +1493,19 @@ test('v1.0.29 切片44：autostart 接通 macOS 多级版本管理器与 Dock �
   const authSnap = await mcp.probeAccountsQuotaReadOnly({
     accountsState: {
       accounts: [
-        { email: 'expired.active@example.com', is_active: true, auth_invalid: true, plan_tier: 'ULTRA', quota: { gemini5hPct: 95 } },
-        { email: 'fresh.backup@example.com', is_active: false, plan_tier: 'PRO', quota: { gemini5hPct: 75 } }
+        {
+          email: 'expired.active@example.com',
+          is_active: true,
+          auth_invalid: true,
+          plan_tier: 'ULTRA',
+          quota: { gemini5hPct: 95 }
+        },
+        {
+          email: 'fresh.backup@example.com',
+          is_active: false,
+          plan_tier: 'PRO',
+          quota: { gemini5hPct: 75 }
+        }
       ]
     }
   });
@@ -1211,7 +1515,10 @@ test('v1.0.29 切片44：autostart 接通 macOS 多级版本管理器与 Dock �
 
   const ciSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-inspector.js'), 'utf8');
   assert.ok(ciSrc.includes('.om-ctx-timeline-chart.is-dragging'));
-  assert.ok(ciSrc.includes("chart.classList.add('is-dragging')") && ciSrc.includes("chart.classList.remove('is-dragging')"));
+  assert.ok(
+    ciSrc.includes("chart.classList.add('is-dragging')") &&
+      ciSrc.includes("chart.classList.remove('is-dragging')")
+  );
   assert.ok(ciSrc.includes('Array.isArray(st.selectedRange) && st.selectedRange.length === 2'));
 });
 
@@ -1238,7 +1545,11 @@ test('v1.0.29 切片45：macOS 原生启动器 detritus 重签自愈与状态透
           assert.equal(args.includes('--deep'), false, '原生壳启动器重签禁止使用 --deep');
           codesignTries += 1;
           if (codesignTries === 1) {
-            return { status: 1, stdout: '', stderr: 'resource fork, Finder information, or similar detritus not allowed' };
+            return {
+              status: 1,
+              stdout: '',
+              stderr: 'resource fork, Finder information, or similar detritus not allowed'
+            };
           }
           return { status: 0, stdout: '', stderr: '' };
         }
@@ -1249,7 +1560,10 @@ test('v1.0.29 切片45：macOS 原生启动器 detritus 重签自愈与状态透
     assert.equal(res.signed, true);
     assert.equal(res.signRecovered, true);
     assert.equal(res.signWarning, null);
-    assert.ok(calls.some((c) => c[0] === 'xattr' && c[1] === '-cr'), '命中 detritus 失败时必须执行 xattr -cr 清理');
+    assert.ok(
+      calls.some((c) => c[0] === 'xattr' && c[1] === '-cr'),
+      '命中 detritus 失败时必须执行 xattr -cr 清理'
+    );
 
     const resFail = installNativeMacLauncherApp({
       platform: 'darwin',
@@ -1276,51 +1590,107 @@ test('v1.0.29 切片45：macOS 原生启动器 detritus 重签自愈与状态透
   const mockMgr = {
     getPublicState: async ({ refresh }) => {
       seenRefreshFlags.push(Boolean(refresh));
-      return { accounts: [{ email: 'u@example.com', isActive: true, planTier: 'PRO', quota: { gemini5hPct: 80 } }] };
+      return {
+        accounts: [
+          { email: 'u@example.com', isActive: true, planTier: 'PRO', quota: { gemini5hPct: 80 } }
+        ]
+      };
     }
   };
   await mcp.handleMcpJsonRpcMessage(
-    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: { refresh: 'false' } } },
+    {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'get_accounts_quota', arguments: { refresh: 'false' } }
+    },
     { accountsManager: mockMgr }
   );
   await mcp.handleMcpJsonRpcMessage(
-    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'get_remote_switch_status', arguments: { refresh: '0' } } },
+    {
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'get_remote_switch_status', arguments: { refresh: '0' } }
+    },
     { accountsManager: mockMgr }
   );
   await mcp.handleMcpJsonRpcMessage(
-    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: { refresh: 'true' } } },
+    {
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'get_accounts_quota', arguments: { refresh: 'true' } }
+    },
     { accountsManager: mockMgr }
   );
-  assert.deepEqual(seenRefreshFlags, [false, false, true], 'refresh:"false"/"0" 必须严格解析为 false，仅 true/"true" 触发刷新');
+  assert.deepEqual(
+    seenRefreshFlags,
+    [false, false, true],
+    'refresh:"false"/"0" 必须严格解析为 false，仅 true/"true" 触发刷新'
+  );
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  const qpopRelocCount = (fspSrc.match(/positionOverlayInRoot\(openQPop,\s*qs\('#fsp-qbox'\)/g) || []).length;
-  assert.ok(qpopRelocCount >= 2, `layout 与 scheduleLightLayout 均应重定位打开态 #fsp-qpop (actual=${qpopRelocCount})`);
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  const qpopRelocCount = (
+    fspSrc.match(/positionOverlayInRoot\(openQPop,\s*qs\('#fsp-qbox'\)/g) || []
+  ).length;
+  assert.ok(
+    qpopRelocCount >= 2,
+    `layout 与 scheduleLightLayout 均应重定位打开态 #fsp-qpop (actual=${qpopRelocCount})`
+  );
 });
 
 test('v1.0.29 切片46：Turn Stream (execution-trace.js) 静态契约（容器查询/rAF拖选/blur清理/区间空态/减动效/OAuth脱敏）', () => {
-  const traceSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'execution-trace.js'), 'utf8');
-  assert.ok(traceSrc.includes('container-name: om-trace;') && traceSrc.includes('@container om-trace (max-width: 560px)'));
+  const traceSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'execution-trace.js'),
+    'utf8'
+  );
+  assert.ok(
+    traceSrc.includes('container-name: om-trace;') &&
+      traceSrc.includes('@container om-trace (max-width: 560px)')
+  );
   assert.ok(traceSrc.includes('@media (prefers-reduced-motion: reduce)'));
-  assert.ok(traceSrc.includes('scheduleBrushRender') && traceSrc.includes('cancelBrush') && traceSrc.includes("win?.addEventListener?.('blur', cancelBrush)"));
-  assert.ok(traceSrc.includes('st.query || st.range || st.mode === \'subcall\''));
+  assert.ok(
+    traceSrc.includes('scheduleBrushRender') &&
+      traceSrc.includes('cancelBrush') &&
+      traceSrc.includes("win?.addEventListener?.('blur', cancelBrush)")
+  );
+  assert.ok(traceSrc.includes("st.query || st.range || st.mode === 'subcall'"));
   assert.ok(traceSrc.includes('buildTraceDataSignature'));
   assert.ok(traceSrc.includes('ya29\\.'));
 });
 
 test('v1.0.29 切片47：Agent Collab Hub 容器查询替换 @media、跨重绘搜索/节点保焦、IME/Esc 与零冗余轮询契约', () => {
-  const collabSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'), 'utf8');
-  assert.ok(collabSrc.includes('container-name: om-collab;') && collabSrc.includes('@container om-collab (max-width: 900px)'));
-  assert.ok(!/@media\s*\(max-width:/i.test(collabSrc), 'agent-collab-hub 视口 @media(max-width) 应全部升级为容器查询 @container om-collab');
+  const collabSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'),
+    'utf8'
+  );
+  assert.ok(
+    collabSrc.includes('container-name: om-collab;') &&
+      collabSrc.includes('@container om-collab (max-width: 900px)')
+  );
+  assert.ok(
+    !/@media\s*\(max-width:/i.test(collabSrc),
+    'agent-collab-hub 视口 @media(max-width) 应全部升级为容器查询 @container om-collab'
+  );
   assert.ok(collabSrc.includes('@media (prefers-reduced-motion: reduce)'));
-  assert.ok(collabSrc.includes('function captureFocusSnapshot()') && collabSrc.includes('function restoreFocusSnapshot('));
+  assert.ok(
+    collabSrc.includes('function captureFocusSnapshot()') &&
+      collabSrc.includes('function restoreFocusSnapshot(')
+  );
   assert.ok(collabSrc.includes('function buildCollabDataSignature('));
 });
 
 test('v1.0.29 切片48：设置页 @container ag-ns-page 窄右栏自适应 + macOS resignMacAppBundleIfNeeded detritus 自愈 + MCP healthyBackupCount 与 logging/setLevel', async () => {
   const macUtils = require(path.join(ROOT, 'lib', 'macos-binary-utils.js'));
 
-  const settingsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   assert.ok(settingsSrc.includes('container-name: ag-ns-page;'));
   assert.ok(settingsSrc.includes('container-name: accounts ag-ns-page;'));
   assert.ok(settingsSrc.includes('@container ag-ns-page (max-width: 560px)'));
@@ -1329,7 +1699,12 @@ test('v1.0.29 切片48：设置页 @container ag-ns-page 窄右栏自适应 + ma
   let signTries = 0;
   const resDetritus = macUtils.resignMacAppBundleIfNeeded(
     '/Applications/Antigravity.app',
-    { isMacAppBundle: true, appBundlePath: '/Applications/Antigravity.app', signatureStatus: 'signed', teamIdentifier: 'TEAM1' },
+    {
+      isMacAppBundle: true,
+      appBundlePath: '/Applications/Antigravity.app',
+      signatureStatus: 'signed',
+      teamIdentifier: 'TEAM1'
+    },
     {
       _platform: 'darwin',
       _execFileSync: (bin, args) => {
@@ -1341,7 +1716,9 @@ test('v1.0.29 切片48：设置页 @container ag-ns-page 窄右栏自适应 + ma
         if (bin === 'codesign') {
           signTries += 1;
           if (signTries === 1) {
-            const e = new Error('resource fork, Finder information, or similar detritus not allowed');
+            const e = new Error(
+              'resource fork, Finder information, or similar detritus not allowed'
+            );
             e.stderr = e.message;
             throw e;
           }
@@ -1360,14 +1737,30 @@ test('v1.0.29 切片48：设置页 @container ag-ns-page 窄右栏自适应 + ma
     accountsState: {
       accounts: [
         { email: 'a@example.com', isActive: true, planTier: 'PRO', quota: { gemini5hPct: 40 } },
-        { email: 'b@example.com', isActive: false, suspended: true, planTier: 'PRO', quota: { gemini5hPct: 90 } },
-        { email: 'c@example.com', isActive: false, authInvalid: true, planTier: 'PRO', quota: { gemini5hPct: 90 } },
+        {
+          email: 'b@example.com',
+          isActive: false,
+          suspended: true,
+          planTier: 'PRO',
+          quota: { gemini5hPct: 90 }
+        },
+        {
+          email: 'c@example.com',
+          isActive: false,
+          authInvalid: true,
+          planTier: 'PRO',
+          quota: { gemini5hPct: 90 }
+        },
         { email: 'd@example.com', isActive: false, planTier: 'PRO', quota: { gemini5hPct: 85 } },
         { email: 'e@example.com', isActive: false, planTier: 'ULTRA', quota: { gemini5hPct: 95 } }
       ]
     }
   });
-  assert.equal(snap.healthyBackupCount, 2, 'healthyBackupCount 应仅计入健康可用备选账号（排除 active/suspended/authInvalid）');
+  assert.equal(
+    snap.healthyBackupCount,
+    2,
+    'healthyBackupCount 应仅计入健康可用备选账号（排除 active/suspended/authInvalid）'
+  );
 
   const logOk = await mcp.handleMcpJsonRpcMessage({
     jsonrpc: '2.0',
@@ -1392,7 +1785,12 @@ test('v1.0.29 切片49：FSP 预设栏跨重绘保焦与移出清浮层 + MCP �
     accountsState: {
       accounts: [
         { email: 'cur@example.com', isActive: true, planTier: 'PRO', quota: { gemini5hPct: 30 } },
-        { email: 'bak1@example.com', isActive: false, planTier: 'ULTRA', quota: { gemini5hPct: 90 } }
+        {
+          email: 'bak1@example.com',
+          isActive: false,
+          planTier: 'ULTRA',
+          quota: { gemini5hPct: 90 }
+        }
       ]
     }
   });
@@ -1402,12 +1800,20 @@ test('v1.0.29 切片49：FSP 预设栏跨重绘保焦与移出清浮层 + MCP �
     accountsState: {
       accounts: [
         { email: 'cur@example.com', isActive: true, planTier: 'PRO', quota: { gemini5hPct: 30 } },
-        { email: 'bak1@example.com', isActive: false, planTier: 'ULTRA', quota: { gemini5hPct: 90 } }
+        {
+          email: 'bak1@example.com',
+          isActive: false,
+          planTier: 'ULTRA',
+          quota: { gemini5hPct: 90 }
+        }
       ]
     }
   });
   const html = mcp.renderRemoteAccountsMcpAppHtml(snap);
-  assert.ok(html.includes('1 healthy backup') && html.includes('(2 total)'), 'MCP App HTML 应展示健康备选池摘要');
+  assert.ok(
+    html.includes('1 healthy backup') && html.includes('(2 total)'),
+    'MCP App HTML 应展示健康备选池摘要'
+  );
 
   const xdgNode = '/Users/dev/.config/nvm/versions/node/v22.15.0/bin/node';
   const probedXdg = macUtils.probeMacStandaloneNodePath({
@@ -1426,8 +1832,14 @@ test('v1.0.29 切片49：FSP 预设栏跨重绘保焦与移出清浮层 + MCP �
   assert.equal(probedXdg.nodePath, xdgNode);
   assert.equal(probedXdg.source, 'nvm');
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  assert.ok(fspSrc.includes('let focusRestoreSel = \'\';') && fspSrc.includes('pb.querySelector?.(focusRestoreSel)'));
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  assert.ok(
+    fspSrc.includes("let focusRestoreSel = '';") &&
+      fspSrc.includes('pb.querySelector?.(focusRestoreSel)')
+  );
   assert.ok(fspSrc.includes("addL(fspRootForLeave, 'pointerleave'"));
   assert.ok(fspSrc.includes('st.idleStopwatchEl'));
 });
@@ -1444,7 +1856,10 @@ test('v1.0.29 切片50：MCP 对象字典型 pools 兼容 + macOS 复合 flags(a
           planTier: 'PRO',
           quota_snapshot: {
             pools: {
-              'shared_gemini_main:5h': { remaining_fraction: 0.62, reset_time: '2026-12-15T12:00:00Z' },
+              'shared_gemini_main:5h': {
+                remaining_fraction: 0.62,
+                reset_time: '2026-12-15T12:00:00Z'
+              },
               'shared_3p_pool:7d': { remaining_fraction: 0.45, reset_time: '2026-12-20T00:00:00Z' }
             }
           }
@@ -1460,13 +1875,22 @@ test('v1.0.29 切片50：MCP 对象字典型 pools 兼容 + macOS 复合 flags(a
   try {
     const fakeApp = path.join(sandboxFlags, 'Antigravity.app');
     fs.mkdirSync(path.join(fakeApp, 'Contents'), { recursive: true });
-    fs.writeFileSync(path.join(fakeApp, 'Contents', 'Info.plist'), '<?xml version="1.0"?><plist><dict></dict></plist>', 'utf8');
+    fs.writeFileSync(
+      path.join(fakeApp, 'Contents', 'Info.plist'),
+      '<?xml version="1.0"?><plist><dict></dict></plist>',
+      'utf8'
+    );
     const info = macUtils.inspectMacAsarIntegrity(fakeApp, {
       _platform: 'darwin',
-      _execFileSync: () => 'CodeDirectory v=20500 size=512 flags=0x10200(adhoc,runtime) hashes=12+2\nSignature=adhoc\n'
+      _execFileSync: () =>
+        'CodeDirectory v=20500 size=512 flags=0x10200(adhoc,runtime) hashes=12+2\nSignature=adhoc\n'
     });
     assert.equal(info.signatureStatus, 'adhoc');
-    assert.equal(info.hardenedRuntime, true, '复合 flags=0x10200(adhoc,runtime) 必须识别 hardenedRuntime=true');
+    assert.equal(
+      info.hardenedRuntime,
+      true,
+      '复合 flags=0x10200(adhoc,runtime) 必须识别 hardenedRuntime=true'
+    );
   } finally {
     fs.rmSync(sandboxFlags, { recursive: true, force: true });
   }
@@ -1478,8 +1902,10 @@ test('v1.0.29 切片50：MCP 对象字典型 pools 兼容 + macOS 复合 flags(a
     homeDir: '/Users/dev',
     env: { PATH: '/usr/bin', NVM_DIR: '/Users/dev/.nvm' },
     execPath: '/Applications/Antigravity.app/Contents/MacOS/Electron',
-    _existsSync: (p) => p === '/Users/dev/.nvm/versions/node' || p === stableVerNode || p === rcVerNode,
-    _readdirSync: (d) => (d === '/Users/dev/.nvm/versions/node' ? ['v22.14.0-rc.1', 'v22.14.0'] : []),
+    _existsSync: (p) =>
+      p === '/Users/dev/.nvm/versions/node' || p === stableVerNode || p === rcVerNode,
+    _readdirSync: (d) =>
+      d === '/Users/dev/.nvm/versions/node' ? ['v22.14.0-rc.1', 'v22.14.0'] : [],
     _execFileSync: (bin) => {
       if (bin === stableVerNode) return 'v22.14.0\n';
       if (bin === rcVerNode) return 'v22.14.0-rc.1\n';
@@ -1487,17 +1913,27 @@ test('v1.0.29 切片50：MCP 对象字典型 pools 兼容 + macOS 复合 flags(a
     }
   });
   assert.equal(probedStable.ok, true);
-  assert.equal(probedStable.nodePath, stableVerNode, '同主次补丁版本下正式版应优先于 prerelease (-rc)');
+  assert.equal(
+    probedStable.nodePath,
+    stableVerNode,
+    '同主次补丁版本下正式版应优先于 prerelease (-rc)'
+  );
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  assert.ok(fspSrc.includes('const wasInFsBar = Boolean(curActive && curActive.closest?.(\'#fsp-fsbar\'))'));
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  assert.ok(
+    fspSrc.includes("const wasInFsBar = Boolean(curActive && curActive.closest?.('#fsp-fsbar'))")
+  );
 });
 
 test('v1.0.29 切片51：macOS 拦截短命 fnm_multishells 易失路径并落到持久化 fnm Node + MCP 报错反射脱敏与非法 targetMaskedEmail 拦截 + 展示弹窗关闭焦点环', async () => {
   const autostart = require(path.join(ROOT, 'lib', 'autostart.js'));
 
   const volatileFnm = '/Users/dev/Library/Caches/fnm_multishells/8812_1734162000/bin/node';
-  const persistentFnm = '/Users/dev/Library/Application Support/fnm/node-versions/v22.14.0/installation/bin/node';
+  const persistentFnm =
+    '/Users/dev/Library/Application Support/fnm/node-versions/v22.14.0/installation/bin/node';
   assert.equal(autostart.isVolatileOrThirdPartyCacheNodePath(volatileFnm), true);
   assert.equal(autostart.isVolatileOrThirdPartyCacheNodePath(persistentFnm), false);
 
@@ -1510,14 +1946,22 @@ test('v1.0.29 切片51：macOS 拦截短命 fnm_multishells 易失路径并落�
       PATH: '/Users/dev/Library/Caches/fnm_multishells/8812_1734162000/bin:/usr/bin',
       FNM_MULTISHELL_PATH: '/Users/dev/Library/Caches/fnm_multishells/8812_1734162000'
     },
-    _existsSync: (p) => p === volatileFnm || p === '/Users/dev/Library/Application Support/fnm/node-versions' || p === persistentFnm,
-    _readdirSync: (d) => (d === '/Users/dev/Library/Application Support/fnm/node-versions' ? ['v22.14.0'] : []),
+    _existsSync: (p) =>
+      p === volatileFnm ||
+      p === '/Users/dev/Library/Application Support/fnm/node-versions' ||
+      p === persistentFnm,
+    _readdirSync: (d) =>
+      d === '/Users/dev/Library/Application Support/fnm/node-versions' ? ['v22.14.0'] : [],
     _execFileSync: (bin) => {
       if (bin === persistentFnm || bin === volatileFnm) return 'v22.14.0\n';
       throw new Error('ENOENT');
     }
   });
-  assert.equal(picked, persistentFnm, 'macOS LaunchAgent Node 探测必须跳过 fnm_multishells 临时软链并落到持久化 fnm 安装路径');
+  assert.equal(
+    picked,
+    persistentFnm,
+    'macOS LaunchAgent Node 探测必须跳过 fnm_multishells 临时软链并落到持久化 fnm 安装路径'
+  );
 
   const badUri = await mcp.handleMcpJsonRpcMessage({
     jsonrpc: '2.0',
@@ -1526,17 +1970,28 @@ test('v1.0.29 切片51：macOS 拦截短命 fnm_multishells 易失路径并落�
     params: { uri: 'ui://bad?token=ya29.SUPERSECRETTOKEN123456' }
   });
   assert.equal(badUri.error?.code, -32002);
-  assert.ok(!String(badUri.error?.message || '').includes('ya29.SUPERSECRETTOKEN'), '未知 URI 报错必须脱敏 OAuth 令牌');
+  assert.ok(
+    !String(badUri.error?.message || '').includes('ya29.SUPERSECRETTOKEN'),
+    '未知 URI 报错必须脱敏 OAuth 令牌'
+  );
 
   const badType = await mcp.executeRemoteAccountSwitch(
     { targetMaskedEmail: { bad: true }, confirm: true },
-    { allowRemoteSwitch: true, accountsState: { accounts: [{ email: 'a@example.com', isActive: false }] } }
+    {
+      allowRemoteSwitch: true,
+      accountsState: { accounts: [{ email: 'a@example.com', isActive: false }] }
+    }
   );
   assert.equal(badType.ok, false);
   assert.equal(badType.code, 'INVALID_TARGET_EMAIL');
 
-  const crpSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'), 'utf8');
-  assert.ok(crpSrc.includes('.ag-dms-close:focus-visible') && crpSrc.includes('.ag-dms-close:active'));
+  const crpSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'),
+    'utf8'
+  );
+  assert.ok(
+    crpSrc.includes('.ag-dms-close:focus-visible') && crpSrc.includes('.ag-dms-close:active')
+  );
 });
 
 test('v1.0.29 切片52：MCP 2025+ Tool Annotations 语义 + macOS 悬空坏软链 lstat 兜底清理 + FSP 拉伸 HUD 零回流缓存', async () => {
@@ -1552,7 +2007,11 @@ test('v1.0.29 切片52：MCP 2025+ Tool Annotations 语义 + macOS 悬空坏软�
   const toolsFull = mcp.getMcpToolDefinitions({ allowRemoteSwitch: true });
   const swTool = toolsFull.find((t) => t.name === 'request_account_switch');
   assert.ok(swTool);
-  assert.equal(swTool.annotations?.readOnlyHint, false, 'request_account_switch 必须声明 readOnlyHint:false');
+  assert.equal(
+    swTool.annotations?.readOnlyHint,
+    false,
+    'request_account_switch 必须声明 readOnlyHint:false'
+  );
 
   const unlinked = [];
   const resBrokenLink = macUtils.resignMacAppBundleWithRecovery('/Applications/Antigravity.app', {
@@ -1561,27 +2020,59 @@ test('v1.0.29 切片52：MCP 2025+ Tool Annotations 语义 + macOS 悬空坏软�
     staleEntryNames: ['launch'],
     activeEntryName: 'launch-antigravity-meter',
     _existsSync: () => false,
-    _lstatSync: (p) => (String(p).replace(/\\/g, '/').endsWith('/Contents/MacOS/launch') ? { isSymbolicLink: () => true } : (() => { throw new Error('ENOENT'); })()),
-    _unlinkSync: (p) => { unlinked.push(String(p).replace(/\\/g, '/')); },
+    _lstatSync: (p) =>
+      String(p).replace(/\\/g, '/').endsWith('/Contents/MacOS/launch')
+        ? { isSymbolicLink: () => true }
+        : (() => {
+            throw new Error('ENOENT');
+          })(),
+    _unlinkSync: (p) => {
+      unlinked.push(String(p).replace(/\\/g, '/'));
+    },
     _execFileSync: () => ''
   });
   assert.equal(resBrokenLink.ok, true);
   assert.equal(resBrokenLink.recovered, true);
   assert.ok(resBrokenLink.recoverySteps.includes('removed_stale_entry:launch'));
-  assert.ok(unlinked.some((p) => p.endsWith('/Contents/MacOS/launch')), '必须清理悬空坏软链防止 codesign 报 unsealed contents');
+  assert.ok(
+    unlinked.some((p) => p.endsWith('/Contents/MacOS/launch')),
+    '必须清理悬空坏软链防止 codesign 报 unsealed contents'
+  );
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  assert.ok(fspSrc.includes('hd._cachedW = hd.offsetWidth || 160') && fspSrc.includes('hd._lastLeft !== localX'));
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  assert.ok(
+    fspSrc.includes('hd._cachedW = hd.offsetWidth || 160') &&
+      fspSrc.includes('hd._lastLeft !== localX')
+  );
 });
 
 test('v1.0.29 切片53：双模式弹窗容器查询与模态焦点闭环 + MCP 严格 Content-Length 与异常隔离 + macOS 失效 LaunchAgent Node 自愈', async () => {
   const autostart = require(path.join(ROOT, 'lib', 'autostart.js'));
 
-  const crpSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'), 'utf8');
-  assert.ok(crpSrc.includes('container-name: ag-dms-dialog;') && crpSrc.includes('@container ag-dms-dialog (max-width: 620px)'), '双模式弹窗需启用容器查询');
-  assert.ok(crpSrc.includes('.ag-dms-btn:focus-visible') && crpSrc.includes('getDialogFocusables') && crpSrc.includes('restorePrevFocus'), '双模式弹窗需支持按钮焦点环、Tab 焦点陷阱与关闭焦点归还');
+  const crpSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'compact-right-pane.js'),
+    'utf8'
+  );
+  assert.ok(
+    crpSrc.includes('container-name: ag-dms-dialog;') &&
+      crpSrc.includes('@container ag-dms-dialog (max-width: 620px)'),
+    '双模式弹窗需启用容器查询'
+  );
+  assert.ok(
+    crpSrc.includes('.ag-dms-btn:focus-visible') &&
+      crpSrc.includes('getDialogFocusables') &&
+      crpSrc.includes('restorePrevFocus'),
+    '双模式弹窗需支持按钮焦点环、Tab 焦点陷阱与关闭焦点归还'
+  );
   const pmSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'project-memory.js'), 'utf8');
-  assert.ok(pmSrc.includes('container-name:ag-ws-memory') && pmSrc.includes('@container ag-ws-memory (max-width:560px)') && pmSrc.includes('prefers-reduced-motion:reduce'));
+  assert.ok(
+    pmSrc.includes('container-name:ag-ws-memory') &&
+      pmSrc.includes('@container ag-ws-memory (max-width:560px)') &&
+      pmSrc.includes('prefers-reduced-motion:reduce')
+  );
 
   const input1 = new PassThrough();
   const output1 = new PassThrough();
@@ -1591,7 +2082,10 @@ test('v1.0.29 切片53：双模式弹窗容器查询与模态焦点闭环 + MCP 
   input1.write('Content-Length: 12abc\r\n\r\n{"jsonrpc":"2.0"}');
   await tr1.flush();
   const out1 = chunks1.join('');
-  assert.ok(out1.includes('-32600') && out1.includes('Invalid Content-Length header'), '必须拦截带非数字尾随字符的畸形 Content-Length');
+  assert.ok(
+    out1.includes('-32600') && out1.includes('Invalid Content-Length header'),
+    '必须拦截带非数字尾随字符的畸形 Content-Length'
+  );
   tr1.destroy();
 
   const input2 = new PassThrough();
@@ -1617,10 +2111,20 @@ test('v1.0.29 切片53：双模式弹窗容器查询与模态焦点闭环 + MCP 
       }
     }
   });
-  input3.write(JSON.stringify({ jsonrpc: '2.0', id: 5301, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: {} } }) + '\n');
+  input3.write(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 5301,
+      method: 'tools/call',
+      params: { name: 'get_accounts_quota', arguments: {} }
+    }) + '\n'
+  );
   await tr3.flush();
   const out3 = chunks3.join('');
-  assert.ok(out3.includes('"id":5301') && out3.includes('-32603'), '异常请求必须回包脱敏 -32603 避免客户端挂死');
+  assert.ok(
+    out3.includes('"id":5301') && out3.includes('-32603'),
+    '异常请求必须回包脱敏 -32603 避免客户端挂死'
+  );
   assert.ok(!out3.includes('ya29.SECRETLEAK999'), '异常回包绝不可泄露 OAuth 令牌');
   tr3.destroy();
 
@@ -1659,12 +2163,16 @@ test('v1.0.29 切片53：双模式弹窗容器查询与模态焦点闭环 + MCP 
     fs.writeFileSync(plistFile, legacyPlist, 'utf8');
 
     assert.equal(
-      autostart.isStaleLaunchAgentNodePath(staleCellarNode, { _existsSync: (p) => p === healthyBrewNode }),
+      autostart.isStaleLaunchAgentNodePath(staleCellarNode, {
+        _existsSync: (p) => p === healthyBrewNode
+      }),
       true,
       '磁盘不存在的旧 Homebrew Cellar 路径应判为失效'
     );
     assert.equal(
-      autostart.isStaleLaunchAgentNodePath('/Users/tester/Library/Caches/fnm_multishells/1234/bin/node'),
+      autostart.isStaleLaunchAgentNodePath(
+        '/Users/tester/Library/Caches/fnm_multishells/1234/bin/node'
+      ),
       true,
       '易失 fnm_multishells 路径应判为失效'
     );
@@ -1681,11 +2189,22 @@ test('v1.0.29 切片53：双模式弹窗容器查询与模态焦点闭环 + MCP 
       }
     });
     assert.equal(enableRes.ok, true);
-    assert.notEqual(enableRes.action, 'already_enabled', '失效 Cellar Node 路径必须触发原地自愈而非误报 already_enabled');
+    assert.notEqual(
+      enableRes.action,
+      'already_enabled',
+      '失效 Cellar Node 路径必须触发原地自愈而非误报 already_enabled'
+    );
     const healedPlist = fs.readFileSync(plistFile, 'utf8');
     const healedArgs = autostart.readLaunchAgentProgramArguments(healedPlist);
-    assert.deepEqual(healedArgs, [healthyBrewNode, '/Users/tester/cli.js', 'watch', '--chinese'], '原地自愈必须替换 Node 并保留原有全部参数');
-    assert.ok(healedPlist.includes('/opt/homebrew/bin:/usr/bin:/bin'), '原地自愈应同步在 EnvironmentVariables.PATH 补齐新 Node 目录');
+    assert.deepEqual(
+      healedArgs,
+      [healthyBrewNode, '/Users/tester/cli.js', 'watch', '--chinese'],
+      '原地自愈必须替换 Node 并保留原有全部参数'
+    );
+    assert.ok(
+      healedPlist.includes('/opt/homebrew/bin:/usr/bin:/bin'),
+      '原地自愈应同步在 EnvironmentVariables.PATH 补齐新 Node 目录'
+    );
     assert.ok(launchctlCalls.some((c) => c[0] === 'launchctl' && c[1] === 'bootstrap'));
   } finally {
     if (prevTestMode === undefined) delete process.env.AG_METER_TEST_MODE;
@@ -1721,12 +2240,27 @@ test('v1.0.29 切片54：MCP resetAt 秒/毫秒时间戳归一与脏串拦截 + 
     }
   });
   const acc = snap.accounts[0];
-  assert.equal(acc.quotas.gemini5hResetAt, new Date(resetSec * 1000).toISOString(), 'Unix 秒时间戳必须归一为 ISO 8601');
-  assert.equal(acc.quotas.claude5hResetAt, new Date(resetMs).toISOString(), '纯数字毫秒字符串必须归一为 ISO 8601');
+  assert.equal(
+    acc.quotas.gemini5hResetAt,
+    new Date(resetSec * 1000).toISOString(),
+    'Unix 秒时间戳必须归一为 ISO 8601'
+  );
+  assert.equal(
+    acc.quotas.claude5hResetAt,
+    new Date(resetMs).toISOString(),
+    '纯数字毫秒字符串必须归一为 ISO 8601'
+  );
   assert.equal(acc.quotas.gemini7dResetAt, null, '非法日期脏串必须被过滤返回 null');
-  assert.equal(snap.soonestResetAt?.pool, 'gemini5h', 'soonestResetAt 必须正确参与排序并命中最近重置池');
+  assert.equal(
+    snap.soonestResetAt?.pool,
+    'gemini5h',
+    'soonestResetAt 必须正确参与排序并命中最近重置池'
+  );
   const html = mcp.renderRemoteAccountsMcpAppHtml(snap);
-  assert.ok(html.includes('11:00') && !html.includes('ya29.SECRET'), 'HTML 视图需渲染规范 HH:MM 且不泄露脏串');
+  assert.ok(
+    html.includes('11:00') && !html.includes('ya29.SECRET'),
+    'HTML 视图需渲染规范 HH:MM 且不泄露脏串'
+  );
 
   const emptyIntegrityPlist = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -1739,7 +2273,11 @@ test('v1.0.29 切片54：MCP resetAt 秒/毫秒时间戳归一与脏串拦截 + 
     _readFileSync: () => emptyIntegrityPlist,
     _execFileSync: () => 'code object is not signed at all'
   });
-  assert.equal(rEmpty.hasAsarIntegrity, false, '空 <dict/> 的 ElectronAsarIntegrity 不应误判为启用完整性校验');
+  assert.equal(
+    rEmpty.hasAsarIntegrity,
+    false,
+    '空 <dict/> 的 ElectronAsarIntegrity 不应误判为启用完整性校验'
+  );
   assert.equal(rEmpty.integrityAlgorithm, null);
   assert.equal(rEmpty.patchRisk, 'safe');
 
@@ -1760,17 +2298,35 @@ test('v1.0.29 切片54：MCP resetAt 秒/毫秒时间戳归一与脏串拦截 + 
     _execFileSync: () => 'Signature=adhoc\nflags=0x10200(adhoc,runtime)'
   });
   assert.equal(rScoped.hasAsarIntegrity, true);
-  assert.equal(rScoped.integrityAlgorithm, 'SHA256', '仅可在 ElectronAsarIntegrity 块内提取 algorithm，不得受上游无关 algorithm 键污染');
+  assert.equal(
+    rScoped.integrityAlgorithm,
+    'SHA256',
+    '仅可在 ElectronAsarIntegrity 块内提取 algorithm，不得受上游无关 algorithm 键污染'
+  );
 
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  assert.ok(fspSrc.includes('st.reducedMotionCached = Boolean(rmMq.matches)'), '需缓存 prefers-reduced-motion 状态');
-  assert.ok(fspSrc.includes('if (st.lastMotionFrameTs > 0 && (now - st.lastMotionFrameTs) < minStepMs)'), '高刷屏未满步长时需快速短路避免 DOM/账本轮询');
-  assert.ok(fspSrc.includes('st.animSec += clampNum((now - prevTs) / 1000, 0, 0.2)'), '需钳制单步相位增量防休眠唤醒波形跳变');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  assert.ok(
+    fspSrc.includes('st.reducedMotionCached = Boolean(rmMq.matches)'),
+    '需缓存 prefers-reduced-motion 状态'
+  );
+  assert.ok(
+    fspSrc.includes('if (st.lastMotionFrameTs > 0 && (now - st.lastMotionFrameTs) < minStepMs)'),
+    '高刷屏未满步长时需快速短路避免 DOM/账本轮询'
+  );
+  assert.ok(
+    fspSrc.includes('st.animSec += clampNum((now - prevTs) / 1000, 0, 0.2)'),
+    '需钳制单步相位增量防休眠唤醒波形跳变'
+  );
 });
 
 test('v1.0.29 切片55：mcp-entry 默认保活模式 Content-Length 双帧/脱敏/批处理 + macOS resignIfNeeded 二级 entitlements 降级 + 速度对比页容器查询', async () => {
   const macUtils = require(path.join(ROOT, 'lib', 'macos-binary-utils.js'));
-  const entryMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
+  const entryMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
+  );
 
   const input = new PassThrough();
   const output = new PassThrough();
@@ -1782,8 +2338,18 @@ test('v1.0.29 切片55：mcp-entry 默认保活模式 Content-Length 双帧/脱�
     const body = JSON.stringify(obj);
     input.write(`Content-Length: ${Buffer.byteLength(body, 'utf8')}\r\n\r\n${body}`);
   };
-  sendFramed({ jsonrpc: '2.0', id: 5501, method: 'initialize', params: { protocolVersion: '2025-03-26', clientInfo: { name: '中文客户端' } } });
-  sendFramed({ jsonrpc: '2.0', id: 5502, method: 'logging/setLevel', params: { level: 'warning' } });
+  sendFramed({
+    jsonrpc: '2.0',
+    id: 5501,
+    method: 'initialize',
+    params: { protocolVersion: '2025-03-26', clientInfo: { name: '中文客户端' } }
+  });
+  sendFramed({
+    jsonrpc: '2.0',
+    id: 5502,
+    method: 'logging/setLevel',
+    params: { level: 'warning' }
+  });
   sendFramed({ jsonrpc: '2.0', id: 5503, method: 'unknown/ya29.SECRETTOKEN123456' });
   sendFramed([
     { jsonrpc: '2.0', id: 5504, method: 'ping' },
@@ -1791,45 +2357,75 @@ test('v1.0.29 切片55：mcp-entry 默认保活模式 Content-Length 双帧/脱�
   ]);
   await tr.flush();
   const rawOut = chunks.join('');
-  assert.ok(rawOut.includes('Content-Length:') && rawOut.includes('"id":5501') && rawOut.includes('context-meter-host'), '默认保活模式必须正确响应 Content-Length 帧');
-  assert.ok(rawOut.includes('"id":5502') && rawOut.includes('"result":{}'), '默认保活模式需支持 logging/setLevel');
-  assert.ok(rawOut.includes('"id":5503') && !rawOut.includes('ya29.SECRETTOKEN'), '保活模式未知方法报错必须脱敏 OAuth 令牌');
-  assert.ok(rawOut.includes('"id":5504') && rawOut.includes('"tools":[]'), '保活模式需支持 JSON-RPC 批量请求且保持零工具面');
+  assert.ok(
+    rawOut.includes('Content-Length:') &&
+      rawOut.includes('"id":5501') &&
+      rawOut.includes('context-meter-host'),
+    '默认保活模式必须正确响应 Content-Length 帧'
+  );
+  assert.ok(
+    rawOut.includes('"id":5502') && rawOut.includes('"result":{}'),
+    '默认保活模式需支持 logging/setLevel'
+  );
+  assert.ok(
+    rawOut.includes('"id":5503') && !rawOut.includes('ya29.SECRETTOKEN'),
+    '保活模式未知方法报错必须脱敏 OAuth 令牌'
+  );
+  assert.ok(
+    rawOut.includes('"id":5504') && rawOut.includes('"tools":[]'),
+    '保活模式需支持 JSON-RPC 批量请求且保持零工具面'
+  );
   tr.destroy();
 
   const calls = [];
   let signAttempt = 0;
-  const r2 = macUtils.resignMacAppBundleIfNeeded('/Applications/Antigravity.app', {
-    isMacAppBundle: true,
-    appBundlePath: '/Applications/Antigravity.app',
-    signatureStatus: 'signed',
-    teamIdentifier: 'EQHXZ8M8AV'
-  }, {
-    _platform: 'darwin',
-    _execFileSync: (bin, args) => {
-      calls.push([bin, ...args]);
-      if (bin === 'codesign' && args[0] === '--verify') {
-        if (signAttempt < 3) throw new Error('a sealed resource is missing or invalid');
+  const r2 = macUtils.resignMacAppBundleIfNeeded(
+    '/Applications/Antigravity.app',
+    {
+      isMacAppBundle: true,
+      appBundlePath: '/Applications/Antigravity.app',
+      signatureStatus: 'signed',
+      teamIdentifier: 'EQHXZ8M8AV'
+    },
+    {
+      _platform: 'darwin',
+      _execFileSync: (bin, args) => {
+        calls.push([bin, ...args]);
+        if (bin === 'codesign' && args[0] === '--verify') {
+          if (signAttempt < 3) throw new Error('a sealed resource is missing or invalid');
+          return '';
+        }
+        if (bin === 'codesign' && args[0] === '--force') {
+          signAttempt += 1;
+          if (signAttempt === 1)
+            throw new Error('resource fork, Finder information, or similar detritus not allowed');
+          if (signAttempt === 2) throw new Error('entitlements could not be preserved');
+          return '';
+        }
+        if (bin === 'xattr') return '';
         return '';
       }
-      if (bin === 'codesign' && args[0] === '--force') {
-        signAttempt += 1;
-        if (signAttempt === 1) throw new Error('resource fork, Finder information, or similar detritus not allowed');
-        if (signAttempt === 2) throw new Error('entitlements could not be preserved');
-        return '';
-      }
-      if (bin === 'xattr') return '';
-      return '';
     }
-  });
+  );
   assert.equal(r2.ok, true, 'xattr 清场后二次遇 entitlements 报错应二级降级重签成功');
   assert.equal(r2.recovered, true);
   assert.ok(r2.recoverySteps.includes('cleared_xattr_detritus'));
   assert.ok(r2.recoverySteps.includes('fallback_without_preserve_entitlements_after_detritus'));
-  assert.ok(calls.some((c) => c[0] === 'codesign' && c[1] === '--force' && !c.includes('--preserve-metadata=entitlements')));
+  assert.ok(
+    calls.some(
+      (c) =>
+        c[0] === 'codesign' && c[1] === '--force' && !c.includes('--preserve-metadata=entitlements')
+    )
+  );
 
-  const spdSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'model-speed-compare.js'), 'utf8');
-  assert.ok(spdSrc.includes('container-name: ag-spd-root;') && spdSrc.includes('@container ag-spd-root (max-width: 820px)'));
+  const spdSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'model-speed-compare.js'),
+    'utf8'
+  );
+  assert.ok(
+    spdSrc.includes('container-name: ag-spd-root;') &&
+      spdSrc.includes('@container ag-spd-root (max-width: 820px)')
+  );
   assert.ok(spdSrc.includes('prefers-reduced-motion: reduce'));
 });
 
@@ -1837,23 +2433,57 @@ test('v1.0.29 切片56：热力图全 8 处 @container om-hm-wrap 升级 + MCP J
   const macUtils = require(path.join(ROOT, 'lib', 'macos-binary-utils.js'));
 
   const hmSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'heatmap.js'), 'utf8');
-  assert.ok(hmSrc.includes('container-name: om-hm-wrap;'), '热力图根容器必须声明 container-name: om-hm-wrap');
+  assert.ok(
+    hmSrc.includes('container-name: om-hm-wrap;'),
+    '热力图根容器必须声明 container-name: om-hm-wrap'
+  );
   const containerMatches = hmSrc.match(/@container\s+om-hm-wrap\s*\(max-width:/g) || [];
-  assert.ok(containerMatches.length >= 8, `热力图需至少 8 处 @container om-hm-wrap 响应式断点，实际 ${containerMatches.length}`);
-  assert.ok(!/@media\s*\(\s*max-width:\s*(?:900|820|780|720|680|520)px\s*\)/.test(hmSrc), '热力图不应残留旧视口宽度 @media 断点');
+  assert.ok(
+    containerMatches.length >= 8,
+    `热力图需至少 8 处 @container om-hm-wrap 响应式断点，实际 ${containerMatches.length}`
+  );
+  assert.ok(
+    !/@media\s*\(\s*max-width:\s*(?:900|820|780|720|680|520)px\s*\)/.test(hmSrc),
+    '热力图不应残留旧视口宽度 @media 断点'
+  );
 
   let probed = false;
-  const notifMethods = ['initialize', 'tools/list', 'resources/list', 'resources/templates/list', 'resources/read', 'prompts/list', 'prompts/get', 'tools/call'];
+  const notifMethods = [
+    'initialize',
+    'tools/list',
+    'resources/list',
+    'resources/templates/list',
+    'resources/read',
+    'prompts/list',
+    'prompts/get',
+    'tools/call'
+  ];
   for (const method of notifMethods) {
     const res = await mcp.handleMcpJsonRpcMessage(
-      { jsonrpc: '2.0', method, params: { name: 'get_accounts_quota', uri: mcp.MCP_ACCOUNTS_UI_URI } },
-      { accountsManager: { getPublicState: async () => { probed = true; return { accounts: [] }; } } }
+      {
+        jsonrpc: '2.0',
+        method,
+        params: { name: 'get_accounts_quota', uri: mcp.MCP_ACCOUNTS_UI_URI }
+      },
+      {
+        accountsManager: {
+          getPublicState: async () => {
+            probed = true;
+            return { accounts: [] };
+          }
+        }
+      }
     );
     assert.equal(res, null, `无 id 的 ${method} 通知必须返回 null`);
   }
   assert.equal(probed, false, '无 id 通知不得触发多余的账号探测 I/O');
 
-  const badInit = await mcp.handleMcpJsonRpcMessage({ jsonrpc: '2.0', id: 5601, method: 'initialize', params: ['bad'] });
+  const badInit = await mcp.handleMcpJsonRpcMessage({
+    jsonrpc: '2.0',
+    id: 5601,
+    method: 'initialize',
+    params: ['bad']
+  });
   assert.equal(badInit?.error?.code, -32602, 'initialize 传入数组 params 必须返回 -32602');
 
   const voltaImgBin = '/Users/dev/.volta/tools/image/node/22.15.0/bin/node';
@@ -1862,7 +2492,8 @@ test('v1.0.29 切片56：热力图全 8 处 @container om-hm-wrap 升级 + MCP J
     homeDir: '/Users/dev',
     execPath: '',
     env: { AG_NODE_PATH: './evil-node', PATH: '', VOLTA_HOME: '/Users/dev/.volta' },
-    _existsSync: (p) => p === '/Users/dev/.volta/tools/image/node' || p === voltaImgBin || p === './evil-node',
+    _existsSync: (p) =>
+      p === '/Users/dev/.volta/tools/image/node' || p === voltaImgBin || p === './evil-node',
     _readdirSync: (d) => (d === '/Users/dev/.volta/tools/image/node' ? ['22.15.0'] : []),
     _execFileSync: (bin) => {
       if (bin === './evil-node') throw new Error('must not execute relative AG_NODE_PATH');
@@ -1871,7 +2502,11 @@ test('v1.0.29 切片56：热力图全 8 处 @container om-hm-wrap 升级 + MCP J
     }
   });
   assert.equal(rVolta.ok, true);
-  assert.equal(rVolta.nodePath, voltaImgBin, '相对 AG_NODE_PATH 必须被拦截并正确回退到 Volta tools/image/node 真实二进制');
+  assert.equal(
+    rVolta.nodePath,
+    voltaImgBin,
+    '相对 AG_NODE_PATH 必须被拦截并正确回退到 Volta tools/image/node 真实二进制'
+  );
   assert.equal(rVolta.source, 'volta_image');
 
   const xdgMiseBin = '/Users/dev/custom-data/mise/installs/node/22.16.0/bin/node';
@@ -1882,7 +2517,12 @@ test('v1.0.29 切片56：热力图全 8 处 @container om-hm-wrap 升级 + MCP J
     env: { PATH: '', XDG_DATA_HOME: '/Users/dev/custom-data' },
     _existsSync: (p) => p === '/Users/dev/custom-data/mise/installs/node' || p === xdgMiseBin,
     _readdirSync: (d) => (d === '/Users/dev/custom-data/mise/installs/node' ? ['22.16.0'] : []),
-    _execFileSync: (bin) => (bin === xdgMiseBin ? 'v22.16.0\n' : (() => { throw new Error('ENOENT'); })())
+    _execFileSync: (bin) =>
+      bin === xdgMiseBin
+        ? 'v22.16.0\n'
+        : (() => {
+            throw new Error('ENOENT');
+          })()
   });
   assert.equal(rXdg.ok, true);
   assert.equal(rXdg.nodePath, xdgMiseBin, '必须支持 XDG_DATA_HOME/mise 目录下的 Node 探测');

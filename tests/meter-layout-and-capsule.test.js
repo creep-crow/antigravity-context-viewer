@@ -11,8 +11,14 @@ const vm = require('node:vm');
 const auxQuickSwitch = require('../src/renderer/aux-quick-switch.js');
 const morphIndicatorToolbar = require('../src/renderer/morph-indicator-toolbar.js');
 
-const MAIN_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-const SETTINGS_UI_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+const MAIN_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
+  'utf8'
+);
+const SETTINGS_UI_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
+  'utf8'
+);
 
 function createMockDom() {
   class MockClassList {
@@ -21,13 +27,23 @@ function createMockDom() {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncToString() {
       this._el._className = Array.from(this._set).join(' ');
     }
-    add(...cls) { cls.forEach(c => c && this._set.add(c)); this._syncToString(); }
-    remove(...cls) { cls.forEach(c => c && this._set.delete(c)); this._syncToString(); }
+    add(...cls) {
+      cls.forEach((c) => c && this._set.add(c));
+      this._syncToString();
+    }
+    remove(...cls) {
+      cls.forEach((c) => c && this._set.delete(c));
+      this._syncToString();
+    }
     toggle(c, force) {
       const next = force === undefined ? !this._set.has(c) : Boolean(force);
       if (next) this._set.add(c);
@@ -35,7 +51,9 @@ function createMockDom() {
       this._syncToString();
       return next;
     }
-    contains(c) { return this._set.has(c); }
+    contains(c) {
+      return this._set.has(c);
+    }
   }
 
   class MockElement {
@@ -50,9 +68,17 @@ function createMockDom() {
       this.dataset = {};
       this.style = {
         _props: new Map(),
-        setProperty(k, v) { this._props.set(k, String(v)); this[k] = String(v); },
-        getPropertyValue(k) { return this._props.get(k) || this[k] || ''; },
-        removeProperty(k) { this._props.delete(k); delete this[k]; }
+        setProperty(k, v) {
+          this._props.set(k, String(v));
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this._props.get(k) || this[k] || '';
+        },
+        removeProperty(k) {
+          this._props.delete(k);
+          delete this[k];
+        }
       };
       this.children = [];
       this.parentElement = null;
@@ -63,17 +89,24 @@ function createMockDom() {
       this._listeners = new Map();
       this._rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
     }
-    get className() { return this._className; }
-    set className(val) { this._className = String(val || ''); this.classList._syncFromString(this._className); }
-    get firstChild() { return this.children[0] || null; }
+    get className() {
+      return this._className;
+    }
+    set className(val) {
+      this._className = String(val || '');
+      this.classList._syncFromString(this._className);
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return this.children.map(c => c.textContent).join('');
+      return this.children.map((c) => c.textContent).join('');
     }
     set textContent(val) {
       this.children = [];
@@ -122,10 +155,14 @@ function createMockDom() {
     contains(node) {
       if (!node) return false;
       if (node === this) return true;
-      return this.children.some(c => c.contains(node));
+      return this.children.some((c) => c.contains(node));
     }
-    getRootNode() { return this.ownerDocument; }
-    getBoundingClientRect() { return { ...this._rect }; }
+    getRootNode() {
+      return this.ownerDocument;
+    }
+    getBoundingClientRect() {
+      return { ...this._rect };
+    }
     addEventListener(type, fn) {
       if (!this._listeners.has(type)) this._listeners.set(type, new Set());
       this._listeners.get(type).add(fn);
@@ -134,26 +171,40 @@ function createMockDom() {
       this._listeners.get(type)?.delete(fn);
     }
     dispatchEvent(ev) {
-      const event = ev && ev._isMockEvent ? ev : {
-        _isMockEvent: true,
-        type: ev.type,
-        target: ev.target || this,
-        key: ev.key,
-        altKey: Boolean(ev.altKey),
-        detail: ev.detail,
-        defaultPrevented: false,
-        propagationStopped: false,
-        immediatePropagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
-        stopImmediatePropagation() { this.immediatePropagationStopped = true; },
-        composedPath: ev.composedPath || (() => {
-          const p = [];
-          let cur = ev.target || this;
-          while (cur) { p.push(cur); cur = cur.parentElement; }
-          return p;
-        })
-      };
+      const event =
+        ev && ev._isMockEvent
+          ? ev
+          : {
+              _isMockEvent: true,
+              type: ev.type,
+              target: ev.target || this,
+              key: ev.key,
+              altKey: Boolean(ev.altKey),
+              detail: ev.detail,
+              defaultPrevented: false,
+              propagationStopped: false,
+              immediatePropagationStopped: false,
+              preventDefault() {
+                this.defaultPrevented = true;
+              },
+              stopPropagation() {
+                this.propagationStopped = true;
+              },
+              stopImmediatePropagation() {
+                this.immediatePropagationStopped = true;
+              },
+              composedPath:
+                ev.composedPath ||
+                (() => {
+                  const p = [];
+                  let cur = ev.target || this;
+                  while (cur) {
+                    p.push(cur);
+                    cur = cur.parentElement;
+                  }
+                  return p;
+                })
+            };
       for (const h of Array.from(this._listeners.get(event.type) || [])) h(event);
       if (!event.propagationStopped && this.parentElement) {
         this.parentElement.dispatchEvent(event);
@@ -165,31 +216,36 @@ function createMockDom() {
       this.dispatchEvent({ type: 'click', target: this, detail: 1 });
     }
     matches(selector) {
-      return String(selector).split(',').map(s => s.trim()).filter(Boolean).some(sel => {
-        let rem = sel;
-        const attrRe = /\[([^\]=*]+)(?:(\*?=)"([^"]+)"(?:\s+i)?)?\]/g;
-        let m;
-        while ((m = attrRe.exec(sel)) !== null) {
-          const [, attrName, op, expected] = m;
-          const actual = this.getAttribute(attrName);
-          if (actual == null) return false;
-          if (op === '=' && actual !== expected) return false;
-          if (op === '*=' && !actual.toLowerCase().includes(expected.toLowerCase())) return false;
-          rem = rem.replace(m[0], '');
-        }
-        const idMatch = rem.match(/#([\w-]+)/);
-        if (idMatch) {
-          if (this.id !== idMatch[1]) return false;
-          rem = rem.replace(idMatch[0], '');
-        }
-        for (const cm of rem.matchAll(/\.([\w-]+)/g)) {
-          if (!this.classList.contains(cm[1])) return false;
-          rem = rem.replace(cm[0], '');
-        }
-        const tagClean = rem.trim();
-        if (tagClean && tagClean !== '*' && this.tagName.toLowerCase() !== tagClean.toLowerCase()) return false;
-        return true;
-      });
+      return String(selector)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .some((sel) => {
+          let rem = sel;
+          const attrRe = /\[([^\]=*]+)(?:(\*?=)"([^"]+)"(?:\s+i)?)?\]/g;
+          let m;
+          while ((m = attrRe.exec(sel)) !== null) {
+            const [, attrName, op, expected] = m;
+            const actual = this.getAttribute(attrName);
+            if (actual == null) return false;
+            if (op === '=' && actual !== expected) return false;
+            if (op === '*=' && !actual.toLowerCase().includes(expected.toLowerCase())) return false;
+            rem = rem.replace(m[0], '');
+          }
+          const idMatch = rem.match(/#([\w-]+)/);
+          if (idMatch) {
+            if (this.id !== idMatch[1]) return false;
+            rem = rem.replace(idMatch[0], '');
+          }
+          for (const cm of rem.matchAll(/\.([\w-]+)/g)) {
+            if (!this.classList.contains(cm[1])) return false;
+            rem = rem.replace(cm[0], '');
+          }
+          const tagClean = rem.trim();
+          if (tagClean && tagClean !== '*' && this.tagName.toLowerCase() !== tagClean.toLowerCase())
+            return false;
+          return true;
+        });
     }
     closest(selector) {
       let cur = this;
@@ -221,8 +277,12 @@ function createMockDom() {
     activeElement: null,
     head: null,
     body: null,
-    createElement(tag) { return new MockElement(tag, doc); },
-    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag, doc);
+    },
     getElementById(id) {
       return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
     },
@@ -236,7 +296,9 @@ function createMockDom() {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev);
     }
@@ -337,7 +399,10 @@ test('任务 A2：死保宿主右侧标签栏末尾原生 + 新建标签按钮�
   assert.equal(strip.contains(plusBtn), true, '原生 + 按钮必须常驻 strip DOM');
   assert.equal(plusBtn.hidden, false);
   assert.equal(plusBtn.getAttribute('data-ag-aux-native-occluded'), null);
-  assert.ok(strip.children.indexOf(cmTabWrap) < strip.children.indexOf(plusBtn), 'ContextMeter 页签必须插在 + 按钮之前，+ 按钮保持末尾');
+  assert.ok(
+    strip.children.indexOf(cmTabWrap) < strip.children.indexOf(plusBtn),
+    'ContextMeter 页签必须插在 + 按钮之前，+ 按钮保持末尾'
+  );
 
   plusBtn.hidden = true;
   plusBtn.style.display = 'none';
@@ -345,10 +410,15 @@ test('任务 A2：死保宿主右侧标签栏末尾原生 + 新建标签按钮�
   nativeCtrl.sync(scope, pluginHost, { forceActive: true });
   assert.equal(plusBtn.hidden, false, '+ 按钮绝不可被隐藏');
   assert.notEqual(plusBtn.style.display, 'none', '+ 按钮绝不可被设为 display:none');
-  assert.ok(strip.children.indexOf(cmTabWrap) < strip.children.indexOf(plusBtn), '+ 按钮始终位于 ContextMeter 之后');
+  assert.ok(
+    strip.children.indexOf(cmTabWrap) < strip.children.indexOf(plusBtn),
+    '+ 按钮始终位于 ContextMeter 之后'
+  );
 
   let plusClicked = 0;
-  plusBtn.addEventListener('click', () => { plusClicked += 1; });
+  plusBtn.addEventListener('click', () => {
+    plusClicked += 1;
+  });
   plusBtn.click();
   assert.equal(plusClicked, 1);
   assert.equal(nativeCtrl.getState().active, false);
@@ -359,8 +429,16 @@ test('任务 A2：死保宿主右侧标签栏末尾原生 + 新建标签按钮�
 });
 
 test('任务 B：右上角 5 槽位原位折叠胶囊（去硬编码紫色、5H/7D 微标+防雪崩节流刷新、槽位 3 智能切换与手动锁定、CLI 三态配色）', () => {
-  assert.equal(/#a78bfa|#c084fc/i.test(morphIndicatorToolbar.MTB_PROD_CSS), false, '胶囊样式不得残留硬编码紫色');
-  assert.equal(/#a78bfa|#c084fc/i.test(auxQuickSwitch.AUX_NATIVE_TAB_CSS), false, '原生页签样式不得残留硬编码紫色');
+  assert.equal(
+    /#a78bfa|#c084fc/i.test(morphIndicatorToolbar.MTB_PROD_CSS),
+    false,
+    '胶囊样式不得残留硬编码紫色'
+  );
+  assert.equal(
+    /#a78bfa|#c084fc/i.test(auxQuickSwitch.AUX_NATIVE_TAB_CSS),
+    false,
+    '原生页签样式不得残留硬编码紫色'
+  );
 
   const { doc } = createMockDom();
   const container = doc.createElement('div');
@@ -380,7 +458,9 @@ test('任务 B：右上角 5 槽位原位折叠胶囊（去硬编码紫色、5H/
     lang: 'zh-CN',
     onQuotaCycleWindow: (meta) => cycleEvents.push(meta),
     onQuotaPanelToggle: (meta) => quotaPanelEvents.push(meta),
-    onStatsPrimaryClick: () => { statsPrimaryCalls += 1; },
+    onStatsPrimaryClick: () => {
+      statsPrimaryCalls += 1;
+    },
     onSlotAction: (act) => actions.push(act),
     onStatusPinChange: (mode) => pinChanges.push(mode)
   });
@@ -425,7 +505,11 @@ test('任务 B：右上角 5 槽位原位折叠胶囊（去硬编码紫色、5H/
   assert.equal(pinChanges.at(-1), 'ttft');
 
   mtb.render({ scopeKey: 'acct1::s1', phase: 'streaming', ttftElapsedSec: 5, tps: 118 });
-  assert.equal(mtb.getState().activeTools.ttftGroup, 'ttft', '手动锁定后流式输出不得覆盖已锁定的沙漏');
+  assert.equal(
+    mtb.getState().activeTools.ttftGroup,
+    'ttft',
+    '手动锁定后流式输出不得覆盖已锁定的沙漏'
+  );
 
   mtb.openGroup('ttft-group');
   rootEl.querySelector('#ag-v2-mtb-tool-ttft').click();
@@ -454,7 +538,9 @@ test('设置页与 main.js 接线契约：双模式配置、CLI 图标颜色三�
   assert.match(SETTINGS_UI_SOURCE, /data-ag-ns-color-pick="cliIcon"/);
   assert.match(SETTINGS_UI_SOURCE, /data-ag-ns-seg="auxCoexistMode"/);
 
-  const extraI18nMatch = SETTINGS_UI_SOURCE.match(/const LOCAL_EXTRA_I18N = Object\.freeze\(([\s\S]*?)\n  \}\);/);
+  const extraI18nMatch = SETTINGS_UI_SOURCE.match(
+    /const LOCAL_EXTRA_I18N = Object\.freeze\(([\s\S]*?)\n  \}\);/
+  );
   assert.ok(extraI18nMatch, 'context-settings-ui.js 应内建三语 LOCAL_EXTRA_I18N');
   const sandbox = {};
   vm.runInNewContext(`result = ${extraI18nMatch[1]}\n  }`, sandbox);
@@ -466,7 +552,7 @@ test('设置页与 main.js 接线契约：双模式配置、CLI 图标颜色三�
   walk(sandbox.result);
   walk(auxQuickSwitch.AUX_QS_I18N);
   walk(morphIndicatorToolbar.MTB_I18N);
-  const parenViolations = allStrings.filter(s => /[()（）]/.test(s));
+  const parenViolations = allStrings.filter((s) => /[()（）]/.test(s));
   assert.deepEqual(parenViolations, [], `发现违规括号文案: ${JSON.stringify(parenViolations)}`);
 
   assert.match(MAIN_SOURCE, /function setAuxCoexistMode\(/);
@@ -480,7 +566,11 @@ test('设置页与 main.js 接线契约：双模式配置、CLI 图标颜色三�
   assert.match(MAIN_SOURCE, /ag-open-context-details/);
   assert.match(MAIN_SOURCE, /ag-open-accounts-settings/);
   assert.match(MAIN_SOURCE, /triggerLaunchCli\?\.\(\)/);
-  assert.equal(/\bauxSessionLocked\b/.test(MAIN_SOURCE), false, 'main.js 不得引用未定义变量 auxSessionLocked');
+  assert.equal(
+    /\bauxSessionLocked\b/.test(MAIN_SOURCE),
+    false,
+    'main.js 不得引用未定义变量 auxSessionLocked'
+  );
 });
 
 test('PR #182: 顶栏 5H/7D 额度窗口切换时立即同步重绘顶栏胶囊圆弧', () => {

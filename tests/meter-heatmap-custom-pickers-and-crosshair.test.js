@@ -13,7 +13,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const HEATMAP_SRC_PATH = path.join(ROOT_DIR, 'src', 'renderer', 'heatmap.js');
 const QUOTA_ACTIVITY_SRC_PATH = path.join(ROOT_DIR, 'src', 'renderer', 'quota-activity.js');
 const CHART_PALETTE_SRC_PATH = path.join(ROOT_DIR, 'src', 'renderer', 'chart-palette.js');
-const { findBrowserExecutable, CdpClient } = require(path.join(__dirname, 'host-settings-browser-fixture.js'));
+const { findBrowserExecutable, CdpClient } = require(
+  path.join(__dirname, 'host-settings-browser-fixture.js')
+);
 
 const TODAY = '2026-12-21';
 const FIRST_USE = '2026-12-10';
@@ -103,11 +105,19 @@ function buildFixtureData() {
     const pp = 5 + (i % 4) * 6;
     mainDailyMap[dk] = {
       totalPp: pp,
-      slots: [0, 1, 2, 3].map(slotIdx => ({ slotIdx, samples: 2, pp: Number((pp * (slotIdx + 1) / 10).toFixed(2)) }))
+      slots: [0, 1, 2, 3].map((slotIdx) => ({
+        slotIdx,
+        samples: 2,
+        pp: Number(((pp * (slotIdx + 1)) / 10).toFixed(2))
+      }))
     };
     thirdDailyMap[dk] = {
       totalPp: 2 + (i % 3) * 3,
-      slots: [0, 1, 2, 3].map(slotIdx => ({ slotIdx, samples: 1, pp: Number(((2 + (i % 3) * 3) / 4).toFixed(2)) }))
+      slots: [0, 1, 2, 3].map((slotIdx) => ({
+        slotIdx,
+        samples: 1,
+        pp: Number(((2 + (i % 3) * 3) / 4).toFixed(2))
+      }))
     };
   }
   return {
@@ -145,25 +155,43 @@ function mountMockHeatmap(data, opts = {}) {
       this.listeners = {};
       this.style = {
         _vars: {},
-        setProperty(k, v) { this._vars[k] = String(v); this[k] = String(v); },
-        getPropertyValue(k) { return this._vars[k] || ''; }
+        setProperty(k, v) {
+          this._vars[k] = String(v);
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this._vars[k] || '';
+        }
       };
       this.classList = {
         add: (...cs) => {
-          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
-          cs.forEach(c => s.add(c));
+          const s = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
+          cs.forEach((c) => s.add(c));
           this.className = [...s].join(' ');
         },
         remove: (...cs) => {
-          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
-          cs.forEach(c => s.delete(c));
+          const s = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
+          cs.forEach((c) => s.delete(c));
           this.className = [...s].join(' ');
         },
-        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
+        contains: (c) =>
+          String(this.className || '')
+            .split(/\s+/)
+            .includes(c)
       };
       this.ownerDocument = doc;
     }
-    getRootNode() { return doc; }
+    getRootNode() {
+      return doc;
+    }
     setAttribute(k, v) {
       this.attrs[k] = String(v);
       if (k === 'class') this.className = String(v);
@@ -172,7 +200,9 @@ function mountMockHeatmap(data, opts = {}) {
       if (k === 'class') return this.className;
       return k in this.attrs ? this.attrs[k] : null;
     }
-    removeAttribute(k) { delete this.attrs[k]; }
+    removeAttribute(k) {
+      delete this.attrs[k];
+    }
     appendChild(n) {
       if (n.tagName === 'fragment') {
         for (const c of n.children) this.appendChild(c);
@@ -182,18 +212,34 @@ function mountMockHeatmap(data, opts = {}) {
       }
       return n;
     }
-    append(...nodes) { nodes.forEach(n => this.appendChild(n)); }
-    replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
-    addEventListener(k, fn) { (this.listeners[k] ||= []).push(fn); }
-    removeEventListener(k, fn) { this.listeners[k] = (this.listeners[k] || []).filter(f => f !== fn); }
+    append(...nodes) {
+      nodes.forEach((n) => this.appendChild(n));
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    }
+    addEventListener(k, fn) {
+      (this.listeners[k] ||= []).push(fn);
+    }
+    removeEventListener(k, fn) {
+      this.listeners[k] = (this.listeners[k] || []).filter((f) => f !== fn);
+    }
     fire(k, extra = {}) {
       for (const fn of (this.listeners[k] || []).slice()) {
         fn({ target: this, stopPropagation() {}, preventDefault() {}, ...extra });
       }
     }
-    click() { if (!this.disabled) this.fire('click'); }
-    focus() { doc.activeElement = this; this.fire('focus'); }
-    getBoundingClientRect() { return { width: 820, height: 235, left: 0, top: 0, right: 820, bottom: 235 }; }
+    click() {
+      if (!this.disabled) this.fire('click');
+    }
+    focus() {
+      doc.activeElement = this;
+      this.fire('focus');
+    }
+    getBoundingClientRect() {
+      return { width: 820, height: 235, left: 0, top: 0, right: 820, bottom: 235 };
+    }
     contains(other) {
       let cur = other;
       while (cur) {
@@ -203,31 +249,39 @@ function mountMockHeatmap(data, opts = {}) {
       return false;
     }
     querySelectorAll(selector) {
-      const nodes = this.children.flatMap(c => [c, ...c.querySelectorAll('*')]);
+      const nodes = this.children.flatMap((c) => [c, ...c.querySelectorAll('*')]);
       if (selector === '*') return nodes;
       const tagMatch = selector.match(/^([a-zA-Z0-9_-]+)/);
       const tagName = tagMatch ? tagMatch[1].toLowerCase() : null;
       const attrs = Array.from(selector.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g));
-      const classes = Array.from(selector.matchAll(/\.([\w-]+)/g)).map(m => m[1]);
-      return nodes.filter(c => {
+      const classes = Array.from(selector.matchAll(/\.([\w-]+)/g)).map((m) => m[1]);
+      return nodes.filter((c) => {
         if (!tagName && !attrs.length && !classes.length) return false;
         if (tagName && c.tagName !== tagName) return false;
-        const okAttr = attrs.every(([, k, v]) => k in c.attrs && (v === undefined || c.attrs[k] === v));
-        const okCls = classes.every(cls => c.classList.contains(cls));
+        const okAttr = attrs.every(
+          ([, k, v]) => k in c.attrs && (v === undefined || c.attrs[k] === v)
+        );
+        const okCls = classes.every((cls) => c.classList.contains(cls));
         return okAttr && okCls;
       });
     }
-    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    querySelector(selector) {
+      return this.querySelectorAll(selector)[0] || null;
+    }
   }
   const doc = {
-    createElement: tag => new MockElement(tag),
+    createElement: (tag) => new MockElement(tag),
     createElementNS: (_, tag) => new MockElement(tag),
-    createTextNode: v => Object.assign(new MockElement('text'), { textContent: v }),
+    createTextNode: (v) => Object.assign(new MockElement('text'), { textContent: v }),
     createDocumentFragment: () => new MockElement('fragment'),
     head: null,
     activeElement: null,
-    addEventListener(k, fn) { (docListeners[k] ||= []).push(fn); },
-    removeEventListener(k, fn) { docListeners[k] = (docListeners[k] || []).filter(f => f !== fn); },
+    addEventListener(k, fn) {
+      (docListeners[k] ||= []).push(fn);
+    },
+    removeEventListener(k, fn) {
+      docListeners[k] = (docListeners[k] || []).filter((f) => f !== fn);
+    },
     fireDoc(k, ev = {}) {
       for (const fn of (docListeners[k] || []).slice()) {
         fn({ stopPropagation() {}, preventDefault() {}, ...ev });
@@ -240,13 +294,24 @@ function mountMockHeatmap(data, opts = {}) {
   const winObj = {
     innerWidth: 1200,
     innerHeight: 800,
-    addEventListener(k, fn) { (winListeners[k] ||= []).push(fn); },
-    removeEventListener(k, fn) { winListeners[k] = (winListeners[k] || []).filter(f => f !== fn); },
-    dispatchEvent(ev) { for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev); return true; }
+    addEventListener(k, fn) {
+      (winListeners[k] ||= []).push(fn);
+    },
+    removeEventListener(k, fn) {
+      winListeners[k] = (winListeners[k] || []).filter((f) => f !== fn);
+    },
+    dispatchEvent(ev) {
+      for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev);
+      return true;
+    }
   };
   class MockDate extends Date {
-    constructor(...args) { super(...(args.length ? args : [2026, 11, 21, 10, 0, 0])); }
-    static now() { return new Date(2026, 11, 21, 10, 0, 0).getTime(); }
+    constructor(...args) {
+      super(...(args.length ? args : [2026, 11, 21, 10, 0, 0]));
+    }
+    static now() {
+      return new Date(2026, 11, 21, 10, 0, 0).getTime();
+    }
   }
   const context = vm.createContext({
     document: doc,
@@ -256,15 +321,18 @@ function mountMockHeatmap(data, opts = {}) {
     clearTimeout,
     Date: MockDate,
     Intl,
-    __AG_NORMALIZE_PANEL_LANG__: l => l,
-    __AG_T_FOR_LANG__: (lang, key) => (MOCK_I18N[lang] && MOCK_I18N[lang][key]) || (MOCK_I18N.en && MOCK_I18N.en[key]) || key,
-    localStorage: { getItem: k => store.get(k) || null, setItem: (k, v) => store.set(k, v) }
+    __AG_NORMALIZE_PANEL_LANG__: (l) => l,
+    __AG_T_FOR_LANG__: (lang, key) =>
+      (MOCK_I18N[lang] && MOCK_I18N[lang][key]) || (MOCK_I18N.en && MOCK_I18N.en[key]) || key,
+    localStorage: { getItem: (k) => store.get(k) || null, setItem: (k, v) => store.set(k, v) }
   });
   const paletteSrc = fs.readFileSync(CHART_PALETTE_SRC_PATH, 'utf8');
   const hmSrc = fs.readFileSync(HEATMAP_SRC_PATH, 'utf8');
   const qaSrc = fs.readFileSync(QUOTA_ACTIVITY_SRC_PATH, 'utf8');
   vm.runInContext(paletteSrc, context, { filename: 'chart-palette.js' });
-  vm.runInContext(hmSrc.slice(hmSrc.indexOf('const OM_PROFILE_HM_STYLE_ID')), context, { filename: 'heatmap.js' });
+  vm.runInContext(hmSrc.slice(hmSrc.indexOf('const OM_PROFILE_HM_STYLE_ID')), context, {
+    filename: 'heatmap.js'
+  });
   vm.runInContext(qaSrc, context, { filename: 'quota-activity.js' });
 
   const ctrl = context.window.renderProfileHeatmapInto(mount, data, {
@@ -280,8 +348,8 @@ function mountMockHeatmap(data, opts = {}) {
     doc,
     win: winObj,
     outsideNode,
-    get: sel => mount.querySelector(sel),
-    all: sel => mount.querySelectorAll(sel)
+    get: (sel) => mount.querySelector(sel),
+    all: (sel) => mount.querySelectorAll(sel)
   };
 }
 
@@ -289,13 +357,34 @@ test('1. 源码静态扫描：零原生 select/date、零紫色描边硬编码�
   const hmSrc = fs.readFileSync(HEATMAP_SRC_PATH, 'utf8');
   const qaSrc = fs.readFileSync(QUOTA_ACTIVITY_SRC_PATH, 'utf8');
 
-  assert.doesNotMatch(qaSrc, /node\(\s*[^,]+,\s*['"]select['"]/i, 'quota-activity.js 不得构造原生 <select>');
-  assert.doesNotMatch(qaSrc, /createElement\(\s*['"]select['"]\s*\)/i, 'quota-activity.js 不得通过 createElement 构造原生 <select>');
-  assert.doesNotMatch(qaSrc, /\.type\s*=\s*['"]date['"]/i, 'quota-activity.js 不得构造原生 <input type="date">');
-  assert.doesNotMatch(hmSrc, /createElement\(\s*['"]select['"]\s*\)/i, 'heatmap.js 不得构造原生 <select>');
-  assert.doesNotMatch(hmSrc, /\.type\s*=\s*['"]date['"]/i, 'heatmap.js 不得构造原生 <input type="date">');
+  assert.doesNotMatch(
+    qaSrc,
+    /node\(\s*[^,]+,\s*['"]select['"]/i,
+    'quota-activity.js 不得构造原生 <select>'
+  );
+  assert.doesNotMatch(
+    qaSrc,
+    /createElement\(\s*['"]select['"]\s*\)/i,
+    'quota-activity.js 不得通过 createElement 构造原生 <select>'
+  );
+  assert.doesNotMatch(
+    qaSrc,
+    /\.type\s*=\s*['"]date['"]/i,
+    'quota-activity.js 不得构造原生 <input type="date">'
+  );
+  assert.doesNotMatch(
+    hmSrc,
+    /createElement\(\s*['"]select['"]\s*\)/i,
+    'heatmap.js 不得构造原生 <select>'
+  );
+  assert.doesNotMatch(
+    hmSrc,
+    /\.type\s*=\s*['"]date['"]/i,
+    'heatmap.js 不得构造原生 <input type="date">'
+  );
 
-  const forbiddenPurpleRe = /(?:#(?:e879f9|a855f7|8b5cf6|7c3aed|a78bfa|c084fc|9053f8|652ab7|4c1d95|9333ea|6b21a8|e9d5ff)\b|rgba?\(\s*(?:232\s*,\s*121\s*,\s*249|192\s*,\s*132\s*,\s*252|139\s*,\s*92\s*,\s*246|124\s*,\s*58\s*,\s*237|168\s*,\s*85\s*,\s*247|167\s*,\s*139\s*,\s*250))/i;
+  const forbiddenPurpleRe =
+    /(?:#(?:e879f9|a855f7|8b5cf6|7c3aed|a78bfa|c084fc|9053f8|652ab7|4c1d95|9333ea|6b21a8|e9d5ff)\b|rgba?\(\s*(?:232\s*,\s*121\s*,\s*249|192\s*,\s*132\s*,\s*252|139\s*,\s*92\s*,\s*246|124\s*,\s*58\s*,\s*237|168\s*,\s*85\s*,\s*247|167\s*,\s*139\s*,\s*250))/i;
   const checkFilePurple = (fname, src) => {
     const lines = src.split(/\r?\n/);
     const hits = [];
@@ -313,15 +402,28 @@ test('1. 源码静态扫描：零原生 select/date、零紫色描边硬编码�
   checkFilePurple('heatmap.js', hmSrc);
   checkFilePurple('quota-activity.js', qaSrc);
 
-  assert.doesNotMatch(qaSrc, /--om-hm-accent/, 'quota-activity.js 不得引用可能为紫色的 --om-hm-accent');
+  assert.doesNotMatch(
+    qaSrc,
+    /--om-hm-accent/,
+    'quota-activity.js 不得引用可能为紫色的 --om-hm-accent'
+  );
 
-  const forbiddenWordRe = new RegExp('(?:' + ['\u9a7e\u9a76\u8231', '\u5168\u666f\u9a7e\u9a76\u8231', 'cockpit', '\u5723\u8bde'].join('|') + ')', 'i');
+  const forbiddenWordRe = new RegExp(
+    '(?:' +
+      ['\u9a7e\u9a76\u8231', '\u5168\u666f\u9a7e\u9a76\u8231', 'cockpit', '\u5723\u8bde'].join(
+        '|'
+      ) +
+      ')',
+    'i'
+  );
   assert.doesNotMatch(hmSrc, forbiddenWordRe, 'heatmap.js 不得包含禁用词');
   assert.doesNotMatch(qaSrc, forbiddenWordRe, 'quota-activity.js 不得包含禁用词');
 });
 
 test('2. 定制周额度池下拉选择器：零原生 select、自定义浮层菜单、对勾标记、键盘与外部关闭', () => {
-  const { ctrl, get, all, doc, outsideNode } = mountMockHeatmap(buildFixtureData(), { lang: 'zh-CN' });
+  const { ctrl, get, all, doc, outsideNode } = mountMockHeatmap(buildFixtureData(), {
+    lang: 'zh-CN'
+  });
   get('[data-om-metric="quota"]').click();
 
   assert.equal(all('select').length, 0, '周额度模式下不得渲染原生 <select>');
@@ -343,7 +445,10 @@ test('2. 定制周额度池下拉选择器：零原生 select、自定义浮层�
   const opts = all('[data-om-quota-pool-option]');
   assert.equal(opts.length, 2);
   assert.equal(opts[0].getAttribute('aria-selected'), 'true');
-  assert.ok(opts[0].textContent.includes('Gemini 主池') || opts[0].querySelector('.om-qa-pool-opt-text').textContent.includes('Gemini 主池'));
+  assert.ok(
+    opts[0].textContent.includes('Gemini 主池') ||
+      opts[0].querySelector('.om-qa-pool-opt-text').textContent.includes('Gemini 主池')
+  );
   assert.equal(opts[0].querySelector('.om-qa-pool-check').textContent, '✓');
   assert.equal(opts[1].getAttribute('aria-selected'), 'false');
 
@@ -366,11 +471,17 @@ test('2. 定制周额度池下拉选择器：零原生 select、自定义浮层�
 });
 
 test('3. 定制主题日历浮层 Popover：零原生 date 输入、语言年月、禁用边界、对比圆点与清除/今天/联动添加', () => {
-  const { ctrl, get, all, doc, outsideNode } = mountMockHeatmap(buildFixtureData(), { lang: 'zh-CN' });
+  const { ctrl, get, all, doc, outsideNode } = mountMockHeatmap(buildFixtureData(), {
+    lang: 'zh-CN'
+  });
   get('[data-om-v-subview="daily_slots_line"]').click();
 
   const allInputs = all('input');
-  assert.equal(allInputs.filter(n => n.type === 'date' || n.getAttribute('type') === 'date').length, 0, '不得渲染原生 <input type="date">');
+  assert.equal(
+    allInputs.filter((n) => n.type === 'date' || n.getAttribute('type') === 'date').length,
+    0,
+    '不得渲染原生 <input type="date">'
+  );
   assert.equal(all('select').length, 0, '不得渲染原生 <select>');
 
   const dateTrigger = get('[data-qa-compare-date="true"]');
@@ -474,7 +585,11 @@ test('4. 分时段折线交互重塑：竖向虚线准星、高亮微光环、�
   assert.equal(get('[data-qa-tip-title="true"]').textContent, '12–18');
 
   slot0.fire('mouseenter');
-  assert.equal(get('[data-qa-tip-title="true"]').textContent, '00–06', '点击后移动鼠标必须立即追随新时段');
+  assert.equal(
+    get('[data-qa-tip-title="true"]').textContent,
+    '00–06',
+    '点击后移动鼠标必须立即追随新时段'
+  );
 
   get('[data-qa-chart-stage="true"]').fire('mouseleave');
   assert.equal(tooltip.classList.contains('is-visible'), false, '离开图表后小卡自动收起');
@@ -574,24 +689,31 @@ test('5. 真实无头 Chromium 双主题验收：零白框、零紫边、248px �
       res.end(html);
     }
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-mod-c-chrome-'));
-  const chrome = spawn(browser.path, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-sandbox',
-    '--remote-debugging-port=0',
-    '--window-size=1100,820',
-    `--user-data-dir=${userDataDir}`,
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const chrome = spawn(
+    browser.path,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--remote-debugging-port=0',
+      '--window-size=1100,820',
+      `--user-data-dir=${userDataDir}`,
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  );
 
   let cdp = null;
   try {
     const wsUrl = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Timed out waiting for DevTools wsUrl')), 10000);
-      const onData = chunk => {
+      const timer = setTimeout(
+        () => reject(new Error('Timed out waiting for DevTools wsUrl')),
+        10000
+      );
+      const onData = (chunk) => {
         const m = String(chunk || '').match(/DevTools listening on (ws:\/\/[^\s]+)/);
         if (m) {
           clearTimeout(timer);
@@ -600,24 +722,33 @@ test('5. 真实无头 Chromium 双主题验收：零白框、零紫边、248px �
       };
       chrome.stderr.on('data', onData);
       chrome.stdout.on('data', onData);
-      chrome.on('exit', code => { clearTimeout(timer); reject(new Error(`Chrome exited early: ${code}`)); });
+      chrome.on('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Chrome exited early: ${code}`));
+      });
     });
 
-    const listResp = await fetch(wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'));
+    const listResp = await fetch(
+      wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
+    );
     const targets = await listResp.json();
-    const pageTarget = targets.find(x => x.type === 'page' && x.webSocketDebuggerUrl) || targets[0];
+    const pageTarget =
+      targets.find((x) => x.type === 'page' && x.webSocketDebuggerUrl) || targets[0];
     cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
 
     for (let i = 0; i < 40; i++) {
-      const ready = await cdp.evaluate('Boolean(document.querySelector("[data-om-profile-heatmap]"))');
+      const ready = await cdp.evaluate(
+        'Boolean(document.querySelector("[data-om-profile-heatmap]"))'
+      );
       if (ready) break;
-      await new Promise(r => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 80));
     }
 
-    const inspectTheme = async (theme) => cdp.evaluate(`(async () => {
+    const inspectTheme = async (theme) =>
+      cdp.evaluate(`(async () => {
       window.__mountWithTheme(${JSON.stringify(theme)});
       const waitMs = (ms) => new Promise(r => setTimeout(r, ms));
       const isPurpleColor = (str) => {
@@ -767,7 +898,11 @@ test('5. 真实无头 Chromium 双主题验收：零白框、零紫边、248px �
     assert.equal(dark.nativeSelectCountQuota, 0);
     assert.equal(dark.nativeSelectCountLine, 0);
     assert.equal(dark.nativeDateCountLine, 0);
-    assert.equal(dark.quotaActiveHasPurple, false, '深色周额度激活按钮不得发紫: ' + dark.quotaActiveBorder);
+    assert.equal(
+      dark.quotaActiveHasPurple,
+      false,
+      '深色周额度激活按钮不得发紫: ' + dark.quotaActiveBorder
+    );
     assert.equal(dark.poolMenuBg, 'rgb(24, 25, 29)', '深色池浮层应为 #18191D');
     assert.equal(dark.poolMenuRadius, '10px');
     assert.equal(dark.poolMenuVisible, true);
@@ -776,8 +911,16 @@ test('5. 真实无头 Chromium 双主题验收：零白框、零紫边、248px �
     for (const p of dark.pillStyles) {
       assert.equal(p.hasPurpleBorder, false, `深色胶囊 ${p.text} 边框不得发紫: ${p.borderColor}`);
       assert.equal(p.hasPurpleBg, false, `深色胶囊 ${p.text} 背景不得发紫: ${p.backgroundColor}`);
-      assert.equal(p.borderColor, 'rgba(255, 255, 255, 0.22)', `深色胶囊 ${p.text} 应使用中性高对比边框`);
-      assert.equal(p.backgroundColor, 'rgba(255, 255, 255, 0.08)', `深色胶囊 ${p.text} 应使用中性微亮底`);
+      assert.equal(
+        p.borderColor,
+        'rgba(255, 255, 255, 0.22)',
+        `深色胶囊 ${p.text} 应使用中性高对比边框`
+      );
+      assert.equal(
+        p.backgroundColor,
+        'rgba(255, 255, 255, 0.08)',
+        `深色胶囊 ${p.text} 应使用中性微亮底`
+      );
     }
     assert.equal(dark.calWidth, 248);
     assert.equal(dark.calBg, 'rgb(24, 25, 29)');
@@ -806,23 +949,39 @@ test('5. 真实无头 Chromium 双主题验收：零白框、零紫边、248px �
     const light = await inspectTheme('light');
     assert.equal(light.nativeSelectCountQuota, 0);
     assert.equal(light.nativeDateCountLine, 0);
-    assert.equal(light.quotaActiveHasPurple, false, '浅色周额度激活按钮不得发紫: ' + light.quotaActiveBorder);
+    assert.equal(
+      light.quotaActiveHasPurple,
+      false,
+      '浅色周额度激活按钮不得发紫: ' + light.quotaActiveBorder
+    );
     assert.equal(light.poolMenuBg, 'rgb(255, 255, 255)', '浅色池浮层应自适应浅白底');
     assert.equal(light.calBg, 'rgb(255, 255, 255)', '浅色日历浮层应自适应浅白底');
     assert.equal(light.calWidth, 248);
     for (const p of light.pillStyles) {
       assert.equal(p.hasPurpleBorder, false, `浅色胶囊 ${p.text} 边框不得发紫: ${p.borderColor}`);
       assert.equal(p.hasPurpleBg, false, `浅色胶囊 ${p.text} 背景不得发紫: ${p.backgroundColor}`);
-      assert.equal(p.borderColor, 'rgba(17, 19, 28, 0.22)', `浅色胶囊 ${p.text} 应使用中性高对比边框`);
-      assert.equal(p.backgroundColor, 'rgba(17, 19, 28, 0.06)', `浅色胶囊 ${p.text} 应使用中性微亮底`);
+      assert.equal(
+        p.borderColor,
+        'rgba(17, 19, 28, 0.22)',
+        `浅色胶囊 ${p.text} 应使用中性高对比边框`
+      );
+      assert.equal(
+        p.backgroundColor,
+        'rgba(17, 19, 28, 0.06)',
+        `浅色胶囊 ${p.text} 应使用中性微亮底`
+      );
     }
     assert.equal(light.hitOutlineStyle, 'none');
     assert.equal(light.tipPlacement3, 'left');
     assert.equal(light.tip3InsideStage, true);
   } finally {
     if (cdp) cdp.close();
-    try { chrome.kill(); } catch { }
+    try {
+      chrome.kill();
+    } catch {}
     server.close();
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });

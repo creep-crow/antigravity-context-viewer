@@ -12,7 +12,8 @@ const settingsUiMod = require('../src/renderer/context-settings-ui.js');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const RENDERER_DIR = path.join(ROOT_DIR, 'src', 'renderer');
 
-const FORBIDDEN_EMOJI_RE = /[\u{1F000}-\u{1FAFF}\uFE0F\u26A0\u2699\u270E\u2600\u263D\u2B50\u2714\u2716\u2728\u26A1\u23F3\u2705\u274C]/gu;
+const FORBIDDEN_EMOJI_RE =
+  /[\u{1F000}-\u{1FAFF}\uFE0F\u26A0\u2699\u270E\u2600\u263D\u2B50\u2714\u2716\u2728\u26A1\u23F3\u2705\u274C]/gu;
 
 function createMockDom({ forbidRangeGeometryReads = false } = {}) {
   function mkEl(tag) {
@@ -45,16 +46,32 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
       dataset: {},
       ownerDocument: null,
       tabIndex: 0,
-      get type() { return attrs.get('type') || ''; },
-      set type(v) { attrs.set('type', String(v || '')); },
-      get min() { return attrs.get('min') || ''; },
-      set min(v) { attrs.set('min', String(v ?? '')); },
-      get max() { return attrs.get('max') || ''; },
-      set max(v) { attrs.set('max', String(v ?? '')); },
-      get step() { return attrs.get('step') || ''; },
-      set step(v) { attrs.set('step', String(v ?? '')); },
+      get type() {
+        return attrs.get('type') || '';
+      },
+      set type(v) {
+        attrs.set('type', String(v || ''));
+      },
+      get min() {
+        return attrs.get('min') || '';
+      },
+      set min(v) {
+        attrs.set('min', String(v ?? ''));
+      },
+      get max() {
+        return attrs.get('max') || '';
+      },
+      set max(v) {
+        attrs.set('max', String(v ?? ''));
+      },
+      get step() {
+        return attrs.get('step') || '';
+      },
+      set step(v) {
+        attrs.set('step', String(v ?? ''));
+      },
       get value() {
-        return _val !== '' ? _val : (attrs.get('value') || '');
+        return _val !== '' ? _val : attrs.get('value') || '';
       },
       set value(v) {
         _val = String(v ?? '');
@@ -66,28 +83,36 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
         }
         return _offsetLeft;
       },
-      set offsetLeft(v) { _offsetLeft = Number(v) || 0; },
+      set offsetLeft(v) {
+        _offsetLeft = Number(v) || 0;
+      },
       get offsetTop() {
         if (forbidRangeGeometryReads && isRange()) {
           throw new Error('Forbidden synchronous layout read: range.offsetTop');
         }
         return _offsetTop;
       },
-      set offsetTop(v) { _offsetTop = Number(v) || 0; },
+      set offsetTop(v) {
+        _offsetTop = Number(v) || 0;
+      },
       get offsetWidth() {
         if (forbidRangeGeometryReads && isRange()) {
           throw new Error('Forbidden synchronous layout read: range.offsetWidth');
         }
         return _offsetWidth;
       },
-      set offsetWidth(v) { _offsetWidth = Number(v) || 0; },
+      set offsetWidth(v) {
+        _offsetWidth = Number(v) || 0;
+      },
       get offsetHeight() {
         if (forbidRangeGeometryReads && isRange()) {
           throw new Error('Forbidden synchronous layout read: range.offsetHeight');
         }
         return _offsetHeight;
       },
-      set offsetHeight(v) { _offsetHeight = Number(v) || 0; },
+      set offsetHeight(v) {
+        _offsetHeight = Number(v) || 0;
+      },
       get clientWidth() {
         if (forbidRangeGeometryReads && isRange()) {
           throw new Error('Forbidden synchronous layout read: range.clientWidth');
@@ -98,41 +123,99 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
         if (forbidRangeGeometryReads && isRange()) {
           throw new Error('Forbidden synchronous layout read: range.getBoundingClientRect()');
         }
-        return { left: _offsetLeft, top: _offsetTop, width: _offsetWidth || 200, height: _offsetHeight || 28, right: (_offsetLeft + (_offsetWidth || 200)), bottom: (_offsetTop + (_offsetHeight || 28)) };
+        return {
+          left: _offsetLeft,
+          top: _offsetTop,
+          width: _offsetWidth || 200,
+          height: _offsetHeight || 28,
+          right: _offsetLeft + (_offsetWidth || 200),
+          bottom: _offsetTop + (_offsetHeight || 28)
+        };
       },
-      style: new Proxy({}, {
-        set(t, k, v) { t[k] = String(v); styleMap.set(k, String(v)); return true; },
-        get(t, k) {
-          if (k === 'setProperty') return (p, v) => { t[p] = String(v); styleMap.set(p, String(v)); };
-          if (k === 'removeProperty') return (p) => { delete t[p]; styleMap.delete(p); };
-          if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
-          return t[k] || '';
+      style: new Proxy(
+        {},
+        {
+          set(t, k, v) {
+            t[k] = String(v);
+            styleMap.set(k, String(v));
+            return true;
+          },
+          get(t, k) {
+            if (k === 'setProperty')
+              return (p, v) => {
+                t[p] = String(v);
+                styleMap.set(p, String(v));
+              };
+            if (k === 'removeProperty')
+              return (p) => {
+                delete t[p];
+                styleMap.delete(p);
+              };
+            if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
+            return t[k] || '';
+          }
         }
-      }),
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      ),
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       get textContent() {
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
         return _text;
       },
-      set textContent(v) { el.children = []; _text = String(v ?? ''); },
-      get innerHTML() { return _html; },
-      set innerHTML(v) { _html = String(v ?? ''); },
-      get firstChild() { return el.children[0] || null; },
-      get firstElementChild() { return el.children[0] || null; },
-      get lastElementChild() { return el.children[el.children.length - 1] || null; },
+      set textContent(v) {
+        el.children = [];
+        _text = String(v ?? '');
+      },
+      get innerHTML() {
+        return _html;
+      },
+      set innerHTML(v) {
+        _html = String(v ?? '');
+      },
+      get firstChild() {
+        return el.children[0] || null;
+      },
+      get firstElementChild() {
+        return el.children[0] || null;
+      },
+      get lastElementChild() {
+        return el.children[el.children.length - 1] || null;
+      },
       get nextElementSibling() {
         if (!el.parentElement) return null;
         const idx = el.parentElement.children.indexOf(el);
-        return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+        return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
       },
       classList: {
-        add(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => c && s.add(c)); el.className = [...s].join(' '); },
-        remove(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => s.delete(c)); el.className = [...s].join(' '); },
-        toggle(c, f) { const on = f === undefined ? !this.contains(c) : Boolean(f); if (on) this.add(c); else this.remove(c); return on; },
-        contains(c) { return el.className.split(/\s+/).includes(c); }
+        add(...cs) {
+          const s = new Set(el.className.split(/\s+/).filter(Boolean));
+          cs.forEach((c) => c && s.add(c));
+          el.className = [...s].join(' ');
+        },
+        remove(...cs) {
+          const s = new Set(el.className.split(/\s+/).filter(Boolean));
+          cs.forEach((c) => s.delete(c));
+          el.className = [...s].join(' ');
+        },
+        toggle(c, f) {
+          const on = f === undefined ? !this.contains(c) : Boolean(f);
+          if (on) this.add(c);
+          else this.remove(c);
+          return on;
+        },
+        contains(c) {
+          return el.className.split(/\s+/).includes(c);
+        }
       },
       setAttribute(k, v) {
         const key = String(k);
@@ -141,8 +224,12 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
         if (key === 'value') _val = str;
         if (key === 'hidden') el.hidden = true;
       },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return k === 'hidden' ? el.hidden : attrs.has(String(k)); },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return k === 'hidden' ? el.hidden : attrs.has(String(k));
+      },
       removeAttribute(k) {
         attrs.delete(String(k));
         if (k === 'hidden') el.hidden = false;
@@ -165,44 +252,55 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
       },
       removeChild(ch) {
         const idx = el.children.indexOf(ch);
-        if (idx >= 0) { el.children.splice(idx, 1); ch.parentElement = null; }
+        if (idx >= 0) {
+          el.children.splice(idx, 1);
+          ch.parentElement = null;
+        }
         return ch;
       },
-      remove() { if (el.parentElement) el.parentElement.removeChild(el); },
-      contains(node) { return node === el || el.children.some((c) => c.contains(node)); },
+      remove() {
+        if (el.parentElement) el.parentElement.removeChild(el);
+      },
+      contains(node) {
+        return node === el || el.children.some((c) => c.contains(node));
+      },
       matches(sel) {
-        return String(sel || '').split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
-          if (part === '*') return true;
-          let r = part;
-          const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
-          let m;
-          while ((m = attrRe.exec(part)) !== null) {
-            const [, k, op, val] = m;
-            const actual = el.getAttribute(k);
-            if (actual === null) return false;
-            if (op === '=' && actual !== val) return false;
-            if (op === '^=' && !actual.startsWith(val)) return false;
-            if (op === '*=' && !actual.includes(val)) return false;
-            r = r.replace(m[0], '');
-          }
-          r = r.trim();
-          if (!r) return true;
-          let tagPart = '';
-          let idPart = '';
-          const classes = [];
-          const tokens = r.match(/([#.]?[^#.]+)/g) || [];
-          for (const tk of tokens) {
-            if (tk.startsWith('#')) idPart = tk.slice(1);
-            else if (tk.startsWith('.')) classes.push(tk.slice(1));
-            else tagPart = tk.toUpperCase();
-          }
-          if (tagPart && el.tagName !== tagPart) return false;
-          if (idPart && el.id !== idPart) return false;
-          for (const c of classes) {
-            if (!el.classList.contains(c)) return false;
-          }
-          return true;
-        });
+        return String(sel || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .some((part) => {
+            if (part === '*') return true;
+            let r = part;
+            const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
+            let m;
+            while ((m = attrRe.exec(part)) !== null) {
+              const [, k, op, val] = m;
+              const actual = el.getAttribute(k);
+              if (actual === null) return false;
+              if (op === '=' && actual !== val) return false;
+              if (op === '^=' && !actual.startsWith(val)) return false;
+              if (op === '*=' && !actual.includes(val)) return false;
+              r = r.replace(m[0], '');
+            }
+            r = r.trim();
+            if (!r) return true;
+            let tagPart = '';
+            let idPart = '';
+            const classes = [];
+            const tokens = r.match(/([#.]?[^#.]+)/g) || [];
+            for (const tk of tokens) {
+              if (tk.startsWith('#')) idPart = tk.slice(1);
+              else if (tk.startsWith('.')) classes.push(tk.slice(1));
+              else tagPart = tk.toUpperCase();
+            }
+            if (tagPart && el.tagName !== tagPart) return false;
+            if (idPart && el.id !== idPart) return false;
+            for (const c of classes) {
+              if (!el.classList.contains(c)) return false;
+            }
+            return true;
+          });
       },
       closest(sel) {
         let cur = el;
@@ -223,8 +321,12 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
         walk(el);
         return res;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
-      getElementById(id) { return el.querySelector(`#${id}`); },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
+      getElementById(id) {
+        return el.querySelector(`#${id}`);
+      },
       addEventListener(type, fn, opts) {
         const cap = opts === true || (opts && opts.capture === true);
         const map = cap ? capListeners : listeners;
@@ -254,13 +356,17 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
         }
         for (let i = chain.length - 1; i >= 0; i--) {
           const node = chain[i];
-          const capList = node === doc ? (doc._capListeners.get(e.type) || []) : (node._capListeners?.get(e.type) || []);
+          const capList =
+            node === doc
+              ? doc._capListeners.get(e.type) || []
+              : node._capListeners?.get(e.type) || [];
           for (const fn of [...capList]) fn(e);
         }
         const maxIdx = e.bubbles === false ? 1 : chain.length;
         for (let i = 0; i < maxIdx; i++) {
           const node = chain[i];
-          const bubList = node === doc ? (doc._listeners.get(e.type) || []) : (node._listeners?.get(e.type) || []);
+          const bubList =
+            node === doc ? doc._listeners.get(e.type) || [] : node._listeners?.get(e.type) || [];
           for (const fn of [...bubList]) fn(e);
         }
         return true;
@@ -268,7 +374,9 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
       click() {
         el.dispatchEvent({ type: 'click', target: el, bubbles: true });
       },
-      focus() { doc.activeElement = el; }
+      focus() {
+        doc.activeElement = el;
+      }
     };
     el._listeners = listeners;
     el._capListeners = capListeners;
@@ -327,8 +435,16 @@ function createMockDom({ forbidRangeGeometryReads = false } = {}) {
 }
 
 test('1. enhanceRangeSliders(root): 纯数学计算 --ag-range-pct、动态拖拽实时同步且严格零 offsetWidth/getBoundingClientRect 强制回流', () => {
-  assert.equal(typeof uiFeedbackMod.enhanceRangeSliders, 'function', 'ui-feedback.js 必须导出 enhanceRangeSliders');
-  assert.equal(typeof uiFeedbackMod.computeRangeSliderPercent, 'function', 'ui-feedback.js 必须导出 computeRangeSliderPercent');
+  assert.equal(
+    typeof uiFeedbackMod.enhanceRangeSliders,
+    'function',
+    'ui-feedback.js 必须导出 enhanceRangeSliders'
+  );
+  assert.equal(
+    typeof uiFeedbackMod.computeRangeSliderPercent,
+    'function',
+    'ui-feedback.js 必须导出 computeRangeSliderPercent'
+  );
 
   const { doc } = createMockDom({ forbidRangeGeometryReads: true });
   const root = doc.createElement('div');
@@ -391,20 +507,31 @@ test('1. enhanceRangeSliders(root): 纯数学计算 --ag-range-pct、动态拖�
 
 test('2. 全局连续滑块 GPU 悬停/按下样式规范审计：scale(1.18) 弹性放大、主题色微光环、scale(1.08) 按压跟手与 reduced-motion', () => {
   const filesToVerify = [
-    { name: 'src/renderer/styles.css', src: fs.readFileSync(path.join(RENDERER_DIR, 'styles.css'), 'utf8') },
+    {
+      name: 'src/renderer/styles.css',
+      src: fs.readFileSync(path.join(RENDERER_DIR, 'styles.css'), 'utf8')
+    },
     { name: 'src/renderer/ui-feedback.js', src: uiFeedbackMod.AG_UI_FEEDBACK_CSS },
-    { name: 'src/renderer/context-settings-ui.js', src: settingsUiMod.buildNativeSettingsPageCss() },
-    { name: 'src/renderer/dynamic-bg.js', src: fs.readFileSync(path.join(RENDERER_DIR, 'dynamic-bg.js'), 'utf8') },
-    { name: 'src/renderer/typing-prediction-fx.js', src: fs.readFileSync(path.join(RENDERER_DIR, 'typing-prediction-fx.js'), 'utf8') },
-    { name: 'src/renderer/model-speed-compare.js', src: fs.readFileSync(path.join(RENDERER_DIR, 'model-speed-compare.js'), 'utf8') }
+    {
+      name: 'src/renderer/context-settings-ui.js',
+      src: settingsUiMod.buildNativeSettingsPageCss()
+    },
+    {
+      name: 'src/renderer/dynamic-bg.js',
+      src: fs.readFileSync(path.join(RENDERER_DIR, 'dynamic-bg.js'), 'utf8')
+    },
+    {
+      name: 'src/renderer/typing-prediction-fx.js',
+      src: fs.readFileSync(path.join(RENDERER_DIR, 'typing-prediction-fx.js'), 'utf8')
+    },
+    {
+      name: 'src/renderer/model-speed-compare.js',
+      src: fs.readFileSync(path.join(RENDERER_DIR, 'model-speed-compare.js'), 'utf8')
+    }
   ];
 
   for (const item of filesToVerify) {
-    assert.match(
-      item.src,
-      /--ag-range-pct/,
-      `${item.name} 必须接入 --ag-range-pct 渐变填充轨道`
-    );
+    assert.match(item.src, /--ag-range-pct/, `${item.name} 必须接入 --ag-range-pct 渐变填充轨道`);
     assert.match(
       item.src,
       /transition:\s*transform\s+150ms\s+cubic-bezier\(0\.22,\s*1,\s*0\.36,\s*1\),\s*box-shadow\s+150ms\s+ease/,
@@ -438,7 +565,9 @@ test('3. 四视图切换栏 (.om-st-tablist) 与设置顶/侧导航磁吸悬停�
     '主设置页顶栏 5 分区切换条 .ag-ns-flat-tabs 必须纳入 AG_MAGNETIC_SEG_CONTAINER_SELECTOR'
   );
   assert.ok(
-    uiFeedbackMod.AG_MAGNETIC_SEG_CONTAINER_SELECTOR.includes('[data-ag-hs-nav-group-section="true"]'),
+    uiFeedbackMod.AG_MAGNETIC_SEG_CONTAINER_SELECTOR.includes(
+      '[data-ag-hs-nav-group-section="true"]'
+    ),
     '宿主设置左侧栏插件导航组必须纳入 AG_MAGNETIC_SEG_CONTAINER_SELECTOR'
   );
 
@@ -464,7 +593,10 @@ test('3. 四视图切换栏 (.om-st-tablist) 与设置顶/侧导航磁吸悬停�
   doc.body.appendChild(tablist);
 
   const omGlider = uiFeedbackMod.attachMagneticSegmentedGlider(tablist, '.om-st-tab');
-  assert.ok(omGlider && omGlider.hoverPill && omGlider.activePill, '.om-st-tablist 必须挂载双层 GPU 滑块胶囊');
+  assert.ok(
+    omGlider && omGlider.hoverPill && omGlider.activePill,
+    '.om-st-tablist 必须挂载双层 GPU 滑块胶囊'
+  );
   assert.equal(tablist.getAttribute('data-glider-ready'), 'true');
   assert.equal(omGlider.activePill.style.transform, 'translate3d(4px, 3px, 0)');
 
@@ -492,7 +624,12 @@ test('3. 四视图切换栏 (.om-st-tablist) 与设置顶/侧导航磁吸悬停�
   const hsHdr = doc.createElement('div');
   hsHdr.id = 'ag-cm-host-settings-group-header';
   hsSection.appendChild(hsHdr);
-  const hsNavIds = ['ag-cm-host-settings-nav', 'ag-cm-host-settings-accounts-nav', 'ag-cm-host-settings-models-nav', 'ag-cm-host-settings-usage-billing-nav'];
+  const hsNavIds = [
+    'ag-cm-host-settings-nav',
+    'ag-cm-host-settings-accounts-nav',
+    'ag-cm-host-settings-models-nav',
+    'ag-cm-host-settings-usage-billing-nav'
+  ];
   const hsWrappers = [];
   const hsBtns = hsNavIds.map((id, idx) => {
     const wrap = doc.createElement('div');
@@ -522,11 +659,19 @@ test('3. 四视图切换栏 (.om-st-tablist) 与设置顶/侧导航磁吸悬停�
   });
   assert.ok(hsGlider && hsGlider.hoverPill);
   assert.equal(hsGlider.activePill, null, '左侧栏导航保留原生选中背景，仅挂载 GPU 悬停追随底块');
-  assert.equal(hsSection.lastElementChild, hsWrappers[hsWrappers.length - 1], 'prependPill 必须保证末尾导航节点不变以维持 O(1) 挂载校验');
+  assert.equal(
+    hsSection.lastElementChild,
+    hsWrappers[hsWrappers.length - 1],
+    'prependPill 必须保证末尾导航节点不变以维持 O(1) 挂载校验'
+  );
 
   hsBtns[2].dispatchEvent({ type: 'pointerover', bubbles: true });
   assert.equal(hsGlider.hoverPill.getAttribute('data-hover-active'), 'true');
-  assert.equal(hsGlider.hoverPill.style.transform, 'translate3d(8px, 96px, 0)', '纵向侧栏导航应累加嵌套 wrapper 偏移量实现精准 2D translate3d 追随');
+  assert.equal(
+    hsGlider.hoverPill.style.transform,
+    'translate3d(8px, 96px, 0)',
+    '纵向侧栏导航应累加嵌套 wrapper 偏移量实现精准 2D translate3d 追随'
+  );
 
   const settingsRoot = doc.createElement('div');
   const nsContainer = doc.createElement('section');
@@ -576,15 +721,31 @@ test('3. 四视图切换栏 (.om-st-tablist) 与设置顶/侧导航磁吸悬停�
     const dt = performance.now() - t0;
     assert.ok(dt < 10, `设置子分区切至 ${tid} 必须保活秒切 (<10ms)，实测 ${dt.toFixed(3)}ms`);
     assert.equal(groupRefs[tid].grp.hidden, false);
-    assert.equal(groupRefs[tid].grp.getAttribute('data-slide-dir'), 'right', `向右切至 ${tid} 必须标记 data-slide-dir="right"`);
-    assert.equal(groupRefs[tid].grp.firstChild, groupRefs[tid].sentinel, `${tid} 分区内部 DOM 必须 100% 保活不销毁`);
+    assert.equal(
+      groupRefs[tid].grp.getAttribute('data-slide-dir'),
+      'right',
+      `向右切至 ${tid} 必须标记 data-slide-dir="right"`
+    );
+    assert.equal(
+      groupRefs[tid].grp.firstChild,
+      groupRefs[tid].sentinel,
+      `${tid} 分区内部 DOM 必须 100% 保活不销毁`
+    );
   }
   for (let i = flatTabOrder.length - 2; i >= 0; i--) {
     const tid = flatTabOrder[i];
     settingsUiMod.setContextSettingsView(settingsRoot, { view: 'flat', subpage: tid });
     assert.equal(groupRefs[tid].grp.hidden, false);
-    assert.equal(groupRefs[tid].grp.getAttribute('data-slide-dir'), 'left', `向左切回 ${tid} 必须标记 data-slide-dir="left"`);
-    assert.equal(groupRefs[tid].grp.firstChild, groupRefs[tid].sentinel, `${tid} 反向切回内部 DOM 必须 100% 保活`);
+    assert.equal(
+      groupRefs[tid].grp.getAttribute('data-slide-dir'),
+      'left',
+      `向左切回 ${tid} 必须标记 data-slide-dir="left"`
+    );
+    assert.equal(
+      groupRefs[tid].grp.firstChild,
+      groupRefs[tid].sentinel,
+      `${tid} 反向切回内部 DOM 必须 100% 保活`
+    );
   }
 });
 
@@ -618,11 +779,31 @@ test('4. 130ms 纯 opacity+translate3d 微过渡、零冗余 backdrop-filter: bl
 
   const omTablistBlock = mainSrc.match(/\.om-st-tablist\s*\{[^}]*\}/);
   assert.ok(omTablistBlock, 'main.js 必须包含 .om-st-tablist 样式定义');
-  assert.doesNotMatch(omTablistBlock[0], /backdrop-filter\s*:\s*blur\(/i, '.om-st-tablist 四视图切换栏严禁残留 backdrop-filter: blur');
-  assert.doesNotMatch(uiFeedbackSrc, /backdrop-filter\s*:\s*blur\(/i, 'ui-feedback.js 严禁包含 backdrop-filter: blur');
-  assert.doesNotMatch(settingsSrc, /backdrop-filter\s*:\s*blur\(/i, 'context-settings-ui.js 严禁包含 backdrop-filter: blur');
-  assert.doesNotMatch(hostSettingsSrc, /backdrop-filter\s*:\s*blur\(/i, 'host-settings.js 严禁包含 backdrop-filter: blur');
-  assert.doesNotMatch(tfxSrc, /backdrop-filter\s*:\s*blur\(/i, 'typing-prediction-fx.js 严禁包含 backdrop-filter: blur');
+  assert.doesNotMatch(
+    omTablistBlock[0],
+    /backdrop-filter\s*:\s*blur\(/i,
+    '.om-st-tablist 四视图切换栏严禁残留 backdrop-filter: blur'
+  );
+  assert.doesNotMatch(
+    uiFeedbackSrc,
+    /backdrop-filter\s*:\s*blur\(/i,
+    'ui-feedback.js 严禁包含 backdrop-filter: blur'
+  );
+  assert.doesNotMatch(
+    settingsSrc,
+    /backdrop-filter\s*:\s*blur\(/i,
+    'context-settings-ui.js 严禁包含 backdrop-filter: blur'
+  );
+  assert.doesNotMatch(
+    hostSettingsSrc,
+    /backdrop-filter\s*:\s*blur\(/i,
+    'host-settings.js 严禁包含 backdrop-filter: blur'
+  );
+  assert.doesNotMatch(
+    tfxSrc,
+    /backdrop-filter\s*:\s*blur\(/i,
+    'typing-prediction-fx.js 严禁包含 backdrop-filter: blur'
+  );
 
   const auditedFiles = [
     'src/renderer/styles.css',
@@ -639,6 +820,10 @@ test('4. 130ms 纯 opacity+translate3d 微过渡、零冗余 backdrop-filter: bl
   for (const rel of auditedFiles) {
     const text = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
     const hit = text.match(FORBIDDEN_EMOJI_RE);
-    assert.equal(hit, null, `${rel} 严禁包含任何 Windows 彩色立体 Emoji 或变体选择符，发现: ${hit ? hit.join(' ') : ''}`);
+    assert.equal(
+      hit,
+      null,
+      `${rel} 严禁包含任何 Windows 彩色立体 Emoji 或变体选择符，发现: ${hit ? hit.join(' ') : ''}`
+    );
   }
 });

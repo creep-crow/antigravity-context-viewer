@@ -33,9 +33,16 @@ const {
 
 test('all-history speed compares more than 200 samples and custom dates are inclusive', () => {
   const date = (day, hour = 0) => +new Date(2026, 10, day, hour);
-  const model = { status: 'final', modelExactId: 'gemini-3.8-flash', outputTokens: 200, durationSec: 5 };
+  const model = {
+    status: 'final',
+    modelExactId: 'gemini-3.8-flash',
+    outputTokens: 200,
+    durationSec: 5
+  };
   const calls = Array.from({ length: 251 }, (_, i) => ({
-    ...model, callId: `sample-${i}`, timestamp: i < 250 ? date(23, 15) + i : date(24)
+    ...model,
+    callId: `sample-${i}`,
+    timestamp: i < 250 ? date(23, 15) + i : date(24)
   }));
   const range = parseSpeedDateRange({ start: '2026-11-23', end: '2026-11-23' });
   assert.equal(range.startMs, date(23));
@@ -43,11 +50,25 @@ test('all-history speed compares more than 200 samples and custom dates are incl
   assert.equal(parseSpeedDateRange({ start: '2026-11-31', end: '2026-12-01' }), null);
   assert.equal(summarizeSpeedByModel(calls, { days: 'all', fullHistory: true })[0].count, 251);
   assert.equal(summarizeSpeedByModel(calls, { ...range, fullHistory: true })[0].count, 250);
-  assert.equal(summarizeSpeedByModel(calls, { days: '1', nowMs: date(24, 16), calendarDays: true, fullHistory: true })[0].count, 1);
+  assert.equal(
+    summarizeSpeedByModel(calls, {
+      days: '1',
+      nowMs: date(24, 16),
+      calendarDays: true,
+      fullHistory: true
+    })[0].count,
+    1
+  );
 });
 
 test('request cost sums known rates and reports cache savings and unavailable prices separately', () => {
-  const known = { model: 'gemini-3.8-flash', inputTokens: 1000, cacheReadTokens: 2000, outputTokens: 100, status: 'final' };
+  const known = {
+    model: 'gemini-3.8-flash',
+    inputTokens: 1000,
+    cacheReadTokens: 2000,
+    outputTokens: 100,
+    status: 'final'
+  };
   const unknown = { ...known, model: 'unpriced-test-model' };
   const summary = summarizeSessionRequestCosts([known, unknown, { ...known, status: 'streaming' }]);
   assert.equal(summary.rows.length, 2);
@@ -59,45 +80,114 @@ test('request cost sums known rates and reports cache savings and unavailable pr
   assert.equal(summary.rows[1].costUSD, null);
   assert.equal(summary.rows[1].savingsUSD, null);
 });
-const entry = (usage, context = {}) => ({ chatModel: { usage, chatStartMetadata: { contextWindowMetadata: context } } });
-const exceeded = 'INVALID_ARGUMENT (code 400): The input token count exceeds the maximum number of tokens allowed 1048576.';
+const entry = (usage, context = {}) => ({
+  chatModel: { usage, chatStartMetadata: { contextWindowMetadata: context } }
+});
+const exceeded =
+  'INVALID_ARGUMENT (code 400): The input token count exceeds the maximum number of tokens allowed 1048576.';
 test('cache counted once, thinking not counted twice, backend budget preserved', () => {
-  const d = summarize(entry({ inputTokens: '1000', cacheReadTokens: '8000', outputTokens: '1000', thinkingOutputTokens: '500' }, { maxContextTokens: 256000 }));
-  assert.equal(d.actual, 10000); assert.equal(d.budget, 256000); assert.equal(d.serviceLimit, null); assert.equal(d.percent, 10000 / 256000 * 100);
+  const d = summarize(
+    entry(
+      {
+        inputTokens: '1000',
+        cacheReadTokens: '8000',
+        outputTokens: '1000',
+        thinkingOutputTokens: '500'
+      },
+      { maxContextTokens: 256000 }
+    )
+  );
+  assert.equal(d.actual, 10000);
+  assert.equal(d.budget, 256000);
+  assert.equal(d.serviceLimit, null);
+  assert.equal(d.percent, (10000 / 256000) * 100);
 });
 test('failed upload with 127117 estimate overrides a previous successful retry and suppresses percent', () => {
   const d = entry({ inputTokens: 9000 }, { estimatedTokensUsed: 127117, maxContextTokens: 256000 });
-  d.chatModel.retryInfos = [{ usage: { inputTokens: 9000 } }, { error: exceeded, usage: { model: 'gemini' } }];
+  d.chatModel.retryInfos = [
+    { usage: { inputTokens: 9000 } },
+    { error: exceeded, usage: { model: 'gemini' } }
+  ];
   const s = summarize(d);
-  assert.equal(s.exceeded, true); assert.equal(s.actual, null); assert.equal(s.estimate, 127117); assert.equal(s.serviceLimit, 1048576); assert.equal(s.percent, null); assert.equal(s.status, 'exceeded');
+  assert.equal(s.exceeded, true);
+  assert.equal(s.actual, null);
+  assert.equal(s.estimate, 127117);
+  assert.equal(s.serviceLimit, 1048576);
+  assert.equal(s.percent, null);
+  assert.equal(s.status, 'exceeded');
 });
 test('Go timeout error "context deadline exceeded" is classified as network, not context overflow', () => {
   const d = entry({ inputTokens: 9000 });
-  d.chatModel.retryInfos = [{ usage: { inputTokens: 9000 } }, { error: 'request failed: stream idle timeout (5m0s): context deadline exceeded', usage: { model: 'gemini' } }];
+  d.chatModel.retryInfos = [
+    { usage: { inputTokens: 9000 } },
+    {
+      error: 'request failed: stream idle timeout (5m0s): context deadline exceeded',
+      usage: { model: 'gemini' }
+    }
+  ];
   const s = summarize(d);
-  assert.equal(s.exceeded, false); assert.equal(s.network, true); assert.equal(s.status, 'network'); assert.equal(s.serviceLimit, null);
+  assert.equal(s.exceeded, false);
+  assert.equal(s.network, true);
+  assert.equal(s.status, 'network');
+  assert.equal(s.serviceLimit, null);
 });
 test('gateway EOF ("Post ...: EOF") is network, not context overflow', () => {
   const d = entry({ inputTokens: 9000 });
-  d.chatModel.retryInfos = [{ usage: { inputTokens: 9000 } }, { error: 'request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": EOF', usage: { model: 'gemini' } }];
+  d.chatModel.retryInfos = [
+    { usage: { inputTokens: 9000 } },
+    {
+      error:
+        'request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": EOF',
+      usage: { model: 'gemini' }
+    }
+  ];
   const s = summarize(d);
-  assert.equal(s.exceeded, false); assert.equal(s.network, true); assert.equal(s.status, 'network');
+  assert.equal(s.exceeded, false);
+  assert.equal(s.network, true);
+  assert.equal(s.status, 'network');
 });
 test('true overflow error is still exceeded even when phrased with generic words', () => {
   const d = entry({ inputTokens: 9000 });
-  d.chatModel.retryInfos = [{ usage: { inputTokens: 9000 } }, { error: exceeded, usage: { model: 'gemini' } }];
+  d.chatModel.retryInfos = [
+    { usage: { inputTokens: 9000 } },
+    { error: exceeded, usage: { model: 'gemini' } }
+  ];
   const s = summarize(d);
-  assert.equal(s.exceeded, true); assert.equal(s.network, false);
+  assert.equal(s.exceeded, true);
+  assert.equal(s.network, false);
 });
 test('Gemini 4 preserves the runtime compression budget for display names and model identifiers', () => {
-  const g4 = summarize({ chatModel: { modelDisplayName: 'Gemini 4 Argon (Medium)', usage: { inputTokens: 40000 }, chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 256000 } } } });
+  const g4 = summarize({
+    chatModel: {
+      modelDisplayName: 'Gemini 4 Argon (Medium)',
+      usage: { inputTokens: 40000 },
+      chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 256000 } }
+    }
+  });
   assert.equal(g4.budget, 256000);
-  assert.equal(g4.percent, 40000 / 256000 * 100);
-  const g4byId = summarize({ chatModel: { model: 'gemini-4-argon-high', usage: { inputTokens: 40000 }, chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 256000 } } } });
+  assert.equal(g4.percent, (40000 / 256000) * 100);
+  const g4byId = summarize({
+    chatModel: {
+      model: 'gemini-4-argon-high',
+      usage: { inputTokens: 40000 },
+      chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 256000 } }
+    }
+  });
   assert.equal(g4byId.budget, 256000);
-  const other = summarize({ chatModel: { modelDisplayName: 'Gemini 3.8 Flash (High)', usage: { inputTokens: 40000 }, chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 256000 } } } });
+  const other = summarize({
+    chatModel: {
+      modelDisplayName: 'Gemini 3.8 Flash (High)',
+      usage: { inputTokens: 40000 },
+      chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 256000 } }
+    }
+  });
   assert.equal(other.budget, 256000);
-  const unnamed = summarize({ chatModel: { usage: { inputTokens: 40000 }, chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 256000 } } } });
+  const unnamed = summarize({
+    chatModel: {
+      usage: { inputTokens: 40000 },
+      chatStartMetadata: { contextWindowMetadata: { maxContextTokens: 256000 } }
+    }
+  });
   assert.equal(unnamed.budget, 256000);
 });
 
@@ -107,23 +197,46 @@ test('Argon uses expanded runtime budgets and keeps missing budgets unknown', ()
     metadata.chatModel.model = 'gemini-4-argon-trial';
     const result = summarize(metadata);
     assert.equal(result.budget, budget ?? null);
-    assert.equal(result.percent, budget ? 513593 / budget * 100 : null);
+    assert.equal(result.percent, budget ? (513593 / budget) * 100 : null);
   }
 });
 test('estimated input never produces a safe remaining percent or invented million limit', () => {
   const s = summarize(entry({}, { estimatedTokensUsed: 127117 }));
-  assert.equal(s.percent, null); assert.equal(s.budget, null); assert.equal(s.serviceLimit, null); assert.equal(s.status, 'estimated');
+  assert.equal(s.percent, null);
+  assert.equal(s.budget, null);
+  assert.equal(s.serviceLimit, null);
+  assert.equal(s.status, 'estimated');
 });
-test('output only is not evidence for full input context', () => assert.equal(summarize(entry({ outputTokens: 100 })).actual, null));
+test('output only is not evidence for full input context', () =>
+  assert.equal(summarize(entry({ outputTokens: 100 })).actual, null));
 test('model without chat metadata remains unknown', () => assert.equal(summarize({}), null));
 test('canonical upload and inline preview are not counted as separate attachments', () => {
-  const s = analyzeSteps([{ userInput: { userResponse: 'hello', items: [{ text: 'hello', media: { mimeType: 'image/png', inlineData: 'preview' } }], media: [{ uri: 'C:/a.xlsx', mimeType: 'application/xlsx', description: 'a.xlsx' }] } }]);
-  assert.equal(s.media.length, 1); assert.equal(s.groups.user.chars, 5);
+  const s = analyzeSteps([
+    {
+      userInput: {
+        userResponse: 'hello',
+        items: [{ text: 'hello', media: { mimeType: 'image/png', inlineData: 'preview' } }],
+        media: [{ uri: 'C:/a.xlsx', mimeType: 'application/xlsx', description: 'a.xlsx' }]
+      }
+    }
+  ]);
+  assert.equal(s.media.length, 1);
+  assert.equal(s.groups.user.chars, 5);
 });
 test('full history keeps old messages and repeated upload occurrences; duplicate rendered reply counted once', () => {
   const media = [{ uri: 'C:/a.xlsx', mimeType: 'application/xlsx' }];
-  const s = analyzeSteps([{ userInput: { userResponse: 'one', media } }, { plannerResponse: { response: 'answer', modifiedResponse: 'answer', thinking: 'thought' } }, { checkpoint: { sessionSummary: 'summary' } }, { userInput: { userResponse: 'two', media } }, { generic: { result: 'tool output' } }]);
-  assert.equal(s.groups.user.chars, 6); assert.equal(s.groups.assistant.chars, 6); assert.equal(s.media[0].references, 2); assert.equal(s.groups.summaries.chars, 7); assert.ok(s.groups.tools.chars > 0);
+  const s = analyzeSteps([
+    { userInput: { userResponse: 'one', media } },
+    { plannerResponse: { response: 'answer', modifiedResponse: 'answer', thinking: 'thought' } },
+    { checkpoint: { sessionSummary: 'summary' } },
+    { userInput: { userResponse: 'two', media } },
+    { generic: { result: 'tool output' } }
+  ]);
+  assert.equal(s.groups.user.chars, 6);
+  assert.equal(s.groups.assistant.chars, 6);
+  assert.equal(s.media[0].references, 2);
+  assert.equal(s.groups.summaries.chars, 7);
+  assert.ok(s.groups.tools.chars > 0);
 });
 test('old error cleared after later user/assistant steps', () => {
   const error = { errorMessage: { error: { shortError: exceeded } } };
@@ -131,7 +244,10 @@ test('old error cleared after later user/assistant steps', () => {
   assert.equal(analyzeSteps([error, { userInput: { userResponse: 'b' } }]).currentError, null);
 });
 test('Chinese and non-BMP Unicode characters measured without treating binary byte sizes as tokens', () => {
-  const s = measure('中文😀0'); assert.equal(s.chars, 4); assert.equal(s.bytes, 11); assert.ok(s.high >= s.low);
+  const s = measure('中文😀0');
+  assert.equal(s.chars, 4);
+  assert.equal(s.bytes, 11);
+  assert.ok(s.high >= s.low);
 });
 test('model output speed and duration calculated accurately from timeToFirstToken and streamingDuration', () => {
   const d = summarize({
@@ -147,9 +263,9 @@ test('model output speed and duration calculated accurately from timeToFirstToke
     }
   });
   assert.ok(d.speed);
-  assert.equal(d.speed.duration, 21.30);
-  assert.equal(d.speed.ttft, 8.40);
-  assert.equal(d.speed.streamingSec, 12.90);
+  assert.equal(d.speed.duration, 21.3);
+  assert.equal(d.speed.ttft, 8.4);
+  assert.equal(d.speed.streamingSec, 12.9);
   assert.equal(d.speed.outputTokens, 2388);
   assert.equal(d.speed.thinkingTokens, 1260);
   assert.equal(d.speed.responseTokens, 1128);
@@ -161,14 +277,24 @@ test('inline attachments and images are fully counted and parsed instead of unkn
   const { scanFiles } = require('../lib/meter-collector');
   const zlib = require('zlib');
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(100, 0); ihdr.writeUInt32BE(80, 4);
-  ihdr[8] = 8; ihdr[9] = 2;
+  ihdr.writeUInt32BE(100, 0);
+  ihdr.writeUInt32BE(80, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
   const idat = zlib.deflateSync(Buffer.alloc(80 * (100 * 3 + 1)));
   const pngBuf = Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'),
-    Buffer.from([0, 0, 0, 13]), Buffer.from('IHDR'), ihdr, Buffer.alloc(4),
-    Buffer.from([0, 0, 0, idat.length]), Buffer.from('IDAT'), idat, Buffer.alloc(4),
-    Buffer.from([0, 0, 0, 0]), Buffer.from('IEND'), Buffer.alloc(4)
+    Buffer.from([0, 0, 0, 13]),
+    Buffer.from('IHDR'),
+    ihdr,
+    Buffer.alloc(4),
+    Buffer.from([0, 0, 0, idat.length]),
+    Buffer.from('IDAT'),
+    idat,
+    Buffer.alloc(4),
+    Buffer.from([0, 0, 0, 0]),
+    Buffer.from('IEND'),
+    Buffer.alloc(4)
   ]);
   const base64Png = pngBuf.toString('base64');
 
@@ -271,8 +397,20 @@ test('output tokens already include thinking tokens and are not double-counted',
 
 test('unknown model or legacy archive requests are labeled unpriced without inventing $0 cost', () => {
   const requests = [
-    { model: 'gemini-3.8-flash', input_tokens: 1000000, output_tokens: 1000000, cache_read_tokens: 0, date: '2026-11-08' },
-    { model: 'unknown-experimental-model', input_tokens: 500000, output_tokens: 200000, cache_read_tokens: 0, date: '2026-11-08' }
+    {
+      model: 'gemini-3.8-flash',
+      input_tokens: 1000000,
+      output_tokens: 1000000,
+      cache_read_tokens: 0,
+      date: '2026-11-08'
+    },
+    {
+      model: 'unknown-experimental-model',
+      input_tokens: 500000,
+      output_tokens: 200000,
+      cache_read_tokens: 0,
+      date: '2026-11-08'
+    }
   ];
   const summary = summarizeApiCost(requests);
   assert.equal(summary.pricedRequestsCount, 1);
@@ -327,7 +465,11 @@ test('parseUserPlanStatus handles unknown or empty payload safely without throwi
   assert.equal(emptyPlan.tierName, '未知');
   assert.equal(emptyPlan.actualPricePaid, null);
 });
-const { isCompanionOrTempFile, collectTokenHistoryAsync, recordModelCalls } = require('../lib/meter-collector');
+const {
+  isCompanionOrTempFile,
+  collectTokenHistoryAsync,
+  recordModelCalls
+} = require('../lib/meter-collector');
 
 test('isCompanionOrTempFile detects SQLite companion files and temporary locks', () => {
   assert.equal(isCompanionOrTempFile('session.db-wal'), true);
@@ -358,7 +500,11 @@ test('collectTokenHistoryAsync runs dual-source scan and returns valid data stru
         usage: { inputTokens: 5000, outputTokens: 500, cacheReadTokens: 1000 }
       }
     };
-    fs.writeFileSync(path.join(tempDir, 'brain', 'sample_desktop', 'transcript.jsonl'), JSON.stringify(desktopEvent) + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(tempDir, 'brain', 'sample_desktop', 'transcript.jsonl'),
+      JSON.stringify(desktopEvent) + '\n',
+      'utf8'
+    );
 
     const cliEvent = {
       created_at: '2026-11-08T11:00:00Z',
@@ -367,7 +513,11 @@ test('collectTokenHistoryAsync runs dual-source scan and returns valid data stru
         usage: { inputTokens: 2000, outputTokens: 200, cacheReadTokens: 500 }
       }
     };
-    fs.writeFileSync(path.join(tempCliDir, 'brain', 'sample_cli', 'transcript.jsonl'), JSON.stringify(cliEvent) + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(tempCliDir, 'brain', 'sample_cli', 'transcript.jsonl'),
+      JSON.stringify(cliEvent) + '\n',
+      'utf8'
+    );
 
     const data = await collectTokenHistoryAsync({
       force: true,
@@ -388,8 +538,12 @@ test('collectTokenHistoryAsync runs dual-source scan and returns valid data stru
     assert.ok(data.costEstimate.pricedRequestsCount >= 2);
     assert.equal(data.costEstimate.unpricedRequestsCount, 0);
   } finally {
-    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
-    try { fs.rmSync(tempCliDir, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {}
+    try {
+      fs.rmSync(tempCliDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -452,7 +606,6 @@ test('cache tokens are preserved through parseGeneratorCall and summarizeApiCost
 });
 
 test('prompt cache tokens trigger tiered pricing threshold accurately', () => {
-
   const req = {
     model: 'gemini-3.1-pro-preview',
     inputTokens: 150000,
@@ -552,7 +705,9 @@ test('recordModelCalls calibrates from partial streaming usage to final usage an
     ledger = loadPricingLedger(tempDir);
     assert.equal(ledger.calls['call-calibrate-1'].outputTokens, 400);
   } finally {
-    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -560,17 +715,24 @@ test('install script exposes recordCalls in preload and includes local-api in bu
   const fs = require('fs');
   const path = require('path');
   const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
-  assert.ok(installSrc.includes('recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)'));
+  assert.ok(
+    installSrc.includes(
+      'recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)'
+    )
+  );
   assert.ok(installSrc.includes("'local-api.js'"));
 });
 
 test('calculateReferenceModelCost: Gemini 3.8 Flash 2026-11-08 fixture matches $211.64 and enforces cache discount', () => {
-
-  const res = calculateReferenceModelCost({
-    inputTokens: 75639212,
-    outputTokens: 8354728,
-    cacheTokens: 1647757871
-  }, 'gemini-3.8-flash', { pricingDate: '2026-11-08' });
+  const res = calculateReferenceModelCost(
+    {
+      inputTokens: 75639212,
+      outputTokens: 8354728,
+      cacheTokens: 1647757871
+    },
+    'gemini-3.8-flash',
+    { pricingDate: '2026-11-08' }
+  );
 
   assert.equal(res.modelKey, 'gemini-3.8-flash');
   assert.equal(res.formattedTotalUSD, 211.64);
@@ -590,19 +752,23 @@ test('calculateReferenceModelCost: unpriced total without breakdown is labeled u
 });
 
 test('calculateReferenceModelCost: hybrid mode subtracts known usage without double counting', () => {
-  const res = calculateReferenceModelCost({
-    inputTokens: 100000,
-    outputTokens: 10000,
-    cacheTokens: 200000
-  }, 'gemini-3.8-flash', {
-    mode: 'unpriced_only',
-    knownUsage: {
-      inputTokens: 50000,
-      outputTokens: 5000,
-      cacheTokens: 100000,
-      costUSD: 0.05
+  const res = calculateReferenceModelCost(
+    {
+      inputTokens: 100000,
+      outputTokens: 10000,
+      cacheTokens: 200000
+    },
+    'gemini-3.8-flash',
+    {
+      mode: 'unpriced_only',
+      knownUsage: {
+        inputTokens: 50000,
+        outputTokens: 5000,
+        cacheTokens: 100000,
+        costUSD: 0.05
+      }
     }
-  });
+  );
 
   assert.ok(res.hybrid);
   assert.equal(res.hybrid.knownCostUSD, 0.05);
@@ -652,7 +818,7 @@ test('resolveEffectivePlanStatus: fallback to custom when live is unknown and en
   const customMatched = {
     email: 'current@example.com',
     region: '新加坡 (SG)',
-    actualPricePaid: 21.50,
+    actualPricePaid: 21.5,
     currency: 'USD',
     billingCycle: '月付'
   };
@@ -665,7 +831,7 @@ test('resolveEffectivePlanStatus: fallback to custom when live is unknown and en
   const customOtherAccount = {
     email: 'other@example.com',
     region: '新加坡 (SG)',
-    actualPricePaid: 21.50
+    actualPricePaid: 21.5
   };
   const effUnmatched = resolveEffectivePlanStatus(live, customOtherAccount);
   assert.equal(effUnmatched.region, '未知');
@@ -716,7 +882,9 @@ test('quarantineSyntheticCalls: isolates synthetic test items into quarantine fi
     const qData = JSON.parse(fs.readFileSync(qPath, 'utf8'));
     assert.ok(qData.calls['test_real_desktop_response_001']);
   } finally {
-    try { fs.rmSync(testDir, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(testDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -789,7 +957,6 @@ test('resolveEffectivePlanStatus: free/promotional users correctly display 0 pai
   assert.equal(effExpired.isExpired, true);
   assert.match(effExpired.priceRangeNote, /权益已到期/);
 });
-
 
 test('subscription regions preset and CNY currency conversion match market rates', () => {
   assert.ok(SUBSCRIPTION_REGIONS_PRESET.length >= 15);
@@ -872,16 +1039,19 @@ test('plugin settings persistence: distinct country, subscriptionRegion, currenc
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-settings-test-'));
   try {
-    const saveRes = savePluginSettings({
-      email: 'user@example.com',
-      customPlan: {
-        country: '美国 (US)',
-        subscriptionRegion: '韩国 (KRW)',
-        currency: 'KRW',
-        actualPricePaid: 29000,
-        billingCycle: '月付'
-      }
-    }, { agDir: tmpDir });
+    const saveRes = savePluginSettings(
+      {
+        email: 'user@example.com',
+        customPlan: {
+          country: '美国 (US)',
+          subscriptionRegion: '韩国 (KRW)',
+          currency: 'KRW',
+          actualPricePaid: 29000,
+          billingCycle: '月付'
+        }
+      },
+      { agDir: tmpDir }
+    );
 
     assert.equal(saveRes.ok, true);
     assert.equal(saveRes.planStatus.country, '美国 (US)');
@@ -896,13 +1066,16 @@ test('plugin settings persistence: distinct country, subscriptionRegion, currenc
     assert.equal(loadedNoEmail.customPlan.subscriptionRegion, '韩国 (KRW)');
     assert.equal(loadedNoEmail.customPlan.currency, 'KRW');
 
-    const saveCurOnly = savePluginSettings({
-      email: 'user@example.com',
-      customPlan: {
-        currency: 'AUD',
-        actualPricePaid: 32.99
-      }
-    }, { agDir: tmpDir });
+    const saveCurOnly = savePluginSettings(
+      {
+        email: 'user@example.com',
+        customPlan: {
+          currency: 'AUD',
+          actualPricePaid: 32.99
+        }
+      },
+      { agDir: tmpDir }
+    );
     assert.equal(saveCurOnly.ok, true);
     assert.equal(saveCurOnly.planStatus.country, '美国 (US)');
     assert.equal(saveCurOnly.planStatus.subscriptionRegion, '韩国 (KRW)');
@@ -910,16 +1083,20 @@ test('plugin settings persistence: distinct country, subscriptionRegion, currenc
     assert.equal(saveCurOnly.planStatus.currencySymbol, 'AU$');
 
     const cfgFile = path.join(tmpDir, 'custom_plan_v1.json');
-    fs.writeFileSync(cfgFile, JSON.stringify({
-      version: '1.0.0',
-      accounts: {
-        default: {
-          region: '澳大利亚 (AUD)',
-          currency: 'INVALID_CURRENCY_CODE',
-          actualPricePaid: 'not-a-number'
+    fs.writeFileSync(
+      cfgFile,
+      JSON.stringify({
+        version: '1.0.0',
+        accounts: {
+          default: {
+            region: '澳大利亚 (AUD)',
+            currency: 'INVALID_CURRENCY_CODE',
+            actualPricePaid: 'not-a-number'
+          }
         }
-      }
-    }), 'utf8');
+      }),
+      'utf8'
+    );
     const legacyLoaded = getPluginSettings({ agDir: tmpDir });
     assert.equal(legacyLoaded.customPlan.region, '澳大利亚 (AUD)');
     assert.equal(legacyLoaded.customPlan.subscriptionRegion, '澳大利亚 (AUD)');
@@ -935,9 +1112,12 @@ test('plugin settings persistence: distinct country, subscriptionRegion, currenc
 
     const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-settings-fail-'));
     fs.mkdirSync(path.join(badDir, 'custom_plan_v1.json'), { recursive: true });
-    const failRes = savePluginSettings({
-      customPlan: { country: '日本 (JP)', subscriptionRegion: '日本 (JP)', currency: 'JPY' }
-    }, { agDir: badDir });
+    const failRes = savePluginSettings(
+      {
+        customPlan: { country: '日本 (JP)', subscriptionRegion: '日本 (JP)', currency: 'JPY' }
+      },
+      { agDir: badDir }
+    );
     assert.equal(failRes.ok, false);
     assert.match(failRes.error, /目录|失败/);
     fs.rmSync(badDir, { recursive: true, force: true });
@@ -1009,7 +1189,11 @@ test('server explicit quota error classifies as quota_exhausted with affected mo
   const d = entry({ inputTokens: 5000 });
   d.chatModel.modelDisplayName = 'Gemini 4 Argon (High)';
   d.chatModel.retryInfos = [
-    { error: 'rpc error: code = ResourceExhausted desc = Quota exceeded for quota metric Gemini4ArgonPerWeek', usage: { model: 'gemini' } }
+    {
+      error:
+        'rpc error: code = ResourceExhausted desc = Quota exceeded for quota metric Gemini4ArgonPerWeek',
+      usage: { model: 'gemini' }
+    }
   ];
   const s = summarize(d, { currentModel: 'Gemini 4 Argon (High)' });
   assert.equal(s.exceeded, false);
@@ -1022,34 +1206,59 @@ test('server explicit quota error classifies as quota_exhausted with affected mo
 
 test('exhausted model quota does not leak into isolated model pools with remaining quota', () => {
   const cascadeConfigs = [
-    { modelId: 'gemini-4-argon-high', label: 'Gemini 4 Argon (High)', quotaInfo: { remainingFraction: 0, resetTime: '2026-11-15T14:29:07Z' } },
-    { modelId: 'gemini-3.8-flash-high', label: 'Gemini 3.8 Flash (High)', quotaInfo: { remainingFraction: 0.99, resetTime: '2026-11-09T15:22:10Z' } }
+    {
+      modelId: 'gemini-4-argon-high',
+      label: 'Gemini 4 Argon (High)',
+      quotaInfo: { remainingFraction: 0, resetTime: '2026-11-15T14:29:07Z' }
+    },
+    {
+      modelId: 'gemini-3.8-flash-high',
+      label: 'Gemini 3.8 Flash (High)',
+      quotaInfo: { remainingFraction: 0.99, resetTime: '2026-11-09T15:22:10Z' }
+    }
   ];
 
   const argonEntry = entry({ inputTokens: 10000 });
   argonEntry.chatModel.modelDisplayName = 'Gemini 4 Argon (High)';
-  argonEntry.chatModel.retryInfos = [{ error: 'request failed: ResourceExhausted', usage: { model: 'gemini-4-argon-high' } }];
-  const sArgon = summarize(argonEntry, { currentModel: 'Gemini 4 Argon (High)', cascadeModelConfigs: cascadeConfigs });
+  argonEntry.chatModel.retryInfos = [
+    { error: 'request failed: ResourceExhausted', usage: { model: 'gemini-4-argon-high' } }
+  ];
+  const sArgon = summarize(argonEntry, {
+    currentModel: 'Gemini 4 Argon (High)',
+    cascadeModelConfigs: cascadeConfigs
+  });
   assert.equal(sArgon.status, 'quota_exhausted');
   assert.equal(sArgon.errorClassification.kind, 'quota_exhausted');
   assert.match(sArgon.errorClassification.detail, /Gemini 4 Argon.*额度已用尽/);
 
   const flashEntry = entry({ inputTokens: 10000 });
   flashEntry.chatModel.modelDisplayName = 'Gemini 3.8 Flash (High)';
-  flashEntry.chatModel.retryInfos = [{ error: 'request failed: internal error', usage: { model: 'gemini-3.8-flash-high' } }];
-  const sFlash = summarize(flashEntry, { currentModel: 'Gemini 3.8 Flash (High)', cascadeModelConfigs: cascadeConfigs });
+  flashEntry.chatModel.retryInfos = [
+    { error: 'request failed: internal error', usage: { model: 'gemini-3.8-flash-high' } }
+  ];
+  const sFlash = summarize(flashEntry, {
+    currentModel: 'Gemini 3.8 Flash (High)',
+    cascadeModelConfigs: cascadeConfigs
+  });
   assert.notEqual(sFlash.status, 'quota_exhausted');
   assert.notEqual(sFlash.errorClassification.kind, 'quota_exhausted');
 });
 
 test('network errors are not misclassified as quota exhaustion even when remaining quota is low', () => {
   const cascadeConfigs = [
-    { modelId: 'gemini-4-argon-high', label: 'Gemini 4 Argon (High)', quotaInfo: { remainingFraction: 0.0104, resetTime: '2026-11-15T14:29:07Z' } }
+    {
+      modelId: 'gemini-4-argon-high',
+      label: 'Gemini 4 Argon (High)',
+      quotaInfo: { remainingFraction: 0.0104, resetTime: '2026-11-15T14:29:07Z' }
+    }
   ];
   const d = entry({ inputTokens: 538000, maxContextTokens: 983040 });
   d.chatModel.modelDisplayName = 'Gemini 4 Argon (High)';
   d.chatModel.retryInfos = [
-    { error: 'request failed: stream idle timeout (5m0s): context deadline exceeded', usage: { model: 'gemini' } }
+    {
+      error: 'request failed: stream idle timeout (5m0s): context deadline exceeded',
+      usage: { model: 'gemini' }
+    }
   ];
   const s = summarize(d, {
     currentModel: 'Gemini 4 Argon (High)',
@@ -1070,7 +1279,12 @@ test('network errors are not misclassified as quota exhaustion even when remaini
 
 test('rate limits with retry-after are distinguished from long-term quota exhaustion', () => {
   const rateLimitEntry = entry({ inputTokens: 2000 });
-  rateLimitEntry.chatModel.retryInfos = [{ error: 'HTTP 429 Too Many Requests: Rate limit exceeded, retry in 25s', usage: { model: 'gemini' } }];
+  rateLimitEntry.chatModel.retryInfos = [
+    {
+      error: 'HTTP 429 Too Many Requests: Rate limit exceeded, retry in 25s',
+      usage: { model: 'gemini' }
+    }
+  ];
   const sRate = summarize(rateLimitEntry, { currentModel: 'Gemini 3.8 Flash' });
   assert.equal(sRate.status, 'rate_limited');
   assert.equal(sRate.errorClassification.kind, 'rate_limited');
@@ -1079,7 +1293,12 @@ test('rate limits with retry-after are distinguished from long-term quota exhaus
   assert.match(sRate.errorClassification.detail, /25/);
 
   const quotaEntry = entry({ inputTokens: 2000 });
-  quotaEntry.chatModel.retryInfos = [{ error: 'HTTP 429 ResourceExhausted: You have exhausted your current quota for the month', usage: { model: 'gemini' } }];
+  quotaEntry.chatModel.retryInfos = [
+    {
+      error: 'HTTP 429 ResourceExhausted: You have exhausted your current quota for the month',
+      usage: { model: 'gemini' }
+    }
+  ];
   const sQuota = summarize(quotaEntry, { currentModel: 'Gemini 3.8 Flash' });
   assert.equal(sQuota.status, 'quota_exhausted');
   assert.equal(sQuota.errorClassification.kind, 'quota_exhausted');
@@ -1089,7 +1308,10 @@ test('rate limits with retry-after are distinguished from long-term quota exhaus
 test('context length overflow extracts service limit and flags overflow alert', () => {
   const d = entry({ inputTokens: 10000 });
   d.chatModel.retryInfos = [
-    { error: 'input token count exceeds maximum context length of 1048576 tokens', usage: { model: 'gemini' } }
+    {
+      error: 'input token count exceeds maximum context length of 1048576 tokens',
+      usage: { model: 'gemini' }
+    }
   ];
   const s = summarize(d, { currentModel: 'Gemini 4 Argon' });
   assert.equal(s.exceeded, true);
@@ -1105,13 +1327,16 @@ test('explicit quota error dominates subsequent connection timeout during retrie
   const d = entry({ inputTokens: 8000 });
   d.chatModel.modelDisplayName = 'Gemini 4 Argon';
   d.chatModel.retryInfos = [
-    { error: 'rpc error: code = ResourceExhausted desc = weekly quota exceeded', usage: { model: 'gemini' } },
+    {
+      error: 'rpc error: code = ResourceExhausted desc = weekly quota exceeded',
+      usage: { model: 'gemini' }
+    },
     { error: 'request failed: context deadline exceeded', usage: { model: 'gemini' } }
   ];
   const s = summarize(d, { currentModel: 'Gemini 4 Argon' });
   assert.equal(s.network, true);
   const combinedClass = classifyRequestError(
-    d.chatModel.retryInfos.map(r => r.error).join(' | '),
+    d.chatModel.retryInfos.map((r) => r.error).join(' | '),
     { currentModel: 'Gemini 4 Argon' }
   );
   assert.equal(combinedClass.kind, 'quota_exhausted');
@@ -1121,7 +1346,11 @@ test('explicit quota error dominates subsequent connection timeout during retrie
 test('unrecognized server errors are marked unknown with sanitized diagnostic info', () => {
   const d = entry({ inputTokens: 4000 });
   d.chatModel.retryInfos = [
-    { error: 'Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent": unexpected status 500: unknown internal error id 98124', usage: { model: 'gemini' } }
+    {
+      error:
+        'Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent": unexpected status 500: unknown internal error id 98124',
+      usage: { model: 'gemini' }
+    }
   ];
   const s = summarize(d, { currentModel: 'Gemini 4 Argon' });
   assert.equal(s.exceeded, false);
@@ -1143,7 +1372,9 @@ test('plain Go cancellations are recognized without attributing them to the user
     'request was aborted',
     'AbortError'
   ];
-  const previous = summarize(entry({ inputTokens: 12000, outputTokens: 200 }, { maxContextTokens: 512000 }));
+  const previous = summarize(
+    entry({ inputTokens: 12000, outputTokens: 200 }, { maxContextTokens: 512000 })
+  );
   for (const error of messages) {
     const d = entry({}, { maxContextTokens: 512000 });
     d.chatModel.retryInfos = [{ error }];
@@ -1165,14 +1396,23 @@ test('plain Go cancellations are recognized without attributing them to the user
 test('cancelled requests are not relabeled exhausted from quota snapshot alone', () => {
   const options = {
     currentModel: 'gemini-4-argon-high',
-    cascadeModelConfigs: [{
-      modelId: 'gemini-4-argon-high', label: 'Gemini 4 Argon (High)',
-      quotaInfo: { remainingFraction: 0 }
-    }]
+    cascadeModelConfigs: [
+      {
+        modelId: 'gemini-4-argon-high',
+        label: 'Gemini 4 Argon (High)',
+        quotaInfo: { remainingFraction: 0 }
+      }
+    ]
   };
   assert.equal(classifyRequestError('request failed: context canceled', options).kind, 'canceled');
-  assert.equal(classifyRequestError('weekly quota exceeded; context canceled', options).kind, 'quota_exhausted');
-  assert.equal(classifyRequestError(exceeded + '; context canceled', options).kind, 'context_overflow');
+  assert.equal(
+    classifyRequestError('weekly quota exceeded; context canceled', options).kind,
+    'quota_exhausted'
+  );
+  assert.equal(
+    classifyRequestError(exceeded + '; context canceled', options).kind,
+    'context_overflow'
+  );
 });
 
 test('getLvlForRange: accurate thresholds for day, week and month ranges', () => {
@@ -1227,10 +1467,20 @@ test('calculateIntervalCost: day->week->month->year->cum sum equivalence (< 1e-9
   const costAll = calculateIntervalCost(dailyMap, allDates, 'gemini-3.8-flash', options);
 
   const sumWeeks = costW1.totalCostUSD + costW2.totalCostUSD;
-  assert.ok(Math.abs(sumWeeks - costAll.totalCostUSD) < 1e-9, `sumWeeks (${sumWeeks}) should equal costAll (${costAll.totalCostUSD})`);
+  assert.ok(
+    Math.abs(sumWeeks - costAll.totalCostUSD) < 1e-9,
+    `sumWeeks (${sumWeeks}) should equal costAll (${costAll.totalCostUSD})`
+  );
 
   let independentSum = 0;
-  for (const d of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-05', '2026-11-06', '2026-11-07']) {
+  for (const d of [
+    '2026-11-01',
+    '2026-11-02',
+    '2026-11-03',
+    '2026-11-05',
+    '2026-11-06',
+    '2026-11-07'
+  ]) {
     const single = getDailyModelCost(dailyMap[d], d, 'gemini-3.8-flash', options);
     independentSum += single.costUSD;
   }
@@ -1270,8 +1520,18 @@ test('semver & update filtering: supports 0.x and 1.x+ semver, integer ordering,
   assert.equal(getNextReleaseVersion('1.0.98'), '1.0.99');
   assert.equal(getNextReleaseVersion('1.0.99'), '1.1.0');
 
-  assert.deepEqual(parseSemver('v0.8.9-beta.1'), { major: 0, minor: 8, patch: 9, prerelease: 'beta.1' });
-  assert.deepEqual(parseSemver('v1.0.0-beta.1'), { major: 1, minor: 0, patch: 0, prerelease: 'beta.1' });
+  assert.deepEqual(parseSemver('v0.8.9-beta.1'), {
+    major: 0,
+    minor: 8,
+    patch: 9,
+    prerelease: 'beta.1'
+  });
+  assert.deepEqual(parseSemver('v1.0.0-beta.1'), {
+    major: 1,
+    minor: 0,
+    patch: 0,
+    prerelease: 'beta.1'
+  });
   assert.equal(compareVersions('0.8.8', '0.8.9-beta.1'), -1);
   assert.equal(compareVersions('0.8.9-beta.1', '0.8.9-beta.2'), -1);
   assert.equal(compareVersions('0.8.9-beta.2', '0.8.9'), -1);
@@ -1285,8 +1545,20 @@ test('semver & update filtering: supports 0.x and 1.x+ semver, integer ordering,
   assert.equal(compareVersions('1.0.0', '1.0.0-rc.1'), 1);
 
   const preReleases = [
-    { tag_name: 'v0.8.9-beta.1', draft: false, prerelease: true, html_url: 'https://github.com/.../v0.8.9-beta.1', assets: [] },
-    { tag_name: 'v0.8.9-beta.2', draft: false, prerelease: true, html_url: 'https://github.com/.../v0.8.9-beta.2', assets: [] }
+    {
+      tag_name: 'v0.8.9-beta.1',
+      draft: false,
+      prerelease: true,
+      html_url: 'https://github.com/.../v0.8.9-beta.1',
+      assets: []
+    },
+    {
+      tag_name: 'v0.8.9-beta.2',
+      draft: false,
+      prerelease: true,
+      html_url: 'https://github.com/.../v0.8.9-beta.2',
+      assets: []
+    }
   ];
   assert.equal(filterReleases(preReleases, '0.8.8').length, 0);
   assert.equal(filterReleases(preReleases, '0.8.8', { allowBetaUpdates: false }).length, 0);
@@ -1295,7 +1567,13 @@ test('semver & update filtering: supports 0.x and 1.x+ semver, integer ordering,
   assert.equal(optInForStable[0].version, '0.8.9-beta.2');
   const withStable = [
     ...preReleases,
-    { tag_name: 'v0.8.9', draft: false, prerelease: false, html_url: 'https://github.com/.../v0.8.9', assets: [] }
+    {
+      tag_name: 'v0.8.9',
+      draft: false,
+      prerelease: false,
+      html_url: 'https://github.com/.../v0.8.9',
+      assets: []
+    }
   ];
   const forBetaUser = filterReleases(withStable, '0.8.9-beta.1');
   assert.equal(forBetaUser.length, 2);
@@ -1306,9 +1584,27 @@ test('semver & update filtering: supports 0.x and 1.x+ semver, integer ordering,
 
   const mockReleases = [
     { tag_name: 'legacy-2.7.4', draft: false, prerelease: false },
-    { tag_name: 'v1.0.0', draft: false, prerelease: false, html_url: 'https://github.com/.../v1.0.0', assets: [] },
-    { tag_name: 'v0.9.9', draft: false, prerelease: false, html_url: 'https://github.com/.../v0.9.9', assets: [] },
-    { tag_name: 'v0.8.1', draft: false, prerelease: false, html_url: 'https://github.com/.../v0.8.1', assets: [] },
+    {
+      tag_name: 'v1.0.0',
+      draft: false,
+      prerelease: false,
+      html_url: 'https://github.com/.../v1.0.0',
+      assets: []
+    },
+    {
+      tag_name: 'v0.9.9',
+      draft: false,
+      prerelease: false,
+      html_url: 'https://github.com/.../v0.9.9',
+      assets: []
+    },
+    {
+      tag_name: 'v0.8.1',
+      draft: false,
+      prerelease: false,
+      html_url: 'https://github.com/.../v0.8.1',
+      assets: []
+    },
     { tag_name: 'v0.8.0', draft: false, prerelease: false },
     { tag_name: 'v0.10.0-draft', draft: true, prerelease: false }
   ];
@@ -1323,27 +1619,93 @@ test('semver & update filtering: supports 0.x and 1.x+ semver, integer ordering,
   assert.equal(upgradeFrom099.length, 1);
   assert.equal(upgradeFrom099[0].version, '1.0.0');
 
-  const v1Seq = filterReleases([
-    { tag_name: 'v1.0.9', draft: false, prerelease: false, html_url: 'https://github.com/.../v1.0.9', assets: [] },
-    { tag_name: 'v1.0.10', draft: false, prerelease: false, html_url: 'https://github.com/.../v1.0.10', assets: [] },
-    { tag_name: 'v1.0.99', draft: false, prerelease: false, html_url: 'https://github.com/.../v1.0.99', assets: [] },
-    { tag_name: 'v1.1.0', draft: false, prerelease: false, html_url: 'https://github.com/.../v1.1.0', assets: [] }
-  ], '1.0.9');
-  assert.deepEqual(v1Seq.map(r => r.version), ['1.1.0', '1.0.99', '1.0.10']);
+  const v1Seq = filterReleases(
+    [
+      {
+        tag_name: 'v1.0.9',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://github.com/.../v1.0.9',
+        assets: []
+      },
+      {
+        tag_name: 'v1.0.10',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://github.com/.../v1.0.10',
+        assets: []
+      },
+      {
+        tag_name: 'v1.0.99',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://github.com/.../v1.0.99',
+        assets: []
+      },
+      {
+        tag_name: 'v1.1.0',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://github.com/.../v1.1.0',
+        assets: []
+      }
+    ],
+    '1.0.9'
+  );
+  assert.deepEqual(
+    v1Seq.map((r) => r.version),
+    ['1.1.0', '1.0.99', '1.0.10']
+  );
 
-  assert.equal(filterReleases([
-    { tag_name: 'v0.8.8', name: 'v0.8.8 α', draft: false, prerelease: false, html_url: 'https://github.com/.../v0.8.8', assets: [] }
-  ], '0.8.8').length, 0);
-  const valid089 = filterReleases([
-    { tag_name: 'v0.8.8', name: 'v0.8.8 α', draft: false, prerelease: false, html_url: 'https://github.com/.../v0.8.8', assets: [] },
-    { tag_name: 'v0.8.9', name: 'v0.8.9', draft: false, prerelease: false, html_url: 'https://github.com/.../v0.8.9', assets: [] }
-  ], '0.8.8');
+  assert.equal(
+    filterReleases(
+      [
+        {
+          tag_name: 'v0.8.8',
+          name: 'v0.8.8 α',
+          draft: false,
+          prerelease: false,
+          html_url: 'https://github.com/.../v0.8.8',
+          assets: []
+        }
+      ],
+      '0.8.8'
+    ).length,
+    0
+  );
+  const valid089 = filterReleases(
+    [
+      {
+        tag_name: 'v0.8.8',
+        name: 'v0.8.8 α',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://github.com/.../v0.8.8',
+        assets: []
+      },
+      {
+        tag_name: 'v0.8.9',
+        name: 'v0.8.9',
+        draft: false,
+        prerelease: false,
+        html_url: 'https://github.com/.../v0.8.9',
+        assets: []
+      }
+    ],
+    '0.8.8'
+  );
   assert.equal(valid089.length, 1);
   assert.equal(valid089[0].version, '0.8.9');
 
   const mockAssets = [
-    { name: 'antigravity-context-viewer_2.7.2_windows_amd64.zip', browser_download_url: 'https://.../win.zip' },
-    { name: 'antigravity-context-viewer_2.7.2_darwin_arm64.zip', browser_download_url: 'https://.../mac.zip' },
+    {
+      name: 'antigravity-context-viewer_2.7.2_windows_amd64.zip',
+      browser_download_url: 'https://.../win.zip'
+    },
+    {
+      name: 'antigravity-context-viewer_2.7.2_darwin_arm64.zip',
+      browser_download_url: 'https://.../mac.zip'
+    },
     { name: 'checksums.txt', browser_download_url: 'https://.../checksums.txt' }
   ];
 
@@ -1360,15 +1722,41 @@ test('semver & update filtering: supports 0.x and 1.x+ semver, integer ordering,
 });
 
 test('isValidExternalUrl: strictly allows only official repository paths and subpaths', () => {
-  assert.equal(isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer'), true);
-  assert.equal(isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/'), true);
-  assert.equal(isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases'), true);
-  assert.equal(isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/issues'), true);
-  assert.equal(isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.8.0'), true);
+  assert.equal(
+    isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer'),
+    true
+  );
+  assert.equal(
+    isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/'),
+    true
+  );
+  assert.equal(
+    isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases'),
+    true
+  );
+  assert.equal(
+    isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/issues'),
+    true
+  );
+  assert.equal(
+    isValidExternalUrl(
+      'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/tag/v0.8.0'
+    ),
+    true
+  );
 
-  assert.equal(isValidExternalUrl('https://github.com/other-user/antigravity-context-viewer'), false);
-  assert.equal(isValidExternalUrl('https://malicious.com/github.com/elviscjn-cjn/antigravity-context-viewer'), false);
-  assert.equal(isValidExternalUrl('http://github.com/elviscjn-cjn/antigravity-context-viewer'), false);
+  assert.equal(
+    isValidExternalUrl('https://github.com/other-user/antigravity-context-viewer'),
+    false
+  );
+  assert.equal(
+    isValidExternalUrl('https://malicious.com/github.com/elviscjn-cjn/antigravity-context-viewer'),
+    false
+  );
+  assert.equal(
+    isValidExternalUrl('http://github.com/elviscjn-cjn/antigravity-context-viewer'),
+    false
+  );
   assert.equal(isValidExternalUrl('javascript:alert(1)'), false);
   assert.equal(isValidExternalUrl(''), false);
   assert.equal(isValidExternalUrl(null), false);
@@ -1396,7 +1784,11 @@ test('collectTokenHistoryAsync 连续两次非强制调用不会卡在旧 active
       model: 'gemini-3.8-flash',
       chatModel: { usage: { inputTokens: 5000, outputTokens: 500, cacheReadTokens: 0 } }
     };
-    fs.writeFileSync(path.join(tempDir, 'brain', 'session_1', 'transcript.jsonl'), JSON.stringify(event1) + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(tempDir, 'brain', 'session_1', 'transcript.jsonl'),
+      JSON.stringify(event1) + '\n',
+      'utf8'
+    );
 
     const res1 = await collectTokenHistoryAsync({ force: false });
     assert.ok(res1);
@@ -1408,16 +1800,22 @@ test('collectTokenHistoryAsync 连续两次非强制调用不会卡在旧 active
       model: 'gemini-3.8-flash',
       chatModel: { usage: { inputTokens: 2000, outputTokens: 300, cacheReadTokens: 0 } }
     };
-    fs.writeFileSync(path.join(tempDir, 'brain', 'session_2', 'transcript.jsonl'), JSON.stringify(event2) + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(tempDir, 'brain', 'session_2', 'transcript.jsonl'),
+      JSON.stringify(event2) + '\n',
+      'utf8'
+    );
 
-    const recRes = recordModelCalls([{
-      callId: 'call_regress_deadlock_1',
-      model: 'gemini-3.8-flash',
-      status: 'final',
-      inputTokens: 2000,
-      outputTokens: 300,
-      created_at: new Date().toISOString()
-    }]);
+    const recRes = recordModelCalls([
+      {
+        callId: 'call_regress_deadlock_1',
+        model: 'gemini-3.8-flash',
+        status: 'final',
+        inputTokens: 2000,
+        outputTokens: 300,
+        created_at: new Date().toISOString()
+      }
+    ]);
     assert.equal(recRes.ok, true);
     assert.equal(recRes.changed, true);
 
@@ -1426,7 +1824,10 @@ test('collectTokenHistoryAsync 连续两次非强制调用不会卡在旧 active
     assert.equal(res2.summary.grandTotalTokens, 7800);
 
     const { savePluginSettings, getPluginSettings } = require('../lib/meter-collector');
-    const saveUiRes = savePluginSettings({ savedHeatView: 'monthly', autoCheckUpdate: false }, { agDir: tempDir });
+    const saveUiRes = savePluginSettings(
+      { savedHeatView: 'monthly', autoCheckUpdate: false },
+      { agDir: tempDir }
+    );
     assert.equal(saveUiRes.ok, true);
     const loadedUi = getPluginSettings({ agDir: tempDir });
     assert.equal(loadedUi.ok, true);
@@ -1445,28 +1846,47 @@ test('collectTokenHistoryAsync 连续两次非强制调用不会卡在旧 active
     assert.ok(dayCost.inputCost > 0);
     assert.ok(dayCost.cacheCost > 0);
     assert.ok(dayCost.outputCost > 0);
-    assert.equal(dayCost.costUSD, Number((dayCost.inputCost + dayCost.cacheCost + dayCost.outputCost).toFixed(4)));
+    assert.equal(
+      dayCost.costUSD,
+      Number((dayCost.inputCost + dayCost.cacheCost + dayCost.outputCost).toFixed(4))
+    );
   } finally {
     if (prevAgDir !== undefined) process.env.AG_DIR = prevAgDir;
     else delete process.env.AG_DIR;
     if (prevAgCliDir !== undefined) process.env.AG_CLI_DIR = prevAgCliDir;
     else delete process.env.AG_CLI_DIR;
-    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
-    try { fs.rmSync(tempCliDir, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {}
+    try {
+      fs.rmSync(tempCliDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
 test('产品分组严守档位白名单、不破坏 Carbon/Argon 与代际，且不改变 normalizeModelId', () => {
-  const gLow = groupModelProduct({ modelId: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' });
-  const gHigh = groupModelProduct({ modelId: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' });
+  const gLow = groupModelProduct({
+    modelId: 'gemini-4-hydrogen-low',
+    label: 'Gemini 4 Hydrogen (Low)'
+  });
+  const gHigh = groupModelProduct({
+    modelId: 'gemini-4-hydrogen-high',
+    label: 'Gemini 4 Hydrogen (High)'
+  });
   assert.equal(gLow.productKey, gHigh.productKey);
   assert.equal(gLow.productLabel, 'Gemini 4 Hydrogen');
   assert.equal(gLow.effort, 'Low');
   assert.equal(gHigh.effort, 'High');
   assert.equal(gLow.vendor, 'Google');
 
-  const orchCarbon = groupModelProduct({ modelId: 'orchestrator-carbon', label: 'Orchestrator (Carbon)' });
-  const orchArgon = groupModelProduct({ modelId: 'orchestrator-argon', label: 'Orchestrator (Argon)' });
+  const orchCarbon = groupModelProduct({
+    modelId: 'orchestrator-carbon',
+    label: 'Orchestrator (Carbon)'
+  });
+  const orchArgon = groupModelProduct({
+    modelId: 'orchestrator-argon',
+    label: 'Orchestrator (Argon)'
+  });
   assert.notEqual(orchCarbon.productKey, orchArgon.productKey);
   assert.equal(orchCarbon.productLabel, 'Orchestrator (Carbon)');
   assert.equal(orchArgon.productLabel, 'Orchestrator (Argon)');
@@ -1500,17 +1920,55 @@ test('formatTokensK 与速度统计纯函数：中位数、样本数、无效样
   assert.equal(computeMedian([]), null);
 
   assert.equal(isValidSpeedSample({ status: 'final', outputTokens: 100, durationSec: 2 }), true);
-  assert.equal(isValidSpeedSample({ status: 'streaming', outputTokens: 100, durationSec: 2 }), false);
-  assert.equal(isValidSpeedSample({ status: 'final', isEstimated: true, outputTokens: 100, durationSec: 2 }), false);
-  assert.equal(isValidSpeedSample({ status: 'final', isSynthetic: true, outputTokens: 100, durationSec: 2 }), false);
+  assert.equal(
+    isValidSpeedSample({ status: 'streaming', outputTokens: 100, durationSec: 2 }),
+    false
+  );
+  assert.equal(
+    isValidSpeedSample({ status: 'final', isEstimated: true, outputTokens: 100, durationSec: 2 }),
+    false
+  );
+  assert.equal(
+    isValidSpeedSample({ status: 'final', isSynthetic: true, outputTokens: 100, durationSec: 2 }),
+    false
+  );
   assert.equal(isValidSpeedSample({ status: 'final', outputTokens: 0, durationSec: 2 }), false);
   assert.equal(isValidSpeedSample({ status: 'final', outputTokens: 100, durationSec: 0 }), false);
 
   const now = Date.parse('2026-11-13T12:00:00Z');
   const calls = [
-    { callId: 'a1', modelExactId: 'gemini-4-hydrogen-low', modelLabel: 'Gemini 4 Hydrogen (Low)', status: 'final', outputTokens: 100, durationSec: 2, tps: 50, timestamp: now - 1000 },
-    { callId: 'a2', modelExactId: 'gemini-4-hydrogen-low', modelLabel: 'Gemini 4 Hydrogen (Low)', status: 'final', outputTokens: 200, durationSec: 2, tps: 100, ttftSec: 0.8, timestamp: now - 500 },
-    { callId: 'a-est', modelExactId: 'gemini-4-hydrogen-low', modelLabel: 'Gemini 4 Hydrogen (Low)', status: 'final', isEstimated: true, outputTokens: 500, durationSec: 1, tps: 500, timestamp: now - 200 }
+    {
+      callId: 'a1',
+      modelExactId: 'gemini-4-hydrogen-low',
+      modelLabel: 'Gemini 4 Hydrogen (Low)',
+      status: 'final',
+      outputTokens: 100,
+      durationSec: 2,
+      tps: 50,
+      timestamp: now - 1000
+    },
+    {
+      callId: 'a2',
+      modelExactId: 'gemini-4-hydrogen-low',
+      modelLabel: 'Gemini 4 Hydrogen (Low)',
+      status: 'final',
+      outputTokens: 200,
+      durationSec: 2,
+      tps: 100,
+      ttftSec: 0.8,
+      timestamp: now - 500
+    },
+    {
+      callId: 'a-est',
+      modelExactId: 'gemini-4-hydrogen-low',
+      modelLabel: 'Gemini 4 Hydrogen (Low)',
+      status: 'final',
+      isEstimated: true,
+      outputTokens: 500,
+      durationSec: 1,
+      tps: 500,
+      timestamp: now - 200
+    }
   ];
   for (let i = 0; i < 205; i++) {
     const isOld = i < 5;
@@ -1529,8 +1987,8 @@ test('formatTokensK 与速度统计纯函数：中位数、样本数、无效样
 
   assert.equal(MAX_SPEED_SAMPLES_PER_MODEL, 200);
   const summary = summarizeSpeedByModel(calls, { nowMs: now });
-  const rowA = summary.find(r => r.modelExactId === 'gemini-4-hydrogen-low');
-  const rowB = summary.find(r => r.modelExactId === 'claude-sonnet-4-6');
+  const rowA = summary.find((r) => r.modelExactId === 'gemini-4-hydrogen-low');
+  const rowB = summary.find((r) => r.modelExactId === 'claude-sonnet-4-6');
   assert.ok(rowA && rowB);
   assert.equal(rowA.count, 2);
   assert.equal(rowA.lowSample, true);
@@ -1616,7 +2074,11 @@ test('2.31.2 model lineup: Gemini 4 Carbon (2026-11 vs 2026-12), Claude Opus/Son
   assert.equal(gptOss.modelKey, null);
 
   const configs = [
-    { modelId: 'gemini-4-carbon-high', label: 'Gemini 4 Carbon (High)', quotaInfo: { remainingFraction: 0.894, resetTime: '2026-11-12T05:03:08Z' } }
+    {
+      modelId: 'gemini-4-carbon-high',
+      label: 'Gemini 4 Carbon (High)',
+      quotaInfo: { remainingFraction: 0.894, resetTime: '2026-11-12T05:03:08Z' }
+    }
   ];
   const quota = resolveModelQuota('gemini-4-carbon', configs);
   assert.ok(quota);
@@ -1624,22 +2086,32 @@ test('2.31.2 model lineup: Gemini 4 Carbon (2026-11 vs 2026-12), Claude Opus/Son
   assert.equal(quota.poolName, 'Gemini 4 Carbon 配额池');
   assert.equal(quota.remainingFraction, 0.894);
 
-  const parsed = parseGeneratorCall({
-    stepIndices: [5, 6],
-    callId: 'lower-priority-call-id',
-    chatModel: {
-      modelDisplayName: 'Gemini 4 Carbon (High)',
-      responseModel: 'gemini-4-carbon',
-      usage: {
-        inputTokens: '2000',
-        cacheReadTokens: '3000',
-        outputTokens: '500',
-        responseId: 'Lzj1atubDv'
+  const parsed = parseGeneratorCall(
+    {
+      stepIndices: [5, 6],
+      callId: 'lower-priority-call-id',
+      chatModel: {
+        modelDisplayName: 'Gemini 4 Carbon (High)',
+        responseModel: 'gemini-4-carbon',
+        usage: {
+          inputTokens: '2000',
+          cacheReadTokens: '3000',
+          outputTokens: '500',
+          responseId: 'Lzj1atubDv'
+        }
       }
-    }
-  }, '929f8a67-2f81-47e0-bf59-2f7af9aefcaf', 'desktop');
+    },
+    '929f8a67-2f81-47e0-bf59-2f7af9aefcaf',
+    'desktop'
+  );
   assert.equal(parsed.callId, 'Lzj1atubDv');
-  assert.equal(extractCallId({ callId: 'lower-priority-call-id', chatModel: { usage: { responseId: 'Lzj1atubDv' } } }), 'Lzj1atubDv');
+  assert.equal(
+    extractCallId({
+      callId: 'lower-priority-call-id',
+      chatModel: { usage: { responseId: 'Lzj1atubDv' } }
+    }),
+    'Lzj1atubDv'
+  );
   assert.equal(parsed.stepIndex, 5);
   assert.equal(parsed.totalTokens, 5500);
   assert.equal(parsed.isPriced, true);
@@ -1682,7 +2154,10 @@ test('collectTokenHistoryAsync default branch (!options.agDir) clears activeScan
       'utf8'
     );
 
-    const mockUserStatus = { userTier: { name: 'Pro' }, planStatus: { availablePromptCredits: 500 } };
+    const mockUserStatus = {
+      userTier: { name: 'Pro' },
+      planStatus: { availablePromptCredits: 500 }
+    };
     const r1 = await collectTokenHistoryAsync({ force: true, userStatus: mockUserStatus });
     assert.equal(r1.summary.grandTotalTokens, 1700);
 
@@ -1734,79 +2209,138 @@ test('ledger & transcript alignment: zero double-counting of unpriced/priced cal
     const todayLocal = formatLocalDateKey(now);
     const cid = '929f8a67-2f81-47e0-bf59-2f7af9aefcaf';
 
-    savePricingLedger({
-      version: '1.0.0',
-      updatedAt: todayIso,
-      calls: {
-        resp_legacy_unpriced_1: {
-          callId: 'resp_legacy_unpriced_1',
-          source: 'desktop',
-          cascadeId: cid,
-          model: 'GPT-OSS 120B (Medium)',
-          modelKey: null,
-          inputTokens: 60,
-          cacheTokens: 20,
-          cacheReadTokens: 20,
-          outputTokens: 20,
-          status: 'final',
-          isPriced: false,
-          costUSD: 0,
-          date: todayLocal,
-          created_at: todayIso
-        },
-        shared_unpriced_call_2: {
-          callId: 'shared_unpriced_call_2',
-          source: 'desktop',
-          cascadeId: cid,
-          stepIndex: 4,
-          model: 'GPT-OSS 120B (Medium)',
-          modelKey: null,
-          inputTokens: 70,
-          cacheTokens: 10,
-          cacheReadTokens: 10,
-          outputTokens: 20,
-          totalTokens: 100,
-          status: 'final',
-          isPriced: false,
-          costUSD: 0,
-          date: todayLocal,
-          created_at: todayIso
-        },
-        resp_carbon_retro_3: {
-          callId: 'resp_carbon_retro_3',
-          source: 'desktop',
-          cascadeId: cid,
-          stepIndex: 6,
-          model: 'Gemini 4 Carbon (High)',
-          modelKey: null,
-          inputTokens: 500,
-          cacheTokens: 300,
-          cacheReadTokens: 300,
-          outputTokens: 200,
-          status: 'final',
-          isPriced: false,
-          costUSD: 0,
-          date: todayLocal,
-          created_at: todayIso
+    savePricingLedger(
+      {
+        version: '1.0.0',
+        updatedAt: todayIso,
+        calls: {
+          resp_legacy_unpriced_1: {
+            callId: 'resp_legacy_unpriced_1',
+            source: 'desktop',
+            cascadeId: cid,
+            model: 'GPT-OSS 120B (Medium)',
+            modelKey: null,
+            inputTokens: 60,
+            cacheTokens: 20,
+            cacheReadTokens: 20,
+            outputTokens: 20,
+            status: 'final',
+            isPriced: false,
+            costUSD: 0,
+            date: todayLocal,
+            created_at: todayIso
+          },
+          shared_unpriced_call_2: {
+            callId: 'shared_unpriced_call_2',
+            source: 'desktop',
+            cascadeId: cid,
+            stepIndex: 4,
+            model: 'GPT-OSS 120B (Medium)',
+            modelKey: null,
+            inputTokens: 70,
+            cacheTokens: 10,
+            cacheReadTokens: 10,
+            outputTokens: 20,
+            totalTokens: 100,
+            status: 'final',
+            isPriced: false,
+            costUSD: 0,
+            date: todayLocal,
+            created_at: todayIso
+          },
+          resp_carbon_retro_3: {
+            callId: 'resp_carbon_retro_3',
+            source: 'desktop',
+            cascadeId: cid,
+            stepIndex: 6,
+            model: 'Gemini 4 Carbon (High)',
+            modelKey: null,
+            inputTokens: 500,
+            cacheTokens: 300,
+            cacheReadTokens: 300,
+            outputTokens: 200,
+            status: 'final',
+            isPriced: false,
+            costUSD: 0,
+            date: todayLocal,
+            created_at: todayIso
+          }
         }
-      }
-    }, tempAgDir);
+      },
+      tempAgDir
+    );
 
     const deskLogDir = path.join(tempAgDir, 'brain', cid, '.system_generated', 'logs');
     fs.mkdirSync(deskLogDir, { recursive: true });
     const deskLines = [
-      { step_index: 2, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: todayIso, input_tokens: 60, cache_read_tokens: 20, output_tokens: 20 },
-      { step_index: 4, callId: 'shared_unpriced_call_2', source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: todayIso, input_tokens: 70, cache_read_tokens: 10, output_tokens: 20 },
-      { step_index: 6, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: todayIso, input_tokens: 500, cache_read_tokens: 300, output_tokens: 200 },
-      { step_index: 8, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: todayIso, input_tokens: 30, cache_read_tokens: 10, output_tokens: 10 }
+      {
+        step_index: 2,
+        source: 'MODEL',
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: todayIso,
+        input_tokens: 60,
+        cache_read_tokens: 20,
+        output_tokens: 20
+      },
+      {
+        step_index: 4,
+        callId: 'shared_unpriced_call_2',
+        source: 'MODEL',
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: todayIso,
+        input_tokens: 70,
+        cache_read_tokens: 10,
+        output_tokens: 20
+      },
+      {
+        step_index: 6,
+        source: 'MODEL',
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: todayIso,
+        input_tokens: 500,
+        cache_read_tokens: 300,
+        output_tokens: 200
+      },
+      {
+        step_index: 8,
+        source: 'MODEL',
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: todayIso,
+        input_tokens: 30,
+        cache_read_tokens: 10,
+        output_tokens: 10
+      }
     ];
-    fs.writeFileSync(path.join(deskLogDir, 'transcript.jsonl'), deskLines.map(x => JSON.stringify(x)).join('\n') + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(deskLogDir, 'transcript.jsonl'),
+      deskLines.map((x) => JSON.stringify(x)).join('\n') + '\n',
+      'utf8'
+    );
 
-    const cliLogDir = path.join(tempCliDir, 'brain', 'bbbbbbbb-2222-3333-4444-cccccccccccc', '.system_generated', 'logs');
+    const cliLogDir = path.join(
+      tempCliDir,
+      'brain',
+      'bbbbbbbb-2222-3333-4444-cccccccccccc',
+      '.system_generated',
+      'logs'
+    );
     fs.mkdirSync(cliLogDir, { recursive: true });
     fs.writeFileSync(
       path.join(cliLogDir, 'transcript.jsonl'),
-      JSON.stringify({ step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: todayIso, input_tokens: 50, cache_read_tokens: 10, output_tokens: 20 }) + '\n',
+      JSON.stringify({
+        step_index: 1,
+        source: 'MODEL',
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: todayIso,
+        input_tokens: 50,
+        cache_read_tokens: 10,
+        output_tokens: 20
+      }) + '\n',
       'utf8'
     );
 
@@ -1852,7 +2386,11 @@ test('RPC responseId + model-bearing transcript cascadeId#stepIndex never double
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { recordModelCalls, loadPricingLedger, formatLocalDateKey } = require('../lib/meter-collector');
+  const {
+    recordModelCalls,
+    loadPricingLedger,
+    formatLocalDateKey
+  } = require('../lib/meter-collector');
 
   const now = new Date();
   const todayIso = now.toISOString();
@@ -1863,15 +2401,24 @@ test('RPC responseId + model-bearing transcript cascadeId#stepIndex never double
   const cliDirA = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rpc-then-scan-cli-'));
   try {
     const cidA = '11111111-2222-3333-4444-555555555555';
-    const rpcCall = parseGeneratorCall({
-      created_at: todayIso,
-      stepIndices: [3],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 60, cacheReadTokens: 20, outputTokens: 20, responseId: 'resp_rpc_first_100' }
-      }
-    }, cidA, 'desktop');
+    const rpcCall = parseGeneratorCall(
+      {
+        created_at: todayIso,
+        stepIndices: [3],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 60,
+            cacheReadTokens: 20,
+            outputTokens: 20,
+            responseId: 'resp_rpc_first_100'
+          }
+        }
+      },
+      cidA,
+      'desktop'
+    );
     recordModelCalls([rpcCall], { agDir: agDirA });
 
     const logDirA = path.join(agDirA, 'brain', cidA, '.system_generated', 'logs');
@@ -1892,7 +2439,12 @@ test('RPC responseId + model-bearing transcript cascadeId#stepIndex never double
       'utf8'
     );
 
-    const resA = await collectTokenHistoryAsync({ force: true, agDir: agDirA, agCliDir: cliDirA, userStatus: mockUserStatus });
+    const resA = await collectTokenHistoryAsync({
+      force: true,
+      agDir: agDirA,
+      agCliDir: cliDirA,
+      userStatus: mockUserStatus
+    });
     const ledgerKeysA = Object.keys(loadPricingLedger(agDirA).calls || {});
     assert.deepEqual(ledgerKeysA, ['resp_rpc_first_100']);
     assert.equal(resA.costEstimate.pricedRequestsCount, 1);
@@ -1928,42 +2480,70 @@ test('RPC responseId + model-bearing transcript cascadeId#stepIndex never double
       'utf8'
     );
 
-    const resBeforeRpc = await collectTokenHistoryAsync({ force: true, agDir: agDirB, agCliDir: cliDirB, userStatus: mockUserStatus });
+    const resBeforeRpc = await collectTokenHistoryAsync({
+      force: true,
+      agDir: agDirB,
+      agCliDir: cliDirB,
+      userStatus: mockUserStatus
+    });
     assert.deepEqual(Object.keys(loadPricingLedger(agDirB).calls || {}), [`${cidB}#3`]);
     assert.equal(resBeforeRpc.costEstimate.pricedRequestsCount, 1);
     assert.equal(resBeforeRpc.costEstimate.pricedTokens, 100);
 
-    const rpcCallLater = parseGeneratorCall({
-      created_at: todayIso,
-      stepIndices: [3],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 60, cacheReadTokens: 20, outputTokens: 20, responseId: 'resp_rpc_after_scan_100' }
-      }
-    }, cidB, 'desktop');
+    const rpcCallLater = parseGeneratorCall(
+      {
+        created_at: todayIso,
+        stepIndices: [3],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 60,
+            cacheReadTokens: 20,
+            outputTokens: 20,
+            responseId: 'resp_rpc_after_scan_100'
+          }
+        }
+      },
+      cidB,
+      'desktop'
+    );
     recordModelCalls([rpcCallLater], { agDir: agDirB });
 
-    assert.deepEqual(Object.keys(loadPricingLedger(agDirB).calls || {}), ['resp_rpc_after_scan_100']);
-    recordModelCalls([{
-      callId: `${cidB}#3`,
-      source: 'desktop',
-      cascadeId: cidB,
-      stepIndex: 3,
-      model: 'Gemini 4 Carbon (High)',
-      modelKey: 'gemini-4-carbon',
-      inputTokens: 60,
-      cacheTokens: 20,
-      outputTokens: 20,
-      totalTokens: 100,
-      status: 'final',
-      isPriced: true,
-      costUSD: rpcCallLater.costUSD,
-      date: todayLocal
-    }], { agDir: agDirB });
-    assert.deepEqual(Object.keys(loadPricingLedger(agDirB).calls || {}), ['resp_rpc_after_scan_100']);
+    assert.deepEqual(Object.keys(loadPricingLedger(agDirB).calls || {}), [
+      'resp_rpc_after_scan_100'
+    ]);
+    recordModelCalls(
+      [
+        {
+          callId: `${cidB}#3`,
+          source: 'desktop',
+          cascadeId: cidB,
+          stepIndex: 3,
+          model: 'Gemini 4 Carbon (High)',
+          modelKey: 'gemini-4-carbon',
+          inputTokens: 60,
+          cacheTokens: 20,
+          outputTokens: 20,
+          totalTokens: 100,
+          status: 'final',
+          isPriced: true,
+          costUSD: rpcCallLater.costUSD,
+          date: todayLocal
+        }
+      ],
+      { agDir: agDirB }
+    );
+    assert.deepEqual(Object.keys(loadPricingLedger(agDirB).calls || {}), [
+      'resp_rpc_after_scan_100'
+    ]);
 
-    const resAfterRpc = await collectTokenHistoryAsync({ force: true, agDir: agDirB, agCliDir: cliDirB, userStatus: mockUserStatus });
+    const resAfterRpc = await collectTokenHistoryAsync({
+      force: true,
+      agDir: agDirB,
+      agCliDir: cliDirB,
+      userStatus: mockUserStatus
+    });
     assert.equal(resAfterRpc.costEstimate.pricedRequestsCount, 1);
     assert.equal(resAfterRpc.costEstimate.pricedTokens, 100);
     assert.equal(resAfterRpc.costEstimate.unpricedRequestsCount, 0);
@@ -1989,43 +2569,54 @@ test('v2 archive-only usage (200 archived tokens + 100 priced ledger tokens) rep
     const todayIso = now.toISOString();
     const todayLocal = formatLocalDateKey(now);
 
-    fs.writeFileSync(path.join(tempAgDir, 'token_usage_archive_v2.json'), JSON.stringify({
-      version: '2.0.0',
-      firstUseDate: todayLocal,
-      updatedAt: `${todayLocal} 09:00:00`,
-      maxConversations: 2,
-      dailyMapBySource: {
-        desktop: {
-          [todayLocal]: { total: 200, input: 120, cache: 40, output: 40, steps: 2 }
+    fs.writeFileSync(
+      path.join(tempAgDir, 'token_usage_archive_v2.json'),
+      JSON.stringify(
+        {
+          version: '2.0.0',
+          firstUseDate: todayLocal,
+          updatedAt: `${todayLocal} 09:00:00`,
+          maxConversations: 2,
+          dailyMapBySource: {
+            desktop: {
+              [todayLocal]: { total: 200, input: 120, cache: 40, output: 40, steps: 2 }
+            },
+            cli: {}
+          }
         },
-        cli: {}
-      }
-    }, null, 2), 'utf8');
+        null,
+        2
+      ),
+      'utf8'
+    );
 
-    savePricingLedger({
-      version: '1.0.0',
-      updatedAt: todayIso,
-      calls: {
-        resp_archived_100: {
-          callId: 'resp_archived_100',
-          source: 'desktop',
-          cascadeId: '27c2de70-1111-2222-3333-444444444444',
-          stepIndex: 1,
-          model: 'Gemini 4 Carbon (High)',
-          modelKey: 'gemini-4-carbon',
-          inputTokens: 60,
-          cacheTokens: 20,
-          cacheReadTokens: 20,
-          outputTokens: 20,
-          totalTokens: 100,
-          status: 'final',
-          isPriced: true,
-          costUSD: 0.000322,
-          date: todayLocal,
-          created_at: todayIso
+    savePricingLedger(
+      {
+        version: '1.0.0',
+        updatedAt: todayIso,
+        calls: {
+          resp_archived_100: {
+            callId: 'resp_archived_100',
+            source: 'desktop',
+            cascadeId: '27c2de70-1111-2222-3333-444444444444',
+            stepIndex: 1,
+            model: 'Gemini 4 Carbon (High)',
+            modelKey: 'gemini-4-carbon',
+            inputTokens: 60,
+            cacheTokens: 20,
+            cacheReadTokens: 20,
+            outputTokens: 20,
+            totalTokens: 100,
+            status: 'final',
+            isPriced: true,
+            costUSD: 0.000322,
+            date: todayLocal,
+            created_at: todayIso
+          }
         }
-      }
-    }, tempAgDir);
+      },
+      tempAgDir
+    );
 
     const data = await collectTokenHistoryAsync({
       force: true,
@@ -2037,7 +2628,11 @@ test('v2 archive-only usage (200 archived tokens + 100 priced ledger tokens) rep
     assert.equal(data.summary.grandTotalTokens, 200);
     assert.equal(data.summary.monthTokens, 200);
 
-    for (const summary of [data.costEstimate, data.costEstimateBySource.desktop, data.costEstimateCurrentMonth]) {
+    for (const summary of [
+      data.costEstimate,
+      data.costEstimateBySource.desktop,
+      data.costEstimateCurrentMonth
+    ]) {
       assert.equal(summary.pricedRequestsCount, 1);
       assert.equal(summary.pricedTokens, 100);
       assert.equal(summary.unpricedRequestsCount, 1);
@@ -2052,7 +2647,15 @@ test('v2 archive-only usage (200 archived tokens + 100 priced ledger tokens) rep
     assert.equal(data.referenceCost.currentMonthHybrid.hybrid.unpricedResidualTokens, 100);
 
     const directGuard = summarizeApiCost(
-      [{ model: 'Gemini 4 Carbon (High)', inputTokens: 60, cacheTokens: 20, outputTokens: 20, date: '2026-11-12' }],
+      [
+        {
+          model: 'Gemini 4 Carbon (High)',
+          inputTokens: 60,
+          cacheTokens: 20,
+          outputTokens: 20,
+          date: '2026-11-12'
+        }
+      ],
       0,
       {},
       100
@@ -2080,8 +2683,17 @@ test('Claude 5 vs Claude 5.5 strict alias matching: claude-opus-5 and claude-son
     'claude-sonnet-5-0',
     'Claude Sonnet 5'
   ]) {
-    assert.equal(normalizeModelId(unpricedRaw), null, `expected ${unpricedRaw} to remain unnormalized`);
-    const calc = calculateRequestApiCost({ model: unpricedRaw, inputTokens: 10000, outputTokens: 1000, date: '2026-11-12' });
+    assert.equal(
+      normalizeModelId(unpricedRaw),
+      null,
+      `expected ${unpricedRaw} to remain unnormalized`
+    );
+    const calc = calculateRequestApiCost({
+      model: unpricedRaw,
+      inputTokens: 10000,
+      outputTokens: 1000,
+      date: '2026-11-12'
+    });
     assert.equal(calc.isPriced, false, `expected ${unpricedRaw} to stay unpriced`);
   }
 
@@ -2094,7 +2706,12 @@ test('Claude 5 vs Claude 5.5 strict alias matching: claude-opus-5 and claude-son
     ['claude-sonnet-5.5-20261101', 'claude-sonnet-5-5']
   ]) {
     assert.equal(normalizeModelId(raw55), expectedKey, `expected ${raw55} -> ${expectedKey}`);
-    const calc = calculateRequestApiCost({ model: raw55, inputTokens: 10000, outputTokens: 1000, date: '2026-11-12' });
+    const calc = calculateRequestApiCost({
+      model: raw55,
+      inputTokens: 10000,
+      outputTokens: 1000,
+      date: '2026-11-12'
+    });
     assert.equal(calc.isPriced, true, `expected ${raw55} to be priced`);
   }
 });
@@ -2139,33 +2756,58 @@ test('two distinct real responseId calls in the same step (100 + 120 = 220 token
           cache_read_tokens: 20,
           output_tokens: 30
         }
-      ].map(x => JSON.stringify(x)).join('\n') + '\n',
+      ]
+        .map((x) => JSON.stringify(x))
+        .join('\n') + '\n',
       'utf8'
     );
 
-    const callA = parseGeneratorCall({
-      created_at: nowIso,
-      stepIndices: [3],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 60, cacheReadTokens: 20, outputTokens: 20, responseId: 'resp_step3_call_a' }
-      }
-    }, cid, 'desktop');
-    const callB = parseGeneratorCall({
-      created_at: nowIso,
-      stepIndices: [3],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 70, cacheReadTokens: 20, outputTokens: 30, responseId: 'resp_step3_call_b' }
-      }
-    }, cid, 'desktop');
+    const callA = parseGeneratorCall(
+      {
+        created_at: nowIso,
+        stepIndices: [3],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 60,
+            cacheReadTokens: 20,
+            outputTokens: 20,
+            responseId: 'resp_step3_call_a'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
+    const callB = parseGeneratorCall(
+      {
+        created_at: nowIso,
+        stepIndices: [3],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 70,
+            cacheReadTokens: 20,
+            outputTokens: 30,
+            responseId: 'resp_step3_call_b'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
 
-    recordModelCalls([{
-      ...callA,
-      callId: `${cid}#3`
-    }], { agDir });
+    recordModelCalls(
+      [
+        {
+          ...callA,
+          callId: `${cid}#3`
+        }
+      ],
+      { agDir }
+    );
     recordModelCalls([callA, callB], { agDir });
 
     const callsMap = loadPricingLedger(agDir).calls || {};
@@ -2173,7 +2815,12 @@ test('two distinct real responseId calls in the same step (100 + 120 = 220 token
     assert.equal(callsMap.resp_step3_call_a.totalTokens, 100);
     assert.equal(callsMap.resp_step3_call_b.totalTokens, 120);
 
-    const scanRes = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+    const scanRes = await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
     assert.equal(scanRes.costEstimate.pricedRequestsCount, 2);
     assert.equal(scanRes.costEstimate.pricedTokens, 220);
     assert.equal(scanRes.costEstimate.unpricedRequestsCount, 0);
@@ -2188,7 +2835,11 @@ test('pre-seeded duplicate (responseId, cascadeId#stepIndex) reconciles to 100 p
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { recordModelCalls, loadPricingLedger, formatLocalDateKey } = require('../lib/meter-collector');
+  const {
+    recordModelCalls,
+    loadPricingLedger,
+    formatLocalDateKey
+  } = require('../lib/meter-collector');
 
   const now = new Date();
   const todayIso = now.toISOString();
@@ -2225,14 +2876,22 @@ test('pre-seeded duplicate (responseId, cascadeId#stepIndex) reconciles to 100 p
         callId: `${cid}#4`,
         stepIndex: 4
       };
-      fs.writeFileSync(ledgerPath, JSON.stringify({
-        version: '1.0.0',
-        updatedAt: todayIso,
-        calls: {
-          resp_preseeded_100: realEntry,
-          [`${cid}#4`]: synEntry
-        }
-      }, null, 2), 'utf8');
+      fs.writeFileSync(
+        ledgerPath,
+        JSON.stringify(
+          {
+            version: '1.0.0',
+            updatedAt: todayIso,
+            calls: {
+              resp_preseeded_100: realEntry,
+              [`${cid}#4`]: synEntry
+            }
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
 
       const logDir = path.join(agDir, 'brain', cid, '.system_generated', 'logs');
       fs.mkdirSync(logDir, { recursive: true });
@@ -2256,9 +2915,18 @@ test('pre-seeded duplicate (responseId, cascadeId#stepIndex) reconciles to 100 p
       assert.deepEqual(Object.keys(memBeforeWrite.calls), ['resp_preseeded_100']);
       assert.equal(memBeforeWrite.calls.resp_preseeded_100.stepIndex, 4);
       const rawDiskBeforeWrite = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
-      assert.equal(Object.keys(rawDiskBeforeWrite.calls).length, 2, 'pure loadPricingLedger read must not mutate disk');
+      assert.equal(
+        Object.keys(rawDiskBeforeWrite.calls).length,
+        2,
+        'pure loadPricingLedger read must not mutate disk'
+      );
 
-      const scanRes = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+      const scanRes = await collectTokenHistoryAsync({
+        force: true,
+        agDir,
+        agCliDir: cliDir,
+        userStatus: mockUserStatus
+      });
       assert.equal(scanRes.costEstimate.pricedRequestsCount, 1);
       assert.equal(scanRes.costEstimate.pricedTokens, 100);
       assert.equal(scanRes.costEstimate.unpricedRequestsCount, 0);
@@ -2281,7 +2949,12 @@ test('matched transcript with richer model and 120 tokens enriches model-less 10
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { savePricingLedger, loadPricingLedger, recordModelCalls, formatLocalDateKey } = require('../lib/meter-collector');
+  const {
+    savePricingLedger,
+    loadPricingLedger,
+    recordModelCalls,
+    formatLocalDateKey
+  } = require('../lib/meter-collector');
 
   const now = new Date();
   const todayIso = now.toISOString();
@@ -2293,29 +2966,32 @@ test('matched transcript with richer model and 120 tokens enriches model-less 10
   try {
     const cid = 'dddddddd-eeee-4444-8888-ffffffffffff';
 
-    savePricingLedger({
-      version: '1.0.0',
-      updatedAt: todayIso,
-      calls: {
-        x: {
-          callId: 'x',
-          source: 'desktop',
-          cascadeId: cid,
-          model: '',
-          modelKey: null,
-          inputTokens: 60,
-          cacheTokens: 20,
-          cacheReadTokens: 20,
-          outputTokens: 20,
-          totalTokens: 100,
-          status: 'final',
-          isPriced: false,
-          costUSD: 0,
-          date: todayLocal,
-          created_at: todayIso
+    savePricingLedger(
+      {
+        version: '1.0.0',
+        updatedAt: todayIso,
+        calls: {
+          x: {
+            callId: 'x',
+            source: 'desktop',
+            cascadeId: cid,
+            model: '',
+            modelKey: null,
+            inputTokens: 60,
+            cacheTokens: 20,
+            cacheReadTokens: 20,
+            outputTokens: 20,
+            totalTokens: 100,
+            status: 'final',
+            isPriced: false,
+            costUSD: 0,
+            date: todayLocal,
+            created_at: todayIso
+          }
         }
-      }
-    }, agDir);
+      },
+      agDir
+    );
 
     const logDir = path.join(agDir, 'brain', cid, '.system_generated', 'logs');
     fs.mkdirSync(logDir, { recursive: true });
@@ -2336,7 +3012,12 @@ test('matched transcript with richer model and 120 tokens enriches model-less 10
       'utf8'
     );
 
-    const res = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+    const res = await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
     const updatedCalls = loadPricingLedger(agDir).calls || {};
     assert.deepEqual(Object.keys(updatedCalls), ['x']);
     assert.equal(updatedCalls.x.model, 'Gemini 4 Carbon');
@@ -2350,34 +3031,44 @@ test('matched transcript with richer model and 120 tokens enriches model-less 10
     assert.equal(res.costEstimateCurrentMonth.pricedRequestsCount, 1);
     assert.equal(res.costEstimateCurrentMonth.pricedTokens, 120);
 
-    recordModelCalls([{
-      callId: 'y',
-      source: 'desktop',
-      cascadeId: cid,
-      stepIndex: 5,
-      model: '',
-      inputTokens: 70,
-      cacheTokens: 20,
-      outputTokens: 30,
-      status: 'final',
-      isPriced: false,
-      costUSD: 0,
-      date: todayLocal
-    }], { agDir });
-    recordModelCalls([{
-      callId: 'y',
-      source: 'desktop',
-      cascadeId: cid,
-      stepIndex: 5,
-      model: 'Gemini 4 Carbon',
-      inputTokens: 60,
-      cacheTokens: 20,
-      outputTokens: 20,
-      status: 'final',
-      isPriced: true,
-      costUSD: 0.000322,
-      date: todayLocal
-    }], { agDir });
+    recordModelCalls(
+      [
+        {
+          callId: 'y',
+          source: 'desktop',
+          cascadeId: cid,
+          stepIndex: 5,
+          model: '',
+          inputTokens: 70,
+          cacheTokens: 20,
+          outputTokens: 30,
+          status: 'final',
+          isPriced: false,
+          costUSD: 0,
+          date: todayLocal
+        }
+      ],
+      { agDir }
+    );
+    recordModelCalls(
+      [
+        {
+          callId: 'y',
+          source: 'desktop',
+          cascadeId: cid,
+          stepIndex: 5,
+          model: 'Gemini 4 Carbon',
+          inputTokens: 60,
+          cacheTokens: 20,
+          outputTokens: 20,
+          status: 'final',
+          isPriced: true,
+          costUSD: 0.000322,
+          date: todayLocal
+        }
+      ],
+      { agDir }
+    );
     const entryY = loadPricingLedger(agDir).calls.y;
     assert.equal(entryY.model, 'Gemini 4 Carbon');
     assert.equal(entryY.totalTokens, 120);
@@ -2399,15 +3090,20 @@ test('order-independent synthetic-key migration & insufficient-evidence preserva
   const mockUserStatus = { userTier: { name: 'Pro' }, planStatus: { availablePromptCredits: 500 } };
   const cid = 'conv1-4444-5555-6666-777777777777';
 
-  const makeRpcCall = (responseId, inp, cap, out) => parseGeneratorCall({
-    created_at: nowIso,
-    stepIndices: [5],
-    chatModel: {
-      modelDisplayName: 'Gemini 4 Carbon (High)',
-      responseModel: 'gemini-4-carbon',
-      usage: { inputTokens: inp, cacheReadTokens: cap, outputTokens: out, responseId }
-    }
-  }, cid, 'desktop');
+  const makeRpcCall = (responseId, inp, cap, out) =>
+    parseGeneratorCall(
+      {
+        created_at: nowIso,
+        stepIndices: [5],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: { inputTokens: inp, cacheReadTokens: cap, outputTokens: out, responseId }
+        }
+      },
+      cid,
+      'desktop'
+    );
 
   const real80 = makeRpcCall('resp_80', 50, 10, 20);
   const real100 = makeRpcCall('resp_100', 60, 20, 20);
@@ -2434,7 +3130,10 @@ test('order-independent synthetic-key migration & insufficient-evidence preserva
     );
   };
 
-  for (const batchOrder of [[real100, real120], [real120, real100]]) {
+  for (const batchOrder of [
+    [real100, real120],
+    [real120, real100]
+  ]) {
     const agDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-order-indep-batch-'));
     const cliDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-order-indep-cli-'));
     try {
@@ -2447,7 +3146,12 @@ test('order-independent synthetic-key migration & insufficient-evidence preserva
       assert.equal(calls.resp_100.totalTokens, 100);
       assert.equal(calls.resp_120.totalTokens, 120);
 
-      const scan = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+      const scan = await collectTokenHistoryAsync({
+        force: true,
+        agDir,
+        agCliDir: cliDir,
+        userStatus: mockUserStatus
+      });
       assert.equal(scan.costEstimate.pricedRequestsCount, 2);
       assert.equal(scan.costEstimate.pricedTokens, 220);
       assert.equal(scan.costEstimate.unpricedTokens, 0);
@@ -2461,7 +3165,12 @@ test('order-independent synthetic-key migration & insufficient-evidence preserva
   const cliSeq = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-order-indep-seq-cli-'));
   try {
     writeTranscript120(agSeq);
-    const scanInitial = await collectTokenHistoryAsync({ force: true, agDir: agSeq, agCliDir: cliSeq, userStatus: mockUserStatus });
+    const scanInitial = await collectTokenHistoryAsync({
+      force: true,
+      agDir: agSeq,
+      agCliDir: cliSeq,
+      userStatus: mockUserStatus
+    });
     assert.deepEqual(Object.keys(loadPricingLedger(agSeq).calls || {}), [`${cid}#5`]);
     assert.equal(scanInitial.costEstimate.pricedTokens, 120);
 
@@ -2471,7 +3180,12 @@ test('order-independent synthetic-key migration & insufficient-evidence preserva
     assert.equal(midCalls.resp_100.totalTokens, 100);
     assert.equal(midCalls[`${cid}#5`].totalTokens, 120);
 
-    const scanMid = await collectTokenHistoryAsync({ force: true, agDir: agSeq, agCliDir: cliSeq, userStatus: mockUserStatus });
+    const scanMid = await collectTokenHistoryAsync({
+      force: true,
+      agDir: agSeq,
+      agCliDir: cliSeq,
+      userStatus: mockUserStatus
+    });
     assert.equal(scanMid.costEstimate.pricedRequestsCount, 2);
     assert.equal(scanMid.costEstimate.pricedTokens, 220);
     assert.equal(scanMid.costEstimate.unpricedTokens, 0);
@@ -2482,7 +3196,12 @@ test('order-independent synthetic-key migration & insufficient-evidence preserva
     assert.equal(finalCalls.resp_100.totalTokens, 100);
     assert.equal(finalCalls.resp_120.totalTokens, 120);
 
-    const scanFinal = await collectTokenHistoryAsync({ force: true, agDir: agSeq, agCliDir: cliSeq, userStatus: mockUserStatus });
+    const scanFinal = await collectTokenHistoryAsync({
+      force: true,
+      agDir: agSeq,
+      agCliDir: cliSeq,
+      userStatus: mockUserStatus
+    });
     assert.equal(scanFinal.costEstimate.pricedRequestsCount, 2);
     assert.equal(scanFinal.costEstimate.pricedTokens, 220);
   } finally {
@@ -2499,7 +3218,12 @@ test('order-independent synthetic-key migration & insufficient-evidence preserva
 
     const calls = loadPricingLedger(agInsuf).calls || {};
     assert.deepEqual(Object.keys(calls).sort(), [`${cid}#5`, 'resp_100', 'resp_80']);
-    const scan = await collectTokenHistoryAsync({ force: true, agDir: agInsuf, agCliDir: cliInsuf, userStatus: mockUserStatus });
+    const scan = await collectTokenHistoryAsync({
+      force: true,
+      agDir: agInsuf,
+      agCliDir: cliInsuf,
+      userStatus: mockUserStatus
+    });
     assert.equal(scan.costEstimate.pricedRequestsCount, 3);
     assert.equal(scan.costEstimate.pricedTokens, 300);
     assert.equal(scan.costEstimate.unpricedTokens, 0);
@@ -2522,24 +3246,32 @@ test('production model-less transcript.jsonl with 120 tokens never overwrites co
 
   try {
     const cid = '99999999-aaaa-4444-8888-eeeeeeeeeeee';
-    const resp100 = parseGeneratorCall({
-      created_at: nowIso,
-      stepIndices: [5],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 60, cacheReadTokens: 20, outputTokens: 20, responseId: 'resp_100' }
-      }
-    }, cid, 'desktop');
-    const resp120 = parseGeneratorCall({
-      created_at: nowIso,
-      stepIndices: [5],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 70, cacheReadTokens: 20, outputTokens: 30, responseId: 'resp_120' }
-      }
-    }, cid, 'desktop');
+    const resp100 = parseGeneratorCall(
+      {
+        created_at: nowIso,
+        stepIndices: [5],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: { inputTokens: 60, cacheReadTokens: 20, outputTokens: 20, responseId: 'resp_100' }
+        }
+      },
+      cid,
+      'desktop'
+    );
+    const resp120 = parseGeneratorCall(
+      {
+        created_at: nowIso,
+        stepIndices: [5],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: { inputTokens: 70, cacheReadTokens: 20, outputTokens: 30, responseId: 'resp_120' }
+        }
+      },
+      cid,
+      'desktop'
+    );
 
     recordModelCalls([resp100], { agDir });
 
@@ -2560,17 +3292,31 @@ test('production model-less transcript.jsonl with 120 tokens never overwrites co
       'utf8'
     );
 
-    const scanBefore120 = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+    const scanBefore120 = await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
     const midCalls = loadPricingLedger(agDir).calls || {};
     assert.deepEqual(Object.keys(midCalls), ['resp_100']);
-    assert.equal(midCalls.resp_100.totalTokens, 100, 'completed resp_100 must NOT be overwritten to 120 by model-less transcript');
+    assert.equal(
+      midCalls.resp_100.totalTokens,
+      100,
+      'completed resp_100 must NOT be overwritten to 120 by model-less transcript'
+    );
     assert.equal(scanBefore120.costEstimate.pricedRequestsCount, 1);
     assert.equal(scanBefore120.costEstimate.pricedTokens, 100);
     assert.equal(scanBefore120.costEstimate.unpricedRequestsCount, 1);
     assert.equal(scanBefore120.costEstimate.unpricedTokens, 120);
 
     recordModelCalls([resp120], { agDir });
-    const scanAfter120 = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+    const scanAfter120 = await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
     const finalCalls = loadPricingLedger(agDir).calls || {};
     assert.deepEqual(Object.keys(finalCalls).sort(), ['resp_100', 'resp_120']);
     assert.equal(finalCalls.resp_100.totalTokens, 100);
@@ -2599,16 +3345,25 @@ test('completed zero-output (outputTokens=0, isEstimated=true) RPC call is never
   try {
     const cid = 'abababab-1234-4444-8888-cdcdcdcdcdcd';
 
-    const callZeroOut = parseGeneratorCall({
-      created_at: nowIso,
-      status: 'final',
-      stepIndices: [5],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 100, cacheReadTokens: 0, outputTokens: 0, responseId: 'resp_zero_out' }
-      }
-    }, cid, 'desktop');
+    const callZeroOut = parseGeneratorCall(
+      {
+        created_at: nowIso,
+        status: 'final',
+        stepIndices: [5],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 100,
+            cacheReadTokens: 0,
+            outputTokens: 0,
+            responseId: 'resp_zero_out'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
     assert.equal(callZeroOut.status, 'final');
     assert.equal(callZeroOut.isEstimated, true);
     assert.equal(callZeroOut.totalTokens, 100);
@@ -2632,28 +3387,46 @@ test('completed zero-output (outputTokens=0, isEstimated=true) RPC call is never
       'utf8'
     );
 
-    const scanMid = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+    const scanMid = await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
     const midCalls = loadPricingLedger(agDir).calls || {};
     assert.deepEqual(Object.keys(midCalls), ['resp_zero_out']);
-    assert.equal(midCalls.resp_zero_out.totalTokens, 100, 'completed zero-output real call must NOT be cross-key overwritten to 120');
+    assert.equal(
+      midCalls.resp_zero_out.totalTokens,
+      100,
+      'completed zero-output real call must NOT be cross-key overwritten to 120'
+    );
     assert.equal(scanMid.costEstimate.pricedRequestsCount, 1);
     assert.equal(scanMid.costEstimate.pricedTokens, 100);
     assert.equal(scanMid.costEstimate.unpricedRequestsCount, 1);
     assert.equal(scanMid.costEstimate.unpricedTokens, 120);
 
-    const call120 = parseGeneratorCall({
-      created_at: nowIso,
-      status: 'final',
-      stepIndices: [5],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 90, cacheReadTokens: 0, outputTokens: 30, responseId: 'resp_120' }
-      }
-    }, cid, 'desktop');
+    const call120 = parseGeneratorCall(
+      {
+        created_at: nowIso,
+        status: 'final',
+        stepIndices: [5],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: { inputTokens: 90, cacheReadTokens: 0, outputTokens: 30, responseId: 'resp_120' }
+        }
+      },
+      cid,
+      'desktop'
+    );
     recordModelCalls([call120], { agDir });
 
-    const scanAfter120 = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+    const scanAfter120 = await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
     const callsAfter120 = loadPricingLedger(agDir).calls || {};
     assert.deepEqual(Object.keys(callsAfter120).sort(), ['resp_120', 'resp_zero_out']);
     assert.equal(callsAfter120.resp_zero_out.totalTokens, 100);
@@ -2663,16 +3436,25 @@ test('completed zero-output (outputTokens=0, isEstimated=true) RPC call is never
     assert.equal(scanAfter120.costEstimate.unpricedRequestsCount, 0);
     assert.equal(scanAfter120.costEstimate.unpricedTokens, 0);
 
-    const callZeroOutRevised = parseGeneratorCall({
-      created_at: nowIso,
-      status: 'final',
-      stepIndices: [5],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 100, cacheReadTokens: 0, outputTokens: 25, responseId: 'resp_zero_out' }
-      }
-    }, cid, 'desktop');
+    const callZeroOutRevised = parseGeneratorCall(
+      {
+        created_at: nowIso,
+        status: 'final',
+        stepIndices: [5],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 100,
+            cacheReadTokens: 0,
+            outputTokens: 25,
+            responseId: 'resp_zero_out'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
     recordModelCalls([callZeroOutRevised], { agDir });
     const revised = loadPricingLedger(agDir).calls.resp_zero_out;
     assert.equal(revised.outputTokens, 25);
@@ -2688,7 +3470,11 @@ test('[P2] time-source provenance calibrates provisional RPC dates & costs on di
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { recordModelCalls, loadPricingLedger, formatLocalDateKey } = require('../lib/meter-collector');
+  const {
+    recordModelCalls,
+    loadPricingLedger,
+    formatLocalDateKey
+  } = require('../lib/meter-collector');
 
   const mockUserStatus = { userTier: { name: 'Pro' }, planStatus: { availablePromptCredits: 500 } };
   const agDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-date-provenance-'));
@@ -2702,14 +3488,23 @@ test('[P2] time-source provenance calibrates provisional RPC dates & costs on di
     Date.now = () => new Date(2026, 11, 2, 14, 0, 0).getTime();
     let rpcProvisionalDec;
     try {
-      rpcProvisionalDec = parseGeneratorCall({
-        stepIndices: [3],
-        chatModel: {
-          modelDisplayName: 'Gemini 4 Carbon (High)',
-          responseModel: 'gemini-4-carbon',
-          usage: { inputTokens: 250000, cacheReadTokens: 100000, outputTokens: 10000, responseId: 'resp_nov25_opened_dec2' }
-        }
-      }, cidRate, 'desktop');
+      rpcProvisionalDec = parseGeneratorCall(
+        {
+          stepIndices: [3],
+          chatModel: {
+            modelDisplayName: 'Gemini 4 Carbon (High)',
+            responseModel: 'gemini-4-carbon',
+            usage: {
+              inputTokens: 250000,
+              cacheReadTokens: 100000,
+              outputTokens: 10000,
+              responseId: 'resp_nov25_opened_dec2'
+            }
+          }
+        },
+        cidRate,
+        'desktop'
+      );
     } finally {
       Date.now = prevDateNow;
       if (prevWindow === undefined) delete globalThis.window;
@@ -2743,15 +3538,24 @@ test('[P2] time-source provenance calibrates provisional RPC dates & costs on di
     );
 
     const cidMonth = '10101010-2828-4444-8888-bbbbbbbbbbbb';
-    const rpcProvisionalNov = parseGeneratorCall({
-      date: '2026-11-12',
-      dateIsProvisional: true,
-      stepIndices: [1],
-      chatModel: {
-        modelDisplayName: 'Claude Opus 5.5 (High)',
-        usage: { inputTokens: 300000, cacheReadTokens: 100000, outputTokens: 5000, responseId: 'resp_oct28_opened_nov12' }
-      }
-    }, cidMonth, 'desktop');
+    const rpcProvisionalNov = parseGeneratorCall(
+      {
+        date: '2026-11-12',
+        dateIsProvisional: true,
+        stepIndices: [1],
+        chatModel: {
+          modelDisplayName: 'Claude Opus 5.5 (High)',
+          usage: {
+            inputTokens: 300000,
+            cacheReadTokens: 100000,
+            outputTokens: 5000,
+            responseId: 'resp_oct28_opened_nov12'
+          }
+        }
+      },
+      cidMonth,
+      'desktop'
+    );
     assert.equal(rpcProvisionalNov.date, '2026-11-12');
     assert.equal(rpcProvisionalNov.costUSD, 1.32);
     recordModelCalls([rpcProvisionalNov], { agDir });
@@ -2778,26 +3582,44 @@ test('[P2] time-source provenance calibrates provisional RPC dates & costs on di
     const dec1Iso = localDec1Early.toISOString();
     assert.equal(formatLocalDateKey(localDec1Early), '2026-12-01');
 
-    const directParsedForward = parseGeneratorCall({
-      created_at: dec1Iso,
-      stepIndices: [2],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        usage: { inputTokens: 250000, cacheReadTokens: 100000, outputTokens: 10000, responseId: 'resp_forward_direct' }
-      }
-    }, cidForward, 'desktop');
+    const directParsedForward = parseGeneratorCall(
+      {
+        created_at: dec1Iso,
+        stepIndices: [2],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          usage: {
+            inputTokens: 250000,
+            cacheReadTokens: 100000,
+            outputTokens: 10000,
+            responseId: 'resp_forward_direct'
+          }
+        }
+      },
+      cidForward,
+      'desktop'
+    );
     assert.equal(directParsedForward.date, '2026-12-01');
     assert.equal(directParsedForward.costUSD, 1.22);
 
-    const rpcProvisionalNov30 = parseGeneratorCall({
-      date: '2026-11-30',
-      dateIsProvisional: true,
-      stepIndices: [4],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        usage: { inputTokens: 250000, cacheReadTokens: 100000, outputTokens: 10000, responseId: 'resp_forward_nov30_to_dec1' }
-      }
-    }, cidForward, 'desktop');
+    const rpcProvisionalNov30 = parseGeneratorCall(
+      {
+        date: '2026-11-30',
+        dateIsProvisional: true,
+        stepIndices: [4],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          usage: {
+            inputTokens: 250000,
+            cacheReadTokens: 100000,
+            outputTokens: 10000,
+            responseId: 'resp_forward_nov30_to_dec1'
+          }
+        }
+      },
+      cidForward,
+      'desktop'
+    );
     assert.equal(rpcProvisionalNov30.date, '2026-11-30');
     assert.equal(rpcProvisionalNov30.costUSD, 0.61);
     recordModelCalls([rpcProvisionalNov30], { agDir });
@@ -2819,11 +3641,18 @@ test('[P2] time-source provenance calibrates provisional RPC dates & costs on di
       'utf8'
     );
 
-    const scanRes = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+    const scanRes = await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
     assert.equal(scanRes.costEstimate.pricedCostUSD, 3.15);
     assert.equal(scanRes.costEstimate.unpricedTokens, 0);
 
-    const diskLedger = JSON.parse(fs.readFileSync(path.join(agDir, 'pricing_ledger_v1.json'), 'utf8'));
+    const diskLedger = JSON.parse(
+      fs.readFileSync(path.join(agDir, 'pricing_ledger_v1.json'), 'utf8')
+    );
     assert.equal(diskLedger.calls.resp_nov25_opened_dec2.date, '2026-11-25');
     assert.equal(diskLedger.calls.resp_nov25_opened_dec2.costUSD, 0.61);
     assert.equal(diskLedger.calls.resp_nov25_opened_dec2.dateIsProvisional, false);
@@ -2839,12 +3668,19 @@ test('[P2] time-source provenance calibrates provisional RPC dates & costs on di
     const stalePollRes = recordModelCalls([rpcProvisionalDec], { agDir });
     assert.equal(stalePollRes.ok, true);
     assert.equal(stalePollRes.changed, false);
-    const afterStaleDisk = JSON.parse(fs.readFileSync(path.join(agDir, 'pricing_ledger_v1.json'), 'utf8'));
+    const afterStaleDisk = JSON.parse(
+      fs.readFileSync(path.join(agDir, 'pricing_ledger_v1.json'), 'utf8')
+    );
     assert.equal(afterStaleDisk.calls.resp_nov25_opened_dec2.date, '2026-11-25');
     assert.equal(afterStaleDisk.calls.resp_nov25_opened_dec2.costUSD, 0.61);
 
     fs.rmSync(path.join(agDir, 'brain', cidMonth), { recursive: true, force: true });
-    const scanAfterCleanup = await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
+    const scanAfterCleanup = await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
     assert.equal(scanAfterCleanup.costEstimate.pricedCostUSD, 3.15);
     assert.equal(scanAfterCleanup.costEstimate.unpricedTokens, 0);
   } finally {
@@ -2885,15 +3721,24 @@ test('[P2 & P3] MODEL_PLACEHOLDER_* cross-key dedup, same-callId GPT-OSS 120B en
       costUSD: 0,
       date: '2026-11-12'
     };
-    const realCarbon = parseGeneratorCall({
-      date: '2026-11-12',
-      stepIndices: [2],
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (Medium)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 70, cacheReadTokens: 10, outputTokens: 20, responseId: 'resp_carbon_2' }
-      }
-    }, cid, 'desktop');
+    const realCarbon = parseGeneratorCall(
+      {
+        date: '2026-11-12',
+        stepIndices: [2],
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (Medium)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 70,
+            cacheReadTokens: 10,
+            outputTokens: 20,
+            responseId: 'resp_carbon_2'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
 
     recordModelCalls([synPlaceholder], { agDir });
     recordModelCalls([realCarbon], { agDir });
@@ -2916,22 +3761,40 @@ test('[P2 & P3] MODEL_PLACEHOLDER_* cross-key dedup, same-callId GPT-OSS 120B en
     assert.equal(guardedCalls.resp_carbon_2.totalTokens, 100);
     assert.equal(guardedCalls[`${cid}#2`].totalTokens, 140);
 
-    const phGpt = parseGeneratorCall({
-      date: '2026-11-12',
-      stepIndices: [6],
-      chatModel: {
-        model: 'MODEL_PLACEHOLDER_M999',
-        usage: { inputTokens: 800, cacheReadTokens: 0, outputTokens: 200, responseId: 'resp_gptoss_rpc' }
-      }
-    }, cid, 'desktop');
-    const resolvedGpt = parseGeneratorCall({
-      date: '2026-11-12',
-      stepIndices: [6],
-      chatModel: {
-        modelDisplayName: 'GPT-OSS 120B (Medium)',
-        usage: { inputTokens: 800, cacheReadTokens: 0, outputTokens: 200, responseId: 'resp_gptoss_rpc' }
-      }
-    }, cid, 'desktop');
+    const phGpt = parseGeneratorCall(
+      {
+        date: '2026-11-12',
+        stepIndices: [6],
+        chatModel: {
+          model: 'MODEL_PLACEHOLDER_M999',
+          usage: {
+            inputTokens: 800,
+            cacheReadTokens: 0,
+            outputTokens: 200,
+            responseId: 'resp_gptoss_rpc'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
+    const resolvedGpt = parseGeneratorCall(
+      {
+        date: '2026-11-12',
+        stepIndices: [6],
+        chatModel: {
+          modelDisplayName: 'GPT-OSS 120B (Medium)',
+          usage: {
+            inputTokens: 800,
+            cacheReadTokens: 0,
+            outputTokens: 200,
+            responseId: 'resp_gptoss_rpc'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
 
     recordModelCalls([phGpt], { agDir });
     assert.equal(loadPricingLedger(agDir).calls.resp_gptoss_rpc.model, 'MODEL_PLACEHOLDER_M999');
@@ -2939,7 +3802,9 @@ test('[P2 & P3] MODEL_PLACEHOLDER_* cross-key dedup, same-callId GPT-OSS 120B en
     const updGptRes = recordModelCalls([resolvedGpt], { agDir });
     assert.equal(updGptRes.ok, true);
     assert.equal(updGptRes.changed, true);
-    const diskAfterRpcGpt = JSON.parse(fs.readFileSync(path.join(agDir, 'pricing_ledger_v1.json'), 'utf8'));
+    const diskAfterRpcGpt = JSON.parse(
+      fs.readFileSync(path.join(agDir, 'pricing_ledger_v1.json'), 'utf8')
+    );
     assert.equal(diskAfterRpcGpt.calls.resp_gptoss_rpc.model, 'GPT-OSS 120B (Medium)');
     assert.equal(diskAfterRpcGpt.calls.resp_gptoss_rpc.isPriced, false);
 
@@ -2968,8 +3833,15 @@ test('[P2 & P3] MODEL_PLACEHOLDER_* cross-key dedup, same-callId GPT-OSS 120B en
       }) + '\n',
       'utf8'
     );
-    await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: mockUserStatus });
-    const diskAfterScanGpt = JSON.parse(fs.readFileSync(path.join(agDir, 'pricing_ledger_v1.json'), 'utf8'));
+    await collectTokenHistoryAsync({
+      force: true,
+      agDir,
+      agCliDir: cliDir,
+      userStatus: mockUserStatus
+    });
+    const diskAfterScanGpt = JSON.parse(
+      fs.readFileSync(path.join(agDir, 'pricing_ledger_v1.json'), 'utf8')
+    );
     assert.equal(diskAfterScanGpt.calls.resp_gptoss_scan.model, 'GPT-OSS 120B (Medium)');
 
     const liveClientConfigs = [
@@ -3023,7 +3895,10 @@ test('[P2 & P3] MODEL_PLACEHOLDER_* cross-key dedup, same-callId GPT-OSS 120B en
     assert.equal(familyFromModelId.remainingFraction, 0.75);
 
     const familyFromAliasModel = resolveModelQuota('claude-sonnet-5-5', genericLabelConfigs);
-    assert.ok(familyFromAliasModel, '通用 label:"Medium" 未命中家族时必须继续回退匹配 modelOrAlias.model');
+    assert.ok(
+      familyFromAliasModel,
+      '通用 label:"Medium" 未命中家族时必须继续回退匹配 modelOrAlias.model'
+    );
     assert.equal(familyFromAliasModel.poolKey, 'claude-sonnet-5-5');
     assert.equal(familyFromAliasModel.poolName, 'Claude / GPT-OSS 第三方共享池');
     assert.equal(familyFromAliasModel.remainingFraction, 0.6);
@@ -3032,7 +3907,6 @@ test('[P2 & P3] MODEL_PLACEHOLDER_* cross-key dedup, same-callId GPT-OSS 120B en
     fs.rmSync(cliDir, { recursive: true, force: true });
   }
 });
-
 
 test('Codex 审阅回归：resolveModelQuota 非空占位 modelId 不遮蔽 modelOrAlias.model、Claude 5.5 子补丁号拒识、同等级权威时间双向修正与 Pass 2 双边唯一性', async () => {
   const fs = require('fs');
@@ -3057,7 +3931,11 @@ test('Codex 审阅回归：resolveModelQuota 非空占位 modelId 不遮蔽 mode
   ];
   const exactAliasQuota = resolveModelQuota('claude-opus-5-5-thinking', aliasShadowConfigs);
   assert.ok(exactAliasQuota);
-  assert.equal(exactAliasQuota.remainingFraction, 0.1, '必须精确命中第二项 modelOrAlias.model 而非退回池级首项');
+  assert.equal(
+    exactAliasQuota.remainingFraction,
+    0.1,
+    '必须精确命中第二项 modelOrAlias.model 而非退回池级首项'
+  );
   assert.equal(exactAliasQuota.label, 'Claude Opus 5.5 (Thinking)');
 
   assert.equal(normalizeModelId('claude-opus-5.5.1'), null);
@@ -3078,7 +3956,12 @@ test('Codex 审阅回归：resolveModelQuota 非空占位 modelId 不遮蔽 mode
       chatModel: {
         modelDisplayName: 'Gemini 4 Carbon (High)',
         responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 250000, cacheReadTokens: 100000, outputTokens: 10000, responseId: 'resp_same_rank_rev' }
+        usage: {
+          inputTokens: 250000,
+          cacheReadTokens: 100000,
+          outputTokens: 10000,
+          responseId: 'resp_same_rank_rev'
+        }
       }
     };
     const initialUnversioned = parseGeneratorCall(baseRow, cid, 'desktop');
@@ -3089,11 +3972,16 @@ test('Codex 审阅回归：resolveModelQuota 非空占位 modelId 不遮蔽 mode
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.date, '2026-11-12');
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.costUSD, 0.61);
 
-    const rForward = recordModelCalls([{
-      ...parseGeneratorCall({ ...baseRow, sourceRevision: 2 }, cid, 'desktop'),
-      date: '2026-11-12',
-      created_at: '2026-12-01T10:00:00Z'
-    }], { agDir: revDir });
+    const rForward = recordModelCalls(
+      [
+        {
+          ...parseGeneratorCall({ ...baseRow, sourceRevision: 2 }, cid, 'desktop'),
+          date: '2026-11-12',
+          created_at: '2026-12-01T10:00:00Z'
+        }
+      ],
+      { agDir: revDir }
+    );
     assert.equal(rForward.ok, true);
     assert.equal(rForward.changed, true, '带显式新修订号的同等级 created_at 正向修正必须落盘');
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.date, '2026-12-01');
@@ -3105,68 +3993,140 @@ test('Codex 审阅回归：resolveModelQuota 非空占位 modelId 不遮蔽 mode
     assert.equal(lateInitialRes1.changed, false, '同用量迟到的无版本初始快照不得回滚已修正日期');
     const lateInitialRes2 = recordModelCalls([initialUnversioned], { agDir: revDir });
     assert.equal(lateInitialRes2.changed, false, '重复到达的同用量旧快照必须保持幂等无变更');
-    const lateRev1Res = recordModelCalls([parseGeneratorCall({
-      ...baseRow,
-      sourceRevision: 1,
-      created_at: '2026-11-12T10:00:00Z'
-    }, cid, 'desktop')], { agDir: revDir });
+    const lateRev1Res = recordModelCalls(
+      [
+        parseGeneratorCall(
+          {
+            ...baseRow,
+            sourceRevision: 1,
+            created_at: '2026-11-12T10:00:00Z'
+          },
+          cid,
+          'desktop'
+        )
+      ],
+      { agDir: revDir }
+    );
     assert.equal(lateRev1Res.changed, false, '同用量较低修订号快照不得回滚已修正日期');
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.date, '2026-12-01');
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.costUSD, 1.22);
 
-    const rBackward = recordModelCalls([parseGeneratorCall({
-      ...baseRow,
-      sourceRevision: 3,
-      created_at: '2026-11-20T10:00:00Z'
-    }, cid, 'desktop')], { agDir: revDir });
+    const rBackward = recordModelCalls(
+      [
+        parseGeneratorCall(
+          {
+            ...baseRow,
+            sourceRevision: 3,
+            created_at: '2026-11-20T10:00:00Z'
+          },
+          cid,
+          'desktop'
+        )
+      ],
+      { agDir: revDir }
+    );
     assert.equal(rBackward.ok, true);
-    assert.equal(rBackward.changed, true, '带更高修订号的同等级 created_at 逆向修正必须落盘并重算费率');
+    assert.equal(
+      rBackward.changed,
+      true,
+      '带更高修订号的同等级 created_at 逆向修正必须落盘并重算费率'
+    );
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.date, '2026-11-20');
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.costUSD, 0.61);
 
-    const lateRev2A = recordModelCalls([parseGeneratorCall({
-      ...baseRow,
-      sourceRevision: 2,
-      created_at: '2026-12-01T10:00:00Z'
-    }, cid, 'desktop')], { agDir: revDir });
-    const lateRev2B = recordModelCalls([parseGeneratorCall({
-      ...baseRow,
-      sourceRevision: 2,
-      created_at: '2026-12-01T10:00:00Z'
-    }, cid, 'desktop')], { agDir: revDir });
+    const lateRev2A = recordModelCalls(
+      [
+        parseGeneratorCall(
+          {
+            ...baseRow,
+            sourceRevision: 2,
+            created_at: '2026-12-01T10:00:00Z'
+          },
+          cid,
+          'desktop'
+        )
+      ],
+      { agDir: revDir }
+    );
+    const lateRev2B = recordModelCalls(
+      [
+        parseGeneratorCall(
+          {
+            ...baseRow,
+            sourceRevision: 2,
+            created_at: '2026-12-01T10:00:00Z'
+          },
+          cid,
+          'desktop'
+        )
+      ],
+      { agDir: revDir }
+    );
     assert.equal(lateRev2A.changed, false);
     assert.equal(lateRev2B.changed, false);
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.date, '2026-11-20');
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.costUSD, 0.61);
 
-    const rStaleRollback = recordModelCalls([parseGeneratorCall({
-      ...baseRow,
-      created_at: '2026-12-05T10:00:00Z',
-      chatModel: {
-        ...baseRow.chatModel,
-        usage: { inputTokens: 250000, cacheReadTokens: 100000, outputTokens: 2000, responseId: 'resp_same_rank_rev' }
-      }
-    }, cid, 'desktop')], { agDir: revDir });
+    const rStaleRollback = recordModelCalls(
+      [
+        parseGeneratorCall(
+          {
+            ...baseRow,
+            created_at: '2026-12-05T10:00:00Z',
+            chatModel: {
+              ...baseRow.chatModel,
+              usage: {
+                inputTokens: 250000,
+                cacheReadTokens: 100000,
+                outputTokens: 2000,
+                responseId: 'resp_same_rank_rev'
+              }
+            }
+          },
+          cid,
+          'desktop'
+        )
+      ],
+      { agDir: revDir }
+    );
     assert.equal(rStaleRollback.changed, false, '用量倒退的乱序旧包不得改写同等级权威日期');
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.date, '2026-11-20');
     assert.equal(loadPricingLedger(revDir).calls.resp_same_rank_rev.costUSD, 0.61);
 
-    const unvNov = parseGeneratorCall({
-      ...baseRow,
-      created_at: '2026-11-12T10:00:00Z',
-      chatModel: {
-        ...baseRow.chatModel,
-        usage: { inputTokens: 250000, cacheReadTokens: 100000, outputTokens: 10000, responseId: 'resp_unversioned_tie' }
-      }
-    }, cid, 'desktop');
-    const unvDec = parseGeneratorCall({
-      ...baseRow,
-      created_at: '2026-12-01T10:00:00Z',
-      chatModel: {
-        ...baseRow.chatModel,
-        usage: { inputTokens: 250000, cacheReadTokens: 100000, outputTokens: 10000, responseId: 'resp_unversioned_tie' }
-      }
-    }, cid, 'desktop');
+    const unvNov = parseGeneratorCall(
+      {
+        ...baseRow,
+        created_at: '2026-11-12T10:00:00Z',
+        chatModel: {
+          ...baseRow.chatModel,
+          usage: {
+            inputTokens: 250000,
+            cacheReadTokens: 100000,
+            outputTokens: 10000,
+            responseId: 'resp_unversioned_tie'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
+    const unvDec = parseGeneratorCall(
+      {
+        ...baseRow,
+        created_at: '2026-12-01T10:00:00Z',
+        chatModel: {
+          ...baseRow.chatModel,
+          usage: {
+            inputTokens: 250000,
+            cacheReadTokens: 100000,
+            outputTokens: 10000,
+            responseId: 'resp_unversioned_tie'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
     assert.equal(recordModelCalls([unvNov], { agDir: revDir }).changed, true);
     assert.equal(recordModelCalls([unvDec], { agDir: revDir }).changed, false);
     assert.equal(recordModelCalls([unvNov], { agDir: revDir }).changed, false);
@@ -3174,26 +4134,44 @@ test('Codex 审阅回归：resolveModelQuota 非空占位 modelId 不遮蔽 mode
     assert.equal(loadPricingLedger(revDir).calls.resp_unversioned_tie.date, '2026-11-12');
     assert.equal(loadPricingLedger(revDir).calls.resp_unversioned_tie.costUSD, 0.61);
 
-    const crossInitial = parseGeneratorCall({
-      stepIndices: [5],
-      status: 'final',
-      created_at: '2026-11-12T10:00:00Z',
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 100000, cacheReadTokens: 0, outputTokens: 20000, responseId: 'resp_tot_up_out_down' }
-      }
-    }, cid, 'desktop');
-    const crossProgressed = parseGeneratorCall({
-      stepIndices: [5],
-      status: 'final',
-      created_at: '2026-12-01T10:00:00Z',
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Carbon (High)',
-        responseModel: 'gemini-4-carbon',
-        usage: { inputTokens: 130000, cacheReadTokens: 0, outputTokens: 10000, responseId: 'resp_tot_up_out_down' }
-      }
-    }, cid, 'desktop');
+    const crossInitial = parseGeneratorCall(
+      {
+        stepIndices: [5],
+        status: 'final',
+        created_at: '2026-11-12T10:00:00Z',
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 100000,
+            cacheReadTokens: 0,
+            outputTokens: 20000,
+            responseId: 'resp_tot_up_out_down'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
+    const crossProgressed = parseGeneratorCall(
+      {
+        stepIndices: [5],
+        status: 'final',
+        created_at: '2026-12-01T10:00:00Z',
+        chatModel: {
+          modelDisplayName: 'Gemini 4 Carbon (High)',
+          responseModel: 'gemini-4-carbon',
+          usage: {
+            inputTokens: 130000,
+            cacheReadTokens: 0,
+            outputTokens: 10000,
+            responseId: 'resp_tot_up_out_down'
+          }
+        }
+      },
+      cid,
+      'desktop'
+    );
     assert.equal(recordModelCalls([crossInitial], { agDir: revDir }).changed, true);
     assert.equal(loadPricingLedger(revDir).calls.resp_tot_up_out_down.totalTokens, 120000);
     assert.equal(loadPricingLedger(revDir).calls.resp_tot_up_out_down.costUSD, 0.4);
@@ -3293,93 +4271,141 @@ test('Codex 审阅回归：resolveModelQuota 非空占位 modelId 不遮蔽 mode
     const cliDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pass2-sym-cli-'));
     try {
       const cidSym = 'eeeeeeee-3333-4444-8888-444444444444';
-      recordModelCalls([
-        {
-          callId: 'resp_one_ledger',
-          source: 'desktop',
-          cascadeId: cidSym,
-          stepIndex: null,
-          model: 'Gemini 4 Carbon (High)',
-          modelKey: 'gemini-4-carbon',
-          inputTokens: 100000,
-          cacheTokens: 0,
-          cacheReadTokens: 0,
-          outputTokens: 5000,
-          totalTokens: 105000,
-          status: 'final',
-          isPriced: true,
-          costUSD: 0.25,
-          date: '2026-11-28',
-          dateSource: 'provisional',
-          dateIsProvisional: true
-        }
-      ], { agDir });
+      recordModelCalls(
+        [
+          {
+            callId: 'resp_one_ledger',
+            source: 'desktop',
+            cascadeId: cidSym,
+            stepIndex: null,
+            model: 'Gemini 4 Carbon (High)',
+            modelKey: 'gemini-4-carbon',
+            inputTokens: 100000,
+            cacheTokens: 0,
+            cacheReadTokens: 0,
+            outputTokens: 5000,
+            totalTokens: 105000,
+            status: 'final',
+            isPriced: true,
+            costUSD: 0.25,
+            date: '2026-11-28',
+            dateSource: 'provisional',
+            dateIsProvisional: true
+          }
+        ],
+        { agDir }
+      );
       const logDirSym = path.join(agDir, 'brain', cidSym, '.system_generated', 'logs');
       fs.mkdirSync(logDirSym, { recursive: true });
       fs.writeFileSync(
         path.join(logDirSym, 'transcript.jsonl'),
         [
-          JSON.stringify({ step_index: 3, created_at: '2026-11-28T08:00:00Z', model: 'MODEL_PLACEHOLDER_M37', input_tokens: 100000, cache_read_tokens: 0, output_tokens: 5000 }),
-          JSON.stringify({ step_index: 6, created_at: '2026-12-01T08:00:00Z', model: 'MODEL_PLACEHOLDER_M37', input_tokens: 100000, cache_read_tokens: 0, output_tokens: 5000 })
+          JSON.stringify({
+            step_index: 3,
+            created_at: '2026-11-28T08:00:00Z',
+            model: 'MODEL_PLACEHOLDER_M37',
+            input_tokens: 100000,
+            cache_read_tokens: 0,
+            output_tokens: 5000
+          }),
+          JSON.stringify({
+            step_index: 6,
+            created_at: '2026-12-01T08:00:00Z',
+            model: 'MODEL_PLACEHOLDER_M37',
+            input_tokens: 100000,
+            cache_read_tokens: 0,
+            output_tokens: 5000
+          })
         ].join('\n') + '\n',
         'utf8'
       );
-      await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: { userTier: { name: 'Pro' }, planStatus: { availablePromptCredits: 500 } } });
-      assert.equal(loadPricingLedger(agDir).calls.resp_one_ledger.stepIndex, null, '1 对 2 日志歧义时不得任选一条绑定');
+      await collectTokenHistoryAsync({
+        force: true,
+        agDir,
+        agCliDir: cliDir,
+        userStatus: { userTier: { name: 'Pro' }, planStatus: { availablePromptCredits: 500 } }
+      });
+      assert.equal(
+        loadPricingLedger(agDir).calls.resp_one_ledger.stepIndex,
+        null,
+        '1 对 2 日志歧义时不得任选一条绑定'
+      );
       assert.equal(loadPricingLedger(agDir).calls.resp_one_ledger.date, '2026-11-28');
 
       const cidDiffModel = 'ffffffff-4444-4444-8888-555555555555';
-      recordModelCalls([
-        {
-          callId: 'resp_diff_carbon',
-          source: 'desktop',
-          cascadeId: cidDiffModel,
-          stepIndex: null,
-          model: 'Gemini 4 Carbon (High)',
-          modelKey: 'gemini-4-carbon',
-          inputTokens: 120000,
-          cacheTokens: 0,
-          cacheReadTokens: 0,
-          outputTokens: 6000,
-          totalTokens: 126000,
-          status: 'final',
-          isPriced: true,
-          costUSD: 0.3,
-          date: '2026-11-28',
-          dateSource: 'provisional',
-          dateIsProvisional: true
-        },
-        {
-          callId: 'resp_diff_opus',
-          source: 'desktop',
-          cascadeId: cidDiffModel,
-          stepIndex: null,
-          model: 'Claude Opus 5.5 (Thinking)',
-          modelKey: 'claude-opus-5-5',
-          inputTokens: 120000,
-          cacheTokens: 0,
-          cacheReadTokens: 0,
-          outputTokens: 6000,
-          totalTokens: 126000,
-          status: 'final',
-          isPriced: true,
-          costUSD: 0.6,
-          date: '2026-11-28',
-          dateSource: 'provisional',
-          dateIsProvisional: true
-        }
-      ], { agDir });
+      recordModelCalls(
+        [
+          {
+            callId: 'resp_diff_carbon',
+            source: 'desktop',
+            cascadeId: cidDiffModel,
+            stepIndex: null,
+            model: 'Gemini 4 Carbon (High)',
+            modelKey: 'gemini-4-carbon',
+            inputTokens: 120000,
+            cacheTokens: 0,
+            cacheReadTokens: 0,
+            outputTokens: 6000,
+            totalTokens: 126000,
+            status: 'final',
+            isPriced: true,
+            costUSD: 0.3,
+            date: '2026-11-28',
+            dateSource: 'provisional',
+            dateIsProvisional: true
+          },
+          {
+            callId: 'resp_diff_opus',
+            source: 'desktop',
+            cascadeId: cidDiffModel,
+            stepIndex: null,
+            model: 'Claude Opus 5.5 (Thinking)',
+            modelKey: 'claude-opus-5-5',
+            inputTokens: 120000,
+            cacheTokens: 0,
+            cacheReadTokens: 0,
+            outputTokens: 6000,
+            totalTokens: 126000,
+            status: 'final',
+            isPriced: true,
+            costUSD: 0.6,
+            date: '2026-11-28',
+            dateSource: 'provisional',
+            dateIsProvisional: true
+          }
+        ],
+        { agDir }
+      );
       const logDirDiff = path.join(agDir, 'brain', cidDiffModel, '.system_generated', 'logs');
       fs.mkdirSync(logDirDiff, { recursive: true });
       fs.writeFileSync(
         path.join(logDirDiff, 'transcript.jsonl'),
         [
-          JSON.stringify({ step_index: 4, created_at: '2026-12-01T08:00:00Z', model: 'gemini-4-carbon', input_tokens: 120000, cache_read_tokens: 0, output_tokens: 6000 }),
-          JSON.stringify({ step_index: 8, created_at: '2026-11-29T08:00:00Z', model: 'claude-opus-5-5', input_tokens: 120000, cache_read_tokens: 0, output_tokens: 6000 })
+          JSON.stringify({
+            step_index: 4,
+            created_at: '2026-12-01T08:00:00Z',
+            model: 'gemini-4-carbon',
+            input_tokens: 120000,
+            cache_read_tokens: 0,
+            output_tokens: 6000
+          }),
+          JSON.stringify({
+            step_index: 8,
+            created_at: '2026-11-29T08:00:00Z',
+            model: 'claude-opus-5-5',
+            input_tokens: 120000,
+            cache_read_tokens: 0,
+            output_tokens: 6000
+          })
         ].join('\n') + '\n',
         'utf8'
       );
-      await collectTokenHistoryAsync({ force: true, agDir, agCliDir: cliDir, userStatus: { userTier: { name: 'Pro' }, planStatus: { availablePromptCredits: 500 } } });
+      await collectTokenHistoryAsync({
+        force: true,
+        agDir,
+        agCliDir: cliDir,
+        userStatus: { userTier: { name: 'Pro' }, planStatus: { availablePromptCredits: 500 } }
+      });
       assert.equal(loadPricingLedger(agDir).calls.resp_diff_carbon.stepIndex, 4);
       assert.equal(loadPricingLedger(agDir).calls.resp_diff_carbon.date, '2026-12-01');
       assert.equal(loadPricingLedger(agDir).calls.resp_diff_opus.stepIndex, 8);
@@ -3415,7 +4441,7 @@ test('Gemini 4 Hydrogen 四档模型识别、1M 统一单档计价、配额池�
       modelId: 'MODEL_PLACEHOLDER_M38',
       modelOrAlias: { model: 'gemini-4-argon-high' },
       label: 'Gemini 4 Argon (High)',
-      quotaInfo: { remainingFraction: 0.50, resetTime: '2026-11-13T06:54:16Z' }
+      quotaInfo: { remainingFraction: 0.5, resetTime: '2026-11-13T06:54:16Z' }
     }
   ];
 
@@ -3431,7 +4457,11 @@ test('Gemini 4 Hydrogen 四档模型识别、1M 统一单档计价、配额池�
     'Gemini 4 Hydrogen (XHigh)'
   ];
   for (const variant of hydrogenVariants) {
-    assert.equal(normalizeModelId(variant), 'gemini-4-hydrogen', `normalizeModelId 应识别 ${variant}`);
+    assert.equal(
+      normalizeModelId(variant),
+      'gemini-4-hydrogen',
+      `normalizeModelId 应识别 ${variant}`
+    );
     const q = resolveModelQuota(variant, multiPoolConfigs);
     assert.ok(q, `resolveModelQuota 应匹配 ${variant}`);
     assert.equal(q.poolKey, 'gemini-4-hydrogen', `poolKey 应归类 ${variant}`);
@@ -3440,13 +4470,26 @@ test('Gemini 4 Hydrogen 四档模型识别、1M 统一单档计价、配额池�
   }
 
   assert.equal(normalizeModelId('gemini-pro-orchestrator'), 'gemini-4-argon');
-  assert.equal(resolveModelQuota('gemini-pro-orchestrator', multiPoolConfigs).poolKey, 'gemini-4-argon');
+  assert.equal(
+    resolveModelQuota('gemini-pro-orchestrator', multiPoolConfigs).poolKey,
+    'gemini-4-argon'
+  );
   assert.equal(normalizeModelId('Orchestrator (Carbon)'), 'gemini-4-carbon');
   assert.equal(normalizeModelId('gemini-pro-orchestrator-argon'), 'gemini-4-argon');
-  assert.equal(resolveModelQuota('gemini-pro-orchestrator-argon', multiPoolConfigs).poolKey, 'gemini-4-argon');
-  assert.equal(resolveModelQuota('gemini-pro-orchestrator-argon', multiPoolConfigs).remainingFraction, 0.50);
+  assert.equal(
+    resolveModelQuota('gemini-pro-orchestrator-argon', multiPoolConfigs).poolKey,
+    'gemini-4-argon'
+  );
+  assert.equal(
+    resolveModelQuota('gemini-pro-orchestrator-argon', multiPoolConfigs).remainingFraction,
+    0.5
+  );
   assert.equal(normalizeModelId('Orchestrator (Argon)'), 'gemini-4-argon');
-  assert.equal(normalizeModelId('gemini-pro-orchestrator-xenon'), null, '未知 Orchestrator 变体不得误套 Argon/Carbon 费率');
+  assert.equal(
+    normalizeModelId('gemini-pro-orchestrator-xenon'),
+    null,
+    '未知 Orchestrator 变体不得误套 Argon/Carbon 费率'
+  );
   assert.equal(resolveModelQuota('gemini-pro-orchestrator-xenon', multiPoolConfigs), null);
 
   const costNov = calculateRequestApiCost({
@@ -3471,12 +4514,16 @@ test('Gemini 4 Hydrogen 四档模型识别、1M 统一单档计价、配额池�
   assert.equal(costJan.isPriced, true);
   assert.equal(costJan.costUSD, 0.765);
 
-  const refHydrogen = calculateReferenceModelCost({
-    inputTokens: 400000,
-    cacheTokens: 200000,
-    outputTokens: 20000,
-    totalTokens: 620000
-  }, 'gemini-4-hydrogen', { pricingDate: '2026-11-13', mode: 'all' });
+  const refHydrogen = calculateReferenceModelCost(
+    {
+      inputTokens: 400000,
+      cacheTokens: 200000,
+      outputTokens: 20000,
+      totalTokens: 620000
+    },
+    'gemini-4-hydrogen',
+    { pricingDate: '2026-11-13', mode: 'all' }
+  );
   assert.equal(refHydrogen.modelDisplayName, 'Gemini 4 Hydrogen');
   assert.equal(refHydrogen.totalCostUSD, 0.765);
 
@@ -3506,30 +4553,34 @@ test('Gemini 4 Hydrogen 四档模型识别、1M 统一单档计价、配额池�
   try {
     fs.writeFileSync(
       path.join(agDir, 'pricing_ledger_v1.json'),
-      JSON.stringify({
-        schemaVersion: 1,
-        calls: {
-          resp_h2_old: {
-            callId: 'resp_h2_old',
-            source: 'desktop',
-            cascadeId: '11111111-aaaa-4444-8888-bbbbbbbbbbbb',
-            stepIndex: 1,
-            model: 'Gemini 4 Hydrogen (XHigh)',
-            modelKey: null,
-            inputTokens: 400000,
-            cacheTokens: 200000,
-            cacheReadTokens: 200000,
-            outputTokens: 20000,
-            totalTokens: 620000,
-            status: 'final',
-            isPriced: false,
-            costUSD: 0,
-            date: '2026-11-13',
-            dateSource: 'created_at',
-            dateIsProvisional: false
+      JSON.stringify(
+        {
+          schemaVersion: 1,
+          calls: {
+            resp_h2_old: {
+              callId: 'resp_h2_old',
+              source: 'desktop',
+              cascadeId: '11111111-aaaa-4444-8888-bbbbbbbbbbbb',
+              stepIndex: 1,
+              model: 'Gemini 4 Hydrogen (XHigh)',
+              modelKey: null,
+              inputTokens: 400000,
+              cacheTokens: 200000,
+              cacheReadTokens: 200000,
+              outputTokens: 20000,
+              totalTokens: 620000,
+              status: 'final',
+              isPriced: false,
+              costUSD: 0,
+              date: '2026-11-13',
+              dateSource: 'created_at',
+              dateIsProvisional: false
+            }
           }
-        }
-      }, null, 2),
+        },
+        null,
+        2
+      ),
       'utf8'
     );
     const hist = await collectTokenHistoryAsync({
@@ -3541,16 +4592,30 @@ test('Gemini 4 Hydrogen 四档模型识别、1M 统一单档计价、配额池�
     assert.equal(hist.costEstimate.pricedCostUSD, 0.765);
     assert.equal(hist.costEstimate.unpricedTokens, 0);
 
-    const recRes = recordModelCalls([parseGeneratorCall({
-      stepIndices: [2],
-      status: 'final',
-      created_at: '2026-11-13T12:00:00Z',
-      chatModel: {
-        modelDisplayName: 'Gemini 4 Hydrogen (XHigh)',
-        responseModel: 'gemini-4-hydrogen-xhigh',
-        usage: { inputTokens: 400000, cacheReadTokens: 200000, outputTokens: 20000, responseId: 'resp_h2_new' }
-      }
-    }, '11111111-aaaa-4444-8888-bbbbbbbbbbbb', 'desktop')], { agDir });
+    const recRes = recordModelCalls(
+      [
+        parseGeneratorCall(
+          {
+            stepIndices: [2],
+            status: 'final',
+            created_at: '2026-11-13T12:00:00Z',
+            chatModel: {
+              modelDisplayName: 'Gemini 4 Hydrogen (XHigh)',
+              responseModel: 'gemini-4-hydrogen-xhigh',
+              usage: {
+                inputTokens: 400000,
+                cacheReadTokens: 200000,
+                outputTokens: 20000,
+                responseId: 'resp_h2_new'
+              }
+            }
+          },
+          '11111111-aaaa-4444-8888-bbbbbbbbbbbb',
+          'desktop'
+        )
+      ],
+      { agDir }
+    );
     assert.equal(recRes.ok, true);
     assert.equal(recRes.changed, true);
     const savedNew = loadPricingLedger(agDir).calls.resp_h2_new;
@@ -3598,9 +4663,24 @@ test('Model usage breakdown: unifies desktop & CLI model variants and summarizes
     }
   };
   const meta = {
-    'gemini-4-hydrogen:medium': { modelKey: 'gemini-4-hydrogen', modelLabel: 'Gemini 4 Hydrogen', variantKey: 'gemini-4-hydrogen:medium', variantLabel: 'Gemini 4 Hydrogen (Medium)' },
-    'gemini-4-hydrogen:xhigh': { modelKey: 'gemini-4-hydrogen', modelLabel: 'Gemini 4 Hydrogen', variantKey: 'gemini-4-hydrogen:xhigh', variantLabel: 'Gemini 4 Hydrogen (XHigh)' },
-    'gemini-4-argon:high': { modelKey: 'gemini-4-argon', modelLabel: 'Gemini 4 Argon', variantKey: 'gemini-4-argon:high', variantLabel: 'Gemini 4 Argon (High)' }
+    'gemini-4-hydrogen:medium': {
+      modelKey: 'gemini-4-hydrogen',
+      modelLabel: 'Gemini 4 Hydrogen',
+      variantKey: 'gemini-4-hydrogen:medium',
+      variantLabel: 'Gemini 4 Hydrogen (Medium)'
+    },
+    'gemini-4-hydrogen:xhigh': {
+      modelKey: 'gemini-4-hydrogen',
+      modelLabel: 'Gemini 4 Hydrogen',
+      variantKey: 'gemini-4-hydrogen:xhigh',
+      variantLabel: 'Gemini 4 Hydrogen (XHigh)'
+    },
+    'gemini-4-argon:high': {
+      modelKey: 'gemini-4-argon',
+      modelLabel: 'Gemini 4 Argon',
+      variantKey: 'gemini-4-argon:high',
+      variantLabel: 'Gemini 4 Argon (High)'
+    }
   };
 
   const winModel = summarizeModelUsageWindow(sampleMap, {
@@ -3654,11 +4734,20 @@ test('Model usage chart palette: native theme colors, custom accent, effort grad
 
   assert.equal(getModelChartColor('gemini-4-hydrogen', 0, { theme: 'dark' }), '#a78bfa');
   assert.equal(getModelChartColor('gemini-4-hydrogen', 0, { theme: 'light' }), '#7c3aed');
-  assert.equal(getModelChartColor('gemini-4-hydrogen', 0, { theme: 'dark', accentColor: '#22d3ee' }), '#22d3ee');
+  assert.equal(
+    getModelChartColor('gemini-4-hydrogen', 0, { theme: 'dark', accentColor: '#22d3ee' }),
+    '#22d3ee'
+  );
   assert.equal(getModelChartColor('claude-opus-4.6-thinking', 0, { theme: 'dark' }), '#f59e0b');
   assert.equal(getModelChartColor('claude-opus-4.6-thinking', 0, { theme: 'light' }), '#d97706');
-  assert.equal(getModelChartColor(UNATTRIBUTED_MODEL_KEY, 1, { theme: 'dark' }), 'rgba(161, 161, 170, 0.28)');
-  assert.equal(getModelChartColor(UNATTRIBUTED_MODEL_KEY, 1, { theme: 'light' }), 'rgba(113, 113, 122, 0.24)');
+  assert.equal(
+    getModelChartColor(UNATTRIBUTED_MODEL_KEY, 1, { theme: 'dark' }),
+    'rgba(161, 161, 170, 0.28)'
+  );
+  assert.equal(
+    getModelChartColor(UNATTRIBUTED_MODEL_KEY, 1, { theme: 'light' }),
+    'rgba(113, 113, 122, 0.24)'
+  );
 
   const cXHigh = getModelChartColor('gemini-4-hydrogen:xhigh', 0, { theme: 'dark' });
   const cHigh = getModelChartColor('gemini-4-hydrogen:high', 0, { theme: 'dark' });
@@ -3698,21 +4787,16 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     const out = [];
     let v = Number(n);
     while (v >= 0x80) {
-      out.push((v % 128) | 0x80);
+      out.push(v % 128 | 0x80);
       v = Math.floor(v / 128);
     }
     out.push(v);
     return Buffer.from(out);
   };
-  const encodeFieldBytes = (fn, payload) => Buffer.concat([
-    encodeVarint(fn * 8 + 2),
-    encodeVarint(payload.length),
-    payload
-  ]);
-  const encodeFieldVarint = (fn, val) => Buffer.concat([
-    encodeVarint(fn * 8 + 0),
-    encodeVarint(val)
-  ]);
+  const encodeFieldBytes = (fn, payload) =>
+    Buffer.concat([encodeVarint(fn * 8 + 2), encodeVarint(payload.length), payload]);
+  const encodeFieldVarint = (fn, val) =>
+    Buffer.concat([encodeVarint(fn * 8 + 0), encodeVarint(val)]);
   const encodeGenBlob = ({ steps, rawModel, label, packed = true }) => {
     const inner = [];
     if (rawModel) inner.push(encodeFieldBytes(19, Buffer.from(rawModel, 'utf8')));
@@ -3721,13 +4805,15 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     if (packed) {
       parts.push(encodeFieldBytes(2, Buffer.concat(steps.map(encodeVarint))));
     } else {
-      steps.forEach(s => parts.push(encodeFieldVarint(2, s)));
+      steps.forEach((s) => parts.push(encodeFieldVarint(2, s)));
     }
     return Buffer.concat(parts);
   };
 
   assert.equal(
-    buildSqliteImmutableUri('\\\\wsl.localhost\\Ubuntu-26.04\\home\\u\\.gemini\\antigravity-cli\\conversations\\c1.db'),
+    buildSqliteImmutableUri(
+      '\\\\wsl.localhost\\Ubuntu-26.04\\home\\u\\.gemini\\antigravity-cli\\conversations\\c1.db'
+    ),
     'file:////wsl.localhost/Ubuntu-26.04/home/u/.gemini/antigravity-cli/conversations/c1.db?immutable=1'
   );
   assert.equal(
@@ -3735,9 +4821,19 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     'file:///C:/dir%20with%20space/a%231.db?immutable=1'
   );
 
-  const blobA = encodeGenBlob({ steps: [2, 3], rawModel: 'MODEL_PLACEHOLDER_M18', label: 'Gemini 3.8 Flash (High)', packed: true });
+  const blobA = encodeGenBlob({
+    steps: [2, 3],
+    rawModel: 'MODEL_PLACEHOLDER_M18',
+    label: 'Gemini 3.8 Flash (High)',
+    packed: true
+  });
   const blobB = encodeGenBlob({ steps: [5], rawModel: 'gemini-3.8-flash-n', packed: false });
-  const blobC = encodeGenBlob({ steps: [7], rawModel: 'MODEL_PLACEHOLDER_M667', label: 'Orchestrator (Carbon)', packed: true });
+  const blobC = encodeGenBlob({
+    steps: [7],
+    rawModel: 'MODEL_PLACEHOLDER_M667',
+    label: 'Orchestrator (Carbon)',
+    packed: true
+  });
   assert.deepEqual(extractStepModelsFromGenMetadataBlob(blobA), [
     { stepIndex: 2, model: 'Gemini 3.8 Flash (High)' },
     { stepIndex: 3, model: 'Gemini 3.8 Flash (High)' }
@@ -3748,7 +4844,9 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
   assert.deepEqual(extractStepModelsFromGenMetadataBlob(Buffer.from([0xff, 0xff])), []);
 
   let DatabaseSync = null;
-  try { DatabaseSync = require('node:sqlite').DatabaseSync; } catch { }
+  try {
+    DatabaseSync = require('node:sqlite').DatabaseSync;
+  } catch {}
   if (!DatabaseSync) {
     t.skip('node:sqlite unavailable in current Node runtime');
     return;
@@ -3778,12 +4876,41 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     db.close();
   }
 
-  fsMod.writeFileSync(pathMod.join(logsDir, 'transcript.jsonl'), [
-    JSON.stringify({ step_index: 2, created_at: todayIso, input_tokens: 1000, cache_read_tokens: 2000, output_tokens: 300 }),
-    JSON.stringify({ step_index: 5, created_at: todayIso, input_tokens: 400, cache_read_tokens: 500, output_tokens: 100 }),
-    JSON.stringify({ step_index: 7, model: 'gemini-pro-orchestrator', created_at: todayIso, input_tokens: 500, cache_read_tokens: 100, output_tokens: 50 }),
-    JSON.stringify({ step_index: 9, created_at: todayIso, input_tokens: 100, cache_read_tokens: 0, output_tokens: 50 })
-  ].join('\n'), 'utf8');
+  fsMod.writeFileSync(
+    pathMod.join(logsDir, 'transcript.jsonl'),
+    [
+      JSON.stringify({
+        step_index: 2,
+        created_at: todayIso,
+        input_tokens: 1000,
+        cache_read_tokens: 2000,
+        output_tokens: 300
+      }),
+      JSON.stringify({
+        step_index: 5,
+        created_at: todayIso,
+        input_tokens: 400,
+        cache_read_tokens: 500,
+        output_tokens: 100
+      }),
+      JSON.stringify({
+        step_index: 7,
+        model: 'gemini-pro-orchestrator',
+        created_at: todayIso,
+        input_tokens: 500,
+        cache_read_tokens: 100,
+        output_tokens: 50
+      }),
+      JSON.stringify({
+        step_index: 9,
+        created_at: todayIso,
+        input_tokens: 100,
+        cache_read_tokens: 0,
+        output_tokens: 50
+      })
+    ].join('\n'),
+    'utf8'
+  );
 
   try {
     const res1 = await collectTokenHistoryAsync({
@@ -3797,26 +4924,37 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     assert.equal(dayModels['orchestrator:carbon']?.total, 650);
     assert.equal(dayModels.__unattributed__?.total, 150);
 
-    const archiveV2 = JSON.parse(fsMod.readFileSync(pathMod.join(agDir, 'token_usage_archive_v2.json'), 'utf8'));
-    assert.equal(archiveV2.dailyModelMapBySource?.desktop?.[todayKey]?.['gemini-3.8-flash:high']?.total, 3300);
-    assert.equal(archiveV2.dailyModelMapBySource?.desktop?.[todayKey]?.['orchestrator:carbon']?.total, 650);
+    const archiveV2 = JSON.parse(
+      fsMod.readFileSync(pathMod.join(agDir, 'token_usage_archive_v2.json'), 'utf8')
+    );
+    assert.equal(
+      archiveV2.dailyModelMapBySource?.desktop?.[todayKey]?.['gemini-3.8-flash:high']?.total,
+      3300
+    );
+    assert.equal(
+      archiveV2.dailyModelMapBySource?.desktop?.[todayKey]?.['orchestrator:carbon']?.total,
+      650
+    );
 
     const res2 = await collectTokenHistoryAsync({
       agDir,
       agCliDir
     });
-    assert.equal(res2.dailyModelMapBySource?.desktop?.[todayKey]?.['gemini-3.8-flash:high']?.total, 3300);
-    assert.equal(res2.dailyModelMapBySource?.desktop?.[todayKey]?.['orchestrator:carbon']?.total, 650);
+    assert.equal(
+      res2.dailyModelMapBySource?.desktop?.[todayKey]?.['gemini-3.8-flash:high']?.total,
+      3300
+    );
+    assert.equal(
+      res2.dailyModelMapBySource?.desktop?.[todayKey]?.['orchestrator:carbon']?.total,
+      650
+    );
   } finally {
     fsMod.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
 
 test('parseUserPlanStatus、resolveEffectivePlanStatus 与严格 allowedTiers 权限矩阵验证', () => {
-  const {
-    classifyModelQuotaAvailability,
-    buildModelQuotaSnapshot
-  } = require('../lib/meter-core');
+  const { classifyModelQuotaAvailability, buildModelQuotaSnapshot } = require('../lib/meter-core');
 
   const ultraFeedbackPlan = parseUserPlanStatus({
     userStatus: {
@@ -3830,7 +4968,9 @@ test('parseUserPlanStatus、resolveEffectivePlanStatus 与严格 allowedTiers �
   assert.equal(ultraFeedbackPlan.tierId, 'g1-ultra-tier');
   assert.equal(ultraFeedbackPlan.teamsTier, 'TEAMS_TIER_PRO');
 
-  const effLive = resolveEffectivePlanStatus(ultraFeedbackPlan, { subscriptionRegion: '美国 (US)' });
+  const effLive = resolveEffectivePlanStatus(ultraFeedbackPlan, {
+    subscriptionRegion: '美国 (US)'
+  });
   assert.equal(effLive.teamsTier, 'TEAMS_TIER_PRO');
   assert.equal(effLive.tierId, 'g1-ultra-tier');
 
@@ -3848,7 +4988,12 @@ test('parseUserPlanStatus、resolveEffectivePlanStatus 与严格 allowedTiers �
   assert.equal(onlyTeamsTier.tierKey, 'ultra');
   assert.equal(onlyTeamsTier.teamsTier, 'TEAMS_TIER_PRO_ULTIMATE');
 
-  const proPlan = { status: 'identified', tierKey: 'pro', tierId: 'g1-pro-tier', teamsTier: 'TEAMS_TIER_PRO' };
+  const proPlan = {
+    status: 'identified',
+    tierKey: 'pro',
+    tierId: 'g1-pro-tier',
+    teamsTier: 'TEAMS_TIER_PRO'
+  };
   const ultraOnlyModel = {
     label: 'Gemini 4 Carbon (XHigh)',
     tagTitle: 'New',
@@ -3856,16 +5001,43 @@ test('parseUserPlanStatus、resolveEffectivePlanStatus 与严格 allowedTiers �
     quotaInfo: { remainingFraction: 0.9 }
   };
   const proOnUltraModel = classifyModelQuotaAvailability(ultraOnlyModel, proPlan);
-  assert.equal(proOnUltraModel.noPermission, true, 'Pro 不得因 TEAMS_TIER_PRO_ULTIMATE 包含 TEAMS_TIER_PRO 而被误放行');
+  assert.equal(
+    proOnUltraModel.noPermission,
+    true,
+    'Pro 不得因 TEAMS_TIER_PRO_ULTIMATE 包含 TEAMS_TIER_PRO 而被误放行'
+  );
   assert.match(proOnUltraModel.reason || '', /TEAMS_TIER_PRO_ULTIMATE/);
   assert.notEqual(proOnUltraModel.reason, 'New');
 
-  const proSharedModel = { label: 'Gemini 4 Hydrogen', tagTitle: 'New', allowedTiers: ['TEAMS_TIER_PRO', 'TEAMS_TIER_PRO_ULTIMATE'] };
+  const proSharedModel = {
+    label: 'Gemini 4 Hydrogen',
+    tagTitle: 'New',
+    allowedTiers: ['TEAMS_TIER_PRO', 'TEAMS_TIER_PRO_ULTIMATE']
+  };
   assert.equal(classifyModelQuotaAvailability(proSharedModel, proPlan).noPermission, false);
-  assert.equal(classifyModelQuotaAvailability(proSharedModel, { status: 'identified', tierKey: 'pro', tierId: 'g1-pro-tier', teamsTier: null }).noPermission, false);
+  assert.equal(
+    classifyModelQuotaAvailability(proSharedModel, {
+      status: 'identified',
+      tierKey: 'pro',
+      tierId: 'g1-pro-tier',
+      teamsTier: null
+    }).noPermission,
+    false
+  );
 
-  assert.equal(classifyModelQuotaAvailability(ultraOnlyModel, ultraFeedbackPlan).noPermission, false);
-  assert.equal(classifyModelQuotaAvailability(ultraOnlyModel, { status: 'identified', tierKey: 'ultra', tierId: 'g1-ultra-tier', teamsTier: null }).noPermission, false);
+  assert.equal(
+    classifyModelQuotaAvailability(ultraOnlyModel, ultraFeedbackPlan).noPermission,
+    false
+  );
+  assert.equal(
+    classifyModelQuotaAvailability(ultraOnlyModel, {
+      status: 'identified',
+      tierKey: 'ultra',
+      tierId: 'g1-ultra-tier',
+      teamsTier: null
+    }).noPermission,
+    false
+  );
   const entOnly = classifyModelQuotaAvailability(
     { label: 'Enterprise Private', tagTitle: 'New', allowedTiers: ['TEAMS_TIER_ENTERPRISE_SAAS'] },
     ultraFeedbackPlan
@@ -3873,9 +5045,33 @@ test('parseUserPlanStatus、resolveEffectivePlanStatus 与严格 allowedTiers �
   assert.equal(entOnly.noPermission, true);
   assert.match(entOnly.reason || '', /TEAMS_TIER_ENTERPRISE_SAAS/);
 
-  assert.equal(classifyModelQuotaAvailability(proSharedModel, { status: 'identified', tierKey: 'free', tierId: null, teamsTier: null }).noPermission, true);
-  assert.equal(classifyModelQuotaAvailability(proSharedModel, { status: 'identified', tierKey: 'free', tierId: 'free-tier', teamsTier: 'TEAMS_TIER_FREE' }).noPermission, true);
-  assert.equal(classifyModelQuotaAvailability(ultraOnlyModel, { status: 'identified', tierKey: 'custom', tierId: 'ultra_expired', teamsTier: null }).noPermission, true);
+  assert.equal(
+    classifyModelQuotaAvailability(proSharedModel, {
+      status: 'identified',
+      tierKey: 'free',
+      tierId: null,
+      teamsTier: null
+    }).noPermission,
+    true
+  );
+  assert.equal(
+    classifyModelQuotaAvailability(proSharedModel, {
+      status: 'identified',
+      tierKey: 'free',
+      tierId: 'free-tier',
+      teamsTier: 'TEAMS_TIER_FREE'
+    }).noPermission,
+    true
+  );
+  assert.equal(
+    classifyModelQuotaAvailability(ultraOnlyModel, {
+      status: 'identified',
+      tierKey: 'custom',
+      tierId: 'ultra_expired',
+      teamsTier: null
+    }).noPermission,
+    true
+  );
 
   const serverDisabledWithPct = classifyModelQuotaAvailability(
     {
@@ -3896,7 +5092,11 @@ test('parseUserPlanStatus、resolveEffectivePlanStatus 与严格 allowedTiers �
       userStatus: {
         cascadeModelConfigData: {
           clientModelConfigs: [
-            { modelId: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', allowedTiers: ['TEAMS_TIER_PRO'] }
+            {
+              modelId: 'gemini-4-hydrogen',
+              label: 'Gemini 4 Hydrogen',
+              allowedTiers: ['TEAMS_TIER_PRO']
+            }
           ]
         }
       }
@@ -3972,15 +5172,24 @@ test('resolveWslDistroUncRoot and discoverWslGeminiDirs handle wsl.localhost pre
   const fakeFs = {
     existsSync: (p) => existingUnc.has(p)
   };
-  assert.equal(resolveWslDistroUncRoot('Ubuntu-24.04', { fs: fakeFs }), '\\\\wsl.localhost\\Ubuntu-24.04');
+  assert.equal(
+    resolveWslDistroUncRoot('Ubuntu-24.04', { fs: fakeFs }),
+    '\\\\wsl.localhost\\Ubuntu-24.04'
+  );
   assert.equal(resolveWslDistroUncRoot('DebianLegacy', { fs: fakeFs }), '\\\\wsl$\\DebianLegacy');
   assert.equal(resolveWslDistroUncRoot('MissingDistro', { fs: fakeFs }), null);
 
   const tmpWslRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-wsl-root-'));
   try {
-    fs.mkdirSync(path.join(tmpWslRoot, 'root', '.gemini', 'antigravity', 'brain'), { recursive: true });
-    fs.mkdirSync(path.join(tmpWslRoot, 'home', 'alice', '.gemini', 'antigravity', 'brain'), { recursive: true });
-    fs.mkdirSync(path.join(tmpWslRoot, 'home', 'alice', '.gemini', 'antigravity-cli', 'brain'), { recursive: true });
+    fs.mkdirSync(path.join(tmpWslRoot, 'root', '.gemini', 'antigravity', 'brain'), {
+      recursive: true
+    });
+    fs.mkdirSync(path.join(tmpWslRoot, 'home', 'alice', '.gemini', 'antigravity', 'brain'), {
+      recursive: true
+    });
+    fs.mkdirSync(path.join(tmpWslRoot, 'home', 'alice', '.gemini', 'antigravity-cli', 'brain'), {
+      recursive: true
+    });
     fs.mkdirSync(path.join(tmpWslRoot, 'home', 'bob'), { recursive: true });
 
     const found = collectGeminiDirsFromLinuxRoot(tmpWslRoot);
@@ -4022,10 +5231,19 @@ test('Issue #202 回归：仅探测真正运行中的 WSL 发行版，不访问 
     discoverWslGeminiDirsAsync
   } = require('../lib/meter-collector');
 
-  const utf16Buf = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Ubuntu\r\ndocker-desktop\r\nDebian\r\n', 'utf16le')]);
+  const utf16Buf = Buffer.concat([
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from('Ubuntu\r\ndocker-desktop\r\nDebian\r\n', 'utf16le')
+  ]);
   const parsedUtf16 = parseRunningWslOutput(utf16Buf);
-  assert.deepEqual(parsedUtf16.map(d => d.name), ['Ubuntu', 'Debian']);
-  assert.deepEqual(parseRunningWslOutput('Ubuntu-24.04\n').map(d => d.name), ['Ubuntu-24.04']);
+  assert.deepEqual(
+    parsedUtf16.map((d) => d.name),
+    ['Ubuntu', 'Debian']
+  );
+  assert.deepEqual(
+    parseRunningWslOutput('Ubuntu-24.04\n').map((d) => d.name),
+    ['Ubuntu-24.04']
+  );
   assert.deepEqual(parseRunningWslOutput(''), []);
 
   const probedTargets = [];
@@ -4084,34 +5302,79 @@ test('collectTokenHistoryAsync aggregates WSL desktop/cli sessions without doubl
     fs.mkdirSync(winBrainDir, { recursive: true });
     fs.writeFileSync(path.join(winConvDir, 'conv-shared.db'), 'db');
     fs.writeFileSync(path.join(winConvDir, 'conv-shared.db-wal'), 'wal');
-    fs.writeFileSync(path.join(winBrainDir, 'transcript.jsonl'), JSON.stringify({
-      created_at: ts1,
-      step_index: 1,
-      model: 'gemini-3.8-flash',
-      chatModel: { usage: { inputTokens: 1000, cacheReadTokens: 500, outputTokens: 200, responseId: 'resp_shared_1' } }
-    }) + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(winBrainDir, 'transcript.jsonl'),
+      JSON.stringify({
+        created_at: ts1,
+        step_index: 1,
+        model: 'gemini-3.8-flash',
+        chatModel: {
+          usage: {
+            inputTokens: 1000,
+            cacheReadTokens: 500,
+            outputTokens: 200,
+            responseId: 'resp_shared_1'
+          }
+        }
+      }) + '\n',
+      'utf8'
+    );
 
     const wslRootAg = path.join(wslRoot, 'root', '.gemini', 'antigravity');
     const wslRootConv = path.join(wslRootAg, 'conversations');
-    const wslRootSharedBrain = path.join(wslRootAg, 'brain', 'conv-shared', '.system_generated', 'logs');
-    const wslRootNewBrain = path.join(wslRootAg, 'brain', 'conv-wsl-only', '.system_generated', 'logs');
+    const wslRootSharedBrain = path.join(
+      wslRootAg,
+      'brain',
+      'conv-shared',
+      '.system_generated',
+      'logs'
+    );
+    const wslRootNewBrain = path.join(
+      wslRootAg,
+      'brain',
+      'conv-wsl-only',
+      '.system_generated',
+      'logs'
+    );
     fs.mkdirSync(wslRootConv, { recursive: true });
     fs.mkdirSync(wslRootSharedBrain, { recursive: true });
     fs.mkdirSync(wslRootNewBrain, { recursive: true });
     fs.writeFileSync(path.join(wslRootConv, 'conv-shared.db'), 'dup-db');
     fs.writeFileSync(path.join(wslRootConv, 'conv-wsl-only.db'), 'wsl-db');
-    fs.writeFileSync(path.join(wslRootSharedBrain, 'transcript.jsonl'), JSON.stringify({
-      created_at: ts1,
-      step_index: 1,
-      model: 'gemini-3.8-flash',
-      chatModel: { usage: { inputTokens: 1000, cacheReadTokens: 500, outputTokens: 200, responseId: 'resp_shared_1' } }
-    }) + '\n', 'utf8');
-    fs.writeFileSync(path.join(wslRootNewBrain, 'transcript.jsonl'), JSON.stringify({
-      created_at: ts2,
-      step_index: 2,
-      model: 'gemini-3.8-flash',
-      chatModel: { usage: { inputTokens: 4000, cacheReadTokens: 2000, outputTokens: 500, responseId: 'resp_wsl_2' } }
-    }) + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(wslRootSharedBrain, 'transcript.jsonl'),
+      JSON.stringify({
+        created_at: ts1,
+        step_index: 1,
+        model: 'gemini-3.8-flash',
+        chatModel: {
+          usage: {
+            inputTokens: 1000,
+            cacheReadTokens: 500,
+            outputTokens: 200,
+            responseId: 'resp_shared_1'
+          }
+        }
+      }) + '\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(wslRootNewBrain, 'transcript.jsonl'),
+      JSON.stringify({
+        created_at: ts2,
+        step_index: 2,
+        model: 'gemini-3.8-flash',
+        chatModel: {
+          usage: {
+            inputTokens: 4000,
+            cacheReadTokens: 2000,
+            outputTokens: 500,
+            responseId: 'resp_wsl_2'
+          }
+        }
+      }) + '\n',
+      'utf8'
+    );
 
     const wslCliAg = path.join(wslRoot, 'home', 'alice', '.gemini', 'antigravity-cli');
     const wslCliConv = path.join(wslCliAg, 'conversations');
@@ -4119,12 +5382,23 @@ test('collectTokenHistoryAsync aggregates WSL desktop/cli sessions without doubl
     fs.mkdirSync(wslCliConv, { recursive: true });
     fs.mkdirSync(wslCliBrain, { recursive: true });
     fs.writeFileSync(path.join(wslCliConv, 'conv-wsl-cli.pb'), 'pb');
-    fs.writeFileSync(path.join(wslCliBrain, 'transcript.jsonl'), JSON.stringify({
-      created_at: ts3,
-      step_index: 1,
-      model: 'gemini-3.8-flash',
-      chatModel: { usage: { inputTokens: 800, cacheReadTokens: 100, outputTokens: 100, responseId: 'resp_wsl_cli_1' } }
-    }) + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(wslCliBrain, 'transcript.jsonl'),
+      JSON.stringify({
+        created_at: ts3,
+        step_index: 1,
+        model: 'gemini-3.8-flash',
+        chatModel: {
+          usage: {
+            inputTokens: 800,
+            cacheReadTokens: 100,
+            outputTokens: 100,
+            responseId: 'resp_wsl_cli_1'
+          }
+        }
+      }) + '\n',
+      'utf8'
+    );
 
     const res = await collectTokenHistoryAsync({
       force: true,
@@ -4195,9 +5469,24 @@ test('Model usage breakdown: unifies desktop & CLI model variants and summarizes
     }
   };
   const meta = {
-    'gemini-4-hydrogen:medium': { modelKey: 'gemini-4-hydrogen', modelLabel: 'Gemini 4 Hydrogen', variantKey: 'gemini-4-hydrogen:medium', variantLabel: 'Gemini 4 Hydrogen (Medium)' },
-    'gemini-4-hydrogen:xhigh': { modelKey: 'gemini-4-hydrogen', modelLabel: 'Gemini 4 Hydrogen', variantKey: 'gemini-4-hydrogen:xhigh', variantLabel: 'Gemini 4 Hydrogen (XHigh)' },
-    'gemini-4-argon:high': { modelKey: 'gemini-4-argon', modelLabel: 'Gemini 4 Argon', variantKey: 'gemini-4-argon:high', variantLabel: 'Gemini 4 Argon (High)' }
+    'gemini-4-hydrogen:medium': {
+      modelKey: 'gemini-4-hydrogen',
+      modelLabel: 'Gemini 4 Hydrogen',
+      variantKey: 'gemini-4-hydrogen:medium',
+      variantLabel: 'Gemini 4 Hydrogen (Medium)'
+    },
+    'gemini-4-hydrogen:xhigh': {
+      modelKey: 'gemini-4-hydrogen',
+      modelLabel: 'Gemini 4 Hydrogen',
+      variantKey: 'gemini-4-hydrogen:xhigh',
+      variantLabel: 'Gemini 4 Hydrogen (XHigh)'
+    },
+    'gemini-4-argon:high': {
+      modelKey: 'gemini-4-argon',
+      modelLabel: 'Gemini 4 Argon',
+      variantKey: 'gemini-4-argon:high',
+      variantLabel: 'Gemini 4 Argon (High)'
+    }
   };
 
   const winModel = summarizeModelUsageWindow(sampleMap, {
@@ -4251,11 +5540,20 @@ test('Model usage chart palette: native theme colors, custom accent, effort grad
 
   assert.equal(getModelChartColor('gemini-4-hydrogen', 0, { theme: 'dark' }), '#a78bfa');
   assert.equal(getModelChartColor('gemini-4-hydrogen', 0, { theme: 'light' }), '#7c3aed');
-  assert.equal(getModelChartColor('gemini-4-hydrogen', 0, { theme: 'dark', accentColor: '#22d3ee' }), '#22d3ee');
+  assert.equal(
+    getModelChartColor('gemini-4-hydrogen', 0, { theme: 'dark', accentColor: '#22d3ee' }),
+    '#22d3ee'
+  );
   assert.equal(getModelChartColor('claude-opus-4.6-thinking', 0, { theme: 'dark' }), '#f59e0b');
   assert.equal(getModelChartColor('claude-opus-4.6-thinking', 0, { theme: 'light' }), '#d97706');
-  assert.equal(getModelChartColor(UNATTRIBUTED_MODEL_KEY, 1, { theme: 'dark' }), 'rgba(161, 161, 170, 0.28)');
-  assert.equal(getModelChartColor(UNATTRIBUTED_MODEL_KEY, 1, { theme: 'light' }), 'rgba(113, 113, 122, 0.24)');
+  assert.equal(
+    getModelChartColor(UNATTRIBUTED_MODEL_KEY, 1, { theme: 'dark' }),
+    'rgba(161, 161, 170, 0.28)'
+  );
+  assert.equal(
+    getModelChartColor(UNATTRIBUTED_MODEL_KEY, 1, { theme: 'light' }),
+    'rgba(113, 113, 122, 0.24)'
+  );
 
   const cXHigh = getModelChartColor('gemini-4-hydrogen:xhigh', 0, { theme: 'dark' });
   const cHigh = getModelChartColor('gemini-4-hydrogen:high', 0, { theme: 'dark' });
@@ -4295,21 +5593,16 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     const out = [];
     let v = Number(n);
     while (v >= 0x80) {
-      out.push((v % 128) | 0x80);
+      out.push(v % 128 | 0x80);
       v = Math.floor(v / 128);
     }
     out.push(v);
     return Buffer.from(out);
   };
-  const encodeFieldBytes = (fn, payload) => Buffer.concat([
-    encodeVarint(fn * 8 + 2),
-    encodeVarint(payload.length),
-    payload
-  ]);
-  const encodeFieldVarint = (fn, val) => Buffer.concat([
-    encodeVarint(fn * 8 + 0),
-    encodeVarint(val)
-  ]);
+  const encodeFieldBytes = (fn, payload) =>
+    Buffer.concat([encodeVarint(fn * 8 + 2), encodeVarint(payload.length), payload]);
+  const encodeFieldVarint = (fn, val) =>
+    Buffer.concat([encodeVarint(fn * 8 + 0), encodeVarint(val)]);
   const encodeGenBlob = ({ steps, rawModel, label, packed = true }) => {
     const inner = [];
     if (rawModel) inner.push(encodeFieldBytes(19, Buffer.from(rawModel, 'utf8')));
@@ -4318,13 +5611,15 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     if (packed) {
       parts.push(encodeFieldBytes(2, Buffer.concat(steps.map(encodeVarint))));
     } else {
-      steps.forEach(s => parts.push(encodeFieldVarint(2, s)));
+      steps.forEach((s) => parts.push(encodeFieldVarint(2, s)));
     }
     return Buffer.concat(parts);
   };
 
   assert.equal(
-    buildSqliteImmutableUri('\\\\wsl.localhost\\Ubuntu-26.04\\home\\u\\.gemini\\antigravity-cli\\conversations\\c1.db'),
+    buildSqliteImmutableUri(
+      '\\\\wsl.localhost\\Ubuntu-26.04\\home\\u\\.gemini\\antigravity-cli\\conversations\\c1.db'
+    ),
     'file:////wsl.localhost/Ubuntu-26.04/home/u/.gemini/antigravity-cli/conversations/c1.db?immutable=1'
   );
   assert.equal(
@@ -4332,7 +5627,12 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     'file:///C:/dir%20with%20space/a%231.db?immutable=1'
   );
 
-  const blobA = encodeGenBlob({ steps: [2, 3], rawModel: 'MODEL_PLACEHOLDER_M18', label: 'Gemini 3.8 Flash (High)', packed: true });
+  const blobA = encodeGenBlob({
+    steps: [2, 3],
+    rawModel: 'MODEL_PLACEHOLDER_M18',
+    label: 'Gemini 3.8 Flash (High)',
+    packed: true
+  });
   const blobB = encodeGenBlob({ steps: [5], rawModel: 'gemini-3.8-flash-n', packed: false });
   assert.deepEqual(extractStepModelsFromGenMetadataBlob(blobA), [
     { stepIndex: 2, model: 'Gemini 3.8 Flash (High)' },
@@ -4344,7 +5644,9 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
   assert.deepEqual(extractStepModelsFromGenMetadataBlob(Buffer.from([0xff, 0xff])), []);
 
   let DatabaseSync = null;
-  try { DatabaseSync = require('node:sqlite').DatabaseSync; } catch { }
+  try {
+    DatabaseSync = require('node:sqlite').DatabaseSync;
+  } catch {}
   if (!DatabaseSync) {
     t.skip('node:sqlite unavailable in current Node runtime');
     return;
@@ -4373,11 +5675,33 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     db.close();
   }
 
-  fsMod.writeFileSync(pathMod.join(logsDir, 'transcript.jsonl'), [
-    JSON.stringify({ step_index: 2, created_at: todayIso, input_tokens: 1000, cache_read_tokens: 2000, output_tokens: 300 }),
-    JSON.stringify({ step_index: 5, created_at: todayIso, input_tokens: 400, cache_read_tokens: 500, output_tokens: 100 }),
-    JSON.stringify({ step_index: 9, created_at: todayIso, input_tokens: 100, cache_read_tokens: 0, output_tokens: 50 })
-  ].join('\n'), 'utf8');
+  fsMod.writeFileSync(
+    pathMod.join(logsDir, 'transcript.jsonl'),
+    [
+      JSON.stringify({
+        step_index: 2,
+        created_at: todayIso,
+        input_tokens: 1000,
+        cache_read_tokens: 2000,
+        output_tokens: 300
+      }),
+      JSON.stringify({
+        step_index: 5,
+        created_at: todayIso,
+        input_tokens: 400,
+        cache_read_tokens: 500,
+        output_tokens: 100
+      }),
+      JSON.stringify({
+        step_index: 9,
+        created_at: todayIso,
+        input_tokens: 100,
+        cache_read_tokens: 0,
+        output_tokens: 50
+      })
+    ].join('\n'),
+    'utf8'
+  );
 
   try {
     const res1 = await collectTokenHistoryAsync({
@@ -4390,14 +5714,22 @@ test('Conversation DB gen_metadata backfill recovers missing transcript models a
     assert.equal(dayModels['gemini-3.8-flash']?.total, 1000);
     assert.equal(dayModels.__unattributed__?.total, 150);
 
-    const archiveV2 = JSON.parse(fsMod.readFileSync(pathMod.join(agDir, 'token_usage_archive_v2.json'), 'utf8'));
-    assert.equal(archiveV2.dailyModelMapBySource?.desktop?.[todayKey]?.['gemini-3.8-flash:high']?.total, 3300);
+    const archiveV2 = JSON.parse(
+      fsMod.readFileSync(pathMod.join(agDir, 'token_usage_archive_v2.json'), 'utf8')
+    );
+    assert.equal(
+      archiveV2.dailyModelMapBySource?.desktop?.[todayKey]?.['gemini-3.8-flash:high']?.total,
+      3300
+    );
 
     const res2 = await collectTokenHistoryAsync({
       agDir,
       agCliDir
     });
-    assert.equal(res2.dailyModelMapBySource?.desktop?.[todayKey]?.['gemini-3.8-flash:high']?.total, 3300);
+    assert.equal(
+      res2.dailyModelMapBySource?.desktop?.[todayKey]?.['gemini-3.8-flash:high']?.total,
+      3300
+    );
   } finally {
     fsMod.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -4426,15 +5758,28 @@ test('v0.8.8 chart visual scale: continuous piecewise anchor interpolation (zero
     const dLo = mapBubbleDiameter(b - 1, envLo).diameter;
     const dAt = mapBubbleDiameter(b, envAt).diameter;
     const dHi = mapBubbleDiameter(b + 1, envHi).diameter;
-    assert.ok(Math.abs(dAt - expectedBubbleCaps[idx]) < 1e-6, `气泡锚点 ${b} 应精确等于 ${expectedBubbleCaps[idx]}px`);
+    assert.ok(
+      Math.abs(dAt - expectedBubbleCaps[idx]) < 1e-6,
+      `气泡锚点 ${b} 应精确等于 ${expectedBubbleCaps[idx]}px`
+    );
     assert.ok(dLo <= dAt && dAt <= dHi, `气泡边界 ${b}: ${dLo} <= ${dAt} <= ${dHi} 不得跨档缩小`);
-    assert.equal(mapBubbleDiameter(1.82e6, envLo).diameter, mapBubbleDiameter(1.82e6, envHi).diameter);
-    assert.equal(computeColorScaleResponse(100e6, 'yearly'), computeColorScaleResponse(100e6, 'yearly'));
+    assert.equal(
+      mapBubbleDiameter(1.82e6, envLo).diameter,
+      mapBubbleDiameter(1.82e6, envHi).diameter
+    );
+    assert.equal(
+      computeColorScaleResponse(100e6, 'yearly'),
+      computeColorScaleResponse(100e6, 'yearly')
+    );
   });
   const env100M = resolveScaleEnvelope(100e6, 'yearly');
   const env1B = resolveScaleEnvelope(1e9, 'yearly');
   assert.equal(mapBubbleDiameter(100e6, env100M).diameter, 49.0);
-  assert.equal(mapBubbleDiameter(100e6, env1B).diameter, 49.0, '100M 气泡跨入 1B 包络后必须保持 49.0px，严禁跌落 35.7px');
+  assert.equal(
+    mapBubbleDiameter(100e6, env1B).diameter,
+    49.0,
+    '100M 气泡跨入 1B 包络后必须保持 49.0px，严禁跌落 35.7px'
+  );
   assert.ok(Math.abs(mapBubbleDiameter(1.82e6, env1B).diameter - 33.6403) < 0.05);
   assert.equal(mapBubbleDiameter(3.64e9, resolveScaleEnvelope(3.64e9, 'yearly')).diameter, 58.0);
   assert.equal(mapBubbleDiameter(3.64e9, resolveScaleEnvelope(3.64e9, 'yearly')).overflow, true);
@@ -4442,37 +5787,78 @@ test('v0.8.8 chart visual scale: continuous piecewise anchor interpolation (zero
   const dayBoundaries = [100e3, 1e6, 10e6, 100e6, 500e6];
   const expectedDayCaps = [0.38 * 140, 0.52 * 140, 0.68 * 140, 0.84 * 140, 140];
   dayBoundaries.forEach((b, idx) => {
-    const hLo = mapBarHeightPx(b - 1, resolveScaleEnvelope(b - 1, 'dailyBar'), 140, { scaleKind: 'dailyBar' }).height;
-    const hAt = mapBarHeightPx(b, resolveScaleEnvelope(b, 'dailyBar'), 140, { scaleKind: 'dailyBar' }).height;
-    const hHi = mapBarHeightPx(b + 1, resolveScaleEnvelope(b + 1, 'dailyBar'), 140, { scaleKind: 'dailyBar' }).height;
+    const hLo = mapBarHeightPx(b - 1, resolveScaleEnvelope(b - 1, 'dailyBar'), 140, {
+      scaleKind: 'dailyBar'
+    }).height;
+    const hAt = mapBarHeightPx(b, resolveScaleEnvelope(b, 'dailyBar'), 140, {
+      scaleKind: 'dailyBar'
+    }).height;
+    const hHi = mapBarHeightPx(b + 1, resolveScaleEnvelope(b + 1, 'dailyBar'), 140, {
+      scaleKind: 'dailyBar'
+    }).height;
     assert.ok(Math.abs(hAt - expectedDayCaps[idx]) < 1e-6);
     assert.ok(hLo <= hAt && hAt <= hHi, `日柱边界 ${b}: ${hLo} <= ${hAt} <= ${hHi} 不得跨档缩小`);
     assert.equal(
-      mapBarHeightPx(1.82e6, resolveScaleEnvelope(b - 1, 'dailyBar'), 140, { scaleKind: 'dailyBar' }).height,
-      mapBarHeightPx(1.82e6, resolveScaleEnvelope(b + 1, 'dailyBar'), 140, { scaleKind: 'dailyBar' }).height
+      mapBarHeightPx(1.82e6, resolveScaleEnvelope(b - 1, 'dailyBar'), 140, {
+        scaleKind: 'dailyBar'
+      }).height,
+      mapBarHeightPx(1.82e6, resolveScaleEnvelope(b + 1, 'dailyBar'), 140, {
+        scaleKind: 'dailyBar'
+      }).height
     );
   });
-  assert.equal(mapBarHeightPx(800e6, resolveScaleEnvelope(800e6, 'dailyBar'), 140, { scaleKind: 'dailyBar' }).height, 140);
-  assert.equal(mapBarHeightPx(800e6, resolveScaleEnvelope(800e6, 'dailyBar'), 140, { scaleKind: 'dailyBar' }).overflow, true);
+  assert.equal(
+    mapBarHeightPx(800e6, resolveScaleEnvelope(800e6, 'dailyBar'), 140, { scaleKind: 'dailyBar' })
+      .height,
+    140
+  );
+  assert.equal(
+    mapBarHeightPx(800e6, resolveScaleEnvelope(800e6, 'dailyBar'), 140, { scaleKind: 'dailyBar' })
+      .overflow,
+    true
+  );
 
   const weekBoundaries = [400e3, 4e6, 40e6, 400e6, 2e9];
   const expectedWeekCaps = [0.38 * 96, 0.52 * 96, 0.68 * 96, 0.84 * 96, 96];
   weekBoundaries.forEach((b, idx) => {
-    const hLo = mapBarHeightPx(b - 1, resolveScaleEnvelope(b - 1, 'weekly'), 96, { minPx: 3.0, scaleKind: 'weekly' }).height;
-    const hAt = mapBarHeightPx(b, resolveScaleEnvelope(b, 'weekly'), 96, { minPx: 3.0, scaleKind: 'weekly' }).height;
-    const hHi = mapBarHeightPx(b + 1, resolveScaleEnvelope(b + 1, 'weekly'), 96, { minPx: 3.0, scaleKind: 'weekly' }).height;
+    const hLo = mapBarHeightPx(b - 1, resolveScaleEnvelope(b - 1, 'weekly'), 96, {
+      minPx: 3.0,
+      scaleKind: 'weekly'
+    }).height;
+    const hAt = mapBarHeightPx(b, resolveScaleEnvelope(b, 'weekly'), 96, {
+      minPx: 3.0,
+      scaleKind: 'weekly'
+    }).height;
+    const hHi = mapBarHeightPx(b + 1, resolveScaleEnvelope(b + 1, 'weekly'), 96, {
+      minPx: 3.0,
+      scaleKind: 'weekly'
+    }).height;
     assert.ok(Math.abs(hAt - expectedWeekCaps[idx]) < 1e-6);
     assert.ok(hLo <= hAt && hAt <= hHi, `周柱边界 ${b}: ${hLo} <= ${hAt} <= ${hHi} 不得跨档缩小`);
   });
-  assert.equal(mapBarHeightPx(3.64e9, resolveScaleEnvelope(3.64e9, 'weekly'), 96, { minPx: 3.0, scaleKind: 'weekly' }).overflow, true);
+  assert.equal(
+    mapBarHeightPx(3.64e9, resolveScaleEnvelope(3.64e9, 'weekly'), 96, {
+      minPx: 3.0,
+      scaleKind: 'weekly'
+    }).overflow,
+    true
+  );
 
-  const barMixedH = mapBarHeightPx(100e6 + 100, resolveScaleEnvelope(100e6 + 100, 'dailyBar'), 140).height;
-  const allocated = allocateStackedSegmentHeights([
-    { key: 'major', value: 100e6 },
-    { key: 'tinyA', value: 100 },
-    { key: 'tinyB', value: 500 },
-    { key: 'zeroC', value: 0 }
-  ], barMixedH, 1.5);
+  const barMixedH = mapBarHeightPx(
+    100e6 + 100,
+    resolveScaleEnvelope(100e6 + 100, 'dailyBar'),
+    140
+  ).height;
+  const allocated = allocateStackedSegmentHeights(
+    [
+      { key: 'major', value: 100e6 },
+      { key: 'tinyA', value: 100 },
+      { key: 'tinyB', value: 500 },
+      { key: 'zeroC', value: 0 }
+    ],
+    barMixedH,
+    1.5
+  );
   assert.equal(allocated[1].heightPx, 1.5);
   assert.equal(allocated[2].heightPx, 1.5);
   assert.equal(allocated[3].heightPx, 0);
@@ -4556,18 +5942,45 @@ test('Orchestrator & GetAvailableModels resolution: maps M667/M681/gemini-flash-
   } = require('../lib/meter-core');
 
   const configs = [
-    { modelId: 'MODEL_PLACEHOLDER_M667', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M667' }, label: 'Orchestrator (Carbon)' },
-    { modelId: 'MODEL_PLACEHOLDER_M681', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M681' }, label: 'Orchestrator (Argon)' }
+    {
+      modelId: 'MODEL_PLACEHOLDER_M667',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M667' },
+      label: 'Orchestrator (Carbon)'
+    },
+    {
+      modelId: 'MODEL_PLACEHOLDER_M681',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M681' },
+      label: 'Orchestrator (Argon)'
+    }
   ];
   const availDetails = {
-    'gemini-flash-worker-agy': { modelId: 'MODEL_PLACEHOLDER_M669', displayName: 'Gemini 4 Hydrogen (Orchestrator)' },
-    model_placeholder_m669: { modelId: 'MODEL_PLACEHOLDER_M669', displayName: 'Gemini 4 Hydrogen (Orchestrator)' },
-    'gemini-pro-orchestrator': { modelId: 'MODEL_PLACEHOLDER_M667', displayName: 'Orchestrator (Carbon)' },
-    model_placeholder_m667: { modelId: 'MODEL_PLACEHOLDER_M667', displayName: 'Orchestrator (Carbon)' },
-    'gemini-future-worker': { modelId: 'MODEL_PLACEHOLDER_M999', displayName: 'Gemini 4 Hydrogen (XHigh)' }
+    'gemini-flash-worker-agy': {
+      modelId: 'MODEL_PLACEHOLDER_M669',
+      displayName: 'Gemini 4 Hydrogen (Orchestrator)'
+    },
+    model_placeholder_m669: {
+      modelId: 'MODEL_PLACEHOLDER_M669',
+      displayName: 'Gemini 4 Hydrogen (Orchestrator)'
+    },
+    'gemini-pro-orchestrator': {
+      modelId: 'MODEL_PLACEHOLDER_M667',
+      displayName: 'Orchestrator (Carbon)'
+    },
+    model_placeholder_m667: {
+      modelId: 'MODEL_PLACEHOLDER_M667',
+      displayName: 'Orchestrator (Carbon)'
+    },
+    'gemini-future-worker': {
+      modelId: 'MODEL_PLACEHOLDER_M999',
+      displayName: 'Gemini 4 Hydrogen (XHigh)'
+    }
   };
 
-  const workerDyn = resolveModelUsageBucket({ model: 'gemini-flash-worker-agy' }, configs, availDetails);
+  const workerDyn = resolveModelUsageBucket(
+    { model: 'gemini-flash-worker-agy' },
+    configs,
+    availDetails
+  );
   assert.equal(workerDyn.modelKey, 'gemini-4-hydrogen');
   assert.equal(workerDyn.modelLabel, 'Gemini 4 Hydrogen');
   assert.equal(workerDyn.variantKey, 'gemini-4-hydrogen:orchestrator');
@@ -4578,7 +5991,11 @@ test('Orchestrator & GetAvailableModels resolution: maps M667/M681/gemini-flash-
   assert.equal(workerOffline.variantKey, 'gemini-4-hydrogen:orchestrator');
   assert.equal(workerOffline.variantLabel, 'Gemini 4 Hydrogen (Orchestrator)');
 
-  const m667Bucket = resolveModelUsageBucket({ model: 'MODEL_PLACEHOLDER_M667', modelLabel: 'MODEL_PLACEHOLDER_M667' }, configs, availDetails);
+  const m667Bucket = resolveModelUsageBucket(
+    { model: 'MODEL_PLACEHOLDER_M667', modelLabel: 'MODEL_PLACEHOLDER_M667' },
+    configs,
+    availDetails
+  );
   assert.equal(m667Bucket.modelKey, 'orchestrator');
   assert.equal(m667Bucket.modelLabel, 'Orchestrator');
   assert.equal(m667Bucket.variantKey, 'orchestrator:carbon');
@@ -4588,40 +6005,82 @@ test('Orchestrator & GetAvailableModels resolution: maps M667/M681/gemini-flash-
   assert.equal(orchOffline.variantKey, 'orchestrator:carbon');
   assert.equal(orchOffline.variantLabel, 'Orchestrator (Carbon)');
 
-  const cliOrchCarbon = resolveModelUsageBucket({ model: 'gemini-pro-orchestrator' }, configs, availDetails);
+  const cliOrchCarbon = resolveModelUsageBucket(
+    { model: 'gemini-pro-orchestrator' },
+    configs,
+    availDetails
+  );
   assert.equal(cliOrchCarbon.modelKey, 'orchestrator');
   assert.equal(cliOrchCarbon.variantKey, 'orchestrator:carbon');
   assert.equal(cliOrchCarbon.variantLabel, 'Orchestrator (Carbon)');
 
-  const orchArgon = resolveModelUsageBucket({ model: 'gemini-pro-orchestrator-argon' }, configs, availDetails);
+  const orchArgon = resolveModelUsageBucket(
+    { model: 'gemini-pro-orchestrator-argon' },
+    configs,
+    availDetails
+  );
   assert.equal(orchArgon.modelKey, 'orchestrator');
   assert.equal(orchArgon.variantKey, 'orchestrator:argon');
   assert.equal(orchArgon.variantLabel, 'Orchestrator (Argon)');
 
-  const futureDyn = resolveModelUsageBucket({ model: 'MODEL_PLACEHOLDER_M999' }, configs, availDetails);
+  const futureDyn = resolveModelUsageBucket(
+    { model: 'MODEL_PLACEHOLDER_M999' },
+    configs,
+    availDetails
+  );
   assert.equal(futureDyn.modelKey, 'gemini-4-hydrogen');
   assert.equal(futureDyn.variantKey, 'gemini-4-hydrogen:xhigh');
 
   assert.equal(getModelChartColor('orchestrator', 0, { theme: 'dark' }), '#f472b6');
-  assert.notEqual(getModelChartColor('orchestrator:carbon', 0, { theme: 'dark' }), getModelChartColor('orchestrator:argon', 1, { theme: 'dark' }));
-  assert.notEqual(getModelChartColor('gemini-4-hydrogen:orchestrator', 0, { theme: 'dark' }), getModelChartColor('gemini-4-hydrogen:xhigh', 1, { theme: 'dark' }));
+  assert.notEqual(
+    getModelChartColor('orchestrator:carbon', 0, { theme: 'dark' }),
+    getModelChartColor('orchestrator:argon', 1, { theme: 'dark' })
+  );
+  assert.notEqual(
+    getModelChartColor('gemini-4-hydrogen:orchestrator', 0, { theme: 'dark' }),
+    getModelChartColor('gemini-4-hydrogen:xhigh', 1, { theme: 'dark' })
+  );
 
-  const win = summarizeModelUsageWindow({
-    '2026-11-17': {
-      'orchestrator:carbon': { total: 500, input: 100, cache: 350, output: 50, steps: 2 },
-      'orchestrator:argon': { total: 300, input: 100, cache: 150, output: 50, steps: 1 },
-      'gemini-4-hydrogen:orchestrator': { total: 200, input: 50, cache: 100, output: 50, steps: 2 }
+  const win = summarizeModelUsageWindow(
+    {
+      '2026-11-17': {
+        'orchestrator:carbon': { total: 500, input: 100, cache: 350, output: 50, steps: 2 },
+        'orchestrator:argon': { total: 300, input: 100, cache: 150, output: 50, steps: 1 },
+        'gemini-4-hydrogen:orchestrator': {
+          total: 200,
+          input: 50,
+          cache: 100,
+          output: 50,
+          steps: 2
+        }
+      }
+    },
+    {
+      periodDays: 7,
+      endDate: '2026-11-18',
+      groupBy: 'model',
+      modelMetaByKey: {
+        'orchestrator:carbon': {
+          modelKey: 'orchestrator',
+          modelLabel: 'Orchestrator',
+          variantKey: 'orchestrator:carbon',
+          variantLabel: 'Orchestrator (Carbon)'
+        },
+        'orchestrator:argon': {
+          modelKey: 'orchestrator',
+          modelLabel: 'Orchestrator',
+          variantKey: 'orchestrator:argon',
+          variantLabel: 'Orchestrator (Argon)'
+        },
+        'gemini-4-hydrogen:orchestrator': {
+          modelKey: 'gemini-4-hydrogen',
+          modelLabel: 'Gemini 4 Hydrogen',
+          variantKey: 'gemini-4-hydrogen:orchestrator',
+          variantLabel: 'Gemini 4 Hydrogen (Orchestrator)'
+        }
+      }
     }
-  }, {
-    periodDays: 7,
-    endDate: '2026-11-18',
-    groupBy: 'model',
-    modelMetaByKey: {
-      'orchestrator:carbon': { modelKey: 'orchestrator', modelLabel: 'Orchestrator', variantKey: 'orchestrator:carbon', variantLabel: 'Orchestrator (Carbon)' },
-      'orchestrator:argon': { modelKey: 'orchestrator', modelLabel: 'Orchestrator', variantKey: 'orchestrator:argon', variantLabel: 'Orchestrator (Argon)' },
-      'gemini-4-hydrogen:orchestrator': { modelKey: 'gemini-4-hydrogen', modelLabel: 'Gemini 4 Hydrogen', variantKey: 'gemini-4-hydrogen:orchestrator', variantLabel: 'Gemini 4 Hydrogen (Orchestrator)' }
-    }
-  });
+  );
   assert.equal(win.legend.length, 2);
   assert.equal(win.legend[0].label, 'Orchestrator');
   assert.equal(win.legend[0].tokens, 800);
@@ -4635,21 +6094,57 @@ test('PR #30 supplement: archive dirty key re-bucketing, existing modelExactId l
   const path = require('node:path');
   const { DatabaseSync } = require('node:sqlite');
   const { resolveModelUsageBucket, lookupModelDisplayLabel } = require('../lib/meter-core');
-  const { buildDailyModelBreakdown, needsDbLabelEnrichment, backfillMissingModelsFromConversationDb } = require('../lib/meter-collector');
+  const {
+    buildDailyModelBreakdown,
+    needsDbLabelEnrichment,
+    backfillMissingModelsFromConversationDb
+  } = require('../lib/meter-collector');
 
-  assert.equal(lookupModelDisplayLabel({ model: 'gemini-flash-worker-agy' }), 'Gemini 4 Hydrogen (Orchestrator)');
-  assert.equal(lookupModelDisplayLabel({ modelExactId: 'MODEL_PLACEHOLDER_M669' }), 'Gemini 4 Hydrogen (Orchestrator)');
-  assert.equal(lookupModelDisplayLabel({ model: 'model_placeholder_m667' }), 'Orchestrator (Carbon)');
+  assert.equal(
+    lookupModelDisplayLabel({ model: 'gemini-flash-worker-agy' }),
+    'Gemini 4 Hydrogen (Orchestrator)'
+  );
+  assert.equal(
+    lookupModelDisplayLabel({ modelExactId: 'MODEL_PLACEHOLDER_M669' }),
+    'Gemini 4 Hydrogen (Orchestrator)'
+  );
+  assert.equal(
+    lookupModelDisplayLabel({ model: 'model_placeholder_m667' }),
+    'Orchestrator (Carbon)'
+  );
   assert.equal(lookupModelDisplayLabel({ model: 'placeholder-m668' }), 'Orchestrator (Argon)');
   assert.equal(lookupModelDisplayLabel({ model: 'placeholder-m681' }), 'Orchestrator (Argon)');
-  assert.equal(resolveModelUsageBucket({ model: 'MODEL_PLACEHOLDER_M668' }).variantLabel, 'Orchestrator (Argon)');
+  assert.equal(
+    resolveModelUsageBucket({ model: 'MODEL_PLACEHOLDER_M668' }).variantLabel,
+    'Orchestrator (Argon)'
+  );
 
   const archiveV2 = {
     modelMetaByKey: {
-      'placeholder-m402': { modelKey: 'placeholder-m402', modelLabel: 'placeholder-m402', variantKey: 'placeholder-m402', variantLabel: 'placeholder-m402' },
-      'gemini-flash-worker-agy': { modelKey: 'gemini-flash-worker-agy', modelLabel: 'gemini-flash-worker-agy', variantKey: 'gemini-flash-worker-agy', variantLabel: 'gemini-flash-worker-agy' },
-      'model_placeholder_m667': { modelKey: 'model_placeholder_m667', modelLabel: 'model_placeholder_m667', variantKey: 'model_placeholder_m667', variantLabel: 'model_placeholder_m667' },
-      'placeholder-m681': { modelKey: 'placeholder-m681', modelLabel: 'placeholder-m681', variantKey: 'placeholder-m681', variantLabel: 'placeholder-m681' }
+      'placeholder-m402': {
+        modelKey: 'placeholder-m402',
+        modelLabel: 'placeholder-m402',
+        variantKey: 'placeholder-m402',
+        variantLabel: 'placeholder-m402'
+      },
+      'gemini-flash-worker-agy': {
+        modelKey: 'gemini-flash-worker-agy',
+        modelLabel: 'gemini-flash-worker-agy',
+        variantKey: 'gemini-flash-worker-agy',
+        variantLabel: 'gemini-flash-worker-agy'
+      },
+      model_placeholder_m667: {
+        modelKey: 'model_placeholder_m667',
+        modelLabel: 'model_placeholder_m667',
+        variantKey: 'model_placeholder_m667',
+        variantLabel: 'model_placeholder_m667'
+      },
+      'placeholder-m681': {
+        modelKey: 'placeholder-m681',
+        modelLabel: 'placeholder-m681',
+        variantKey: 'placeholder-m681',
+        variantLabel: 'placeholder-m681'
+      }
     },
     dailyModelMapBySource: {
       desktop: {
@@ -4657,7 +6152,7 @@ test('PR #30 supplement: archive dirty key re-bucketing, existing modelExactId l
           'placeholder-m402': { total: 1000, input: 300, cache: 600, output: 100, steps: 2 },
           'claude-opus-5-5:high': { total: 500, input: 100, cache: 350, output: 50, steps: 1 },
           'gemini-flash-worker-agy': { total: 800, input: 200, cache: 500, output: 100, steps: 3 },
-          'model_placeholder_m667': { total: 400, input: 100, cache: 250, output: 50, steps: 1 }
+          model_placeholder_m667: { total: 400, input: 100, cache: 250, output: 50, steps: 1 }
         }
       },
       cli: {
@@ -4673,7 +6168,9 @@ test('PR #30 supplement: archive dirty key re-bucketing, existing modelExactId l
     matchedTranscriptReqs: new Set(),
     matchedLedgerKeys: new Set(),
     resolveLedgerCallDate: () => null,
-    mergedDesktop: { '2026-11-10': { total: 2700, input: 700, cache: 1700, output: 300, steps: 7 } },
+    mergedDesktop: {
+      '2026-11-10': { total: 2700, input: 700, cache: 1700, output: 300, steps: 7 }
+    },
     mergedCli: { '2026-11-10': { total: 300, input: 80, cache: 180, output: 40, steps: 1 } },
     mergedLegacyUnallocated: {},
     archiveV2,
@@ -4686,21 +6183,51 @@ test('PR #30 supplement: archive dirty key re-bucketing, existing modelExactId l
   assert.equal(dayAll['gemini-flash-worker-agy'], undefined);
   assert.equal(dayAll['model_placeholder_m667'], undefined);
   assert.equal(dayAll['placeholder-m681'], undefined);
-  assert.deepEqual(dayAll['claude-opus-5-5:high'], { total: 1500, input: 400, cache: 950, output: 150, steps: 3 });
-  assert.deepEqual(dayAll['gemini-4-hydrogen:orchestrator'], { total: 800, input: 200, cache: 500, output: 100, steps: 3 });
-  assert.deepEqual(dayAll['orchestrator:carbon'], { total: 400, input: 100, cache: 250, output: 50, steps: 1 });
-  assert.deepEqual(dayAll['orchestrator:argon'], { total: 300, input: 80, cache: 180, output: 40, steps: 1 });
+  assert.deepEqual(dayAll['claude-opus-5-5:high'], {
+    total: 1500,
+    input: 400,
+    cache: 950,
+    output: 150,
+    steps: 3
+  });
+  assert.deepEqual(dayAll['gemini-4-hydrogen:orchestrator'], {
+    total: 800,
+    input: 200,
+    cache: 500,
+    output: 100,
+    steps: 3
+  });
+  assert.deepEqual(dayAll['orchestrator:carbon'], {
+    total: 400,
+    input: 100,
+    cache: 250,
+    output: 50,
+    steps: 1
+  });
+  assert.deepEqual(dayAll['orchestrator:argon'], {
+    total: 300,
+    input: 80,
+    cache: 180,
+    output: 40,
+    steps: 1
+  });
 
-  const sumVals = Object.values(dayAll).reduce((acc, r) => ({
-    total: acc.total + r.total,
-    input: acc.input + r.input,
-    cache: acc.cache + r.cache,
-    output: acc.output + r.output,
-    steps: acc.steps + r.steps
-  }), { total: 0, input: 0, cache: 0, output: 0, steps: 0 });
+  const sumVals = Object.values(dayAll).reduce(
+    (acc, r) => ({
+      total: acc.total + r.total,
+      input: acc.input + r.input,
+      cache: acc.cache + r.cache,
+      output: acc.output + r.output,
+      steps: acc.steps + r.steps
+    }),
+    { total: 0, input: 0, cache: 0, output: 0, steps: 0 }
+  );
   assert.deepEqual(sumVals, { total: 3000, input: 780, cache: 1880, output: 340, steps: 8 });
   assert.equal(breakdown.modelMetaByKey['placeholder-m402'], undefined);
-  assert.equal(breakdown.modelMetaByKey['claude-opus-5-5:high'].variantLabel, 'Claude Opus 5.5 (High)');
+  assert.equal(
+    breakdown.modelMetaByKey['claude-opus-5-5:high'].variantLabel,
+    'Claude Opus 5.5 (High)'
+  );
 
   const recNeedLabel = {
     tot: 500,
@@ -4712,12 +6239,22 @@ test('PR #30 supplement: archive dirty key re-bucketing, existing modelExactId l
     streamingSec: 1.25
   };
   assert.equal(needsDbLabelEnrichment(recNeedLabel), true);
-  assert.equal(needsDbLabelEnrichment({ tot: 500, model: 'gemini-flash-worker-agy', modelLabel: 'Gemini 4 Hydrogen (Orchestrator)' }), false);
+  assert.equal(
+    needsDbLabelEnrichment({
+      tot: 500,
+      model: 'gemini-flash-worker-agy',
+      modelLabel: 'Gemini 4 Hydrogen (Orchestrator)'
+    }),
+    false
+  );
 
   const encVarint = (n) => {
     let v = BigInt(n >>> 0);
     const out = [];
-    while (v >= 0x80n) { out.push(Number((v & 0x7fn) | 0x80n)); v >>= 7n; }
+    while (v >= 0x80n) {
+      out.push(Number((v & 0x7fn) | 0x80n));
+      v >>= 7n;
+    }
     out.push(Number(v));
     return Buffer.from(out);
   };
@@ -4727,7 +6264,13 @@ test('PR #30 supplement: archive dirty key re-bucketing, existing modelExactId l
   };
   const encVi = (f, v) => Buffer.concat([encVarint((f << 3) | 0), encVarint(v)]);
   const metaBlob = Buffer.concat([
-    encLen(1, Buffer.concat([encLen(19, 'gemini-flash-worker-agy'), encLen(21, 'Gemini 4 Hydrogen (Orchestrator)')])),
+    encLen(
+      1,
+      Buffer.concat([
+        encLen(19, 'gemini-flash-worker-agy'),
+        encLen(21, 'Gemini 4 Hydrogen (Orchestrator)')
+      ])
+    ),
     encVi(2, 1)
   ]);
 
@@ -4747,7 +6290,11 @@ test('PR #30 supplement: archive dirty key re-bucketing, existing modelExactId l
     assert.equal(recNeedLabel.modelExactId, 'MODEL_PLACEHOLDER_M669');
     assert.equal(recNeedLabel.ttftSec, 0.45);
   } finally {
-    if (db) { try { db.close(); } catch {} }
+    if (db) {
+      try {
+        db.close();
+      } catch {}
+    }
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
@@ -4762,9 +6309,16 @@ test('v0.8.8 i18n/货币基础能力: 48国预设含完整 nameTw/nameEn 且无�
   assert.ok(SUBSCRIPTION_REGIONS_PRESET.length >= 40);
   const simpChars = /[国韩亚欧乌罗马联东陆区宾兰达尔义]/;
   for (const r of SUBSCRIPTION_REGIONS_PRESET) {
-    assert.ok(r.nameEn && /^[ -~]+$/.test(r.nameEn), `preset ${r.id} missing pure ASCII nameEn: ${r.nameEn}`);
+    assert.ok(
+      r.nameEn && /^[ -~]+$/.test(r.nameEn),
+      `preset ${r.id} missing pure ASCII nameEn: ${r.nameEn}`
+    );
     assert.ok(r.nameTw && r.nameTw.length > 0, `preset ${r.id} missing nameTw`);
-    assert.equal(simpChars.test(r.nameTw), false, `preset ${r.id} nameTw has simplified chars: ${r.nameTw}`);
+    assert.equal(
+      simpChars.test(r.nameTw),
+      false,
+      `preset ${r.id} nameTw has simplified chars: ${r.nameTw}`
+    );
   }
   assert.equal(findRegionPreset('United States (US)')?.id, 'US');
   assert.equal(findRegionPreset('美國 (USD)')?.id, 'US');
@@ -4775,7 +6329,10 @@ test('v0.8.8 i18n/货币基础能力: 48国预设含完整 nameTw/nameEn 且无�
   assert.equal(convertCurrency(1, 'USD', 'HKD'), Number((6.72 / 0.857).toFixed(2)));
   assert.equal(convertCurrency(158, 'HKD', 'USD'), Number(((158 * 0.857) / 6.72).toFixed(2)));
 
-  const norm = normalizeTokenHistoryPayload({ dailyMap: {}, dailyMapBySource: { all: {}, desktop: {}, cli: {} } });
+  const norm = normalizeTokenHistoryPayload({
+    dailyMap: {},
+    dailyMapBySource: { all: {}, desktop: {}, cli: {} }
+  });
   assert.equal(norm.currentPeriod.periodType, 'calendar_month');
   assert.doesNotMatch(norm.currentPeriod.label, /[\u4e00-\u9fff]/);
 });
@@ -4893,13 +6450,48 @@ test('PR #37 核心遥测回归：cacheCreationInputTokens 归口、流式 warmi
   const t0 = 1700000000000;
   const timing = core.summarizeTurnTiming({
     steps: [
-      { userInput: { text: 'run checks' }, metadata: { createdAt: new Date(t0).toISOString(), executionId: 'ex-1' } },
-      { metadata: { toolCall: { name: 'run1' }, startedAt: new Date(t0 + 2000).toISOString(), completedAt: new Date(t0 + 6000).toISOString(), executionId: 'ex-1' }, status: 'DONE' },
-      { metadata: { toolCall: { name: 'run2' }, startedAt: new Date(t0 + 3000).toISOString(), completedAt: new Date(t0 + 7000).toISOString(), executionId: 'ex-1' }, status: 'DONE' },
-      { plannerResponse: { text: 'done' }, metadata: { createdAt: new Date(t0 + 7500).toISOString(), completedAt: new Date(t0 + 10000).toISOString(), executionId: 'ex-1' }, status: 'DONE' }
+      {
+        userInput: { text: 'run checks' },
+        metadata: { createdAt: new Date(t0).toISOString(), executionId: 'ex-1' }
+      },
+      {
+        metadata: {
+          toolCall: { name: 'run1' },
+          startedAt: new Date(t0 + 2000).toISOString(),
+          completedAt: new Date(t0 + 6000).toISOString(),
+          executionId: 'ex-1'
+        },
+        status: 'DONE'
+      },
+      {
+        metadata: {
+          toolCall: { name: 'run2' },
+          startedAt: new Date(t0 + 3000).toISOString(),
+          completedAt: new Date(t0 + 7000).toISOString(),
+          executionId: 'ex-1'
+        },
+        status: 'DONE'
+      },
+      {
+        plannerResponse: { text: 'done' },
+        metadata: {
+          createdAt: new Date(t0 + 7500).toISOString(),
+          completedAt: new Date(t0 + 10000).toISOString(),
+          executionId: 'ex-1'
+        },
+        status: 'DONE'
+      }
     ],
     generatorMetadata: [
-      { executionId: 'ex-1', stepIndices: [3], chatModel: { timeToFirstToken: '1.0s', streamingDuration: '1.5s', usage: { outputTokens: 250 } } }
+      {
+        executionId: 'ex-1',
+        stepIndices: [3],
+        chatModel: {
+          timeToFirstToken: '1.0s',
+          streamingDuration: '1.5s',
+          usage: { outputTokens: 250 }
+        }
+      }
     ],
     cascadeStatus: 'CASCADE_RUN_STATUS_IDLE',
     nowMs: t0 + 10000
@@ -4926,12 +6518,19 @@ test('compact & checkpoint 核心因果判定：检查点切片、摘要调用�
 
   const overflowErr = {
     errorMessage: {
-      error: { shortError: 'The input token count exceeds the maximum number of tokens allowed 256000.' }
+      error: {
+        shortError: 'The input token count exceeds the maximum number of tokens allowed 256000.'
+      }
     }
   };
 
   const stepsAfterCompact = [
-    { userInput: { userResponse: 'x'.repeat(40000), media: [{ uri: 'file:///old.txt', mimeType: 'text/plain' }] } },
+    {
+      userInput: {
+        userResponse: 'x'.repeat(40000),
+        media: [{ uri: 'file:///old.txt', mimeType: 'text/plain' }]
+      }
+    },
     { plannerResponse: { response: 'y'.repeat(40000), thinking: 't'.repeat(10000) } },
     overflowErr,
     {
@@ -4949,7 +6548,10 @@ test('compact & checkpoint 核心因果判定：检查点切片、摘要调用�
   assert.equal(s1.currentError, null, '成功的检查点应清除此前的超限错误');
   assert.ok(s1.postCheckpoint, '应生成压缩后活跃切片');
   assert.deepEqual(s1.postCheckpoint.mediaRefs, {}, '检查点之前的旧附件引用不应计入压缩后窗口');
-  assert.ok(s1.postCheckpoint.textTotal.chars < 200, '压缩后切片仅包含检查点摘要文本，不包含前序 80K 历史');
+  assert.ok(
+    s1.postCheckpoint.textTotal.chars < 200,
+    '压缩后切片仅包含检查点摘要文本，不包含前序 80K 历史'
+  );
   assert.ok(s1.total.chars > 80000, '全量累计统计仍完整保留整场历史');
 
   const stepsFailedCompact = [
@@ -5034,7 +6636,11 @@ test('compact & checkpoint 核心因果判定：检查点切片、摘要调用�
     { status: 'CORTEX_STEP_STATUS_RUNNING', checkpoint: { sessionSummary: '' } }
   ];
   const sRunning = analyzeSteps(runningSteps);
-  assert.equal(sRunning.lastCheckpointIndex, 3, 'RUNNING 状态的摘要检查点未落盘前不得提前推进 lastCheckpointIndex');
+  assert.equal(
+    sRunning.lastCheckpointIndex,
+    3,
+    'RUNNING 状态的摘要检查点未落盘前不得提前推进 lastCheckpointIndex'
+  );
   assert.equal(sRunning.inProgressCheckpointIndex, 7, '应准确暴露进行中的 checkpoint 步序');
   assert.equal(sRunning.checkpointCount, 1);
 
@@ -5051,33 +6657,72 @@ test('compact & checkpoint 核心因果判定：检查点切片、摘要调用�
 test('detectContextChangeEvents 准确识别五类上下文变化事件及前后 Token', () => {
   const { detectContextChangeEvents } = require('../lib/meter-core');
   const steps = [
-    { userInput: { userResponse: 'initial prompt', media: [{ uri: 'file:///a.md', bytes: 4000 }] }, createdAt: '2026-11-22T01:00:00Z' },
+    {
+      userInput: { userResponse: 'initial prompt', media: [{ uri: 'file:///a.md', bytes: 4000 }] },
+      createdAt: '2026-11-22T01:00:00Z'
+    },
     { plannerResponse: { response: 'ok' }, createdAt: '2026-11-22T01:00:05Z' },
     { checkpoint: { sessionSummary: 'compact summary' }, createdAt: '2026-11-22T01:01:00Z' },
-    { systemMessage: { systemMessage: '[POST-COMPACT REHYDRATION v1] ' + 'x'.repeat(1600) }, createdAt: '2026-11-22T01:01:10Z' },
-    { prune: { beforeTokens: 48000, afterTokens: 22000, reason: 'tool_trim' }, createdAt: '2026-11-22T01:02:00Z' },
+    {
+      systemMessage: { systemMessage: '[POST-COMPACT REHYDRATION v1] ' + 'x'.repeat(1600) },
+      createdAt: '2026-11-22T01:01:10Z'
+    },
+    {
+      prune: { beforeTokens: 48000, afterTokens: 22000, reason: 'tool_trim' },
+      createdAt: '2026-11-22T01:02:00Z'
+    },
     { modeChange: { from: 'planning', to: 'execution' }, createdAt: '2026-11-22T01:03:00Z' },
-    { modelChange: { from: 'Gemini 4 Carbon', to: 'Gemini 4 Hydrogen' }, createdAt: '2026-11-22T01:04:00Z' }
+    {
+      modelChange: { from: 'Gemini 4 Carbon', to: 'Gemini 4 Hydrogen' },
+      createdAt: '2026-11-22T01:04:00Z'
+    }
   ];
   const calls = [
-    { callId: 'c1', stepIndex: 1, timestamp: Date.parse('2026-11-22T01:00:05Z'), modelExactId: 'gemini-4-carbon-high', modelLabel: 'Gemini 4 Carbon (High)', effort: 'High', inputTokens: 120000, totalInputTokens: 120000 },
-    { callId: 'c2', stepIndex: 3, timestamp: Date.parse('2026-11-22T01:01:12Z'), modelExactId: 'gemini-4-carbon-high', modelLabel: 'Gemini 4 Carbon (High)', effort: 'High', inputTokens: 14500, totalInputTokens: 14500 },
-    { callId: 'c3', stepIndex: 7, timestamp: Date.parse('2026-11-22T01:04:10Z'), modelExactId: 'gemini-4-hydrogen-low', modelLabel: 'Gemini 4 Hydrogen (Low)', effort: 'Low', inputTokens: 16200, totalInputTokens: 16200 }
+    {
+      callId: 'c1',
+      stepIndex: 1,
+      timestamp: Date.parse('2026-11-22T01:00:05Z'),
+      modelExactId: 'gemini-4-carbon-high',
+      modelLabel: 'Gemini 4 Carbon (High)',
+      effort: 'High',
+      inputTokens: 120000,
+      totalInputTokens: 120000
+    },
+    {
+      callId: 'c2',
+      stepIndex: 3,
+      timestamp: Date.parse('2026-11-22T01:01:12Z'),
+      modelExactId: 'gemini-4-carbon-high',
+      modelLabel: 'Gemini 4 Carbon (High)',
+      effort: 'High',
+      inputTokens: 14500,
+      totalInputTokens: 14500
+    },
+    {
+      callId: 'c3',
+      stepIndex: 7,
+      timestamp: Date.parse('2026-11-22T01:04:10Z'),
+      modelExactId: 'gemini-4-hydrogen-low',
+      modelLabel: 'Gemini 4 Hydrogen (Low)',
+      effort: 'Low',
+      inputTokens: 16200,
+      totalInputTokens: 16200
+    }
   ];
   const events = detectContextChangeEvents(steps, calls);
-  const types = new Set(events.map(e => e.type));
+  const types = new Set(events.map((e) => e.type));
   assert.equal(types.has('compaction'), true, '应识别 compaction');
   assert.equal(types.has('inject'), true, '应识别 inject');
   assert.equal(types.has('prune'), true, '应识别 prune');
   assert.equal(types.has('mode'), true, '应识别 mode');
   assert.equal(types.has('model'), true, '应识别 model');
-  const cpEv = events.find(e => e.type === 'compaction');
+  const cpEv = events.find((e) => e.type === 'compaction');
   assert.equal(cpEv.beforeTokens, 120000);
   assert.equal(cpEv.afterTokens, 14500);
   assert.equal(cpEv.deltaTokens, 14500 - 120000);
-  const injEv = events.find(e => e.type === 'inject' && e.stepIndex === 3);
+  const injEv = events.find((e) => e.type === 'inject' && e.stepIndex === 3);
   assert.ok(injEv && injEv.deltaTokens > 100);
-  const prEv = events.find(e => e.type === 'prune');
+  const prEv = events.find((e) => e.type === 'prune');
   assert.equal(prEv.beforeTokens, 48000);
   assert.equal(prEv.afterTokens, 22000);
 });
@@ -5092,9 +6737,17 @@ test('会话深度剖析: analyzeSteps 细分注入/技能, 命令行脱敏与�
   } = require('../lib/meter-core');
 
   const steps = [
-    { type: 'SYSTEM_MESSAGE', systemMessage: { content: '<RULE[AGENTS.md]> keep clean ' + 'x'.repeat(200) } },
+    {
+      type: 'SYSTEM_MESSAGE',
+      systemMessage: { content: '<RULE[AGENTS.md]> keep clean ' + 'x'.repeat(200) }
+    },
     { userInput: { userResponse: '请检查 <skills>gdrive</skills> 并执行修复' } },
-    { tool_calls: [{ name: 'read_file', args: { Path: '"C:/Users/demo/.gemini/skills/gdrive/SKILL.md"' } }], generic: { ok: true, content: 'skill body '.repeat(30) } },
+    {
+      tool_calls: [
+        { name: 'read_file', args: { Path: '"C:/Users/demo/.gemini/skills/gdrive/SKILL.md"' } }
+      ],
+      generic: { ok: true, content: 'skill body '.repeat(30) }
+    },
     { plannerResponse: { response: '完成', thinking: '分析完成' } }
   ];
   const analyzed = analyzeSteps(steps);
@@ -5106,39 +6759,73 @@ test('会话深度剖析: analyzeSteps 细分注入/技能, 命令行脱敏与�
 
   const comp = buildSessionCompositionBreakdown(analyzed, { actual: 1850 });
   assert.ok(Array.isArray(comp.items));
-  assert.equal(comp.items.find(x => x.key === 'injections').count, analyzed.compositionSubgroups.injectionCount);
+  assert.equal(
+    comp.items.find((x) => x.key === 'injections').count,
+    analyzed.compositionSubgroups.injectionCount
+  );
   assert.equal(comp.actualTokens, 1850);
   assert.equal(comp.diffTokens, 1850 - comp.estimatedTotalMedian);
 
-  const rawCmd = 'cd "D:/proj" && GCLI_ACCESS_TOKEN=ya29.secret_abc123456 node cli.js --token sk-test999999999 --api-key=secretXYZ https://x.dev?access_token=abc123';
+  const rawCmd =
+    'cd "D:/proj" && GCLI_ACCESS_TOKEN=ya29.secret_abc123456 node cli.js --token sk-test999999999 --api-key=secretXYZ https://x.dev?access_token=abc123';
   const safeCmd = sanitizeCommandPreview(rawCmd);
   assert.equal(safeCmd.includes('ya29.secret_abc123456'), false);
   assert.equal(safeCmd.includes('sk-test999999999'), false);
   assert.equal(safeCmd.includes('secretXYZ'), false);
   assert.equal(safeCmd.includes('abc123'), false);
-  assert.equal(extractCommandProgram('cd /app && AGY_ACCOUNT=work pwsh -NoProfile -File run.ps1'), 'pwsh');
+  assert.equal(
+    extractCommandProgram('cd /app && AGY_ACCOUNT=work pwsh -NoProfile -File run.ps1'),
+    'pwsh'
+  );
 
   const t1Calls = [
     {
-      callId: 'c1', stepIndex: 1, timestamp: 1000000, model: 'gemini-4',
-      inputTokens: 10000, cacheReadTokens: 0, outputTokens: 200,
-      ttftSec: 1.2, streamingSec: 4.0, durationSec: 5.2
+      callId: 'c1',
+      stepIndex: 1,
+      timestamp: 1000000,
+      model: 'gemini-4',
+      inputTokens: 10000,
+      cacheReadTokens: 0,
+      outputTokens: 200,
+      ttftSec: 1.2,
+      streamingSec: 4.0,
+      durationSec: 5.2
     },
     {
-      callId: 'c2', stepIndex: 3, timestamp: 1012000, model: 'gemini-4',
-      inputTokens: 2000, cacheReadTokens: 16000, outputTokens: 300,
-      ttftSec: 0.8, streamingSec: 6.0, durationSec: 6.8
+      callId: 'c2',
+      stepIndex: 3,
+      timestamp: 1012000,
+      model: 'gemini-4',
+      inputTokens: 2000,
+      cacheReadTokens: 16000,
+      outputTokens: 300,
+      ttftSec: 0.8,
+      streamingSec: 6.0,
+      durationSec: 6.8
     },
     {
-      callId: 'sub1', cascadeId: 'child-1', agentRole: 'subagent', parentStepIndex: 2,
-      subagentType: 'research', attributionConfidence: 'verified_tool_output',
-      stepIndex: 0, timestamp: 1005000, model: 'gemini-4-flash',
-      inputTokens: 1500, cacheReadTokens: 500, outputTokens: 100,
-      ttftSec: 0.5, streamingSec: 1.5, durationSec: 2.0
+      callId: 'sub1',
+      cascadeId: 'child-1',
+      agentRole: 'subagent',
+      parentStepIndex: 2,
+      subagentType: 'research',
+      attributionConfidence: 'verified_tool_output',
+      stepIndex: 0,
+      timestamp: 1005000,
+      model: 'gemini-4-flash',
+      inputTokens: 1500,
+      cacheReadTokens: 500,
+      outputTokens: 100,
+      ttftSec: 0.5,
+      streamingSec: 1.5,
+      durationSec: 2.0
     }
   ];
   const grouped = groupSessionCallsByTurns(
-    [{ stepIndex: 0, timestamp: 999000, preview: 'turn 1' }, { stepIndex: 3, timestamp: 1011000, preview: 'turn 2' }],
+    [
+      { stepIndex: 0, timestamp: 999000, preview: 'turn 1' },
+      { stepIndex: 3, timestamp: 1011000, preview: 'turn 2' }
+    ],
     t1Calls,
     { cascadeId: 'main-1', toolExecEvents: [{ stepIndex: 2, durationSec: 3.5 }] }
   );
@@ -5159,13 +6846,20 @@ test('会话深度剖析: analyzeSteps 细分注入/技能, 命令行脱敏与�
 });
 
 test('evaluateSessionRuntimeStatus: 4 态转换与跨模型压缩 / 重试 / 断连 / 用户取消判定', () => {
-  const { evaluateSessionRuntimeStatus, computeContextSegments, groupSessionCallsByTurns } = require('../lib/meter-core');
+  const {
+    evaluateSessionRuntimeStatus,
+    computeContextSegments,
+    groupSessionCallsByTurns
+  } = require('../lib/meter-core');
 
   assert.equal(evaluateSessionRuntimeStatus({}).state, 'idle');
   assert.equal(evaluateSessionRuntimeStatus({ isGenerating: true, waitSec: 12 }).state, 'running');
   assert.equal(evaluateSessionRuntimeStatus({ isGenerating: true, waitSec: 65 }).state, 'slow');
 
-  const crossCompact = evaluateSessionRuntimeStatus({ isCompacting: true, compactCrossModel: true });
+  const crossCompact = evaluateSessionRuntimeStatus({
+    isCompacting: true,
+    compactCrossModel: true
+  });
   assert.equal(crossCompact.state, 'slow');
   assert.equal(crossCompact.reasonCode, 'compact_kv_recompute');
   assert.match(crossCompact.detail, /KV 缓存重算/);
@@ -5178,9 +6872,20 @@ test('evaluateSessionRuntimeStatus: 4 态转换与跨模型压缩 / 重试 / 断
   assert.equal(evaluateSessionRuntimeStatus({ disconnectedSec: 15 }).state, 'error');
   assert.equal(evaluateSessionRuntimeStatus({ isOffline: true }).state, 'error');
   assert.equal(evaluateSessionRuntimeStatus({ lastError: '502 Bad Gateway' }).state, 'error');
-  assert.equal(evaluateSessionRuntimeStatus({ lastError: 'User canceled', isUserCanceled: true }).state, 'idle');
+  assert.equal(
+    evaluateSessionRuntimeStatus({ lastError: 'User canceled', isUserCanceled: true }).state,
+    'idle'
+  );
 
-  const segWarn = computeContextSegments({ inputTokens: 20000, cacheCreationInputTokens: 5000, cacheReadTokens: 135000, outputTokens: 2000 }, 200000);
+  const segWarn = computeContextSegments(
+    {
+      inputTokens: 20000,
+      cacheCreationInputTokens: 5000,
+      cacheReadTokens: 135000,
+      outputTokens: 2000
+    },
+    200000
+  );
   assert.equal(segWarn.hasCacheWrite, true);
   assert.equal(segWarn.usedPct, 81);
   assert.equal(segWarn.thresholdLevel, 'warning');
@@ -5192,10 +6897,28 @@ test('evaluateSessionRuntimeStatus: 4 态转换与跨模型压缩 / 重试 / 断
 
   const groupedCollab = groupSessionCallsByTurns(
     [{ stepIndex: 0, timestamp: 1000, preview: 'run' }],
-    [{ callId: 'c-main', stepIndex: 1, inputTokens: 100, cacheReadTokens: 50, outputTokens: 20, timestamp: 2000 }],
+    [
+      {
+        callId: 'c-main',
+        stepIndex: 1,
+        inputTokens: 100,
+        cacheReadTokens: 50,
+        outputTokens: 20,
+        timestamp: 2000
+      }
+    ],
     {
       cascadeId: 'sess-x',
-      taskEvents: [{ stepIndex: 2, toolName: 'manage_task', role: 'planner', summary: 'update task', status: 'completed', timestamp: 3000 }]
+      taskEvents: [
+        {
+          stepIndex: 2,
+          toolName: 'manage_task',
+          role: 'planner',
+          summary: 'update task',
+          status: 'completed',
+          timestamp: 3000
+        }
+      ]
     }
   );
   assert.equal(groupedCollab.agentFleetSummary.hasTaskDependencyDag, false);
@@ -5206,7 +6929,12 @@ test('evaluateSessionRuntimeStatus: 4 态转换与跨模型压缩 / 重试 / 断
 });
 
 test('PR #36 图像解析性能：WebP (VP8 / VP8L / VP8X) 尺寸识别与内联图片元信息缓存命中', async () => {
-  const { scanFiles, getImageDimensions, inspectInlineImageMeta, INLINE_IMAGE_DIMS_CACHE } = require('../lib/meter-collector');
+  const {
+    scanFiles,
+    getImageDimensions,
+    inspectInlineImageMeta,
+    INLINE_IMAGE_DIMS_CACHE
+  } = require('../lib/meter-collector');
 
   const makeWebpVp8 = (width, height) => {
     const buf = Buffer.alloc(30, 0);
@@ -5216,11 +6944,11 @@ test('PR #36 图像解析性能：WebP (VP8 / VP8L / VP8X) 尺寸识别与内联
     buf.write('VP8 ', 12, 'ascii');
     buf.writeUInt32LE(10, 16);
     buf[20] = 0x10;
-    buf[23] = 0x9D;
+    buf[23] = 0x9d;
     buf[24] = 0x01;
-    buf[25] = 0x2A;
-    buf.writeUInt16LE(width & 0x3FFF, 26);
-    buf.writeUInt16LE(height & 0x3FFF, 28);
+    buf[25] = 0x2a;
+    buf.writeUInt16LE(width & 0x3fff, 26);
+    buf.writeUInt16LE(height & 0x3fff, 28);
     return buf;
   };
 
@@ -5231,8 +6959,8 @@ test('PR #36 图像解析性能：WebP (VP8 / VP8L / VP8X) 尺寸识别与内联
     buf.write('WEBP', 8, 'ascii');
     buf.write('VP8L', 12, 'ascii');
     buf.writeUInt32LE(5, 16);
-    buf[20] = 0x2F;
-    const packed = (((height - 1) & 0x3FFF) << 14) | ((width - 1) & 0x3FFF);
+    buf[20] = 0x2f;
+    const packed = (((height - 1) & 0x3fff) << 14) | ((width - 1) & 0x3fff);
     buf.writeUInt32LE(packed >>> 0, 21);
     return buf;
   };
@@ -5252,11 +6980,17 @@ test('PR #36 图像解析性能：WebP (VP8 / VP8L / VP8X) 尺寸识别与内联
   assert.deepEqual(getImageDimensions(makeWebpVp8(1280, 720)), { width: 1280, height: 720 });
   assert.deepEqual(getImageDimensions(makeWebpVp8L(800, 600)), { width: 800, height: 600 });
   assert.deepEqual(getImageDimensions(makeWebpVp8X(1920, 1080)), { width: 1920, height: 1080 });
-  assert.deepEqual(getImageDimensions(Buffer.from('RIFF\x00\x00\x00\x00WEBP', 'ascii')), { width: null, height: null });
+  assert.deepEqual(getImageDimensions(Buffer.from('RIFF\x00\x00\x00\x00WEBP', 'ascii')), {
+    width: null,
+    height: null
+  });
 
   INLINE_IMAGE_DIMS_CACHE.clear();
   const bigPng = Buffer.alloc(2048, 0);
-  bigPng[0] = 0x89; bigPng[1] = 0x50; bigPng[2] = 0x4E; bigPng[3] = 0x47;
+  bigPng[0] = 0x89;
+  bigPng[1] = 0x50;
+  bigPng[2] = 0x4e;
+  bigPng[3] = 0x47;
   bigPng.writeUInt32BE(1536, 16);
   bigPng.writeUInt32BE(768, 20);
   const b64Png = bigPng.toString('base64');
@@ -5272,7 +7006,9 @@ test('PR #36 图像解析性能：WebP (VP8 / VP8L / VP8X) 尺寸识别与内联
   assert.equal(second.width, 1536);
 
   const webpB64 = makeWebpVp8L(1024, 768).toString('base64');
-  const [info] = await scanFiles([{ uri: 'inline:webp-1', mime: 'image/webp', inlineData: webpB64 }]);
+  const [info] = await scanFiles([
+    { uri: 'inline:webp-1', mime: 'image/webp', inlineData: webpB64 }
+  ]);
   assert.equal(info.status, 'parsed');
   assert.equal(info.dimensions, '1024×768');
   assert.ok(info.low >= 258 * 2);
@@ -5282,7 +7018,10 @@ test('PR #36 JSONL 增量扫描边界：UTF-8 跨字节截断、无换行尾行�
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
-  const { loadIncrementalTranscriptRecords, collectTokenHistoryAsync } = require('../lib/meter-collector');
+  const {
+    loadIncrementalTranscriptRecords,
+    collectTokenHistoryAsync
+  } = require('../lib/meter-collector');
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pr36-incr-full-'));
   const cacheMap = new Map();
@@ -5294,15 +7033,17 @@ test('PR #36 JSONL 增量扫描边界：UTF-8 跨字节截断、无换行尾行�
 
     const prefixLines = [];
     for (let p = 0; p < 6; p++) {
-      prefixLines.push(JSON.stringify({
-        type: 'PLANNER_RESPONSE',
-        created_at: `2026-11-20T07:5${p}:00Z`,
-        step_index: p,
-        model: 'gemini-3.8-flash',
-        input_tokens: 100 + p,
-        output_tokens: 10,
-        cache_read_tokens: 0
-      }));
+      prefixLines.push(
+        JSON.stringify({
+          type: 'PLANNER_RESPONSE',
+          created_at: `2026-11-20T07:5${p}:00Z`,
+          step_index: p,
+          model: 'gemini-3.8-flash',
+          input_tokens: 100 + p,
+          output_tokens: 10,
+          cache_read_tokens: 0
+        })
+      );
     }
     const line0 = JSON.stringify({
       type: 'PLANNER_RESPONSE',
@@ -5328,7 +7069,10 @@ test('PR #36 JSONL 增量扫描边界：UTF-8 跨字节截断、无换行尾行�
     const hanPos = splitTargetBuf.indexOf(Buffer.from('汉', 'utf8'));
     assert.ok(hanPos > 0);
     const committedPrefix = `${line0}\n${prefixLines.join('\n')}\n`;
-    const prefixAndHalfUtf8 = Buffer.concat([Buffer.from(committedPrefix, 'utf8'), splitTargetBuf.subarray(0, hanPos + 2)]);
+    const prefixAndHalfUtf8 = Buffer.concat([
+      Buffer.from(committedPrefix, 'utf8'),
+      splitTargetBuf.subarray(0, hanPos + 2)
+    ]);
     fs.writeFileSync(filePath, prefixAndHalfUtf8);
 
     const r1 = loadIncrementalTranscriptRecords(filePath, fs.statSync(filePath), cacheMap);
@@ -5340,7 +7084,10 @@ test('PR #36 JSONL 增量扫描边界：UTF-8 跨字节截断、无换行尾行�
     assert.equal(rHit.mode, 'cache-hit');
     assert.equal(rHit.bytesRead, 0);
 
-    fs.writeFileSync(filePath, Buffer.concat([Buffer.from(committedPrefix, 'utf8'), splitTargetBuf]));
+    fs.writeFileSync(
+      filePath,
+      Buffer.concat([Buffer.from(committedPrefix, 'utf8'), splitTargetBuf])
+    );
     const r2 = loadIncrementalTranscriptRecords(filePath, fs.statSync(filePath), cacheMap);
     assert.equal(r2.mode, 'incremental');
     assert.equal(r2.records.length, 8);
@@ -5356,7 +7103,10 @@ test('PR #36 JSONL 增量扫描边界：UTF-8 跨字节截断、无换行尾行�
       output_tokens: 50,
       cache_read_tokens: 0
     });
-    fs.writeFileSync(filePath, Buffer.from(`${committedPrefix}${line1Complete}\n${line2}\n`, 'utf8'));
+    fs.writeFileSync(
+      filePath,
+      Buffer.from(`${committedPrefix}${line1Complete}\n${line2}\n`, 'utf8')
+    );
     const r3 = loadIncrementalTranscriptRecords(filePath, fs.statSync(filePath), cacheMap);
     assert.equal(r3.mode, 'incremental');
     assert.equal(r3.records.length, 9);
@@ -5365,13 +7115,28 @@ test('PR #36 JSONL 增量扫描边界：UTF-8 跨字节截断、无换行尾行�
     const freshMap = new Map();
     const rFullRef = loadIncrementalTranscriptRecords(filePath, fs.statSync(filePath), freshMap);
     assert.deepEqual(
-      r3.records.map(x => ({ eventId: x.eventId, tot: x.tot, inp: x.inp, outp: x.outp, cap: x.cap })),
-      rFullRef.records.map(x => ({ eventId: x.eventId, tot: x.tot, inp: x.inp, outp: x.outp, cap: x.cap }))
+      r3.records.map((x) => ({
+        eventId: x.eventId,
+        tot: x.tot,
+        inp: x.inp,
+        outp: x.outp,
+        cap: x.cap
+      })),
+      rFullRef.records.map((x) => ({
+        eventId: x.eventId,
+        tot: x.tot,
+        inp: x.inp,
+        outp: x.outp,
+        cap: x.cap
+      }))
     );
 
     const prevSt = fs.statSync(filePath);
     const sameSizeLine0 = line0.replace('"input_tokens":1000', '"input_tokens":7777');
-    const sameSizeBuf = Buffer.from(`${sameSizeLine0}\n${prefixLines.join('\n')}\n${line1Complete}\n${line2}\n`, 'utf8');
+    const sameSizeBuf = Buffer.from(
+      `${sameSizeLine0}\n${prefixLines.join('\n')}\n${line1Complete}\n${line2}\n`,
+      'utf8'
+    );
     assert.equal(sameSizeBuf.length, prevSt.size);
     fs.writeFileSync(filePath, sameSizeBuf);
     const futureSec = (prevSt.mtimeMs + 2000) / 1000;
@@ -5409,18 +7174,33 @@ test('PR #36 JSONL 增量扫描边界：UTF-8 跨字节截断、无换行尾行�
     fs.mkdirSync(path.join(agB, 'brain', cidB, '.system_generated', 'logs'), { recursive: true });
     fs.mkdirSync(cliA, { recursive: true });
     fs.mkdirSync(cliB, { recursive: true });
-    fs.writeFileSync(path.join(agB, 'brain', cidB, '.system_generated', 'logs', 'transcript.jsonl'), JSON.stringify({
-      type: 'PLANNER_RESPONSE',
-      created_at: '2026-11-20T10:00:00Z',
-      step_index: 0,
-      model: 'gemini-3.8-flash',
-      input_tokens: 200,
-      output_tokens: 50,
-      cache_read_tokens: 0
-    }) + '\n');
+    fs.writeFileSync(
+      path.join(agB, 'brain', cidB, '.system_generated', 'logs', 'transcript.jsonl'),
+      JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-11-20T10:00:00Z',
+        step_index: 0,
+        model: 'gemini-3.8-flash',
+        input_tokens: 200,
+        output_tokens: 50,
+        cache_read_tokens: 0
+      }) + '\n'
+    );
 
-    const roA = await collectTokenHistoryAsync({ force: true, readOnly: true, agDir: agA, agCliDir: cliA, skipWslDiscovery: true });
-    const roB = await collectTokenHistoryAsync({ force: true, readOnly: true, agDir: agB, agCliDir: cliB, skipWslDiscovery: true });
+    const roA = await collectTokenHistoryAsync({
+      force: true,
+      readOnly: true,
+      agDir: agA,
+      agCliDir: cliA,
+      skipWslDiscovery: true
+    });
+    const roB = await collectTokenHistoryAsync({
+      force: true,
+      readOnly: true,
+      agDir: agB,
+      agCliDir: cliB,
+      skipWslDiscovery: true
+    });
     assert.equal(roA.summary.grandTotalTokens, 1000);
     assert.equal(roB.summary.grandTotalTokens, 250);
     assert.equal(fs.existsSync(path.join(agA, 'pricing_ledger_v1.json')), false);
@@ -5473,8 +7253,16 @@ test('PR #74 & PR #27: M537/M667/M668/M669/M681 归池、Neon 官方费率与未
       'gemini-4-neon': [{ inputPerMillion: 99, outputPerMillion: 99, cacheReadPerMillion: 9 }],
       'gemini-5-alpha': [{ inputPerMillion: 2.0, outputPerMillion: 8.0, cacheReadPerMillion: 0.2 }]
     });
-    assert.equal(getEffectivePricingRules('gemini-4-neon')[0].inputPerMillion, 3.0, '内置规则应优先于单点动态价格，保护历史分段定价');
-    assert.equal(getEffectivePricingRules('gemini-5-alpha')[0].inputPerMillion, 2.0, '内置缺省的新模型应允许动态价格生效');
+    assert.equal(
+      getEffectivePricingRules('gemini-4-neon')[0].inputPerMillion,
+      3.0,
+      '内置规则应优先于单点动态价格，保护历史分段定价'
+    );
+    assert.equal(
+      getEffectivePricingRules('gemini-5-alpha')[0].inputPerMillion,
+      2.0,
+      '内置缺省的新模型应允许动态价格生效'
+    );
   } finally {
     setDynamicPricingCatalog(prevDyn || {});
   }
@@ -5492,7 +7280,12 @@ test('PR #74 & PR #27: M537/M667/M668/M669/M681 归池、Neon 官方费率与未
   assert.equal(unpricedCost.isPriced, false);
   const costSum = summarizeApiCost([
     { model: 'gemini-4-neon', inputTokens: 1000000, outputTokens: 100000, cacheReadTokens: 0 },
-    { model: 'brand-new-unpriced-model-x', inputTokens: 500000, outputTokens: 50000, cacheReadTokens: 0 }
+    {
+      model: 'brand-new-unpriced-model-x',
+      inputTokens: 500000,
+      outputTokens: 50000,
+      cacheReadTokens: 0
+    }
   ]);
   assert.ok(costSum.pricedCostUSD > 0);
   assert.equal(costSum.unpricedRequestsCount, 1);
@@ -5503,17 +7296,23 @@ test('PR #74 & PR #27: M537/M667/M668/M669/M681 归池、Neon 官方费率与未
       planStatus: { planInfo: { teamsTier: 'TEAMS_TIER_PRO' }, availablePromptCredits: 100 }
     }
   });
-  const hyphenCfg = classifyModelQuotaAvailability({
-    modelId: 'gemini-4-neon',
-    label: 'Gemini 4 Neon',
-    allowedTiers: ['G1_PRO_TIER', 'TEAMS-TIER-PRO']
-  }, proPlan);
+  const hyphenCfg = classifyModelQuotaAvailability(
+    {
+      modelId: 'gemini-4-neon',
+      label: 'Gemini 4 Neon',
+      allowedTiers: ['G1_PRO_TIER', 'TEAMS-TIER-PRO']
+    },
+    proPlan
+  );
   assert.equal(hyphenCfg.noPermission, false);
-  const entOnlyCfg = classifyModelQuotaAvailability({
-    modelId: 'gemini-enterprise-only',
-    label: 'Enterprise Only Model',
-    allowedTiers: ['G1-ENTERPRISE-TIER']
-  }, proPlan);
+  const entOnlyCfg = classifyModelQuotaAvailability(
+    {
+      modelId: 'gemini-enterprise-only',
+      label: 'Enterprise Only Model',
+      allowedTiers: ['G1-ENTERPRISE-TIER']
+    },
+    proPlan
+  );
   assert.equal(entOnlyCfg.noPermission, true);
 
   const dynSnap = buildModelQuotaSnapshot({
@@ -5522,9 +7321,21 @@ test('PR #74 & PR #27: M537/M667/M668/M669/M681 归池、Neon 官方费率与未
         userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
         cascadeModelConfigData: {
           clientModelConfigs: [
-            { label: 'Gemini 4 Neon (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' }, quotaInfo: { remainingFraction: 0.65 } },
-            { label: 'Gemini 5 Alpha', modelOrAlias: { model: 'gemini-5-alpha' }, quotaInfo: { remainingFraction: 0.88 } },
-            { label: 'Gemini 2.5 Pro', modelId: 'gemini-2.5-pro', quotaInfo: { remainingFraction: 1.0 } },
+            {
+              label: 'Gemini 4 Neon (High)',
+              modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' },
+              quotaInfo: { remainingFraction: 0.65 }
+            },
+            {
+              label: 'Gemini 5 Alpha',
+              modelOrAlias: { model: 'gemini-5-alpha' },
+              quotaInfo: { remainingFraction: 0.88 }
+            },
+            {
+              label: 'Gemini 2.5 Pro',
+              modelId: 'gemini-2.5-pro',
+              quotaInfo: { remainingFraction: 1.0 }
+            },
             { label: 'chat_23310', modelId: 'chat_23310', quotaInfo: { remainingFraction: 1.0 } }
           ]
         }
@@ -5543,11 +7354,16 @@ test('PR #74 & PR #27: M537/M667/M668/M669/M681 归池、Neon 官方费率与未
       }
     }
   });
-  const poolKeys = dynSnap.pools.map(p => p.poolKey);
+  const poolKeys = dynSnap.pools.map((p) => p.poolKey);
   assert.ok(poolKeys.includes('shared_gemini_main'));
-  assert.ok(poolKeys.includes('shared_gemini5alpha') || poolKeys.some(k => k.includes('gemini5alpha')));
-  assert.ok(!poolKeys.some(k => k.includes('25') || k.includes('23310')));
-  assert.equal(dynSnap.pools.find(p => p.poolKey === 'shared_gemini_main').title, 'Gemini Neon Renamed Pool');
+  assert.ok(
+    poolKeys.includes('shared_gemini5alpha') || poolKeys.some((k) => k.includes('gemini5alpha'))
+  );
+  assert.ok(!poolKeys.some((k) => k.includes('25') || k.includes('23310')));
+  assert.equal(
+    dynSnap.pools.find((p) => p.poolKey === 'shared_gemini_main').title,
+    'Gemini Neon Renamed Pool'
+  );
   assert.equal(getModelPoolKey('gemini-4-neon'), 'gemini-4-neon');
 });
 
@@ -5560,23 +7376,49 @@ test('v0.9.0-beta.1: unknown_drop 无证据突降防误判、组成步骤边界/
     sanitizeCompositionPreview
   } = require('../lib/meter-core');
 
-  const masked = sanitizeCompositionPreview('cmd C:\\Users\\demo\\secret\\run.ps1 --token sk-1234567890abcdef');
+  const masked = sanitizeCompositionPreview(
+    'cmd C:\\Users\\demo\\secret\\run.ps1 --token sk-1234567890abcdef'
+  );
   assert.equal(masked.includes('demo'), false);
   assert.equal(masked.includes('sk-1234567890abcdef'), false);
 
   const plainSteps = [
-    { userInput: { userResponse: 'read C:\\Users\\demo\\notes.md and check --api-key=secret_token_999' }, createdAt: '2026-11-23T00:00:00Z' },
-    { plannerResponse: { response: 'step 1 ok', thinking: 'thinking trace' }, createdAt: '2026-11-23T00:00:10Z' },
+    {
+      userInput: {
+        userResponse: 'read C:\\Users\\demo\\notes.md and check --api-key=secret_token_999'
+      },
+      createdAt: '2026-11-23T00:00:00Z'
+    },
+    {
+      plannerResponse: { response: 'step 1 ok', thinking: 'thinking trace' },
+      createdAt: '2026-11-23T00:00:10Z'
+    },
     { userInput: { userResponse: 'second question' }, createdAt: '2026-11-23T00:01:00Z' },
     { plannerResponse: { response: 'step 3 ok' }, createdAt: '2026-11-23T00:01:10Z' }
   ];
   const dropCalls = [
-    { callId: 'c1', stepIndex: 1, timestamp: Date.parse('2026-11-23T00:00:10Z'), inputTokens: 42000, totalInputTokens: 42000 },
-    { callId: 'c2', stepIndex: 3, timestamp: Date.parse('2026-11-23T00:01:10Z'), inputTokens: 11000, totalInputTokens: 11000 }
+    {
+      callId: 'c1',
+      stepIndex: 1,
+      timestamp: Date.parse('2026-11-23T00:00:10Z'),
+      inputTokens: 42000,
+      totalInputTokens: 42000
+    },
+    {
+      callId: 'c2',
+      stepIndex: 3,
+      timestamp: Date.parse('2026-11-23T00:01:10Z'),
+      inputTokens: 11000,
+      totalInputTokens: 11000
+    }
   ];
   const events = detectContextChangeEvents(plainSteps, dropCalls);
-  assert.equal(events.some(e => e.type === 'prune'), false, '无压缩/剪枝证据时绝不能误判为 prune');
-  const unknownDrop = events.find(e => e.type === 'unknown_drop');
+  assert.equal(
+    events.some((e) => e.type === 'prune'),
+    false,
+    '无压缩/剪枝证据时绝不能误判为 prune'
+  );
+  const unknownDrop = events.find((e) => e.type === 'unknown_drop');
   assert.ok(unknownDrop, '单凭占用突降应发出 unknown_drop');
   assert.equal(unknownDrop.detail, 'context_drop_unknown');
   assert.equal(unknownDrop.beforeTokens, 42000);
@@ -5585,49 +7427,102 @@ test('v0.9.0-beta.1: unknown_drop 无证据突降防误判、组成步骤边界/
   const analyzed = analyzeSteps(plainSteps);
   assert.ok(analyzed.stepCompositionItems.user.length >= 2);
   assert.equal(analyzed.stepCompositionItems.user[0].preview.includes('secret_token_999'), false);
-  const comp = buildSessionCompositionBreakdown(analyzed, { actual: 18000, budget: 256000 }, { targetStepIndex: 3, compareStepIndex: 1 });
+  const comp = buildSessionCompositionBreakdown(
+    analyzed,
+    { actual: 18000, budget: 256000 },
+    { targetStepIndex: 3, compareStepIndex: 1 }
+  );
   assert.equal(comp.stepScope, 'step_bounded');
   assert.equal(comp.actualTokens, 18000);
   assert.ok(comp.unaccountedTokens === Math.max(0, 18000 - comp.estimatedTotalMedian));
-  const userCat = comp.items.find(i => i.key === 'user');
+  const userCat = comp.items.find((i) => i.key === 'user');
   assert.ok(userCat && userCat.deltaTokens > 0);
 
   const tBase = Date.parse('2026-11-23T00:00:00Z');
   const grouped = groupSessionCallsByTurns(
     [{ stepIndex: 0, timestamp: tBase, preview: 'concurrent work' }],
     [
-      { callId: 'main-1', agentRole: 'main', stepIndex: 1, timestamp: tBase + 10000, durationSec: 10, ttftSec: 1, streamingSec: 9, inputTokens: 1000, outputTokens: 200, totalTokens: 1200, modelLabel: 'Gemini 4 Neon' },
-      { callId: 'sub-1', agentRole: 'subagent', cascadeId: 'sub-cid-1', parentStepIndex: 0, subagentType: 'research', stepIndex: 1, timestamp: tBase + 10000, durationSec: 8, ttftSec: 1, streamingSec: 7, inputTokens: 500, outputTokens: 100, totalTokens: 600, modelLabel: 'Gemini 3.8 Flash' }
+      {
+        callId: 'main-1',
+        agentRole: 'main',
+        stepIndex: 1,
+        timestamp: tBase + 10000,
+        durationSec: 10,
+        ttftSec: 1,
+        streamingSec: 9,
+        inputTokens: 1000,
+        outputTokens: 200,
+        totalTokens: 1200,
+        modelLabel: 'Gemini 4 Neon'
+      },
+      {
+        callId: 'sub-1',
+        agentRole: 'subagent',
+        cascadeId: 'sub-cid-1',
+        parentStepIndex: 0,
+        subagentType: 'research',
+        stepIndex: 1,
+        timestamp: tBase + 10000,
+        durationSec: 8,
+        ttftSec: 1,
+        streamingSec: 7,
+        inputTokens: 500,
+        outputTokens: 100,
+        totalTokens: 600,
+        modelLabel: 'Gemini 3.8 Flash'
+      }
     ]
   );
   assert.equal(grouped.timingSummary.hasIndependentThinkingTimestamps, false);
   assert.equal(grouped.timingSummary.hasConcurrentCalls, true);
   assert.ok(grouped.timingSummary.wallClockActiveSec < grouped.timingSummary.cumulativeTaskSec);
   assert.ok(grouped.timingSummary.concurrencySavedSec > 0);
-  assert.equal(grouped.agentFleetSummary.subagents[0].modelBreakdown[0].modelLabel, 'Gemini 3.8 Flash');
+  assert.equal(
+    grouped.agentFleetSummary.subagents[0].modelBreakdown[0].modelLabel,
+    'Gemini 3.8 Flash'
+  );
 });
 
 test('会话费用使用混合计价，保留已知费率，仅折算未收录的用量', () => {
   const { summarizeSessionHybridCost, calculateReferenceModelCost } = require('../lib/meter-core');
   const known = { isPriced: true, costUSD: 2.5, inputTokens: 1000000 };
-  const unknown = { isPriced: false, inputTokens: 40000, cacheReadTokens: 20000, outputTokens: 10000 };
-  const expected = calculateReferenceModelCost(unknown, 'gemini-3.8-flash', { pricingDate: '2026-11-09' }).totalCostUSD;
+  const unknown = {
+    isPriced: false,
+    inputTokens: 40000,
+    cacheReadTokens: 20000,
+    outputTokens: 10000
+  };
+  const expected = calculateReferenceModelCost(unknown, 'gemini-3.8-flash', {
+    pricingDate: '2026-11-09'
+  }).totalCostUSD;
   const mixed = summarizeSessionHybridCost([known, unknown]);
   assert.equal(mixed.knownCostUSD, 2.5);
   assert.equal(mixed.unpricedResidualTokens, 70000);
   assert.equal(mixed.latestEstimateUSD, expected);
   assert.equal(mixed.combinedTotalUSD, Number((2.5 + expected).toFixed(4)));
   assert.equal(summarizeSessionHybridCost([known, { totalTokens: 1000 }]).latestEstimateUSD, null);
-  assert.equal(summarizeSessionHybridCost([known, { isPriced: true, costUSD: 0, inputTokens: 1000 }]).unpricedResidualTokens, 0);
+  assert.equal(
+    summarizeSessionHybridCost([known, { isPriced: true, costUSD: 0, inputTokens: 1000 }])
+      .unpricedResidualTokens,
+    0
+  );
 });
 
 test('双轨主轨口径：同请求实报输入占用 ÷ 宿主窗口（输出不计入），256000 ÷ 512000 = 50.0%，超限封顶但保留实值，估算/缺失不画成 0%', () => {
   const core = require('../lib/meter-core');
-  const mk = (usage, ctxMeta) => core.summarize({
-    chatModel: { modelDisplayName: 'Gemini 4 Neon (Medium)', usage, chatStartMetadata: { contextWindowMetadata: ctxMeta } }
-  });
+  const mk = (usage, ctxMeta) =>
+    core.summarize({
+      chatModel: {
+        modelDisplayName: 'Gemini 4 Neon (Medium)',
+        usage,
+        chatStartMetadata: { contextWindowMetadata: ctxMeta }
+      }
+    });
 
-  const d = mk({ inputTokens: 56000, cacheReadTokens: 200000, outputTokens: 8000 }, { maxContextTokens: 512000 });
+  const d = mk(
+    { inputTokens: 56000, cacheReadTokens: 200000, outputTokens: 8000 },
+    { maxContextTokens: 512000 }
+  );
   const t = core.computeMainTrackFill(d);
   assert.equal(t.known, true);
   assert.equal(t.inputTokens, 256000);
@@ -5637,7 +7532,12 @@ test('双轨主轨口径：同请求实报输入占用 ÷ 宿主窗口（输出�
   assert.equal(t.overflow, false);
   assert.ok(d.percent > 50, '旧口径（含输出）会高于 50%，证明主轨已改用输入口径');
 
-  const over = core.computeMainTrackFill(mk({ inputTokens: 300000, cacheReadTokens: 300000, outputTokens: 10 }, { maxContextTokens: 512000 }));
+  const over = core.computeMainTrackFill(
+    mk(
+      { inputTokens: 300000, cacheReadTokens: 300000, outputTokens: 10 },
+      { maxContextTokens: 512000 }
+    )
+  );
   assert.equal(over.known, true);
   assert.equal(over.fillPct, 100);
   assert.equal(over.ratioPct, 117.2);
@@ -5647,16 +7547,29 @@ test('双轨主轨口径：同请求实报输入占用 ÷ 宿主窗口（输出�
   assert.equal(noWindow.known, false);
   assert.equal(noWindow.fillPct, null);
   assert.equal(core.computeMainTrackFill(null).known, false);
-  assert.equal(core.computeMainTrackFill({ actual: null, estimated: true, input: 5000, budget: 512000 }).known, false);
+  assert.equal(
+    core.computeMainTrackFill({ actual: null, estimated: true, input: 5000, budget: 512000 }).known,
+    false
+  );
 
-  const zero = core.computeMainTrackFill({ actual: 10, estimated: false, input: 0, budget: 512000 });
+  const zero = core.computeMainTrackFill({
+    actual: 10,
+    estimated: false,
+    input: 0,
+    budget: 512000
+  });
   assert.equal(zero.known, true);
   assert.equal(zero.ratioPct, 0);
 });
 
 test('副轨缓存结构：只拆输入侧，分母为实报输入占用，各段合计恰为 100.0%，输出不计入，写缓存缺失不当 0', () => {
   const core = require('../lib/meter-core');
-  const s = core.computeCacheStructure({ inputTokens: 56000, cacheCreationInputTokens: 0, cacheReadTokens: 200000, outputTokens: 9999 });
+  const s = core.computeCacheStructure({
+    inputTokens: 56000,
+    cacheCreationInputTokens: 0,
+    cacheReadTokens: 200000,
+    outputTokens: 9999
+  });
   assert.equal(s.known, true);
   assert.equal(s.inputTotalTokens, 256000, '输出 9999 不得并入输入侧');
   assert.equal(s.denominator, 'reported_input_total');
@@ -5665,7 +7578,11 @@ test('副轨缓存结构：只拆输入侧，分母为实报输入占用，各�
   assert.equal(s.cacheReadPct, 78.1);
   assert.equal(s.hasCacheWrite, true, '写缓存字段存在（值为 0）');
 
-  const t = core.computeCacheStructure({ inputTokens: 1, cacheCreationInputTokens: 1, cacheReadTokens: 1 });
+  const t = core.computeCacheStructure({
+    inputTokens: 1,
+    cacheCreationInputTokens: 1,
+    cacheReadTokens: 1
+  });
   assert.equal(Number((t.freshPct + t.cacheWritePct + t.cacheReadPct).toFixed(1)), 100);
 
   const noWrite = core.computeCacheStructure({ inputTokens: 100, cacheReadTokens: 300 });
@@ -5697,7 +7614,9 @@ test('cache hit rate: calculateCacheHitStats, summarize cold-turn boundary, spee
   assert.equal(warmStats.totalPromptTokens, 18920);
   assert.ok(Math.abs(warmStats.hitRate - (15429 / 18920) * 100) < 1e-9);
 
-  const prevSummary = summarize(entry({ inputTokens: 1000, cacheReadTokens: 9000, outputTokens: 200 }));
+  const prevSummary = summarize(
+    entry({ inputTokens: 1000, cacheReadTokens: 9000, outputTokens: 200 })
+  );
   assert.equal(prevSummary.uncachedInput, 1000);
   assert.equal(prevSummary.cached, 9000);
   assert.equal(prevSummary.cacheHitRate, 90);
@@ -5725,28 +7644,58 @@ test('cache hit rate: calculateCacheHitStats, summarize cold-turn boundary, spee
   assert.equal(agg.hitRate, 85);
 
   const now = Date.now();
-  const speedSummary = summarizeSpeedByModel([
-    { callId: 'c1', model: 'Gemini 4 Hydrogen (XHigh)', modelExactId: 'gemini-4-hydrogen-xhigh', inputTokens: 2000, cacheReadTokens: 8000, outputTokens: 500, durationSec: 5, streamingSec: 2, tps: 100, status: 'final', timestamp: now - 2000 },
-    { callId: 'c2', model: 'Gemini 4 Hydrogen (XHigh)', modelExactId: 'gemini-4-hydrogen-xhigh', inputTokens: 1000, cacheReadTokens: 9000, outputTokens: 500, durationSec: 5, streamingSec: 2.5, tps: 100, status: 'final', timestamp: now - 1000 }
-  ], { nowMs: now });
+  const speedSummary = summarizeSpeedByModel(
+    [
+      {
+        callId: 'c1',
+        model: 'Gemini 4 Hydrogen (XHigh)',
+        modelExactId: 'gemini-4-hydrogen-xhigh',
+        inputTokens: 2000,
+        cacheReadTokens: 8000,
+        outputTokens: 500,
+        durationSec: 5,
+        streamingSec: 2,
+        tps: 100,
+        status: 'final',
+        timestamp: now - 2000
+      },
+      {
+        callId: 'c2',
+        model: 'Gemini 4 Hydrogen (XHigh)',
+        modelExactId: 'gemini-4-hydrogen-xhigh',
+        inputTokens: 1000,
+        cacheReadTokens: 9000,
+        outputTokens: 500,
+        durationSec: 5,
+        streamingSec: 2.5,
+        tps: 100,
+        status: 'final',
+        timestamp: now - 1000
+      }
+    ],
+    { nowMs: now }
+  );
   assert.equal(speedSummary.length, 1);
   assert.equal(speedSummary[0].cacheHitRate, 85);
   assert.equal(speedSummary[0].medianStreamingTps, 225);
 
-  const hist = normalizeTokenHistoryPayload({
-    dailyMapBySource: {
-      all: {
-        '2026-11-01': { total: 1100, input: 100, cache: 900, output: 100, steps: 1 },
-        '2026-11-16': { total: 2200, input: 300, cache: 1700, output: 200, steps: 2 }
-      },
-      desktop: {
-        '2026-11-16': { total: 1100, input: 100, cache: 900, output: 100, steps: 1 }
-      },
-      cli: {
-        '2026-11-16': { total: 1100, input: 200, cache: 800, output: 100, steps: 1 }
+  const hist = normalizeTokenHistoryPayload(
+    {
+      dailyMapBySource: {
+        all: {
+          '2026-11-01': { total: 1100, input: 100, cache: 900, output: 100, steps: 1 },
+          '2026-11-16': { total: 2200, input: 300, cache: 1700, output: 200, steps: 2 }
+        },
+        desktop: {
+          '2026-11-16': { total: 1100, input: 100, cache: 900, output: 100, steps: 1 }
+        },
+        cli: {
+          '2026-11-16': { total: 1100, input: 200, cache: 800, output: 100, steps: 1 }
+        }
       }
-    }
-  }, { source: 'cli', todayStr: '2026-11-16' });
+    },
+    { source: 'cli', todayStr: '2026-11-16' }
+  );
   assert.equal(hist.summary.todayInputTokens, 200);
   assert.equal(hist.summary.todayCacheTokens, 800);
   assert.equal(hist.summary.yearInputTokens, 200);
@@ -5754,28 +7703,121 @@ test('cache hit rate: calculateCacheHitStats, summarize cold-turn boundary, spee
 });
 
 test('summarizeTurnTiming: multi-step executionId wall-clock duration, merged overlapping tools, and live running stopwatch', () => {
-  const { summarizeTurnTiming, formatCompactDurationSec, parseGeneratorCall } = require('../lib/meter-core');
+  const {
+    summarizeTurnTiming,
+    formatCompactDurationSec,
+    parseGeneratorCall
+  } = require('../lib/meter-core');
 
   const baseMs = Date.parse('2026-11-17T04:00:00.000Z');
-  const iso = offsetSec => new Date(baseMs + offsetSec * 1000).toISOString();
+  const iso = (offsetSec) => new Date(baseMs + offsetSec * 1000).toISOString();
 
   const steps = [
-    { userInput: { userResponse: 'old' }, metadata: { executionId: 'eid-old', createdAt: iso(-200) } },
-    { plannerResponse: { response: 'old done' }, metadata: { executionId: 'eid-old', createdAt: iso(-199), finishedGeneratingAt: iso(-190), completedAt: iso(-190) } },
-    { userInput: { userResponse: 'check timing' }, metadata: { executionId: 'eid-cur', createdAt: iso(0) } },
-    { plannerResponse: {}, metadata: { executionId: 'eid-cur', createdAt: iso(0.2), viewableAt: iso(18.2), finishedGeneratingAt: iso(24.2), completedAt: iso(24.2) } },
-    { viewFile: {}, metadata: { executionId: 'eid-cur', toolCall: { name: 'read_file' }, startedAt: iso(25), completedAt: iso(40) } },
-    { runCommand: {}, metadata: { executionId: 'eid-cur', toolCall: { name: 'run_command' }, startedAt: iso(28), completedAt: iso(45) } },
-    { plannerResponse: {}, metadata: { executionId: 'eid-cur', createdAt: iso(46), viewableAt: iso(68), finishedGeneratingAt: iso(76), completedAt: iso(76) } },
-    { runCommand: {}, metadata: { executionId: 'eid-cur', toolCall: { name: 'run_command' }, startedAt: iso(77), completedAt: iso(97) } },
-    { plannerResponse: { response: 'done' }, metadata: { executionId: 'eid-cur', createdAt: iso(98), viewableAt: iso(103), finishedGeneratingAt: iso(108), completedAt: iso(108) } }
+    {
+      userInput: { userResponse: 'old' },
+      metadata: { executionId: 'eid-old', createdAt: iso(-200) }
+    },
+    {
+      plannerResponse: { response: 'old done' },
+      metadata: {
+        executionId: 'eid-old',
+        createdAt: iso(-199),
+        finishedGeneratingAt: iso(-190),
+        completedAt: iso(-190)
+      }
+    },
+    {
+      userInput: { userResponse: 'check timing' },
+      metadata: { executionId: 'eid-cur', createdAt: iso(0) }
+    },
+    {
+      plannerResponse: {},
+      metadata: {
+        executionId: 'eid-cur',
+        createdAt: iso(0.2),
+        viewableAt: iso(18.2),
+        finishedGeneratingAt: iso(24.2),
+        completedAt: iso(24.2)
+      }
+    },
+    {
+      viewFile: {},
+      metadata: {
+        executionId: 'eid-cur',
+        toolCall: { name: 'read_file' },
+        startedAt: iso(25),
+        completedAt: iso(40)
+      }
+    },
+    {
+      runCommand: {},
+      metadata: {
+        executionId: 'eid-cur',
+        toolCall: { name: 'run_command' },
+        startedAt: iso(28),
+        completedAt: iso(45)
+      }
+    },
+    {
+      plannerResponse: {},
+      metadata: {
+        executionId: 'eid-cur',
+        createdAt: iso(46),
+        viewableAt: iso(68),
+        finishedGeneratingAt: iso(76),
+        completedAt: iso(76)
+      }
+    },
+    {
+      runCommand: {},
+      metadata: {
+        executionId: 'eid-cur',
+        toolCall: { name: 'run_command' },
+        startedAt: iso(77),
+        completedAt: iso(97)
+      }
+    },
+    {
+      plannerResponse: { response: 'done' },
+      metadata: {
+        executionId: 'eid-cur',
+        createdAt: iso(98),
+        viewableAt: iso(103),
+        finishedGeneratingAt: iso(108),
+        completedAt: iso(108)
+      }
+    }
   ];
 
   const generatorMetadata = [
-    { executionId: 'eid-old', chatModel: { timeToFirstToken: '4s', streamingDuration: '5s', usage: { outputTokens: '999' } } },
-    { executionId: 'eid-cur', chatModel: { timeToFirstToken: '18s', streamingDuration: '6s', usage: { outputTokens: '500', thinkingOutputTokens: '350', responseOutputTokens: '150' } } },
-    { executionId: 'eid-cur', chatModel: { timeToFirstToken: '22s', streamingDuration: '8s', usage: { outputTokens: '700', thinkingOutputTokens: '500', responseOutputTokens: '200' } } },
-    { executionId: 'eid-cur', chatModel: { timeToFirstToken: '5s', streamingDuration: '5s', usage: { outputTokens: '400', thinkingOutputTokens: '150', responseOutputTokens: '250' } } }
+    {
+      executionId: 'eid-old',
+      chatModel: { timeToFirstToken: '4s', streamingDuration: '5s', usage: { outputTokens: '999' } }
+    },
+    {
+      executionId: 'eid-cur',
+      chatModel: {
+        timeToFirstToken: '18s',
+        streamingDuration: '6s',
+        usage: { outputTokens: '500', thinkingOutputTokens: '350', responseOutputTokens: '150' }
+      }
+    },
+    {
+      executionId: 'eid-cur',
+      chatModel: {
+        timeToFirstToken: '22s',
+        streamingDuration: '8s',
+        usage: { outputTokens: '700', thinkingOutputTokens: '500', responseOutputTokens: '200' }
+      }
+    },
+    {
+      executionId: 'eid-cur',
+      chatModel: {
+        timeToFirstToken: '5s',
+        streamingDuration: '5s',
+        usage: { outputTokens: '400', thinkingOutputTokens: '150', responseOutputTokens: '250' }
+      }
+    }
   ];
 
   const doneTurn = summarizeTurnTiming({
@@ -5789,7 +7831,11 @@ test('summarizeTurnTiming: multi-step executionId wall-clock duration, merged ov
   assert.equal(doneTurn.hasAuthoritativeWallClock, true);
   assert.equal(doneTurn.llmCalls, 3);
   assert.equal(doneTurn.toolCalls, 3);
-  assert.equal(doneTurn.wallDurationSec, 108, '完成后定格在 108s 整轮墙钟耗时，而非最后一步 10s，且不随更晚的 nowMs 继续增长');
+  assert.equal(
+    doneTurn.wallDurationSec,
+    108,
+    '完成后定格在 108s 整轮墙钟耗时，而非最后一步 10s，且不随更晚的 nowMs 继续增长'
+  );
   assert.equal(doneTurn.ttftSec, 45);
   assert.equal(doneTurn.streamingSec, 19);
   assert.equal(doneTurn.llmDurationSec, 64);
@@ -5823,17 +7869,26 @@ test('summarizeTurnTiming: multi-step executionId wall-clock duration, merged ov
   assert.equal(freshDispatch.wallDurationSec, 14.8);
   assert.equal(formatCompactDurationSec(freshDispatch.wallDurationSec, { live: true }), '14s');
 
-  const parsed = parseGeneratorCall({
-    executionId: 'eid-cur',
-    stepIndices: [6],
-    status: 'final',
-    chatModel: {
-      modelDisplayName: 'Gemini 4 Carbon (High)',
-      timeToFirstToken: '5s',
-      streamingDuration: '5s',
-      usage: { inputTokens: 1000, cacheReadTokens: 9000, outputTokens: 400, responseId: 'r-cur-3' }
-    }
-  }, 'cid-1', 'desktop');
+  const parsed = parseGeneratorCall(
+    {
+      executionId: 'eid-cur',
+      stepIndices: [6],
+      status: 'final',
+      chatModel: {
+        modelDisplayName: 'Gemini 4 Carbon (High)',
+        timeToFirstToken: '5s',
+        streamingDuration: '5s',
+        usage: {
+          inputTokens: 1000,
+          cacheReadTokens: 9000,
+          outputTokens: 400,
+          responseId: 'r-cur-3'
+        }
+      }
+    },
+    'cid-1',
+    'desktop'
+  );
   assert.equal(parsed.executionId, 'eid-cur');
   assert.equal(parsed.stepIndex, 6);
 });
@@ -5841,13 +7896,31 @@ test('summarizeTurnTiming: multi-step executionId wall-clock duration, merged ov
 test('summarizeTurnTiming: isolates shared executionId across consecutive user turns and ignores PENDING tool streaming overlap', () => {
   const { summarizeTurnTiming } = require('../lib/meter-core');
   const baseMs = Date.parse('2026-11-17T09:00:00.000Z');
-  const iso = offsetSec => new Date(baseMs + offsetSec * 1000).toISOString();
+  const iso = (offsetSec) => new Date(baseMs + offsetSec * 1000).toISOString();
 
   const tailSteps = [
-    { userInput: { userResponse: 'turn 1' }, metadata: { executionId: 'shared-exec-id', createdAt: iso(-1200) } },
-    { plannerResponse: { response: 'turn 1 done' }, metadata: { executionId: 'shared-exec-id', createdAt: iso(-1190), completedAt: iso(-600) } },
-    { userInput: { userResponse: 'turn 2 check tool time' }, metadata: { executionId: 'shared-exec-id', createdAt: iso(0) } },
-    { plannerResponse: {}, metadata: { executionId: 'shared-exec-id', createdAt: iso(0.5), viewableAt: iso(9.5), finishedGeneratingAt: iso(24.5), completedAt: iso(24.5) } },
+    {
+      userInput: { userResponse: 'turn 1' },
+      metadata: { executionId: 'shared-exec-id', createdAt: iso(-1200) }
+    },
+    {
+      plannerResponse: { response: 'turn 1 done' },
+      metadata: { executionId: 'shared-exec-id', createdAt: iso(-1190), completedAt: iso(-600) }
+    },
+    {
+      userInput: { userResponse: 'turn 2 check tool time' },
+      metadata: { executionId: 'shared-exec-id', createdAt: iso(0) }
+    },
+    {
+      plannerResponse: {},
+      metadata: {
+        executionId: 'shared-exec-id',
+        createdAt: iso(0.5),
+        viewableAt: iso(9.5),
+        finishedGeneratingAt: iso(24.5),
+        completedAt: iso(24.5)
+      }
+    },
     {
       codeAction: {},
       metadata: {
@@ -5872,17 +7945,31 @@ test('summarizeTurnTiming: isolates shared executionId across consecutive user t
         toolCall: { name: 'edit_file' },
         createdAt: iso(15),
         internalMetadata: {
-          statusTransitions: [
-            { updatedStatus: 'CORTEX_STEP_STATUS_PENDING', timestamp: iso(16) }
-          ]
+          statusTransitions: [{ updatedStatus: 'CORTEX_STEP_STATUS_PENDING', timestamp: iso(16) }]
         }
       }
     }
   ];
 
   const generatorMetadata = [
-    { executionId: 'shared-exec-id', stepIndices: [9], chatModel: { timeToFirstToken: '600s', streamingDuration: '400s', usage: { outputTokens: '50000' } } },
-    { executionId: 'shared-exec-id', stepIndices: [11, 12, 13], chatModel: { timeToFirstToken: '9s', streamingDuration: '15s', usage: { outputTokens: '320' } } }
+    {
+      executionId: 'shared-exec-id',
+      stepIndices: [9],
+      chatModel: {
+        timeToFirstToken: '600s',
+        streamingDuration: '400s',
+        usage: { outputTokens: '50000' }
+      }
+    },
+    {
+      executionId: 'shared-exec-id',
+      stepIndices: [11, 12, 13],
+      chatModel: {
+        timeToFirstToken: '9s',
+        streamingDuration: '15s',
+        usage: { outputTokens: '320' }
+      }
+    }
   ];
 
   const turn = summarizeTurnTiming({
@@ -5900,7 +7987,11 @@ test('summarizeTurnTiming: isolates shared executionId across consecutive user t
   assert.equal(turn.streamingSec, 15);
   assert.equal(turn.llmDurationSec, 24);
   assert.equal(turn.toolCalls, 2);
-  assert.equal(turn.toolWallSec, 6, '工具耗时只计真实 startedAt..completedAt (6s)，绝不计入 PENDING 流式重叠区间且不被旧轮次归零');
+  assert.equal(
+    turn.toolWallSec,
+    6,
+    '工具耗时只计真实 startedAt..completedAt (6s)，绝不计入 PENDING 流式重叠区间且不被旧轮次归零'
+  );
   assert.equal(turn.wallDurationSec, 33);
   assert.equal(turn.nonLlmSec, 9);
   assert.equal(turn.scheduleGapSec, 3);
@@ -5964,41 +8055,85 @@ test('buildPostCompactSummary 拒绝高于压缩前用量的虚高宿主估算�
 
 test('压缩后账单只接纳完成的有效输入，保留写缓存与最后一次重试的用量', () => {
   const cid = 'context-bill';
-  const usage = { inputTokens: 100, cacheCreationInputTokens: 200, cacheReadTokens: 30, outputTokens: 5 };
+  const usage = {
+    inputTokens: 100,
+    cacheCreationInputTokens: 200,
+    cacheReadTokens: 30,
+    outputTokens: 5
+  };
   const row = { stepIndex: 204, status: 'final', chatModel: { usage } };
   const parsed = parseGeneratorCall(row, cid);
   assert.equal(parsed.contextActualTokens, 335);
-  assert.equal(parsed.totalTokens, 335, 'totalTokens 与 contextActualTokens 统一纳入写缓存闭合恒等式');
+  assert.equal(
+    parsed.totalTokens,
+    335,
+    'totalTokens 与 contextActualTokens 统一纳入写缓存闭合恒等式'
+  );
   assert.equal(summarize(row).actual, 335);
 
-  const retried = { ...row, chatModel: { usage, retryInfos: [{ error: 'timeout' }, { usage: { inputTokens: 89, outputTokens: 10 } }] } };
+  const retried = {
+    ...row,
+    chatModel: {
+      usage,
+      retryInfos: [{ error: 'timeout' }, { usage: { inputTokens: 89, outputTokens: 10 } }]
+    }
+  };
   assert.equal(parseGeneratorCall(retried, cid).contextActualTokens, 99);
   assert.equal(summarize(retried).actual, 99);
-  assert.equal(parseGeneratorCall({ stepIndex: 204, chatModel: { retryInfos: retried.chatModel.retryInfos } }, cid).contextActualTokens, 99);
-  const partial = { ...row, status: 'streaming', chatModel: { usage, streamingDuration: '1s', timeToFirstToken: '0.2s' } };
+  assert.equal(
+    parseGeneratorCall(
+      { stepIndex: 204, chatModel: { retryInfos: retried.chatModel.retryInfos } },
+      cid
+    ).contextActualTokens,
+    99
+  );
+  const partial = {
+    ...row,
+    status: 'streaming',
+    chatModel: { usage, streamingDuration: '1s', timeToFirstToken: '0.2s' }
+  };
   assert.equal(parseGeneratorCall(partial, cid).status, 'streaming');
   assert.equal(parseGeneratorCall(partial, cid).contextActualTokens, null);
   assert.equal(parseGeneratorCall({ ...row, isStreaming: true }, cid).contextActualTokens, null);
   assert.equal(parseGeneratorCall({ ...row, status: 'failed' }, cid).contextActualTokens, null);
-  assert.equal(parseGeneratorCall({ ...row, chatModel: { usage, error: 'timeout' } }, cid).contextActualTokens, null);
-  assert.equal(parseGeneratorCall({ ...row, chatModel: { usage: { outputTokens: 9 } } }, cid).contextActualTokens, null);
+  assert.equal(
+    parseGeneratorCall({ ...row, chatModel: { usage, error: 'timeout' } }, cid).contextActualTokens,
+    null
+  );
+  assert.equal(
+    parseGeneratorCall({ ...row, chatModel: { usage: { outputTokens: 9 } } }, cid)
+      .contextActualTokens,
+    null
+  );
   const zero = { stepIndex: 205, chatModel: { usage: { inputTokens: 23, outputTokens: 0 } } };
   assert.equal(parseGeneratorCall(zero, cid).contextActualTokens, null);
   assert.equal(parseGeneratorCall({ ...zero, status: 'final' }, cid).contextActualTokens, 23);
-  assert.equal(parseGeneratorCall({ ...row, chatModel: { usage: { inputTokens: 23, outputTokens: '' } } }, cid).contextActualTokens, null);
-  assert.equal(parseGeneratorCall({ stepIndex: 206, chatModel: { usage: { inputTokens: 23 } } }, cid).contextActualTokens, null);
+  assert.equal(
+    parseGeneratorCall({ ...row, chatModel: { usage: { inputTokens: 23, outputTokens: '' } } }, cid)
+      .contextActualTokens,
+    null
+  );
+  assert.equal(
+    parseGeneratorCall({ stepIndex: 206, chatModel: { usage: { inputTokens: 23 } } }, cid)
+      .contextActualTokens,
+    null
+  );
   for (const stepIndex of [' ', false, null]) {
     assert.equal(parseGeneratorCall({ ...row, stepIndex }, cid).stepIndex, null);
   }
   assert.equal(parseGeneratorCall({ ...row, agentRole: 'subagent' }, cid).agentRole, 'subagent');
-  assert.equal(parseGeneratorCall({ ...row, parentCascadeId: 'parent' }, cid).agentRole, 'subagent');
+  assert.equal(
+    parseGeneratorCall({ ...row, parentCascadeId: 'parent' }, cid).agentRole,
+    'subagent'
+  );
 });
 
 test('压缩后无错误文本的失败调用可跳过，流式重试仍保留首轮位置', () => {
   const cid = 'retry-bill';
   const usage = { inputTokens: 43, outputTokens: 5 };
-  const parse = (fields, model = { usage }) => parseGeneratorCall({ stepIndex: 205, ...fields, chatModel: model }, cid);
-  const states = call => [call.status, call.outcomeStatus, call.contextActualTokens];
+  const parse = (fields, model = { usage }) =>
+    parseGeneratorCall({ stepIndex: 205, ...fields, chatModel: model }, cid);
+  const states = (call) => [call.status, call.outcomeStatus, call.contextActualTokens];
   for (const outcomeStatus of ['network', 'exceeded', 'canceled']) {
     assert.deepEqual(states(parse({ outcomeStatus })), ['final', outcomeStatus, null]);
   }
@@ -6008,21 +8143,45 @@ test('压缩后无错误文本的失败调用可跳过，流式重试仍保留�
     assert.deepEqual(states(parse(failed)), ['final', 'failed', null]);
     assert.deepEqual(states(parse(failed, {})), ['final', 'failed', null]);
     assert.deepEqual(states(parse({}, { ...failed, usage })), ['final', 'failed', null]);
-    assert.deepEqual(states(parse({}, { retryInfos: [{ ...failed, usage }] })), ['final', 'failed', null]);
+    assert.deepEqual(states(parse({}, { retryInfos: [{ ...failed, usage }] })), [
+      'final',
+      'failed',
+      null
+    ]);
     assert.deepEqual(states(parse(streaming)), ['streaming', 'streaming', null]);
-    assert.deepEqual(states(parse({}, {
-      streamingDuration: '1s', timeToFirstToken: '0.2s', retryInfos: [failed, { ...streaming, usage }]
-    })), ['streaming', 'streaming', null]);
-    assert.deepEqual(states(parse({}, { retryInfos: [failed, { status: 'final', usage }] })), ['final', 'success', 48]);
+    assert.deepEqual(
+      states(
+        parse(
+          {},
+          {
+            streamingDuration: '1s',
+            timeToFirstToken: '0.2s',
+            retryInfos: [failed, { ...streaming, usage }]
+          }
+        )
+      ),
+      ['streaming', 'streaming', null]
+    );
+    assert.deepEqual(states(parse({}, { retryInfos: [failed, { status: 'final', usage }] })), [
+      'final',
+      'success',
+      48
+    ]);
   }
   const { groupSessionCallsByTurns } = require('../lib/meter-core');
-  const timeline = groupSessionCallsByTurns([], [
-    { callId: 'failed', status: 'failed', stepIndex: 205, ...usage },
-    { callId: 'live', status: 'final', outcomeStatus: 'streaming', stepIndex: 206, ...usage },
-    { callId: 'canceled', status: 'final', outcomeStatus: 'canceled', stepIndex: 207, ...usage }
-  ], { cascadeId: cid });
-  assert.deepEqual(timeline.turns.flatMap(t => t.calls).map(states), [
-    ['final', 'failed', null], ['streaming', 'streaming', null], ['final', 'canceled', null]
+  const timeline = groupSessionCallsByTurns(
+    [],
+    [
+      { callId: 'failed', status: 'failed', stepIndex: 205, ...usage },
+      { callId: 'live', status: 'final', outcomeStatus: 'streaming', stepIndex: 206, ...usage },
+      { callId: 'canceled', status: 'final', outcomeStatus: 'canceled', stepIndex: 207, ...usage }
+    ],
+    { cascadeId: cid }
+  );
+  assert.deepEqual(timeline.turns.flatMap((t) => t.calls).map(states), [
+    ['final', 'failed', null],
+    ['streaming', 'streaming', null],
+    ['final', 'canceled', null]
   ]);
 });
 
@@ -6030,16 +8189,23 @@ test('时间线保留压缩账单来源，重复来源不把待定记录补成�
   const { groupSessionCallsByTurns } = require('../lib/meter-core');
   const cid = 'timeline-bill';
   const usage = { inputTokens: 100, cacheWriteTokens: 200, outputTokens: 10 };
-  const confirmed = parseGeneratorCall({ callId: 'paid', stepIndex: 204, chatModel: { usage } }, cid);
-  const pending = parseGeneratorCall({ callId: 'pending', stepIndex: 210, chatModel: { usage: { inputTokens: 50 } } }, cid);
+  const confirmed = parseGeneratorCall(
+    { callId: 'paid', stepIndex: 204, chatModel: { usage } },
+    cid
+  );
+  const pending = parseGeneratorCall(
+    { callId: 'pending', stepIndex: 210, chatModel: { usage: { inputTokens: 50 } } },
+    cid
+  );
   const rows = [
     { callId: 'paid', status: 'final', stepIndex: 204, inputTokens: 100, outputTokens: 10 },
-    confirmed, pending,
+    confirmed,
+    pending,
     { callId: 'no-step', stepIndex: null, inputTokens: 123, outputTokens: 45 },
     { callId: 'legacy', status: 'final', stepIndex: 214, inputTokens: 90, outputTokens: 10 }
   ];
   const timeline = groupSessionCallsByTurns([], rows, { cascadeId: cid });
-  const calls = new Map(timeline.turns.flatMap(t => t.calls).map(c => [c.callId, c]));
+  const calls = new Map(timeline.turns.flatMap((t) => t.calls).map((c) => [c.callId, c]));
   assert.equal(calls.get('paid').contextActualTokens, 310);
   assert.equal(calls.get('pending').contextActualTokens, null);
   assert.equal(calls.get('no-step').stepIndex, null);
@@ -6051,8 +8217,13 @@ test('空检查点无法提供正估算时保持待同步，避免显示全部�
   const { buildPostCompactSummary } = require('../lib/meter-core');
   const session = analyzeSteps([{ userInput: { userResponse: 'hello' } }, { checkpoint: {} }]);
   const post = buildPostCompactSummary({
-    session, beforeTokens: 463885,
-    hostContextWindowUsage: { estimatedAfterCompaction: true, estimatedTokensUsed: 463885, maxContextTokens: 512000 }
+    session,
+    beforeTokens: 463885,
+    hostContextWindowUsage: {
+      estimatedAfterCompaction: true,
+      estimatedTokensUsed: 463885,
+      maxContextTokens: 512000
+    }
   });
   assert.equal(post.hostEstimateRejected, true);
   assert.equal(post.postCompactSource, 'unknown');
@@ -6063,13 +8234,16 @@ test('空检查点无法提供正估算时保持待同步，避免显示全部�
 test('streaming 与已完成 transcript 合并时不得用 null 覆盖实测上下文账单', () => {
   const { groupSessionCallsByTurns } = require('../lib/meter-core');
   const cid = 'stream-merge-bill';
-  const liveStreaming = parseGeneratorCall({
-    callId: 'c-first',
-    stepIndex: 204,
-    status: 'streaming',
-    isStreaming: true,
-    chatModel: { usage: { inputTokens: 63473, cacheReadTokens: 35462, outputTokens: 0 } }
-  }, cid);
+  const liveStreaming = parseGeneratorCall(
+    {
+      callId: 'c-first',
+      stepIndex: 204,
+      status: 'streaming',
+      isStreaming: true,
+      chatModel: { usage: { inputTokens: 63473, cacheReadTokens: 35462, outputTokens: 0 } }
+    },
+    cid
+  );
   assert.equal(liveStreaming.status, 'streaming');
   assert.equal(liveStreaming.contextActualTokens, null);
 
@@ -6081,27 +8255,45 @@ test('streaming 与已完成 transcript 合并时不得用 null 覆盖实测上�
     cacheReadTokens: 35462,
     outputTokens: 2376
   };
-  for (const rows of [[liveStreaming, finalTranscript], [finalTranscript, liveStreaming]]) {
+  for (const rows of [
+    [liveStreaming, finalTranscript],
+    [finalTranscript, liveStreaming]
+  ]) {
     const timeline = groupSessionCallsByTurns([], rows, { cascadeId: cid });
-    const merged = timeline.turns.flatMap(t => t.calls).find(c => c.callId === 'c-first');
+    const merged = timeline.turns.flatMap((t) => t.calls).find((c) => c.callId === 'c-first');
     assert.equal(merged.status, 'final');
     assert.equal(merged.outputTokens, 2376);
     assert.notEqual(merged.contextActualTokens, null);
   }
 
-  const pendingRpc = parseGeneratorCall({
+  const pendingRpc = parseGeneratorCall(
+    {
+      callId: 'c-pending',
+      stepIndex: 210,
+      chatModel: { usage: { inputTokens: 50, outputTokens: 0 } }
+    },
+    cid
+  );
+  const dupPending = {
     callId: 'c-pending',
+    status: 'final',
     stepIndex: 210,
-    chatModel: { usage: { inputTokens: 50, outputTokens: 0 } }
-  }, cid);
-  const dupPending = { callId: 'c-pending', status: 'final', stepIndex: 210, inputTokens: 50, outputTokens: 0 };
+    inputTokens: 50,
+    outputTokens: 0
+  };
   const tlPending = groupSessionCallsByTurns([], [pendingRpc, dupPending], { cascadeId: cid });
-  const mergedPending = tlPending.turns.flatMap(t => t.calls).find(c => c.callId === 'c-pending');
+  const mergedPending = tlPending.turns
+    .flatMap((t) => t.calls)
+    .find((c) => c.callId === 'c-pending');
   assert.equal(mergedPending.contextActualTokens, null);
 });
 
 test('detectContextChangeEvents 与 buildFullSessionLedger 在高缓存命中会话压缩时完整计入读写缓存并跳过失败调用', () => {
-  const { detectContextChangeEvents, buildFullSessionLedger, parseGeneratorCall } = require('../lib/meter-core');
+  const {
+    detectContextChangeEvents,
+    buildFullSessionLedger,
+    parseGeneratorCall
+  } = require('../lib/meter-core');
   const cid = 'cache-heavy-compact';
   const steps = [
     { userInput: { userResponse: 'long work' }, createdAt: '2026-12-12T10:00:00Z' },
@@ -6109,27 +8301,38 @@ test('detectContextChangeEvents 与 buildFullSessionLedger 在高缓存命中会
     { checkpoint: { sessionSummary: 'summary after compact' }, createdAt: '2026-12-12T10:01:00Z' },
     { plannerResponse: { response: 'after compact' }, createdAt: '2026-12-12T10:01:20Z' }
   ];
-  const beforeCall = parseGeneratorCall({
-    callId: 'c-before',
-    stepIndex: 1,
-    status: 'final',
-    chatModel: { usage: { inputTokens: 2324, cacheReadTokens: 460022, outputTokens: 1539 } }
-  }, cid);
-  const failedPostCall = parseGeneratorCall({
-    callId: 'c-fail',
-    stepIndex: 3,
-    status: 'failed',
-    chatModel: { error: 'timeout', usage: { inputTokens: 462000, outputTokens: 0 } }
-  }, cid);
-  const afterCall = parseGeneratorCall({
-    callId: 'c-after',
-    stepIndex: 4,
-    status: 'final',
-    chatModel: { usage: { inputTokens: 63473, cacheCreationInputTokens: 35462, outputTokens: 2376 } }
-  }, cid);
+  const beforeCall = parseGeneratorCall(
+    {
+      callId: 'c-before',
+      stepIndex: 1,
+      status: 'final',
+      chatModel: { usage: { inputTokens: 2324, cacheReadTokens: 460022, outputTokens: 1539 } }
+    },
+    cid
+  );
+  const failedPostCall = parseGeneratorCall(
+    {
+      callId: 'c-fail',
+      stepIndex: 3,
+      status: 'failed',
+      chatModel: { error: 'timeout', usage: { inputTokens: 462000, outputTokens: 0 } }
+    },
+    cid
+  );
+  const afterCall = parseGeneratorCall(
+    {
+      callId: 'c-after',
+      stepIndex: 4,
+      status: 'final',
+      chatModel: {
+        usage: { inputTokens: 63473, cacheCreationInputTokens: 35462, outputTokens: 2376 }
+      }
+    },
+    cid
+  );
 
   const events = detectContextChangeEvents(steps, [beforeCall, failedPostCall, afterCall]);
-  const cpEv = events.find(e => e.type === 'compaction');
+  const cpEv = events.find((e) => e.type === 'compaction');
   assert.ok(cpEv);
   assert.equal(cpEv.beforeTokens, 463885);
   assert.equal(cpEv.afterTokens, 101311);
@@ -6139,11 +8342,11 @@ test('detectContextChangeEvents 与 buildFullSessionLedger 在高缓存命中会
     calls: [beforeCall, afterCall],
     timeline: { contextChangeEvents: events }
   });
-  const ledgerCp = ledger.events.find(e => e.type === 'compaction');
+  const ledgerCp = ledger.events.find((e) => e.type === 'compaction');
   assert.ok(ledgerCp);
   assert.equal(ledgerCp.deltaTokens, 101311 - 463885);
   assert.equal(ledgerCp.tokensSaved, 362574);
-  const afterReq = ledger.requests.find(r => r.callId === 'c-after');
+  const afterReq = ledger.requests.find((r) => r.callId === 'c-after');
   assert.equal(afterReq.contextTokens, 63473 + 35462);
 });
 
@@ -6168,8 +8371,14 @@ test('P1-1~P1-4 streamFdLinesSync 与时间线增量缓存加固: 跨1MB块锚�
 
     for (const [label, rawContent] of [
       ['single-cross-chunk-lt32', `${'A'.repeat(1024 * 1024 + 10)}\n`],
-      ['double-cross-chunk-directive', `${'A'.repeat(1024 * 1024 + 10)}\n${'B'.repeat(1024 * 1024 + 50)}\n`],
-      ['double-cross-chunk-end-lt32', `${'A'.repeat(1024 * 1024 + 10)}\n${'B'.repeat(1024 * 1024 - 5)}\n`]
+      [
+        'double-cross-chunk-directive',
+        `${'A'.repeat(1024 * 1024 + 10)}\n${'B'.repeat(1024 * 1024 + 50)}\n`
+      ],
+      [
+        'double-cross-chunk-end-lt32',
+        `${'A'.repeat(1024 * 1024 + 10)}\n${'B'.repeat(1024 * 1024 - 5)}\n`
+      ]
     ]) {
       const f1 = path.join(convLogsDir, `transcript-${label}.jsonl`);
       const fileBuf = Buffer.from(rawContent, 'utf8');
@@ -6185,32 +8394,38 @@ test('P1-1~P1-4 streamFdLinesSync 与时间线增量缓存加固: 跨1MB块锚�
         `${label}: anchorBuf 必须精确等于文件 [parsedOffset-32, parsedOffset) 的真实字节`
       );
 
-      const appendedJson = JSON.stringify({
-        type: 'PLANNER_RESPONSE',
-        created_at: '2026-12-13T01:00:00Z',
-        step_index: 1,
-        model: 'gemini-3.8-flash',
-        input_tokens: 500,
-        output_tokens: 50,
-        cache_read_tokens: 0
-      }) + '\n';
+      const appendedJson =
+        JSON.stringify({
+          type: 'PLANNER_RESPONSE',
+          created_at: '2026-12-13T01:00:00Z',
+          step_index: 1,
+          model: 'gemini-3.8-flash',
+          input_tokens: 500,
+          output_tokens: 50,
+          cache_read_tokens: 0
+        }) + '\n';
       fs.appendFileSync(f1, appendedJson, 'utf8');
       const res2 = loadIncrementalTranscriptRecords(f1, fs.statSync(f1), map1);
-      assert.equal(res2.mode, 'incremental', `${label}: 追加行后锚点校验必须通过并走 incremental 而非回退 full`);
+      assert.equal(
+        res2.mode,
+        'incremental',
+        `${label}: 追加行后锚点校验必须通过并走 incremental 而非回退 full`
+      );
       assert.equal(res2.records.length, 1);
       assert.equal(res2.records[0].inp, 500);
     }
 
     const f2 = path.join(convLogsDir, 'transcript-33mb.jsonl');
     const oneMbX = Buffer.alloc(1024 * 1024, 0x58);
-    const validLine = JSON.stringify({
-      type: 'PLANNER_RESPONSE',
-      created_at: '2026-12-13T01:05:00Z',
-      model: 'gemini-3.8-flash',
-      input_tokens: 800,
-      output_tokens: 80,
-      cache_read_tokens: 0
-    }) + '\n';
+    const validLine =
+      JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-12-13T01:05:00Z',
+        model: 'gemini-3.8-flash',
+        input_tokens: 800,
+        output_tokens: 80,
+        cache_read_tokens: 0
+      }) + '\n';
     const wfd = fs.openSync(f2, 'w');
     try {
       for (let i = 0; i < 33; i++) {
@@ -6241,42 +8456,139 @@ test('P1-1~P1-4 streamFdLinesSync 与时间线增量缓存加固: 跨1MB块锚�
     const res33 = loadIncrementalTranscriptRecords(f2, fs.statSync(f2), map2);
     assert.equal(res33.cachedEntry.committedLineCount, 2);
     assert.equal(res33.records.length, 1);
-    assert.equal(res33.records[0].eventId, `${cid}#1`, '无 stepIndex 记录的回退 eventId 必须稳定使用 lineIdx=1 (#1)');
-    assert.ok(getIncrementalReadStats().transcriptOversizedLines >= 2, 'incrementalReadStats.transcriptOversizedLines 应累加超长行计数');
+    assert.equal(
+      res33.records[0].eventId,
+      `${cid}#1`,
+      '无 stepIndex 记录的回退 eventId 必须稳定使用 lineIdx=1 (#1)'
+    );
+    assert.ok(
+      getIncrementalReadStats().transcriptOversizedLines >= 2,
+      'incrementalReadStats.transcriptOversizedLines 应累加超长行计数'
+    );
 
     clearIncrementalReadCachesForTest();
     const f3 = path.join(convLogsDir, 'transcript-timeline-replace.jsonl');
-    const linesA = [
-      JSON.stringify({ type: 'USER_INPUT', step_index: 0, content: 'A-turn-1', created_at: '2026-12-13T02:00:00Z' }),
-      JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 1, call_id: 'call-A-1', model: 'gemini-3.8-flash', input_tokens: 111, output_tokens: 11, created_at: '2026-12-13T02:00:02Z' }),
-      JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 2, call_id: 'call-A-2', model: 'gemini-3.8-flash', input_tokens: 222, output_tokens: 22, created_at: '2026-12-13T02:00:04Z' })
-    ].join('\n') + '\n';
+    const linesA =
+      [
+        JSON.stringify({
+          type: 'USER_INPUT',
+          step_index: 0,
+          content: 'A-turn-1',
+          created_at: '2026-12-13T02:00:00Z'
+        }),
+        JSON.stringify({
+          type: 'PLANNER_RESPONSE',
+          step_index: 1,
+          call_id: 'call-A-1',
+          model: 'gemini-3.8-flash',
+          input_tokens: 111,
+          output_tokens: 11,
+          created_at: '2026-12-13T02:00:02Z'
+        }),
+        JSON.stringify({
+          type: 'PLANNER_RESPONSE',
+          step_index: 2,
+          call_id: 'call-A-2',
+          model: 'gemini-3.8-flash',
+          input_tokens: 222,
+          output_tokens: 22,
+          created_at: '2026-12-13T02:00:04Z'
+        })
+      ].join('\n') + '\n';
     fs.writeFileSync(f3, linesA, 'utf8');
     const tlA = parseTranscriptForSessionTimeline(f3, cid, null, 'desktop');
     assert.equal(tlA.calls.length, 2);
-    assert.deepEqual(tlA.calls.map(c => c.callId), ['call-A-1', 'call-A-2']);
+    assert.deepEqual(
+      tlA.calls.map((c) => c.callId),
+      ['call-A-1', 'call-A-2']
+    );
 
-    const linesB = [
-      JSON.stringify({ type: 'USER_INPUT', step_index: 0, content: 'B-replaced-turn-1-with-longer-payload', created_at: '2026-12-13T03:00:00Z' }),
-      JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 1, call_id: 'call-B-1', model: 'gemini-3.8-pro', input_tokens: 1001, output_tokens: 101, created_at: '2026-12-13T03:00:02Z' }),
-      JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 2, call_id: 'call-B-2', model: 'gemini-3.8-pro', input_tokens: 2002, output_tokens: 202, created_at: '2026-12-13T03:00:04Z' }),
-      JSON.stringify({ type: 'USER_INPUT', step_index: 3, content: 'B-replaced-turn-2-extra', created_at: '2026-12-13T03:01:00Z' }),
-      JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 4, call_id: 'call-B-3', model: 'gemini-3.8-pro', input_tokens: 3003, output_tokens: 303, created_at: '2026-12-13T03:01:05Z' })
-    ].join('\n') + '\n';
+    const linesB =
+      [
+        JSON.stringify({
+          type: 'USER_INPUT',
+          step_index: 0,
+          content: 'B-replaced-turn-1-with-longer-payload',
+          created_at: '2026-12-13T03:00:00Z'
+        }),
+        JSON.stringify({
+          type: 'PLANNER_RESPONSE',
+          step_index: 1,
+          call_id: 'call-B-1',
+          model: 'gemini-3.8-pro',
+          input_tokens: 1001,
+          output_tokens: 101,
+          created_at: '2026-12-13T03:00:02Z'
+        }),
+        JSON.stringify({
+          type: 'PLANNER_RESPONSE',
+          step_index: 2,
+          call_id: 'call-B-2',
+          model: 'gemini-3.8-pro',
+          input_tokens: 2002,
+          output_tokens: 202,
+          created_at: '2026-12-13T03:00:04Z'
+        }),
+        JSON.stringify({
+          type: 'USER_INPUT',
+          step_index: 3,
+          content: 'B-replaced-turn-2-extra',
+          created_at: '2026-12-13T03:01:00Z'
+        }),
+        JSON.stringify({
+          type: 'PLANNER_RESPONSE',
+          step_index: 4,
+          call_id: 'call-B-3',
+          model: 'gemini-3.8-pro',
+          input_tokens: 3003,
+          output_tokens: 303,
+          created_at: '2026-12-13T03:01:05Z'
+        })
+      ].join('\n') + '\n';
     assert.ok(Buffer.byteLength(linesB) > Buffer.byteLength(linesA), '文件 B 字节数必须大于文件 A');
     fs.writeFileSync(f3, linesB, 'utf8');
     const futureTs = (fs.statSync(f3).mtimeMs + 2000) / 1000;
     fs.utimesSync(f3, futureTs, futureTs);
 
     const tlB = parseTranscriptForSessionTimeline(f3, cid, null, 'desktop');
-    assert.deepEqual(tlB.calls.map(c => c.callId), ['call-B-1', 'call-B-2', 'call-B-3'], '覆写为更大文件 B 后必须丢弃旧缓存，仅含 B 的事件');
-    assert.equal(tlB.turns.some(t => String(t.preview || '').includes('A-turn-1')), false, '时间线输出严禁残留 A 的旧轮次');
+    assert.deepEqual(
+      tlB.calls.map((c) => c.callId),
+      ['call-B-1', 'call-B-2', 'call-B-3'],
+      '覆写为更大文件 B 后必须丢弃旧缓存，仅含 B 的事件'
+    );
+    assert.equal(
+      tlB.turns.some((t) => String(t.preview || '').includes('A-turn-1')),
+      false,
+      '时间线输出严禁残留 A 的旧轮次'
+    );
 
     clearIncrementalReadCachesForTest();
     const f4 = path.join(convLogsDir, 'transcript-timeline-tail.jsonl');
-    const tLine0 = JSON.stringify({ type: 'USER_INPUT', step_index: 0, content: 'tail-test-user', created_at: '2026-12-13T04:00:00Z' });
-    const tLine1NoNl = JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 1, call_id: 'call-tail-1', model: 'gemini-3.8-flash', input_tokens: 400, output_tokens: 40, created_at: '2026-12-13T04:00:02Z' });
-    const tLine2WithNl = JSON.stringify({ type: 'PLANNER_RESPONSE', step_index: 2, call_id: 'call-tail-2', model: 'gemini-3.8-flash', input_tokens: 600, output_tokens: 60, created_at: '2026-12-13T04:00:05Z' }) + '\n';
+    const tLine0 = JSON.stringify({
+      type: 'USER_INPUT',
+      step_index: 0,
+      content: 'tail-test-user',
+      created_at: '2026-12-13T04:00:00Z'
+    });
+    const tLine1NoNl = JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      step_index: 1,
+      call_id: 'call-tail-1',
+      model: 'gemini-3.8-flash',
+      input_tokens: 400,
+      output_tokens: 40,
+      created_at: '2026-12-13T04:00:02Z'
+    });
+    const tLine2WithNl =
+      JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        step_index: 2,
+        call_id: 'call-tail-2',
+        model: 'gemini-3.8-flash',
+        input_tokens: 600,
+        output_tokens: 60,
+        created_at: '2026-12-13T04:00:05Z'
+      }) + '\n';
 
     fs.writeFileSync(f4, tLine0 + '\n', 'utf8');
     const step1 = parseTranscriptForSessionTimeline(f4, cid, null, 'desktop');
@@ -6285,11 +8597,18 @@ test('P1-1~P1-4 streamFdLinesSync 与时间线增量缓存加固: 跨1MB块锚�
     fs.appendFileSync(f4, tLine1NoNl, 'utf8');
     const step2 = parseTranscriptForSessionTimeline(f4, cid, null, 'desktop');
     assert.equal(getIncrementalReadStats().transcriptIncrementalReads, 1);
-    assert.deepEqual(step2.calls.map(c => c.callId), ['call-tail-1'], '增量路径应对无换行合法 JSON 尾行立即摄入');
+    assert.deepEqual(
+      step2.calls.map((c) => c.callId),
+      ['call-tail-1'],
+      '增量路径应对无换行合法 JSON 尾行立即摄入'
+    );
 
     fs.appendFileSync(f4, '\n' + tLine2WithNl, 'utf8');
     const step3 = parseTranscriptForSessionTimeline(f4, cid, null, 'desktop');
-    assert.deepEqual(step3.calls.map(c => c.callId), ['call-tail-1', 'call-tail-2']);
+    assert.deepEqual(
+      step3.calls.map((c) => c.callId),
+      ['call-tail-1', 'call-tail-2']
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -6303,32 +8622,42 @@ test('P0-3 cacheCreationInputTokens 账单恒等式闭环: totalTokens、cacheHi
   } = require('../lib/meter-core');
 
   const cid = '88888888-9999-4aaa-bbbb-cccccccccccc';
-  const call1 = parseGeneratorCall({
-    callId: 'claude-prev',
-    stepIndex: 1,
-    status: 'final',
-    chatModel: {
-      model: 'claude-sonnet-5-5',
-      usage: { inputTokens: 5000, cacheReadTokens: 20000, outputTokens: 400 }
-    }
-  }, cid);
-  const call2 = parseGeneratorCall({
-    callId: 'claude-cache-write',
-    stepIndex: 2,
-    status: 'final',
-    chatModel: {
-      model: 'claude-sonnet-5-5',
-      usage: {
-        inputTokens: 20,
-        cacheCreationInputTokens: 80000,
-        cacheReadTokens: 10000,
-        outputTokens: 500
+  const call1 = parseGeneratorCall(
+    {
+      callId: 'claude-prev',
+      stepIndex: 1,
+      status: 'final',
+      chatModel: {
+        model: 'claude-sonnet-5-5',
+        usage: { inputTokens: 5000, cacheReadTokens: 20000, outputTokens: 400 }
       }
-    }
-  }, cid);
+    },
+    cid
+  );
+  const call2 = parseGeneratorCall(
+    {
+      callId: 'claude-cache-write',
+      stepIndex: 2,
+      status: 'final',
+      chatModel: {
+        model: 'claude-sonnet-5-5',
+        usage: {
+          inputTokens: 20,
+          cacheCreationInputTokens: 80000,
+          cacheReadTokens: 10000,
+          outputTokens: 500
+        }
+      }
+    },
+    cid
+  );
 
   assert.equal(call2.cacheCreationInputTokens, 80000);
-  assert.equal(call2.totalTokens, 90520, 'parseGeneratorCall.totalTokens 必须纳入 cacheCreationInputTokens');
+  assert.equal(
+    call2.totalTokens,
+    90520,
+    'parseGeneratorCall.totalTokens 必须纳入 cacheCreationInputTokens'
+  );
 
   const costWithWrite = calculateRequestApiCost(call2);
   const costWithoutWrite = calculateRequestApiCost({
@@ -6340,10 +8669,11 @@ test('P0-3 cacheCreationInputTokens 账单恒等式闭环: totalTokens、cacheHi
   assert.equal(costWithWrite.isPriced, true);
   assert.equal(costWithWrite.cacheWriteTokens, 80000);
   assert.equal(costWithWrite.totalTokens, 90520);
-  const expectedWriteRate = costWithWrite.matchedTier.cacheWritePerMillion ?? costWithWrite.matchedTier.inputPerMillion;
+  const expectedWriteRate =
+    costWithWrite.matchedTier.cacheWritePerMillion ?? costWithWrite.matchedTier.inputPerMillion;
   const expectedExtraUsd = (80000 * expectedWriteRate) / 1e6;
   assert.ok(
-    Math.abs((costWithWrite.costUSD - costWithoutWrite.costUSD) - expectedExtraUsd) < 1e-5,
+    Math.abs(costWithWrite.costUSD - costWithoutWrite.costUSD - expectedExtraUsd) < 1e-5,
     `calculateRequestApiCost 必须计入 80,000 cacheWrite 费用 (预期差 ${expectedExtraUsd}, 实际 ${costWithWrite.costUSD - costWithoutWrite.costUSD})`
   );
 
@@ -6353,10 +8683,18 @@ test('P0-3 cacheCreationInputTokens 账单恒等式闭环: totalTokens、cacheHi
   assert.equal(rec.contextTokens, 90020);
   assert.equal(rec.cacheWriteTokens, 80000);
   assert.equal(rec.freshInputTokens, 80020);
-  assert.equal(rec.freshInputTokens + rec.cacheReadTokens, rec.contextTokens, 'freshInputTokens + cacheReadTokens 必须严格等于 prompt contextTokens');
+  assert.equal(
+    rec.freshInputTokens + rec.cacheReadTokens,
+    rec.contextTokens,
+    'freshInputTokens + cacheReadTokens 必须严格等于 prompt contextTokens'
+  );
   assert.equal(rec.totalTokens, 90520);
   assert.equal(rec.cacheHitPct, 11.1);
-  assert.equal(rec.cacheBreak, true, 'prevCtx > 16000 且真实命中率 11.1% < 45% 时必须触发 cacheBreak');
+  assert.equal(
+    rec.cacheBreak,
+    true,
+    'prevCtx > 16000 且真实命中率 11.1% < 45% 时必须触发 cacheBreak'
+  );
   assert.equal(rec.flags.includes('cache_break'), true);
   assert.equal(rec.flags.includes('low_cache'), true);
 });
@@ -6446,7 +8784,11 @@ test('V21-P0-1: 同代理隔离 compactedFrom/cacheBreak 消除跨子代理误�
 
   const byId = new Map(ledger.requests.map((r) => [r.callId, r]));
   const sub1 = byId.get('sub-1');
-  assert.equal(sub1.compactedFrom, 0, '子代理首轮 22k 不得跨代理继承主代理 100k 误报 compactedFrom');
+  assert.equal(
+    sub1.compactedFrom,
+    0,
+    '子代理首轮 22k 不得跨代理继承主代理 100k 误报 compactedFrom'
+  );
   assert.equal(sub1.cacheBreak, false, '子代理首轮不得误报 cacheBreak');
   assert.equal(sub1.cacheBreakReason, null);
 
@@ -6515,12 +8857,20 @@ test('V21-P0-1: 同代理隔离 compactedFrom/cacheBreak 消除跨子代理误�
   });
   const longThinkRec = timingLedger.requests.find((r) => r.callId === 'long-think-req');
   assert.equal(longThinkRec.cacheBreak, true);
-  assert.equal(longThinkRec.cacheBreakReason, 'prefix_mutated', '空闲 90s + 自身长耗时 250s 绝不可误判为 idle_ttl');
+  assert.equal(
+    longThinkRec.cacheBreakReason,
+    'prefix_mutated',
+    '空闲 90s + 自身长耗时 250s 绝不可误判为 idle_ttl'
+  );
   assert.equal(longThinkRec.cacheBreakIdleSec, null);
 
   const noRealTsRec = timingLedger.requests.find((r) => r.callId === 'no-real-ts-req');
   assert.equal(noRealTsRec.cacheBreak, true);
-  assert.equal(noRealTsRec.cacheBreakReason, 'prefix_mutated', '缺失真实时间戳的合成记录不得与真实时间戳混算误报 idle_ttl');
+  assert.equal(
+    noRealTsRec.cacheBreakReason,
+    'prefix_mutated',
+    '缺失真实时间戳的合成记录不得与真实时间戳混算误报 idle_ttl'
+  );
 });
 
 test('V21-P1-1: computeWeeklyQuotaPacing 与 computePromptCacheWarmth 边界与状态转换全覆盖', () => {
@@ -6571,35 +8921,44 @@ test('V21-P1-1: computeWeeklyQuotaPacing 与 computePromptCacheWarmth 边界与�
     computeWeeklyQuotaPacing({ remainingPct: 0, resetAtMs: nowMs + 50 * HOUR, nowMs }),
     { active: false, warnEarlyExhaust: false }
   );
-  assert.deepEqual(
-    computeWeeklyQuotaPacing({ remainingPct: 40, resetAtMs: nowMs - 1000, nowMs }),
-    { active: false, warnEarlyExhaust: false }
-  );
+  assert.deepEqual(computeWeeklyQuotaPacing({ remainingPct: 40, resetAtMs: nowMs - 1000, nowMs }), {
+    active: false,
+    warnEarlyExhaust: false
+  });
 
-  assert.equal(computePromptCacheWarmth({
-    lastCompletedAtMs: nowMs - 30_000,
-    contextTokens: 29_999,
-    cacheReadTokens: 25_000,
-    cacheWriteTokens: 0,
-    isStreaming: false,
-    nowMs
-  }).active, false);
-  assert.equal(computePromptCacheWarmth({
-    lastCompletedAtMs: nowMs - 30_000,
-    contextTokens: 80_000,
-    cacheReadTokens: 70_000,
-    cacheWriteTokens: 0,
-    isStreaming: true,
-    nowMs
-  }).active, false);
-  assert.equal(computePromptCacheWarmth({
-    lastCompletedAtMs: nowMs - 30_000,
-    contextTokens: 80_000,
-    cacheReadTokens: 0,
-    cacheWriteTokens: 0,
-    isStreaming: false,
-    nowMs
-  }).active, false);
+  assert.equal(
+    computePromptCacheWarmth({
+      lastCompletedAtMs: nowMs - 30_000,
+      contextTokens: 29_999,
+      cacheReadTokens: 25_000,
+      cacheWriteTokens: 0,
+      isStreaming: false,
+      nowMs
+    }).active,
+    false
+  );
+  assert.equal(
+    computePromptCacheWarmth({
+      lastCompletedAtMs: nowMs - 30_000,
+      contextTokens: 80_000,
+      cacheReadTokens: 70_000,
+      cacheWriteTokens: 0,
+      isStreaming: true,
+      nowMs
+    }).active,
+    false
+  );
+  assert.equal(
+    computePromptCacheWarmth({
+      lastCompletedAtMs: nowMs - 30_000,
+      contextTokens: 80_000,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      isStreaming: false,
+      nowMs
+    }).active,
+    false
+  );
 
   const warm = computePromptCacheWarmth({
     lastCompletedAtMs: nowMs - 48_000,
@@ -6660,13 +9019,37 @@ test('V21-P1-2: buildSessionHandoffPrompt ranks Top 8 files by write*3+read, gro
   const files = [
     { path: 'src/low-read.js', readCount: 1, writeCount: 0, addedLines: 0, removedLines: 0 },
     { path: 'src/low-read-2.js', readCount: 2, writeCount: 0, addedLines: 0, removedLines: 0 },
-    { path: 'src/renderer/full-session-panel.js', readCount: 4, writeCount: 5, addedLines: 68, removedLines: 2 },
+    {
+      path: 'src/renderer/full-session-panel.js',
+      readCount: 4,
+      writeCount: 5,
+      addedLines: 68,
+      removedLines: 2
+    },
     { path: 'meter-core.js', readCount: 5, writeCount: 4, addedLines: 320, removedLines: 0 },
-    { path: 'C:\\Users\\demo_user\\project\\src\\renderer\\i18n.js', readCount: 2, writeCount: 3, addedLines: 12, removedLines: 0 },
+    {
+      path: 'C:\\Users\\demo_user\\project\\src\\renderer\\i18n.js',
+      readCount: 2,
+      writeCount: 3,
+      addedLines: 12,
+      removedLines: 0
+    },
     { path: 'docs/spec.md', readCount: 9, writeCount: 0, addedLines: 0, removedLines: 0 },
     { path: 'meter-core.test.js', readCount: 2, writeCount: 2, addedLines: 95, removedLines: 0 },
-    { path: 'src/renderer/styles.css', readCount: 1, writeCount: 2, addedLines: 4, removedLines: 0 },
-    { path: 'scripts/check-locales.js', readCount: 6, writeCount: 0, addedLines: 0, removedLines: 0 },
+    {
+      path: 'src/renderer/styles.css',
+      readCount: 1,
+      writeCount: 2,
+      addedLines: 4,
+      removedLines: 0
+    },
+    {
+      path: 'scripts/check-locales.js',
+      readCount: 6,
+      writeCount: 0,
+      addedLines: 0,
+      removedLines: 0
+    },
     { path: 'scripts/check-clean.js', readCount: 5, writeCount: 0, addedLines: 0, removedLines: 0 }
   ];
 
@@ -6675,13 +9058,35 @@ test('V21-P1-2: buildSessionHandoffPrompt ranks Top 8 files by write*3+read, gro
     contextUsed: 148200,
     contextLimit: 200000,
     requests: [
-      { n: 6, turnIndex: 3, modelShort: 'Gemini 4 Carbon', status: 'completed', contextTokens: 148200 },
-      { n: 5, turnIndex: 2, modelShort: 'Gemini 4 Carbon', status: 'completed', contextTokens: 120000 },
-      { n: 4, turnIndex: 1, modelShort: 'Gemini 4 Carbon', status: 'completed', contextTokens: 80000 }
+      {
+        n: 6,
+        turnIndex: 3,
+        modelShort: 'Gemini 4 Carbon',
+        status: 'completed',
+        contextTokens: 148200
+      },
+      {
+        n: 5,
+        turnIndex: 2,
+        modelShort: 'Gemini 4 Carbon',
+        status: 'completed',
+        contextTokens: 120000
+      },
+      {
+        n: 4,
+        turnIndex: 1,
+        modelShort: 'Gemini 4 Carbon',
+        status: 'completed',
+        contextTokens: 80000
+      }
     ],
     prompts: [
       { turnIndex: 1, title: 'Initial audit of ledger schema' },
-      { turnIndex: 3, title: '<USER_REQUEST>Build zero-token Copy Handoff Prompt and wire it to FSP preset bar</USER_REQUEST><SYSTEM_MESSAGE>hook noise</SYSTEM_MESSAGE>' },
+      {
+        turnIndex: 3,
+        title:
+          '<USER_REQUEST>Build zero-token Copy Handoff Prompt and wire it to FSP preset bar</USER_REQUEST><SYSTEM_MESSAGE>hook noise</SYSTEM_MESSAGE>'
+      },
       { turnIndex: 2, title: 'Verify locale bundles' }
     ],
     files,
@@ -6693,9 +9098,27 @@ test('V21-P1-2: buildSessionHandoffPrompt ranks Top 8 files by write*3+read, gro
       { title: 'Optional skipped item', status: 'skipped' }
     ],
     commands: [
-      { stepIndex: 10, command: 'node scripts/check-locales.js --check', exitCode: 1, status: 'failed', outputPreview: 'missing key' },
-      { stepIndex: 14, command: 'node scripts/check-locales.js --check', exitCode: 0, status: 'completed', outputPreview: 'ok' },
-      { stepIndex: 18, command: 'node --test meter-full-session-panel.test.js', exitCode: 1, status: 'failed', outputPreview: 'AssertionError with Bearer ya29.super_secret_oauth_token_12345' }
+      {
+        stepIndex: 10,
+        command: 'node scripts/check-locales.js --check',
+        exitCode: 1,
+        status: 'failed',
+        outputPreview: 'missing key'
+      },
+      {
+        stepIndex: 14,
+        command: 'node scripts/check-locales.js --check',
+        exitCode: 0,
+        status: 'completed',
+        outputPreview: 'ok'
+      },
+      {
+        stepIndex: 18,
+        command: 'node --test meter-full-session-panel.test.js',
+        exitCode: 1,
+        status: 'failed',
+        outputPreview: 'AssertionError with Bearer ya29.super_secret_oauth_token_12345'
+      }
     ]
   };
 
@@ -6711,17 +9134,33 @@ test('V21-P1-2: buildSessionHandoffPrompt ranks Top 8 files by write*3+read, gro
   const idxCore = zhOut.indexOf('`meter-core.js` — modified (+320/-0)');
   const idxI18n = zhOut.indexOf('`~/project/src/renderer/i18n.js` — modified (+12/-0)');
   const idxSpec = zhOut.indexOf('`docs/spec.md` — read-only');
-  assert.ok(idxFsp > 0 && idxCore > idxFsp && idxI18n > idxCore && idxSpec > idxI18n, 'Top files must be ordered by writeCount*3 + readCount with home path redacted');
-  assert.ok(!zhOut.includes('src/low-read.js') && !zhOut.includes('src/low-read-2.js'), 'Files beyond Top 8 must be excluded');
+  assert.ok(
+    idxFsp > 0 && idxCore > idxFsp && idxI18n > idxCore && idxSpec > idxI18n,
+    'Top files must be ordered by writeCount*3 + readCount with home path redacted'
+  );
+  assert.ok(
+    !zhOut.includes('src/low-read.js') && !zhOut.includes('src/low-read-2.js'),
+    'Files beyond Top 8 must be excluded'
+  );
 
-  assert.ok(zhOut.includes('- [x] 已完成 (2): Audit buildFullSessionLedger schema · Design 21-language handoff templates'));
+  assert.ok(
+    zhOut.includes(
+      '- [x] 已完成 (2): Audit buildFullSessionLedger schema · Design 21-language handoff templates'
+    )
+  );
   assert.ok(zhOut.includes('- [>] [进行中] Wire data-fsp-act=copyhandoff button'));
   assert.ok(zhOut.includes('- [ ] [待办] Run 4 static gates and unit tests'));
   assert.ok(!zhOut.includes('Optional skipped item'));
 
-  assert.ok(!zhOut.includes('missing key'), 'Resolved earlier failure must not be reported as unresolved');
+  assert.ok(
+    !zhOut.includes('missing key'),
+    'Resolved earlier failure must not be reported as unresolved'
+  );
   assert.ok(zhOut.includes('`node --test meter-full-session-panel.test.js`'));
-  assert.ok(!zhOut.includes('ya29.super_secret_oauth_token_12345'), 'OAuth token in command preview must be redacted');
+  assert.ok(
+    !zhOut.includes('ya29.super_secret_oauth_token_12345'),
+    'OAuth token in command preview must be redacted'
+  );
   assert.ok(zhOut.includes('[REDACTED]'));
 
   const heavyLedger = {
@@ -6736,22 +9175,59 @@ test('V21-P1-2: buildSessionHandoffPrompt ranks Top 8 files by write*3+read, gro
       removedLines: 30 + i
     })),
     taskList: [
-      ...Array.from({ length: 12 }, (_, i) => ({ title: `Completed milestone step number ${i} with detailed verification notes`, status: 'done' })),
-      ...Array.from({ length: 6 }, (_, i) => ({ title: `Active in-progress workstream ${i} touching core modules and renderer`, status: 'in_progress' })),
-      ...Array.from({ length: 14 }, (_, i) => ({ title: `Pending follow-up verification task ${i} for cross-platform release gates`, status: 'pending' }))
+      ...Array.from({ length: 12 }, (_, i) => ({
+        title: `Completed milestone step number ${i} with detailed verification notes`,
+        status: 'done'
+      })),
+      ...Array.from({ length: 6 }, (_, i) => ({
+        title: `Active in-progress workstream ${i} touching core modules and renderer`,
+        status: 'in_progress'
+      })),
+      ...Array.from({ length: 14 }, (_, i) => ({
+        title: `Pending follow-up verification task ${i} for cross-platform release gates`,
+        status: 'pending'
+      }))
     ]
   };
 
   const all21 = [
-    'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-    'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO'
+    'zh-CN',
+    'zh-TW',
+    'en',
+    'ja',
+    'ko',
+    'es',
+    'fr',
+    'de',
+    'pt-BR',
+    'it',
+    'ru',
+    'uk',
+    'ar',
+    'hi',
+    'id',
+    'vi',
+    'th',
+    'tr',
+    'nl',
+    'pl',
+    'nb-NO'
   ];
   for (const code of all21) {
     const out = buildSessionHandoffPrompt(heavyLedger, { lang: code });
-    assert.ok(typeof out === 'string' && out.length > 200 && out.length <= 1800, `lang=${code} must be <= 1800 chars, got ${out.length}`);
+    assert.ok(
+      typeof out === 'string' && out.length > 200 && out.length <= 1800,
+      `lang=${code} must be <= 1800 chars, got ${out.length}`
+    );
   }
-  assert.ok(buildSessionHandoffPrompt(sampleLedger, { lang: 'nb' }).includes('# Overleveringsnotat for ny økt'));
-  assert.ok(buildSessionHandoffPrompt(sampleLedger, { lang: 'en' }).includes('# Session Handoff Brief'));
+  assert.ok(
+    buildSessionHandoffPrompt(sampleLedger, { lang: 'nb' }).includes(
+      '# Overleveringsnotat for ny økt'
+    )
+  );
+  assert.ok(
+    buildSessionHandoffPrompt(sampleLedger, { lang: 'en' }).includes('# Session Handoff Brief')
+  );
   assert.ok(buildSessionHandoffPrompt(null, { lang: 'en' }).length <= 1800);
 });
 
@@ -6764,43 +9240,78 @@ test('V22-P0-1: buildFullSessionLedger closes cacheWriteTokens identity across t
   } = require('../lib/meter-core');
 
   const cid = '22222222-aaaa-4bbb-cccc-dddddddddddd';
-  const c1 = parseGeneratorCall({
-    callId: 'cw-r1',
-    stepIndex: 1,
-    status: 'final',
-    chatModel: {
-      model: 'claude-sonnet-5-5',
-      usage: { inputTokens: 1200, cacheCreationInputTokens: 50000, cacheReadTokens: 0, outputTokens: 800, thinkingOutputTokens: 300 }
-    }
-  }, cid);
-  const c2 = parseGeneratorCall({
-    callId: 'cw-r2',
-    stepIndex: 3,
-    status: 'final',
-    chatModel: {
-      model: 'claude-sonnet-5-5',
-      usage: { inputTokens: 400, cacheCreationInputTokens: 32000, cacheReadTokens: 60000, outputTokens: 900, thinkingOutputTokens: 200 }
-    }
-  }, cid);
-  const c3 = parseGeneratorCall({
-    callId: 'cw-r3',
-    stepIndex: 5,
-    status: 'final',
-    chatModel: {
-      model: 'claude-sonnet-5-5',
-      usage: { inputTokens: 600, cacheCreationInputTokens: 30000, cacheReadTokens: 65000, outputTokens: 700, thinkingOutputTokens: 100 }
-    }
-  }, cid);
-  const c4 = {
-    ...parseGeneratorCall({
-      callId: 'cw-sub1',
-      stepIndex: 6,
+  const c1 = parseGeneratorCall(
+    {
+      callId: 'cw-r1',
+      stepIndex: 1,
       status: 'final',
       chatModel: {
         model: 'claude-sonnet-5-5',
-        usage: { inputTokens: 500, cacheCreationInputTokens: 24000, cacheReadTokens: 0, outputTokens: 400 }
+        usage: {
+          inputTokens: 1200,
+          cacheCreationInputTokens: 50000,
+          cacheReadTokens: 0,
+          outputTokens: 800,
+          thinkingOutputTokens: 300
+        }
       }
-    }, cid),
+    },
+    cid
+  );
+  const c2 = parseGeneratorCall(
+    {
+      callId: 'cw-r2',
+      stepIndex: 3,
+      status: 'final',
+      chatModel: {
+        model: 'claude-sonnet-5-5',
+        usage: {
+          inputTokens: 400,
+          cacheCreationInputTokens: 32000,
+          cacheReadTokens: 60000,
+          outputTokens: 900,
+          thinkingOutputTokens: 200
+        }
+      }
+    },
+    cid
+  );
+  const c3 = parseGeneratorCall(
+    {
+      callId: 'cw-r3',
+      stepIndex: 5,
+      status: 'final',
+      chatModel: {
+        model: 'claude-sonnet-5-5',
+        usage: {
+          inputTokens: 600,
+          cacheCreationInputTokens: 30000,
+          cacheReadTokens: 65000,
+          outputTokens: 700,
+          thinkingOutputTokens: 100
+        }
+      }
+    },
+    cid
+  );
+  const c4 = {
+    ...parseGeneratorCall(
+      {
+        callId: 'cw-sub1',
+        stepIndex: 6,
+        status: 'final',
+        chatModel: {
+          model: 'claude-sonnet-5-5',
+          usage: {
+            inputTokens: 500,
+            cacheCreationInputTokens: 24000,
+            cacheReadTokens: 0,
+            outputTokens: 400
+          }
+        }
+      },
+      cid
+    ),
     agentRole: 'subagent',
     subagentRole: 'researcher'
   };
@@ -6809,7 +9320,11 @@ test('V22-P0-1: buildFullSessionLedger closes cacheWriteTokens identity across t
   const tot = ledger.totals;
 
   const sumReqTotal = ledger.requests.reduce((s, r) => s + r.totalTokens, 0);
-  assert.equal(tot.totalTokens, sumReqTotal, 'ledger.totals.totalTokens 必须与 sum(r.totalTokens) 严格相等');
+  assert.equal(
+    tot.totalTokens,
+    sumReqTotal,
+    'ledger.totals.totalTokens 必须与 sum(r.totalTokens) 严格相等'
+  );
   assert.equal(tot.freshInputTokens, 1200 + 400 + 600 + 500);
   assert.equal(tot.cacheWriteTokens, 50000 + 32000 + 30000 + 24000);
   assert.equal(tot.cacheReadTokens, 0 + 60000 + 65000 + 0);
@@ -6829,20 +9344,28 @@ test('V22-P0-1: buildFullSessionLedger closes cacheWriteTokens identity across t
   assert.equal(tot.byModel[0].cacheHitPct, expectedHitPct);
 
   const sumAgentTokens = ledger.agents.reduce((s, a) => s + a.totalTokens, 0);
-  assert.equal(sumAgentTokens, tot.totalTokens, '各代理 totalTokens 之和必须等于全账本 totalTokens');
+  assert.equal(
+    sumAgentTokens,
+    tot.totalTokens,
+    '各代理 totalTokens 之和必须等于全账本 totalTokens'
+  );
   const mainAg = ledger.agents.find((a) => a.isMain);
   assert.equal(mainAg.cacheWriteTokens, 50000 + 32000 + 30000);
-  const mainDenom = (1200 + 400 + 600) + (50000 + 32000 + 30000) + (60000 + 65000);
+  const mainDenom = 1200 + 400 + 600 + (50000 + 32000 + 30000) + (60000 + 65000);
   assert.equal(mainAg.cacheHitPct, Number((((60000 + 65000) / mainDenom) * 100).toFixed(1)));
 
   assert.ok(tot.cacheWriteCostUSD > 0);
   assert.ok(tot.effRateCacheWrite > 0);
-  const fiveWayCost = (tot.freshInputCostUSD || 0)
-    + (tot.cacheWriteCostUSD || 0)
-    + (tot.cacheReadCostUSD || 0)
-    + (tot.regularOutputCostUSD || 0)
-    + (tot.thinkingCostUSD || 0);
-  assert.ok(Math.abs(fiveWayCost - tot.totalCostUSD) < 1e-4, `五维费用之和 ${fiveWayCost} 必须与 totalCostUSD ${tot.totalCostUSD} 严格闭合`);
+  const fiveWayCost =
+    (tot.freshInputCostUSD || 0) +
+    (tot.cacheWriteCostUSD || 0) +
+    (tot.cacheReadCostUSD || 0) +
+    (tot.regularOutputCostUSD || 0) +
+    (tot.thinkingCostUSD || 0);
+  assert.ok(
+    Math.abs(fiveWayCost - tot.totalCostUSD) < 1e-4,
+    `五维费用之和 ${fiveWayCost} 必须与 totalCostUSD ${tot.totalCostUSD} 严格闭合`
+  );
 
   const alert = ledger.cacheRewriteAlert;
   assert.equal(alert.active, true);
@@ -6854,7 +9377,10 @@ test('V22-P0-1: buildFullSessionLedger closes cacheWriteTokens identity across t
   assert.equal(ledger.asc[2].cacheRewriteSpike, true);
   assert.equal(ledger.asc[3].cacheRewriteSpike, false);
 
-  const singleTurnAlert = computeMidSessionCacheRewriteAlert({ asc: [ledger.asc[0]], contextUsed: 51200 });
+  const singleTurnAlert = computeMidSessionCacheRewriteAlert({
+    asc: [ledger.asc[0]],
+    contextUsed: 51200
+  });
   assert.equal(singleTurnAlert.active, true);
   assert.equal(singleTurnAlert.warn, false);
   assert.equal(singleTurnAlert.rewriteReqCount, 0);
@@ -6883,7 +9409,11 @@ test('V22-P1-1: computeHarnessBallastRatio enforces >=30k absolute ballast floor
   assert.equal(lightTurn1.sessionNetTokens, 2000);
   assert.equal(lightTurn1.shareOfUsedPct, 85.7);
   assert.equal(lightTurn1.shareOfWindowPct, 6.0);
-  assert.equal(lightTurn1.heavyWarn, false, 'ballast < 30,000 时即使占比 85.7% 也绝不可误报 heavyWarn');
+  assert.equal(
+    lightTurn1.heavyWarn,
+    false,
+    'ballast < 30,000 时即使占比 85.7% 也绝不可误报 heavyWarn'
+  );
 
   const heavy = computeHarnessBallastRatio({
     residentTokens: 44000,
@@ -6928,7 +9458,10 @@ test('V22-P1-1: computeHarnessBallastRatio enforces >=30k absolute ballast floor
     }
   });
   assert.ok(ledger.contextStructure.ballastSummary);
-  assert.equal(ledger.contextStructure.ballastSummary.ballastTokens, ledger.contextStructure.residentTokens);
+  assert.equal(
+    ledger.contextStructure.ballastSummary.ballastTokens,
+    ledger.contextStructure.residentTokens
+  );
   assert.equal(ledger.contextStructure.ballastSummary.ballastTokens, 44000);
   assert.equal(ledger.contextStructure.ballastSummary.sessionNetTokens, 16000);
   assert.equal(ledger.contextStructure.ballastSummary.heavyWarn, true);

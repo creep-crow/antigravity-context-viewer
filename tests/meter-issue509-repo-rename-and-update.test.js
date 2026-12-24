@@ -68,21 +68,45 @@ test('Issue #509: isOfficialAssetDownloadUrl accepts both elvisc06 and legacy el
 });
 
 test('Issue #509: external URL whitelists in meter-core and quick-issue-pr-portal accept both elvisc06 and elviscjn-cjn', () => {
-  assert.equal(core.isValidExternalUrl('https://github.com/elvisc06/antigravity-context-viewer'), true);
-  assert.equal(core.isValidExternalUrl('https://github.com/elvisc06/antigravity-context-viewer/issues/509'), true);
-  assert.equal(core.isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases'), true);
-  assert.equal(core.isValidExternalUrl('https://github.com/someone-else/antigravity-context-viewer'), false);
+  assert.equal(
+    core.isValidExternalUrl('https://github.com/elvisc06/antigravity-context-viewer'),
+    true
+  );
+  assert.equal(
+    core.isValidExternalUrl('https://github.com/elvisc06/antigravity-context-viewer/issues/509'),
+    true
+  );
+  assert.equal(
+    core.isValidExternalUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases'),
+    true
+  );
+  assert.equal(
+    core.isValidExternalUrl('https://github.com/someone-else/antigravity-context-viewer'),
+    false
+  );
 
   if (typeof portalMod?.isSafeHttpsUrl === 'function') {
-    assert.equal(portalMod.isSafeHttpsUrl('https://github.com/elvisc06/antigravity-context-viewer/issues/new'), true);
-    assert.equal(portalMod.isSafeHttpsUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/compare'), true);
-    assert.equal(portalMod.isSafeHttpsUrl('https://github.com/someone-else/antigravity-context-viewer'), false);
+    assert.equal(
+      portalMod.isSafeHttpsUrl('https://github.com/elvisc06/antigravity-context-viewer/issues/new'),
+      true
+    );
+    assert.equal(
+      portalMod.isSafeHttpsUrl(
+        'https://github.com/elviscjn-cjn/antigravity-context-viewer/compare'
+      ),
+      true
+    );
+    assert.equal(
+      portalMod.isSafeHttpsUrl('https://github.com/someone-else/antigravity-context-viewer'),
+      false
+    );
   }
 });
 
 test('Issue #509: community feed and star badge follow HTTP 301 redirects to /repositories/1079825753 and match elvisc06', async () => {
   communityMod.clearCommunityLoungeFeedCache();
-  if (typeof starMod.clearStarBadgeRequestCaches === 'function') starMod.clearStarBadgeRequestCaches();
+  if (typeof starMod.clearStarBadgeRequestCaches === 'function')
+    starMod.clearStarBadgeRequestCaches();
 
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
@@ -96,56 +120,71 @@ test('Issue #509: community feed and star badge follow HTTP 301 redirects to /re
     }
     if (u.pathname === '/repositories/1079825753') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ id: 1079825753, full_name: 'elvisc06/antigravity-context-viewer', stargazers_count: 3560 }));
+      res.end(
+        JSON.stringify({
+          id: 1079825753,
+          full_name: 'elvisc06/antigravity-context-viewer',
+          stargazers_count: 3560
+        })
+      );
       return;
     }
     if (u.pathname === '/repositories/1079825753/issues') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        {
-          number: 509,
-          title: '[Feedback] 1.16无法更新',
-          state: 'open',
-          user: { login: 'jasonslg' },
-          author_association: 'NONE',
-          comments: 1,
-          created_at: '2026-12-24T02:15:00Z',
-          updated_at: '2026-12-24T02:16:00Z',
-          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/509',
-          body: '更新失败'
-        }
-      ]));
+      res.end(
+        JSON.stringify([
+          {
+            number: 509,
+            title: '[Feedback] 1.16无法更新',
+            state: 'open',
+            user: { login: 'jasonslg' },
+            author_association: 'NONE',
+            comments: 1,
+            created_at: '2026-12-24T02:15:00Z',
+            updated_at: '2026-12-24T02:16:00Z',
+            html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/509',
+            body: '更新失败'
+          }
+        ])
+      );
       return;
     }
     if (u.pathname === '/repositories/1079825753/issues/161') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        number: 161,
-        title: '留言板',
-        state: 'open',
-        user: { login: 'elvisc06' },
-        author_association: 'OWNER',
-        comments: 0,
-        created_at: '2026-12-01T00:00:00Z',
-        updated_at: '2026-12-24T00:00:00Z',
-        html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/161',
-        body: '欢迎讨论'
-      }));
+      res.end(
+        JSON.stringify({
+          number: 161,
+          title: '留言板',
+          state: 'open',
+          user: { login: 'elvisc06' },
+          author_association: 'OWNER',
+          comments: 0,
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-24T00:00:00Z',
+          html_url: 'https://github.com/elvisc06/antigravity-context-viewer/issues/161',
+          body: '欢迎讨论'
+        })
+      );
       return;
     }
-    if (u.pathname === '/repositories/1079825753/pulls' || u.pathname === '/repositories/1079825753/issues/comments') {
+    if (
+      u.pathname === '/repositories/1079825753/pulls' ||
+      u.pathname === '/repositories/1079825753/issues/comments'
+    ) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify([]));
       return;
     }
     if (u.pathname === '/users/supporter-alice/starred') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([
-        {
-          starred_at: '2026-12-23T12:00:00Z',
-          repo: { id: 1079825753, full_name: 'elvisc06/antigravity-context-viewer' }
-        }
-      ]));
+      res.end(
+        JSON.stringify([
+          {
+            starred_at: '2026-12-23T12:00:00Z',
+            repo: { id: 1079825753, full_name: 'elvisc06/antigravity-context-viewer' }
+          }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -155,7 +194,10 @@ test('Issue #509: community feed and star badge follow HTTP 301 redirects to /re
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
     const apiBase = `http://127.0.0.1:${server.address().port}`;
-    const feedRes = await communityMod.fetchCommunityLoungeFeed({ mode: 'index', force: true }, { apiBase });
+    const feedRes = await communityMod.fetchCommunityLoungeFeed(
+      { mode: 'index', force: true },
+      { apiBase }
+    );
     assert.equal(feedRes.ok, true);
     assert.ok(Array.isArray(feedRes.threads) && feedRes.threads.some((t) => t.number === 509));
 
@@ -172,7 +214,9 @@ test('Issue #509: community feed and star badge follow HTTP 301 redirects to /re
           skipGhDetect: true,
           isAuthorMachine: false,
           readStarBadge: () => savedBadge || {},
-          writeStarBadge: (next) => { savedBadge = next; }
+          writeStarBadge: (next) => {
+            savedBadge = next;
+          }
         }
       );
       assert.equal(verifyRes.ok, true);
@@ -180,7 +224,12 @@ test('Issue #509: community feed and star badge follow HTTP 301 redirects to /re
 
       const spoofNew = await starMod.verifyStarBadgeAsync(
         { username: 'elvisc06' },
-        { apiBaseUrl: apiBase, sealDir: fs.mkdtempSync(path.join(os.tmpdir(), 'acv-509-s1-')), skipGhDetect: true, isAuthorMachine: false }
+        {
+          apiBaseUrl: apiBase,
+          sealDir: fs.mkdtempSync(path.join(os.tmpdir(), 'acv-509-s1-')),
+          skipGhDetect: true,
+          isAuthorMachine: false
+        }
       );
       assert.equal(spoofNew.ok, false);
       assert.equal(spoofNew.reason, 'reserved_author');
@@ -203,7 +252,7 @@ test('Issue #509: web fallback parsers accept both elvisc06 and legacy elviscjn-
   const assets = parseExpandedAssetsHtml(expandedHtml, 'v1.1.32');
   assert.equal(assets.length, 3);
   assert.deepEqual(
-    assets.map(a => a.name),
+    assets.map((a) => a.name),
     [
       'checksums.txt',
       'antigravity-context-viewer_1.1.32_windows_amd64.zip',
@@ -211,7 +260,10 @@ test('Issue #509: web fallback parsers accept both elvisc06 and legacy elviscjn-
     ]
   );
 
-  const latestByFinalUrl = parseLatestReleaseHtml('', 'https://github.com/elvisc06/antigravity-context-viewer/releases/tag/v1.1.32');
+  const latestByFinalUrl = parseLatestReleaseHtml(
+    '',
+    'https://github.com/elvisc06/antigravity-context-viewer/releases/tag/v1.1.32'
+  );
   assert.equal(latestByFinalUrl[0].tag_name, 'v1.1.32');
 
   const latestByHtml = parseLatestReleaseHtml(
@@ -221,10 +273,11 @@ test('Issue #509: web fallback parsers accept both elvisc06 and legacy elviscjn-
   assert.equal(latestByHtml[0].tag_name, 'v1.1.32');
 
   assert.throws(
-    () => parseLatestReleaseHtml(
-      '<a href="/evil-actor/antigravity-context-viewer/releases/tag/v1.1.32">evil</a>',
-      'https://github.com/evil-actor/antigravity-context-viewer/releases/tag/v1.1.32'
-    ),
+    () =>
+      parseLatestReleaseHtml(
+        '<a href="/evil-actor/antigravity-context-viewer/releases/tag/v1.1.32">evil</a>',
+        'https://github.com/evil-actor/antigravity-context-viewer/releases/tag/v1.1.32'
+      ),
     /releases\/latest/
   );
 

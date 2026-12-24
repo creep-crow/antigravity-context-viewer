@@ -45,7 +45,19 @@ function loadColorsSandbox() {
     el: () => null,
     t: (k) => k,
     console,
-    Math, Date, Map, Set, Symbol, Number, String, Array, Object, Boolean, RegExp, JSON, Promise,
+    Math,
+    Date,
+    Map,
+    Set,
+    Symbol,
+    Number,
+    String,
+    Array,
+    Object,
+    Boolean,
+    RegExp,
+    JSON,
+    Promise,
     setTimeout: () => 0,
     clearTimeout: () => {},
     CustomEvent,
@@ -61,7 +73,11 @@ function loadColorsSandbox() {
       getElementById: () => null,
       querySelector: () => null,
       querySelectorAll: () => [],
-      createElement: () => ({ style: makeStyleProxy(new Map()), setAttribute: () => {}, remove: () => {} }),
+      createElement: () => ({
+        style: makeStyleProxy(new Map()),
+        setAttribute: () => {},
+        remove: () => {}
+      }),
       addEventListener: () => {},
       removeEventListener: () => {}
     },
@@ -69,9 +85,13 @@ function loadColorsSandbox() {
       getComputedStyle: (node) => ({
         backgroundColor: node.style.getPropertyValue('background-color'),
         color: '',
-        getPropertyValue: (prop) => (node === docEl ? (rootStyle.get(prop) || '') : '')
+        getPropertyValue: (prop) => (node === docEl ? rootStyle.get(prop) || '' : '')
       }),
-      matchMedia: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }),
+      matchMedia: () => ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {}
+      }),
       addEventListener: () => {},
       removeEventListener: () => {},
       dispatchEvent: () => {}
@@ -160,9 +180,9 @@ this.__WAVE6A_I18N__ = {
 }
 
 function referenceRegexReplace(templateStr, vars) {
-  return String(templateStr).replace(/\{(\w+)\}/g, (_, k) => (
+  return String(templateStr).replace(/\{(\w+)\}/g, (_, k) =>
     vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''
-  ));
+  );
 }
 
 function referenceEscapeHtml(input) {
@@ -225,7 +245,11 @@ test('1. colors.js: hex / rgb / CSS Color 4 hsl() / oklab() / oklch() 与 WCAG �
   rgb1.r = 0;
   rgb1.g = 0;
   rgb1.b = 0;
-  assert.deepEqual({ ...c.hexToRgb('#3274f6') }, { r: 50, g: 116, b: 246 }, '外部修改 hexToRgb 返回对象不得污染缓存');
+  assert.deepEqual(
+    { ...c.hexToRgb('#3274f6') },
+    { r: 50, g: 116, b: 246 },
+    '外部修改 hexToRgb 返回对象不得污染缓存'
+  );
 
   const surfacesA = ['#2e3440', '#3b4252', '#272c36', '#434c5e'];
   const surfacesB = ['#434c5e', '#272c36', '#2e3440', '#3b4252'];
@@ -247,7 +271,10 @@ test('1. colors.js: hex / rgb / CSS Color 4 hsl() / oklab() / oklch() 与 WCAG �
     }
     for (const s of surfs) {
       const normS = c.normalizeHex(s);
-      assert.ok(c.computeContrastRatio(cold, normS) >= ratio - 0.02, `求解结果 ${cold} 对 ${normS} 应满足对比度`);
+      assert.ok(
+        c.computeContrastRatio(cold, normS) >= ratio - 0.02,
+        `求解结果 ${cold} 对 ${normS} 应满足对比度`
+      );
     }
   }
 
@@ -272,7 +299,11 @@ test('1. colors.js: hex / rgb / CSS Color 4 hsl() / oklab() / oklch() 与 WCAG �
   const ramp1 = c.buildPoolRampInput('#3CC999');
   const rampSnap = Array.from(ramp1);
   ramp1[0] = '#000000';
-  assert.deepEqual(Array.from(c.buildPoolRampInput('#3CC999')), rampSnap, '外部修改 buildPoolRampInput 返回数组不得污染缓存');
+  assert.deepEqual(
+    Array.from(c.buildPoolRampInput('#3CC999')),
+    rampSnap,
+    '外部修改 buildPoolRampInput 返回数组不得污染缓存'
+  );
 
   c.caches.normalizeHex.clear();
   for (let i = 0; i < 1500; i++) {
@@ -281,7 +312,10 @@ test('1. colors.js: hex / rgb / CSS Color 4 hsl() / oklab() / oklch() 与 WCAG �
     const b = (i * 131) & 255;
     c.normalizeHex(`rgb(${r}, ${g}, ${b})`);
   }
-  assert.ok(c.caches.normalizeHex.size <= 1024, `LRU 容量必须受限于 1024，当前 ${c.caches.normalizeHex.size}`);
+  assert.ok(
+    c.caches.normalizeHex.size <= 1024,
+    `LRU 容量必须受限于 1024，当前 ${c.caches.normalizeHex.size}`
+  );
 });
 
 test('2. colors.js & chart-palette.js: 20,000 次高频色彩解析与 WCAG 对比度二分求解性能基准', () => {
@@ -313,31 +347,51 @@ test('2. colors.js & chart-palette.js: 20,000 次高频色彩解析与 WCAG 对�
   }
   const colorBenchMs = performance.now() - t0;
   assert.match(lastHex, /^#[0-9a-f]{6}$/);
-  assert.ok(colorBenchMs < 1500, `20,000 次色彩解析 + WCAG 二分求解缓存命中耗时过高: ${colorBenchMs.toFixed(2)}ms`);
+  assert.ok(
+    colorBenchMs < 1500,
+    `20,000 次色彩解析 + WCAG 二分求解缓存命中耗时过高: ${colorBenchMs.toFixed(2)}ms`
+  );
 
   const mapLight1 = chartPalette.buildVizCssVarsMap('light');
   const expectedFreshMid = mapLight1['--ag-viz-fresh-mid'];
   mapLight1['--ag-viz-fresh-mid'] = '#000000';
   const mapLight2 = chartPalette.buildVizCssVarsMap('light');
-  assert.equal(mapLight2['--ag-viz-fresh-mid'], expectedFreshMid, 'buildVizCssVarsMap 外部修改不得污染缓存');
+  assert.equal(
+    mapLight2['--ag-viz-fresh-mid'],
+    expectedFreshMid,
+    'buildVizCssVarsMap 外部修改不得污染缓存'
+  );
 
   const tp0 = performance.now();
   let sumRatio = 0;
   for (let i = 0; i < N; i++) {
     const sem = chartPalette.VIZ_SEMANTIC_KEYS[i % chartPalette.VIZ_SEMANTIC_KEYS.length];
-    const col = chartPalette.resolveContextCategoryColor(sem, i % 2 === 0 ? 'light' : 'dark', 'strong');
+    const col = chartPalette.resolveContextCategoryColor(
+      sem,
+      i % 2 === 0 ? 'light' : 'dark',
+      'strong'
+    );
     sumRatio += chartPalette.getContrastRatio(col, i % 2 === 0 ? '#FCFCFD' : '#151517');
   }
   const paletteBenchMs = performance.now() - tp0;
   assert.ok(sumRatio > N * 4.5, '所有 strong 语义色对卡片底对比度均应 >= 4.5');
-  assert.ok(paletteBenchMs < 1000, `20,000 次 chart-palette 查表与对比度计算耗时过高: ${paletteBenchMs.toFixed(2)}ms`);
+  assert.ok(
+    paletteBenchMs < 1000,
+    `20,000 次 chart-palette 查表与对比度计算耗时过高: ${paletteBenchMs.toFixed(2)}ms`
+  );
 });
 
 test('3. i18n.js: 21 国语言无参直返、带参模板预编译边界 (0 / 空值 / $& / 嵌套占位符 / RTL) 与 20,000 次高频基准', () => {
   const i18n = loadI18nSandbox();
   assert.equal(i18n.PANEL_LANGUAGES.length, 21);
 
-  const staticKeys = ['deck.anatomy', 'panel.ctx.title', 'prefs.saved', 'tab.session', 'tab.settings'];
+  const staticKeys = [
+    'deck.anatomy',
+    'panel.ctx.title',
+    'prefs.saved',
+    'tab.session',
+    'tab.settings'
+  ];
   const templatedKey = 'c11.fallback.receipt';
   for (const langMeta of i18n.PANEL_LANGUAGES) {
     const lang = langMeta.code;
@@ -349,23 +403,29 @@ test('3. i18n.js: 21 国语言无参直返、带参模板预编译边界 (0 / �
     }
 
     const rawTpl = i18n.tForLang(lang, templatedKey);
-    const varsEdge = { reqs: 0, tok: '', tools: '$& $$ $1 $\' $`' };
+    const varsEdge = { reqs: 0, tok: '', tools: "$& $$ $1 $' $`" };
     const actual = i18n.tForLang(lang, templatedKey, varsEdge);
     let expected = referenceRegexReplace(
       lang === 'ar'
         ? (() => {
-          return rawTpl;
-        })()
+            return rawTpl;
+          })()
         : rawTpl,
       varsEdge
     );
     if (lang !== 'ar') {
       assert.equal(actual, expected, `[${lang}] 预编译模板结果与正则参考实现必须逐位一致`);
     } else {
-      const expectedAr = i18n.isolateRtlNumericSegments(referenceRegexReplace(rawTpl, varsEdge), 'ar');
+      const expectedAr = i18n.isolateRtlNumericSegments(
+        referenceRegexReplace(rawTpl, varsEdge),
+        'ar'
+      );
       assert.equal(actual, expectedAr, '[ar] 预编译模板 + RTL 隔离结果应与参考实现逐位一致');
       assert.ok(actual.includes('0'), '[ar] 数字 0 不得丢失');
-      assert.ok(actual.includes('$&') && actual.includes('$$') && actual.includes('$1'), '[ar] 特殊符号 $& / $$ / $1 不得被误解析');
+      assert.ok(
+        actual.includes('$&') && actual.includes('$$') && actual.includes('$1'),
+        '[ar] 特殊符号 $& / $$ / $1 不得被误解析'
+      );
     }
   }
 
@@ -385,11 +445,18 @@ test('3. i18n.js: 21 国语言无参直返、带参模板预编译边界 (0 / �
     for (const vars of edgeCases) {
       const actual = i18n.tForLang('zh-CN', '__test.wave6a.edge', vars);
       const expected = referenceRegexReplace(tpl, vars);
-      assert.equal(actual, expected, `边界变量 ${JSON.stringify(vars)} 输出应与正则参考实现逐位一致`);
+      assert.equal(
+        actual,
+        expected,
+        `边界变量 ${JSON.stringify(vars)} 输出应与正则参考实现逐位一致`
+      );
     }
     assert.equal(i18n.tForLang('zh-CN', '__test.wave6a.edge', 'not-obj'), tpl);
     assert.equal(
-      i18n.translateUiPhrase('zh-CN', '共 {n} 项: {tag}', '共 {n} 項: {tag}', 'Total {n}: {tag}', { n: 0, tag: '$&' }),
+      i18n.translateUiPhrase('zh-CN', '共 {n} 项: {tag}', '共 {n} 項: {tag}', 'Total {n}: {tag}', {
+        n: 0,
+        tag: '$&'
+      }),
       '共 0 项: $&'
     );
   } finally {
@@ -402,12 +469,25 @@ test('3. i18n.js: 21 国语言无参直返、带参模板预编译边界 (0 / �
     let text = '';
     let html = '';
     return {
-      get textContent() { return text; },
-      set textContent(v) { writes++; text = String(v); },
-      get innerHTML() { return html; },
-      set innerHTML(v) { writes++; html = String(v); },
+      get textContent() {
+        return text;
+      },
+      set textContent(v) {
+        writes++;
+        text = String(v);
+      },
+      get innerHTML() {
+        return html;
+      },
+      set innerHTML(v) {
+        writes++;
+        html = String(v);
+      },
       getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
-      setAttribute: (k, v) => { writes++; attrs.set(k, String(v)); }
+      setAttribute: (k, v) => {
+        writes++;
+        attrs.set(k, String(v));
+      }
     };
   };
   const nText = makeNode('data-i18n', 'deck.anatomy');
@@ -437,7 +517,10 @@ test('3. i18n.js: 21 国语言无参直返、带参模板预编译边界 (0 / �
   }
   const i18nBenchMs = performance.now() - tStart;
   assert.ok(lastOut.includes('12.4K'));
-  assert.ok(i18nBenchMs < 1000, `20,000 次 i18n 查表与模板渲染耗时过高: ${i18nBenchMs.toFixed(2)}ms`);
+  assert.ok(
+    i18nBenchMs < 1000,
+    `20,000 次 i18n 查表与模板渲染耗时过高: ${i18nBenchMs.toFixed(2)}ms`
+  );
 });
 
 test('4. dom.js: escapeHtml 无正则快速路径、全特殊字符转义与幂等 DOM 更新跳过冗余写入', () => {
@@ -494,23 +577,51 @@ test('4. dom.js: escapeHtml 无正则快速路径、全特殊字符转义与幂�
   const _dataset = {};
 
   const node = {
-    get textContent() { return _text; },
-    set textContent(v) { textWrites++; _text = String(v); },
-    get innerHTML() { return _html; },
-    set innerHTML(v) { htmlWrites++; _html = String(v); },
+    get textContent() {
+      return _text;
+    },
+    set textContent(v) {
+      textWrites++;
+      _text = String(v);
+    },
+    get innerHTML() {
+      return _html;
+    },
+    set innerHTML(v) {
+      htmlWrites++;
+      _html = String(v);
+    },
     getAttribute: (k) => (_attrs.has(k) ? _attrs.get(k) : null),
     hasAttribute: (k) => _attrs.has(k),
-    setAttribute: (k, v) => { attrWrites++; _attrs.set(k, String(v)); },
-    removeAttribute: (k) => { attrRemoves++; _attrs.delete(k); },
+    setAttribute: (k, v) => {
+      attrWrites++;
+      _attrs.set(k, String(v));
+    },
+    removeAttribute: (k) => {
+      attrRemoves++;
+      _attrs.delete(k);
+    },
     style: {
       getPropertyValue: (k) => _styles.get(k) || '',
-      setProperty: (k, v) => { styleWrites++; _styles.set(k, String(v)); },
-      removeProperty: (k) => { styleRemoves++; _styles.delete(k); }
+      setProperty: (k, v) => {
+        styleWrites++;
+        _styles.set(k, String(v));
+      },
+      removeProperty: (k) => {
+        styleRemoves++;
+        _styles.delete(k);
+      }
     },
     classList: {
       contains: (c) => _classes.has(c),
-      add: (c) => { classOps++; _classes.add(c); },
-      remove: (c) => { classOps++; _classes.delete(c); }
+      add: (c) => {
+        classOps++;
+        _classes.add(c);
+      },
+      remove: (c) => {
+        classOps++;
+        _classes.delete(c);
+      }
     },
     dataset: _dataset
   };

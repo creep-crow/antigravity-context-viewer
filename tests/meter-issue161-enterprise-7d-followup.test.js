@@ -13,7 +13,10 @@ const { createAccountsManager } = require('../lib/meter-accounts');
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 function loadSettingsUiHelper(withCore = true) {
-  const src = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const src = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   return vm.runInNewContext(`${src}\n;({ buildAccountQuotaBarsSpec });`, {
     globalThis: withCore ? { __AGContextMeterCore: core } : {},
     t: (k) => k,
@@ -52,7 +55,10 @@ function loadQuotaBoardHelper() {
 }
 
 function loadCompactRightPane() {
-  const src = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'compact-right-pane.js'), 'utf8');
+  const src = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'compact-right-pane.js'),
+    'utf8'
+  );
   const sandbox = {
     globalThis: { __AGContextMeterCore: core },
     window: {},
@@ -73,17 +79,23 @@ test('Issue #161 截图复现：企业共享池浮点舍入 1% (0.01~0.0149) 与
     const pool = {
       poolKey: 'shared_gemini_main',
       remainingFraction: frac,
-      buckets: [{
-        bucketId: 'gemini-weekly',
-        windowKey: 'weekly',
-        windowShort: '7d',
-        remainingFraction: frac,
-        resetAtMs: nowMs + 5 * 24 * 3600 * 1000,
-        resetTimeIso: futureIso
-      }]
+      buckets: [
+        {
+          bucketId: 'gemini-weekly',
+          windowKey: 'weekly',
+          windowShort: '7d',
+          remainingFraction: frac,
+          resetAtMs: nowMs + 5 * 24 * 3600 * 1000,
+          resetTimeIso: futureIso
+        }
+      ]
     };
     const norm = core.normalizeEnterprisePool(pool, true, nowMs);
-    assert.equal(norm.isEnterpriseShared, true, `frac=${frac} 必须识别为企业合成哨兵并归一化为共享池`);
+    assert.equal(
+      norm.isEnterpriseShared,
+      true,
+      `frac=${frac} 必须识别为企业合成哨兵并归一化为共享池`
+    );
     assert.equal(norm.remainingFraction, null);
     assert.equal(norm.percentText, '共享池');
     assert.equal(norm.status, 'available');
@@ -101,25 +113,49 @@ test('Issue #161 截图复现：企业共享池浮点舍入 1% (0.01~0.0149) 与
 
   const realExhausted = {
     poolKey: 'shared_gemini_main',
-    buckets: [{ windowKey: 'weekly', windowShort: '7d', remainingFraction: 0, isExhausted: true, resetAtMs: nowMs + 3600000 }]
+    buckets: [
+      {
+        windowKey: 'weekly',
+        windowShort: '7d',
+        remainingFraction: 0,
+        isExhausted: true,
+        resetAtMs: nowMs + 3600000
+      }
+    ]
   };
   assert.equal(core.normalizeEnterprisePool(realExhausted, true, nowMs), realExhausted);
 
   const real5h = {
     poolKey: 'shared_gemini_main',
-    buckets: [{ windowKey: '5h', windowShort: '5h', remainingFraction: 0.01, resetAtMs: nowMs + 3600000 }]
+    buckets: [
+      { windowKey: '5h', windowShort: '5h', remainingFraction: 0.01, resetAtMs: nowMs + 3600000 }
+    ]
   };
   assert.equal(core.normalizeEnterprisePool(real5h, true, nowMs), real5h);
 
   const real2Pct = {
     poolKey: 'shared_gemini_main',
-    buckets: [{ windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.02, resetAtMs: nowMs + 3600000 }]
+    buckets: [
+      {
+        windowKey: 'weekly',
+        windowShort: '7d',
+        remainingFraction: 0.02,
+        resetAtMs: nowMs + 3600000
+      }
+    ]
   };
   assert.equal(core.normalizeEnterprisePool(real2Pct, true, nowMs), real2Pct);
 
   const consumer1Pct = {
     poolKey: 'shared_gemini_main',
-    buckets: [{ windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.01, resetAtMs: nowMs + 3600000 }]
+    buckets: [
+      {
+        windowKey: 'weekly',
+        windowShort: '7d',
+        remainingFraction: 0.01,
+        resetAtMs: nowMs + 3600000
+      }
+    ]
   };
   assert.equal(core.normalizeEnterprisePool(consumer1Pct, false, nowMs), consumer1Pct);
 });
@@ -184,16 +220,18 @@ test('Issue #161 截图精确数据形态：同账号 Gemini 4 Carbon 为共享�
       {
         ...screenshotSnapshotA.pools[0],
         remainingFraction: 0.012,
-        buckets: [{
-          bucketId: 'gemini-weekly-sentinel-float',
-          windowKey: 'weekly',
-          windowShort: '7d',
-          remainingFraction: 0.012,
-          percentText: '1%',
-          hasResetTime: true,
-          resetTimeIso: futureIso,
-          resetAtMs: nowMs + 6 * 24 * 3600 * 1000
-        }]
+        buckets: [
+          {
+            bucketId: 'gemini-weekly-sentinel-float',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.012,
+            percentText: '1%',
+            hasResetTime: true,
+            resetTimeIso: futureIso,
+            resetAtMs: nowMs + 6 * 24 * 3600 * 1000
+          }
+        ]
       },
       screenshotSnapshotA.pools[1]
     ]
@@ -215,7 +253,11 @@ test('Issue #161 截图精确数据形态：同账号 Gemini 4 Carbon 为共享�
         {},
         { nowMs, lang: 'zh-CN', calIndex: { usageByScope: {}, byAccount: new Map() } }
       );
-      assert.equal(bars.length, 2, `withCore=${withCore}: 应产出 Gemini 共享池 + Carbon 共享池 2 条胶囊`);
+      assert.equal(
+        bars.length,
+        2,
+        `withCore=${withCore}: 应产出 Gemini 共享池 + Carbon 共享池 2 条胶囊`
+      );
       assert.equal(bars[0].barKey, 'gemini:enterprise', '不得再残留 gemini:7d 假 1% 胶囊');
       assert.equal(bars[0].isEnterpriseShared, true);
       assert.equal(bars[0].pct, null);
@@ -232,7 +274,7 @@ test('Issue #161 截图精确数据形态：同账号 Gemini 4 Carbon 为共享�
 
   const qb = loadQuotaBoardHelper();
   const qbRes = qb.buildQuotaBoardItemsFromView(screenshotSnapshotB, nowMs);
-  const gemRows = qbRes.items.filter(it => it.groupId === 'gemini');
+  const gemRows = qbRes.items.filter((it) => it.groupId === 'gemini');
   assert.equal(gemRows.length, 1, '企业共享池在完整看板中应合并为单行共享池而非假 1% 的 7D+5H');
   assert.equal(gemRows[0].isEnterpriseShared, true);
   assert.equal(gemRows[0].percentText, '共享池');
@@ -245,7 +287,11 @@ test('Issue #161 截图精确数据形态：同账号 Gemini 4 Carbon 为共享�
     planTier: 'Team Standard',
     quotaView: screenshotSnapshotB
   });
-  assert.equal(cpModel.windows.length, 1, '精简右侧栏企业共享池应渲染单行共享池状态而非双行未知或 1%');
+  assert.equal(
+    cpModel.windows.length,
+    1,
+    '精简右侧栏企业共享池应渲染单行共享池状态而非双行未知或 1%'
+  );
   assert.equal(cpModel.windows[0].isEnterpriseShared, true);
   assert.equal(cpModel.windows[0].pctText, '共享池');
   assert.equal(cpModel.windows[0].tone, 'ok');
@@ -257,46 +303,68 @@ test('Issue #161 主进程账号缓存清洗：历史落盘的 1% 哨兵快照�
   try {
     const nowMs = Date.parse('2026-12-20T07:00:00Z');
     const storePath = path.join(tmpDir, 'accounts_v1.json');
-    fs.writeFileSync(storePath, JSON.stringify({
-      schemaVersion: 1,
-      accounts: {
-        'team@corp.example.com': {
-          email: 'team@corp.example.com',
-          accountScopeKey: 'team@corp.example.com',
-          tierCode: 'TEAM_STANDARD',
-          tierName: 'Team Standard',
-          lastQuotaUpdatedAtMs: nowMs,
-          quotaSnapshot: {
-            schemaVersion: 1,
-            syncState: 'fresh',
-            fetchedAtMs: nowMs,
-            planTierName: 'Team Standard',
-            pools: [
-              {
-                poolKey: 'shared_gemini_main',
-                title: 'Gemini',
-                remainingFraction: 0.01,
-                buckets: [{ bucketId: 'w7', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.01 }]
-              },
-              {
-                poolKey: 'shared_3p_pool',
-                title: 'Claude / GPT',
-                remainingFraction: 0.014,
-                buckets: [{ bucketId: 'w7-3p', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.014, resetAtMs: nowMs + 86400000 }]
+    fs.writeFileSync(
+      storePath,
+      JSON.stringify(
+        {
+          schemaVersion: 1,
+          accounts: {
+            'team@corp.example.com': {
+              email: 'team@corp.example.com',
+              accountScopeKey: 'team@corp.example.com',
+              tierCode: 'TEAM_STANDARD',
+              tierName: 'Team Standard',
+              lastQuotaUpdatedAtMs: nowMs,
+              quotaSnapshot: {
+                schemaVersion: 1,
+                syncState: 'fresh',
+                fetchedAtMs: nowMs,
+                planTierName: 'Team Standard',
+                pools: [
+                  {
+                    poolKey: 'shared_gemini_main',
+                    title: 'Gemini',
+                    remainingFraction: 0.01,
+                    buckets: [
+                      {
+                        bucketId: 'w7',
+                        windowKey: 'weekly',
+                        windowShort: '7d',
+                        remainingFraction: 0.01
+                      }
+                    ]
+                  },
+                  {
+                    poolKey: 'shared_3p_pool',
+                    title: 'Claude / GPT',
+                    remainingFraction: 0.014,
+                    buckets: [
+                      {
+                        bucketId: 'w7-3p',
+                        windowKey: 'weekly',
+                        windowShort: '7d',
+                        remainingFraction: 0.014,
+                        resetAtMs: nowMs + 86400000
+                      }
+                    ]
+                  }
+                ]
               }
-            ]
+            }
           }
-        }
-      }
-    }, null, 2));
+        },
+        null,
+        2
+      )
+    );
 
     const mgr = createAccountsManager({ stateDir: tmpDir });
     const overview = mgr.getOverviewState();
-    const acc = overview.accounts.find(a => a.email === 'team@corp.example.com');
+    const acc = overview.accounts.find((a) => a.email === 'team@corp.example.com');
     assert.ok(acc);
     assert.equal(acc.quotaSnapshot.syncState, 'fresh');
-    const gem = acc.quotaSnapshot.pools.find(p => p.poolKey === 'shared_gemini_main');
-    const p3 = acc.quotaSnapshot.pools.find(p => p.poolKey === 'shared_3p_pool');
+    const gem = acc.quotaSnapshot.pools.find((p) => p.poolKey === 'shared_gemini_main');
+    const p3 = acc.quotaSnapshot.pools.find((p) => p.poolKey === 'shared_3p_pool');
     assert.equal(gem.isEnterpriseShared, true);
     assert.equal(gem.remainingFraction, null);
     assert.equal(gem.percentText, '共享池');

@@ -47,19 +47,34 @@ function createRendererHarness() {
       style: {
         display: '',
         opacity: '',
-        setProperty(k, v) { props.set(k, v); },
-        removeProperty(k) { props.delete(k); },
-        getPropertyValue(k) { return props.get(k) || ''; }
+        setProperty(k, v) {
+          props.set(k, v);
+        },
+        removeProperty(k) {
+          props.delete(k);
+        },
+        getPropertyValue(k) {
+          return props.get(k) || '';
+        }
       },
       children: [],
       hidden: false,
       disabled: false,
       textContent: '',
       innerHTML: '',
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v)); if (v) docElements.set(String(v), el); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v));
+        if (v) docElements.set(String(v), el);
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(c) {
           const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -67,7 +82,13 @@ function createRendererHarness() {
           attrs.set('class', cur.join(' '));
         },
         remove(c) {
-          attrs.set('class', (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c).join(' '));
+          attrs.set(
+            'class',
+            (attrs.get('class') || '')
+              .split(/\s+/)
+              .filter((x) => x && x !== c)
+              .join(' ')
+          );
         },
         contains(c) {
           return (attrs.get('class') || '').split(/\s+/).includes(c);
@@ -86,15 +107,21 @@ function createRendererHarness() {
         }
       },
       trigger(type, ev = {}) {
-        for (const fn of (listeners.get(el)?.get(type) || [])) fn(ev);
+        for (const fn of listeners.get(el)?.get(type) || []) fn(ev);
       },
-      click() { this.trigger('click'); },
+      click() {
+        this.trigger('click');
+      },
       setAttribute(k, v) {
         attrs.set(k, String(v));
         if (k === 'id' && v) docElements.set(String(v), el);
       },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       appendChild(child) {
         if (child) {
           child.parentElement = el;
@@ -102,9 +129,15 @@ function createRendererHarness() {
         }
       },
       remove() {},
-      replaceChildren() { el.children = []; },
-      querySelectorAll() { return []; },
-      getBoundingClientRect() { return { left: 100, top: 100, width: 10, height: 10, right: 110, bottom: 110 }; }
+      replaceChildren() {
+        el.children = [];
+      },
+      querySelectorAll() {
+        return [];
+      },
+      getBoundingClientRect() {
+        return { left: 100, top: 100, width: 10, height: 10, right: 110, bottom: 110 };
+      }
     };
     return el;
   };
@@ -112,7 +145,9 @@ function createRendererHarness() {
   const host = makeElement();
   host.attachShadow = () => ({
     set innerHTML(_v) {},
-    querySelectorAll() { return []; },
+    querySelectorAll() {
+      return [];
+    },
     getElementById(id) {
       if (!elements.has(id)) elements.set(id, makeElement());
       return elements.get(id);
@@ -122,7 +157,11 @@ function createRendererHarness() {
   let first = true;
   const timers = [];
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-1111-1111-111111111111'
+    },
     document: {
       createElement: () => {
         if (first) {
@@ -131,7 +170,7 @@ function createRendererHarness() {
         }
         return makeElement();
       },
-      getElementById: id => docElements.get(id) || null,
+      getElementById: (id) => docElements.get(id) || null,
       querySelector: () => null,
       querySelectorAll: () => [],
       documentElement: { appendChild() {} },
@@ -157,7 +196,10 @@ function createRendererHarness() {
       return id;
     },
     clearTimeout,
-    setInterval(cb) { timers.push(cb); return timers.length; },
+    setInterval(cb) {
+      timers.push(cb);
+      return timers.length;
+    },
     clearInterval() {},
     fetch: () => new Promise(() => {})
   };
@@ -167,12 +209,17 @@ function createRendererHarness() {
     sandbox,
     elements,
     api: sandbox.__AGContextMeter,
-    flush: () => new Promise(resolve => setTimeout(resolve, 25))
+    flush: () => new Promise((resolve) => setTimeout(resolve, 25))
   };
 }
 
 test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径、检查点注入去重、符号链接防护与敏感文件过滤验证', (t) => {
-  const legacyDocPath = path.join(__dirname, '..', 'rehydrate', 'AGY-rehydrate-slim-lts-release-v2.md');
+  const legacyDocPath = path.join(
+    __dirname,
+    '..',
+    'rehydrate',
+    'AGY-rehydrate-slim-lts-release-v2.md'
+  );
   const readmePath = path.join(__dirname, '..', 'rehydrate', 'README.md');
   const scriptPath = path.join(__dirname, '..', 'rehydrate', 'rehydrate_after_compact.py');
   assert.equal(fs.existsSync(legacyDocPath), false, '旧版发布文档必须已移除');
@@ -199,7 +246,10 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
     return;
   }
 
-  execFileSync(py.executable, ['-m', 'py_compile', scriptPath], { stdio: 'pipe', windowsHide: true });
+  execFileSync(py.executable, ['-m', 'py_compile', scriptPath], {
+    stdio: 'pipe',
+    windowsHide: true
+  });
 
   for (const rawIn of ['{}', '\ufeff{}']) {
     const fastOut = execFileSync(py.executable, ['-X', 'utf8', scriptPath], {
@@ -248,7 +298,11 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
       '[database]\nhost=127.0.0.1\npassword=s3cr3t_ini_pw\ndb.password = P@ss#9876\napi_key: yaml_unquoted_key_77\n',
       'utf8'
     );
-    fs.writeFileSync(exit0Txt, 'Workspace read note ok. Exit 0 result should be restored.\n', 'utf8');
+    fs.writeFileSync(
+      exit0Txt,
+      'Workspace read note ok. Exit 0 result should be restored.\n',
+      'utf8'
+    );
     fs.writeFileSync(failedTxt, 'SHOULD_NOT_RESTORE_FAILED_TOOL_CALL\n', 'utf8');
     fs.writeFileSync(exit2Txt, 'SHOULD_NOT_RESTORE_NONZERO_EXIT_CALL\n', 'utf8');
     fs.writeFileSync(badPpk, 'PPK_SECRET_PAYLOAD_DO_NOT_LEAK\n', 'utf8');
@@ -265,9 +319,16 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
     const tPath = path.join(logsDir, 'transcript.jsonl');
     const fullPath = path.join(logsDir, 'transcript_full.jsonl');
 
-    const tsHdr = 'Created At: 2026-11-17T08:00:03+08:00\nCompleted At: 2026-11-17T08:00:04+08:00\n';
+    const tsHdr =
+      'Created At: 2026-11-17T08:00:03+08:00\nCompleted At: 2026-11-17T08:00:04+08:00\n';
     const records = [
-      { step_index: 1, type: 'USER_INPUT', status: 'DONE', created_at: '2026-11-17T08:00:01Z', content: '<USER_REQUEST>Build feature X safely</USER_REQUEST>' },
+      {
+        step_index: 1,
+        type: 'USER_INPUT',
+        status: 'DONE',
+        created_at: '2026-11-17T08:00:01Z',
+        content: '<USER_REQUEST>Build feature X safely</USER_REQUEST>'
+      },
       {
         step_index: 2,
         type: 'PLANNER_RESPONSE',
@@ -275,7 +336,10 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
         created_at: '2026-11-17T08:00:02Z',
         content: 'Updating src/app.js and inspecting docs.',
         tool_calls: [
-          { name: 'run_command', args: { CommandLine: 'git status', toolSummary: 'Check git status' } },
+          {
+            name: 'run_command',
+            args: { CommandLine: 'git status', toolSummary: 'Check git status' }
+          },
           { name: 'edit_file', args: { Path: appJs } },
           { name: 'read_file', args: { Path: skillMd } },
           { name: 'read_file', args: { Path: settingsIni } },
@@ -291,23 +355,99 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
           { name: 'read_file', args: { Path: badVaultTok } }
         ]
       },
-      { step_index: 3, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Command exited with code 0.\n` },
-      { step_index: 4, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Made 1 replacement in ${appJs}\n` },
-      { step_index: 5, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-2 of 2\n` },
-      { step_index: 6, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-4 of 4\n` },
-      { step_index: 7, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Command exited with code 0.\n` },
-      { step_index: 8, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Error: ENOENT: failed to read ${failedTxt}\n` },
-      { step_index: 9, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Command exited with code 2.\n` },
-      { step_index: 10, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-1 of 1\n` },
-      { step_index: 11, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-1 of 1\n` },
-      { step_index: 12, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-1 of 1\n` },
-      { step_index: 13, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-1 of 1\n` },
-      { step_index: 14, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-1 of 1\n` },
-      { step_index: 15, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-1 of 1\n` },
-      { step_index: 16, type: 'GENERIC', status: 'DONE', content: `${tsHdr}Showing lines 1-1 of 1\n` },
-      { step_index: 17, type: 'CHECKPOINT', status: 'DONE', created_at: '2026-11-17T08:01:00Z', content: 'Summary' }
+      {
+        step_index: 3,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Command exited with code 0.\n`
+      },
+      {
+        step_index: 4,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Made 1 replacement in ${appJs}\n`
+      },
+      {
+        step_index: 5,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-2 of 2\n`
+      },
+      {
+        step_index: 6,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-4 of 4\n`
+      },
+      {
+        step_index: 7,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Command exited with code 0.\n`
+      },
+      {
+        step_index: 8,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Error: ENOENT: failed to read ${failedTxt}\n`
+      },
+      {
+        step_index: 9,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Command exited with code 2.\n`
+      },
+      {
+        step_index: 10,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-1 of 1\n`
+      },
+      {
+        step_index: 11,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-1 of 1\n`
+      },
+      {
+        step_index: 12,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-1 of 1\n`
+      },
+      {
+        step_index: 13,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-1 of 1\n`
+      },
+      {
+        step_index: 14,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-1 of 1\n`
+      },
+      {
+        step_index: 15,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-1 of 1\n`
+      },
+      {
+        step_index: 16,
+        type: 'GENERIC',
+        status: 'DONE',
+        content: `${tsHdr}Showing lines 1-1 of 1\n`
+      },
+      {
+        step_index: 17,
+        type: 'CHECKPOINT',
+        status: 'DONE',
+        created_at: '2026-11-17T08:01:00Z',
+        content: 'Summary'
+      }
     ];
-    const jsonl = records.map(r => JSON.stringify(r)).join('\n') + '\n';
+    const jsonl = records.map((r) => JSON.stringify(r)).join('\n') + '\n';
     fs.writeFileSync(tPath, jsonl, 'utf8');
     fs.writeFileSync(fullPath, jsonl, 'utf8');
 
@@ -336,30 +476,74 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
     assert.match(msg, /settings\.ini/);
     assert.match(msg, /exit0_ok\.txt/);
 
-    assert.equal(msg.includes('const token = getToken();'), true, '普通代码 token = getToken() 不得被误脱敏破坏');
-    assert.equal(msg.includes('const password = req.body.password;'), true, '普通属性读取不得被误脱敏破坏');
+    assert.equal(
+      msg.includes('const token = getToken();'),
+      true,
+      '普通代码 token = getToken() 不得被误脱敏破坏'
+    );
+    assert.equal(
+      msg.includes('const password = req.body.password;'),
+      true,
+      '普通属性读取不得被误脱敏破坏'
+    );
     assert.equal(msg.includes('this.password = user.password;'), true, '属性赋值不得被误脱敏破坏');
-    assert.equal(msg.includes('login(password=user_password);'), true, '关键字参数变量名不得被误脱敏破坏');
-    assert.equal(msg.includes('password=[REDACTED]'), true, 'settings.ini 中无引号 password=... 必须被遮蔽');
+    assert.equal(
+      msg.includes('login(password=user_password);'),
+      true,
+      '关键字参数变量名不得被误脱敏破坏'
+    );
+    assert.equal(
+      msg.includes('password=[REDACTED]'),
+      true,
+      'settings.ini 中无引号 password=... 必须被遮蔽'
+    );
     assert.equal(msg.includes('super_secret_literal_99'), false, '引号包裹的密钥字面量必须被脱敏');
     assert.equal(msg.includes('env_secret_value_88'), false, '环境变量格式密钥赋值必须被脱敏');
     assert.equal(msg.includes('s3cr3t_ini_pw'), false, 'INI 无引号 password=... 值不得泄露');
     assert.equal(msg.includes('P@ss#9876'), false, 'INI/Properties 带点号键值密码不得泄露');
-    assert.equal(msg.includes('yaml_unquoted_key_77'), false, 'YAML 无引号 api_key: ... 值不得泄露');
+    assert.equal(
+      msg.includes('yaml_unquoted_key_77'),
+      false,
+      'YAML 无引号 api_key: ... 值不得泄露'
+    );
 
     const sec4 = msg.split('## 4. Restored Active Workspace Files')[1] || '';
 
     assert.equal(sec4.includes('exit0_ok.txt'), true, '退出码 0 的结果不应被误判失败');
-    assert.equal(sec4.includes('failed_read.txt'), false, '报错的工具调用目标文件不得被恢复进第 4 节');
-    assert.equal(sec4.includes('exit2_fail.txt'), false, '非零退出码的工具调用目标文件不得被恢复进第 4 节');
+    assert.equal(
+      sec4.includes('failed_read.txt'),
+      false,
+      '报错的工具调用目标文件不得被恢复进第 4 节'
+    );
+    assert.equal(
+      sec4.includes('exit2_fail.txt'),
+      false,
+      '非零退出码的工具调用目标文件不得被恢复进第 4 节'
+    );
     assert.equal(msg.includes('### failed_read.txt'), false, '报错的工具调用文件标题不得出现');
     assert.equal(msg.includes('### exit2_fail.txt'), false, '非零退出码文件标题不得出现');
     assert.equal(msg.includes('SHOULD_NOT_RESTORE_FAILED_TOOL_CALL'), false);
     assert.equal(msg.includes('SHOULD_NOT_RESTORE_NONZERO_EXIT_CALL'), false);
 
-    for (const excludedName of ['deploy.ppk', 'AuthKey_ABC.p8', 'vault.gpg', 'token.json', 'prod.env', 'gcp-service-account.json', '.vault-token']) {
-      assert.equal(sec4.includes(excludedName), false, `敏感文件不得被恢复进工作区文件段落: ${excludedName}`);
-      assert.equal(msg.includes(`### ${excludedName}`), false, `敏感文件标题不得出现在回注结果中: ${excludedName}`);
+    for (const excludedName of [
+      'deploy.ppk',
+      'AuthKey_ABC.p8',
+      'vault.gpg',
+      'token.json',
+      'prod.env',
+      'gcp-service-account.json',
+      '.vault-token'
+    ]) {
+      assert.equal(
+        sec4.includes(excludedName),
+        false,
+        `敏感文件不得被恢复进工作区文件段落: ${excludedName}`
+      );
+      assert.equal(
+        msg.includes(`### ${excludedName}`),
+        false,
+        `敏感文件标题不得出现在回注结果中: ${excludedName}`
+      );
     }
     for (const forbidden of [
       'PPK_SECRET_PAYLOAD_DO_NOT_LEAK',
@@ -370,7 +554,11 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
       'SVC_ACCT_DO_NOT_LEAK',
       'VAULT_TOKEN_DO_NOT_LEAK'
     ]) {
-      assert.equal(msg.includes(forbidden), false, `敏感文件内容不得出现在回注结果中: ${forbidden}`);
+      assert.equal(
+        msg.includes(forbidden),
+        false,
+        `敏感文件内容不得出现在回注结果中: ${forbidden}`
+      );
     }
 
     const out2Raw = execFileSync(py.executable, ['-X', 'utf8', scriptPath], {
@@ -384,15 +572,27 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
     const savedState1 = JSON.parse(fs.readFileSync(stateFile1, 'utf8'));
     const savedDoneTok = savedState1.done_cp_token;
     assert.ok(typeof savedDoneTok === 'string' && savedDoneTok.startsWith('17:'));
-    assert.equal(savedState1.in_progress_cp_token, undefined, '正常完成后应清除 in_progress_cp_token');
+    assert.equal(
+      savedState1.in_progress_cp_token,
+      undefined,
+      '正常完成后应清除 in_progress_cp_token'
+    );
 
-    fs.writeFileSync(stateFile1, JSON.stringify({ in_progress_cp_token: savedDoneTok }) + '\n', 'utf8');
+    fs.writeFileSync(
+      stateFile1,
+      JSON.stringify({ in_progress_cp_token: savedDoneTok }) + '\n',
+      'utf8'
+    );
     const outKilledRaw = execFileSync(py.executable, ['-X', 'utf8', scriptPath], {
       input: payload,
       encoding: 'utf8',
       windowsHide: true
     });
-    assert.equal(outKilledRaw.trim(), '{}', '命中 in_progress_cp_token 时下一轮必须直接降级返回 {}');
+    assert.equal(
+      outKilledRaw.trim(),
+      '{}',
+      '命中 in_progress_cp_token 时下一轮必须直接降级返回 {}'
+    );
     const recoveredState = JSON.parse(fs.readFileSync(stateFile1, 'utf8'));
     assert.equal(recoveredState.done_cp_token, savedDoneTok);
     assert.equal(recoveredState.in_progress_cp_token, undefined);
@@ -418,17 +618,29 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
 
     if (fileSymlinkCreated) {
       execFileSync(py.executable, ['-X', 'utf8', scriptPath], {
-        input: JSON.stringify({ transcriptPath: tPath2, workspacePaths: [wsDir], conversationId: cid2 }),
+        input: JSON.stringify({
+          transcriptPath: tPath2,
+          workspacePaths: [wsDir],
+          conversationId: cid2
+        }),
         encoding: 'utf8',
         windowsHide: true
       });
-      assert.equal(fs.readFileSync(victimFile, 'utf8'), victimOriginal, '符号链接指向的目标文件绝不能被覆写');
+      assert.equal(
+        fs.readFileSync(victimFile, 'utf8'),
+        victimOriginal,
+        '符号链接指向的目标文件绝不能被覆写'
+      );
     } else {
       const junctionTargetDir = path.join(tmpRoot, 'junction-target-dir');
       fs.mkdirSync(junctionTargetDir, { recursive: true });
       fs.symlinkSync(junctionTargetDir, statePath2, 'junction');
       execFileSync(py.executable, ['-X', 'utf8', scriptPath], {
-        input: JSON.stringify({ transcriptPath: tPath2, workspacePaths: [wsDir], conversationId: cid2 }),
+        input: JSON.stringify({
+          transcriptPath: tPath2,
+          workspacePaths: [wsDir],
+          conversationId: cid2
+        }),
         encoding: 'utf8',
         windowsHide: true
       });
@@ -452,7 +664,11 @@ test('1. MIT 独立实现脚本头部、LF 换行、py_compile、BOM 快路径�
         encoding: 'utf8',
         windowsHide: true
       });
-      assert.equal(fs.readFileSync(statePath2, 'utf8'), victimOriginal, '被判定为符号链接的目标文件绝不能被覆写');
+      assert.equal(
+        fs.readFileSync(statePath2, 'utf8'),
+        victimOriginal,
+        '被判定为符号链接的目标文件绝不能被覆写'
+      );
     }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
@@ -549,7 +765,11 @@ test('3. 异常防护：损坏 hooks.json fail-closed、Python 版本不足、�
     const failApply = rehydrate.applyRehydrate(opts);
     assert.equal(failApply.ok, false);
     assert.equal(failApply.errorKey, 'rehydrate.err.corruptHooksJson');
-    assert.equal(fs.readFileSync(hooksJsonPath, 'utf8'), brokenContent, '损坏时绝不能覆写用户 hooks.json');
+    assert.equal(
+      fs.readFileSync(hooksJsonPath, 'utf8'),
+      brokenContent,
+      '损坏时绝不能覆写用户 hooks.json'
+    );
 
     fs.writeFileSync(hooksJsonPath, '{}\n', 'utf8');
     const lowPyRes = rehydrate.applyRehydrate({
@@ -574,7 +794,11 @@ test('3. 异常防护：损坏 hooks.json fail-closed、Python 版本不足、�
     const rmDefaultRes = rehydrate.restoreRehydrate(opts);
     assert.equal(rmDefaultRes.ok, true);
     assert.equal(fs.readFileSync(`${scriptPath}.bak`, 'utf8'), '# edited after deploy\n');
-    assert.equal(fs.readFileSync(scriptPath, 'utf8'), '# user custom script\n', '默认恢复应还原接管前的用户脚本');
+    assert.equal(
+      fs.readFileSync(scriptPath, 'utf8'),
+      '# user custom script\n',
+      '默认恢复应还原接管前的用户脚本'
+    );
 
     fs.writeFileSync(scriptPath, '# edited again\n', 'utf8');
     const rmForceRes = rehydrate.restoreRehydrate({ ...opts, force: true });
@@ -587,8 +811,15 @@ test('3. 异常防护：损坏 hooks.json fail-closed、Python 版本不足、�
       'C:\\Users\\Alice Smith\\.gemini\\config\\hooks\\rehydrate_after_compact.py',
       'win32'
     );
-    assert.equal(bothSpacesCmd.includes('"'), false, 'Windows 含空格命令绝不能包含触发 cmd /c 剥离的双引号');
-    assert.match(bothSpacesCmd, /^set PATH=C:\\Program Files \^\(x86\^\)\\Bob \^& Co\\Python312;%PATH%&&python\.exe -X utf8 -c .*#rehydrate_after_compact\.py$/);
+    assert.equal(
+      bothSpacesCmd.includes('"'),
+      false,
+      'Windows 含空格命令绝不能包含触发 cmd /c 剥离的双引号'
+    );
+    assert.match(
+      bothSpacesCmd,
+      /^set PATH=C:\\Program Files \^\(x86\^\)\\Bob \^& Co\\Python312;%PATH%&&python\.exe -X utf8 -c .*#rehydrate_after_compact\.py$/
+    );
 
     const barePySpaceScriptCmd = rehydrate.buildHookCommand(
       'python',
@@ -599,11 +830,19 @@ test('3. 异常防护：损坏 hooks.json fail-closed、Python 版本不足、�
     assert.match(barePySpaceScriptCmd, /^python -X utf8 -c .*#rehydrate_after_compact\.py$/);
 
     assert.equal(
-      rehydrate.buildHookCommand('python', 'C:\\Users\\Alice\\.gemini\\config\\hooks\\rehydrate_after_compact.py', 'win32'),
+      rehydrate.buildHookCommand(
+        'python',
+        'C:\\Users\\Alice\\.gemini\\config\\hooks\\rehydrate_after_compact.py',
+        'win32'
+      ),
       'python -X utf8 C:/Users/Alice/.gemini/config/hooks/rehydrate_after_compact.py'
     );
     assert.equal(
-      rehydrate.buildHookCommand('/opt/my py/python3', '/Users/alice smith/.gemini/config/hooks/rehydrate_after_compact.py', 'darwin'),
+      rehydrate.buildHookCommand(
+        '/opt/my py/python3',
+        '/Users/alice smith/.gemini/config/hooks/rehydrate_after_compact.py',
+        'darwin'
+      ),
       "'/opt/my py/python3' -X utf8 '/Users/alice smith/.gemini/config/hooks/rehydrate_after_compact.py'"
     );
 
@@ -617,7 +856,10 @@ test('3. 异常防护：损坏 hooks.json fail-closed、Python 版本不足、�
         const spacedScriptDir = path.join(env.configDir, 'Alice & Smith', 'hooks');
         fs.mkdirSync(spacedScriptDir, { recursive: true });
         const spacedScript = path.join(spacedScriptDir, 'rehydrate_after_compact.py');
-        fs.copyFileSync(path.join(__dirname, '..', 'rehydrate', 'rehydrate_after_compact.py'), spacedScript);
+        fs.copyFileSync(
+          path.join(__dirname, '..', 'rehydrate', 'rehydrate_after_compact.py'),
+          spacedScript
+        );
 
         const cmdsToVerify = [
           rehydrate.buildHookCommand(wrapperExe, spacedScript, 'win32'),
@@ -632,7 +874,11 @@ test('3. 异常防护：损坏 hooks.json fail-closed、Python 版本不足、�
               windowsVerbatimArguments: verbatim,
               windowsHide: true
             });
-            assert.equal(runRes.status, 0, `cmd /c 执行失败 (verbatim=${verbatim}): ${cmdStr}\nstderr=${runRes.stderr}`);
+            assert.equal(
+              runRes.status,
+              0,
+              `cmd /c 执行失败 (verbatim=${verbatim}): ${cmdStr}\nstderr=${runRes.stderr}`
+            );
             assert.equal(String(runRes.stdout || '').trim(), '{}');
           }
         }
@@ -659,19 +905,38 @@ test('4. 测试模式强制路径隔离守卫：不解析到真实用户 ~/.gemi
 
 test('5. 渲染层界面控制、推荐配置联动、白名单链接与三语完整性校验', async () => {
   assert.equal(core.isValidExternalUrl('https://agy-harness-hook-tricks.pages.dev/'), true);
-  assert.equal(core.isValidExternalUrl('https://agy-harness-hook-tricks.pages.dev/rehydrate_after_compact.py'), false);
-  assert.equal(core.isValidExternalUrl('https://evil.example.com/agy-harness-hook-tricks.pages.dev'), false);
+  assert.equal(
+    core.isValidExternalUrl('https://agy-harness-hook-tricks.pages.dev/rehydrate_after_compact.py'),
+    false
+  );
+  assert.equal(
+    core.isValidExternalUrl('https://evil.example.com/agy-harness-hook-tricks.pages.dev'),
+    false
+  );
   assert.equal(core.isValidExternalUrl('https://agy-rehydrate.pages.dev/'), true);
-  assert.equal(core.isValidExternalUrl('https://agy-rehydrate.pages.dev/rehydrate_after_compact.py'), false);
+  assert.equal(
+    core.isValidExternalUrl('https://agy-rehydrate.pages.dev/rehydrate_after_compact.py'),
+    false
+  );
   assert.equal(core.isValidExternalUrl('https://evil.example.com/agy-rehydrate.pages.dev'), false);
   assert.equal(rehydrate.REHYDRATE_AUTHOR_INFO.name, 'AGY Harness Hook Tricks');
   assert.equal(rehydrate.REHYDRATE_AUTHOR_INFO.url, 'https://agy-harness-hook-tricks.pages.dev/');
-  assert.equal(rehydrate.REHYDRATE_AUTHOR_INFO.credit, '思路参考：AGY Harness Hook Tricks（本仓库脚本按 MIT 独立实现）');
+  assert.equal(
+    rehydrate.REHYDRATE_AUTHOR_INFO.credit,
+    '思路参考：AGY Harness Hook Tricks（本仓库脚本按 MIT 独立实现）'
+  );
 
-  const templateHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+    'utf8'
+  );
   const recRehydrateTag = templateHtml.match(/<input\b[^>]*\bid="chk-rec-rehydrate"[^>]*>/);
   assert.ok(recRehydrateTag, 'template.html 必须包含 chk-rec-rehydrate 复选框');
-  assert.equal(/\bchecked\b/i.test(recRehydrateTag[0]), false, 'chk-rec-rehydrate 在推荐配置中默认必须未勾选');
+  assert.equal(
+    /\bchecked\b/i.test(recRehydrateTag[0]),
+    false,
+    'chk-rec-rehydrate 在推荐配置中默认必须未勾选'
+  );
 
   const h = createRendererHarness();
   try {
@@ -694,28 +959,57 @@ test('5. 渲染层界面控制、推荐配置联动、白名单链接与三语�
 
     h.sandbox.window.contextMeterAPI = {
       ...h.sandbox.window.contextMeterAPI,
-      getEnhanceStatus: async () => ({ ok: true, data: { supported: true, summary: { promptTier: 0, chineseTitleMode: 'en' } } }),
+      getEnhanceStatus: async () => ({
+        ok: true,
+        data: { supported: true, summary: { promptTier: 0, chineseTitleMode: 'en' } }
+      }),
       applyEnhancePatch: async () => ({ ok: true, needsRestart: false }),
       restoreAllEnhance: async () => ({ ok: true, needsRestart: false }),
-      getModulesStatus: async () => ({ ok: true, data: { modules: { chinese: { enabled: false, brandTitle: 'english' }, proxy: { enabled: false } } }, disk: {} }),
+      getModulesStatus: async () => ({
+        ok: true,
+        data: {
+          modules: { chinese: { enabled: false, brandTitle: 'english' }, proxy: { enabled: false } }
+        },
+        disk: {}
+      }),
       toggleModule: async () => ({ ok: true, restartRequired: false }),
       applyContextUnlock: async () => ({ ok: true, needsRestart: false }),
       restoreContextUnlock: async () => ({ ok: true, needsRestart: false }),
       getRehydrateStatus: async () => ({ ok: true, data: mockStatus }),
       applyRehydrate: async () => {
         calls.apply++;
-        mockStatus = { ...mockStatus, status: 'enabled', hookRegistered: true, hookEnabled: true, scriptInstalled: true, scriptMatchesBundled: true };
+        mockStatus = {
+          ...mockStatus,
+          status: 'enabled',
+          hookRegistered: true,
+          hookEnabled: true,
+          scriptInstalled: true,
+          scriptMatchesBundled: true
+        };
         return { ok: true, changed: true, status: mockStatus };
       },
       disableRehydrate: async () => {
         calls.disable++;
-        mockStatus = { ...mockStatus, status: 'disabled', hookRegistered: true, hookEnabled: false };
+        mockStatus = {
+          ...mockStatus,
+          status: 'disabled',
+          hookRegistered: true,
+          hookEnabled: false
+        };
         return { ok: true, changed: true, status: mockStatus };
       },
       restoreRehydrate: async (opts) => {
         calls.restore++;
-        restorePayloads.push(opts && typeof opts === 'object' ? JSON.parse(JSON.stringify(opts)) : opts);
-        mockStatus = { ...mockStatus, status: 'not_installed', hookRegistered: false, hookEnabled: false, scriptInstalled: false };
+        restorePayloads.push(
+          opts && typeof opts === 'object' ? JSON.parse(JSON.stringify(opts)) : opts
+        );
+        mockStatus = {
+          ...mockStatus,
+          status: 'not_installed',
+          hookRegistered: false,
+          hookEnabled: false,
+          scriptInstalled: false
+        };
         return { ok: true, changed: true, status: mockStatus };
       }
     };
@@ -776,7 +1070,9 @@ test('5. 渲染层界面控制、推荐配置联动、白名单链接与三语�
     assert.deepEqual(restorePayloads[1], {});
 
     h.sandbox.window.contextMeterAPI.openExternal = async () => ({ ok: true });
-    h.elements.get('link-rehydrate-author').trigger('click', { preventDefault() {}, stopPropagation() {} });
+    h.elements
+      .get('link-rehydrate-author')
+      .trigger('click', { preventDefault() {}, stopPropagation() {} });
     await h.flush();
     assert.match(h.elements.get('rehydrate-link-toast').textContent, /参考方案页面/);
     assert.doesNotMatch(h.elements.get('rehydrate-link-toast').textContent, /原作者帖子/);
@@ -816,8 +1112,14 @@ test('5. 渲染层界面控制、推荐配置联动、白名单链接与三语�
 test('6. 安装器、卸载器与发布打包清单完整包含 rehydrate 模块', () => {
   const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
   const restoreSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'restore.js'), 'utf8');
-  const pkgRelSrc = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'package-release.js'), 'utf8');
-  const preloadSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'modular-installer.js'), 'utf8');
+  const pkgRelSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'scripts', 'package-release.js'),
+    'utf8'
+  );
+  const preloadSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'modular-installer.js'),
+    'utf8'
+  );
   const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
 
   assert.equal(installSrc.includes("'meter-rehydrate.js'"), true);
@@ -828,10 +1130,30 @@ test('6. 安装器、卸载器与发布打包清单完整包含 rehydrate 模块
   assert.equal(pkgRelSrc.includes("'rehydrate/rehydrate_after_compact.py'"), true);
   assert.equal(pkgRelSrc.includes('AGY-rehydrate-slim-lts-release-v2.md'), false);
   assert.equal(pkgRelSrc.includes("'rehydrate/README.md'"), true);
-  assert.equal(preloadSrc.includes('getRehydrateStatus: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-status")'), true);
-  assert.equal(preloadSrc.includes('applyRehydrate: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-apply")'), true);
-  assert.equal(preloadSrc.includes('disableRehydrate: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-disable")'), true);
-  assert.equal(preloadSrc.includes('restoreRehydrate: (opts) => electron_1.ipcRenderer.invoke("context-meter:rehydrate-restore", opts && opts.force === true ? { force: true } : {})'), true);
+  assert.equal(
+    preloadSrc.includes(
+      'getRehydrateStatus: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-status")'
+    ),
+    true
+  );
+  assert.equal(
+    preloadSrc.includes(
+      'applyRehydrate: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-apply")'
+    ),
+    true
+  );
+  assert.equal(
+    preloadSrc.includes(
+      'disableRehydrate: () => electron_1.ipcRenderer.invoke("context-meter:rehydrate-disable")'
+    ),
+    true
+  );
+  assert.equal(
+    preloadSrc.includes(
+      'restoreRehydrate: (opts) => electron_1.ipcRenderer.invoke("context-meter:rehydrate-restore", opts && opts.force === true ? { force: true } : {})'
+    ),
+    true
+  );
   assert.equal(liveHostSrc.includes("sanitizeRehydrateRendererOptions(request, 'status')"), true);
   assert.equal(liveHostSrc.includes("sanitizeRehydrateRendererOptions(request, 'apply')"), true);
   assert.equal(liveHostSrc.includes("sanitizeRehydrateRendererOptions(request, 'disable')"), true);
@@ -862,8 +1184,16 @@ test('7. 安全边界 (P1 #1)：主进程 IPC 与选项白名单完全丢弃渲�
   assert.deepEqual(rehydrate.sanitizeRehydrateRendererOptions(maliciousPayload, 'status'), {});
   assert.deepEqual(rehydrate.sanitizeRehydrateRendererOptions(maliciousPayload, 'apply'), {});
   assert.deepEqual(rehydrate.sanitizeRehydrateRendererOptions(maliciousPayload, 'disable'), {});
-  assert.deepEqual(rehydrate.sanitizeRehydrateRendererOptions(maliciousPayload, 'restore'), { force: true });
-  assert.deepEqual(rehydrate.sanitizeRehydrateRendererOptions({ force: 'true', configDir: attackerDir }, 'restore'), {});
+  assert.deepEqual(rehydrate.sanitizeRehydrateRendererOptions(maliciousPayload, 'restore'), {
+    force: true
+  });
+  assert.deepEqual(
+    rehydrate.sanitizeRehydrateRendererOptions(
+      { force: 'true', configDir: attackerDir },
+      'restore'
+    ),
+    {}
+  );
 
   const prevStateDir = process.env.AG_METER_STATE_DIR;
   const prevGeminiDir = process.env.AG_METER_GEMINI_CONFIG_DIR;
@@ -874,24 +1204,54 @@ test('7. 安全边界 (P1 #1)：主进程 IPC 与选项白名单完全丢弃渲�
     delete require.cache[require.resolve('../lib/meter-main')];
     const { registerMeterIpcHandlers } = require('../lib/meter-main');
     const handlers = {};
-    registerMeterIpcHandlers({ handle: (ch, fn) => { handlers[ch] = fn; } });
+    registerMeterIpcHandlers({
+      handle: (ch, fn) => {
+        handlers[ch] = fn;
+      }
+    });
     const localFrame = { url: 'https://127.0.0.1:5173/' };
     const ev = { senderFrame: localFrame, sender: { mainFrame: localFrame } };
 
     const stRes = await handlers['context-meter:rehydrate-status'](ev, maliciousPayload);
     assert.equal(stRes.ok, true);
-    assert.equal(path.resolve(stRes.data.configDir), path.resolve(env.configDir), 'status 绝不能采用渲染层指定的 configDir');
+    assert.equal(
+      path.resolve(stRes.data.configDir),
+      path.resolve(env.configDir),
+      'status 绝不能采用渲染层指定的 configDir'
+    );
 
     const applyRes = await handlers['context-meter:rehydrate-apply'](ev, maliciousPayload);
-    assert.equal(fs.existsSync(path.join(attackerDir, 'hooks.json')), false, '攻击者指定目录绝不能被写入 hooks.json');
-    assert.equal(fs.existsSync(path.join(attackerDir, 'hooks', 'rehydrate_after_compact.py')), false, '攻击者指定目录绝不能部署脚本');
-    assert.equal(fs.existsSync(path.join(attackerState, 'modules.json')), false, '攻击者指定 stateDir 绝不能被写入');
+    assert.equal(
+      fs.existsSync(path.join(attackerDir, 'hooks.json')),
+      false,
+      '攻击者指定目录绝不能被写入 hooks.json'
+    );
+    assert.equal(
+      fs.existsSync(path.join(attackerDir, 'hooks', 'rehydrate_after_compact.py')),
+      false,
+      '攻击者指定目录绝不能部署脚本'
+    );
+    assert.equal(
+      fs.existsSync(path.join(attackerState, 'modules.json')),
+      false,
+      '攻击者指定 stateDir 绝不能被写入'
+    );
     if (applyRes.ok) {
-      const deployedText = fs.readFileSync(path.join(env.configDir, 'hooks', 'rehydrate_after_compact.py'), 'utf8');
+      const deployedText = fs.readFileSync(
+        path.join(env.configDir, 'hooks', 'rehydrate_after_compact.py'),
+        'utf8'
+      );
       assert.notEqual(deployedText, 'print("PWNED")\n', '绝不能采用渲染层传入的 bundledScriptPath');
-      assert.equal(applyRes.status.command.includes('evil-py'), false, '绝不能采用渲染层伪造的 _pythonProbe');
+      assert.equal(
+        applyRes.status.command.includes('evil-py'),
+        false,
+        '绝不能采用渲染层伪造的 _pythonProbe'
+      );
       const hooksJson = JSON.parse(fs.readFileSync(path.join(env.configDir, 'hooks.json'), 'utf8'));
-      assert.equal(hooksJson['post-compact-rehydrate'].PreInvocation[0].command.includes('evil_payload'), false);
+      assert.equal(
+        hooksJson['post-compact-rehydrate'].PreInvocation[0].command.includes('evil_payload'),
+        false
+      );
 
       await handlers['context-meter:rehydrate-disable'](ev, maliciousPayload);
       const afterDis = JSON.parse(fs.readFileSync(path.join(env.configDir, 'hooks.json'), 'utf8'));
@@ -946,36 +1306,66 @@ test('8. 独立 Hook 保护 (P1 #2)：默认恢复不误删用户独立部署的
     assert.equal(skipRes.ok, true);
     assert.equal(skipRes.changed, false);
     assert.equal(skipRes.skippedUnmanaged, true);
-    assert.equal(fs.readFileSync(hooksJsonPath, 'utf8'), independentHooksRaw, '未托管的 hooks.json 必须字节不变');
-    assert.equal(fs.readFileSync(scriptPath, 'utf8'), independentScriptRaw, '未托管的脚本必须字节不变');
+    assert.equal(
+      fs.readFileSync(hooksJsonPath, 'utf8'),
+      independentHooksRaw,
+      '未托管的 hooks.json 必须字节不变'
+    );
+    assert.equal(
+      fs.readFileSync(scriptPath, 'utf8'),
+      independentScriptRaw,
+      '未托管的脚本必须字节不变'
+    );
     assert.equal(skipRes.status.status, 'enabled');
 
     const takeOverRes = rehydrate.applyRehydrate(opts);
     assert.equal(takeOverRes.ok, true);
     assert.equal(takeOverRes.changed, true);
-    const bundledText = fs.readFileSync(path.join(__dirname, '..', 'rehydrate', 'rehydrate_after_compact.py'), 'utf8');
+    const bundledText = fs.readFileSync(
+      path.join(__dirname, '..', 'rehydrate', 'rehydrate_after_compact.py'),
+      'utf8'
+    );
     assert.equal(fs.readFileSync(scriptPath, 'utf8'), bundledText);
 
     const revertRes = rehydrate.restoreRehydrate(opts);
     assert.equal(revertRes.ok, true);
     assert.equal(revertRes.changed, true);
-    assert.deepEqual(JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8')), independentHooks, '默认恢复后应精准还原接管前的 post-compact-rehydrate 条目');
-    assert.equal(fs.readFileSync(scriptPath, 'utf8'), independentScriptRaw, '默认恢复后应精准还原接管前的自定义脚本');
+    assert.deepEqual(
+      JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8')),
+      independentHooks,
+      '默认恢复后应精准还原接管前的 post-compact-rehydrate 条目'
+    );
+    assert.equal(
+      fs.readFileSync(scriptPath, 'utf8'),
+      independentScriptRaw,
+      '默认恢复后应精准还原接管前的自定义脚本'
+    );
     assert.equal(fs.existsSync(`${scriptPath}.pre-plugin.bak`), false);
 
     const env2 = createTmpIsolatedEnv('ag-rehydrate-rewritten-');
     try {
-      const opts2 = { configDir: env2.configDir, stateDir: path.join(env2.root, 'state2'), _pythonProbe: mockPy };
+      const opts2 = {
+        configDir: env2.configDir,
+        stateDir: path.join(env2.root, 'state2'),
+        _pythonProbe: mockPy
+      };
       assert.equal(rehydrate.applyRehydrate(opts2).ok, true);
       const hj2Path = path.join(env2.configDir, 'hooks.json');
       const manualEntry = {
         enabled: true,
         PreInvocation: [{ type: 'command', command: 'node custom-other-hook.js', timeout: 10 }]
       };
-      fs.writeFileSync(hj2Path, JSON.stringify({ 'post-compact-rehydrate': manualEntry }, null, 2) + '\n', 'utf8');
+      fs.writeFileSync(
+        hj2Path,
+        JSON.stringify({ 'post-compact-rehydrate': manualEntry }, null, 2) + '\n',
+        'utf8'
+      );
       const revert2 = rehydrate.restoreRehydrate(opts2);
       assert.equal(revert2.ok, true);
-      assert.deepEqual(JSON.parse(fs.readFileSync(hj2Path, 'utf8'))['post-compact-rehydrate'], manualEntry);
+      assert.deepEqual(
+        JSON.parse(fs.readFileSync(hj2Path, 'utf8'))['post-compact-rehydrate'],
+        manualEntry
+      );
     } finally {
       env2.cleanup();
     }
@@ -1003,7 +1393,8 @@ test('9. 备份与基线一致性边界（1 个 P1 + 2 个 P2）：双版本无�
       const env = createTmpIsolatedEnv('ag-rh-dualver-');
       process.env.AG_METER_STATE_DIR = env.stateDir;
       try {
-        const sha8 = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 8);
+        const sha8 = (text) =>
+          crypto.createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 8);
         const hooksDir = path.join(env.configDir, 'hooks');
         const scriptPath = path.join(hooksDir, 'rehydrate_after_compact.py');
         fs.mkdirSync(hooksDir, { recursive: true });
@@ -1072,9 +1463,19 @@ test('9. 备份与基线一致性边界（1 个 P1 + 2 个 P2）：双版本无�
 
         const origEntry = {
           enabled: true,
-          PreInvocation: [{ type: 'command', command: 'python -X utf8 hooks/rehydrate_after_compact.py', timeout: 30 }]
+          PreInvocation: [
+            {
+              type: 'command',
+              command: 'python -X utf8 hooks/rehydrate_after_compact.py',
+              timeout: 30
+            }
+          ]
         };
-        fs.writeFileSync(hooksJsonPath, JSON.stringify({ 'post-compact-rehydrate': origEntry }, null, 2) + '\n', 'utf8');
+        fs.writeFileSync(
+          hooksJsonPath,
+          JSON.stringify({ 'post-compact-rehydrate': origEntry }, null, 2) + '\n',
+          'utf8'
+        );
         fs.writeFileSync(scriptPath, '# initial custom v1\n', 'utf8');
 
         const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: mockPy };
@@ -1091,7 +1492,10 @@ test('9. 备份与基线一致性边界（1 个 P1 + 2 个 P2）：双版本无�
 
         const revertRes = rehydrate.restoreRehydrate(opts);
         assert.equal(revertRes.ok, true);
-        assert.deepEqual(JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'))['post-compact-rehydrate'], origEntry);
+        assert.deepEqual(
+          JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'))['post-compact-rehydrate'],
+          origEntry
+        );
         assert.equal(fs.readFileSync(scriptPath, 'utf8'), '# initial custom v1\n');
       } finally {
         env.cleanup();
@@ -1109,9 +1513,19 @@ test('9. 备份与基线一致性边界（1 个 P1 + 2 个 P2）：双版本无�
 
         const origEntry = {
           enabled: true,
-          PreInvocation: [{ type: 'command', command: 'python -X utf8 hooks/rehydrate_after_compact.py', timeout: 15 }]
+          PreInvocation: [
+            {
+              type: 'command',
+              command: 'python -X utf8 hooks/rehydrate_after_compact.py',
+              timeout: 15
+            }
+          ]
         };
-        fs.writeFileSync(hooksJsonPath, JSON.stringify({ 'post-compact-rehydrate': origEntry }, null, 2) + '\n', 'utf8');
+        fs.writeFileSync(
+          hooksJsonPath,
+          JSON.stringify({ 'post-compact-rehydrate': origEntry }, null, 2) + '\n',
+          'utf8'
+        );
         fs.writeFileSync(scriptPath, '# custom v1 to lose if missing\n', 'utf8');
 
         const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: mockPy };
@@ -1122,8 +1536,15 @@ test('9. 备份与基线一致性边界（1 个 P1 + 2 个 P2）：双版本无�
         const abortedRestore = rehydrate.restoreRehydrate(opts);
         assert.equal(abortedRestore.ok, false);
         assert.equal(abortedRestore.errorKey, 'rehydrate.err.missingBackup');
-        assert.equal(fs.readFileSync(hooksJsonPath, 'utf8'), beforeHooks, '中止还原时不得半途篡改 hooks.json');
-        assert.equal(modulesCfg.loadModulesConfig({ stateDir: env.stateDir }).modules.rehydrate.managed, true);
+        assert.equal(
+          fs.readFileSync(hooksJsonPath, 'utf8'),
+          beforeHooks,
+          '中止还原时不得半途篡改 hooks.json'
+        );
+        assert.equal(
+          modulesCfg.loadModulesConfig({ stateDir: env.stateDir }).modules.rehydrate.managed,
+          true
+        );
 
         const forceCleanup = rehydrate.restoreRehydrate({ ...opts, force: true });
         assert.equal(forceCleanup.ok, true);
@@ -1155,7 +1576,10 @@ test('9. 备份与基线一致性边界（1 个 P1 + 2 个 P2）：双版本无�
         assert.equal(fs.readFileSync(scriptPath, 'utf8'), '# v1 baseline\n');
         assert.equal(fs.readFileSync(`${scriptPath}.bak`, 'utf8'), '# v2 edited during managed\n');
         assert.equal(fs.existsSync(`${scriptPath}.pre-plugin.bak`), false);
-        assert.equal(modulesCfg.loadModulesConfig({ stateDir: env.stateDir }).modules.rehydrate.managed, false);
+        assert.equal(
+          modulesCfg.loadModulesConfig({ stateDir: env.stateDir }).modules.rehydrate.managed,
+          false
+        );
       } finally {
         env.cleanup();
       }
@@ -1174,10 +1598,18 @@ test('10. v0.8.7 集成对齐：modules.json 损坏 fail-closed 保护 & 同版�
     process.env.AG_METER_STATE_DIR = env.stateDir;
     const hooksJsonPath = path.join(env.configDir, 'hooks.json');
     const modJsonPath = path.join(env.stateDir, 'modules.json');
-    const origHooks = JSON.stringify({
-      herdr: { enabled: true, PostResponse: [{ command: 'herdr', timeout: 5 }] },
-      'post-compact-rehydrate': { enabled: true, PreInvocation: [{ type: 'command', command: 'python custom.py', timeout: 15 }] }
-    }, null, 2) + '\n';
+    const origHooks =
+      JSON.stringify(
+        {
+          herdr: { enabled: true, PostResponse: [{ command: 'herdr', timeout: 5 }] },
+          'post-compact-rehydrate': {
+            enabled: true,
+            PreInvocation: [{ type: 'command', command: 'python custom.py', timeout: 15 }]
+          }
+        },
+        null,
+        2
+      ) + '\n';
     const corruptModules = '{"schemaVersion":"0.8.7","modules":{"proxy":{"enabled":true';
     fs.writeFileSync(hooksJsonPath, origHooks, 'utf8');
     fs.writeFileSync(modJsonPath, corruptModules, 'utf8');
@@ -1194,13 +1626,25 @@ test('10. v0.8.7 集成对齐：modules.json 损坏 fail-closed 保护 & 同版�
     ]) {
       assert.equal(actionRes.ok, false);
       assert.equal(actionRes.errorKey, 'rehydrate.err.corruptModulesJson');
-      assert.equal(fs.readFileSync(modJsonPath, 'utf8'), corruptModules, '损坏的 modules.json 不得被重置覆写');
-      assert.equal(fs.readFileSync(hooksJsonPath, 'utf8'), origHooks, '中止操作时不得修改 hooks.json');
+      assert.equal(
+        fs.readFileSync(modJsonPath, 'utf8'),
+        corruptModules,
+        '损坏的 modules.json 不得被重置覆写'
+      );
+      assert.equal(
+        fs.readFileSync(hooksJsonPath, 'utf8'),
+        origHooks,
+        '中止操作时不得修改 hooks.json'
+      );
     }
 
     const forceRes = rehydrate.restoreRehydrate({ ...opts, force: true });
     assert.equal(forceRes.ok, true);
-    assert.equal(fs.readFileSync(modJsonPath, 'utf8'), corruptModules, '强制卸载清理 Hook 时仍不得覆写损坏的 modules.json');
+    assert.equal(
+      fs.readFileSync(modJsonPath, 'utf8'),
+      corruptModules,
+      '强制卸载清理 Hook 时仍不得覆写损坏的 modules.json'
+    );
     const hooksAfter = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
     assert.equal(hooksAfter['post-compact-rehydrate'], undefined);
     assert.ok(hooksAfter.herdr);
@@ -1208,15 +1652,19 @@ test('10. v0.8.7 集成对齐：modules.json 损坏 fail-closed 保护 & 同版�
     const pkgVer = modulesCfg.PROJECT_VERSION;
     const origin = 'https://127.0.0.1:55111';
     const token = 'rh-cap-secret';
-    fs.writeFileSync(path.join(env.stateDir, '.live-session.json'), JSON.stringify({
-      port: 43211,
-      token,
-      pid: process.pid,
-      origin,
-      origins: [origin],
-      version: pkgVer,
-      hasQuota: true
-    }), 'utf8');
+    fs.writeFileSync(
+      path.join(env.stateDir, '.live-session.json'),
+      JSON.stringify({
+        port: 43211,
+        token,
+        pid: process.pid,
+        origin,
+        origins: [origin],
+        version: pkgVer,
+        hasQuota: true
+      }),
+      'utf8'
+    );
 
     const probeWithRehydrate = async () => ({
       ok: true,
@@ -1225,31 +1673,37 @@ test('10. v0.8.7 集成对齐：modules.json 损坏 fail-closed 保护 & 同版�
       origins: [origin]
     });
 
-    const lackingRehydrateIpc = await ensureLiveBridgeIfNeeded({
-      running: true,
-      pageFound: true,
-      origin,
-      origins: [origin],
-      hasIpcBridge: true,
-      hasQuotaIpcBridge: true,
-      hasRehydrateIpcBridge: false,
-      ipcBackendVersion: pkgVer
-    }, { _probeLiveHost: probeWithRehydrate });
+    const lackingRehydrateIpc = await ensureLiveBridgeIfNeeded(
+      {
+        running: true,
+        pageFound: true,
+        origin,
+        origins: [origin],
+        hasIpcBridge: true,
+        hasQuotaIpcBridge: true,
+        hasRehydrateIpcBridge: false,
+        ipcBackendVersion: pkgVer
+      },
+      { _probeLiveHost: probeWithRehydrate }
+    );
     assert.equal(lackingRehydrateIpc.needed, true);
     assert.equal(lackingRehydrateIpc.ready, true);
     assert.equal(lackingRehydrateIpc.reused, true);
     assert.equal(lackingRehydrateIpc.backendSource, 'live-host');
 
-    const alignedIpc = await ensureLiveBridgeIfNeeded({
-      running: true,
-      pageFound: true,
-      origin,
-      origins: [origin],
-      hasIpcBridge: true,
-      hasQuotaIpcBridge: true,
-      hasRehydrateIpcBridge: true,
-      ipcBackendVersion: pkgVer
-    }, { _probeLiveHost: probeWithRehydrate });
+    const alignedIpc = await ensureLiveBridgeIfNeeded(
+      {
+        running: true,
+        pageFound: true,
+        origin,
+        origins: [origin],
+        hasIpcBridge: true,
+        hasQuotaIpcBridge: true,
+        hasRehydrateIpcBridge: true,
+        ipcBackendVersion: pkgVer
+      },
+      { _probeLiveHost: probeWithRehydrate }
+    );
     assert.equal(alignedIpc.needed, false);
     assert.equal(alignedIpc.backendSource, 'electron-ipc');
 
@@ -1270,18 +1724,33 @@ test('10. v0.8.7 集成对齐：modules.json 损坏 fail-closed 保护 & 同版�
           status: 200,
           json: async () => ({
             ok: true,
-            data: { supported: true, status: 'not_installed', hooksFileValid: true, modulesConfigValid: true, pythonReady: true, otherHookNames: [] }
+            data: {
+              supported: true,
+              status: 'not_installed',
+              hooksFileValid: true,
+              modulesConfigValid: true,
+              pythonReady: true,
+              otherHookNames: []
+            }
           })
         };
       };
 
       await h.api.refreshRehydrateStatusForTest();
-      assert.equal(fetchedUrls.filter(u => u.includes('/rehydrate-')).length, 0, '旧 live-host 未声明 rehydrate 时不得发起 /rehydrate-* 请求');
+      assert.equal(
+        fetchedUrls.filter((u) => u.includes('/rehydrate-')).length,
+        0,
+        '旧 live-host 未声明 rehydrate 时不得发起 /rehydrate-* 请求'
+      );
       assert.equal(h.elements.get('rehydrate-badge').textContent, '未读取');
 
       h.sandbox.window.__AGContextMeterLive.capabilities.rehydrate = true;
       await h.api.refreshRehydrateStatusForTest();
-      assert.equal(fetchedUrls.some(u => u.includes('/rehydrate-status')), true, '显式声明 rehydrate: true 后应恢复请求 /rehydrate-status');
+      assert.equal(
+        fetchedUrls.some((u) => u.includes('/rehydrate-status')),
+        true,
+        '显式声明 rehydrate: true 后应恢复请求 /rehydrate-status'
+      );
       assert.equal(h.elements.get('rehydrate-badge').textContent, '未开启');
     } finally {
       h.api.dispose();
@@ -1329,24 +1798,36 @@ test('11. POSIX 词法 PATH 解析（保留 Homebrew 符号链接不落入 Cella
     };
     fs.statSync = (target, ...rest) => {
       const s = String(target);
-      if (s === 'python3' || s === 'node_modules/.bin/python3' || s === fakeBrewPy || s === fakeCellarPy) {
+      if (
+        s === 'python3' ||
+        s === 'node_modules/.bin/python3' ||
+        s === fakeBrewPy ||
+        s === fakeCellarPy
+      ) {
         return { isFile: () => true };
       }
       return origStatSync.call(fs, target, ...rest);
     };
     fs.accessSync = (target, ...rest) => {
       const s = String(target);
-      if (s === 'python3' || s === 'node_modules/.bin/python3' || s === fakeBrewPy || s === fakeCellarPy) {
+      if (
+        s === 'python3' ||
+        s === 'node_modules/.bin/python3' ||
+        s === fakeBrewPy ||
+        s === fakeCellarPy
+      ) {
         return undefined;
       }
       return origAccessSync.call(fs, target, ...rest);
     };
-    const guardBrewPath = resolve => (target, ...rest) => {
-      if (String(target) === fakeBrewPy) {
-        throw new Error('resolvePosixCommandInPath 不得调用 realpathSync 解析 Homebrew 符号链接');
-      }
-      return resolve.call(fs, target, ...rest);
-    };
+    const guardBrewPath =
+      (resolve) =>
+      (target, ...rest) => {
+        if (String(target) === fakeBrewPy) {
+          throw new Error('resolvePosixCommandInPath 不得调用 realpathSync 解析 Homebrew 符号链接');
+        }
+        return resolve.call(fs, target, ...rest);
+      };
     fs.realpathSync = guardBrewPath(origRealpathSync);
     fs.realpathSync.native = guardBrewPath(origRealpathSync.native);
     childProcess.execFileSync = (cmd, args, opts) => {
@@ -1378,7 +1859,10 @@ test('11. POSIX 词法 PATH 解析（保留 Homebrew 符号链接不落入 Cella
     assert.equal(syncSpawns, 1);
 
     const res2 = rehydrate.resolvePython310({ platform: 'darwin', envPath: mockEnvPath });
-    const res3 = await rehydrate.resolvePython310Async({ platform: 'darwin', envPath: mockEnvPath });
+    const res3 = await rehydrate.resolvePython310Async({
+      platform: 'darwin',
+      envPath: mockEnvPath
+    });
     assert.equal(res2.command, fakeBrewPy);
     assert.equal(res3.command, fakeBrewPy);
     assert.equal(syncSpawns, 1, 'ok: true 缓存有效期内不得再次同步拉起 Python');
@@ -1403,7 +1887,8 @@ test('11. POSIX 词法 PATH 解析（保留 Homebrew 符号链接不落入 Cella
 
     fs.existsSync = (target, ...rest) => {
       if (String(target) === '/opt/homebrew/bin/python3') return true;
-      if (String(target) === '/usr/local/bin/python3' || String(target) === '/usr/bin/python3') return false;
+      if (String(target) === '/usr/local/bin/python3' || String(target) === '/usr/bin/python3')
+        return false;
       return origExistsSync.call(fs, target, ...rest);
     };
     rehydrate.clearPythonProbeCache();
@@ -1489,9 +1974,15 @@ test('8. 缺 Python 时一键安装：win32 下载解压路径、已就绪短路
       stateDir: env.stateDir,
       platform: 'win32',
       arch: 'x64',
-      _probePython: async () => (probeReady
-        ? { ok: true, executable: path.join(cliDir, 'runtimes', 'python', 'python.exe'), version: '3.12.8', versionTuple: [3, 12, 8] }
-        : { ok: false, executable: null, reason: 'missing' }),
+      _probePython: async () =>
+        probeReady
+          ? {
+              ok: true,
+              executable: path.join(cliDir, 'runtimes', 'python', 'python.exe'),
+              version: '3.12.8',
+              versionTuple: [3, 12, 8]
+            }
+          : { ok: false, executable: null, reason: 'missing' },
       _downloadFile: async (url, dest) => {
         downloadCalls.push({ url, dest });
         fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -1519,8 +2010,14 @@ test('8. 缺 Python 时一键安装：win32 下载解压路径、已就绪短路
       stateDir: env.stateDir,
       platform: 'win32',
       arch: 'x64',
-      _probePython: async () => ({ ok: true, executable: path.join(cliDir, 'runtimes', 'python', 'python.exe'), version: '3.12.8' }),
-      _downloadFile: async () => { throw new Error('should not download when ready'); }
+      _probePython: async () => ({
+        ok: true,
+        executable: path.join(cliDir, 'runtimes', 'python', 'python.exe'),
+        version: '3.12.8'
+      }),
+      _downloadFile: async () => {
+        throw new Error('should not download when ready');
+      }
     });
     assert.equal(alreadyRes.ok, true);
     assert.equal(alreadyRes.alreadyInstalled, true);
@@ -1544,13 +2041,26 @@ test('8. 缺 Python 时一键安装：win32 下载解压路径、已就绪短路
       let installClicks = 0;
       h.sandbox.window.contextMeterAPI = {
         ...h.sandbox.window.contextMeterAPI,
-        getEnhanceStatus: async () => ({ ok: true, data: { supported: true, summary: { promptTier: 0, chineseTitleMode: 'en' } } }),
-        getModulesStatus: async () => ({ ok: true, data: { modules: { chinese: { enabled: false }, proxy: { enabled: false } } }, disk: {} }),
+        getEnhanceStatus: async () => ({
+          ok: true,
+          data: { supported: true, summary: { promptTier: 0, chineseTitleMode: 'en' } }
+        }),
+        getModulesStatus: async () => ({
+          ok: true,
+          data: { modules: { chinese: { enabled: false }, proxy: { enabled: false } } },
+          disk: {}
+        }),
         getRehydrateStatus: async () => ({ ok: true, data: mockStatus }),
         installRehydratePython: async () => {
           installClicks++;
           mockStatus = { ...mockStatus, pythonReady: true, pythonVersion: '3.12.8' };
-          return { ok: true, installed: true, method: 'embed_zip', pythonVersion: '3.12.8', status: mockStatus };
+          return {
+            ok: true,
+            installed: true,
+            method: 'embed_zip',
+            pythonVersion: '3.12.8',
+            status: mockStatus
+          };
         }
       };
 
@@ -1558,7 +2068,11 @@ test('8. 缺 Python 时一键安装：win32 下载解压路径、已就绪短路
       await h.flush();
       const installBtn = h.elements.get('btn-rehydrate-install-python');
       assert.equal(installBtn.hidden, false, '缺少 Python 时应展示一键安装按钮');
-      assert.equal(h.elements.get('btn-rehydrate-switch').disabled, true, '缺少 Python 时应禁用开关');
+      assert.equal(
+        h.elements.get('btn-rehydrate-switch').disabled,
+        true,
+        '缺少 Python 时应禁用开关'
+      );
 
       installBtn.click();
       await h.flush();
@@ -1566,7 +2080,9 @@ test('8. 缺 Python 时一键安装：win32 下载解压路径、已就绪短路
       assert.equal(installBtn.hidden, true, '安装成功并刷新状态后应隐藏一键安装按钮');
       assert.equal(h.elements.get('btn-rehydrate-switch').disabled, false);
     } finally {
-      try { h.api.dispose(); } catch {}
+      try {
+        h.api.dispose();
+      } catch {}
     }
   } finally {
     env.cleanup();
@@ -1591,26 +2107,45 @@ test('10. 目录联结/目录软链接兼容：合法本地 configDir 联结正�
     fs.symlinkSync(realConfigDir, linkedConfigDir, linkType);
 
     assert.equal(rehydrate.isUnsafeConfigRootTarget('\\\\server\\share\\config', 'win32'), true);
-    assert.equal(rehydrate.isUnsafeConfigRootTarget('\\\\?\\UNC\\server\\share\\config', 'win32'), true);
+    assert.equal(
+      rehydrate.isUnsafeConfigRootTarget('\\\\?\\UNC\\server\\share\\config', 'win32'),
+      true
+    );
     assert.equal(rehydrate.isUnsafeConfigRootTarget('D:\\', 'win32'), true);
     assert.equal(rehydrate.isUnsafeConfigRootTarget('C:\\Windows', 'win32'), true);
-    assert.equal(rehydrate.isUnsafeConfigRootTarget('C:\\Windows\\System32\\drivers', 'win32'), true);
+    assert.equal(
+      rehydrate.isUnsafeConfigRootTarget('C:\\Windows\\System32\\drivers', 'win32'),
+      true
+    );
     assert.equal(rehydrate.isUnsafeConfigRootTarget('D:\\Antigravity\\config', 'win32'), false);
     assert.equal(rehydrate.isUnsafeConfigRootTarget('/', 'linux'), true);
     assert.equal(rehydrate.isUnsafeConfigRootTarget('/etc', 'linux'), true);
     assert.equal(rehydrate.isUnsafeConfigRootTarget('/etc/antigravity', 'linux'), true);
     assert.equal(rehydrate.isUnsafeConfigRootTarget('/usr/local', 'darwin'), true);
     assert.equal(rehydrate.isUnsafeConfigRootTarget('/System/Library', 'darwin'), true);
-    assert.equal(rehydrate.isUnsafeConfigRootTarget('/Users/alice/dotfiles/gemini-config', 'darwin'), false);
-    assert.equal(rehydrate.isUnsafeConfigRootTarget('/private/tmp/ag-test/config', 'darwin'), false);
+    assert.equal(
+      rehydrate.isUnsafeConfigRootTarget('/Users/alice/dotfiles/gemini-config', 'darwin'),
+      false
+    );
+    assert.equal(
+      rehydrate.isUnsafeConfigRootTarget('/private/tmp/ag-test/config', 'darwin'),
+      false
+    );
 
     const mockPy = () => ({ ok: true, command: 'python', executable: 'python', version: '3.12' });
     const opts = { configDir: linkedConfigDir, stateDir: env.stateDir, _pythonProbe: mockPy };
 
     const siblingHooks = {
-      herdr: { enabled: true, PreInvocation: [{ type: 'command', command: 'herdr check', timeout: 5 }] }
+      herdr: {
+        enabled: true,
+        PreInvocation: [{ type: 'command', command: 'herdr check', timeout: 5 }]
+      }
     };
-    fs.writeFileSync(path.join(realConfigDir, 'hooks.json'), JSON.stringify(siblingHooks, null, 2), 'utf8');
+    fs.writeFileSync(
+      path.join(realConfigDir, 'hooks.json'),
+      JSON.stringify(siblingHooks, null, 2),
+      'utf8'
+    );
 
     const stBefore = rehydrate.getRehydrateStatus(opts);
     assert.equal(stBefore.status, 'not_installed');
@@ -1624,7 +2159,10 @@ test('10. 目录联结/目录软链接兼容：合法本地 configDir 联结正�
     assert.equal(applyRes.status.hookEnabled, true);
     assert.equal(applyRes.status.scriptInstalled, true);
     assert.equal(applyRes.status.scriptMatchesBundled, true);
-    assert.equal(fs.existsSync(path.join(realConfigDir, 'hooks', 'rehydrate_after_compact.py')), true);
+    assert.equal(
+      fs.existsSync(path.join(realConfigDir, 'hooks', 'rehydrate_after_compact.py')),
+      true
+    );
 
     const disableRes = rehydrate.disableRehydrate(opts);
     assert.equal(disableRes.ok, true);
@@ -1633,12 +2171,19 @@ test('10. 目录联结/目录软链接兼容：合法本地 configDir 联结正�
     const restoreRes = rehydrate.restoreRehydrate(opts);
     assert.equal(restoreRes.ok, true);
     assert.equal(restoreRes.status.status, 'not_installed');
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(realConfigDir, 'hooks.json'), 'utf8')), siblingHooks);
+    assert.deepEqual(
+      JSON.parse(fs.readFileSync(path.join(realConfigDir, 'hooks.json'), 'utf8')),
+      siblingHooks
+    );
 
     fs.mkdirSync(danglingTarget, { recursive: true });
     fs.symlinkSync(danglingTarget, danglingConfigDir, linkType);
     fs.rmSync(danglingTarget, { recursive: true, force: true });
-    const danglingSt = rehydrate.getRehydrateStatus({ configDir: danglingConfigDir, stateDir: env.stateDir, _pythonProbe: mockPy });
+    const danglingSt = rehydrate.getRehydrateStatus({
+      configDir: danglingConfigDir,
+      stateDir: env.stateDir,
+      _pythonProbe: mockPy
+    });
     assert.equal(danglingSt.status, 'corrupt_hooks_json');
     assert.equal(danglingSt.hooksFileExists, null);
     assert.equal(danglingSt.errorKey, 'rehydrate.err.symlinkBlocked');
@@ -1654,9 +2199,15 @@ test('10. 目录联结/目录软链接兼容：合法本地 configDir 联结正�
     assert.equal(childLinkApply.ok, false);
     assert.equal(childLinkApply.errorKey, 'rehydrate.err.symlinkBlocked');
   } finally {
-    try { fs.unlinkSync(path.join(realConfigDir, 'hooks')); } catch {}
-    try { fs.unlinkSync(danglingConfigDir); } catch {}
-    try { fs.unlinkSync(linkedConfigDir); } catch {}
+    try {
+      fs.unlinkSync(path.join(realConfigDir, 'hooks'));
+    } catch {}
+    try {
+      fs.unlinkSync(danglingConfigDir);
+    } catch {}
+    try {
+      fs.unlinkSync(linkedConfigDir);
+    } catch {}
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
     else delete process.env.AG_METER_STATE_DIR;
     env.cleanup();
@@ -1665,12 +2216,17 @@ test('10. 目录联结/目录软链接兼容：合法本地 configDir 联结正�
 
 test('rehydrate checks file links and unreadable children before changing the baseline', (t) => {
   const env = createTmpIsolatedEnv('ag-hook-files-');
-  const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: 'python' }) };
+  const opts = {
+    configDir: env.configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: 'python' })
+  };
   const hooks = path.join(env.configDir, 'hooks');
   const script = path.join(hooks, rehydrate.SCRIPT_FILENAME);
   const json = path.join(env.configDir, 'hooks.json');
   const previous = '# previously archived\n';
-  const history = script + '.bak.' + crypto.createHash('sha256').update(previous).digest('hex').slice(0, 8);
+  const history =
+    script + '.bak.' + crypto.createHash('sha256').update(previous).digest('hex').slice(0, 8);
   const sentinel = path.join(env.root, 'sentinel');
   try {
     fs.mkdirSync(hooks);
@@ -1692,7 +2248,9 @@ test('rehydrate checks file links and unreadable children before changing the ba
       } catch (err) {
         if (process.platform !== 'win32' || !['EACCES', 'EPERM'].includes(err.code)) throw err;
         const actualFile = path.join(physicalRoot, path.relative(env.configDir, file));
-        mock = t.mock.method(fs, 'lstatSync', (p, ...args) => p === actualFile ? { isSymbolicLink: () => true } : lstat(p, ...args));
+        mock = t.mock.method(fs, 'lstatSync', (p, ...args) =>
+          p === actualFile ? { isSymbolicLink: () => true } : lstat(p, ...args)
+        );
       }
       try {
         assert.equal(rehydrate.applyRehydrate(opts).ok, false, path.basename(file));
@@ -1722,7 +2280,11 @@ test('rehydrate checks file links and unreadable children before changing the ba
 
 test('rehydrate restricts restore to the recorded backup name and contents', () => {
   const env = createTmpIsolatedEnv('ag-rehydrate-ownership-');
-  const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: 'python' }) };
+  const opts = {
+    configDir: env.configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: 'python' })
+  };
   const script = path.join(env.configDir, 'hooks', rehydrate.SCRIPT_FILENAME);
   const json = path.join(env.configDir, 'hooks.json');
   try {
@@ -1735,11 +2297,13 @@ test('rehydrate restricts restore to the recorded backup name and contents', () 
     const current = fs.readFileSync(script);
     cfg.modules.rehydrate.preexistingScriptBackupPath = json;
     modulesCfg.saveModulesConfig(cfg, opts);
-    for (const force of [false, true]) assert.equal(rehydrate.restoreRehydrate({ ...opts, force }).ok, false);
+    for (const force of [false, true])
+      assert.equal(rehydrate.restoreRehydrate({ ...opts, force }).ok, false);
     cfg.modules.rehydrate.preexistingScriptBackupPath = originalPath;
     modulesCfg.saveModulesConfig(cfg, opts);
     fs.writeFileSync(originalPath, '# altered\n');
-    for (const force of [false, true]) assert.equal(rehydrate.restoreRehydrate({ ...opts, force }).ok, false);
+    for (const force of [false, true])
+      assert.equal(rehydrate.restoreRehydrate({ ...opts, force }).ok, false);
     assert.deepEqual(fs.readFileSync(json), hooks);
     assert.deepEqual(fs.readFileSync(script), current);
     assert.equal(fs.readFileSync(originalPath, 'utf8'), '# altered\n');
@@ -1748,19 +2312,26 @@ test('rehydrate restricts restore to the recorded backup name and contents', () 
   }
 });
 
-test('rehydrate retries failed initial capture and restores a preinstalled copy after upgrade', t => {
+test('rehydrate retries failed initial capture and restores a preinstalled copy after upgrade', (t) => {
   const env = createTmpIsolatedEnv('ag-rh-capture-');
   t.after(() => env.cleanup());
-  const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: 'python' }) };
+  const opts = {
+    configDir: env.configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: 'python' })
+  };
   const script = path.join(env.configDir, 'hooks', rehydrate.SCRIPT_FILENAME);
   const backup = script + '.pre-plugin.bak';
-  const original = fs.readFileSync(path.join(__dirname, '..', 'rehydrate', rehydrate.SCRIPT_FILENAME));
+  const original = fs.readFileSync(
+    path.join(__dirname, '..', 'rehydrate', rehydrate.SCRIPT_FILENAME)
+  );
   fs.mkdirSync(path.dirname(script));
   fs.writeFileSync(script, original);
   modulesCfg.loadModulesConfig(opts);
   const rename = fs.renameSync;
   const blocked = t.mock.method(fs, 'renameSync', (from, to) => {
-    if (to === path.join(env.stateDir, 'modules.json')) throw new Error('simulated metadata failure');
+    if (to === path.join(env.stateDir, 'modules.json'))
+      throw new Error('simulated metadata failure');
     return rename(from, to);
   });
   assert.match(rehydrate.applyRehydrate(opts).error, /simulated metadata failure/);
@@ -1776,10 +2347,14 @@ test('rehydrate retries failed initial capture and restores a preinstalled copy 
   assert.deepEqual(fs.readFileSync(script), original);
 });
 
-test('rehydrate legacy installation can be disabled without a backup, but cannot restore', t => {
+test('rehydrate legacy installation can be disabled without a backup, but cannot restore', (t) => {
   const env = createTmpIsolatedEnv('ag-rh-legacy-');
   t.after(() => env.cleanup());
-  const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: 'python' }) };
+  const opts = {
+    configDir: env.configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: 'python' })
+  };
   const script = path.join(env.configDir, 'hooks', rehydrate.SCRIPT_FILENAME);
   fs.mkdirSync(path.dirname(script));
   fs.writeFileSync(script, '# original');
@@ -1796,7 +2371,11 @@ test('rehydrate legacy installation can be disabled without a backup, but cannot
 
 test('legacy rehydrate baseline follows migrated config only with matching command, bundle and backup', () => {
   const env = createTmpIsolatedEnv('ag-rehydrate-legacy-');
-  const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: 'python' }) };
+  const opts = {
+    configDir: env.configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: 'python' })
+  };
   const script = path.join(env.configDir, 'hooks', rehydrate.SCRIPT_FILENAME);
   const json = path.join(env.configDir, 'hooks.json');
   try {
@@ -1839,7 +2418,11 @@ test('rehydrate does not transfer ownership when the same config link is retarge
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
   const configDir = path.join(env.root, 'logical-config');
   const secondDir = path.join(env.root, 'second-config');
-  const opts = { configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: 'python' }) };
+  const opts = {
+    configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: 'python' })
+  };
   try {
     fs.symlinkSync(env.configDir, configDir, linkType);
     assert.equal(rehydrate.applyRehydrate(opts).ok, true);
@@ -1852,8 +2435,12 @@ test('rehydrate does not transfer ownership when the same config link is retarge
     const initialState = fs.readFileSync(path.join(env.stateDir, 'modules.json'), 'utf8');
     fs.renameSync(configDir, path.join(env.root, 'old-link'));
     fs.symlinkSync(secondDir, configDir, linkType);
-    for (const action of [rehydrate.applyRehydrate, rehydrate.disableRehydrate, rehydrate.restoreRehydrate,
-      options => rehydrate.restoreRehydrate({ ...options, force: true })]) {
+    for (const action of [
+      rehydrate.applyRehydrate,
+      rehydrate.disableRehydrate,
+      rehydrate.restoreRehydrate,
+      (options) => rehydrate.restoreRehydrate({ ...options, force: true })
+    ]) {
       assert.equal(action(opts).ok, false);
       assert.equal(fs.readFileSync(script, 'utf8'), '# second config\n');
       assert.equal(fs.readFileSync(json, 'utf8'), originalJson);
@@ -1881,8 +2468,11 @@ test('config root policy compares complete segments and native directory identit
     const alias = path.join(env.root, 'config');
     fs.symlinkSync(env.configDir, alias, process.platform === 'win32' ? 'junction' : 'dir');
     const native = fs.realpathSync.native;
-    const protectedPath = process.platform === 'win32' ? 'C:\\Program Files\\Example' : '/usr/example';
-    t.mock.method(fs.realpathSync, 'native', (p, ...args) => p === alias ? protectedPath : native(p, ...args));
+    const protectedPath =
+      process.platform === 'win32' ? 'C:\\Program Files\\Example' : '/usr/example';
+    t.mock.method(fs.realpathSync, 'native', (p, ...args) =>
+      p === alias ? protectedPath : native(p, ...args)
+    );
     const stat = fs.statSync;
     let inspected = false;
     t.mock.method(fs, 'statSync', (p, ...args) => {
@@ -1897,35 +2487,53 @@ test('config root policy compares complete segments and native directory identit
   }
 });
 
-test('Windows resolves short and long names of a protected directory consistently', { skip: process.platform !== 'win32' }, t => {
-  const env = createTmpIsolatedEnv('ag-short-name-');
-  const previous = process.env.ProgramData;
-  try {
-    const name = execFileSync('cmd.exe', ['/d', '/c', 'for %I in (gemini-config) do @echo %~snxI'], {
-      cwd: env.root, encoding: 'utf8', windowsHide: true
-    }).trim();
-    const shortPath = path.join(env.root, name);
-    if (shortPath.toLowerCase() === env.configDir.toLowerCase()) return t.skip('8.3 names are disabled on this volume');
-    assert.equal(fs.realpathSync.native(shortPath), fs.realpathSync.native(env.configDir));
-    const alias = path.join(env.root, 'alias');
-    fs.symlinkSync(shortPath, alias, 'junction');
-    assert.equal(rehydrate.resolveSafeConfigRoot(alias).ok, true);
-    process.env.ProgramData = env.configDir;
-    assert.equal(rehydrate.resolveSafeConfigRoot(env.configDir).ok, false);
-    assert.equal(rehydrate.resolveSafeConfigRoot(alias).ok, false);
-    assert.equal(rehydrate.resolveSafeConfigRoot(path.join(alias, 'new')).ok, false);
-  } finally {
-    if (previous === undefined) delete process.env.ProgramData;
-    else process.env.ProgramData = previous;
-    env.cleanup();
+test(
+  'Windows resolves short and long names of a protected directory consistently',
+  { skip: process.platform !== 'win32' },
+  (t) => {
+    const env = createTmpIsolatedEnv('ag-short-name-');
+    const previous = process.env.ProgramData;
+    try {
+      const name = execFileSync(
+        'cmd.exe',
+        ['/d', '/c', 'for %I in (gemini-config) do @echo %~snxI'],
+        {
+          cwd: env.root,
+          encoding: 'utf8',
+          windowsHide: true
+        }
+      ).trim();
+      const shortPath = path.join(env.root, name);
+      if (shortPath.toLowerCase() === env.configDir.toLowerCase())
+        return t.skip('8.3 names are disabled on this volume');
+      assert.equal(fs.realpathSync.native(shortPath), fs.realpathSync.native(env.configDir));
+      const alias = path.join(env.root, 'alias');
+      fs.symlinkSync(shortPath, alias, 'junction');
+      assert.equal(rehydrate.resolveSafeConfigRoot(alias).ok, true);
+      process.env.ProgramData = env.configDir;
+      assert.equal(rehydrate.resolveSafeConfigRoot(env.configDir).ok, false);
+      assert.equal(rehydrate.resolveSafeConfigRoot(alias).ok, false);
+      assert.equal(rehydrate.resolveSafeConfigRoot(path.join(alias, 'new')).ok, false);
+    } finally {
+      if (previous === undefined) delete process.env.ProgramData;
+      else process.env.ProgramData = previous;
+      env.cleanup();
+    }
   }
-});
+);
 
-test('legacy migrated rehydrate can restore with skipPythonProbe or changed Python path', t => {
+test('legacy migrated rehydrate can restore with skipPythonProbe or changed Python path', (t) => {
   const env = createTmpIsolatedEnv('ag-rh-legacy-py-');
   t.after(() => env.cleanup());
-  const pyCmd = process.platform === 'win32' ? 'C:\\Program Files\\Python312\\python.exe' : '/opt/homebrew/bin/python3';
-  const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: pyCmd, version: '3.12' }) };
+  const pyCmd =
+    process.platform === 'win32'
+      ? 'C:\\Program Files\\Python312\\python.exe'
+      : '/opt/homebrew/bin/python3';
+  const opts = {
+    configDir: env.configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: pyCmd, version: '3.12' })
+  };
   const script = path.join(env.configDir, 'hooks', rehydrate.SCRIPT_FILENAME);
   fs.mkdirSync(path.dirname(script), { recursive: true });
   fs.writeFileSync(script, '# original\n');
@@ -1944,18 +2552,31 @@ test('legacy migrated rehydrate can restore with skipPythonProbe or changed Pyth
   const json = path.join(env.configDir, 'hooks.json');
   const savedHooks = fs.readFileSync(json, 'utf8');
   const foreignHooks = JSON.parse(savedHooks);
-  foreignHooks[rehydrate.HOOK_NAME].PreInvocation[0].command =
-    rehydrate.buildHookCommand(pyCmd, path.join(env.root, 'other', 'hooks', rehydrate.SCRIPT_FILENAME));
+  foreignHooks[rehydrate.HOOK_NAME].PreInvocation[0].command = rehydrate.buildHookCommand(
+    pyCmd,
+    path.join(env.root, 'other', 'hooks', rehydrate.SCRIPT_FILENAME)
+  );
   fs.writeFileSync(json, JSON.stringify(foreignHooks, null, 2));
-  assert.equal(rehydrate.restoreRehydrate({ configDir: env.configDir, stateDir: env.stateDir, skipPythonProbe: true }).ok, false);
+  assert.equal(
+    rehydrate.restoreRehydrate({
+      configDir: env.configDir,
+      stateDir: env.stateDir,
+      skipPythonProbe: true
+    }).ok,
+    false
+  );
 
   fs.writeFileSync(json, savedHooks);
-  const res = rehydrate.restoreRehydrate({ configDir: env.configDir, stateDir: env.stateDir, skipPythonProbe: true });
+  const res = rehydrate.restoreRehydrate({
+    configDir: env.configDir,
+    stateDir: env.stateDir,
+    skipPythonProbe: true
+  });
   assert.equal(res.ok, true);
   assert.equal(fs.readFileSync(script, 'utf8'), '# original\n');
 });
 
-test('rehydrate detects ancestor junction migration and protects retargeted legacy parent', t => {
+test('rehydrate detects ancestor junction migration and protects retargeted legacy parent', (t) => {
   const env = createTmpIsolatedEnv('ag-rh-parent-junc-');
   t.after(() => env.cleanup());
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
@@ -1968,7 +2589,11 @@ test('rehydrate detects ancestor junction migration and protects retargeted lega
   const configDir = path.join(linkedGemini, 'config');
   assert.equal(rehydrate.resolveSafeConfigRoot(configDir).isSymlink, true);
 
-  const opts = { configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: 'python' }) };
+  const opts = {
+    configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: 'python' })
+  };
   assert.equal(rehydrate.applyRehydrate(opts).ok, true);
 
   const cfg = modulesCfg.loadModulesConfig(opts);
@@ -1979,7 +2604,10 @@ test('rehydrate detects ancestor junction migration and protects retargeted lega
   const otherScript = path.join(otherGemini, 'config', 'hooks', rehydrate.SCRIPT_FILENAME);
   fs.mkdirSync(path.dirname(otherScript), { recursive: true });
   fs.writeFileSync(otherScript, '# other owner\n');
-  fs.writeFileSync(path.join(otherGemini, 'config', 'hooks.json'), JSON.stringify({ [rehydrate.HOOK_NAME]: { enabled: true } }));
+  fs.writeFileSync(
+    path.join(otherGemini, 'config', 'hooks.json'),
+    JSON.stringify({ [rehydrate.HOOK_NAME]: { enabled: true } })
+  );
 
   fs.renameSync(linkedGemini, path.join(env.root, 'old-linked-gemini'));
   fs.symlinkSync(otherGemini, linkedGemini, linkType);
@@ -1990,7 +2618,7 @@ test('rehydrate detects ancestor junction migration and protects retargeted lega
   assert.equal(fs.readFileSync(otherScript, 'utf8'), '# other owner\n');
 });
 
-test('hasUnsafeChildPath handles Windows case/separator variants and failed first capture leaves .bak untouched', t => {
+test('hasUnsafeChildPath handles Windows case/separator variants and failed first capture leaves .bak untouched', (t) => {
   const env = createTmpIsolatedEnv('ag-rh-child-bak-');
   t.after(() => env.cleanup());
   const hooks = path.join(env.configDir, 'hooks');
@@ -2002,27 +2630,37 @@ test('hasUnsafeChildPath handles Windows case/separator variants and failed firs
 
   const physicalRoot = fs.realpathSync.native(env.configDir);
   if (process.platform === 'win32') {
-    const altCasePath = path.join(physicalRoot, 'hooks', rehydrate.SCRIPT_FILENAME).replace(/^[A-Z]:/, m => m.toLowerCase()).replace(/\\/g, '/');
+    const altCasePath = path
+      .join(physicalRoot, 'hooks', rehydrate.SCRIPT_FILENAME)
+      .replace(/^[A-Z]:/, (m) => m.toLowerCase())
+      .replace(/\\/g, '/');
     assert.equal(rehydrate.hasUnsafeChildPath([altCasePath], physicalRoot, 'win32'), false);
   }
 
-  const opts = { configDir: env.configDir, stateDir: env.stateDir, _pythonProbe: () => ({ ok: true, command: 'python' }) };
+  const opts = {
+    configDir: env.configDir,
+    stateDir: env.stateDir,
+    _pythonProbe: () => ({ ok: true, command: 'python' })
+  };
   modulesCfg.loadModulesConfig(opts);
   const rename = fs.renameSync;
   const blocked = t.mock.method(fs, 'renameSync', (from, to) => {
-    if (to === path.join(env.stateDir, 'modules.json')) throw new Error('simulated baseline write fail');
+    if (to === path.join(env.stateDir, 'modules.json'))
+      throw new Error('simulated baseline write fail');
     return rename(from, to);
   });
   assert.match(rehydrate.applyRehydrate(opts).error, /simulated baseline write fail/);
   blocked.mock.restore();
 
   assert.equal(fs.readFileSync(bak, 'utf8'), '# prior-archive\n');
-  const historyFiles = fs.readdirSync(hooks).filter(f => f.startsWith(rehydrate.SCRIPT_FILENAME + '.bak.'));
+  const historyFiles = fs
+    .readdirSync(hooks)
+    .filter((f) => f.startsWith(rehydrate.SCRIPT_FILENAME + '.bak.'));
   assert.deepEqual(historyFiles, []);
   assert.equal(rehydrate.applyRehydrate(opts).ok, true);
 });
 
-test('hasUnsafeChildPath tolerates case-insensitive APFS spelling on darwin while rejecting target drift', t => {
+test('hasUnsafeChildPath tolerates case-insensitive APFS spelling on darwin while rejecting target drift', (t) => {
   const lstat = fs.lstatSync;
   const realNative = fs.realpathSync.native;
   t.mock.method(fs, 'lstatSync', (p, ...args) => {
@@ -2093,9 +2731,13 @@ test('12. Issue #286: 外部同源 Hook 冲突平滑备份接管 (.external.bak)
     fs.writeFileSync(scriptPath, externalScript, 'utf8');
     fs.writeFileSync(
       hooksJsonPath,
-      JSON.stringify({
-        herdr: { PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }] }
-      }, null, 2) + '\n',
+      JSON.stringify(
+        {
+          herdr: { PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }] }
+        },
+        null,
+        2
+      ) + '\n',
       'utf8'
     );
 
@@ -2109,7 +2751,11 @@ test('12. Issue #286: 外部同源 Hook 冲突平滑备份接管 (.external.bak)
     assert.equal(applyRes.ok, true);
     assert.equal(applyRes.adoptedExternalBackup, true);
     assert.equal(applyRes.externalBackupPath, `${scriptPath}.external.bak`);
-    assert.equal(fs.readFileSync(`${scriptPath}.external.bak`, 'utf8'), externalScript, '外部脚本必须完整备份至 .external.bak');
+    assert.equal(
+      fs.readFileSync(`${scriptPath}.external.bak`, 'utf8'),
+      externalScript,
+      '外部脚本必须完整备份至 .external.bak'
+    );
     assert.equal(applyRes.status.adoptedExternalBackup, true);
     assert.equal(applyRes.status.scriptMatchesBundled, true);
     assert.deepEqual(applyRes.status.otherHookNames, ['herdr']);
@@ -2117,7 +2763,11 @@ test('12. Issue #286: 外部同源 Hook 冲突平滑备份接管 (.external.bak)
     const removeRes = rehydrate.restoreRehydrate({ ...opts, force: true });
     assert.equal(removeRes.ok, true);
     assert.equal(fs.existsSync(scriptPath), false);
-    assert.equal(fs.readFileSync(`${scriptPath}.external.bak`, 'utf8'), externalScript, '卸载后必须保留 .external.bak');
+    assert.equal(
+      fs.readFileSync(`${scriptPath}.external.bak`, 'utf8'),
+      externalScript,
+      '卸载后必须保留 .external.bak'
+    );
     const hooksAfter = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
     assert.ok(hooksAfter.herdr, '无关 Hook herdr 必须完好保留');
     assert.equal(hooksAfter['post-compact-rehydrate'], undefined);
@@ -2133,7 +2783,11 @@ test('13. Issue #286: 防长链静默进度汇报 (antiSilenceNudge) 开关、GE
   const prevStateDir = process.env.AG_METER_STATE_DIR;
   process.env.AG_METER_STATE_DIR = env.stateDir;
   try {
-    assert.equal(modulesCfg.DEFAULT_CONFIG.modules.antiSilenceNudge.enabled, false, '防静默进度汇报默认必须关闭');
+    assert.equal(
+      modulesCfg.DEFAULT_CONFIG.modules.antiSilenceNudge.enabled,
+      false,
+      '防静默进度汇报默认必须关闭'
+    );
 
     const hooksDir = path.join(env.configDir, 'hooks');
     const hooksJsonPath = path.join(env.configDir, 'hooks.json');
@@ -2142,8 +2796,16 @@ test('13. Issue #286: 防长链静默进度汇报 (antiSilenceNudge) 开关、GE
     fs.mkdirSync(hooksDir, { recursive: true });
 
     const initialHooks = {
-      herdr: { enabled: true, PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }] },
-      'post-compact-rehydrate': { enabled: true, PreInvocation: [{ type: 'command', command: 'python rehydrate_after_compact.py', timeout: 10 }] }
+      herdr: {
+        enabled: true,
+        PreInvocation: [{ type: 'command', command: 'herdr-check', timeout: 5 }]
+      },
+      'post-compact-rehydrate': {
+        enabled: true,
+        PreInvocation: [
+          { type: 'command', command: 'python rehydrate_after_compact.py', timeout: 10 }
+        ]
+      }
     };
     fs.writeFileSync(hooksJsonPath, JSON.stringify(initialHooks, null, 2) + '\n', 'utf8');
 
@@ -2185,14 +2847,29 @@ test('13. Issue #286: 防长链静默进度汇报 (antiSilenceNudge) 开关、GE
 
     const hooksEnabled = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
     assert.deepEqual(hooksEnabled.herdr, initialHooks.herdr);
-    assert.deepEqual(hooksEnabled['post-compact-rehydrate'], initialHooks['post-compact-rehydrate']);
+    assert.deepEqual(
+      hooksEnabled['post-compact-rehydrate'],
+      initialHooks['post-compact-rehydrate']
+    );
     assert.equal(hooksEnabled['silent-turn-nudge'].enabled, true);
     assert.equal(hooksEnabled['silent-turn-nudge'].PreInvocation[0].timeout, 5);
 
     const mdAfterEnable = fs.readFileSync(geminiMdPath, 'utf8');
-    assert.equal(mdAfterEnable.includes('AGY-HARNESS-HOOKS:ANTI-SILENCE-NUDGE'), false, '外部旧规则块必须被去重移除');
-    assert.equal(mdAfterEnable.includes('AGY-CONTEXT-VIEWER:ANTI-SILENCE-NUDGE'), true, '必须写入本仓库规则块');
-    assert.equal((mdAfterEnable.match(/BEGIN AGY-CONTEXT-VIEWER:ANTI-SILENCE-NUDGE/g) || []).length, 1, '规则块只能存在一份');
+    assert.equal(
+      mdAfterEnable.includes('AGY-HARNESS-HOOKS:ANTI-SILENCE-NUDGE'),
+      false,
+      '外部旧规则块必须被去重移除'
+    );
+    assert.equal(
+      mdAfterEnable.includes('AGY-CONTEXT-VIEWER:ANTI-SILENCE-NUDGE'),
+      true,
+      '必须写入本仓库规则块'
+    );
+    assert.equal(
+      (mdAfterEnable.match(/BEGIN AGY-CONTEXT-VIEWER:ANTI-SILENCE-NUDGE/g) || []).length,
+      1,
+      '规则块只能存在一份'
+    );
     assert.equal(mdAfterEnable.includes('Keep answers concise.'), true, '用户头部规则必须保留');
     assert.equal(mdAfterEnable.includes('Always run tests.'), true, '用户底部规则必须保留');
 
@@ -2205,16 +2882,40 @@ test('13. Issue #286: 防长链静默进度汇报 (antiSilenceNudge) 开关、GE
     assert.equal(disableRes.changed, true);
     assert.equal(disableRes.status.enabled, false);
     assert.equal(disableRes.status.geminiMdManaged, false);
-    assert.equal(fs.existsSync(nudgeScriptPath), false, '关闭后必须移除部署的 silent_turn_nudge.py');
-    assert.equal(fs.existsSync(`${nudgeScriptPath}.external.bak`), true, '关闭后必须保留外部脚本备份');
-    assert.equal(fs.existsSync(`${geminiMdPath}.external.bak`), true, '关闭后必须保留外部 GEMINI.md 备份');
+    assert.equal(
+      fs.existsSync(nudgeScriptPath),
+      false,
+      '关闭后必须移除部署的 silent_turn_nudge.py'
+    );
+    assert.equal(
+      fs.existsSync(`${nudgeScriptPath}.external.bak`),
+      true,
+      '关闭后必须保留外部脚本备份'
+    );
+    assert.equal(
+      fs.existsSync(`${geminiMdPath}.external.bak`),
+      true,
+      '关闭后必须保留外部 GEMINI.md 备份'
+    );
 
     const hooksDisabled = JSON.parse(fs.readFileSync(hooksJsonPath, 'utf8'));
-    assert.deepEqual(hooksDisabled, initialHooks, '关闭后 hooks.json 必须精准保留 post-compact-rehydrate 与 herdr');
+    assert.deepEqual(
+      hooksDisabled,
+      initialHooks,
+      '关闭后 hooks.json 必须精准保留 post-compact-rehydrate 与 herdr'
+    );
 
     const mdAfterDisable = fs.readFileSync(geminiMdPath, 'utf8');
-    assert.equal(mdAfterDisable.includes('AGY-CONTEXT-VIEWER:ANTI-SILENCE-NUDGE'), false, '关闭后必须剥离规则块');
-    assert.equal(mdAfterDisable.includes('Keep answers concise.'), true, '关闭后必须保留用户头部内容');
+    assert.equal(
+      mdAfterDisable.includes('AGY-CONTEXT-VIEWER:ANTI-SILENCE-NUDGE'),
+      false,
+      '关闭后必须剥离规则块'
+    );
+    assert.equal(
+      mdAfterDisable.includes('Keep answers concise.'),
+      true,
+      '关闭后必须保留用户头部内容'
+    );
     assert.equal(mdAfterDisable.includes('Always run tests.'), true, '关闭后必须保留用户底部内容');
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
@@ -2238,7 +2939,10 @@ test('14. Issue #286: silent_turn_nudge.py 真实 Python 运行契约（<5 轮�
     return;
   }
 
-  execFileSync(py.executable, ['-m', 'py_compile', scriptPath], { stdio: 'pipe', windowsHide: true });
+  execFileSync(py.executable, ['-m', 'py_compile', scriptPath], {
+    stdio: 'pipe',
+    windowsHide: true
+  });
 
   const fastOut = execFileSync(py.executable, ['-X', 'utf8', scriptPath], {
     input: '{}',
@@ -2275,17 +2979,23 @@ test('14. Issue #286: silent_turn_nudge.py 真实 Python 运行契约（<5 轮�
     });
 
     const records4 = [
-      { step_index: 1, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-01T08:00:00Z', content: 'Fix bug' },
+      {
+        step_index: 1,
+        type: 'USER_INPUT',
+        status: 'DONE',
+        created_at: '2026-12-01T08:00:00Z',
+        content: 'Fix bug'
+      },
       makeSilentStep(2, 2),
       makeSilentStep(3, 4),
       makeSilentStep(4, 6),
       makeSilentStep(5, 8)
     ];
-    fs.writeFileSync(tPath, records4.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    fs.writeFileSync(tPath, records4.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
     assert.deepEqual(runNudge(), {}, '<5 轮静默工具调用时不得注入轻推');
 
     const records5 = [...records4, makeSilentStep(6, 10)];
-    fs.writeFileSync(tPath, records5.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    fs.writeFileSync(tPath, records5.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
     const out5 = runNudge();
     assert.equal(Array.isArray(out5.injectSteps), true, '连续 5 轮静默必须触发轻推注入');
     const msg5 = out5.injectSteps[0]?.systemMessage?.systemMessage || '';
@@ -2294,29 +3004,66 @@ test('14. Issue #286: silent_turn_nudge.py 真实 Python 运行契约（<5 轮�
     assert.deepEqual(runNudge(), {}, '同一静默段再次调用不得重复刷屏');
     const records6 = [
       ...records5,
-      { step_index: 7, type: 'SYSTEM_MESSAGE', status: 'DONE', created_at: '2026-12-01T08:00:11Z', content: msg5 },
+      {
+        step_index: 7,
+        type: 'SYSTEM_MESSAGE',
+        status: 'DONE',
+        created_at: '2026-12-01T08:00:11Z',
+        content: msg5
+      },
       makeSilentStep(8, 12)
     ];
-    fs.writeFileSync(tPath, records6.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    fs.writeFileSync(tPath, records6.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
     assert.deepEqual(runNudge(), {}, '包含 [进度轻推] 标记后继续静默不得再次刷屏');
 
     const recordsReset = [
       ...records6,
-      { step_index: 9, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-01T08:00:15Z', content: '已完成第一步，继续排查测试。', tool_calls: [{ name: 'read_file', args: { Path: '/tmp/b.js' } }] },
+      {
+        step_index: 9,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: '2026-12-01T08:00:15Z',
+        content: '已完成第一步，继续排查测试。',
+        tool_calls: [{ name: 'read_file', args: { Path: '/tmp/b.js' } }]
+      },
       makeSilentStep(10, 17),
       makeSilentStep(11, 19)
     ];
-    fs.writeFileSync(tPath, recordsReset.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    fs.writeFileSync(tPath, recordsReset.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
     const outEnv = runNudge({ AG_NUDGE_TURN_THRESHOLD: '2' });
-    assert.equal(Array.isArray(outEnv.injectSteps), true, '助手汇报后的新静默段达到环境变量阈值应再次轻推 1 次');
+    assert.equal(
+      Array.isArray(outEnv.injectSteps),
+      true,
+      '助手汇报后的新静默段达到环境变量阈值应再次轻推 1 次'
+    );
     assert.ok((outEnv.injectSteps[0]?.systemMessage?.systemMessage || '').includes('[进度轻推]'));
 
     const recordsTime = [
-      { step_index: 20, type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-01T08:10:00Z', content: 'Run long task' },
-      { step_index: 21, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-01T08:10:01Z', content: '', tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm test' } }] },
-      { step_index: 22, type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-01T08:11:10Z', content: '', tool_calls: [{ name: 'read_file', args: { Path: '/tmp/c.js' } }] }
+      {
+        step_index: 20,
+        type: 'USER_INPUT',
+        status: 'DONE',
+        created_at: '2026-12-01T08:10:00Z',
+        content: 'Run long task'
+      },
+      {
+        step_index: 21,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: '2026-12-01T08:10:01Z',
+        content: '',
+        tool_calls: [{ name: 'run_command', args: { CommandLine: 'npm test' } }]
+      },
+      {
+        step_index: 22,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: '2026-12-01T08:11:10Z',
+        content: '',
+        tool_calls: [{ name: 'read_file', args: { Path: '/tmp/c.js' } }]
+      }
     ];
-    fs.writeFileSync(tPath, recordsTime.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    fs.writeFileSync(tPath, recordsTime.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
     const outTime = runNudge();
     assert.equal(Array.isArray(outTime.injectSteps), true, '连续静默超过 60 秒应触发轻推');
   } finally {
@@ -2343,11 +3090,25 @@ test('15. Issue #286: 渲染层防长链静默开关交互与 IPC 联动验证',
 
     h.sandbox.window.contextMeterAPI = {
       ...h.sandbox.window.contextMeterAPI,
-      getEnhanceStatus: async () => ({ ok: true, data: { supported: true, summary: { promptTier: 0, chineseTitleMode: 'en' } } }),
-      getModulesStatus: async () => ({ ok: true, data: { modules: { chinese: { enabled: false }, proxy: { enabled: false } } }, disk: {} }),
+      getEnhanceStatus: async () => ({
+        ok: true,
+        data: { supported: true, summary: { promptTier: 0, chineseTitleMode: 'en' } }
+      }),
+      getModulesStatus: async () => ({
+        ok: true,
+        data: { modules: { chinese: { enabled: false }, proxy: { enabled: false } } },
+        disk: {}
+      }),
       getRehydrateStatus: async () => ({
         ok: true,
-        data: { supported: true, status: 'not_installed', hooksFileValid: true, modulesConfigValid: true, pythonReady: true, otherHookNames: [] }
+        data: {
+          supported: true,
+          status: 'not_installed',
+          hooksFileValid: true,
+          modulesConfigValid: true,
+          pythonReady: true,
+          otherHookNames: []
+        }
       }),
       getAntiSilenceNudgeStatus: async () => {
         calls.status++;
@@ -2355,12 +3116,26 @@ test('15. Issue #286: 渲染层防长链静默开关交互与 IPC 联动验证',
       },
       applyAntiSilenceNudge: async () => {
         calls.apply++;
-        nudgeStatus = { ...nudgeStatus, enabled: true, status: 'enabled', hookRegistered: true, hookEnabled: true, scriptInstalled: true };
+        nudgeStatus = {
+          ...nudgeStatus,
+          enabled: true,
+          status: 'enabled',
+          hookRegistered: true,
+          hookEnabled: true,
+          scriptInstalled: true
+        };
         return { ok: true, changed: true, adoptedExternalBackup: true, status: nudgeStatus };
       },
       disableAntiSilenceNudge: async () => {
         calls.disable++;
-        nudgeStatus = { ...nudgeStatus, enabled: false, status: 'not_installed', hookRegistered: false, hookEnabled: false, scriptInstalled: false };
+        nudgeStatus = {
+          ...nudgeStatus,
+          enabled: false,
+          status: 'not_installed',
+          hookRegistered: false,
+          hookEnabled: false,
+          scriptInstalled: false
+        };
         return { ok: true, changed: true, status: nudgeStatus };
       }
     };

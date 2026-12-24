@@ -5,9 +5,9 @@ mod emit;
 mod fsguard;
 mod hook;
 mod py;
-mod version;
 #[cfg(test)]
 mod unit_tests;
+mod version;
 
 use std::process;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -81,9 +81,7 @@ fn dispatch(cmd: Command) -> i32 {
         } => digest::run_session_digest(file.as_deref(), tail_lines),
         #[cfg(feature = "parity-dev")]
         Command::Dev { ref func } => run_dev(func),
-        Command::Unknown => {
-            0
-        }
+        Command::Unknown => 0,
     }
 }
 

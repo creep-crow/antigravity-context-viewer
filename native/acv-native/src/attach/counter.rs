@@ -50,10 +50,7 @@ impl Counter {
         let non_cjk = self.chars.saturating_sub(self.cjk) as f64;
         let mid = non_cjk / 4.0 + (self.cjk as f64) * 1.2;
         let low = (mid * 0.7).ceil().max(0.0) as u64;
-        let high = (mid * 1.6)
-            .max((self.bytes as f64) / 2.0)
-            .ceil()
-            .max(0.0) as u64;
+        let high = (mid * 1.6).max((self.bytes as f64) / 2.0).ceil().max(0.0) as u64;
         CountResult {
             chars: self.chars,
             bytes: self.bytes,

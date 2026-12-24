@@ -9,7 +9,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const starBadgeUi = require('../src/renderer/star-founder-badge.js');
 
 function parseHexToRgb(hex) {
-  const clean = String(hex || '').trim().replace(/^#/, '');
+  const clean = String(hex || '')
+    .trim()
+    .replace(/^#/, '');
   if (/^[0-9a-fA-F]{3}$/.test(clean)) {
     return {
       r: parseInt(clean[0] + clean[0], 16),
@@ -69,7 +71,10 @@ function parseCssDeclarations(body) {
     const idx = part.indexOf(':');
     if (idx <= 0) continue;
     const prop = part.slice(0, idx).trim();
-    const val = part.slice(idx + 1).trim().replace(/\s*!important\s*$/i, '');
+    const val = part
+      .slice(idx + 1)
+      .trim()
+      .replace(/\s*!important\s*$/i, '');
     if (prop) map.set(prop, val);
   }
   return map;
@@ -77,7 +82,10 @@ function parseCssDeclarations(body) {
 
 test('1. WCAG 2.1 contrastRatio: light mode Founder Gold token hierarchy strictly meets >=10 / >=5.5 / >=4.5', () => {
   const tokens = starBadgeUi.FOUNDER_GOLD_THEME_TOKENS;
-  assert.ok(tokens && tokens.light && tokens.dark, 'FOUNDER_GOLD_THEME_TOKENS must export light and dark token sets');
+  assert.ok(
+    tokens && tokens.light && tokens.dark,
+    'FOUNDER_GOLD_THEME_TOKENS must export light and dark token sets'
+  );
 
   const L = tokens.light;
   const mainSurfaces = [L.bgCanvas, L.bgChrome, L.bgCard, L.bgElevated];
@@ -157,13 +165,34 @@ test('2. WCAG 2.1 contrastRatio: dark mode Founder Gold preserves deep black-gol
   const darkSurfaces = [D.bgCanvas, D.bgChrome, D.bgCard, D.bgElevated];
 
   for (const bg of darkSurfaces) {
-    assert.ok(contrastRatio(D.textPrimary, bg) >= 12, `Dark primary ${D.textPrimary} on ${bg} must be >= 12:1`);
-    assert.ok(contrastRatio(D.textSecondary, bg) >= 8, `Dark secondary ${D.textSecondary} on ${bg} must be >= 8:1`);
-    assert.ok(contrastRatio(D.textMuted, bg) >= 5.5, `Dark muted ${D.textMuted} on ${bg} must be >= 5.5:1`);
-    assert.ok(contrastRatio(D.textFaint, bg) >= 4.5, `Dark faint ${D.textFaint} on ${bg} must be >= 4.5:1`);
-    assert.ok(contrastRatio(D.goldText, bg) >= 10, `Dark goldText ${D.goldText} on ${bg} must be >= 10:1`);
-    assert.ok(contrastRatio(D.goldTextStrong, bg) >= 12, `Dark goldTextStrong ${D.goldTextStrong} on ${bg} must be >= 12:1`);
-    assert.ok(contrastRatio(D.goldAccent, bg) >= 8, `Dark goldAccent ${D.goldAccent} on ${bg} must be >= 8:1`);
+    assert.ok(
+      contrastRatio(D.textPrimary, bg) >= 12,
+      `Dark primary ${D.textPrimary} on ${bg} must be >= 12:1`
+    );
+    assert.ok(
+      contrastRatio(D.textSecondary, bg) >= 8,
+      `Dark secondary ${D.textSecondary} on ${bg} must be >= 8:1`
+    );
+    assert.ok(
+      contrastRatio(D.textMuted, bg) >= 5.5,
+      `Dark muted ${D.textMuted} on ${bg} must be >= 5.5:1`
+    );
+    assert.ok(
+      contrastRatio(D.textFaint, bg) >= 4.5,
+      `Dark faint ${D.textFaint} on ${bg} must be >= 4.5:1`
+    );
+    assert.ok(
+      contrastRatio(D.goldText, bg) >= 10,
+      `Dark goldText ${D.goldText} on ${bg} must be >= 10:1`
+    );
+    assert.ok(
+      contrastRatio(D.goldTextStrong, bg) >= 12,
+      `Dark goldTextStrong ${D.goldTextStrong} on ${bg} must be >= 12:1`
+    );
+    assert.ok(
+      contrastRatio(D.goldAccent, bg) >= 8,
+      `Dark goldAccent ${D.goldAccent} on ${bg} must be >= 8:1`
+    );
   }
 });
 
@@ -178,27 +207,55 @@ test('3. CSS rules across Compact, Full 12-card/Request Table, Settings, Topbar 
   const cpVars = parseCssDeclarations(compactBlocks[0].body);
   const cpBg = cpVars.get('--ag-cp-bg');
   const cpCardBg = cpVars.get('--ag-cp-card-bg');
-  assert.ok(cpBg && cpCardBg, 'Compact light Founder Gold must define --ag-cp-bg and --ag-cp-card-bg');
+  assert.ok(
+    cpBg && cpCardBg,
+    'Compact light Founder Gold must define --ag-cp-bg and --ag-cp-card-bg'
+  );
   for (const bg of [cpBg, cpCardBg]) {
-    assert.ok(contrastRatio(cpVars.get('--ag-cp-text'), bg) >= 10, 'Compact --ag-cp-text must be >= 10:1');
-    assert.ok(contrastRatio(cpVars.get('--ag-cp-sub'), bg) >= 5.5, 'Compact --ag-cp-sub must be >= 5.5:1');
-    assert.ok(contrastRatio(cpVars.get('--ag-cp-muted'), bg) >= 4.5, 'Compact --ag-cp-muted must be >= 4.5:1');
-    assert.ok(contrastRatio(cpVars.get('--ag-cp-faint'), bg) >= 4.5, 'Compact --ag-cp-faint must be opaque hex >= 4.5:1');
-    assert.ok(contrastRatio(cpVars.get('--ag-cp-accent'), bg) >= 4.5, 'Compact --ag-cp-accent must be >= 4.5:1');
+    assert.ok(
+      contrastRatio(cpVars.get('--ag-cp-text'), bg) >= 10,
+      'Compact --ag-cp-text must be >= 10:1'
+    );
+    assert.ok(
+      contrastRatio(cpVars.get('--ag-cp-sub'), bg) >= 5.5,
+      'Compact --ag-cp-sub must be >= 5.5:1'
+    );
+    assert.ok(
+      contrastRatio(cpVars.get('--ag-cp-muted'), bg) >= 4.5,
+      'Compact --ag-cp-muted must be >= 4.5:1'
+    );
+    assert.ok(
+      contrastRatio(cpVars.get('--ag-cp-faint'), bg) >= 4.5,
+      'Compact --ag-cp-faint must be opaque hex >= 4.5:1'
+    );
+    assert.ok(
+      contrastRatio(cpVars.get('--ag-cp-accent'), bg) >= 4.5,
+      'Compact --ag-cp-accent must be >= 4.5:1'
+    );
   }
 
-  const cpPartBlocks = extractCssBlockBySelectorSnippet(css, '[data-founder-gold-theme="true"] .ag-cp-part-top');
+  const cpPartBlocks = extractCssBlockBySelectorSnippet(
+    css,
+    '[data-founder-gold-theme="true"] .ag-cp-part-top'
+  );
   assert.ok(cpPartBlocks.length >= 1, '.ag-cp-part-top Founder Gold rule must exist');
   for (const b of cpPartBlocks) {
     const decls = parseCssDeclarations(b.body);
-    assert.notEqual(decls.get('overflow'), 'hidden', '.ag-cp-part-top/.ag-cp-part-bottom must not set overflow:hidden');
+    assert.notEqual(
+      decls.get('overflow'),
+      'hidden',
+      '.ag-cp-part-top/.ag-cp-part-bottom must not set overflow:hidden'
+    );
   }
 
   const lightSegActiveBlocks = extractCssBlockBySelectorSnippet(
     css,
     ':host([data-theme="light"]:not([data-panel-tone="dark"])[data-founder-gold-theme="true"]) .ag-ns-seg-btn.is-active'
   );
-  assert.ok(lightSegActiveBlocks.length >= 1, 'Light Founder Gold override for .ag-ns-seg-btn.is-active must exist');
+  assert.ok(
+    lightSegActiveBlocks.length >= 1,
+    'Light Founder Gold override for .ag-ns-seg-btn.is-active must exist'
+  );
   const segActiveDecls = parseCssDeclarations(lightSegActiveBlocks[0].body);
   const segActiveColor = segActiveDecls.get('color');
   assert.ok(segActiveColor, '.ag-ns-seg-btn.is-active light override must define color');
@@ -226,11 +283,28 @@ test('3. CSS rules across Compact, Full 12-card/Request Table, Settings, Topbar 
   );
   assert.ok(fspBlocks.length >= 1, 'Full panel #fsp-root light Founder Gold block must exist');
   const fspVars = parseCssDeclarations(fspBlocks[0].body);
-  for (const bg of [fspVars.get('--fsp-canvas'), fspVars.get('--fsp-chrome'), fspVars.get('--fsp-card'), fspVars.get('--fsp-raise')]) {
-    assert.ok(contrastRatio(fspVars.get('--fsp-t1'), bg) >= 10, `#fsp-root --fsp-t1 on ${bg} must be >= 10:1`);
-    assert.ok(contrastRatio(fspVars.get('--fsp-t2'), bg) >= 5.5, `#fsp-root --fsp-t2 on ${bg} must be >= 5.5:1`);
-    assert.ok(contrastRatio(fspVars.get('--fsp-t3'), bg) >= 4.5, `#fsp-root --fsp-t3 on ${bg} must be >= 4.5:1`);
-    assert.ok(contrastRatio(fspVars.get('--fsp-ui-accent'), bg) >= 4.5, `#fsp-root --fsp-ui-accent on ${bg} must be >= 4.5:1`);
+  for (const bg of [
+    fspVars.get('--fsp-canvas'),
+    fspVars.get('--fsp-chrome'),
+    fspVars.get('--fsp-card'),
+    fspVars.get('--fsp-raise')
+  ]) {
+    assert.ok(
+      contrastRatio(fspVars.get('--fsp-t1'), bg) >= 10,
+      `#fsp-root --fsp-t1 on ${bg} must be >= 10:1`
+    );
+    assert.ok(
+      contrastRatio(fspVars.get('--fsp-t2'), bg) >= 5.5,
+      `#fsp-root --fsp-t2 on ${bg} must be >= 5.5:1`
+    );
+    assert.ok(
+      contrastRatio(fspVars.get('--fsp-t3'), bg) >= 4.5,
+      `#fsp-root --fsp-t3 on ${bg} must be >= 4.5:1`
+    );
+    assert.ok(
+      contrastRatio(fspVars.get('--fsp-ui-accent'), bg) >= 4.5,
+      `#fsp-root --fsp-ui-accent on ${bg} must be >= 4.5:1`
+    );
   }
 
   const profileBlocks = extractCssBlockBySelectorSnippet(
@@ -249,9 +323,14 @@ test('3. CSS rules across Compact, Full 12-card/Request Table, Settings, Topbar 
     css,
     '[data-ag-theme="light"] .ag-star-corner-pill.is-founder'
   );
-  assert.ok(founderPillBlocks.length >= 1, 'Explicit light override for .ag-star-corner-pill.is-founder must exist');
+  assert.ok(
+    founderPillBlocks.length >= 1,
+    'Explicit light override for .ag-star-corner-pill.is-founder must exist'
+  );
   const pillColor = parseCssDeclarations(founderPillBlocks[0].body).get('color');
-  assert.ok(contrastRatio(pillColor, '#FBF3DC') >= 5.5 && contrastRatio(pillColor, '#F5E4B8') >= 5.5);
+  assert.ok(
+    contrastRatio(pillColor, '#FBF3DC') >= 5.5 && contrastRatio(pillColor, '#F5E4B8') >= 5.5
+  );
 
   const lightSweepBlocks = extractCssBlockBySelectorSnippet(
     css,
@@ -260,9 +339,15 @@ test('3. CSS rules across Compact, Full 12-card/Request Table, Settings, Topbar 
   assert.ok(lightSweepBlocks.length >= 1, 'Light mode sweep sheen override must exist');
   const sweepBg = parseCssDeclarations(lightSweepBlocks[0].body).get('background') || '';
   const alphaMatch = sweepBg.match(/rgba\([^)]*,\s*(0?\.\d+)\s*\)/);
-  assert.ok(alphaMatch && Number(alphaMatch[1]) <= 0.16, `Light sweep alpha must be <= 0.16, got: ${sweepBg}`);
+  assert.ok(
+    alphaMatch && Number(alphaMatch[1]) <= 0.16,
+    `Light sweep alpha must be <= 0.16, got: ${sweepBg}`
+  );
 
-  const mtbSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'morph-indicator-toolbar.js'), 'utf8');
+  const mtbSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'morph-indicator-toolbar.js'),
+    'utf8'
+  );
   const mtbBlocks = extractCssBlockBySelectorSnippet(
     mtbSrc,
     ':host([data-theme="light"]:not([data-panel-tone="dark"])[data-founder-gold-theme="true"]) .ag-v2-mtb-root'
@@ -280,12 +365,15 @@ test('4. Renderer bundle & main.js syncFounderGoldThemeAttrs cover dynamic compa
   const bundleSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-renderer.js'), 'utf8');
 
   for (const snippet of [
-    "docRef?.querySelector?.('[data-ag-compact-overview=\"true\"]')",
+    'docRef?.querySelector?.(\'[data-ag-compact-overview="true"]\')',
     "docRef?.getElementById?.('ag-profile-home-page')",
-    "hostSettingsCtrl?.getUsageBillingPageHost?.()",
+    'hostSettingsCtrl?.getUsageBillingPageHost?.()',
     '#ag-compact-right-pane-root[data-theme="light"]:not([data-panel-tone="dark"])[data-founder-gold-theme="true"]'
   ]) {
     assert.ok(bundleSrc.includes(snippet), `lib/meter-renderer.js must include ${snippet}`);
   }
-  assert.ok(mainSrc.includes('ensureStarBadgeCompactHostStyle();'), 'syncCompactRightPaneAndTopbar must ensure star badge host style on dynamic mount');
+  assert.ok(
+    mainSrc.includes('ensureStarBadgeCompactHostStyle();'),
+    'syncCompactRightPaneAndTopbar must ensure star badge host style on dynamic mount'
+  );
 });

@@ -52,7 +52,11 @@ test('v1.0.34 任务1：Windows 多实例隔离重启仅杀当前宿主 language
   });
 
   assert.equal(res.ok, true);
-  assert.deepEqual(killedPids, [4001], '只应终止当前宿主 (parentPid=9001) 的 language_server.exe，绝不误杀其他实例或 agy.exe');
+  assert.deepEqual(
+    killedPids,
+    [4001],
+    '只应终止当前宿主 (parentPid=9001) 的 language_server.exe，绝不误杀其他实例或 agy.exe'
+  );
   assert.deepEqual(res.killed, ['language_server.exe#4001']);
 });
 
@@ -64,7 +68,9 @@ test('v1.0.34 任务1：handleCustomModelsAction 保存启用 DeepSeek 自动启
   const fakeLsProc = { pid: 55123, exitCode: null, signalCode: null, kill() {} };
   const fakeLsMod = {
     getLsProcess: () => fakeLsProc,
-    setIntentionalTermination: (v) => { intentionalFlag = v; }
+    setIntentionalTermination: (v) => {
+      intentionalFlag = v;
+    }
   };
 
   try {
@@ -101,7 +107,9 @@ test('v1.0.34 任务1：handleCustomModelsAction 保存启用 DeepSeek 自动启
         customModelsFile: cfgFile,
         languageServerModule: fakeLsMod,
         lsRestartDelayMs: 0,
-        _terminateHostProc: (_proc, pid) => { terminatedHostPids.push(pid); }
+        _terminateHostProc: (_proc, pid) => {
+          terminatedHostPids.push(pid);
+        }
       }
     );
 
@@ -110,11 +118,22 @@ test('v1.0.34 任务1：handleCustomModelsAction 保存启用 DeepSeek 自动启
     assert.equal(saveRes.lsRestartScheduled, true, '首次启用应自动触发重启当前宿主 LS');
     assert.equal(saveRes.lsRestarted, true);
     assert.equal(saveRes.needsLsRestart, false, '自动触发重启后不应再提示用户手动重启');
-    assert.equal(intentionalFlag, false, '严禁将 intentionalTermination 设为 true，否则宿主不会自动重拉 LS');
+    assert.equal(
+      intentionalFlag,
+      false,
+      '严禁将 intentionalTermination 设为 true，否则宿主不会自动重拉 LS'
+    );
     assert.deepEqual(terminatedHostPids, [55123]);
 
-    const ep = await meterMain.resolveCustomModelsLsEndpointIfEnabled({ customModelsFile: cfgFile, watch: false });
-    assert.match(String(ep || ''), /^http:\/\/127\.0\.0\.1:\d+$/, '重启后应返回有效本地回环代理地址');
+    const ep = await meterMain.resolveCustomModelsLsEndpointIfEnabled({
+      customModelsFile: cfgFile,
+      watch: false
+    });
+    assert.match(
+      String(ep || ''),
+      /^http:\/\/127\.0\.0\.1:\d+$/,
+      '重启后应返回有效本地回环代理地址'
+    );
 
     const disableRes = await meterMain.handleCustomModelsAction(
       {
@@ -127,18 +146,29 @@ test('v1.0.34 任务1：handleCustomModelsAction 保存启用 DeepSeek 自动启
         customModelsFile: cfgFile,
         languageServerModule: fakeLsMod,
         lsRestartDelayMs: 0,
-        _terminateHostProc: (_proc, pid) => { terminatedHostPids.push(pid); }
+        _terminateHostProc: (_proc, pid) => {
+          terminatedHostPids.push(pid);
+        }
       }
     );
     assert.equal(disableRes.ok, true);
     assert.equal(disableRes.modelsEnabled, false);
-    assert.equal(terminatedHostPids.length, 2, '从开启切换为关闭时也应重启当前宿主 LS 还原官方直连');
-    const epAfterDisable = await meterMain.resolveCustomModelsLsEndpointIfEnabled({ customModelsFile: cfgFile, watch: false });
+    assert.equal(
+      terminatedHostPids.length,
+      2,
+      '从开启切换为关闭时也应重启当前宿主 LS 还原官方直连'
+    );
+    const epAfterDisable = await meterMain.resolveCustomModelsLsEndpointIfEnabled({
+      customModelsFile: cfgFile,
+      watch: false
+    });
     assert.equal(epAfterDisable, null, '关闭后必须返回 null 零拦截');
   } finally {
     try {
-      await require(path.join(ROOT, 'lib', 'cloudcode-proxy.js')).getSharedCloudCodeProxy().stop({ restoreUpstream: false });
-    } catch { }
+      await require(path.join(ROOT, 'lib', 'cloudcode-proxy.js'))
+        .getSharedCloudCodeProxy()
+        .stop({ restoreUpstream: false });
+    } catch {}
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
@@ -147,10 +177,14 @@ test('v1.0.34 任务1：cloudcode-proxy 同时命中 /v1internal:fetchAvailableM
   const upstream = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     if (req.url.startsWith('/v1beta/models')) {
-      res.end(JSON.stringify({ models: [{ name: 'models/gemini-native', displayName: 'Gemini Native' }] }));
+      res.end(
+        JSON.stringify({ models: [{ name: 'models/gemini-native', displayName: 'Gemini Native' }] })
+      );
       return;
     }
-    res.end(JSON.stringify({ models: { native: { model: 'NATIVE', displayName: 'Gemini Native' } } }));
+    res.end(
+      JSON.stringify({ models: { native: { model: 'NATIVE', displayName: 'Gemini Native' } } })
+    );
   });
   upstream.listen(0, '127.0.0.1');
   await once(upstream, 'listening');
@@ -190,45 +224,64 @@ test('v1.0.34 任务1：cloudcode-proxy 同时命中 /v1internal:fetchAvailableM
     upstream.close();
   });
   const st = await proxy.applyConfig({ enabled: true, syncLs: false, skipProbe: true });
-  const r1 = await (await fetch(`${st.localUrl}/v1internal:fetchAvailableModels`, { method: 'POST', body: '{}' })).json();
+  const r1 = await (
+    await fetch(`${st.localUrl}/v1internal:fetchAvailableModels`, { method: 'POST', body: '{}' })
+  ).json();
   const dsKeys = Object.keys(r1.models || {}).filter((k) => k.startsWith('cv-'));
   assert.ok(dsKeys.length >= 4, 'fetchAvailableModels 应注入多档 DeepSeek 槽位');
-  assert.ok(Object.values(r1.groupedModels || {}).some((g) => g.displayName === 'DeepSeek V4.1 Flash 1214'));
+  assert.ok(
+    Object.values(r1.groupedModels || {}).some((g) => g.displayName === 'DeepSeek V4.1 Flash 1214')
+  );
   const r2 = await (await fetch(`${st.localUrl}/v1beta/models`, { method: 'GET' })).json();
-  assert.ok(Array.isArray(r2.models) && r2.models.some((m) => String(m.displayName || '').includes('DeepSeek V4.1 Flash 1214')), '/v1beta/models 同样应注入 DeepSeek 模型');
+  assert.ok(
+    Array.isArray(r2.models) &&
+      r2.models.some((m) => String(m.displayName || '').includes('DeepSeek V4.1 Flash 1214')),
+    '/v1beta/models 同样应注入 DeepSeek 模型'
+  );
 });
 
-test('v1.0.34 任务1(b)+2+3+4 Chromium 真实几何与状态机验证：自定义下拉框 0px 对齐、检测栏 0px 对齐、自动启用总开关与 ✓ 已应用按钮态', { timeout: 90000 }, async () => {
-  const verifyMod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
-  const extUiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'), 'utf8');
-  const iconMod = require(path.join(ROOT, 'lib', 'model-icons.js'));
-  const inlinedExtUi = extUiSrc.replace('/* @INSERT_MODEL_ICON_SPRITE */ \'\'', JSON.stringify(iconMod.MODEL_ICON_SPRITE));
-  const zhDict = {
-    'btn.appliedCheck': '✓ 已应用',
-    'btn.appliedHint': '当前设置已生效，修改任意项后可再次应用',
-    'extModels.btn.apply': '应用外部模型配置',
-    'extModels.btn.applying': '正在应用…',
-    'extModels.detect.search': '筛选模型…',
-    'extModels.detect.selectAll': '全选',
-    'extModels.detect.done': '完成',
-    'extModels.field.providerName': '服务商名称',
-    'extModels.field.protocol': '协议格式',
-    'extModels.field.baseUrl': 'API 基础地址',
-    'extModels.field.apiKey': 'API Key'
-  };
+test(
+  'v1.0.34 任务1(b)+2+3+4 Chromium 真实几何与状态机验证：自定义下拉框 0px 对齐、检测栏 0px 对齐、自动启用总开关与 ✓ 已应用按钮态',
+  { timeout: 90000 },
+  async () => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href
+    );
+    const extUiSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'),
+      'utf8'
+    );
+    const iconMod = require(path.join(ROOT, 'lib', 'model-icons.js'));
+    const inlinedExtUi = extUiSrc.replace(
+      "/* @INSERT_MODEL_ICON_SPRITE */ ''",
+      JSON.stringify(iconMod.MODEL_ICON_SPRITE)
+    );
+    const zhDict = {
+      'btn.appliedCheck': '✓ 已应用',
+      'btn.appliedHint': '当前设置已生效，修改任意项后可再次应用',
+      'extModels.btn.apply': '应用外部模型配置',
+      'extModels.btn.applying': '正在应用…',
+      'extModels.detect.search': '筛选模型…',
+      'extModels.detect.selectAll': '全选',
+      'extModels.detect.done': '完成',
+      'extModels.field.providerName': '服务商名称',
+      'extModels.field.protocol': '协议格式',
+      'extModels.field.baseUrl': 'API 基础地址',
+      'extModels.field.apiKey': 'API Key'
+    };
 
-  const customHtml = [
-    '<!doctype html><html lang="zh-CN" data-theme="dark" class="dark"><head><meta charset="utf-8" /><style>',
-    ':root { --ag-ns-bg:#15161c; --ag-ns-card-bg:#1b1d25; --ag-ns-inset-bg:rgba(255,255,255,0.05); --ag-ns-input-bg:#121319; --ag-ns-popover-bg:#1f2028; --ag-ns-border:rgba(255,255,255,0.14); --ag-ns-border-strong:rgba(255,255,255,0.28); --ag-ns-text:#f3f4f6; --ag-ns-muted:#9ca3af; --ag-ns-accent:#7c5cff; }',
-    '#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host { display:none !important; }',
-    'body { margin:0; padding:24px; background:#15161c; color:#f3f4f6; font-family:"Segoe UI",system-ui,sans-serif; }',
-    '#app { max-width:780px; margin:0 auto; }',
-    '</style></head><body><div id="app"></div><script>',
-    'window.__savedPayloads = [];',
-    'const __DICT = ' + JSON.stringify(zhDict) + ';',
-    'function t(k) { return Object.prototype.hasOwnProperty.call(__DICT, k) ? __DICT[k] : k; }',
-    inlinedExtUi,
-    `const styleEl = document.createElement('style');
+    const customHtml = [
+      '<!doctype html><html lang="zh-CN" data-theme="dark" class="dark"><head><meta charset="utf-8" /><style>',
+      ':root { --ag-ns-bg:#15161c; --ag-ns-card-bg:#1b1d25; --ag-ns-inset-bg:rgba(255,255,255,0.05); --ag-ns-input-bg:#121319; --ag-ns-popover-bg:#1f2028; --ag-ns-border:rgba(255,255,255,0.14); --ag-ns-border-strong:rgba(255,255,255,0.28); --ag-ns-text:#f3f4f6; --ag-ns-muted:#9ca3af; --ag-ns-accent:#7c5cff; }',
+      '#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host { display:none !important; }',
+      'body { margin:0; padding:24px; background:#15161c; color:#f3f4f6; font-family:"Segoe UI",system-ui,sans-serif; }',
+      '#app { max-width:780px; margin:0 auto; }',
+      '</style></head><body><div id="app"></div><script>',
+      'window.__savedPayloads = [];',
+      'const __DICT = ' + JSON.stringify(zhDict) + ';',
+      'function t(k) { return Object.prototype.hasOwnProperty.call(__DICT, k) ? __DICT[k] : k; }',
+      inlinedExtUi,
+      `const styleEl = document.createElement('style');
     styleEl.textContent = buildExternalModelsCenterCss();
     document.head.appendChild(styleEl);
 
@@ -290,15 +343,19 @@ test('v1.0.34 任务1(b)+2+3+4 Chromium 真实几何与状态机验证：自定�
     });
     window.__extCtrl = ctrl;
     void ctrl.load(true);`,
-    '</script></body></html>'
-  ].join('\n');
+      '</script></body></html>'
+    ].join('\n');
 
-  const session = await verifyMod.launchReworkBrowserSession({ width: 1120, height: 920, customHtml });
-  try {
-    const { cdp } = session;
-    await new Promise((r) => setTimeout(r, 450));
+    const session = await verifyMod.launchReworkBrowserSession({
+      width: 1120,
+      height: 920,
+      customHtml
+    });
+    try {
+      const { cdp } = session;
+      await new Promise((r) => setTimeout(r, 450));
 
-    const metrics = await cdp.evaluate(`(async () => {
+      const metrics = await cdp.evaluate(`(async () => {
       try { window.__AGContextMeter?.dispose?.(); } catch {}
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const saveBtn0 = document.querySelector('#ctx-ext-btn-save');
@@ -411,32 +468,72 @@ test('v1.0.34 任务1(b)+2+3+4 Chromium 真实几何与状态机验证：自定�
       };
     })()`);
 
-    assert.equal(metrics.initialAppliedState.disabled, true, '初始未开启且无改动时应用按钮必须 disabled=true');
-    assert.equal(metrics.initialAppliedState.text, '应用外部模型配置', '初始未开启且未点过应用时文案应为低调禁用的应用外部模型配置而非绿色✓已应用');
-    assert.equal(metrics.initialAppliedState.state, 'clean-idle');
-    assert.equal(metrics.nativeSelectCount, 0, '外部模型面板内绝不能再出现原生 <select>');
-    assert.equal(metrics.protoAlignDeltaTop, 0, '协议下拉框与服务商名称输入框 top 差值必须为 0px');
-    assert.equal(metrics.protoAlignDeltaHeight, 0, '协议下拉框与服务商名称输入框 height 差值必须为 0px');
-    assert.equal(metrics.menuOpenVisible, true, '自定义协议下拉菜单应正常展开');
-    assert.equal(metrics.menuClosedByEsc, true, '按 Escape 应自动关闭自定义下拉菜单');
-    assert.equal(metrics.detectDeltaTop0, 0, '检测搜索框与全选按钮 top 差值必须为 0px');
-    assert.equal(metrics.detectDeltaHeight0, 0, '检测搜索框与全选按钮 height 差值必须为 0px');
-    assert.equal(metrics.detectDeltaTop1, 0, '检测搜索框与完成按钮 top 差值必须为 0px');
-    assert.equal(metrics.detectDeltaHeight1, 0, '检测搜索框与完成按钮 height 差值必须为 0px');
-    assert.equal(metrics.cbSize.w, 16);
-    assert.equal(metrics.cbSize.h, 16);
-    assert.ok(metrics.cbSvgCenterDeltaY <= 1, `复选框与品牌图标中心垂直偏差应 <= 1px，实测 ${metrics.cbSvgCenterDeltaY}px`);
-    assert.equal(metrics.dirtyState.disabled, false, '填写配置后应用按钮必须立即解禁');
-    assert.equal(metrics.dirtyState.state, 'dirty');
-    assert.equal(metrics.afterSaveState.disabled, true, '点击应用成功后按钮必须立刻变为 disabled=true');
-    assert.equal(metrics.afterSaveState.text, '✓ 已应用');
-    assert.equal(metrics.afterSaveState.state, 'applied');
-    assert.equal(metrics.afterSaveState.feedbackText, '', '应用成功后左下角不得再跳出冗余小绿字');
-    assert.equal(metrics.afterSaveState.hasModelChevronSvg, true, '已添加模型行卡片右侧应渲染清晰的 SVG 折叠箭头');
-    assert.equal(metrics.afterSaveState.masterChecked, 'true', '未手动关闭总开关时应自动开启外部模型');
-    assert.equal(metrics.savedPayloads[0]?.enabled, true, '首次未手动拨动开关但填了 Key+选了模型，应自动以 enabled=true 保存');
-    assert.equal(metrics.savedPayloads[1]?.enabled, false, '用户显式手动关闭总开关后，应以 enabled=false 保存');
-  } finally {
-    await session.close();
+      assert.equal(
+        metrics.initialAppliedState.disabled,
+        true,
+        '初始未开启且无改动时应用按钮必须 disabled=true'
+      );
+      assert.equal(
+        metrics.initialAppliedState.text,
+        '应用外部模型配置',
+        '初始未开启且未点过应用时文案应为低调禁用的应用外部模型配置而非绿色✓已应用'
+      );
+      assert.equal(metrics.initialAppliedState.state, 'clean-idle');
+      assert.equal(metrics.nativeSelectCount, 0, '外部模型面板内绝不能再出现原生 <select>');
+      assert.equal(
+        metrics.protoAlignDeltaTop,
+        0,
+        '协议下拉框与服务商名称输入框 top 差值必须为 0px'
+      );
+      assert.equal(
+        metrics.protoAlignDeltaHeight,
+        0,
+        '协议下拉框与服务商名称输入框 height 差值必须为 0px'
+      );
+      assert.equal(metrics.menuOpenVisible, true, '自定义协议下拉菜单应正常展开');
+      assert.equal(metrics.menuClosedByEsc, true, '按 Escape 应自动关闭自定义下拉菜单');
+      assert.equal(metrics.detectDeltaTop0, 0, '检测搜索框与全选按钮 top 差值必须为 0px');
+      assert.equal(metrics.detectDeltaHeight0, 0, '检测搜索框与全选按钮 height 差值必须为 0px');
+      assert.equal(metrics.detectDeltaTop1, 0, '检测搜索框与完成按钮 top 差值必须为 0px');
+      assert.equal(metrics.detectDeltaHeight1, 0, '检测搜索框与完成按钮 height 差值必须为 0px');
+      assert.equal(metrics.cbSize.w, 16);
+      assert.equal(metrics.cbSize.h, 16);
+      assert.ok(
+        metrics.cbSvgCenterDeltaY <= 1,
+        `复选框与品牌图标中心垂直偏差应 <= 1px，实测 ${metrics.cbSvgCenterDeltaY}px`
+      );
+      assert.equal(metrics.dirtyState.disabled, false, '填写配置后应用按钮必须立即解禁');
+      assert.equal(metrics.dirtyState.state, 'dirty');
+      assert.equal(
+        metrics.afterSaveState.disabled,
+        true,
+        '点击应用成功后按钮必须立刻变为 disabled=true'
+      );
+      assert.equal(metrics.afterSaveState.text, '✓ 已应用');
+      assert.equal(metrics.afterSaveState.state, 'applied');
+      assert.equal(metrics.afterSaveState.feedbackText, '', '应用成功后左下角不得再跳出冗余小绿字');
+      assert.equal(
+        metrics.afterSaveState.hasModelChevronSvg,
+        true,
+        '已添加模型行卡片右侧应渲染清晰的 SVG 折叠箭头'
+      );
+      assert.equal(
+        metrics.afterSaveState.masterChecked,
+        'true',
+        '未手动关闭总开关时应自动开启外部模型'
+      );
+      assert.equal(
+        metrics.savedPayloads[0]?.enabled,
+        true,
+        '首次未手动拨动开关但填了 Key+选了模型，应自动以 enabled=true 保存'
+      );
+      assert.equal(
+        metrics.savedPayloads[1]?.enabled,
+        false,
+        '用户显式手动关闭总开关后，应以 enabled=false 保存'
+      );
+    } finally {
+      await session.close();
+    }
   }
-});
+);

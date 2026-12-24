@@ -29,15 +29,20 @@ try:
 except ImportError:
     sys.exit("pexpect is required: python3 -m pip install pexpect")
 
-ANSI = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][A-Z0-9]|\x1b[=>]")
+ANSI = re.compile(
+    r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][A-Z0-9]|\x1b[=>]"
+)
 CHIP = re.compile(r"\[(Default|256K|512K|900K)\]")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--binary", default=os.path.expanduser("~/.local/bin/agy"))
-    ap.add_argument("--model", default="gemini-3.8-flash-high",
-                    help="any model works; use one outside the whitelist to test the patch")
+    ap.add_argument(
+        "--model",
+        default="gemini-3.8-flash-high",
+        help="any model works; use one outside the whitelist to test the patch",
+    )
     ap.add_argument("--tabs", type=int, default=2)
     ap.add_argument("--rows", type=int, default=40)
     ap.add_argument("--cols", type=int, default=120)
@@ -48,9 +53,16 @@ def main():
     env.setdefault("TERM", "xterm-256color")
     cwd = os.path.dirname(os.path.abspath(args.binary)) or "."
 
-    child = pexpect.spawn(args.binary, ["--model", args.model], cwd=cwd,
-                          dimensions=(args.rows, args.cols), encoding="utf-8",
-                          codec_errors="replace", timeout=30, env=env)
+    child = pexpect.spawn(
+        args.binary,
+        ["--model", args.model],
+        cwd=cwd,
+        dimensions=(args.rows, args.cols),
+        encoding="utf-8",
+        codec_errors="replace",
+        timeout=30,
+        env=env,
+    )
     buf = []
 
     def drain(seconds):
@@ -104,19 +116,26 @@ def main():
             drain(1.2)
             steps.append((f"tab x{i + 1}", chips()))
     finally:
-        try:
-            child.send("\x1b"); drain(0.3); child.send("\x03"); drain(0.3)
-        except Exception:
-            pass
+        import contextlib
+
+        with contextlib.suppress(OSError, EOFError, RuntimeError):
+            child.send("\x1b")
+            drain(0.3)
+            child.send("\x03")
+            drain(0.3)
         child.close(force=True)
 
     for label, chip in steps:
-        print(f"  {label:<9} -> [{chip}]" if chip else f"  {label:<9} -> (no Context row)")
+        print(
+            f"  {label:<9} -> [{chip}]" if chip else f"  {label:<9} -> (no Context row)"
+        )
 
     first = steps[0][1]
     if first is None:
-        print("\nRESULT: Context row absent. Either unpatched, or the model is "
-              "outside the whitelist and offersContextWindow still returns false.")
+        print(
+            "\nRESULT: Context row absent. Either unpatched, or the model is "
+            "outside the whitelist and offersContextWindow still returns false."
+        )
         return 2
     if len(steps) > 1 and steps[1][1] == first:
         print("\nRESULT: row rendered but Tab did not move the selection.")

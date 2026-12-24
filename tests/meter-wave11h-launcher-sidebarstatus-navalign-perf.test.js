@@ -90,21 +90,38 @@ function createSidebarHarness(opts = {}) {
       this.parentElement = null;
       this.style = {
         _props: new Map(),
-        setProperty(k, v) { this._props.set(k, String(v)); },
-        getPropertyValue(k) { return this._props.get(k) || ''; }
+        setProperty(k, v) {
+          this._props.set(k, String(v));
+        },
+        getPropertyValue(k) {
+          return this._props.get(k) || '';
+        }
       };
       this.classList = {
         add: (...names) => {
-          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
-          for (const n of names) { if (n) set.add(n); }
+          const set = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
+          for (const n of names) {
+            if (n) set.add(n);
+          }
           this.className = Array.from(set).join(' ');
         },
         remove: (...names) => {
-          const set = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           for (const n of names) set.delete(n);
           this.className = Array.from(set).join(' ');
         },
-        contains: (n) => String(this.className || '').split(/\s+/).includes(n)
+        contains: (n) =>
+          String(this.className || '')
+            .split(/\s+/)
+            .includes(n)
       };
       this.listeners = new Map();
       this._textContent = '';
@@ -116,12 +133,16 @@ function createSidebarHarness(opts = {}) {
       this.domMutations = 0;
       this.queryCalls = 0;
     }
-    get hidden() { return this._hidden; }
+    get hidden() {
+      return this._hidden;
+    }
     set hidden(v) {
       this._hidden = Boolean(v);
       this.domMutations += 1;
     }
-    get title() { return this._title; }
+    get title() {
+      return this._title;
+    }
     set title(v) {
       this._title = String(v ?? '');
       this.domMutations += 1;
@@ -134,11 +155,13 @@ function createSidebarHarness(opts = {}) {
       }
       return false;
     }
-    get firstChild() { return this.children[0] || null; }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
@@ -149,7 +172,9 @@ function createSidebarHarness(opts = {}) {
       this.children = [];
       this.domMutations += 1;
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       if (v === '') this.children = [];
@@ -234,20 +259,29 @@ function createSidebarHarness(opts = {}) {
       this.dispatchEvent({ type: 'click', stopPropagation() {}, preventDefault() {}, ...extra });
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       for (const p of parts) {
         if (p === '*') return true;
         if (p.startsWith('#') && this.id === p.slice(1)) return true;
         if (p.startsWith('.') && this.className.split(/\s+/).includes(p.slice(1))) return true;
         const mEq = p.match(/^(?:([a-z0-9-]+))?\[([^=\]]+)="([^"]+)"\]$/i);
         if (mEq) {
-          if ((!mEq[1] || this.tagName.toLowerCase() === mEq[1].toLowerCase()) && this.getAttribute(mEq[2]) === mEq[3]) {
+          if (
+            (!mEq[1] || this.tagName.toLowerCase() === mEq[1].toLowerCase()) &&
+            this.getAttribute(mEq[2]) === mEq[3]
+          ) {
             return true;
           }
         }
         const mHas = p.match(/^(?:([a-z0-9-]+))?\[([^=\]]+)\]$/i);
         if (mHas) {
-          if ((!mHas[1] || this.tagName.toLowerCase() === mHas[1].toLowerCase()) && this.getAttribute(mHas[2]) !== null) {
+          if (
+            (!mHas[1] || this.tagName.toLowerCase() === mHas[1].toLowerCase()) &&
+            this.getAttribute(mHas[2]) !== null
+          ) {
             return true;
           }
         }
@@ -301,8 +335,12 @@ function createSidebarHarness(opts = {}) {
       const all = doc.head.querySelectorAll('*').concat(doc.body.querySelectorAll('*'));
       return all.find((el) => el.id === id) || null;
     },
-    querySelector(sel) { return doc.body.querySelector(sel); },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
     addEventListener(type, fn, capture = false) {
       const key = `${type}:${Boolean(capture)}`;
       if (!docListeners.has(key)) docListeners.set(key, new Set());
@@ -349,7 +387,9 @@ function createSidebarHarness(opts = {}) {
       timeoutQueue.delete(id);
     },
     matchMedia(query) {
-      return { matches: String(query || '').includes('prefers-reduced-motion') ? reducedMotion : false };
+      return {
+        matches: String(query || '').includes('prefers-reduced-motion') ? reducedMotion : false
+      };
     },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
@@ -396,50 +436,55 @@ function createSidebarHarness(opts = {}) {
     mutationObservers,
     stepNextRaf,
     activeListenerCount,
-    setReducedMotion(next) { reducedMotion = Boolean(next); }
+    setReducedMotion(next) {
+      reducedMotion = Boolean(next);
+    }
   };
 }
 
 function makeMockNavStyle() {
   const priorities = new Map();
   const vars = new Map();
-  return new Proxy({ _priorities: priorities, _vars: vars, writeCount: 0 }, {
-    set(target, prop, val) {
-      target[prop] = val;
-      if (typeof prop === 'string' && !prop.startsWith('_') && prop !== 'writeCount') {
-        target.writeCount += 1;
-        priorities.set(prop, '');
-      }
-      return true;
-    },
-    get(target, prop) {
-      if (prop === 'setProperty') {
-        return (kebab, val, priority = '') => {
-          const strVal = String(val);
-          const camel = kebab.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-          target[camel] = strVal;
-          target[kebab] = strVal;
-          vars.set(kebab, strVal);
-          priorities.set(kebab, priority);
+  return new Proxy(
+    { _priorities: priorities, _vars: vars, writeCount: 0 },
+    {
+      set(target, prop, val) {
+        target[prop] = val;
+        if (typeof prop === 'string' && !prop.startsWith('_') && prop !== 'writeCount') {
           target.writeCount += 1;
-        };
+          priorities.set(prop, '');
+        }
+        return true;
+      },
+      get(target, prop) {
+        if (prop === 'setProperty') {
+          return (kebab, val, priority = '') => {
+            const strVal = String(val);
+            const camel = kebab.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            target[camel] = strVal;
+            target[kebab] = strVal;
+            vars.set(kebab, strVal);
+            priorities.set(kebab, priority);
+            target.writeCount += 1;
+          };
+        }
+        if (prop === 'getPropertyValue') {
+          return (kebab) => vars.get(kebab) || '';
+        }
+        if (prop === 'getPropertyPriority') {
+          return (kebab) => priorities.get(kebab) || '';
+        }
+        if (prop === 'removeProperty') {
+          return (kebab) => {
+            vars.delete(kebab);
+            delete target[kebab];
+            target.writeCount += 1;
+          };
+        }
+        return target[prop];
       }
-      if (prop === 'getPropertyValue') {
-        return (kebab) => vars.get(kebab) || '';
-      }
-      if (prop === 'getPropertyPriority') {
-        return (kebab) => priorities.get(kebab) || '';
-      }
-      if (prop === 'removeProperty') {
-        return (kebab) => {
-          vars.delete(kebab);
-          delete target[kebab];
-          target.writeCount += 1;
-        };
-      }
-      return target[prop];
     }
-  });
+  );
 }
 
 test('W11-H 1: launcher-config 元数据探测按规范化路径 + (mtimeMs, size) 命中缓存，连续状态检查零重复读盘', (t) => {
@@ -455,16 +500,28 @@ test('W11-H 1: launcher-config 元数据探测按规范化路径 + (mtimeMs, siz
   const recPath = path.join(launcherDir, 'shortcut-records.json');
   const portPath = path.join(agyDataDir, 'DevToolsActivePort');
 
-  fs.writeFileSync(cfgPath, JSON.stringify({
-    version: 3,
-    cdpMode: 'enable',
-    cdpEnabled: true,
-    proxyEnabled: true,
-    proxyUrl: 'http://127.0.0.1:7897'
-  }), 'utf8');
-  fs.writeFileSync(recPath, JSON.stringify({
-    sc001: { lnkPath: 'D:\\Desktop\\Antigravity.lnk', targetPath: 'D:\\App\\Antigravity.exe', arguments: '' }
-  }), 'utf8');
+  fs.writeFileSync(
+    cfgPath,
+    JSON.stringify({
+      version: 3,
+      cdpMode: 'enable',
+      cdpEnabled: true,
+      proxyEnabled: true,
+      proxyUrl: 'http://127.0.0.1:7897'
+    }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    recPath,
+    JSON.stringify({
+      sc001: {
+        lnkPath: 'D:\\Desktop\\Antigravity.lnk',
+        targetPath: 'D:\\App\\Antigravity.exe',
+        arguments: ''
+      }
+    }),
+    'utf8'
+  );
   fs.writeFileSync(portPath, '9333\n/devtools/browser/mock-uuid\n', 'utf8');
 
   launcherConfig.clearLauncherConfigCacheForTest();
@@ -490,14 +547,22 @@ test('W11-H 1: launcher-config 元数据探测按规范化路径 + (mtimeMs, siz
   assert.equal(first.launchConfig?.cdpEnabled, true);
   assert.equal(first.shortcutRecords?.sc001?.targetPath, 'D:\\App\\Antigravity.exe');
   const readsAfterFirst = counts.readFileSync;
-  assert.equal(readsAfterFirst, 3, '首次状态检查应读取端口文件、启动器配置与快捷方式记录共 3 个文件');
+  assert.equal(
+    readsAfterFirst,
+    3,
+    '首次状态检查应读取端口文件、启动器配置与快捷方式记录共 3 个文件'
+  );
 
   for (let i = 0; i < 6; i += 1) {
     const again = launcherConfig.inspectLauncherStatus(commonOpts);
     assert.equal(again.devToolsPort, 9333);
     assert.equal(again.launchConfig?.proxyUrl, 'http://127.0.0.1:7897');
   }
-  assert.equal(counts.readFileSync, readsAfterFirst, '文件未变更时连续状态检查必须零重复 readFileSync');
+  assert.equal(
+    counts.readFileSync,
+    readsAfterFirst,
+    '文件未变更时连续状态检查必须零重复 readFileSync'
+  );
   assert.equal(launcherConfig.getLauncherConfigCacheStats().hits, 18);
 
   const redundantCfgPath = path.join(launcherDir, '.', 'sub', '..', 'launch-config.json');
@@ -529,9 +594,13 @@ test('W11-H 2: launcher-config 缓存返回深拷贝隔离外部修改，且容�
   fs.mkdirSync(path.join(appDataDir, 'Antigravity'), { recursive: true });
 
   const recPath = path.join(stateDir, 'launchers', 'shortcut-records.json');
-  fs.writeFileSync(recPath, JSON.stringify({
-    itemA: { targetPath: 'D:\\Clean\\Antigravity.exe', nested: { flag: true } }
-  }), 'utf8');
+  fs.writeFileSync(
+    recPath,
+    JSON.stringify({
+      itemA: { targetPath: 'D:\\Clean\\Antigravity.exe', nested: { flag: true } }
+    }),
+    'utf8'
+  );
 
   const first = launcherConfig.inspectLauncherStatus({
     platform: 'win32',
@@ -553,7 +622,11 @@ test('W11-H 2: launcher-config 缓存返回深拷贝隔离外部修改，且容�
     _existsSync: () => true,
     modulesConfig: { modules: { proxy: { enabled: false } } }
   });
-  assert.equal(second.shortcutRecords.itemA.targetPath, 'D:\\Clean\\Antigravity.exe', '外部篡改返回对象不得污染缓存');
+  assert.equal(
+    second.shortcutRecords.itemA.targetPath,
+    'D:\\Clean\\Antigravity.exe',
+    '外部篡改返回对象不得污染缓存'
+  );
   assert.equal(second.shortcutRecords.itemA.nested.flag, true, '深层嵌套属性必须深拷贝隔离');
   assert.equal(second.proxySpec.proxyUrl, '');
 
@@ -595,7 +668,10 @@ test('W11-H 3: launcher-config 文件变更、内部写入、文件删除与 byp
 
   const stateDir = path.join(tmpDir, 'state');
   const macAppDir = path.join(tmpDir, 'Apps');
-  const appPath = launcherConfig.resolveNativeMacLauncherAppPath({ homeDir: tmpDir, macLauncherDir: macAppDir });
+  const appPath = launcherConfig.resolveNativeMacLauncherAppPath({
+    homeDir: tmpDir,
+    macLauncherDir: macAppDir
+  });
 
   launcherConfig.installNativeMacLauncherApp({
     homeDir: tmpDir,
@@ -652,15 +728,26 @@ test('W11-H 3: launcher-config 文件变更、内部写入、文件删除与 byp
   const st = fs.statSync(portFile);
   const bumpedSec = Math.floor(st.mtimeMs / 1000) + 5;
   fs.utimesSync(portFile, bumpedSec, bumpedSec);
-  assert.equal(launcherConfig.readDevToolsPortCached(portFile, { _rawFs: countingFs }), 9444, '同长度但 mtimeMs 变化必须失效重读');
+  assert.equal(
+    launcherConfig.readDevToolsPortCached(portFile, { _rawFs: countingFs }),
+    9444,
+    '同长度但 mtimeMs 变化必须失效重读'
+  );
   assert.equal(counts.readFileSync, readsBeforePortBump + 1);
 
-  assert.equal(launcherConfig.readDevToolsPortCached(portFile, { _rawFs: countingFs, bypassCache: true }), 9444);
+  assert.equal(
+    launcherConfig.readDevToolsPortCached(portFile, { _rawFs: countingFs, bypassCache: true }),
+    9444
+  );
   assert.equal(counts.readFileSync, readsBeforePortBump + 2, 'bypassCache: true 必须强制读盘');
   assert.equal(launcherConfig.getLauncherConfigCacheStats().bypasses, 1);
 
   fs.unlinkSync(portFile);
-  assert.equal(launcherConfig.readDevToolsPortCached(portFile, { _rawFs: countingFs }), null, '文件删除后必须返回 null 并清理残留缓存');
+  assert.equal(
+    launcherConfig.readDevToolsPortCached(portFile, { _rawFs: countingFs }),
+    null,
+    '文件删除后必须返回 null 并清理残留缓存'
+  );
 });
 
 test('W11-H 4: launcher-config Windows 子进程 100% 携带 windowsHide: true 与钳制超时保护', (t) => {
@@ -682,14 +769,23 @@ test('W11-H 4: launcher-config Windows 子进程 100% 携带 windowsHide: true �
       syncCalls.push({ cmd, args, opts });
       return {
         status: 0,
-        stdout: JSON.stringify({ ok: true, updated: [], configured: ['D:\\Desktop\\Antigravity.lnk'], readOnly: [] }),
+        stdout: JSON.stringify({
+          ok: true,
+          updated: [],
+          configured: ['D:\\Desktop\\Antigravity.lnk'],
+          readOnly: []
+        }),
         stderr: ''
       };
     }
   });
   assert.equal(cfgRes.ok, true);
   assert.equal(syncCalls.length, 1);
-  assert.equal(syncCalls[0].opts.windowsHide, true, 'configureDesktopLaunchEntries PowerShell 调用必须携带 windowsHide: true');
+  assert.equal(
+    syncCalls[0].opts.windowsHide,
+    true,
+    'configureDesktopLaunchEntries PowerShell 调用必须携带 windowsHide: true'
+  );
   assert.equal(syncCalls[0].opts.timeout, 60000, '超时参数必须受 clampTimeoutMs 上界保护');
   assert.ok(syncCalls[0].args.includes('-WindowStyle') && syncCalls[0].args.includes('Hidden'));
 
@@ -712,8 +808,16 @@ test('W11-H 4: launcher-config Windows 子进程 100% 携带 windowsHide: true �
   });
   assert.equal(relRes.ok, true);
   assert.equal(asyncCalls.length, 1);
-  assert.equal(asyncCalls[0].opts.windowsHide, true, 'relaunchDesktopHost Windows PowerShell 派发必须携带 windowsHide: true');
-  assert.equal(asyncCalls[0].opts.timeout, 12000, 'relaunchDesktopHost Windows PowerShell 派发必须携带合理超时保护');
+  assert.equal(
+    asyncCalls[0].opts.windowsHide,
+    true,
+    'relaunchDesktopHost Windows PowerShell 派发必须携带 windowsHide: true'
+  );
+  assert.equal(
+    asyncCalls[0].opts.timeout,
+    12000,
+    'relaunchDesktopHost Windows PowerShell 派发必须携带合理超时保护'
+  );
   assert.ok(asyncCalls[0].args.includes('-WindowStyle') && asyncCalls[0].args.includes('Hidden'));
 });
 
@@ -747,10 +851,13 @@ test('W11-H 5: sidebar-status 紧凑快照签名未变时 O(1) 短路零 DOM 重
   sidebar.appendChild(groupB);
   h.doc.body.appendChild(sidebar);
 
-  h.storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    's-1': { status: 'in_review', updatedAt: 100 },
-    's-2': { status: 'in_progress', updatedAt: 200 }
-  }));
+  h.storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      's-1': { status: 'in_review', updatedAt: 100 },
+      's-2': { status: 'in_progress', updatedAt: 200 }
+    })
+  );
 
   const ctrl = AGSidebarStatus.createSidebarStatusController({
     document: h.doc,
@@ -766,7 +873,10 @@ test('W11-H 5: sidebar-status 紧凑快照签名未变时 O(1) 短路零 DOM 重
   assert.equal(AGSidebarStatus.resolveSidebarStatusTone('in_progress'), 'active');
   assert.equal(AGSidebarStatus.resolveSidebarStatusTone('completed'), 'positive');
   assert.equal(AGSidebarStatus.resolveSidebarAttentionTone({ in_review: 1, blocked: 0 }), 'review');
-  assert.equal(AGSidebarStatus.resolveSidebarAttentionTone({ in_review: 1, blocked: 1 }), 'critical');
+  assert.equal(
+    AGSidebarStatus.resolveSidebarAttentionTone({ in_review: 1, blocked: 1 }),
+    'critical'
+  );
 
   h.doc.body.resetCounters();
   for (let i = 0; i < 5; i += 1) {
@@ -774,24 +884,43 @@ test('W11-H 5: sidebar-status 紧凑快照签名未变时 O(1) 短路零 DOM 重
     assert.equal(res.skippedBySnapshot, true, '紧凑快照签名一致时必须走 O(1) 快照短路');
   }
   assert.equal(ctrl.getPerfStats().snapshotSkipCount, 5);
-  assert.equal(sidebar.totalTreeMutations(), 0, '快照短路期间侧栏子树 DOM 属性与文本重写次数必须为 0');
-  assert.equal(r1.queryCalls + r2.queryCalls + r3.queryCalls, 0, '快照短路期间会话行 querySelector 次数必须为 0');
+  assert.equal(
+    sidebar.totalTreeMutations(),
+    0,
+    '快照短路期间侧栏子树 DOM 属性与文本重写次数必须为 0'
+  );
+  assert.equal(
+    r1.queryCalls + r2.queryCalls + r3.queryCalls,
+    0,
+    '快照短路期间会话行 querySelector 次数必须为 0'
+  );
 
-  h.storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    's-1': { status: 'blocked', updatedAt: 300 },
-    's-2': { status: 'in_progress', updatedAt: 200 }
-  }));
+  h.storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      's-1': { status: 'blocked', updatedAt: 300 },
+      's-2': { status: 'in_progress', updatedAt: 200 }
+    })
+  );
   const afterStatusChange = ctrl.syncAll();
   assert.notEqual(afterStatusChange.skippedBySnapshot, true);
-  assert.equal(r1.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'), 'blocked');
+  assert.equal(
+    r1.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'),
+    'blocked'
+  );
   assert.ok(ctrl.getFilterBarEl()?.querySelector('[data-testid="ag-sb-filter-chip-blocked"]'));
 
   ctrl.setTheme('light');
   assert.equal(ctrl.getFilterBarEl()?.getAttribute('data-theme'), 'light');
-  assert.equal(r1.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-theme'), 'light');
+  assert.equal(
+    r1.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-theme'),
+    'light'
+  );
 
   ctrl.setLang('en');
-  const attBtnEn = ctrl.getFilterBarEl()?.querySelector('[data-testid="ag-sb-filter-needs-attention"]');
+  const attBtnEn = ctrl
+    .getFilterBarEl()
+    ?.querySelector('[data-testid="ag-sb-filter-needs-attention"]');
   assert.ok(attBtnEn?.textContent.includes('Needs attention'));
 
   h.doc.body.resetCounters();
@@ -820,9 +949,12 @@ test('W11-H 6: sidebar-status 隐藏态挂起 MutationObserver 与定时器零�
   sidebar.appendChild(r1);
   h.doc.body.appendChild(sidebar);
 
-  h.storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    's-h1': { status: 'todo', updatedAt: 100 }
-  }));
+  h.storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      's-h1': { status: 'todo', updatedAt: 100 }
+    })
+  );
 
   const ctrl = AGSidebarStatus.createSidebarStatusController({
     document: h.doc,
@@ -835,7 +967,9 @@ test('W11-H 6: sidebar-status 隐藏态挂起 MutationObserver 与定时器零�
 
   const rPending = makeRow('s-h2', '切换前新增会话');
   sidebar.appendChild(rPending);
-  h.mutationObservers[0].trigger([{ type: 'childList', target: sidebar, addedNodes: [rPending], removedNodes: [] }]);
+  h.mutationObservers[0].trigger([
+    { type: 'childList', target: sidebar, addedNodes: [rPending], removedNodes: [] }
+  ]);
   assert.equal(h.rafQueue.size, 1, '可见态增量突变应挂起 1 个 rAF');
 
   h.doc.hidden = true;
@@ -853,11 +987,14 @@ test('W11-H 6: sidebar-status 隐藏态挂起 MutationObserver 与定时器零�
   sidebar.appendChild(r3);
   h.doc.body.resetCounters();
 
-  h.storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    's-h1': { status: 'completed', updatedAt: 200 },
-    's-h2': { status: 'in_progress', updatedAt: 210 },
-    's-h3': { status: 'blocked', updatedAt: 220 }
-  }));
+  h.storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      's-h1': { status: 'completed', updatedAt: 200 },
+      's-h2': { status: 'in_progress', updatedAt: 210 },
+      's-h3': { status: 'blocked', updatedAt: 220 }
+    })
+  );
   h.win.dispatchEvent({ type: 'storage', key: AGStatusPill.STATUS_STORAGE_KEY });
   h.win.dispatchEvent({ type: 'ag-session-status-changed' });
   h.win.dispatchEvent({ type: 'focus' });
@@ -881,16 +1018,33 @@ test('W11-H 6: sidebar-status 隐藏态挂起 MutationObserver 与定时器零�
 
   assert.equal(h.mutationObservers[0].observing, true, '恢复可见时必须重新挂载 MutationObserver');
   assert.equal(h.rafQueue.size, 1, '恢复可见时必须合并为单帧 requestAnimationFrame 补刷');
-  assert.equal(ctrl.getPerfStats().fullSyncCount, fullSyncBeforeResume, 'rAF 触发前不应同步阻塞重绘');
+  assert.equal(
+    ctrl.getPerfStats().fullSyncCount,
+    fullSyncBeforeResume,
+    'rAF 触发前不应同步阻塞重绘'
+  );
 
   const flushedFrames = h.stepNextRaf();
   assert.equal(flushedFrames, 1);
   assert.equal(ctrl.getPerfStats().hiddenResumeFlushCount, 1);
   assert.equal(ctrl.getPerfStats().pendingHiddenSync, false);
-  assert.equal(ctrl.getPerfStats().fullSyncCount, fullSyncBeforeResume + 1, '恢复可见后单帧仅执行 1 次全量补刷');
-  assert.equal(r1.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'), 'completed');
-  assert.equal(rPending.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'), 'in_progress');
-  assert.equal(r3.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'), 'blocked');
+  assert.equal(
+    ctrl.getPerfStats().fullSyncCount,
+    fullSyncBeforeResume + 1,
+    '恢复可见后单帧仅执行 1 次全量补刷'
+  );
+  assert.equal(
+    r1.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'),
+    'completed'
+  );
+  assert.equal(
+    rPending.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'),
+    'in_progress'
+  );
+  assert.equal(
+    r3.querySelector('[data-ag-sidebar-status="icon"]')?.getAttribute('data-status'),
+    'blocked'
+  );
 
   ctrl.dispose();
 });
@@ -909,9 +1063,12 @@ test('W11-H 7: sidebar-status 销毁对称解绑监听与清理挂起帧零泄�
   sidebar.appendChild(row);
   h.doc.body.appendChild(sidebar);
 
-  h.storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    's-dispose-1': { status: 'in_progress', updatedAt: 100 }
-  }));
+  h.storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      's-dispose-1': { status: 'in_progress', updatedAt: 100 }
+    })
+  );
 
   const ctrl = AGSidebarStatus.createSidebarStatusController({
     document: h.doc,
@@ -919,7 +1076,10 @@ test('W11-H 7: sidebar-status 销毁对称解绑监听与清理挂起帧零泄�
     storage: h.storage
   });
   ctrl.start();
-  assert.ok(h.activeListenerCount() >= 5, '启动后应注册 visibilitychange/click/focus/storage/custom 监听');
+  assert.ok(
+    h.activeListenerCount() >= 5,
+    '启动后应注册 visibilitychange/click/focus/storage/custom 监听'
+  );
 
   const icon = row.querySelector('[data-ag-sidebar-status="icon"]');
   assert.equal(icon?.getAttribute('data-animated'), 'false');
@@ -945,9 +1105,17 @@ test('W11-H 7: sidebar-status 销毁对称解绑监听与清理挂起帧零泄�
   assert.equal(h.rafQueue.size, 0, 'dispose 必须取消挂起的可见恢复 rAF');
   assert.equal(h.timeoutQueue.size, 0, 'dispose 必须清理所有挂起定时器');
   assert.equal(h.activeListenerCount(), 0, 'dispose 必须对称移除 doc 与 win 上的全部事件监听');
-  assert.equal(h.mutationObservers.every((mo) => !mo.observing), true, 'dispose 必须断开 MutationObserver');
+  assert.equal(
+    h.mutationObservers.every((mo) => !mo.observing),
+    true,
+    'dispose 必须断开 MutationObserver'
+  );
   assert.equal(h.doc.getElementById(AGSidebarStatus.STYLE_ID), null, 'dispose 必须卸载注入样式表');
-  assert.equal(h.doc.querySelectorAll('[data-ag-sidebar-status]').length, 0, 'dispose 必须移除所有状态图标');
+  assert.equal(
+    h.doc.querySelectorAll('[data-ag-sidebar-status]').length,
+    0,
+    'dispose 必须移除所有状态图标'
+  );
 });
 
 test('W11-H 8: host-settings-nav-align 隐藏态短路与 2000ms 内 getComputedStyle 快照复用零重复强制回流', (t) => {
@@ -963,7 +1131,9 @@ test('W11-H 8: host-settings-nav-align 隐藏态短路与 2000ms 内 getComputed
   const rootEl = {
     className: 'dark',
     attrs: { 'data-theme': 'dark' },
-    getAttribute(k) { return this.attrs[k] || ''; },
+    getAttribute(k) {
+      return this.attrs[k] || '';
+    },
     style: makeMockNavStyle()
   };
   const mockDoc = {
@@ -1080,8 +1250,16 @@ test('W11-H 8: host-settings-nav-align 隐藏态短路与 2000ms 内 getComputed
     assert.equal(cachedRes.applied, true);
     assert.equal(cachedRes.fromCache, true, `窗口内 (${stepMs}ms) 应复用计算样式快照`);
   }
-  assert.equal(csCalls, csAfterFirst, '2000ms 短窗口内同主题同几何连续对齐必须零重复 getComputedStyle');
-  assert.equal(btn1.style.writeCount, btn1WritesAfterFirst, '已对齐按钮在快照复用下不应重复写入相同内联样式');
+  assert.equal(
+    csCalls,
+    csAfterFirst,
+    '2000ms 短窗口内同主题同几何连续对齐必须零重复 getComputedStyle'
+  );
+  assert.equal(
+    btn1.style.writeCount,
+    btn1WritesAfterFirst,
+    '已对齐按钮在快照复用下不应重复写入相同内联样式'
+  );
   assert.equal(btn2.style.fontWeight, '400', '新挂载的插件导航按钮应从缓存快照完整获得排版样式');
   assert.equal(btn2.style.paddingLeft, '10px');
   assert.equal(AGHostSettingsNavAlign.getNavAlignStyleCacheStats().hits, 4);
@@ -1100,7 +1278,9 @@ test('W11-H 9: host-settings-nav-align 主题切换、参考节点几何尺寸�
   const rootEl = {
     className: 'dark',
     attrs: { 'data-theme': 'dark' },
-    getAttribute(k) { return this.attrs[k] || ''; },
+    getAttribute(k) {
+      return this.attrs[k] || '';
+    },
     style: makeMockNavStyle()
   };
   const mockDoc = {
@@ -1144,7 +1324,11 @@ test('W11-H 9: host-settings-nav-align 主题切换、参考节点几何尺寸�
     }
   };
 
-  const r1 = AGHostSettingsNavAlign.alignHostSettingsNavTypography(nativeBrowser, [pluginBtn], mockWin);
+  const r1 = AGHostSettingsNavAlign.alignHostSettingsNavTypography(
+    nativeBrowser,
+    [pluginBtn],
+    mockWin
+  );
   assert.equal(r1.fromCache, false);
   assert.equal(pluginBtn.style['--ag-hs-inactive-color'], 'rgb(161, 161, 170)');
   const callsAfterInit = csCalls;
@@ -1152,7 +1336,11 @@ test('W11-H 9: host-settings-nav-align 主题切换、参考节点几何尺寸�
   nowMs += 200;
   rootEl.attrs['data-theme'] = 'light';
   rootEl.className = 'light';
-  const rTheme = AGHostSettingsNavAlign.alignHostSettingsNavTypography(nativeBrowser, [pluginBtn], mockWin);
+  const rTheme = AGHostSettingsNavAlign.alignHostSettingsNavTypography(
+    nativeBrowser,
+    [pluginBtn],
+    mockWin
+  );
   assert.equal(rTheme.fromCache, false, '主题变化必须立即失效缓存重新采样');
   assert.equal(pluginBtn.style['--ag-hs-inactive-color'], 'rgb(63, 63, 70)');
   assert.ok(csCalls > callsAfterInit);
@@ -1161,7 +1349,12 @@ test('W11-H 9: host-settings-nav-align 主题切换、参考节点几何尺寸�
   nowMs += 200;
   rect = { width: 248, height: 34, left: 12, top: 100 };
   currentPaddingLeft = '14px';
-  const rGeom = AGHostSettingsNavAlign.alignHostSettingsNavTypography(nativeBrowser, [pluginBtn], mockWin, { refGeometry: rect });
+  const rGeom = AGHostSettingsNavAlign.alignHostSettingsNavTypography(
+    nativeBrowser,
+    [pluginBtn],
+    mockWin,
+    { refGeometry: rect }
+  );
   assert.equal(rGeom.fromCache, false, '参考兄弟节点几何变化必须立即失效重采');
   assert.equal(pluginBtn.style.paddingLeft, '14px');
   assert.ok(csCalls > callsAfterTheme);
@@ -1169,7 +1362,11 @@ test('W11-H 9: host-settings-nav-align 主题切换、参考节点几何尺寸�
 
   nowMs += 2050;
   currentFontSize = '14px';
-  const rTtl = AGHostSettingsNavAlign.alignHostSettingsNavTypography(nativeBrowser, [pluginBtn], mockWin);
+  const rTtl = AGHostSettingsNavAlign.alignHostSettingsNavTypography(
+    nativeBrowser,
+    [pluginBtn],
+    mockWin
+  );
   assert.equal(rTtl.fromCache, false, '超过 2000ms 窗口后应刷新计算样式快照');
   assert.equal(pluginBtn.style.fontSize, '14px');
   assert.ok(csCalls > callsAfterGeom);
@@ -1188,11 +1385,7 @@ test('W11-H 10: 静态门禁：四个边界文件零永久禁用词、渲染样�
     const src = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
     const lower = src.toLowerCase();
     for (const word of bannedWords) {
-      assert.equal(
-        lower.includes(word.toLowerCase()),
-        false,
-        `${rel} 严禁包含永久禁用词 ${word}`
-      );
+      assert.equal(lower.includes(word.toLowerCase()), false, `${rel} 严禁包含永久禁用词 ${word}`);
     }
   }
 
@@ -1204,22 +1397,22 @@ test('W11-H 10: 静态门禁：四个边界文件零永久禁用词、渲染样�
 
   for (const rel of rendererFiles) {
     const src = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
-    assert.equal(
-      /transition\s*:\s*all\b/i.test(src),
-      false,
-      `${rel} 严禁使用 transition: all`
-    );
-    assert.equal(
-      harshPurpleHexRe.test(src),
-      false,
-      `${rel} 严禁包含刺眼紫色色值`
-    );
+    assert.equal(/transition\s*:\s*all\b/i.test(src), false, `${rel} 严禁使用 transition: all`);
+    assert.equal(harshPurpleHexRe.test(src), false, `${rel} 严禁包含刺眼紫色色值`);
   }
 
   const navCss = AGHostSettingsNavAlign.buildAlignedHostSettingsNavCss();
   assert.equal(AGHostSettingsNavAlign.hasForbiddenNavBoldOverride(navCss), false);
-  assert.equal(/font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i.test(navCss), false, 'nav-align 样式严禁包含 font-weight >= 600');
-  assert.equal(/transition\s*:\s*all\b/i.test(navCss), false, 'nav-align 样式严禁使用 transition: all');
+  assert.equal(
+    /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i.test(navCss),
+    false,
+    'nav-align 样式严禁包含 font-weight >= 600'
+  );
+  assert.equal(
+    /transition\s*:\s*all\b/i.test(navCss),
+    false,
+    'nav-align 样式严禁使用 transition: all'
+  );
   assert.equal(harshPurpleHexRe.test(navCss), false, 'nav-align 样式严禁包含刺眼紫色');
 
   const h = createSidebarHarness();
@@ -1231,9 +1424,12 @@ test('W11-H 10: 静态门禁：四个边界文件零永久禁用词、渲染样�
   row.appendChild(h.doc.createElement('span'));
   sidebar.appendChild(row);
   h.doc.body.appendChild(sidebar);
-  h.storage.setItem(AGStatusPill.STATUS_STORAGE_KEY, JSON.stringify({
-    's-css-gate': { status: 'in_progress', updatedAt: 1 }
-  }));
+  h.storage.setItem(
+    AGStatusPill.STATUS_STORAGE_KEY,
+    JSON.stringify({
+      's-css-gate': { status: 'in_progress', updatedAt: 1 }
+    })
+  );
   const ctrl = AGSidebarStatus.createSidebarStatusController({
     document: h.doc,
     window: h.win,
@@ -1242,8 +1438,16 @@ test('W11-H 10: 静态门禁：四个边界文件零永久禁用词、渲染样�
   ctrl.start();
   const sidebarCss = h.doc.getElementById(AGSidebarStatus.STYLE_ID)?.textContent || '';
   assert.ok(sidebarCss.length > 0);
-  assert.equal(/font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i.test(sidebarCss), false, 'sidebar-status 样式严禁包含 font-weight >= 600');
-  assert.equal(/transition\s*:\s*all\b/i.test(sidebarCss), false, 'sidebar-status 样式严禁使用 transition: all');
+  assert.equal(
+    /font-weight\s*:\s*(?:[6-9]\d\d|bold|bolder)\b/i.test(sidebarCss),
+    false,
+    'sidebar-status 样式严禁包含 font-weight >= 600'
+  );
+  assert.equal(
+    /transition\s*:\s*all\b/i.test(sidebarCss),
+    false,
+    'sidebar-status 样式严禁使用 transition: all'
+  );
   assert.equal(harshPurpleHexRe.test(sidebarCss), false, 'sidebar-status 样式严禁包含刺眼紫色');
   ctrl.dispose();
 });

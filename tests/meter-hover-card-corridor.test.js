@@ -9,7 +9,9 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-const { findBrowserExecutable, CdpClient } = require(path.join(__dirname, 'host-settings-browser-fixture.js'));
+const { findBrowserExecutable, CdpClient } = require(
+  path.join(__dirname, 'host-settings-browser-fixture.js')
+);
 
 const CORE_PATH = path.join(ROOT_DIR, 'lib', 'meter-core.js');
 const RENDERER_PATH = path.join(ROOT_DIR, 'lib', 'meter-renderer.js');
@@ -20,7 +22,7 @@ async function waitForExpr(cdp, expr, timeoutMs = 8000, intervalMs = 50) {
   while (Date.now() < deadline) {
     lastVal = await cdp.evaluate(expr);
     if (lastVal) return lastVal;
-    await new Promise(r => setTimeout(r, intervalMs));
+    await new Promise((r) => setTimeout(r, intervalMs));
   }
   throw new Error(`waitForExpr timeout (${timeoutMs}ms): ${expr}; last=${JSON.stringify(lastVal)}`);
 }
@@ -38,13 +40,33 @@ async function moveMouse(cdp, x, y) {
 async function clickMouse(cdp, x, y) {
   const rx = Math.round(x);
   const ry = Math.round(y);
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rx, y: ry, button: 'none', buttons: 0 });
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rx, y: ry, button: 'left', buttons: 1, clickCount: 1 });
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rx, y: ry, button: 'left', buttons: 0, clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: rx,
+    y: ry,
+    button: 'none',
+    buttons: 0
+  });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: rx,
+    y: ry,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1
+  });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: rx,
+    y: ry,
+    button: 'left',
+    buttons: 0,
+    clickCount: 1
+  });
 }
 
 function sleep(ms) {
-  return new Promise(r => setTimeout(r, ms));
+  return new Promise((r) => setTimeout(r, ms));
 }
 
 function buildCorridorWorkbenchHtml() {
@@ -517,7 +539,9 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     }
     if (req.url === '/api/settings' && req.method === 'POST') {
       let body = '';
-      req.on('data', (c) => { body += c.toString('utf8'); });
+      req.on('data', (c) => {
+        body += c.toString('utf8');
+      });
       req.on('end', () => {
         try {
           const patch = JSON.parse(body || '{}');
@@ -529,7 +553,7 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
             serverSettings.displayMode = patch.displayMode;
             serverSettings.uiPreferences.displayMode = patch.displayMode;
           }
-        } catch { }
+        } catch {}
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(serverSettings));
       });
@@ -544,16 +568,20 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
   const baseUrl = `http://127.0.0.1:${port}/`;
 
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agcm-corridor-browser-'));
-  const chromeProc = spawn(probe.path, [
-    '--headless=new',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--window-size=1280,820',
-    baseUrl
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const chromeProc = spawn(
+    probe.path,
+    [
+      '--headless=new',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--window-size=1280,820',
+      baseUrl
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  );
 
   let cdp = null;
   try {
@@ -572,9 +600,11 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
       chromeProc.stdout.on('data', onData);
     });
 
-    const pagesRes = await fetch(`${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`);
+    const pagesRes = await fetch(
+      `${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`
+    );
     const pages = await pagesRes.json();
-    const targetPage = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
+    const targetPage = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
     assert.ok(targetPage?.webSocketDebuggerUrl, '必须获取到 CDP 页面 WebSocket');
 
     cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
@@ -587,7 +617,11 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
       mobile: false
     });
 
-    await waitForExpr(cdp, `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter') && document.getElementById('composer-status-bar'))`, 10000);
+    await waitForExpr(
+      cdp,
+      `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter') && document.getElementById('composer-status-bar'))`,
+      10000
+    );
     await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
       await api.restoreSettingsForTest?.();
@@ -606,13 +640,17 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
       await api.refreshQuotaForTest?.(true);
       await new Promise(r => setTimeout(r, 180));
     })()`);
-    await waitForExpr(cdp, `(() => {
+    await waitForExpr(
+      cdp,
+      `(() => {
       const daily = document.getElementById('csb-group-daily');
       const quota = document.getElementById('csb-group-quota');
       const tokens = document.getElementById('csb-group-tokens');
       const tf = document.querySelector('.ag-cm-turn-footer');
       return Boolean(daily && !daily.hidden && quota && !quota.hidden && tokens && !tokens.hidden && tf);
-    })()`, 8000);
+    })()`,
+      8000
+    );
 
     const geomCheck = await cdp.evaluate(`(() => {
       const fn = window.__AGContextMeter.evaluateHoverCorridorGeometryForTest;
@@ -632,15 +670,28 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     assert.equal(geomCheck.inMid.inTriangle, true, '正下方走廊中点必须落入安全三角形内');
     assert.equal(geomCheck.inMid.inCorridor, true);
     assert.equal(geomCheck.inMid.movingToward, true, '距离浮窗边缘减小时 movingToward 必须为 true');
-    assert.equal(geomCheck.inPad.inPaddedRect, true, '16px 外扩安全垫矩形内必须判定为 inPaddedRect=true');
-    assert.equal(geomCheck.outLeft.inCorridor, false, '大幅偏离走廊左侧点必须判定为 inCorridor=false');
+    assert.equal(
+      geomCheck.inPad.inPaddedRect,
+      true,
+      '16px 外扩安全垫矩形内必须判定为 inPaddedRect=true'
+    );
+    assert.equal(
+      geomCheck.outLeft.inCorridor,
+      false,
+      '大幅偏离走廊左侧点必须判定为 inCorridor=false'
+    );
     assert.equal(geomCheck.outLeft.movingToward, false, '远离浮窗的横向移动不得误判为趋近');
     assert.equal(geomCheck.movingAway.inCorridor, false, '向下反方向远离浮窗不得滞留在走廊内');
     assert.equal(geomCheck.movingAway.movingToward, false);
-    assert.equal(geomCheck.staleMove.movingToward, false, '超过移动新鲜期静止后 movingToward 必须复位为 false');
+    assert.equal(
+      geomCheck.staleMove.movingToward,
+      false,
+      '超过移动新鲜期静止后 movingToward 必须复位为 false'
+    );
     assert.equal(geomCheck.diagMid.inCorridor, true, '斜下方凸包双切点安全三角形必须覆盖斜向路径');
 
-    const snapshotUi = () => cdp.evaluate(`(() => {
+    const snapshotUi = () =>
+      cdp.evaluate(`(() => {
       const host = document.getElementById('ag-context-meter');
       const sr = host.shadowRoot;
       const csbSr = document.getElementById('ag-context-meter-csb-float-host')?.shadowRoot || sr;
@@ -694,7 +745,10 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     await sleep(60);
 
     const initGeom = await snapshotUi();
-    assert.ok(initGeom.dailyBtn.top > initGeom.tokensBtn.top, '测试布局中 #csb-group-daily 应位于第一行 #csb-group-tokens 下方形成必经之路');
+    assert.ok(
+      initGeom.dailyBtn.top > initGeom.tokensBtn.top,
+      '测试布局中 #csb-group-daily 应位于第一行 #csb-group-tokens 下方形成必经之路'
+    );
 
     const dailyCx = Math.round((initGeom.dailyBtn.left + initGeom.dailyBtn.right) / 2);
     const dailyCy = Math.round((initGeom.dailyBtn.top + initGeom.dailyBtn.bottom) / 2);
@@ -706,10 +760,21 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
       const h = document.elementFromPoint(${dailyCx}, ${dailyCy});
       return { tag: h?.tagName, id: h?.id, cls: h?.className, hoverEnabled: window.__AGContextMeter.getHoverCardsEnabledForTest() };
     })()`);
-    assert.equal(openSnap.dailyCard.hidden, false, `悬停 #csb-group-daily 后 #csb-card-daily 必须立即打开; pt=(${dailyCx},${dailyCy}) hit=${JSON.stringify(hitInfo)} btn=${JSON.stringify(openSnap.dailyBtn)} card=${JSON.stringify(openSnap.dailyCard)} corridor=${JSON.stringify(openSnap.corridor)}`);
-    assert.equal(openSnap.dailyCard.pointerEvents, 'auto', '打开态悬停浮卡必须允许 pointer-events: auto 以便移入交互');
+    assert.equal(
+      openSnap.dailyCard.hidden,
+      false,
+      `悬停 #csb-group-daily 后 #csb-card-daily 必须立即打开; pt=(${dailyCx},${dailyCy}) hit=${JSON.stringify(hitInfo)} btn=${JSON.stringify(openSnap.dailyBtn)} card=${JSON.stringify(openSnap.dailyCard)} corridor=${JSON.stringify(openSnap.corridor)}`
+    );
+    assert.equal(
+      openSnap.dailyCard.pointerEvents,
+      'auto',
+      '打开态悬停浮卡必须允许 pointer-events: auto 以便移入交互'
+    );
     const anchorGap = openSnap.dailyBtn.top - openSnap.dailyCard.rect.bottom;
-    assert.ok(anchorGap >= 6 && anchorGap <= 8, `底栏浮卡必须就近贴合触发器上方 6px~8px 间隙，实测 gap=${anchorGap}px`);
+    assert.ok(
+      anchorGap >= 6 && anchorGap <= 8,
+      `底栏浮卡必须就近贴合触发器上方 6px~8px 间隙，实测 gap=${anchorGap}px`
+    );
 
     const lockedRect = openSnap.dailyCard.rect;
     const midY = Math.round((openSnap.dailyBtn.top + lockedRect.bottom) / 2);
@@ -724,12 +789,20 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     await sleep(45);
 
     const midSnap = await snapshotUi();
-    assert.equal(midSnap.dailyCard.hidden, false, '穿过途中 #csb-group-tokens 时 #csb-card-daily 绝不能关闭');
-    assert.equal(midSnap.tokensCard.hidden, true, '穿过途中 #csb-group-tokens 时绝不能被抢占切出 #csb-card-tokens');
+    assert.equal(
+      midSnap.dailyCard.hidden,
+      false,
+      '穿过途中 #csb-group-tokens 时 #csb-card-daily 绝不能关闭'
+    );
+    assert.equal(
+      midSnap.tokensCard.hidden,
+      true,
+      '穿过途中 #csb-group-tokens 时绝不能被抢占切出 #csb-card-tokens'
+    );
     assert.ok(
-      Math.abs(midSnap.dailyCard.rect.left - lockedRect.left) <= 1
-      && Math.abs(midSnap.dailyCard.rect.top - lockedRect.top) <= 1
-      && Math.abs(midSnap.dailyCard.rect.bottom - lockedRect.bottom) <= 1,
+      Math.abs(midSnap.dailyCard.rect.left - lockedRect.left) <= 1 &&
+        Math.abs(midSnap.dailyCard.rect.top - lockedRect.top) <= 1 &&
+        Math.abs(midSnap.dailyCard.rect.bottom - lockedRect.bottom) <= 1,
       `穿过途中触发器时浮窗绝不能重定位: before=${JSON.stringify(lockedRect)} after=${JSON.stringify(midSnap.dailyCard.rect)}`
     );
 
@@ -742,11 +815,19 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     await sleep(45);
 
     const crossSnap = await snapshotUi();
-    assert.equal(crossSnap.dailyCard.hidden, false, '跨系统扫过 .ag-cm-turn-footer 时 #csb-card-daily 绝不能关闭');
-    assert.equal(crossSnap.tfCard.exists, false, '跨系统扫过 .ag-cm-turn-footer 时绝不能抢占弹出 #ag-turn-footer-hover-card');
+    assert.equal(
+      crossSnap.dailyCard.hidden,
+      false,
+      '跨系统扫过 .ag-cm-turn-footer 时 #csb-card-daily 绝不能关闭'
+    );
+    assert.equal(
+      crossSnap.tfCard.exists,
+      false,
+      '跨系统扫过 .ag-cm-turn-footer 时绝不能抢占弹出 #ag-turn-footer-hover-card'
+    );
     assert.ok(
-      Math.abs(crossSnap.dailyCard.rect.left - lockedRect.left) <= 1
-      && Math.abs(crossSnap.dailyCard.rect.top - lockedRect.top) <= 1,
+      Math.abs(crossSnap.dailyCard.rect.left - lockedRect.left) <= 1 &&
+        Math.abs(crossSnap.dailyCard.rect.top - lockedRect.top) <= 1,
       '跨系统扫过触发器时浮窗绝不能重定位'
     );
 
@@ -756,7 +837,11 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     assert.equal(insideSnap.dailyCard.hidden, false, '移入 #csb-card-daily 内部后必须持续保持打开');
     assert.equal(insideSnap.tokensCard.hidden, true);
     assert.equal(insideSnap.tfCard.exists, false);
-    assert.equal(insideSnap.corridor.active?.pointerInCard, true, '走廊控制器必须准确识别指针已进入浮窗内部');
+    assert.equal(
+      insideSnap.corridor.active?.pointerInCard,
+      true,
+      '走廊控制器必须准确识别指针已进入浮窗内部'
+    );
 
     const refreshCheck = await cdp.evaluate(`(() => {
       const sr = document.getElementById('ag-context-meter-csb-float-host')?.shadowRoot || document.getElementById('ag-context-meter').shadowRoot;
@@ -768,8 +853,15 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     await sleep(140);
     const afterRefreshClick = await snapshotUi();
     const afterSyncCount = await cdp.evaluate(`window.__CORRIDOR_SYNC_COUNT`);
-    assert.equal(afterRefreshClick.dailyCard.hidden, false, '在悬停浮窗内部点击刷新按钮不得误关卡片');
-    assert.ok(afterSyncCount > refreshCheck.beforeSync, `在悬停浮窗内部点击刷新按钮必须真实触发 syncDailyUsageCompare 刷新回调 (before=${refreshCheck.beforeSync}, after=${afterSyncCount})`);
+    assert.equal(
+      afterRefreshClick.dailyCard.hidden,
+      false,
+      '在悬停浮窗内部点击刷新按钮不得误关卡片'
+    );
+    assert.ok(
+      afterSyncCount > refreshCheck.beforeSync,
+      `在悬停浮窗内部点击刷新按钮必须真实触发 syncDailyUsageCompare 刷新回调 (before=${refreshCheck.beforeSync}, after=${afterSyncCount})`
+    );
 
     await moveMouse(cdp, 60, 60);
     await sleep(420);
@@ -804,22 +896,42 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     })()`);
 
     try {
-      const targetX = Math.round((slowCorridorSetup.cardRect.left + slowCorridorSetup.cardRect.right) / 2 + 24);
-      const targetY = Math.round((slowCorridorSetup.cardRect.top + slowCorridorSetup.cardRect.bottom) / 2);
+      const targetX = Math.round(
+        (slowCorridorSetup.cardRect.left + slowCorridorSetup.cardRect.right) / 2 + 24
+      );
+      const targetY = Math.round(
+        (slowCorridorSetup.cardRect.top + slowCorridorSetup.cardRect.bottom) / 2
+      );
       const steps = 6;
       for (let i = 1; i <= steps; i++) {
         const ratio = i / steps;
-        const px = Math.round(slowCorridorSetup.start.x + (targetX - slowCorridorSetup.start.x) * ratio);
-        const py = Math.round(slowCorridorSetup.start.y + (targetY - slowCorridorSetup.start.y) * ratio);
+        const px = Math.round(
+          slowCorridorSetup.start.x + (targetX - slowCorridorSetup.start.x) * ratio
+        );
+        const py = Math.round(
+          slowCorridorSetup.start.y + (targetY - slowCorridorSetup.start.y) * ratio
+        );
         await moveMouse(cdp, px, py);
         await sleep(60);
         const stepSnap = await snapshotUi();
-        assert.equal(stepSnap.dailyCard.hidden, false, `慢速穿越走廊第 ${i}/${steps} 步（含穿过 .ag-cm-turn-footer）绝不能关闭原浮卡`);
-        assert.equal(stepSnap.tfCard.exists, false, `慢速穿越走廊第 ${i}/${steps} 步经过 .ag-cm-turn-footer 绝不能被抢占`);
-        assert.equal(stepSnap.tokensCard.hidden, true, `慢速穿越走廊第 ${i}/${steps} 步绝不能切出 #csb-card-tokens`);
+        assert.equal(
+          stepSnap.dailyCard.hidden,
+          false,
+          `慢速穿越走廊第 ${i}/${steps} 步（含穿过 .ag-cm-turn-footer）绝不能关闭原浮卡`
+        );
+        assert.equal(
+          stepSnap.tfCard.exists,
+          false,
+          `慢速穿越走廊第 ${i}/${steps} 步经过 .ag-cm-turn-footer 绝不能被抢占`
+        );
+        assert.equal(
+          stepSnap.tokensCard.hidden,
+          true,
+          `慢速穿越走廊第 ${i}/${steps} 步绝不能切出 #csb-card-tokens`
+        );
         assert.ok(
-          Math.abs(stepSnap.dailyCard.rect.left - slowCorridorSetup.cardRect.left) <= 1
-          && Math.abs(stepSnap.dailyCard.rect.top - slowCorridorSetup.cardRect.top) <= 1,
+          Math.abs(stepSnap.dailyCard.rect.left - slowCorridorSetup.cardRect.left) <= 1 &&
+            Math.abs(stepSnap.dailyCard.rect.top - slowCorridorSetup.cardRect.top) <= 1,
           `慢速穿越第 ${i}/${steps} 步浮卡绝不能重定位: before=${JSON.stringify(slowCorridorSetup.cardRect)} after=${JSON.stringify(stepSnap.dailyCard.rect)} pt=(${px},${py}) corridor=${JSON.stringify(stepSnap.corridor)}`
         );
       }
@@ -850,12 +962,20 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     await moveMouse(cdp, quotaCx, quotaCy);
     await sleep(100);
     s4 = await snapshotUi();
-    assert.equal(s4.corridor.active?.cardId, 'csb-card-speed', '进入另一触发器仅 100ms（< 260ms 且在锁定桥内）不得提前抢占');
+    assert.equal(
+      s4.corridor.active?.cardId,
+      'csb-card-speed',
+      '进入另一触发器仅 100ms（< 260ms 且在锁定桥内）不得提前抢占'
+    );
     assert.equal(s4.quotaCard.hidden, true, '100ms 时新触发器浮卡尚不得弹出');
 
     await sleep(240);
     s4 = await snapshotUi();
-    assert.equal(s4.quotaCard.hidden, false, `移出走廊并在 #csb-group-quota 持续停驻 340ms 后必须正常切换到新浮卡; speed=${JSON.stringify(g4.speedBtn)} quota=${JSON.stringify(g4.quotaBtn)} corridor=${JSON.stringify(s4.corridor)}`);
+    assert.equal(
+      s4.quotaCard.hidden,
+      false,
+      `移出走廊并在 #csb-group-quota 持续停驻 340ms 后必须正常切换到新浮卡; speed=${JSON.stringify(g4.speedBtn)} quota=${JSON.stringify(g4.quotaBtn)} corridor=${JSON.stringify(s4.corridor)}`
+    );
     assert.equal(s4.corridor.active?.cardId, 'csb-card-quota');
 
     const tfX = Math.round(g4.tfBadge.left + 40);
@@ -863,17 +983,28 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     await moveMouse(cdp, tfX, tfY);
     await sleep(100);
     let s4b = await snapshotUi();
-    assert.equal(s4b.quotaCard.hidden, false, '进入 .ag-cm-turn-footer 仅 100ms 时原底栏浮卡不得提前被抢占');
+    assert.equal(
+      s4b.quotaCard.hidden,
+      false,
+      '进入 .ag-cm-turn-footer 仅 100ms 时原底栏浮卡不得提前被抢占'
+    );
     assert.equal(s4b.tfCard.exists, false);
 
     await sleep(240);
     s4b = await snapshotUi();
-    assert.equal(s4b.tfCard.exists, true, '移出走廊并在 .ag-cm-turn-footer 停驻 340ms 后必须正常切换到回复脚标浮卡');
+    assert.equal(
+      s4b.tfCard.exists,
+      true,
+      '移出走廊并在 .ag-cm-turn-footer 停驻 340ms 后必须正常切换到回复脚标浮卡'
+    );
     assert.equal(s4b.quotaCard.hidden, true, '切换到回复脚标浮卡后旧底栏浮卡必须自动关闭');
     await sleep(140);
     s4b = await snapshotUi();
     const tfGap = s4b.tfBadge.top - s4b.tfCard.rect.bottom;
-    assert.ok(tfGap >= 6 && tfGap <= 8, `回复脚标浮卡必须紧贴触发器上方 6px~8px 间隙，实测 gap=${tfGap}px`);
+    assert.ok(
+      tfGap >= 6 && tfGap <= 8,
+      `回复脚标浮卡必须紧贴触发器上方 6px~8px 间隙，实测 gap=${tfGap}px`
+    );
 
     const tfCardCx = Math.round((s4b.tfCard.rect.left + s4b.tfCard.rect.right) / 2);
     const tfCardCy = Math.round((s4b.tfCard.rect.top + s4b.tfCard.rect.bottom) / 2);
@@ -894,7 +1025,11 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     await sleep(160);
     const s5dOpen = await snapshotUi();
     assert.equal(s5dOpen.dailyCard.hidden, false);
-    await moveMouse(cdp, Math.round((s5dOpen.dailyCard.rect.left + s5dOpen.dailyCard.rect.right) / 2), Math.round((s5dOpen.dailyCard.rect.top + s5dOpen.dailyCard.rect.bottom) / 2));
+    await moveMouse(
+      cdp,
+      Math.round((s5dOpen.dailyCard.rect.left + s5dOpen.dailyCard.rect.right) / 2),
+      Math.round((s5dOpen.dailyCard.rect.top + s5dOpen.dailyCard.rect.bottom) / 2)
+    );
     await sleep(160);
     await moveMouse(cdp, 40, 120);
     await sleep(100);
@@ -903,7 +1038,11 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
     await sleep(280);
     s5d = await snapshotUi();
     assert.equal(s5d.dailyCard.hidden, true, '离开底栏浮卡 380ms 后必须彻底关闭');
-    assert.equal(s5d.dailyCard.pointerEvents, 'none', '关闭后 pointer-events 必须恢复为 none 不挡底层交互');
+    assert.equal(
+      s5d.dailyCard.pointerEvents,
+      'none',
+      '关闭后 pointer-events 必须恢复为 none 不挡底层交互'
+    );
 
     const belowPlacementCheck = await cdp.evaluate(`(async () => {
       const btn = document.getElementById('csb-group-tokens');
@@ -919,8 +1058,15 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
       btn.getBoundingClientRect = origGetRect;
       return { placement, belowGap };
     })()`);
-    assert.equal(belowPlacementCheck.placement, 'below', '上方空间不足时浮卡必须自动翻转至触发器下方');
-    assert.ok(belowPlacementCheck.belowGap >= 6 && belowPlacementCheck.belowGap <= 8, `下方翻转间隙必须在 6px~8px，实测 ${belowPlacementCheck.belowGap}px`);
+    assert.equal(
+      belowPlacementCheck.placement,
+      'below',
+      '上方空间不足时浮卡必须自动翻转至触发器下方'
+    );
+    assert.ok(
+      belowPlacementCheck.belowGap >= 6 && belowPlacementCheck.belowGap <= 8,
+      `下方翻转间隙必须在 6px~8px，实测 ${belowPlacementCheck.belowGap}px`
+    );
 
     const consistencyAudit = await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
@@ -983,30 +1129,98 @@ test('悬停详情卡片安全三角走廊、防抢占铁律、驻留切换与�
       return { compactOn, fullOn, compactOff, fullOff };
     })()`);
 
-    assert.equal(consistencyAudit.compactOn.dailyVisible, true, '精简模式下开启 hoverCardsEnabled 时昨日同刻浮卡必须稳定呼出');
-    assert.equal(consistencyAudit.compactOn.tfVisible, true, '精简模式下开启 hoverCardsEnabled 时回复脚标浮卡必须稳定呼出');
-    assert.equal(consistencyAudit.fullOn.dailyVisible, true, '完整模式下开启 hoverCardsEnabled 时昨日同刻浮卡必须稳定呼出');
-    assert.equal(consistencyAudit.fullOn.tfVisible, true, '完整模式下开启 hoverCardsEnabled 时回复脚标浮卡必须稳定呼出');
+    assert.equal(
+      consistencyAudit.compactOn.dailyVisible,
+      true,
+      '精简模式下开启 hoverCardsEnabled 时昨日同刻浮卡必须稳定呼出'
+    );
+    assert.equal(
+      consistencyAudit.compactOn.tfVisible,
+      true,
+      '精简模式下开启 hoverCardsEnabled 时回复脚标浮卡必须稳定呼出'
+    );
+    assert.equal(
+      consistencyAudit.fullOn.dailyVisible,
+      true,
+      '完整模式下开启 hoverCardsEnabled 时昨日同刻浮卡必须稳定呼出'
+    );
+    assert.equal(
+      consistencyAudit.fullOn.tfVisible,
+      true,
+      '完整模式下开启 hoverCardsEnabled 时回复脚标浮卡必须稳定呼出'
+    );
     if (consistencyAudit.fullOn.topbarHoverOk !== null) {
-      assert.equal(consistencyAudit.fullOn.topbarHoverOk, true, '完整模式下顶栏悬停入口必须稳定呼出');
+      assert.equal(
+        consistencyAudit.fullOn.topbarHoverOk,
+        true,
+        '完整模式下顶栏悬停入口必须稳定呼出'
+      );
     }
-    assert.equal(consistencyAudit.compactOff.dailyVisible, false, '精简模式下关闭 hoverCardsEnabled 后底栏浮卡不得弹出');
-    assert.equal(consistencyAudit.compactOff.tfVisible, false, '精简模式下关闭 hoverCardsEnabled 后回复脚标浮卡不得弹出');
-    assert.equal(consistencyAudit.fullOff.dailyVisible, false, '完整模式下关闭 hoverCardsEnabled 后底栏浮卡不得弹出');
-    assert.equal(consistencyAudit.fullOff.tfVisible, false, '完整模式下关闭 hoverCardsEnabled 后回复脚标浮卡不得弹出');
+    assert.equal(
+      consistencyAudit.compactOff.dailyVisible,
+      false,
+      '精简模式下关闭 hoverCardsEnabled 后底栏浮卡不得弹出'
+    );
+    assert.equal(
+      consistencyAudit.compactOff.tfVisible,
+      false,
+      '精简模式下关闭 hoverCardsEnabled 后回复脚标浮卡不得弹出'
+    );
+    assert.equal(
+      consistencyAudit.fullOff.dailyVisible,
+      false,
+      '完整模式下关闭 hoverCardsEnabled 后底栏浮卡不得弹出'
+    );
+    assert.equal(
+      consistencyAudit.fullOff.tfVisible,
+      false,
+      '完整模式下关闭 hoverCardsEnabled 后回复脚标浮卡不得弹出'
+    );
     assert.equal(consistencyAudit.compactOn.cols, 3, '昨日同刻浮卡必须渲染 3 组纵向对比柱状图');
     assert.equal(consistencyAudit.compactOn.bars, 6, '昨日同刻浮卡必须渲染 6 根昨/今纵向柱体');
 
-    const bannedWordRe = new RegExp(['\\u9a7e\\u9a76\\u8231', '\\u5168\\u666f\\u9a7e\\u9a76\\u8231', 'cockpit', '\\u5723\\u8bde'].join('|'), 'i');
-    assert.doesNotMatch(consistencyAudit.compactOn.text, bannedWordRe, '悬停卡片可见文案严禁包含禁用词');
-    assert.doesNotMatch(consistencyAudit.fullOn.text, bannedWordRe, '完整模式悬停卡片可见文案严禁包含禁用词');
-    assert.doesNotMatch(consistencyAudit.compactOn.borderColor, /rgb\(1(?:39|47|68),\s*(?:51|85|92),\s*(?:234|246|247)\)/i, '底栏浮卡边框严禁使用刺眼紫色');
-    assert.doesNotMatch(consistencyAudit.compactOn.tfBorder, /rgb\(1(?:39|47|68),\s*(?:51|85|92),\s*(?:234|246|247)\)/i, '回复脚标浮卡边框严禁使用刺眼紫色');
+    const bannedWordRe = new RegExp(
+      [
+        '\\u9a7e\\u9a76\\u8231',
+        '\\u5168\\u666f\\u9a7e\\u9a76\\u8231',
+        'cockpit',
+        '\\u5723\\u8bde'
+      ].join('|'),
+      'i'
+    );
+    assert.doesNotMatch(
+      consistencyAudit.compactOn.text,
+      bannedWordRe,
+      '悬停卡片可见文案严禁包含禁用词'
+    );
+    assert.doesNotMatch(
+      consistencyAudit.fullOn.text,
+      bannedWordRe,
+      '完整模式悬停卡片可见文案严禁包含禁用词'
+    );
+    assert.doesNotMatch(
+      consistencyAudit.compactOn.borderColor,
+      /rgb\(1(?:39|47|68),\s*(?:51|85|92),\s*(?:234|246|247)\)/i,
+      '底栏浮卡边框严禁使用刺眼紫色'
+    );
+    assert.doesNotMatch(
+      consistencyAudit.compactOn.tfBorder,
+      /rgb\(1(?:39|47|68),\s*(?:51|85|92),\s*(?:234|246|247)\)/i,
+      '回复脚标浮卡边框严禁使用刺眼紫色'
+    );
   } finally {
-    try { cdp?.close?.(); } catch { }
-    try { chromeProc?.kill?.(); } catch { }
+    try {
+      cdp?.close?.();
+    } catch {}
+    try {
+      chromeProc?.kill?.();
+    } catch {}
     await sleep(220);
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });

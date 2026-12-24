@@ -29,7 +29,12 @@ test('W5-C 1: model-pricing 10,000 次计价与模型匹配 LRU 缓存一致性�
           { id: 'claude-sonnet-5', slot: 1603, label: 'Claude Sonnet 5' },
           { id: 'claude-sonnet-5-5', slot: 1604, label: 'Claude Sonnet 5.5' },
           { id: 'deepseek-flash', slot: 1605, label: 'DeepSeek Flash' },
-          { id: 'gpt-6.3-astra', slot: 1606, label: 'Astra Custom', pricing: { input: 9.5, cache: 0.5, output: 42 } }
+          {
+            id: 'gpt-6.3-astra',
+            slot: 1606,
+            label: 'Astra Custom',
+            pricing: { input: 9.5, cache: 0.5, output: 42 }
+          }
         ]
       }
     ]
@@ -69,7 +74,12 @@ test('W5-C 1: model-pricing 10,000 次计价与模型匹配 LRU 缓存一致性�
       {
         id: 'prov-a',
         models: [
-          { id: 'gpt-6.3-astra', slot: 1606, label: 'Astra Custom', pricing: { input: 12.25, cache: 0.75, output: 48 } }
+          {
+            id: 'gpt-6.3-astra',
+            slot: 1606,
+            label: 'Astra Custom',
+            pricing: { input: 12.25, cache: 0.75, output: 48 }
+          }
         ]
       }
     ]
@@ -79,11 +89,41 @@ test('W5-C 1: model-pricing 10,000 次计价与模型匹配 LRU 缓存一致性�
   assert.equal(matcherB({ modelExactId: 'model_placeholder_m1606' }).pricing.input, 12.25);
 
   const sampleCalls = [
-    { modelExactId: 'model_placeholder_m1601', inputTokens: 12000, cacheReadTokens: 8000, outputTokens: 2000, ts: Date.UTC(2026, 11, 15, 2, 30) },
-    { modelExactId: 'model_placeholder_m1602', inputTokens: 12000, cacheReadTokens: 8000, outputTokens: 2000, ts: Date.UTC(2026, 11, 15, 2, 30) },
-    { modelExactId: 'model_placeholder_m1605', responseModel: 'deepseek-v4.1-flash-1214', inputTokens: 50000, cacheReadTokens: 100000, outputTokens: 4000, ts: Date.UTC(2026, 11, 15, 2, 30) },
-    { modelExactId: 'model_placeholder_m1606', inputTokens: 300000, cacheReadTokens: 10000, outputTokens: 5000, ts: Date.UTC(2026, 11, 15, 5, 0) },
-    { model: 'custom-hermes-n-claude-opus-5-5-tail-high', inputTokens: 5000, outputTokens: 1500, ts: Date.UTC(2026, 11, 15, 11, 0) }
+    {
+      modelExactId: 'model_placeholder_m1601',
+      inputTokens: 12000,
+      cacheReadTokens: 8000,
+      outputTokens: 2000,
+      ts: Date.UTC(2026, 11, 15, 2, 30)
+    },
+    {
+      modelExactId: 'model_placeholder_m1602',
+      inputTokens: 12000,
+      cacheReadTokens: 8000,
+      outputTokens: 2000,
+      ts: Date.UTC(2026, 11, 15, 2, 30)
+    },
+    {
+      modelExactId: 'model_placeholder_m1605',
+      responseModel: 'deepseek-v4.1-flash-1214',
+      inputTokens: 50000,
+      cacheReadTokens: 100000,
+      outputTokens: 4000,
+      ts: Date.UTC(2026, 11, 15, 2, 30)
+    },
+    {
+      modelExactId: 'model_placeholder_m1606',
+      inputTokens: 300000,
+      cacheReadTokens: 10000,
+      outputTokens: 5000,
+      ts: Date.UTC(2026, 11, 15, 5, 0)
+    },
+    {
+      model: 'custom-hermes-n-claude-opus-5-5-tail-high',
+      inputTokens: 5000,
+      outputTokens: 1500,
+      ts: Date.UTC(2026, 11, 15, 11, 0)
+    }
   ];
 
   const expectedCosts = sampleCalls.map((c) => {
@@ -108,12 +148,42 @@ test('W5-C 1: model-pricing 10,000 次计价与模型匹配 LRU 缓存一致性�
 
 test('W5-C 2: model-icons 10,000 次后缀剥离、品牌识别与 SVG Data URI 记忆化一致性与吞吐基准', () => {
   const inputs = [
-    { raw: 'GPT 5.4 (High)', meta: { id: 'openai/gpt-5.4-high', label: 'GPT 5.4 (High)' }, brand: 'openai', theme: 'dark' },
-    { raw: 'DeepSeek V4.1 Flash · Max', meta: { id: 'deepseek-v4.1-flash-1214', label: 'DeepSeek V4.1 Flash · Max' }, brand: 'deepseek', theme: 'light' },
-    { raw: 'Claude Opus 5.5 高思考', meta: { id: 'anthropic/claude-opus-5-5', label: 'Claude Opus 5.5 高思考' }, brand: 'claude', theme: 'dark' },
-    { raw: 'Gemini 4 Neon Extra High', meta: { id: 'gemini-4-neon', label: 'Gemini 4 Neon Extra High' }, brand: 'gemini', theme: 'light' },
-    { raw: 'Qwen 3 Coder (Low)', meta: { id: 'qwen-3-coder', baseUrl: 'https://dashscope.aliyuncs.com/v1' }, brand: 'qwen', theme: 'dark' },
-    { raw: 'Custom Gateway Model', meta: { id: 'my-internal-model', baseUrl: 'https://gateway.example.com/v1' }, brand: 'custom', theme: 'light' }
+    {
+      raw: 'GPT 5.4 (High)',
+      meta: { id: 'openai/gpt-5.4-high', label: 'GPT 5.4 (High)' },
+      brand: 'openai',
+      theme: 'dark'
+    },
+    {
+      raw: 'DeepSeek V4.1 Flash · Max',
+      meta: { id: 'deepseek-v4.1-flash-1214', label: 'DeepSeek V4.1 Flash · Max' },
+      brand: 'deepseek',
+      theme: 'light'
+    },
+    {
+      raw: 'Claude Opus 5.5 高思考',
+      meta: { id: 'anthropic/claude-opus-5-5', label: 'Claude Opus 5.5 高思考' },
+      brand: 'claude',
+      theme: 'dark'
+    },
+    {
+      raw: 'Gemini 4 Neon Extra High',
+      meta: { id: 'gemini-4-neon', label: 'Gemini 4 Neon Extra High' },
+      brand: 'gemini',
+      theme: 'light'
+    },
+    {
+      raw: 'Qwen 3 Coder (Low)',
+      meta: { id: 'qwen-3-coder', baseUrl: 'https://dashscope.aliyuncs.com/v1' },
+      brand: 'qwen',
+      theme: 'dark'
+    },
+    {
+      raw: 'Custom Gateway Model',
+      meta: { id: 'my-internal-model', baseUrl: 'https://gateway.example.com/v1' },
+      brand: 'custom',
+      theme: 'light'
+    }
   ];
 
   icons.clearModelIconCachesForTest();
@@ -137,7 +207,10 @@ test('W5-C 2: model-icons 10,000 次后缀剥离、品牌识别与 SVG Data URI 
     assert.equal(icons.getBrandSvgDataUri(item.brand, item.theme), coldResults[idx].uri);
   }
   const elapsedMs = Date.now() - startedAt;
-  assert.ok(elapsedMs < 1000, `10,000 次品牌图标与 Data URI 缓存解析应在 1000ms 内完成，实际耗时 ${elapsedMs}ms`);
+  assert.ok(
+    elapsedMs < 1000,
+    `10,000 次品牌图标与 Data URI 缓存解析应在 1000ms 内完成，实际耗时 ${elapsedMs}ms`
+  );
 });
 
 test('W5-C 3: 本地代理探测成功/超时/取消确定性销毁 socket，且无悬挂句柄与遗漏 windowsHide', async (t) => {
@@ -148,11 +221,17 @@ test('W5-C 3: 本地代理探测成功/超时/取消确定性销毁 socket，且
   });
   await new Promise((resolve) => tcpServer.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
-    for (const s of activeServerSockets) { try { s.destroy(); } catch { } }
+    for (const s of activeServerSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await new Promise((resolve) => tcpServer.close(resolve));
   });
 
-  const okRes = await proxy.probeLocalProxySocket(`http://127.0.0.1:${tcpServer.address().port}`, { timeoutMs: 1000 });
+  const okRes = await proxy.probeLocalProxySocket(`http://127.0.0.1:${tcpServer.address().port}`, {
+    timeoutMs: 1000
+  });
   assert.equal(okRes.ok, true);
   assert.equal(okRes.reachable, true);
   for (let i = 0; i < 30 && activeServerSockets.size > 0; i += 1) {
@@ -205,7 +284,11 @@ test('W5-C 3: 本地代理探测成功/超时/取消确定性销毁 socket，且
   });
   await new Promise((resolve) => hangProxy.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
-    for (const s of hangSockets) { try { s.destroy(); } catch { } }
+    for (const s of hangSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await new Promise((resolve) => hangProxy.close(resolve));
   });
 
@@ -223,7 +306,7 @@ test('W5-C 3: 本地代理探测成功/超时/取消确定性销毁 socket，且
     ['--url', 'http://alice:super-secret@127.0.0.1:7897', '--max-wait', '200'],
     {
       hardTimeoutMs: 60,
-      probeProxyForLaunch: () => new Promise(() => {  })
+      probeProxyForLaunch: () => new Promise(() => {})
     }
   );
   assert.equal(probeTimeout.exitCode, 2);
@@ -232,7 +315,9 @@ test('W5-C 3: 本地代理探测成功/超时/取消确定性销毁 socket，且
   assert.equal(probeTimeout.payload.proxyUrlRedacted, 'http://127.0.0.1:7897');
   assert.ok(!JSON.stringify(probeTimeout.payload).includes('super-secret'));
 
-  const proxyLines = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-proxy.js'), 'utf8').split(/\r?\n/);
+  const proxyLines = fs
+    .readFileSync(path.join(__dirname, '..', 'lib', 'meter-proxy.js'), 'utf8')
+    .split(/\r?\n/);
   const execCallIndices = [];
   for (let i = 0; i < proxyLines.length; i += 1) {
     if (/\b(?:execFileSyncFn|run)\s*\(\s*['"]/.test(proxyLines[i])) {
@@ -242,7 +327,11 @@ test('W5-C 3: 本地代理探测成功/超时/取消确定性销毁 socket，且
   assert.ok(execCallIndices.length >= 4, '应覆盖 meter-proxy.js 中的全部外部命令调用');
   for (const idx of execCallIndices) {
     const snippet = proxyLines.slice(idx, Math.min(proxyLines.length, idx + 10)).join('\n');
-    assert.match(snippet, /windowsHide\s*:\s*true/, `外部命令调用缺少 windowsHide: true (line ${idx + 1})`);
+    assert.match(
+      snippet,
+      /windowsHide\s*:\s*true/,
+      `外部命令调用缺少 windowsHide: true (line ${idx + 1})`
+    );
   }
 });
 
@@ -281,18 +370,25 @@ test('W5-C 4: Webhook 慢滴总超时销毁、错误日志 URL 密钥脱敏与�
       res.write('{');
       slowDripTimer = setInterval(() => {
         if (!res.destroyed && !res.writableEnded) {
-          try { res.write(' '); } catch { }
+          try {
+            res.write(' ');
+          } catch {}
         }
       }, 25);
       req.socket.on('close', () => {
         slowConnClosed = true;
-        if (slowDripTimer) { clearInterval(slowDripTimer); slowDripTimer = null; }
+        if (slowDripTimer) {
+          clearInterval(slowDripTimer);
+          slowDripTimer = null;
+        }
       });
       return;
     }
     if (req.url.startsWith('/err-echo')) {
       res.writeHead(500, { 'Content-Type': 'text/plain' });
-      res.end('Upstream error on https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=ultra-secret-wecom-key-4242');
+      res.end(
+        'Upstream error on https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=ultra-secret-wecom-key-4242'
+      );
       return;
     }
     receivedAlertPosts += 1;
@@ -301,7 +397,10 @@ test('W5-C 4: Webhook 慢滴总超时销毁、错误日志 URL 密钥脱敏与�
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
-    if (slowDripTimer) { clearInterval(slowDripTimer); slowDripTimer = null; }
+    if (slowDripTimer) {
+      clearInterval(slowDripTimer);
+      slowDripTimer = null;
+    }
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -351,7 +450,11 @@ test('W5-C 4: Webhook 慢滴总超时销毁、错误日志 URL 密钥脱敏与�
   const [r1, r2, r3] = await Promise.all([
     webhook.sendWebhookNotification(cfg, ev, { maxRetries: 0, dedupeWindowMs: 5000 }),
     webhook.sendWebhookNotification(cfg, ev, { maxRetries: 0, dedupeWindowMs: 5000 }),
-    webhook.sendWebhookNotification(cfg, { ...ev, nowMs: nowBase + 2000 }, { maxRetries: 0, dedupeWindowMs: 5000 })
+    webhook.sendWebhookNotification(
+      cfg,
+      { ...ev, nowMs: nowBase + 2000 },
+      { maxRetries: 0, dedupeWindowMs: 5000 }
+    )
   ]);
   assert.equal(r1.ok, true);
   assert.equal(r1.skipped, false);
@@ -384,14 +487,20 @@ test('W5-C 5: quota-autostart 并发重入互斥、调度器定时器 unref 与 
     setIntervalFn: (fn) => {
       intervalCb = fn;
       return {
-        unref() { unrefCalled = true; }
+        unref() {
+          unrefCalled = true;
+        }
       };
     },
-    clearIntervalFn: () => { clearedCount += 1; },
+    clearIntervalFn: () => {
+      clearedCount += 1;
+    },
     onTick: async () => {
       runningTicks += 1;
       maxConcurrentTicks = Math.max(maxConcurrentTicks, runningTicks);
-      await new Promise((resolve) => { releaseTick = resolve; });
+      await new Promise((resolve) => {
+        releaseTick = resolve;
+      });
       runningTicks -= 1;
       return { ok: true };
     }
@@ -440,7 +549,9 @@ test('W5-C 5: quota-autostart 并发重入互斥、调度器定时器 unref 与 
 
   let triggerSentCount = 0;
   let notifySent = null;
-  const sentPromise = new Promise((resolve) => { notifySent = resolve; });
+  const sentPromise = new Promise((resolve) => {
+    notifySent = resolve;
+  });
 
   const ctrl = quotaAutoStart.createQuotaAutoStartController({
     stateDir,
@@ -470,7 +581,10 @@ test('W5-C 5: quota-autostart 并发重入互斥、调度器定时器 unref 与 
   ctrl.dispose();
   const r1 = await run1;
   const disposeElapsed = Date.now() - disposeStart;
-  assert.ok(disposeElapsed < 500, `dispose() 应立即取消 15s 验证等待定时器，实际耗时 ${disposeElapsed}ms`);
+  assert.ok(
+    disposeElapsed < 500,
+    `dispose() 应立即取消 15s 验证等待定时器，实际耗时 ${disposeElapsed}ms`
+  );
   assert.equal(r1.results[0].result, 'verification_cancelled');
   assert.equal(triggerSentCount, 1);
 });

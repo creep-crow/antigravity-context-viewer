@@ -8,9 +8,18 @@ const vm = require('node:vm');
 const core = require('../lib/meter-core');
 
 function createHeatmapVmHarness({ settings, save, width = 720 } = {}) {
-  const fullSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'), 'utf8');
-  const colors = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
-  const restore = colors.slice(colors.indexOf('function restoreAppearancePreferences('), colors.indexOf('function clampNum('));
+  const fullSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'),
+    'utf8'
+  );
+  const colors = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
+    'utf8'
+  );
+  const restore = colors.slice(
+    colors.indexOf('function restoreAppearancePreferences('),
+    colors.indexOf('function clampNum(')
+  );
   const winListeners = new Map();
   const lsStore = new Map();
 
@@ -29,29 +38,65 @@ function createHeatmapVmHarness({ settings, save, width = 720 } = {}) {
       title: '',
       value: '',
       type: '',
-      style: new Proxy({}, {
-        set(t, k, v) { t[k] = String(v); styleMap.set(k, String(v)); return true; },
-        get(t, k) {
-          if (k === 'setProperty') return (p, v) => { t[p] = String(v); styleMap.set(p, String(v)); };
-          if (k === 'removeProperty') return (p) => { delete t[p]; styleMap.delete(p); };
-          if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
-          return t[k] || '';
+      style: new Proxy(
+        {},
+        {
+          set(t, k, v) {
+            t[k] = String(v);
+            styleMap.set(k, String(v));
+            return true;
+          },
+          get(t, k) {
+            if (k === 'setProperty')
+              return (p, v) => {
+                t[p] = String(v);
+                styleMap.set(p, String(v));
+              };
+            if (k === 'removeProperty')
+              return (p) => {
+                delete t[p];
+                styleMap.delete(p);
+              };
+            if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
+            return t[k] || '';
+          }
         }
-      }),
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      ),
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       get textContent() {
         if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
         return _text;
       },
-      set textContent(v) { el.children = []; _text = String(v ?? ''); },
-      setAttribute(k, v) { attrs.set(String(k), String(v)); },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
-      getBoundingClientRect() { return { width, height: 120, top: 0, left: 0, right: width, bottom: 120 }; },
+      set textContent(v) {
+        el.children = [];
+        _text = String(v ?? '');
+      },
+      setAttribute(k, v) {
+        attrs.set(String(k), String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
+      getBoundingClientRect() {
+        return { width, height: 120, top: 0, left: 0, right: width, bottom: 120 };
+      },
       appendChild(ch) {
         if (!ch) return ch;
         if (ch._isFrag) {
@@ -73,36 +118,43 @@ function createHeatmapVmHarness({ settings, save, width = 720 } = {}) {
         listeners.get(ev).push(fn);
       },
       dispatchEvent(ev) {
-        for (const fn of (listeners.get(ev.type) || [])) fn(ev);
+        for (const fn of listeners.get(ev.type) || []) fn(ev);
         return true;
       },
-      focus() { doc.activeElement = el; },
+      focus() {
+        doc.activeElement = el;
+      },
       click() {
-        for (const fn of (listeners.get('click') || [])) fn({ stopPropagation() {}, preventDefault() {}, target: el });
+        for (const fn of listeners.get('click') || [])
+          fn({ stopPropagation() {}, preventDefault() {}, target: el });
       },
       matches(sel) {
-        return String(sel).split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
-          const attrRe = /\[([^\]=*^]+)(?:="([^"]*)")?\]/g;
-          let m;
-          let matchedAny = false;
-          while ((m = attrRe.exec(part)) !== null) {
-            matchedAny = true;
-            const actual = el.getAttribute(m[1]);
-            if (actual === null) return false;
-            if (m[2] !== undefined && actual !== m[2]) return false;
-          }
-          const classMatches = [...part.matchAll(/\.([\w-]+)/g)];
-          for (const cm of classMatches) {
-            matchedAny = true;
-            if (!el.className.split(/\s+/).includes(cm[1])) return false;
-          }
-          return matchedAny;
-        });
+        return String(sel)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .some((part) => {
+            const attrRe = /\[([^\]=*^]+)(?:="([^"]*)")?\]/g;
+            let m;
+            let matchedAny = false;
+            while ((m = attrRe.exec(part)) !== null) {
+              matchedAny = true;
+              const actual = el.getAttribute(m[1]);
+              if (actual === null) return false;
+              if (m[2] !== undefined && actual !== m[2]) return false;
+            }
+            const classMatches = [...part.matchAll(/\.([\w-]+)/g)];
+            for (const cm of classMatches) {
+              matchedAny = true;
+              if (!el.className.split(/\s+/).includes(cm[1])) return false;
+            }
+            return matchedAny;
+          });
       },
       querySelectorAll(sel) {
         const res = [];
         const walk = (node) => {
-          for (const ch of (node.children || [])) {
+          for (const ch of node.children || []) {
             if (ch.matches && ch.matches(sel)) res.push(ch);
             walk(ch);
           }
@@ -110,7 +162,9 @@ function createHeatmapVmHarness({ settings, save, width = 720 } = {}) {
         walk(el);
         return res;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; }
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      }
     };
     return el;
   }
@@ -127,7 +181,11 @@ function createHeatmapVmHarness({ settings, save, width = 720 } = {}) {
     createElement: (tag) => mkEl(tag),
     createElementNS: (_ns, tag) => mkEl(tag),
     createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt || ''), children: [] }),
-    createDocumentFragment: () => { const f = mkEl('fragment'); f._isFrag = true; return f; },
+    createDocumentFragment: () => {
+      const f = mkEl('fragment');
+      f._isFrag = true;
+      return f;
+    },
     getElementById: (id) => docEl.querySelector(`[id="${id}"]`)
   };
   const win = {
@@ -138,23 +196,41 @@ function createHeatmapVmHarness({ settings, save, width = 720 } = {}) {
     },
     removeEventListener(ev, fn) {
       if (!winListeners.has(ev)) return;
-      winListeners.set(ev, winListeners.get(ev).filter((f) => f !== fn));
+      winListeners.set(
+        ev,
+        winListeners.get(ev).filter((f) => f !== fn)
+      );
     },
     dispatchEvent(ev) {
-      for (const fn of (winListeners.get(ev.type) || [])) fn(ev);
+      for (const fn of winListeners.get(ev.type) || []) fn(ev);
       return true;
     }
   };
   win.__AGContextMeterSettings = settings || { uiPreferences: {} };
   const sb = {
-    computeTimelineWindow() {}, syncTokenHistoryFromHost() {},
+    computeTimelineWindow() {},
+    syncTokenHistoryFromHost() {},
     saveSettingsPayloadBridge: save,
     window: win,
     document: doc,
     globalThis: { __AGContextMeterCore: core },
-    console, Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON,
+    console,
+    Math,
+    Date,
+    Map,
+    Set,
+    Number,
+    String,
+    Array,
+    Object,
+    Boolean,
+    RegExp,
+    JSON,
     CustomEvent: class CustomEvent {
-      constructor(type, init = {}) { this.type = type; this.detail = init.detail; }
+      constructor(type, init = {}) {
+        this.type = type;
+        this.detail = init.detail;
+      }
     },
     localStorage: {
       getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
@@ -171,33 +247,50 @@ function openChart(harness, values = [80e6, 140e6, 220e6, 310e6, 420e6, 560e6, 7
   const { win, doc } = harness;
   const mount = doc.createElement('div');
   doc.body.appendChild(mount);
-  const dailyMap = Object.fromEntries(values.map((total, i) => [
-    '2026-12-' + String(i + 1).padStart(2, '0'), { total }
-  ]));
+  const dailyMap = Object.fromEntries(
+    values.map((total, i) => ['2026-12-' + String(i + 1).padStart(2, '0'), { total }])
+  );
   const dates = { firstUseDate: '2026-12-01', todayStr: '2026-12-10' };
-  const ctrl = win.renderProfileHeatmapInto(mount, { ...dates, dailyMap }, { ...dates, lang: 'en' });
-  const q = selector => mount.querySelector(selector);
+  const ctrl = win.renderProfileHeatmapInto(
+    mount,
+    { ...dates, dailyMap },
+    { ...dates, lang: 'en' }
+  );
+  const q = (selector) => mount.querySelector(selector);
   const fields = () => mount.querySelectorAll('[data-om-hm-threshold-input]');
-  const legend = i => q('[data-om-hm-legend-lvl="' + i + '"]');
-  const cell = day => q('[data-om-hm-cell][data-date="2026-12-0' + day + '"]');
+  const legend = (i) => q('[data-om-hm-legend-lvl="' + i + '"]');
+  const cell = (day) => q('[data-om-hm-cell][data-date="2026-12-0' + day + '"]');
   return { mount, ctrl, q, fields, legend, cell };
 }
 
 test('#351: fixed cutoffs survive a change, another change and a new renderer at token precision', () => {
   const h = createHeatmapVmHarness();
-  const { q, ctrl, fields, legend, cell } = openChart(h, [1, 1234567, 1234568, 1234599, 9876543, 9876544]);
+  const { q, ctrl, fields, legend, cell } = openChart(
+    h,
+    [1, 1234567, 1234568, 1234599, 9876543, 9876544]
+  );
   q('[data-om-hm-palette-toggle]').click();
   q('[data-om-hm-threshold-mode="absolute"]').click();
   const exact = [1.234567, 1.234599, 9.876543];
-  fields().forEach((input, i) => { input.value = String(exact[i]); });
+  fields().forEach((input, i) => {
+    input.value = String(exact[i]);
+  });
   fields()[2].dispatchEvent({ type: 'change' });
   assert.deepEqual(Array.from(ctrl.getHeatThresholdConfig().thresholdsM), exact);
-  assert.deepEqual(fields().map(input => input.value), exact.map(String));
+  assert.deepEqual(
+    fields().map((input) => input.value),
+    exact.map(String)
+  );
   fields()[1].dispatchEvent({ type: 'change' });
   assert.deepEqual(Array.from(ctrl.getHeatThresholdConfig().thresholdsM), exact);
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(i => cell(i).getAttribute('data-level')), ['1', '1', '2', '2', '3', '4']);
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((i) => cell(i).getAttribute('data-level')),
+    ['1', '1', '2', '2', '3', '4']
+  );
   assert.match(legend(2).title, /1\.234567M.*1\.234599M/);
-  const fresh = createHeatmapVmHarness({ settings: JSON.parse(JSON.stringify(h.win.__AGContextMeterSettings)) });
+  const fresh = createHeatmapVmHarness({
+    settings: JSON.parse(JSON.stringify(h.win.__AGContextMeterSettings))
+  });
   assert.equal(fresh.lsStore.size, 0);
   const other = openChart(fresh);
   assert.deepEqual(Array.from(other.ctrl.getHeatThresholdConfig().thresholdsM), exact);
@@ -208,7 +301,9 @@ test('#351: fixed cutoffs survive a change, another change and a new renderer at
 
 test('#351: drafts preview locally, commit once and never overwrite a valid cutoff on error', () => {
   const saves = [];
-  const h = createHeatmapVmHarness({ save: payload => saves.push(payload.uiPreferences.heatThresholdConfig) });
+  const h = createHeatmapVmHarness({
+    save: (payload) => saves.push(payload.uiPreferences.heatThresholdConfig)
+  });
   const { ctrl, fields, legend, q, cell } = openChart(h, [2e6, 6e6, 16e6, 60e6]);
   q('[data-om-hm-palette-toggle]').click();
   q('[data-om-hm-threshold-mode="absolute"]').click();
@@ -254,7 +349,6 @@ test('#351: drafts preview locally, commit once and never overwrite a valid cuto
   ctrl.destroy();
 });
 
-
 test('#351: quartiles, ties, zeros and small samples agree with cells and the drawer', () => {
   for (const [amounts, levels, cuts] of [
     [[100, 200, 300, 400, 500, 600, 700, 800, 900], '111223344', [300, 500, 700]],
@@ -263,10 +357,16 @@ test('#351: quartiles, ties, zeros and small samples agree with cells and the dr
     [[0, 3, 15, 60], '0123', [3, 15, 60]],
     [[0, 0], '00', [3, 15, 60]]
   ]) {
-    const { ctrl, q, cell, legend } = openChart(createHeatmapVmHarness(), amounts.map(v => v * 1e6));
+    const { ctrl, q, cell, legend } = openChart(
+      createHeatmapVmHarness(),
+      amounts.map((v) => v * 1e6)
+    );
     q('[data-om-hm-palette-toggle]').click();
     const spec = ctrl.getState().classicScaleSpec;
-    assert.deepEqual(Array.from(spec.cuts), cuts.map(n => n * 1e6));
+    assert.deepEqual(
+      Array.from(spec.cuts),
+      cuts.map((n) => n * 1e6)
+    );
     for (let i = 0; i < amounts.length; i++) {
       assert.equal(cell(i + 1).getAttribute('data-level'), levels[i]);
       assert.equal(cell(i + 1).getAttribute('data-heat-color'), legend(levels[i]).style.background);
@@ -281,19 +381,57 @@ test('#351: quartiles, ties, zeros and small samples agree with cells and the dr
 });
 
 test('#351: every daily and tier view shares the unified scale and legend colors while non-daily views stay clean', () => {
-  const { ctrl, q, legend, mount } = openChart(createHeatmapVmHarness(), [1e8, 2e8, 3e8, 4e8, 5e8, 6e8]);
+  const { ctrl, q, legend, mount } = openChart(
+    createHeatmapVmHarness(),
+    [1e8, 2e8, 3e8, 4e8, 5e8, 6e8]
+  );
   q('[data-om-hm-palette-toggle]').click();
   q('[data-om-hm-threshold-mode="absolute"]').click();
   q('[data-om-hm-threshold-preset="ultra"]').click();
 
   const dailyAndTierViews = [
-    ['day', 'daily_classic', () => q('[data-om-hm-cell][data-date="2026-12-03"]'), () => q('[data-om-hm-cell][data-date="2026-12-09"]')],
-    ['day', 'daily_1', () => q('[data-om-hm-cell][data-date="2026-12-03"]'), () => q('[data-om-hm-cell][data-date="2026-12-09"]')],
-    ['day', 'daily_2', () => q('[data-om-hm-cell][data-date="2026-12-03"]'), () => q('[data-om-hm-cell][data-date="2026-12-09"]')],
-    ['week', 'weekly_1', () => q('[data-om-hm-week-day-cell][data-date="2026-12-03"]'), () => q('[data-om-hm-week-day-cell][data-date="2026-12-09"]')],
-    ['week', 'weekly_2', () => q('[data-om-hm-week-day-cell][data-date="2026-12-03"]'), () => q('[data-om-hm-week-day-cell][data-date="2026-12-09"]')],
-    ['all', 'cum_3', () => q('[data-om-hm-water-cell][data-date="2026-12-03"]'), () => q('[data-om-hm-water-cell][data-date="2026-12-09"]')],
-    ['all', 'cum_4', () => q('[data-om-v-time-cell][data-date="2026-12-03"]'), () => q('[data-om-v-time-cell][data-date="2026-12-09"]')]
+    [
+      'day',
+      'daily_classic',
+      () => q('[data-om-hm-cell][data-date="2026-12-03"]'),
+      () => q('[data-om-hm-cell][data-date="2026-12-09"]')
+    ],
+    [
+      'day',
+      'daily_1',
+      () => q('[data-om-hm-cell][data-date="2026-12-03"]'),
+      () => q('[data-om-hm-cell][data-date="2026-12-09"]')
+    ],
+    [
+      'day',
+      'daily_2',
+      () => q('[data-om-hm-cell][data-date="2026-12-03"]'),
+      () => q('[data-om-hm-cell][data-date="2026-12-09"]')
+    ],
+    [
+      'week',
+      'weekly_1',
+      () => q('[data-om-hm-week-day-cell][data-date="2026-12-03"]'),
+      () => q('[data-om-hm-week-day-cell][data-date="2026-12-09"]')
+    ],
+    [
+      'week',
+      'weekly_2',
+      () => q('[data-om-hm-week-day-cell][data-date="2026-12-03"]'),
+      () => q('[data-om-hm-week-day-cell][data-date="2026-12-09"]')
+    ],
+    [
+      'all',
+      'cum_3',
+      () => q('[data-om-hm-water-cell][data-date="2026-12-03"]'),
+      () => q('[data-om-hm-water-cell][data-date="2026-12-09"]')
+    ],
+    [
+      'all',
+      'cum_4',
+      () => q('[data-om-v-time-cell][data-date="2026-12-03"]'),
+      () => q('[data-om-v-time-cell][data-date="2026-12-09"]')
+    ]
   ];
   for (const [range, subview, getMid, getZero] of dailyAndTierViews) {
     ctrl.setRange(range);
@@ -333,21 +471,42 @@ test('#351: every daily and tier view shares the unified scale and legend colors
   ctrl.destroy();
 });
 
-
-test('#351: the settings store keeps only valid v1 thresholds and preserves unrelated preferences', t => {
+test('#351: the settings store keeps only valid v1 thresholds and preserves unrelated preferences', (t) => {
   const collector = require('../lib/meter-collector');
-  const targetDir = path.join(require('node:os').tmpdir(), 'thresholds-' + require('node:crypto').randomUUID() + '.json');
-  t.after(() => { if (fs.existsSync(targetDir)) fs.unlinkSync(targetDir); });
-  const save = (heatThresholdConfig, extra) => collector.savePluginSettings({
-    uiPreferences: { heatThresholdConfig, ...extra }
-  }, { targetDir });
+  const targetDir = path.join(
+    require('node:os').tmpdir(),
+    'thresholds-' + require('node:crypto').randomUUID() + '.json'
+  );
+  t.after(() => {
+    if (fs.existsSync(targetDir)) fs.unlinkSync(targetDir);
+  });
+  const save = (heatThresholdConfig, extra) =>
+    collector.savePluginSettings(
+      {
+        uiPreferences: { heatThresholdConfig, ...extra }
+      },
+      { targetDir }
+    );
   const load = () => collector.getPluginSettings({ targetDir }).uiPreferences;
   const valid = { mode: 'absolute', thresholdsM: [1.234567, 1.234599, 500] };
   assert.ok(save({ ...valid, extra: 'ignore' }, { heatPreset: 'red' }).ok);
   assert.deepEqual(load().heatThresholdConfig, valid);
-  for (const bad of [null, {}, { ...valid, mode: 'unknown' }, ...[
-    [Symbol('bad'), 2, 4], [1n, 2, 4], [2, 1, 4], [1, 1, 2], [0, 2, 4], [1, 2, 3, 4], [0.0000001, 2, 4], [1, 2, 1e15], [true, 2, 3]
-  ].map(thresholdsM => ({ mode: 'absolute', thresholdsM }))]) {
+  for (const bad of [
+    null,
+    {},
+    { ...valid, mode: 'unknown' },
+    ...[
+      [Symbol('bad'), 2, 4],
+      [1n, 2, 4],
+      [2, 1, 4],
+      [1, 1, 2],
+      [0, 2, 4],
+      [1, 2, 3, 4],
+      [0.0000001, 2, 4],
+      [1, 2, 1e15],
+      [true, 2, 3]
+    ].map((thresholdsM) => ({ mode: 'absolute', thresholdsM }))
+  ]) {
     assert.ok(save(bad, { heatPreset: 'blue' }).ok);
     assert.deepEqual(load().heatThresholdConfig, valid);
     assert.equal(load().heatPreset, 'blue');
@@ -368,7 +527,9 @@ test('#351: recovery ignores corrupt boot preferences or a corrupt cache without
     [good, JSON.stringify({ ...good, thresholdsM: [2, 3, 4] }), good],
     [bad, '{', { mode: 'quantile', thresholdsM: [3, 15, 60] }]
   ]) {
-    const h = createHeatmapVmHarness({ settings: { uiPreferences: { heatThresholdConfig: boot } } });
+    const h = createHeatmapVmHarness({
+      settings: { uiPreferences: { heatThresholdConfig: boot } }
+    });
     h.lsStore.set(key, cache);
     const { ctrl } = openChart(h);
     assert.deepEqual(JSON.parse(JSON.stringify(ctrl.getHeatThresholdConfig())), expected);
@@ -378,7 +539,7 @@ test('#351: recovery ignores corrupt boot preferences or a corrupt cache without
 
 test('#351: mode and cutoff edits reach each mounted calendar once and detach on destroy', () => {
   const saves = [];
-  const h = createHeatmapVmHarness({ save: p => saves.push(p) });
+  const h = createHeatmapVmHarness({ save: (p) => saves.push(p) });
   const a = openChart(h);
   const b = openChart(h);
   a.q('[data-om-hm-palette-toggle]').click();
@@ -386,7 +547,10 @@ test('#351: mode and cutoff edits reach each mounted calendar once and detach on
   for (const [i, chart] of [a, b].entries()) {
     const wrap = chart.mount.children[0];
     const replace = wrap.replaceChildren.bind(wrap);
-    wrap.replaceChildren = (...children) => { renders[i]++; replace(...children); };
+    wrap.replaceChildren = (...children) => {
+      renders[i]++;
+      replace(...children);
+    };
   }
   a.q('[data-om-hm-threshold-mode="absolute"]').click();
   assert.deepEqual(renders, [1, 1]);
@@ -411,35 +575,45 @@ test('#351: mode and cutoff edits reach each mounted calendar once and detach on
   a.ctrl.destroy();
 });
 
-
 test('#351: a late settings response seeds an empty port only before a user edit, and writes are serialized', async () => {
   const saves = [];
   let finish;
-  const pending = new Promise(resolve => { finish = resolve; });
-  const h = createHeatmapVmHarness({ save: payload => {
-    saves.push(payload.uiPreferences.heatThresholdConfig);
-    if (saves.length === 1) return pending;
-    return { ok: true };
-  } });
-  const a = openChart(h);
-  const restore = () => h.sb.restoreAppearancePreferences({
-    heatThresholdConfig: { mode: 'absolute', thresholdsM: [80, 240, 600] }
+  const pending = new Promise((resolve) => {
+    finish = resolve;
   });
+  const h = createHeatmapVmHarness({
+    save: (payload) => {
+      saves.push(payload.uiPreferences.heatThresholdConfig);
+      if (saves.length === 1) return pending;
+      return { ok: true };
+    }
+  });
+  const a = openChart(h);
+  const restore = () =>
+    h.sb.restoreAppearancePreferences({
+      heatThresholdConfig: { mode: 'absolute', thresholdsM: [80, 240, 600] }
+    });
   restore();
   assert.equal(a.legend(4).getAttribute('data-range-label'), 'L4: > 600M');
   assert.equal(saves.length, 0);
-  for (const n of [10, 11, 12]) a.ctrl.setHeatThresholdConfig({ mode: 'absolute', thresholdsM: [n, 15, 20] });
+  for (const n of [10, 11, 12])
+    a.ctrl.setHeatThresholdConfig({ mode: 'absolute', thresholdsM: [n, 15, 20] });
   restore();
 
-  h.win.__AGContextMeterSettings = { uiPreferences: {
-    heatThresholdConfig: { mode: 'absolute', thresholdsM: [80, 240, 600] }
-  } };
+  h.win.__AGContextMeterSettings = {
+    uiPreferences: {
+      heatThresholdConfig: { mode: 'absolute', thresholdsM: [80, 240, 600] }
+    }
+  };
   const b = openChart(h);
   assert.equal(b.ctrl.getHeatThresholdConfig().thresholdsM[0], 12);
   assert.equal(saves.length, 1);
   finish({ ok: true });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(saves.map(x => x.thresholdsM[0]), [10, 12]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    saves.map((x) => x.thresholdsM[0]),
+    [10, 12]
+  );
   const c = openChart(h);
   assert.equal(c.ctrl.getHeatThresholdConfig().thresholdsM[0], 12);
   assert.equal(h.sb.omHmLoadHeatThresholdConfig().thresholdsM[0], 12);
@@ -455,34 +629,47 @@ test('#351: the compact panel follows cutoffs, language and view changes, includ
   const h = createHeatmapVmHarness();
   const { doc, sb } = h;
   const els = {};
-  for (const id of ['h-grid-cols', 'h-months', ...[0, 1, 2, 3, 4].map(i => 'heat-leg-' + i)]) {
+  for (const id of ['h-grid-cols', 'h-months', ...[0, 1, 2, 3, 4].map((i) => 'heat-leg-' + i)]) {
     els[id] = doc.createElement('div');
   }
   const map = {};
   for (let i = 1; i <= 8; i++) map['2026-12-0' + i] = { total: i * 100e6 };
-  const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+  const addDays = (date, days) =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
   const start = new Date(2026, 0, 1);
   const end = addDays(start, 363);
   const palette = ['#999999', '#111111', '#222222', '#333333', '#444444'];
   Object.assign(sb, {
-    el: id => els[id],
+    el: (id) => els[id],
     ANTIGRAVITY_TOKEN_DATA: { dailyMap: map },
     getEffectiveHeatmapScale: () => palette,
     getLvl: () => 4,
     getContinuousHeatColor: () => '#abcdef',
-    t: key => key === 'composer.daily.rowTokens' ? 'Tokens' : sb.currentPanelLanguage + ' ' + key,
+    t: (key) =>
+      key === 'composer.daily.rowTokens' ? 'Tokens' : sb.currentPanelLanguage + ' ' + key,
     currentPanelLanguage: 'en',
     activeHeatView: 'daily',
     addDays,
     formatLocalYmd: sb.omHmFormatYmd,
     computeTimelineWindow: () => ({ today: end, winStart: start, winEnd: end, totalDays: 364 }),
-    updateSummaryBar() {}, hidePopover() {}, updateHeatTabThumb() {}, renderHeatmapWeekly() {}
+    updateSummaryBar() {},
+    hidePopover() {},
+    updateHeatTabThumb() {},
+    renderHeatmapWeekly() {}
   });
   const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  const render = main.slice(main.indexOf('  function renderActiveHeatView('), main.indexOf('  function switchHeatView('));
+  const render = main.slice(
+    main.indexOf('  function renderActiveHeatView('),
+    main.indexOf('  function switchHeatView(')
+  );
   vm.runInContext(render, sb);
-  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'), 'utf8');
-  vm.runInNewContext('renderHeatmapGrid();\n' + source + '\nfunction updateSummaryBar() {}', { ...sb });
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'heatmap.js'),
+    'utf8'
+  );
+  vm.runInNewContext('renderHeatmapGrid();\n' + source + '\nfunction updateSummaryBar() {}', {
+    ...sb
+  });
   sb.renderActiveHeatView();
   const legend = els['heat-leg-4'];
   const first = els['h-grid-cols'].querySelector('[data-date="2026-12-01"]');
@@ -504,8 +691,9 @@ test('#351: the compact panel follows cutoffs, language and view changes, includ
   sb.renderActiveHeatView();
   assert.match(legend.title, /600M Tokens/);
   chart.ctrl.setHeatThresholdConfig({ mode: 'quantile', thresholdsM: [3, 15, 60] });
-  sb.ANTIGRAVITY_TOKEN_DATA.dailyMap = Object.fromEntries([1, 1, 1, 1, 8].map((total, i) =>
-    ['2026-12-0' + (i + 1), { total: total * 1e6 }]));
+  sb.ANTIGRAVITY_TOKEN_DATA.dailyMap = Object.fromEntries(
+    [1, 1, 1, 1, 8].map((total, i) => ['2026-12-0' + (i + 1), { total: total * 1e6 }])
+  );
   sb.renderActiveHeatView();
   assert.match(els['heat-leg-2'].title, /· ∅$/u);
   sb.ANTIGRAVITY_TOKEN_DATA.dailyMap = { '2026-12-01': { total: 1e6 } };
@@ -535,7 +723,10 @@ test('#351: a cutoff after a palette change uses current colors, live-syncs week
   a.fields()[0].dispatchEvent({ type: 'change' });
   assert.equal(bWeek.ctrl.getHeatThresholdConfig().thresholdsM[0], 1.5);
   assert.equal(bWeek.legend(1).getAttribute('data-range-label'), 'L1: >0 – 1.5M');
-  assert.equal(bWeek.q('[data-om-hm-week-day-cell][data-date="2026-12-01"]').getAttribute('data-level'), '2');
+  assert.equal(
+    bWeek.q('[data-om-hm-week-day-cell][data-date="2026-12-01"]').getAttribute('data-level'),
+    '2'
+  );
   assert.equal(bMonth.ctrl.getHeatThresholdConfig().thresholdsM[0], 1.5);
   assert.ok(bMonth.legend(4) === beforeMonth);
   bMonth.ctrl.setRange('day');
@@ -547,10 +738,10 @@ test('#351: a cutoff after a palette change uses current colors, live-syncs week
 
 test('#351: keyboard focus follows the selected mode, presets replace a draft without committing it, and IME Enter is ignored', () => {
   const saves = [];
-  const h = createHeatmapVmHarness({ save: p => saves.push(p) });
+  const h = createHeatmapVmHarness({ save: (p) => saves.push(p) });
   const { q, ctrl, fields } = openChart(h);
   q('[data-om-hm-palette-toggle]').click();
-  const mode = name => q('[data-om-hm-threshold-mode="' + name + '"]');
+  const mode = (name) => q('[data-om-hm-threshold-mode="' + name + '"]');
   mode('absolute').focus();
   mode('absolute').click();
   assert.ok(h.doc.activeElement === mode('absolute'));
@@ -562,11 +753,20 @@ test('#351: keyboard focus follows the selected mode, presets replace a draft wi
   assert.equal(saves.length, 1);
   const preset = q('[data-om-hm-threshold-preset="ultra"]');
   let prevented = false;
-  preset.dispatchEvent({ type: 'mousedown', button: 0, preventDefault() { prevented = true; } });
+  preset.dispatchEvent({
+    type: 'mousedown',
+    button: 0,
+    preventDefault() {
+      prevented = true;
+    }
+  });
   if (!prevented) input.dispatchEvent({ type: 'change' });
   preset.click();
   assert.equal(saves.length, 2);
-  assert.deepEqual(fields().map(x => x.value), ['80', '240', '600']);
+  assert.deepEqual(
+    fields().map((x) => x.value),
+    ['80', '240', '600']
+  );
   assert.ok(fields()[0] === input);
   assert.ok(h.doc.activeElement === preset);
   input.focus();
@@ -601,20 +801,31 @@ test('#351: drawer rounds typical computed cutoffs only, keeping exact hover tex
 
 test('#351: clicking automatic mode commits a valid outstanding draft with a single write', () => {
   const saves = [];
-  const h = createHeatmapVmHarness({ save: p => saves.push(p.uiPreferences.heatThresholdConfig) });
+  const h = createHeatmapVmHarness({
+    save: (p) => saves.push(p.uiPreferences.heatThresholdConfig)
+  });
   const { q, ctrl, fields } = openChart(h);
   q('[data-om-hm-palette-toggle]').click();
-  const mode = name => q('[data-om-hm-threshold-mode="' + name + '"]');
+  const mode = (name) => q('[data-om-hm-threshold-mode="' + name + '"]');
   mode('absolute').click();
   const input = fields()[0];
   input.focus();
   input.value = '2.75';
   input.dispatchEvent({ type: 'input' });
   let prevented = false;
-  mode('quantile').dispatchEvent({ type: 'mousedown', button: 0, preventDefault() { prevented = true; } });
+  mode('quantile').dispatchEvent({
+    type: 'mousedown',
+    button: 0,
+    preventDefault() {
+      prevented = true;
+    }
+  });
   if (!prevented) input.dispatchEvent({ type: 'change' });
   mode('quantile').click();
-  assert.deepEqual(saves.map(c => c.mode), ['absolute', 'quantile']);
+  assert.deepEqual(
+    saves.map((c) => c.mode),
+    ['absolute', 'quantile']
+  );
   assert.equal(saves[1].thresholdsM[0], 2.75);
   assert.ok(h.doc.activeElement === mode('quantile'));
   ctrl.destroy();
@@ -623,21 +834,25 @@ test('#351: clicking automatic mode commits a valid outstanding draft with a sin
 test('#351: failed settings writes cannot stall the queue and a later acknowledged edit permits fresh host updates', async () => {
   const saved = [];
   let fail;
-  const first = new Promise((_, reject) => { fail = reject; });
-  const h = createHeatmapVmHarness({ save: p => {
-    saved.push(p.uiPreferences.heatThresholdConfig.thresholdsM[0]);
-    return saved.length === 1 ? first : Promise.resolve({ ok: true });
-  } });
+  const first = new Promise((_, reject) => {
+    fail = reject;
+  });
+  const h = createHeatmapVmHarness({
+    save: (p) => {
+      saved.push(p.uiPreferences.heatThresholdConfig.thresholdsM[0]);
+      return saved.length === 1 ? first : Promise.resolve({ ok: true });
+    }
+  });
   h.sb.userActionSeq = 0;
   const { ctrl } = openChart(h);
-  const fixed = n => ({ mode: 'absolute', thresholdsM: [n, 15, 60] });
+  const fixed = (n) => ({ mode: 'absolute', thresholdsM: [n, 15, 60] });
   ctrl.setHeatThresholdConfig(fixed(2));
   ctrl.setHeatThresholdConfig(fixed(3));
   h.sb.restoreAppearancePreferences({ heatThresholdConfig: fixed(4) });
   assert.equal(ctrl.getHeatThresholdConfig().thresholdsM[0], 3);
   const pendingSequence = h.sb.userActionSeq;
   fail(Error('offline'));
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(saved, [2, 3]);
   assert.ok(h.sb.userActionSeq > pendingSequence);
   h.sb.restoreAppearancePreferences({ heatThresholdConfig: fixed(5) });
@@ -649,8 +864,12 @@ test('#351: every additional locale resolves the invalid cutoff copy through the
   const h = createHeatmapVmHarness();
   const root = path.join(__dirname, '..', 'src', 'renderer');
   const locales = {};
-  for (const file of fs.readdirSync(path.join(root, 'locales')).filter(f => f.endsWith('.json'))) {
-    locales[file.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(root, 'locales', file), 'utf8'));
+  for (const file of fs
+    .readdirSync(path.join(root, 'locales'))
+    .filter((f) => f.endsWith('.json'))) {
+    locales[file.slice(0, -5)] = JSON.parse(
+      fs.readFileSync(path.join(root, 'locales', file), 'utf8')
+    );
   }
   h.sb.globalThis.__AG_IDE_PANEL_LOCALES__ = locales;
   vm.runInContext(fs.readFileSync(path.join(root, 'i18n.js'), 'utf8'), h.sb);
@@ -661,21 +880,22 @@ test('#351: every additional locale resolves the invalid cutoff copy through the
   }
 });
 
-
 test('#351: an explicit repeat after an offline failure retries once and allows the next host update', async () => {
   const values = [];
-  const h = createHeatmapVmHarness({ save: ({ uiPreferences }) => {
-    values.push(uiPreferences.heatThresholdConfig.thresholdsM[0]);
-    return Promise.resolve({ ok: values.length > 1 });
-  } });
+  const h = createHeatmapVmHarness({
+    save: ({ uiPreferences }) => {
+      values.push(uiPreferences.heatThresholdConfig.thresholdsM[0]);
+      return Promise.resolve({ ok: values.length > 1 });
+    }
+  });
   const { ctrl } = openChart(h);
-  const fixed = n => ({ mode: 'absolute', thresholdsM: [n, 15, 60] });
+  const fixed = (n) => ({ mode: 'absolute', thresholdsM: [n, 15, 60] });
   ctrl.setHeatThresholdConfig(fixed(2));
   ctrl.setHeatThresholdConfig(fixed(2));
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(values, [2], 'no duplicate while awaiting acknowledgement');
   ctrl.setHeatThresholdConfig(fixed(2));
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   ctrl.setHeatThresholdConfig(fixed(2));
   assert.deepEqual(values, [2, 2], 'a successful repeat is not saved twice');
   h.sb.restoreAppearancePreferences({ heatThresholdConfig: fixed(4) });
@@ -685,14 +905,16 @@ test('#351: an explicit repeat after an offline failure retries once and allows 
 
 test('#351: clicking the selected quantile button retries a failed mode write just once', async () => {
   const modes = [];
-  const h = createHeatmapVmHarness({ save: ({ uiPreferences }) => {
-    modes.push(uiPreferences.heatThresholdConfig.mode);
-    return Promise.resolve({ ok: modes.length !== 2 });
-  } });
+  const h = createHeatmapVmHarness({
+    save: ({ uiPreferences }) => {
+      modes.push(uiPreferences.heatThresholdConfig.mode);
+      return Promise.resolve({ ok: modes.length !== 2 });
+    }
+  });
   const { q, ctrl } = openChart(h);
   q('[data-om-hm-palette-toggle]').click();
-  const button = mode => q('[data-om-hm-threshold-mode="' + mode + '"]');
-  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const button = (mode) => q('[data-om-hm-threshold-mode="' + mode + '"]');
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
   button('absolute').click();
   await settle();
   button('quantile').click();
@@ -702,7 +924,9 @@ test('#351: clicking the selected quantile button retries a failed mode write ju
   await settle();
   button('quantile').click();
   assert.deepEqual(modes, ['absolute', 'quantile', 'quantile']);
-  h.sb.restoreAppearancePreferences({ heatThresholdConfig: { mode: 'absolute', thresholdsM: [4, 15, 60] } });
+  h.sb.restoreAppearancePreferences({
+    heatThresholdConfig: { mode: 'absolute', thresholdsM: [4, 15, 60] }
+  });
   assert.equal(ctrl.getHeatThresholdConfig().mode, 'absolute');
   ctrl.destroy();
 });
@@ -728,31 +952,48 @@ test('#351: a hidden classic grid opens on recent days and retains a manual scro
   const hTrailing = createHeatmapVmHarness();
   let resizeTrailing;
   hTrailing.sb.ResizeObserver = class {
-    constructor(callback) { resizeTrailing = callback; }
+    constructor(callback) {
+      resizeTrailing = callback;
+    }
     observe() {}
     disconnect() {}
   };
   const mountT = hTrailing.doc.createElement('div');
   hTrailing.doc.body.appendChild(mountT);
-  const ctrlT = hTrailing.win.renderProfileHeatmapInto(mountT, {
-    firstUseDate: '2025-11-01', todayStr: '2026-12-10',
-    dailyMap: { '2025-11-01': { total: 80e6 }, '2026-12-10': { total: 120e6 } }
-  }, { firstUseDate: '2025-11-01', todayStr: '2026-12-10', lang: 'en' });
+  const ctrlT = hTrailing.win.renderProfileHeatmapInto(
+    mountT,
+    {
+      firstUseDate: '2025-11-01',
+      todayStr: '2026-12-10',
+      dailyMap: { '2025-11-01': { total: 80e6 }, '2026-12-10': { total: 120e6 } }
+    },
+    { firstUseDate: '2025-11-01', todayStr: '2026-12-10', lang: 'en' }
+  );
   const gridT = () => mountT.querySelector('[data-om-v-classic-scroll]');
   gridT().scrollLeft = 0;
   gridT().scrollWidth = 680;
   resizeTrailing();
-  assert.equal(gridT().scrollLeft, 680, 'trailing >1-year classic grid must scroll to right edge for recent days');
+  assert.equal(
+    gridT().scrollLeft,
+    680,
+    'trailing >1-year classic grid must scroll to right edge for recent days'
+  );
   gridT().scrollLeft = 115;
   resizeTrailing();
   ctrlT.setHeatThresholdConfig({ mode: 'absolute' });
-  assert.equal(gridT().scrollLeft, 115, 'trailing classic grid must retain manual scroll across mode switches');
+  assert.equal(
+    gridT().scrollLeft,
+    115,
+    'trailing classic grid must retain manual scroll across mode switches'
+  );
   ctrlT.destroy();
 
   const h = createHeatmapVmHarness();
   let resize;
   h.sb.ResizeObserver = class {
-    constructor(callback) { resize = callback; }
+    constructor(callback) {
+      resize = callback;
+    }
     observe() {}
     disconnect() {}
   };
@@ -762,33 +1003,50 @@ test('#351: a hidden classic grid opens on recent days and retains a manual scro
   grid().clientWidth = 360;
   grid().scrollWidth = 680;
   resize();
-  assert.equal(grid().scrollLeft, 0, 'new-user left-aligned classic grid must stay at 0 rather than scrolling into future blanks');
+  assert.equal(
+    grid().scrollLeft,
+    0,
+    'new-user left-aligned classic grid must stay at 0 rather than scrolling into future blanks'
+  );
   grid().scrollLeft = 115;
   resize();
   ctrl.setHeatThresholdConfig({ mode: 'absolute' });
-  assert.equal(grid().scrollLeft, 115, 'left-aligned classic grid must retain manual scroll position');
+  assert.equal(
+    grid().scrollLeft,
+    115,
+    'left-aligned classic grid must retain manual scroll position'
+  );
   ctrl.destroy();
 
   const hMid = createHeatmapVmHarness();
   let resizeMid;
   hMid.sb.ResizeObserver = class {
-    constructor(callback) { resizeMid = callback; }
+    constructor(callback) {
+      resizeMid = callback;
+    }
     observe() {}
     disconnect() {}
   };
   const mountM = hMid.doc.createElement('div');
   hMid.doc.body.appendChild(mountM);
-  const ctrlM = hMid.win.renderProfileHeatmapInto(mountM, {
-    firstUseDate: '2026-03-01', todayStr: '2026-12-10',
-    dailyMap: { '2026-03-01': { total: 50e6 }, '2026-12-10': { total: 200e6 } }
-  }, { firstUseDate: '2026-03-01', todayStr: '2026-12-10', lang: 'en' });
+  const ctrlM = hMid.win.renderProfileHeatmapInto(
+    mountM,
+    {
+      firstUseDate: '2026-03-01',
+      todayStr: '2026-12-10',
+      dailyMap: { '2026-03-01': { total: 50e6 }, '2026-12-10': { total: 200e6 } }
+    },
+    { firstUseDate: '2026-03-01', todayStr: '2026-12-10', lang: 'en' }
+  );
   const gridM = () => mountM.querySelector('[data-om-v-classic-scroll]');
   gridM().scrollLeft = 0;
   gridM().clientWidth = 360;
   gridM().scrollWidth = 680;
   resizeMid();
-  assert.ok(gridM().scrollLeft > 100 && gridM().scrollLeft < 320,
-    `9-month narrow classic grid should bring today into view without trailing future blanks (got ${gridM().scrollLeft})`);
+  assert.ok(
+    gridM().scrollLeft > 100 && gridM().scrollLeft < 320,
+    `9-month narrow classic grid should bring today into view without trailing future blanks (got ${gridM().scrollLeft})`
+  );
   ctrlM.destroy();
 });
 
@@ -801,10 +1059,15 @@ test('#351: daily_1 (19W + 90d microbars) and daily_2 (4-month Bento) follow exa
   q('[data-om-hm-threshold-mode="absolute"]').click();
   const exact = [1.234567, 1.234599, 9.876543];
   const input0 = fields()[0];
-  fields().forEach((inp, i) => { inp.value = String(exact[i]); });
+  fields().forEach((inp, i) => {
+    inp.value = String(exact[i]);
+  });
   input0.dispatchEvent({ type: 'input' });
   assert.ok(fields()[0] === input0, 'daily_1 preview keeps input DOM mounted');
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(i => cell(i).getAttribute('data-level')), ['1', '1', '2', '2', '3', '4']);
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((i) => cell(i).getAttribute('data-level')),
+    ['1', '1', '2', '2', '3', '4']
+  );
   for (let i = 1; i <= 6; i++) {
     const lvl = cell(i).getAttribute('data-level');
     assert.equal(cell(i).style.backgroundColor, `var(--om-hm-lvl-${lvl})`);
@@ -813,8 +1076,14 @@ test('#351: daily_1 (19W + 90d microbars) and daily_2 (4-month Bento) follow exa
     assert.equal(bar.getAttribute('data-level'), lvl);
     assert.equal(bar.getAttribute('data-heat-color'), legend(lvl).style.background);
   }
-  assert.equal(q('[data-om-hm-micro-bar][data-date="2026-12-03"]').style.backgroundColor, 'var(--om-hm-lvl-2)');
-  assert.equal(q('[data-om-hm-micro-bar][data-date="2026-12-06"]').style.backgroundColor, 'var(--om-v-peak)');
+  assert.equal(
+    q('[data-om-hm-micro-bar][data-date="2026-12-03"]').style.backgroundColor,
+    'var(--om-hm-lvl-2)'
+  );
+  assert.equal(
+    q('[data-om-hm-micro-bar][data-date="2026-12-06"]').style.backgroundColor,
+    'var(--om-v-peak)'
+  );
   cell(3).click();
   assert.match(q('[data-om-v-banner]').textContent, /L2/);
   input0.value = '1.23457';
@@ -827,13 +1096,22 @@ test('#351: daily_1 (19W + 90d microbars) and daily_2 (4-month Bento) follow exa
   assert.match(q('[data-om-v-banner]').textContent, /L1/);
   input0.value = String(exact[0]);
   fields()[2].dispatchEvent({ type: 'change' });
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(i => cell(i).getAttribute('data-level')), ['1', '1', '2', '2', '3', '4']);
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((i) => cell(i).getAttribute('data-level')),
+    ['1', '1', '2', '2', '3', '4']
+  );
   q('[data-om-hm-preset="green"]').click();
   assert.equal(cell(3).getAttribute('data-heat-color'), legend(2).style.background);
-  assert.equal(q('[data-om-hm-micro-bar][data-date="2026-12-03"]').getAttribute('data-heat-color'), legend(2).style.background);
+  assert.equal(
+    q('[data-om-hm-micro-bar][data-date="2026-12-03"]').getAttribute('data-heat-color'),
+    legend(2).style.background
+  );
 
   ctrl.setSubview('day', 'daily_2');
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(i => cell(i).getAttribute('data-level')), ['1', '1', '2', '2', '3', '4']);
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((i) => cell(i).getAttribute('data-level')),
+    ['1', '1', '2', '2', '3', '4']
+  );
   for (let i = 1; i <= 6; i++) {
     const lvl = cell(i).getAttribute('data-level');
     assert.equal(cell(i).style.backgroundColor, `var(--om-hm-lvl-${lvl})`);
@@ -871,21 +1149,29 @@ test('#351: weekly_1, weekly_2 and cum_3 daily cells follow unified cutoffs, liv
     b.ctrl.setSubview(range, subview);
     a.ctrl.setHeatThresholdConfig({ mode: 'absolute', thresholdsM: [3, 15, 60] });
     assert.deepEqual(
-      [1, 2, 3, 4, 5, 6].map(d => a.q(`${selPrefix}[data-date="2026-12-0${d}"]`).getAttribute('data-level')),
+      [1, 2, 3, 4, 5, 6].map((d) =>
+        a.q(`${selPrefix}[data-date="2026-12-0${d}"]`).getAttribute('data-level')
+      ),
       ['1', '2', '3', '4', '4', '4'],
       subview
     );
     assert.deepEqual(
-      [1, 2, 3, 4, 5, 6].map(d => b.q(`${selPrefix}[data-date="2026-12-0${d}"]`).getAttribute('data-level')),
+      [1, 2, 3, 4, 5, 6].map((d) =>
+        b.q(`${selPrefix}[data-date="2026-12-0${d}"]`).getAttribute('data-level')
+      ),
       ['1', '2', '3', '4', '4', '4'],
       subview + ' peer'
     );
     const inp0 = a.fields()[0];
-    a.fields().forEach((el, i) => { el.value = String([80, 240, 600][i]); });
+    a.fields().forEach((el, i) => {
+      el.value = String([80, 240, 600][i]);
+    });
     inp0.dispatchEvent({ type: 'input' });
     assert.ok(a.fields()[0] === inp0, subview + ' keeps input mounted');
     assert.deepEqual(
-      [1, 2, 3, 4, 5, 6].map(d => a.q(`${selPrefix}[data-date="2026-12-0${d}"]`).getAttribute('data-level')),
+      [1, 2, 3, 4, 5, 6].map((d) =>
+        a.q(`${selPrefix}[data-date="2026-12-0${d}"]`).getAttribute('data-level')
+      ),
       ['1', '1', '1', '2', '2', '3'],
       subview + ' draft'
     );
@@ -893,8 +1179,16 @@ test('#351: weekly_1, weekly_2 and cum_3 daily cells follow unified cutoffs, liv
     assert.equal(cell4.style.backgroundColor, 'var(--om-hm-lvl-2)', subview);
     assert.equal(cell4.getAttribute('data-heat-color'), a.legend(2).style.background, subview);
     a.fields()[2].dispatchEvent({ type: 'change' });
-    assert.equal(b.q(`${selPrefix}[data-date="2026-12-06"]`).getAttribute('data-level'), '3', subview + ' peer synced');
-    assert.equal(b.legend(4).getAttribute('data-range-label'), 'L4: > 600M', subview + ' peer legend');
+    assert.equal(
+      b.q(`${selPrefix}[data-date="2026-12-06"]`).getAttribute('data-level'),
+      '3',
+      subview + ' peer synced'
+    );
+    assert.equal(
+      b.legend(4).getAttribute('data-range-label'),
+      'L4: > 600M',
+      subview + ' peer legend'
+    );
   }
   a.ctrl.destroy();
   b.ctrl.destroy();
@@ -910,15 +1204,23 @@ test('#351: cum_4 Usage Tiers align with absolute/quantile cutoffs, exact bounda
   q('[data-om-hm-threshold-mode="absolute"]').click();
 
   const exact = [1.234567, 1.234599, 9.876543];
-  fields().forEach((inp, i) => { inp.value = String(exact[i]); });
+  fields().forEach((inp, i) => {
+    inp.value = String(exact[i]);
+  });
   fields()[2].dispatchEvent({ type: 'change' });
 
-  const bucket = id => q(`[data-om-v-bucket="${id}"]`);
+  const bucket = (id) => q(`[data-om-v-bucket="${id}"]`);
   const allBuckets = mount.querySelectorAll('[data-om-v-bucket]');
   assert.equal(allBuckets.length, 4);
   const expectedTotal = values.reduce((a, b) => a + b, 0);
-  assert.equal(allBuckets.reduce((s, el) => s + Number(el.getAttribute('data-bucket-tokens')), 0), expectedTotal);
-  assert.equal(allBuckets.reduce((s, el) => s + Number(el.getAttribute('data-bucket-days')), 0), 10);
+  assert.equal(
+    allBuckets.reduce((s, el) => s + Number(el.getAttribute('data-bucket-tokens')), 0),
+    expectedTotal
+  );
+  assert.equal(
+    allBuckets.reduce((s, el) => s + Number(el.getAttribute('data-bucket-days')), 0),
+    10
+  );
 
   assert.equal(bucket('burst').getAttribute('data-bucket-days'), '1');
   assert.equal(bucket('burst').getAttribute('data-bucket-tokens'), String(9876544));
@@ -954,7 +1256,11 @@ test('#351: cum_4 Usage Tiers align with absolute/quantile cutoffs, exact bounda
   inp2.value = '10';
   inp2.dispatchEvent({ type: 'input' });
   assert.ok(fields()[2] === inp2, 'cum_4 live preview keeps input DOM mounted');
-  assert.equal(bucket('high').getAttribute('data-bucket-days'), '3', '9.876544M moves into high when T3=10M');
+  assert.equal(
+    bucket('high').getAttribute('data-bucket-days'),
+    '3',
+    '9.876544M moves into high when T3=10M'
+  );
   assert.equal(bucket('burst').getAttribute('data-bucket-days'), '0');
   assert.equal(q('[data-om-v-time-cell][data-date="2026-12-06"]').style.opacity, '1');
   inp2.value = '0.5';
@@ -963,25 +1269,33 @@ test('#351: cum_4 Usage Tiers align with absolute/quantile cutoffs, exact bounda
   assert.equal(q('[data-om-v-time-cell][data-date="2026-12-06"]').style.opacity, '0.15');
 
   q('[data-om-hm-threshold-mode="quantile"]').click();
-  ctrl.update({
-    firstUseDate: '2026-12-01',
-    todayStr: '2026-12-05',
-    dailyMap: Object.fromEntries([100e6, 100e6, 100e6, 100e6, 200e6].map((total, i) => [`2026-12-0${i + 1}`, { total }]))
-  }, { firstUseDate: '2026-12-01', todayStr: '2026-12-05' });
+  ctrl.update(
+    {
+      firstUseDate: '2026-12-01',
+      todayStr: '2026-12-05',
+      dailyMap: Object.fromEntries(
+        [100e6, 100e6, 100e6, 100e6, 200e6].map((total, i) => [`2026-12-0${i + 1}`, { total }])
+      )
+    },
+    { firstUseDate: '2026-12-01', todayStr: '2026-12-05' }
+  );
   assert.equal(bucket('high').getAttribute('data-range-label'), '∅');
   assert.equal(bucket('high').getAttribute('data-bucket-days'), '0');
   assert.equal(bucket('burst').getAttribute('data-bucket-days'), '1');
   assert.equal(bucket('normal').getAttribute('data-bucket-days'), '4');
 
-  ctrl.update({
-    firstUseDate: '2026-12-01',
-    todayStr: '2026-12-04',
-    dailyMap: {
-      '2026-12-01': { total: 3e6 },
-      '2026-12-02': { total: 15e6 },
-      '2026-12-03': { total: 60e6 }
-    }
-  }, { firstUseDate: '2026-12-01', todayStr: '2026-12-04' });
+  ctrl.update(
+    {
+      firstUseDate: '2026-12-01',
+      todayStr: '2026-12-04',
+      dailyMap: {
+        '2026-12-01': { total: 3e6 },
+        '2026-12-02': { total: 15e6 },
+        '2026-12-03': { total: 60e6 }
+      }
+    },
+    { firstUseDate: '2026-12-01', todayStr: '2026-12-04' }
+  );
   assert.equal(ctrl.getState().classicScaleSpec.fallbackToAbsolute, true);
   assert.equal(bucket('burst').getAttribute('data-range-label'), '> 60M');
   assert.equal(bucket('burst').getAttribute('data-bucket-days'), '0');
@@ -997,35 +1311,55 @@ test('#351: compact monthly heatmap follows unified cutoffs, exact precision, le
   const h = createHeatmapVmHarness();
   const { doc, sb } = h;
   const els = {};
-  for (const id of ['h-grid-cols', 'h-months', 'h-monthly-box', 'h-scroll-box', ...[0, 1, 2, 3, 4].map(i => 'heat-leg-' + i)]) {
+  for (const id of [
+    'h-grid-cols',
+    'h-months',
+    'h-monthly-box',
+    'h-scroll-box',
+    ...[0, 1, 2, 3, 4].map((i) => 'heat-leg-' + i)
+  ]) {
     els[id] = doc.createElement('div');
   }
   const map = {};
   for (let i = 1; i <= 8; i++) map['2026-12-0' + i] = { total: i * 100e6 };
-  const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+  const addDays = (date, days) =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
   const start = new Date(2026, 0, 1);
   const end = new Date(2026, 11, 20);
   const palette = ['#999999', '#111111', '#222222', '#333333', '#444444'];
   Object.assign(sb, {
-    el: id => els[id],
+    el: (id) => els[id],
     ANTIGRAVITY_TOKEN_DATA: { dailyMap: map },
     getEffectiveHeatmapScale: () => palette,
     getLvl: () => 4,
     getContinuousHeatColor: () => '#abcdef',
-    t: key => key === 'composer.daily.rowTokens' ? 'Tokens' : sb.currentPanelLanguage + ' ' + key,
+    t: (key) =>
+      key === 'composer.daily.rowTokens' ? 'Tokens' : sb.currentPanelLanguage + ' ' + key,
     currentPanelLanguage: 'en',
     activeHeatView: 'monthly',
     heatMonthOffset: 0,
     addDays,
     formatLocalYmd: sb.omHmFormatYmd,
-    computeTimelineWindow: () => ({ today: end, winStart: start, winEnd: end, totalDays: 364, firstStr: '2026-12-01' }),
-    updateSummaryBar() {}, hidePopover() {}, updateHeatTabThumb() {}, renderHeatmapWeekly() {}
+    computeTimelineWindow: () => ({
+      today: end,
+      winStart: start,
+      winEnd: end,
+      totalDays: 364,
+      firstStr: '2026-12-01'
+    }),
+    updateSummaryBar() {},
+    hidePopover() {},
+    updateHeatTabThumb() {},
+    renderHeatmapWeekly() {}
   });
   const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  const render = main.slice(main.indexOf('  function renderActiveHeatView('), main.indexOf('  function switchHeatView('));
+  const render = main.slice(
+    main.indexOf('  function renderActiveHeatView('),
+    main.indexOf('  function switchHeatView(')
+  );
   vm.runInContext(render, sb);
-  const legend = i => els['heat-leg-' + i];
-  const monthCell = d => els['h-monthly-box'].querySelector('[data-date="2026-12-0' + d + '"]');
+  const legend = (i) => els['heat-leg-' + i];
+  const monthCell = (d) => els['h-monthly-box'].querySelector('[data-date="2026-12-0' + d + '"]');
 
   sb.renderActiveHeatView();
   assert.equal(monthCell(1).getAttribute('data-level'), '1');
@@ -1057,8 +1391,14 @@ test('#351: compact monthly heatmap follows unified cutoffs, exact precision, le
     '2026-12-04': { total: 9876543 },
     '2026-12-05': { total: 9876544 }
   };
-  chart.ctrl.setHeatThresholdConfig({ mode: 'absolute', thresholdsM: [1.234567, 1.234599, 9.876543] });
-  assert.deepEqual([1, 2, 3, 4, 5].map(d => monthCell(d).getAttribute('data-level')), ['1', '2', '2', '3', '4']);
+  chart.ctrl.setHeatThresholdConfig({
+    mode: 'absolute',
+    thresholdsM: [1.234567, 1.234599, 9.876543]
+  });
+  assert.deepEqual(
+    [1, 2, 3, 4, 5].map((d) => monthCell(d).getAttribute('data-level')),
+    ['1', '2', '2', '3', '4']
+  );
   assert.match(legend(2).title, /1\.234567M – 1\.234599M/);
   sb.ANTIGRAVITY_TOKEN_DATA.dailyMap = map;
   chart.ctrl.setHeatThresholdConfig({ mode: 'absolute', thresholdsM: [80, 240, 600] });
@@ -1072,8 +1412,9 @@ test('#351: compact monthly heatmap follows unified cutoffs, exact precision, le
   assert.match(legend(4).title, /600M Tokens/);
 
   chart.ctrl.setHeatThresholdConfig({ mode: 'quantile', thresholdsM: [3, 15, 60] });
-  sb.ANTIGRAVITY_TOKEN_DATA.dailyMap = Object.fromEntries([1, 1, 1, 1, 8].map((total, i) =>
-    ['2026-12-0' + (i + 1), { total: total * 1e6 }]));
+  sb.ANTIGRAVITY_TOKEN_DATA.dailyMap = Object.fromEntries(
+    [1, 1, 1, 1, 8].map((total, i) => ['2026-12-0' + (i + 1), { total: total * 1e6 }])
+  );
   sb.renderActiveHeatView();
   assert.match(legend(2).title, /· ∅$/u);
   sb.ANTIGRAVITY_TOKEN_DATA.dailyMap = { '2026-12-01': { total: 1e6 } };
@@ -1087,8 +1428,12 @@ test('#351: narrow widths, light/dark themes and all 21 locales (including RTL a
   const h = createHeatmapVmHarness({ width: 380 });
   const root = path.join(__dirname, '..', 'src', 'renderer');
   const locales = {};
-  for (const file of fs.readdirSync(path.join(root, 'locales')).filter(f => f.endsWith('.json'))) {
-    locales[file.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(root, 'locales', file), 'utf8'));
+  for (const file of fs
+    .readdirSync(path.join(root, 'locales'))
+    .filter((f) => f.endsWith('.json'))) {
+    locales[file.slice(0, -5)] = JSON.parse(
+      fs.readFileSync(path.join(root, 'locales', file), 'utf8')
+    );
   }
   h.sb.globalThis.__AG_IDE_PANEL_LOCALES__ = locales;
   vm.runInContext(fs.readFileSync(path.join(root, 'i18n.js'), 'utf8'), h.sb);
@@ -1096,34 +1441,54 @@ test('#351: narrow widths, light/dark themes and all 21 locales (including RTL a
   const { doc, win } = h;
   const mount = doc.createElement('div');
   doc.body.appendChild(mount);
-  const dailyMap = Object.fromEntries([10e6, 30e6, 80e6, 200e6, 500e6].map((total, i) => [
-    '2026-12-0' + (i + 1), { total }
-  ]));
-  const ctrl = win.renderProfileHeatmapInto(mount, { firstUseDate: '2026-12-01', todayStr: '2026-12-07', dailyMap }, {
-    firstUseDate: '2026-12-01',
-    todayStr: '2026-12-07',
-    lang: 'ar',
-    theme: 'light',
-    range: 'all',
-    subviews: { all: 'cum_4' },
-    heatThresholdConfig: { mode: 'absolute', thresholdsM: [20, 100, 300] }
-  });
+  const dailyMap = Object.fromEntries(
+    [10e6, 30e6, 80e6, 200e6, 500e6].map((total, i) => ['2026-12-0' + (i + 1), { total }])
+  );
+  const ctrl = win.renderProfileHeatmapInto(
+    mount,
+    { firstUseDate: '2026-12-01', todayStr: '2026-12-07', dailyMap },
+    {
+      firstUseDate: '2026-12-01',
+      todayStr: '2026-12-07',
+      lang: 'ar',
+      theme: 'light',
+      range: 'all',
+      subviews: { all: 'cum_4' },
+      heatThresholdConfig: { mode: 'absolute', thresholdsM: [20, 100, 300] }
+    }
+  );
   mount.querySelector('[data-om-hm-palette-toggle]').click();
   assert.equal(mount.children[0].getAttribute('data-theme'), 'light');
   assert.ok(mount.querySelector('[data-om-hm-cum]').className.includes('is-narrow'));
   assert.ok(mount.querySelector('[data-om-hm-threshold-bar]'));
-  assert.equal(mount.querySelector('[data-om-v-bucket="burst"]').getAttribute('data-range-label'), '> 300M');
+  assert.equal(
+    mount.querySelector('[data-om-v-bucket="burst"]').getAttribute('data-range-label'),
+    '> 300M'
+  );
   assert.match(mount.querySelector('[data-om-v-bucket="burst"]').textContent, /ذروة/);
   assert.equal(
-    mount.querySelector('[data-om-v-time-cell][data-date="2026-12-05"]').getAttribute('data-heat-color'),
+    mount
+      .querySelector('[data-om-v-time-cell][data-date="2026-12-05"]')
+      .getAttribute('data-heat-color'),
     mount.querySelector('[data-om-hm-legend-lvl="4"]').style.background
   );
 
-  for (const [r, sub] of [['day', 'daily_classic'], ['day', 'daily_1'], ['day', 'daily_2'], ['week', 'weekly_1'], ['week', 'weekly_2'], ['all', 'cum_3']]) {
+  for (const [r, sub] of [
+    ['day', 'daily_classic'],
+    ['day', 'daily_1'],
+    ['day', 'daily_2'],
+    ['week', 'weekly_1'],
+    ['week', 'weekly_2'],
+    ['all', 'cum_3']
+  ]) {
     ctrl.setRange(r);
     ctrl.setSubview(r, sub);
     assert.ok(mount.querySelector('[data-om-hm-threshold-bar]'), `narrow ${sub}`);
-    assert.equal(mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'), 'L4: > 300M', `narrow ${sub}`);
+    assert.equal(
+      mount.querySelector('[data-om-hm-legend-lvl="4"]').getAttribute('data-range-label'),
+      'L4: > 300M',
+      `narrow ${sub}`
+    );
   }
 
   ctrl.setRange('all');
@@ -1131,7 +1496,9 @@ test('#351: narrow widths, light/dark themes and all 21 locales (including RTL a
   ctrl.update(undefined, { theme: 'dark' });
   assert.equal(mount.children[0].getAttribute('data-theme'), 'dark');
   assert.equal(
-    mount.querySelector('[data-om-v-time-cell][data-date="2026-12-05"]').getAttribute('data-heat-color'),
+    mount
+      .querySelector('[data-om-v-time-cell][data-date="2026-12-05"]')
+      .getAttribute('data-heat-color'),
     mount.querySelector('[data-om-hm-legend-lvl="4"]').style.background
   );
 
@@ -1147,50 +1514,81 @@ test('#351: main.js ag-heatmap-threshold-change listener applies event.detail on
   const h = createHeatmapVmHarness();
   const { doc, win, sb } = h;
   const els = {};
-  for (const id of ['h-grid-cols', 'h-months', 'h-monthly-box', 'h-scroll-box', ...[0, 1, 2, 3, 4].map(i => 'heat-leg-' + i)]) {
+  for (const id of [
+    'h-grid-cols',
+    'h-months',
+    'h-monthly-box',
+    'h-scroll-box',
+    ...[0, 1, 2, 3, 4].map((i) => 'heat-leg-' + i)
+  ]) {
     els[id] = doc.createElement('div');
   }
   const map = {};
   for (let i = 1; i <= 8; i++) map['2026-12-0' + i] = { total: i * 100e6 };
   map['2026-12-25'] = { total: 999e6 };
-  const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+  const addDays = (date, days) =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
   const start = new Date(2026, 0, 1);
   const today = new Date(2026, 11, 20);
   const end = addDays(start, 363);
   const palette = ['#999999', '#111111', '#222222', '#333333', '#444444'];
   Object.assign(sb, {
-    el: id => els[id],
+    el: (id) => els[id],
     ANTIGRAVITY_TOKEN_DATA: { dailyMap: map },
     getEffectiveHeatmapScale: () => palette,
     getLvl: () => 4,
     getContinuousHeatColor: () => '#abcdef',
-    t: key => key === 'composer.daily.rowTokens' ? 'Tokens' : sb.currentPanelLanguage + ' ' + key,
+    t: (key) =>
+      key === 'composer.daily.rowTokens' ? 'Tokens' : sb.currentPanelLanguage + ' ' + key,
     currentPanelLanguage: 'en',
     activeHeatView: 'monthly',
     heatMonthOffset: 0,
     addDays,
     formatLocalYmd: sb.omHmFormatYmd,
-    computeTimelineWindow: () => ({ today, winStart: start, winEnd: end, totalDays: 364, firstStr: '2026-12-01' }),
-    updateSummaryBar() {}, hidePopover() {}, updateHeatTabThumb() {}, renderHeatmapWeekly() {}
+    computeTimelineWindow: () => ({
+      today,
+      winStart: start,
+      winEnd: end,
+      totalDays: 364,
+      firstStr: '2026-12-01'
+    }),
+    updateSummaryBar() {},
+    hidePopover() {},
+    updateHeatTabThumb() {},
+    renderHeatmapWeekly() {}
   });
 
   const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  const renderBlock = main.slice(main.indexOf('  function renderActiveHeatView('), main.indexOf('  function switchHeatView('));
-  const listenerStart = main.indexOf("  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {\n    window.addEventListener('ag-heatmap-threshold-change'");
+  const renderBlock = main.slice(
+    main.indexOf('  function renderActiveHeatView('),
+    main.indexOf('  function switchHeatView(')
+  );
+  const listenerStart = main.indexOf(
+    "  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {\n    window.addEventListener('ag-heatmap-threshold-change'"
+  );
   const listenerEnd = main.indexOf("  const tabsBarEl = el('heat-tabs-bar');", listenerStart);
-  assert.ok(listenerStart > 0 && listenerEnd > listenerStart, 'must locate real main.js ag-heatmap-threshold-change listener');
+  assert.ok(
+    listenerStart > 0 && listenerEnd > listenerStart,
+    'must locate real main.js ag-heatmap-threshold-change listener'
+  );
   vm.runInContext(renderBlock + '\n' + main.slice(listenerStart, listenerEnd), sb);
 
   let gridCalls = 0;
   let monthlyCalls = 0;
   const origGrid = sb.renderHeatmapGrid;
   const origMonthly = sb.renderHeatmapMonthly;
-  sb.renderHeatmapGrid = (...args) => { gridCalls++; return origGrid(...args); };
-  sb.renderHeatmapMonthly = (...args) => { monthlyCalls++; return origMonthly(...args); };
+  sb.renderHeatmapGrid = (...args) => {
+    gridCalls++;
+    return origGrid(...args);
+  };
+  sb.renderHeatmapMonthly = (...args) => {
+    monthlyCalls++;
+    return origMonthly(...args);
+  };
 
-  const legend = i => els['heat-leg-' + i];
-  const monthCell = dk => els['h-monthly-box'].querySelector('[data-date="' + dk + '"]');
-  const dailyCell = dk => els['h-grid-cols'].querySelector('[data-date="' + dk + '"]');
+  const legend = (i) => els['heat-leg-' + i];
+  const monthCell = (dk) => els['h-monthly-box'].querySelector('[data-date="' + dk + '"]');
+  const dailyCell = (dk) => els['h-grid-cols'].querySelector('[data-date="' + dk + '"]');
 
   sb.renderActiveHeatView();
   assert.equal(monthlyCalls, 1);
@@ -1198,17 +1596,21 @@ test('#351: main.js ag-heatmap-threshold-change listener applies event.detail on
   assert.equal(monthCell('2026-12-25').getAttribute('data-level'), '0');
   assert.equal(monthCell('2026-12-25').hasAttribute('data-heat-color'), false);
 
-  win.dispatchEvent(new sb.CustomEvent('ag-heatmap-threshold-change', {
-    detail: { mode: 'absolute', thresholdsM: [150, 350, 700] }
-  }));
+  win.dispatchEvent(
+    new sb.CustomEvent('ag-heatmap-threshold-change', {
+      detail: { mode: 'absolute', thresholdsM: [150, 350, 700] }
+    })
+  );
   assert.equal(monthlyCalls, 2);
   assert.equal(monthCell('2026-12-01').getAttribute('data-level'), '1');
   assert.equal(monthCell('2026-12-02').getAttribute('data-level'), '2');
   assert.equal(monthCell('2026-12-08').getAttribute('data-level'), '4');
   assert.match(legend(4).title, /700M Tokens/);
-  win.dispatchEvent(new sb.CustomEvent('ag-heatmap-threshold-change', {
-    detail: { mode: 'absolute', thresholdsM: [500, 100, 50] }
-  }));
+  win.dispatchEvent(
+    new sb.CustomEvent('ag-heatmap-threshold-change', {
+      detail: { mode: 'absolute', thresholdsM: [500, 100, 50] }
+    })
+  );
   assert.match(legend(4).title, /700M Tokens/);
   sb.renderActiveHeatView(true);
   assert.match(legend(4).title, /700M Tokens/);
@@ -1216,56 +1618,89 @@ test('#351: main.js ag-heatmap-threshold-change listener applies event.detail on
   const chart = openChart(h, [100e6, 200e6, 300e6, 400e6, 500e6, 600e6, 700e6, 800e6]);
   const callsBeforePublish = monthlyCalls;
   chart.ctrl.setHeatThresholdConfig({ mode: 'absolute', thresholdsM: [80, 240, 600] });
-  assert.equal(monthlyCalls, callsBeforePublish + 1, 'omHmPublishThresholds must not double-render compact monthly when main.js listener is attached');
+  assert.equal(
+    monthlyCalls,
+    callsBeforePublish + 1,
+    'omHmPublishThresholds must not double-render compact monthly when main.js listener is attached'
+  );
   assert.match(legend(4).title, /600M Tokens/);
 
   sb.activeHeatView = 'daily';
   sb.renderActiveHeatView();
   const gridBeforeEvent = gridCalls;
-  win.dispatchEvent(new sb.CustomEvent('ag-heatmap-threshold-change', {
-    detail: { mode: 'absolute', thresholdsM: [250, 450, 750] }
-  }));
+  win.dispatchEvent(
+    new sb.CustomEvent('ag-heatmap-threshold-change', {
+      detail: { mode: 'absolute', thresholdsM: [250, 450, 750] }
+    })
+  );
   assert.equal(gridCalls, gridBeforeEvent + 1);
   assert.equal(dailyCell('2026-12-02').getAttribute('data-level'), '1');
   assert.equal(dailyCell('2026-12-08').getAttribute('data-level'), '4');
-  assert.equal(dailyCell('2026-12-25').getAttribute('data-level'), '0', 'clock-skewed future date stays level 0 in compact daily grid');
+  assert.equal(
+    dailyCell('2026-12-25').getAttribute('data-level'),
+    '0',
+    'clock-skewed future date stays level 0 in compact daily grid'
+  );
   assert.equal(dailyCell('2026-12-25').hasAttribute('data-heat-color'), false);
 
   const futureMount = doc.createElement('div');
   doc.body.appendChild(futureMount);
-  const fc = win.renderProfileHeatmapInto(futureMount, {
-    firstUseDate: '2026-12-01',
-    todayStr: '2026-12-10',
-    dailyMap: {
-      '2026-12-01': { total: 10e6 },
-      '2026-12-02': { total: 20e6 },
-      '2026-12-03': { total: 40e6 },
-      '2026-12-04': { total: 80e6 },
-      '2026-12-15': { total: 999e6 }
-    }
-  }, { firstUseDate: '2026-12-01', todayStr: '2026-12-10', lang: 'en' });
+  const fc = win.renderProfileHeatmapInto(
+    futureMount,
+    {
+      firstUseDate: '2026-12-01',
+      todayStr: '2026-12-10',
+      dailyMap: {
+        '2026-12-01': { total: 10e6 },
+        '2026-12-02': { total: 20e6 },
+        '2026-12-03': { total: 40e6 },
+        '2026-12-04': { total: 80e6 },
+        '2026-12-15': { total: 999e6 }
+      }
+    },
+    { firstUseDate: '2026-12-01', todayStr: '2026-12-10', lang: 'en' }
+  );
   const futCell = futureMount.querySelector('[data-om-hm-cell][data-date="2026-12-15"]');
   assert.ok(futCell);
   assert.equal(futCell.getAttribute('data-level'), '0');
-  assert.equal(futCell.getAttribute('data-heat-color'), futureMount.querySelector('[data-om-hm-legend-lvl="0"]').style.background);
+  assert.equal(
+    futCell.getAttribute('data-heat-color'),
+    futureMount.querySelector('[data-om-hm-legend-lvl="0"]').style.background
+  );
   fc.destroy();
   chart.ctrl.destroy();
 });
 
-test('#351: IDE slim bundle strips desktop-only profile-heatmap block while preserving compact threshold helpers and desktop bundle', t => {
+test('#351: IDE slim bundle strips desktop-only profile-heatmap block while preserving compact threshold helpers and desktop bundle', (t) => {
   const os = require('node:os');
   const crypto = require('node:crypto');
   const { buildRenderer } = require('../scripts/build-renderer');
-  const desktopBundle = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
-  assert.ok(desktopBundle.includes('window.renderProfileHeatmapInto = renderProfileHeatmapInto;'), 'desktop bundle must retain renderProfileHeatmapInto');
+  const desktopBundle = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
+  assert.ok(
+    desktopBundle.includes('window.renderProfileHeatmapInto = renderProfileHeatmapInto;'),
+    'desktop bundle must retain renderProfileHeatmapInto'
+  );
 
   const tmpOut = path.join(os.tmpdir(), 'pr369-ide-slim-' + crypto.randomUUID() + '.js');
-  t.after(() => { if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut); });
+  t.after(() => {
+    if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);
+  });
   const built = buildRenderer({ target: 'ide', targetFile: tmpOut });
   const ideSrc = fs.readFileSync(tmpOut, 'utf8');
   assert.ok(built.bytes < 8 * 1024 * 1024, `IDE bundle must stay < 8 MiB, got ${built.bytes}`);
-  assert.equal(ideSrc.includes('function renderProfileHeatmapInto('), false, 'IDE bundle must exclude desktop-only renderProfileHeatmapInto');
-  assert.equal(ideSrc.includes('@ag-ide-exclude-start: profile-heatmap'), false, 'IDE bundle must strip exclude block markers');
+  assert.equal(
+    ideSrc.includes('function renderProfileHeatmapInto('),
+    false,
+    'IDE bundle must exclude desktop-only renderProfileHeatmapInto'
+  );
+  assert.equal(
+    ideSrc.includes('@ag-ide-exclude-start: profile-heatmap'),
+    false,
+    'IDE bundle must strip exclude block markers'
+  );
   for (const sym of [
     'OM_PROFILE_MONTH_PREFS_KEY',
     'omHmDefaultThresholdsM',

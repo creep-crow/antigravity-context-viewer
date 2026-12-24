@@ -49,12 +49,25 @@ function sha256(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
 
-async function createHostAsarFixture(dir, version, utilsSource = SAMPLE_V234_UTILS, filename = 'app.asar') {
+async function createHostAsarFixture(
+  dir,
+  version,
+  utilsSource = SAMPLE_V234_UTILS,
+  filename = 'app.asar'
+) {
   const src = path.join(dir, `src-${version}-${Math.random().toString(36).slice(2, 8)}`);
   fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'package.json'),
+    JSON.stringify({ name: 'antigravity', version }),
+    'utf8'
+  );
   fs.writeFileSync(path.join(src, 'dist', 'utils.js'), utilsSource, 'utf8');
-  fs.writeFileSync(path.join(src, 'dist', 'preload.js'), '"use strict";\nconst electron_1 = require("electron");\n', 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'dist', 'preload.js'),
+    '"use strict";\nconst electron_1 = require("electron");\n',
+    'utf8'
+  );
   const out = path.join(dir, filename);
   await builtinAsar.createPackage(src, out);
   fs.rmSync(src, { recursive: true, force: true });
@@ -90,19 +103,39 @@ function buildMockEnhancePe64() {
   const fileOffToVa = (off) => imageBase + BigInt(rdataRva + (off - rdataPtr));
   const prefix = 'google3/third_party/jetski/prompt/template_provider/templates/';
   const longDummy = (label, minLen) => {
-    const base = `<!-- ${label} stock section -->\n` + 'Keep original helpful behavior. '.repeat(Math.ceil(minLen / 30));
+    const base =
+      `<!-- ${label} stock section -->\n` +
+      'Keep original helpful behavior. '.repeat(Math.ceil(minLen / 30));
     return base.slice(0, minLen);
   };
   const slots = [
-    { shortName: 'system_prompts/identity.tmpl', content: 'You are Antigravity, an agentic AI coding assistant.\n' },
+    {
+      shortName: 'system_prompts/identity.tmpl',
+      content: 'You are Antigravity, an agentic AI coding assistant.\n'
+    },
     { shortName: 'system_prompts/guidelines.tmpl', content: longDummy('guidelines', 900) },
     { shortName: 'system_prompts/function_call.tmpl', content: longDummy('function_call', 800) },
-    { shortName: 'system_prompts/communication_style.tmpl', content: longDummy('communication_style', 2400) },
+    {
+      shortName: 'system_prompts/communication_style.tmpl',
+      content: longDummy('communication_style', 2400)
+    },
     { shortName: 'system_prompts/artifacts.tmpl', content: longDummy('artifacts', 120) },
-    { shortName: 'system_prompts/persistent_context.tmpl', content: longDummy('persistent_context', 120) },
-    { shortName: 'system_prompts/knowledge_items.tmpl', content: longDummy('knowledge_items', 120) },
-    { shortName: 'system_prompts/planning_mode_artifacts.tmpl', content: longDummy('planning_mode_artifacts', 120) },
-    { shortName: 'system_prompts/conversation_transcript.tmpl', content: longDummy('conversation_transcript', 120) },
+    {
+      shortName: 'system_prompts/persistent_context.tmpl',
+      content: longDummy('persistent_context', 120)
+    },
+    {
+      shortName: 'system_prompts/knowledge_items.tmpl',
+      content: longDummy('knowledge_items', 120)
+    },
+    {
+      shortName: 'system_prompts/planning_mode_artifacts.tmpl',
+      content: longDummy('planning_mode_artifacts', 120)
+    },
+    {
+      shortName: 'system_prompts/conversation_transcript.tmpl',
+      content: longDummy('conversation_transcript', 120)
+    },
     { shortName: 'system_prompts/slash_commands.tmpl', content: longDummy('slash_commands', 120) },
     { shortName: 'system_prompts/plugins.tmpl', content: longDummy('plugins', 120) }
   ];
@@ -145,17 +178,32 @@ function createRendererLangHarness(opts = {}) {
       style: {
         display: '',
         opacity: '',
-        setProperty(k, v) { props.set(k, v); },
-        removeProperty(k) { props.delete(k); },
-        getPropertyValue(k) { return props.get(k) || ''; }
+        setProperty(k, v) {
+          props.set(k, v);
+        },
+        removeProperty(k) {
+          props.delete(k);
+        },
+        getPropertyValue(k) {
+          return props.get(k) || '';
+        }
       },
       children: [],
       hidden: false,
       textContent: '',
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v)); if (v) docElements.set(String(v), el); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v));
+        if (v) docElements.set(String(v), el);
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(c) {
           const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -163,7 +211,7 @@ function createRendererLangHarness(opts = {}) {
           attrs.set('class', cur.join(' '));
         },
         remove(c) {
-          const cur = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
+          const cur = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
           attrs.set('class', cur.join(' '));
         },
         contains(c) {
@@ -178,15 +226,31 @@ function createRendererLangHarness(opts = {}) {
         attrs.set(k, String(v));
         if (k === 'id' && v) docElements.set(String(v), el);
       },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       remove() {},
-      appendChild(x) { if (x) this.children.push(x); },
-      querySelectorAll() { return []; },
-      replaceChildren() { this.children = []; },
-      click() { listeners.get(el)?.get('click')?.(); },
-      getBoundingClientRect() { return { left: 100, top: 100, width: 10, height: 10, right: 110, bottom: 110 }; },
-      trigger(type, ev = {}) { listeners.get(el)?.get(type)?.(ev); }
+      appendChild(x) {
+        if (x) this.children.push(x);
+      },
+      querySelectorAll() {
+        return [];
+      },
+      replaceChildren() {
+        this.children = [];
+      },
+      click() {
+        listeners.get(el)?.get('click')?.();
+      },
+      getBoundingClientRect() {
+        return { left: 100, top: 100, width: 10, height: 10, right: 110, bottom: 110 };
+      },
+      trigger(type, ev = {}) {
+        listeners.get(el)?.get(type)?.(ev);
+      }
     };
     return el;
   };
@@ -198,13 +262,21 @@ function createRendererLangHarness(opts = {}) {
       if (!elements.has(id)) elements.set(id, element());
       return elements.get(id);
     },
-    querySelectorAll() { return []; }
+    querySelectorAll() {
+      return [];
+    }
   });
 
   const localStorage = {
-    getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
-    setItem(k, v) { storageMap.set(k, String(v)); },
-    removeItem(k) { storageMap.delete(k); }
+    getItem(k) {
+      return storageMap.has(k) ? storageMap.get(k) : null;
+    },
+    setItem(k, v) {
+      storageMap.set(k, String(v));
+    },
+    removeItem(k) {
+      storageMap.delete(k);
+    }
   };
 
   let first = true;
@@ -215,30 +287,62 @@ function createRendererLangHarness(opts = {}) {
     ...(opts.i18nConfig !== undefined ? { __AGY_I18N_CONFIG__: opts.i18nConfig } : {}),
     ...(opts.settingsBoot !== undefined ? { __AGContextMeterSettings: opts.settingsBoot } : {}),
     contextMeterAPI: {
-      scan: (id) => new Promise(resolve => scans.push({ id, resolve })),
-      getSettings: async () => (opts.settingsRes || { ok: true, panelLanguage: 'zh-CN', panelLanguageExplicit: false, uiPreferences: {} }),
+      scan: (id) => new Promise((resolve) => scans.push({ id, resolve })),
+      getSettings: async () =>
+        opts.settingsRes || {
+          ok: true,
+          panelLanguage: 'zh-CN',
+          panelLanguageExplicit: false,
+          uiPreferences: {}
+        },
       saveSettings: async (payload) => {
         if (typeof opts.onSaveSettings === 'function') opts.onSaveSettings(payload);
         return { ok: true, ...payload };
       },
-      modules: async () => (opts.modulesRes || {
-        ok: true,
-        data: { modules: { meter: { enabled: true }, chinese: { enabled: false, language: 'en' }, proxy: { enabled: false } } },
-        disk: { meter: true, meterReady: true, chinese: true, chineseReady: true, proxy: true, proxyReady: true },
-        runtime: { chineseActive: Boolean(opts.chineseConfig?.enabled) }
-      })
+      modules: async () =>
+        opts.modulesRes || {
+          ok: true,
+          data: {
+            modules: {
+              meter: { enabled: true },
+              chinese: { enabled: false, language: 'en' },
+              proxy: { enabled: false }
+            }
+          },
+          disk: {
+            meter: true,
+            meterReady: true,
+            chinese: true,
+            chineseReady: true,
+            proxy: true,
+            proxyReady: true
+          },
+          runtime: { chineseActive: Boolean(opts.chineseConfig?.enabled) }
+        }
     }
   };
 
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-1111-1111-111111111111'
+    },
     localStorage,
     document: {
-      createElement: () => { if (first) { first = false; return host; } return element(); },
-      getElementById: id => docElements.get(id) || null,
+      createElement: () => {
+        if (first) {
+          first = false;
+          return host;
+        }
+        return element();
+      },
+      getElementById: (id) => docElements.get(id) || null,
       documentElement: {
         lang: opts.docLang || '',
-        getAttribute(k) { return k === 'lang' ? (opts.docLang || '') : null; },
+        getAttribute(k) {
+          return k === 'lang' ? opts.docLang || '' : null;
+        },
         appendChild() {}
       },
       addEventListener() {},
@@ -262,7 +366,7 @@ function createRendererLangHarness(opts = {}) {
 
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
   return { sandbox, elements, scans, storageMap, flush, api: sandbox.__AGContextMeter };
 }
 
@@ -273,8 +377,16 @@ test('1: 首次全新安装 4 项可选增强默认全关，缺失字段 fail-cl
   const stateDir1 = path.join(root, 'state-isolated');
   const legacyDirNoConfig = path.join(root, 'localapp-1');
   fs.mkdirSync(path.join(legacyDirNoConfig, 'AntigravityChinese'), { recursive: true });
-  fs.writeFileSync(path.join(legacyDirNoConfig, 'AntigravityChinese', 'installation.json'), JSON.stringify({ installed: 'x' }), 'utf8');
-  fs.writeFileSync(path.join(legacyDirNoConfig, 'AntigravityChinese', 'config.json'), JSON.stringify({ enabled: false }), 'utf8');
+  fs.writeFileSync(
+    path.join(legacyDirNoConfig, 'AntigravityChinese', 'installation.json'),
+    JSON.stringify({ installed: 'x' }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(legacyDirNoConfig, 'AntigravityChinese', 'config.json'),
+    JSON.stringify({ enabled: false }),
+    'utf8'
+  );
 
   const firstCfg = loadModulesConfig({ stateDir: stateDir1, localAppData: legacyDirNoConfig });
   assert.equal(firstCfg.modules.meter.enabled, true, '核心上下文监控应默认开启');
@@ -287,12 +399,20 @@ test('1: 首次全新安装 4 项可选增强默认全关，缺失字段 fail-cl
 
   const modPath1 = path.join(stateDir1, 'modules.json');
   for (const zhRaw of [{}, { language: 'zh-CN' }, { enabled: false, language: 'zh-CN' }]) {
-    fs.writeFileSync(modPath1, JSON.stringify({
-      schemaVersion: DEFAULT_CONFIG.schemaVersion,
-      modules: { ...DEFAULT_CONFIG.modules, chinese: zhRaw }
-    }), 'utf8');
+    fs.writeFileSync(
+      modPath1,
+      JSON.stringify({
+        schemaVersion: DEFAULT_CONFIG.schemaVersion,
+        modules: { ...DEFAULT_CONFIG.modules, chinese: zhRaw }
+      }),
+      'utf8'
+    );
     const c = loadModulesConfig({ stateDir: stateDir1 });
-    assert.equal(c.modules.chinese.enabled, false, `缺失或显式关闭字段 ${JSON.stringify(zhRaw)} 必须 fail-closed`);
+    assert.equal(
+      c.modules.chinese.enabled,
+      false,
+      `缺失或显式关闭字段 ${JSON.stringify(zhRaw)} 必须 fail-closed`
+    );
     assert.equal(c.modules.chinese.language, 'en');
   }
 
@@ -320,18 +440,33 @@ test('1: 首次全新安装 4 项可选增强默认全关，缺失字段 fail-cl
   };
   vm.createContext(vmSandbox);
   vm.runInContext(preloadGate, vmSandbox);
-  assert.equal(vmSandbox.window.__AGY_I18N_CONFIG__?.enabled, undefined, '缺 enabled 的配置在 preload 门禁中必须提前 return 不执行汉化');
+  assert.equal(
+    vmSandbox.window.__AGY_I18N_CONFIG__?.enabled,
+    undefined,
+    '缺 enabled 的配置在 preload 门禁中必须提前 return 不执行汉化'
+  );
 
-  fs.writeFileSync(modPath1, JSON.stringify({
-    schemaVersion: DEFAULT_CONFIG.schemaVersion,
-    modules: { ...DEFAULT_CONFIG.modules, chinese: { enabled: true } }
-  }), 'utf8');
+  fs.writeFileSync(
+    modPath1,
+    JSON.stringify({
+      schemaVersion: DEFAULT_CONFIG.schemaVersion,
+      modules: { ...DEFAULT_CONFIG.modules, chinese: { enabled: true } }
+    }),
+    'utf8'
+  );
   const legacyEnabledCfg = loadModulesConfig({ stateDir: stateDir1 });
   assert.equal(legacyEnabledCfg.modules.chinese.enabled, true);
   assert.equal(legacyEnabledCfg.modules.chinese.language, 'zh-CN');
 
-  fs.writeFileSync(path.join(legacyDirNoConfig, 'AntigravityChinese', 'config.json'), JSON.stringify({ enabled: true }), 'utf8');
-  const newInstallWithLegacy = loadModulesConfig({ stateDir: path.join(root, 'fresh-unified-state'), localAppData: legacyDirNoConfig });
+  fs.writeFileSync(
+    path.join(legacyDirNoConfig, 'AntigravityChinese', 'config.json'),
+    JSON.stringify({ enabled: true }),
+    'utf8'
+  );
+  const newInstallWithLegacy = loadModulesConfig({
+    stateDir: path.join(root, 'fresh-unified-state'),
+    localAppData: legacyDirNoConfig
+  });
   assert.equal(newInstallWithLegacy.modules.chinese.enabled, false);
   assert.equal(newInstallWithLegacy.modules.chinese.language, 'en');
 
@@ -341,28 +476,61 @@ test('1: 首次全新安装 4 项可选增强默认全关，缺失字段 fail-cl
 });
 
 test('2: template 推荐增强复选框默认全部未勾选，面板语言自动跟随英文/中文宿主并优先用户显式选择', async () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
-  for (const id of ['chk-rec-prompt', 'chk-rec-title', 'chk-rec-lang', 'chk-rec-ctx', 'chk-rec-rehydrate', 'chk-enhance-chinese-title', 'chk-radial-orb', 'chk-radial-bottombar', 'chk-show-composer-quota', 'chk-show-turn-footer-stats', 'check-auto-update']) {
+  const html = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+    'utf8'
+  );
+  for (const id of [
+    'chk-rec-prompt',
+    'chk-rec-title',
+    'chk-rec-lang',
+    'chk-rec-ctx',
+    'chk-rec-rehydrate',
+    'chk-enhance-chinese-title',
+    'chk-radial-orb',
+    'chk-radial-bottombar',
+    'chk-show-composer-quota',
+    'chk-show-turn-footer-stats',
+    'check-auto-update'
+  ]) {
     const tagMatch = html.match(new RegExp(`<input[^>]*id=["']${id}["'][^>]*>`, 'i'));
     assert.ok(tagMatch, `template.html 缺少元素 #${id}`);
-    assert.equal(/\bchecked\b/i.test(tagMatch[0]), false, `首次安装可选增强复选框 #${id} 不得带默认 checked 属性`);
+    assert.equal(
+      /\bchecked\b/i.test(tagMatch[0]),
+      false,
+      `首次安装可选增强复选框 #${id} 不得带默认 checked 属性`
+    );
   }
 
   const hEn = createRendererLangHarness({
     chineseConfig: { enabled: false, language: 'en' },
     docLang: 'en',
-    settingsRes: { ok: true, panelLanguage: 'zh-CN', panelLanguageExplicit: false, uiPreferences: {} }
+    settingsRes: {
+      ok: true,
+      panelLanguage: 'zh-CN',
+      panelLanguageExplicit: false,
+      uiPreferences: {}
+    }
   });
   assert.equal(hEn.api.getPanelLanguage(), 'en', '英文宿主冷启动首帧必须跟随为 English');
   await hEn.api.restoreSettingsForTest();
   await hEn.flush();
-  assert.equal(hEn.api.getPanelLanguage(), 'en', '未显式保存 panelLanguage 时不得被后端默认兼容值拉回 zh-CN');
+  assert.equal(
+    hEn.api.getPanelLanguage(),
+    'en',
+    '未显式保存 panelLanguage 时不得被后端默认兼容值拉回 zh-CN'
+  );
   hEn.api.dispose();
 
   const hZh = createRendererLangHarness({
     chineseConfig: { enabled: true, language: 'zh-CN' },
     docLang: 'zh-CN',
-    settingsRes: { ok: true, panelLanguage: 'zh-CN', panelLanguageExplicit: false, uiPreferences: {} }
+    settingsRes: {
+      ok: true,
+      panelLanguage: 'zh-CN',
+      panelLanguageExplicit: false,
+      uiPreferences: {}
+    }
   });
   assert.equal(hZh.api.getPanelLanguage(), 'zh-CN', '汉化宿主重启后面板应自动跟随为 zh-CN');
   await hZh.api.restoreSettingsForTest();
@@ -405,7 +573,11 @@ test('2: template 推荐增强复选框默认全部未勾选，面板语言自�
   });
   await hUserRestart.api.restoreSettingsForTest();
   await hUserRestart.flush();
-  assert.equal(hUserRestart.api.getPanelLanguage(), 'zh-TW', '显式保存的个人面板语言必须优先于英文宿主信号');
+  assert.equal(
+    hUserRestart.api.getPanelLanguage(),
+    'zh-TW',
+    '显式保存的个人面板语言必须优先于英文宿主信号'
+  );
   hUserRestart.api.dispose();
 });
 
@@ -418,8 +590,18 @@ test('宿主更新覆盖自动检测、按版本备份隔离、模块与增强�
   fs.mkdirSync(hostDir, { recursive: true });
   fs.mkdirSync(stateDir, { recursive: true });
 
-  const clean233 = await createHostAsarFixture(root, '2.33.1', SAMPLE_V234_UTILS, 'clean-2.33.1.asar');
-  const clean234 = await createHostAsarFixture(root, '2.34.0', SAMPLE_V234_UTILS, 'clean-2.34.0.asar');
+  const clean233 = await createHostAsarFixture(
+    root,
+    '2.33.1',
+    SAMPLE_V234_UTILS,
+    'clean-2.33.1.asar'
+  );
+  const clean234 = await createHostAsarFixture(
+    root,
+    '2.34.0',
+    SAMPLE_V234_UTILS,
+    'clean-2.34.0.asar'
+  );
   const activeAsar = path.join(hostDir, 'app.asar');
   fs.copyFileSync(clean233, activeAsar);
 
@@ -445,7 +627,11 @@ test('宿主更新覆盖自动检测、按版本备份隔离、模块与增强�
   const healthyInspect = inspectHostRecoveryState({ asarPath: activeAsar, stateDir });
   assert.equal(healthyInspect.state, 'healthy');
   assert.equal(healthyInspect.needsRecovery, false);
-  const noopRes = await recoverHostInstallation({ asarPath: activeAsar, stateDir, noHotInject: true });
+  const noopRes = await recoverHostInstallation({
+    asarPath: activeAsar,
+    stateDir,
+    noHotInject: true
+  });
   assert.equal(noopRes.ok, true);
   assert.equal(noopRes.action, 'noop');
   assert.equal(noopRes.changed, false);
@@ -454,20 +640,30 @@ test('宿主更新覆盖自动检测、按版本备份隔离、模块与增强�
   fs.writeFileSync(pePath, buildMockEnhancePe64());
   invalidateDiskModulesCache();
 
-  const overCheck = await recoverHostInstallation({ asarPath: activeAsar, stateDir, checkOnly: true });
+  const overCheck = await recoverHostInstallation({
+    asarPath: activeAsar,
+    stateDir,
+    checkOnly: true
+  });
   assert.equal(overCheck.action, 'check_only');
   assert.equal(overCheck.inspected.state, 'overwritten_by_host_update');
   assert.equal(overCheck.inspected.needsRecovery, true);
   assert.equal(overCheck.inspected.hostVersion, '2.34.0');
 
-  const cliCheckOut = execFileSync(process.execPath, [
-    path.join(__dirname, '..', 'cli.js'),
-    'recover',
-    '--path', activeAsar,
-    '--state-dir', stateDir,
-    '--check-only',
-    '--json'
-  ], { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } });
+  const cliCheckOut = execFileSync(
+    process.execPath,
+    [
+      path.join(__dirname, '..', 'cli.js'),
+      'recover',
+      '--path',
+      activeAsar,
+      '--state-dir',
+      stateDir,
+      '--check-only',
+      '--json'
+    ],
+    { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } }
+  );
   const parsedCheck = JSON.parse(cliCheckOut);
   assert.equal(parsedCheck.inspected.state, 'overwritten_by_host_update');
   assert.equal(sha256(activeAsar), sha256(clean234), 'check-only 模式不得修改 ASAR');
@@ -484,40 +680,81 @@ test('宿主更新覆盖自动检测、按版本备份隔离、模块与增强�
   assert.equal(recRes.hostVersion, '2.34.0');
   assert.equal(recRes.diskAfter.meterReady, true);
   assert.equal(recRes.diskAfter.chineseReady, true);
-  assert.equal(loadModulesConfig({ stateDir }).modules.chinese.enabled, true, '恢复后必须保留用户之前开启的汉化配置');
+  assert.equal(
+    loadModulesConfig({ stateDir }).modules.chinese.enabled,
+    true,
+    '恢复后必须保留用户之前开启的汉化配置'
+  );
   assert.ok(recRes.backupsByVersion['2.33.1']?.backup, '必须保留 2.33.1 原版备份');
   assert.ok(recRes.backupsByVersion['2.34.0']?.backup, '必须新建 2.34.0 版本隔离备份');
-  assert.notEqual(recRes.backupsByVersion['2.33.1'].backup, recRes.backupsByVersion['2.34.0'].backup);
+  assert.notEqual(
+    recRes.backupsByVersion['2.33.1'].backup,
+    recRes.backupsByVersion['2.34.0'].backup
+  );
   assert.equal(sha256(recRes.backupsByVersion['2.34.0'].backup), sha256(clean234));
   assert.equal(recRes.enhanceRecovery.ok, true, '已记录的 enhance 意图应在恢复时同步补回');
 
-  const recAgain = await recoverHostInstallation({ asarPath: activeAsar, stateDir, noHotInject: true });
+  const recAgain = await recoverHostInstallation({
+    asarPath: activeAsar,
+    stateDir,
+    noHotInject: true
+  });
   assert.equal(recAgain.action, 'noop');
   assert.equal(recAgain.changed, false);
 
   const peBeforeNoDrift = sha256(pePath);
   const asarBeforeDrift = sha256(activeAsar);
-  const noDriftRes = await recoverHostInstallation({ asarPath: activeAsar, stateDir, noHotInject: true, enhanceTargets });
+  const noDriftRes = await recoverHostInstallation({
+    asarPath: activeAsar,
+    stateDir,
+    noHotInject: true,
+    enhanceTargets
+  });
   assert.equal(noDriftRes.action, 'noop');
   assert.equal(noDriftRes.changed, false);
   assert.equal(noDriftRes.enhanceRecovery.reapplied, undefined, '内核与保存配置一致时不应重复写入');
   assert.equal(sha256(pePath), peBeforeNoDrift, '无漂移时不得改写内核二进制');
 
   fs.writeFileSync(pePath, buildMockEnhancePe64());
-  assert.notEqual(enhance.inspectChineseTitleRules(fs.readFileSync(pePath)).mode, 'zh', '模拟更新后内核应回到英文标题');
-  const driftRes = await recoverHostInstallation({ asarPath: activeAsar, stateDir, noHotInject: true, enhanceTargets });
+  assert.notEqual(
+    enhance.inspectChineseTitleRules(fs.readFileSync(pePath)).mode,
+    'zh',
+    '模拟更新后内核应回到英文标题'
+  );
+  const driftRes = await recoverHostInstallation({
+    asarPath: activeAsar,
+    stateDir,
+    noHotInject: true,
+    enhanceTargets
+  });
   assert.equal(driftRes.action, 'noop', 'asar 健康时仍为 noop 动作');
   assert.equal(driftRes.enhanceRecovery.reapplied, true, '内核补丁丢失后必须自动补回');
   assert.equal(driftRes.changed, true);
-  assert.equal(enhance.inspectChineseTitleRules(fs.readFileSync(pePath)).mode, 'zh', '补回后内核必须恢复中文标题');
+  assert.equal(
+    enhance.inspectChineseTitleRules(fs.readFileSync(pePath)).mode,
+    'zh',
+    '补回后内核必须恢复中文标题'
+  );
   assert.equal(sha256(activeAsar), asarBeforeDrift, '仅补内核时不应改动 app.asar');
 
-  const badStructAsar = await createHostAsarFixture(root, '2.99.0', '"use strict"; exports.broken = () => 1;\n', 'bad-struct.asar');
+  const badStructAsar = await createHostAsarFixture(
+    root,
+    '2.99.0',
+    '"use strict"; exports.broken = () => 1;\n',
+    'bad-struct.asar'
+  );
   const badShaBefore = sha256(badStructAsar);
   const badStateDir = path.join(root, 'state-bad');
   fs.mkdirSync(badStateDir, { recursive: true });
-  fs.writeFileSync(path.join(badStateDir, 'installation.json'), JSON.stringify({ installed: badStructAsar, version: '2.34.0' }));
-  const badRec = await recoverHostInstallation({ asarPath: badStructAsar, stateDir: badStateDir, noHotInject: true });
+  fs.writeFileSync(
+    path.join(badStateDir, 'installation.json'),
+    JSON.stringify({ installed: badStructAsar, version: '2.34.0' })
+  );
+  const badRec = await recoverHostInstallation({
+    asarPath: badStructAsar,
+    stateDir: badStateDir,
+    noHotInject: true
+  });
   assert.equal(badRec.ok, false);
   assert.equal(badRec.action, 'blocked');
   assert.equal(badRec.reason, 'host_structure_unsupported');
@@ -535,7 +772,10 @@ test('宿主更新覆盖自动检测、按版本备份隔离、模块与增强�
   const macShaBefore = sha256(macAsar);
   const macStateDir = path.join(root, 'state-mac');
   fs.mkdirSync(macStateDir, { recursive: true });
-  fs.writeFileSync(path.join(macStateDir, 'installation.json'), JSON.stringify({ installed: macAsar, version: '2.33.1' }));
+  fs.writeFileSync(
+    path.join(macStateDir, 'installation.json'),
+    JSON.stringify({ installed: macAsar, version: '2.33.1' })
+  );
   const macRec = await recoverHostInstallation({
     asarPath: macAsar,
     stateDir: macStateDir,

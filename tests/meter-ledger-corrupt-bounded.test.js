@@ -6,7 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadPricingLedger, savePricingLedger } = require('../lib/meter-collector.js');
 
-function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'cm-ledger154-')); }
+function tmpDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'cm-ledger154-'));
+}
 const corruptFiles = (d) => fs.readdirSync(d).filter((n) => n.includes('.corrupt.'));
 
 test('#154 主备双损坏：50 次轮询只留 1 份隔离副本，原文件与备份不被覆盖', () => {

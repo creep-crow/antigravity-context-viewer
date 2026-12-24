@@ -27,14 +27,24 @@ function createRichMockDom(opts = {}) {
       this._set = new Set();
     }
     _syncFrom(s) {
-      this._set = new Set(String(s || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _syncTo() {
       this._el._className = Array.from(this._set).join(' ');
       this._el._attrs.set('class', this._el._className);
     }
-    add(...cls) { cls.forEach((c) => c && this._set.add(c)); this._syncTo(); }
-    remove(...cls) { cls.forEach((c) => c && this._set.delete(c)); this._syncTo(); }
+    add(...cls) {
+      cls.forEach((c) => c && this._set.add(c));
+      this._syncTo();
+    }
+    remove(...cls) {
+      cls.forEach((c) => c && this._set.delete(c));
+      this._syncTo();
+    }
     toggle(c, force) {
       const next = force === undefined ? !this._set.has(c) : Boolean(force);
       if (next) this._set.add(c);
@@ -42,24 +52,29 @@ function createRichMockDom(opts = {}) {
       this._syncTo();
       return next;
     }
-    contains(c) { return this._set.has(c); }
+    contains(c) {
+      return this._set.has(c);
+    }
   }
 
   function makeDataset(el) {
-    return new Proxy({}, {
-      get(_t, prop) {
-        if (typeof prop !== 'string') return undefined;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-        const val = el.getAttribute(attr);
-        return val === null ? undefined : val;
-      },
-      set(_t, prop, val) {
-        if (typeof prop !== 'string') return true;
-        const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-        el.setAttribute(attr, String(val ?? ''));
-        return true;
+    return new Proxy(
+      {},
+      {
+        get(_t, prop) {
+          if (typeof prop !== 'string') return undefined;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          const val = el.getAttribute(attr);
+          return val === null ? undefined : val;
+        },
+        set(_t, prop, val) {
+          if (typeof prop !== 'string') return true;
+          const attr = 'data-' + prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+          el.setAttribute(attr, String(val ?? ''));
+          return true;
+        }
       }
-    });
+    );
   }
 
   class MockElement {
@@ -108,30 +123,58 @@ function createRichMockDom(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.documentElement || cur === this.ownerDocument.body || cur === this.ownerDocument.head) return true;
+        if (
+          cur === this.ownerDocument.documentElement ||
+          cur === this.ownerDocument.body ||
+          cur === this.ownerDocument.head
+        )
+          return true;
         cur = cur.parentNode || cur.host || null;
       }
       return false;
     }
-    get id() { return this._id; }
-    set id(v) { this._id = String(v || ''); this.setAttribute('id', this._id); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); this.classList._syncFrom(this._className); this._attrs.set('class', this._className); }
-    get firstChild() { return this.children[0] || null; }
-    get firstElementChild() { return this.children[0] || null; }
+    get id() {
+      return this._id;
+    }
+    set id(v) {
+      this._id = String(v || '');
+      this.setAttribute('id', this._id);
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+      this.classList._syncFrom(this._className);
+      this._attrs.set('class', this._className);
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
+    get firstElementChild() {
+      return this.children[0] || null;
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
       return this._textContent + this.children.map((c) => c.textContent).join('');
     }
     set textContent(v) {
-      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
+      for (const ch of this.children) {
+        ch.parentNode = null;
+        ch.parentElement = null;
+      }
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
-      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
+      for (const ch of this.children) {
+        ch.parentNode = null;
+        ch.parentElement = null;
+      }
       this.children = [];
       this._textContent = '';
     }
@@ -146,8 +189,12 @@ function createRichMockDom(opts = {}) {
       const key = String(k);
       return this._attrs.has(key) ? this._attrs.get(key) : null;
     }
-    hasAttribute(k) { return this._attrs.has(String(k)); }
-    removeAttribute(k) { this._attrs.delete(String(k)); }
+    hasAttribute(k) {
+      return this._attrs.has(String(k));
+    }
+    removeAttribute(k) {
+      this._attrs.delete(String(k));
+    }
     appendChild(child) {
       if (!child) return child;
       if (typeof child.remove === 'function') child.remove();
@@ -169,7 +216,10 @@ function createRichMockDom(opts = {}) {
       return child;
     }
     replaceChildren(...nodes) {
-      for (const c of this.children) { c.parentNode = null; c.parentElement = null; }
+      for (const c of this.children) {
+        c.parentNode = null;
+        c.parentElement = null;
+      }
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
@@ -196,11 +246,16 @@ function createRichMockDom(opts = {}) {
       return sr;
     }
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       for (const p of parts) {
         if (p.startsWith('#') && this._id === p.slice(1)) return true;
         if (p.startsWith('.') && this.classList.contains(p.slice(1))) return true;
-        const m = p.match(/^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/);
+        const m = p.match(
+          /^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/
+        );
         if (m) {
           const [, tName, aKey, aVal, notAttr] = m;
           if (tName && this.tagName !== tName.toUpperCase()) continue;
@@ -260,7 +315,13 @@ function createRichMockDom(opts = {}) {
       return true;
     }
     click() {
-      const ev = { type: 'click', target: this, preventDefault() {}, stopPropagation() {}, composedPath: () => [this] };
+      const ev = {
+        type: 'click',
+        target: this,
+        preventDefault() {},
+        stopPropagation() {},
+        composedPath: () => [this]
+      };
       this.dispatchEvent(ev);
       if (typeof this.onclick === 'function') this.onclick(ev);
     }
@@ -299,16 +360,30 @@ function createRichMockDom(opts = {}) {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) { return new MockElement(tag, doc); },
-    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag, doc);
+    },
     createTextNode(txt) {
-      return { nodeType: 3, textContent: String(txt ?? ''), parentNode: null, parentElement: null, remove() {} };
+      return {
+        nodeType: 3,
+        textContent: String(txt ?? ''),
+        parentNode: null,
+        parentElement: null,
+        remove() {}
+      };
     },
     getElementById(id) {
       return doc.documentElement.querySelector(`#${id}`);
     },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
-    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -345,7 +420,9 @@ function createRichMockDom(opts = {}) {
     clearTimeout,
     setInterval,
     clearInterval,
-    matchMedia() { return { matches: false, addEventListener() {}, removeEventListener() {} }; },
+    matchMedia() {
+      return { matches: false, addEventListener() {}, removeEventListener() {} };
+    },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
@@ -405,21 +482,36 @@ test('turn-branch: 120 轮长对话 O(1) 幂等快速跳过 + MutationObserver r
 
   assert.equal(ctrl.syncToolbars(), 120);
   const totalInnerQueries = created.reduce(
-    (sum, { tb, row }) => sum + tb.queryCalls + tb.queryAllCalls + row.queryCalls + row.queryAllCalls,
+    (sum, { tb, row }) =>
+      sum + tb.queryCalls + tb.queryAllCalls + row.queryCalls + row.queryAllCalls,
     0
   );
-  assert.equal(totalInnerQueries, 0, '已挂载的 120 个工具栏重复同步必须 O(1) 短路，零次 querySelector/querySelectorAll 重扫');
+  assert.equal(
+    totalInnerQueries,
+    0,
+    '已挂载的 120 个工具栏重复同步必须 O(1) 短路，零次 querySelector/querySelectorAll 重扫'
+  );
 
   const obs = ctrl.observe(chatContainer);
   assert.ok(obs && observers.length >= 1);
   doc.body.queryAllCalls = 0;
   const textRecords = [];
   for (let i = 0; i < 200; i++) {
-    textRecords.push({ type: 'childList', target: chatContainer, addedNodes: [{ nodeType: 3, textContent: 'tok' }], removedNodes: [] });
+    textRecords.push({
+      type: 'childList',
+      target: chatContainer,
+      addedNodes: [{ nodeType: 3, textContent: 'tok' }],
+      removedNodes: []
+    });
   }
   const ownedEl = doc.createElement('div');
   ownedEl.setAttribute('data-ag-ws-owned', 'true');
-  textRecords.push({ type: 'childList', target: chatContainer, addedNodes: [ownedEl], removedNodes: [] });
+  textRecords.push({
+    type: 'childList',
+    target: chatContainer,
+    addedNodes: [ownedEl],
+    removedNodes: []
+  });
   obs.trigger(textRecords);
   assert.equal(pendingRafCount(), 0, '流式纯文本节点与自身 owned 节点变动不得调度 rAF');
   assert.equal(doc.body.queryAllCalls, 0, '流式文本输出不得触发全容器 querySelectorAll');
@@ -428,15 +520,24 @@ test('turn-branch: 120 轮长对话 O(1) 幂等快速跳过 + MutationObserver r
   for (let i = 0; i < 5; i++) {
     const item = makeToolbar();
     extraTbs.push(item);
-    obs.trigger([{ type: 'childList', target: chatContainer, addedNodes: [item.tb], removedNodes: [] }]);
+    obs.trigger([
+      { type: 'childList', target: chatContainer, addedNodes: [item.tb], removedNodes: [] }
+    ]);
   }
   assert.equal(pendingRafCount(), 1, '同帧内 5 次 MutationObserver 回调必须微批合并为单次 rAF');
   flushRaf();
-  assert.equal(doc.body.queryAllCalls, 0, '增量 addedNodes 微批同步不得触发全文档 querySelectorAll');
+  assert.equal(
+    doc.body.queryAllCalls,
+    0,
+    '增量 addedNodes 微批同步不得触发全文档 querySelectorAll'
+  );
   for (const { tb } of extraTbs) {
     assert.equal(tb.getAttribute('data-ag-turn-branch-state'), 'mounted');
   }
-  const oldQueriesAfterBatch = created.reduce((sum, { tb }) => sum + tb.queryCalls + tb.queryAllCalls, 0);
+  const oldQueriesAfterBatch = created.reduce(
+    (sum, { tb }) => sum + tb.queryCalls + tb.queryAllCalls,
+    0
+  );
   assert.equal(oldQueriesAfterBatch, 0, '增量新增轮次不得重新扫描旧 120 轮');
 
   const nativeFork = doc.createElement('button');
@@ -450,7 +551,10 @@ test('turn-branch: 120 轮长对话 O(1) 幂等快速跳过 + MutationObserver r
 });
 
 test('status-pill & turn-branch: 浮层视口边缘防溢出夹紧、Escape 焦点归还与 rAF 同步合并', () => {
-  const { doc, win, flushRaf, pendingRafCount } = createRichMockDom({ innerWidth: 1280, innerHeight: 800 });
+  const { doc, win, flushRaf, pendingRafCount } = createRichMockDom({
+    innerWidth: 1280,
+    innerHeight: 800
+  });
 
   const ctrl = AGStatusPill.createSessionStatusPillController({
     document: doc,
@@ -479,24 +583,48 @@ test('status-pill & turn-branch: 浮层视口边缘防溢出夹紧、Escape 焦�
   assert.equal(menuCard.getAttribute('data-placement'), 'top', '贴近视口底边时应向上翻转展开');
   const leftPx = parseInt(menuCard.style.left, 10);
   const topPx = parseInt(menuCard.style.top, 10);
-  assert.ok(leftPx >= 8 && leftPx + 196 <= 1280 - 8, `状态菜单水平位置不得溢出视口: left=${leftPx}`);
+  assert.ok(
+    leftPx >= 8 && leftPx + 196 <= 1280 - 8,
+    `状态菜单水平位置不得溢出视口: left=${leftPx}`
+  );
   assert.ok(topPx >= 8 && topPx <= 800 - 8, `状态菜单垂直位置不得溢出视口: top=${topPx}`);
 
   doc.activeElement = null;
-  doc.dispatchEvent({ type: 'keydown', key: 'Escape', target: doc.body, preventDefault() {}, stopPropagation() {} });
+  doc.dispatchEvent({
+    type: 'keydown',
+    key: 'Escape',
+    target: doc.body,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   assert.equal(ctrl.getState().menuOpen, false);
   assert.equal(doc.activeElement, mainBtn, '从主按钮打开菜单后按 Escape 应将焦点归还给主按钮');
 
   caretBtn.click();
   assert.equal(ctrl.getState().menuOpen, true);
   doc.activeElement = null;
-  doc.dispatchEvent({ type: 'keydown', key: 'Escape', target: doc.body, preventDefault() {}, stopPropagation() {} });
+  doc.dispatchEvent({
+    type: 'keydown',
+    key: 'Escape',
+    target: doc.body,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   assert.equal(doc.activeElement, caretBtn, '从箭头按钮打开菜单后按 Escape 应将焦点归还给箭头按钮');
 
   let reconcileCount = 0;
-  const pillObs = ctrl.observeMountContainer(doc.body, () => { reconcileCount += 1; });
+  const pillObs = ctrl.observeMountContainer(doc.body, () => {
+    reconcileCount += 1;
+  });
   assert.ok(pillObs);
-  pillObs.trigger([{ type: 'childList', target: doc.body, addedNodes: [{ nodeType: 3, textContent: 'stream' }], removedNodes: [] }]);
+  pillObs.trigger([
+    {
+      type: 'childList',
+      target: doc.body,
+      addedNodes: [{ nodeType: 3, textContent: 'stream' }],
+      removedNodes: []
+    }
+  ]);
   assert.equal(pendingRafCount(), 0);
   assert.equal(reconcileCount, 0);
   ctrl.destroy();
@@ -520,11 +648,20 @@ test('status-pill & turn-branch: 浮层视口边缘防溢出夹紧、Escape 焦�
   assert.equal(tbMenu.getAttribute('data-placement'), 'top', '贴近底边时分支菜单应向上翻转展开');
   const tbLeft = parseInt(tbMenu.style.left, 10);
   const tbTop = parseInt(tbMenu.style.top, 10);
-  assert.ok(tbLeft >= 8 && tbLeft + 180 <= 1280 - 8, `分支菜单水平位置不得溢出视口: left=${tbLeft}`);
+  assert.ok(
+    tbLeft >= 8 && tbLeft + 180 <= 1280 - 8,
+    `分支菜单水平位置不得溢出视口: left=${tbLeft}`
+  );
   assert.ok(tbTop >= 8 && tbTop <= 800 - 8, `分支菜单垂直位置不得溢出视口: top=${tbTop}`);
 
   doc.activeElement = null;
-  doc.dispatchEvent({ type: 'keydown', key: 'Escape', target: doc.body, preventDefault() {}, stopPropagation() {} });
+  doc.dispatchEvent({
+    type: 'keydown',
+    key: 'Escape',
+    target: doc.body,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   assert.equal(tbCtrl.getState().menuOpen, false);
   assert.equal(doc.activeElement, moreBtn, '分支菜单按 Escape 关闭后必须把焦点归还给触发按钮');
   tbCtrl.dispose();
@@ -533,17 +670,46 @@ test('status-pill & turn-branch: 浮层视口边缘防溢出夹紧、Escape 焦�
 test('sidecar-ui: 独立面板相同数据轮询零 DOM 重建，数据更新原地增量刷新且保留滚动位置', async () => {
   const { doc, win } = createRichMockDom({ innerWidth: 960, innerHeight: 720 });
   const ids = [
-    'ag-sc-subtitle', 'ag-sc-mode-pill', 'ag-sc-refresh-btn', 'ag-sc-banner', 'ag-sc-migration-banner',
-    'ag-sc-ctx-model', 'ag-sc-ctx-pct', 'ag-sc-ctx-ratio', 'ag-sc-ctx-bar', 'ag-sc-ctx-legend',
-    'ag-sc-ctx-rem', 'ag-sc-ctx-headroom', 'ag-sc-ctx-segs', 'ag-sc-plan-tag', 'ag-sc-quota-rows',
-    'ag-sc-acc-count', 'ag-sc-acc-list', 'ag-sc-version-tag', 'ag-sc-dual-desc', 'ag-sc-toggle-dual',
-    'ag-sc-proxy-desc', 'ag-sc-toggle-proxy', 'ag-sc-proxy-url', 'ag-sc-save-proxy',
-    'ag-sc-cc-desc', 'ag-sc-toggle-cc', 'ag-sc-cc-limit', 'ag-sc-save-cc',
-    'ag-sc-sync-shortcut', 'ag-sc-relaunch-btn', 'ag-sc-toast', 'cv-model-status'
+    'ag-sc-subtitle',
+    'ag-sc-mode-pill',
+    'ag-sc-refresh-btn',
+    'ag-sc-banner',
+    'ag-sc-migration-banner',
+    'ag-sc-ctx-model',
+    'ag-sc-ctx-pct',
+    'ag-sc-ctx-ratio',
+    'ag-sc-ctx-bar',
+    'ag-sc-ctx-legend',
+    'ag-sc-ctx-rem',
+    'ag-sc-ctx-headroom',
+    'ag-sc-ctx-segs',
+    'ag-sc-plan-tag',
+    'ag-sc-quota-rows',
+    'ag-sc-acc-count',
+    'ag-sc-acc-list',
+    'ag-sc-version-tag',
+    'ag-sc-dual-desc',
+    'ag-sc-toggle-dual',
+    'ag-sc-proxy-desc',
+    'ag-sc-toggle-proxy',
+    'ag-sc-proxy-url',
+    'ag-sc-save-proxy',
+    'ag-sc-cc-desc',
+    'ag-sc-toggle-cc',
+    'ag-sc-cc-limit',
+    'ag-sc-save-cc',
+    'ag-sc-sync-shortcut',
+    'ag-sc-relaunch-btn',
+    'ag-sc-toast',
+    'cv-model-status'
   ];
   for (const id of ids) {
-    const tag = id.includes('btn') || id.includes('toggle') || id.includes('save') || id.includes('sync') ? 'button'
-      : (id.includes('url') || id.includes('limit') ? 'input' : 'div');
+    const tag =
+      id.includes('btn') || id.includes('toggle') || id.includes('save') || id.includes('sync')
+        ? 'button'
+        : id.includes('url') || id.includes('limit')
+          ? 'input'
+          : 'div';
     const el = doc.createElement(tag);
     el.id = id;
     doc.body.appendChild(el);
@@ -582,8 +748,16 @@ test('sidecar-ui: 独立面板相同数据轮询零 DOM 重建，数据更新原
     quota: {
       planTierName: 'Pro',
       pools: [
-        { key: 'g4', title: 'Gemini', buckets: [{ windowKey: '5h', remainingPercent: 82, resetText: '2h' }] },
-        { key: 'cl', title: 'Claude', buckets: [{ windowKey: '5h', remainingPercent: 64, resetText: '3h' }] }
+        {
+          key: 'g4',
+          title: 'Gemini',
+          buckets: [{ windowKey: '5h', remainingPercent: 82, resetText: '2h' }]
+        },
+        {
+          key: 'cl',
+          title: 'Claude',
+          buckets: [{ windowKey: '5h', remainingPercent: 64, resetText: '3h' }]
+        }
       ]
     },
     accounts: {
@@ -598,7 +772,9 @@ test('sidecar-ui: 独立面板相同数据轮询零 DOM 重建，数据更新原
       ]
     },
     nativeBridgeState: { mountMode: 'dual', cdpConnected: false, injectedWindowCount: 0 },
-    modules: { data: { modules: { proxy: { enabled: false, proxyUrl: 'http://127.0.0.1:7897' } } } },
+    modules: {
+      data: { modules: { proxy: { enabled: false, proxyUrl: 'http://127.0.0.1:7897' } } }
+    },
     cloudCodeContext: { enabled: false, running: false, customModels: [] }
   });
 
@@ -615,7 +791,13 @@ test('sidecar-ui: 独立面板相同数据轮询零 DOM 重建，数据更新原
     requestAnimationFrame: win.requestAnimationFrame,
     fetch: async () => {
       fetchCallCount += 1;
-      return { ok: true, status: 200, async json() { return mockSnapBase(); } };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return mockSnapBase();
+        }
+      };
     }
   });
   win.location = { search: '' };
@@ -673,8 +855,16 @@ test('sidecar-ui: 独立面板相同数据轮询零 DOM 重建，数据更新原
   api.applySnapshot(updated);
 
   const statsAfterPatch = api.getRenderStats();
-  assert.equal(statsAfterPatch.contextRebuilds, 1, '分段结构未变时上下文进度条应原地增量更新而非重建');
-  assert.equal(statsAfterPatch.quotaRebuilds, 1, '配额列表结构未变时配额卡片应原地增量更新而非重建');
+  assert.equal(
+    statsAfterPatch.contextRebuilds,
+    1,
+    '分段结构未变时上下文进度条应原地增量更新而非重建'
+  );
+  assert.equal(
+    statsAfterPatch.quotaRebuilds,
+    1,
+    '配额列表结构未变时配额卡片应原地增量更新而非重建'
+  );
   assert.equal(statsAfterPatch.accountsRebuilds, 1, '账号列表结构未变时应原地增量更新而非重建');
   assert.equal(statsAfterPatch.contextPatches, 1);
   assert.equal(statsAfterPatch.quotaPatches, 1);
@@ -708,7 +898,11 @@ test('GPU 合成层微动效、:focus-visible、prefers-reduced-motion 兜底与
     ['turn-branch.js', branchSrc],
     ['sidecar-ui.css', sidecarCss]
   ]) {
-    assert.match(src, /@media\s*\(prefers-reduced-motion:\s*reduce\)/, `${name} 必须具备 prefers-reduced-motion: reduce 静默降级`);
+    assert.match(
+      src,
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)/,
+      `${name} 必须具备 prefers-reduced-motion: reduce 静默降级`
+    );
     assert.match(src, /:focus-visible/, `${name} 必须具备键盘 :focus-visible 描边`);
     assert.match(src, /transform:\s*scale\(/, `${name} 必须具备合成层微缩放交互反馈`);
   }

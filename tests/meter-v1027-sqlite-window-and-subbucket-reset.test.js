@@ -13,7 +13,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const core = require(path.join(ROOT_DIR, 'lib', 'meter-core'));
 const storage = require(path.join(ROOT_DIR, 'lib', 'meter-storage'));
 const collector = require(path.join(ROOT_DIR, 'lib', 'meter-collector'));
-const { createAccountsManager, buildAccountScopeKey } = require(path.join(ROOT_DIR, 'lib', 'meter-accounts'));
+const { createAccountsManager, buildAccountScopeKey } = require(
+  path.join(ROOT_DIR, 'lib', 'meter-accounts')
+);
 
 test('Round 6-1: summarizeAccountWindowUsage 走 SQLite 时间窗索引下推流式查询（热库+冷归档+NULL时间遗留行），零全表反序列化', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1027-sqlwin-'));
@@ -128,8 +130,16 @@ test('Round 6-1: summarizeAccountWindowUsage 走 SQLite 时间窗索引下推流
     const elapsedMs = Date.now() - t0;
     const afterStats = collector.getIncrementalReadStats();
 
-    assert.equal(afterStats.ledgerFullReads, beforeStats.ledgerFullReads, 'SQLite 窗口查询绝不能触发全量反序列化');
-    assert.equal(afterStats.sqliteWindowQueries, (beforeStats.sqliteWindowQueries || 0) + 1, '应命中 SQLite 窗口下推计数');
+    assert.equal(
+      afterStats.ledgerFullReads,
+      beforeStats.ledgerFullReads,
+      'SQLite 窗口查询绝不能触发全量反序列化'
+    );
+    assert.equal(
+      afterStats.sqliteWindowQueries,
+      (beforeStats.sqliteWindowQueries || 0) + 1,
+      '应命中 SQLite 窗口下推计数'
+    );
     assert.ok(elapsedMs < 200, `SQLite 索引下推窗口查询应极快，实测 ${elapsedMs}ms`);
     assert.equal(winRes.requestCount, 2, '应精确命中热库目标行 + timestamp IS NULL 遗留行');
     assert.equal(winRes.cacheCreationTokens, 400_000);
@@ -161,17 +171,34 @@ test('Round 6-2: 子桶周期重置自动标记 resetDetected 防污染斜率，
     const t0 = Date.UTC(2026, 11, 14, 10, 0, 0);
 
     const makeSnap = (wFrac, h5Frac, wResetIso, h5ResetIso) => ({
-      pools: [{
-        poolKey: 'shared_3p_pool',
-        title: 'Claude / GPT-OSS',
-        remainingFraction: wFrac,
-        resetTimeIso: wResetIso,
-        primaryBucket: { windowKey: 'weekly', windowShort: '7D', remainingFraction: wFrac, resetTimeIso: wResetIso },
-        buckets: [
-          { windowKey: 'weekly', windowShort: '7D', remainingFraction: wFrac, resetTimeIso: wResetIso },
-          { windowKey: '5h', windowShort: '5H', remainingFraction: h5Frac, resetTimeIso: h5ResetIso }
-        ]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_3p_pool',
+          title: 'Claude / GPT-OSS',
+          remainingFraction: wFrac,
+          resetTimeIso: wResetIso,
+          primaryBucket: {
+            windowKey: 'weekly',
+            windowShort: '7D',
+            remainingFraction: wFrac,
+            resetTimeIso: wResetIso
+          },
+          buckets: [
+            {
+              windowKey: 'weekly',
+              windowShort: '7D',
+              remainingFraction: wFrac,
+              resetTimeIso: wResetIso
+            },
+            {
+              windowKey: '5h',
+              windowShort: '5H',
+              remainingFraction: h5Frac,
+              resetTimeIso: h5ResetIso
+            }
+          ]
+        }
+      ]
     });
 
     const store0 = {
@@ -180,7 +207,7 @@ test('Round 6-2: 子桶周期重置自动标记 resetDetected 防污染斜率，
       accounts: {
         [email]: {
           email,
-          quotaSnapshot: makeSnap(0.70, 0.20, '2026-12-20T00:00:00.000Z', '2026-12-14T10:15:00.000Z'),
+          quotaSnapshot: makeSnap(0.7, 0.2, '2026-12-20T00:00:00.000Z', '2026-12-14T10:15:00.000Z'),
           lastQuotaUpdatedAtMs: t0
         }
       },
@@ -190,18 +217,35 @@ test('Round 6-2: 子桶周期重置自动标记 resetDetected 防污染斜率，
 
     const r1 = await mgr.refreshAccountQuota(email, {
       nowMs: t0 + 5 * 60_000,
-      mockQuotaSnapshot: makeSnap(0.65, 0.15, '2026-12-20T00:00:25.000Z', '2026-12-14T10:15:10.000Z'),
+      mockQuotaSnapshot: makeSnap(
+        0.65,
+        0.15,
+        '2026-12-20T00:00:25.000Z',
+        '2026-12-14T10:15:10.000Z'
+      ),
       queryLocalUsageInWindow: () => ({
-        requestCount: 3, uncachedInputTokens: 200_000, cacheCreationTokens: 100_000, cacheReadTokens: 0, outputTokens: 20_000, totalTokens: 320_000, costUsd: 1.8
+        requestCount: 3,
+        uncachedInputTokens: 200_000,
+        cacheCreationTokens: 100_000,
+        cacheReadTokens: 0,
+        outputTokens: 20_000,
+        totalTokens: 320_000,
+        costUsd: 1.8
       })
     });
     assert.equal(r1.ok, true);
 
     const r2 = await mgr.refreshAccountQuota(email, {
       nowMs: t0 + 12 * 60_000,
-      mockQuotaSnapshot: makeSnap(0.60, 1.00, '2026-12-20T00:00:25.000Z', '2026-12-14T15:15:00.000Z'),
+      mockQuotaSnapshot: makeSnap(0.6, 1.0, '2026-12-20T00:00:25.000Z', '2026-12-14T15:15:00.000Z'),
       queryLocalUsageInWindow: () => ({
-        requestCount: 6, uncachedInputTokens: 400_000, cacheCreationTokens: 200_000, cacheReadTokens: 0, outputTokens: 40_000, totalTokens: 640_000, costUsd: 3.6
+        requestCount: 6,
+        uncachedInputTokens: 400_000,
+        cacheCreationTokens: 200_000,
+        cacheReadTokens: 0,
+        outputTokens: 40_000,
+        totalTokens: 640_000,
+        costUsd: 3.6
       })
     });
     assert.equal(r2.ok, true);
@@ -210,14 +254,22 @@ test('Round 6-2: 子桶周期重置自动标记 resetDetected 防污染斜率，
     assert.equal(saved.quotaIntervals.length, 1, '25s resetTimeIso 抖动与连续消耗不应误切段');
     const iv = saved.quotaIntervals[0];
     assert.equal(iv.splitReason, null);
-    assert.equal(iv.bucketDeltas['5h'].resetDetected, true, '副桶 5h 发生重置跳升必须标记 resetDetected');
-    assert.equal(Boolean(iv.bucketDeltas.weekly.resetDetected), false, '未重置的 weekly 桶不应标记 resetDetected');
+    assert.equal(
+      iv.bucketDeltas['5h'].resetDetected,
+      true,
+      '副桶 5h 发生重置跳升必须标记 resetDetected'
+    );
+    assert.equal(
+      Boolean(iv.bucketDeltas.weekly.resetDetected),
+      false,
+      '未重置的 weekly 桶不应标记 resetDetected'
+    );
 
     const est5h = core.estimateQuotaCapacityFromLedgerSamples({
       accountScopeKey: scopeKey,
       poolKey: 'shared_3p_pool',
       windowKey: '5h',
-      remainingFraction: 0.90,
+      remainingFraction: 0.9,
       quotaIntervals: saved.quotaIntervals
     });
     assert.equal(est5h.estTotalTokens, null, '被重置污染的 5h 桶样本必须被斜率估计器拒绝');
@@ -226,7 +278,7 @@ test('Round 6-2: 子桶周期重置自动标记 resetDetected 防污染斜率，
       accountScopeKey: scopeKey,
       poolKey: 'shared_3p_pool',
       windowKey: 'weekly',
-      remainingFraction: 0.60,
+      remainingFraction: 0.6,
       quotaIntervals: saved.quotaIntervals
     });
     assert.equal(est7d.estTotalTokens, 6_400_000);
@@ -261,8 +313,20 @@ test('Round 6-3: rebuildQuotaIntervalsFromHistory 合并相邻区间时保留并
           endRemainingPct: 75,
           deltaPp: -5,
           bucketDeltas: {
-            weekly: { windowKey: 'weekly', startRemainingFraction: 0.80, endRemainingFraction: 0.75, deltaPp: -5, resetTimeIso: '2026-12-20T00:00:00.000Z' },
-            '5h': { windowKey: '5h', startRemainingFraction: 0.50, endRemainingFraction: 0.40, deltaPp: -10, resetTimeIso: '2026-12-14T16:00:00.000Z' }
+            weekly: {
+              windowKey: 'weekly',
+              startRemainingFraction: 0.8,
+              endRemainingFraction: 0.75,
+              deltaPp: -5,
+              resetTimeIso: '2026-12-20T00:00:00.000Z'
+            },
+            '5h': {
+              windowKey: '5h',
+              startRemainingFraction: 0.5,
+              endRemainingFraction: 0.4,
+              deltaPp: -10,
+              resetTimeIso: '2026-12-14T16:00:00.000Z'
+            }
           },
           isReliableContinuous: true,
           splitReason: null,
@@ -280,8 +344,20 @@ test('Round 6-3: rebuildQuotaIntervalsFromHistory 合并相邻区间时保留并
           endRemainingPct: 70,
           deltaPp: -5,
           bucketDeltas: {
-            weekly: { windowKey: 'weekly', startRemainingFraction: 0.75, endRemainingFraction: 0.70, deltaPp: -5, resetTimeIso: '2026-12-20T00:00:00.000Z' },
-            '5h': { windowKey: '5h', startRemainingFraction: 0.40, endRemainingFraction: 0.30, deltaPp: -10, resetTimeIso: '2026-12-14T16:00:00.000Z' }
+            weekly: {
+              windowKey: 'weekly',
+              startRemainingFraction: 0.75,
+              endRemainingFraction: 0.7,
+              deltaPp: -5,
+              resetTimeIso: '2026-12-20T00:00:00.000Z'
+            },
+            '5h': {
+              windowKey: '5h',
+              startRemainingFraction: 0.4,
+              endRemainingFraction: 0.3,
+              deltaPp: -10,
+              resetTimeIso: '2026-12-14T16:00:00.000Z'
+            }
           },
           isReliableContinuous: true,
           splitReason: null,

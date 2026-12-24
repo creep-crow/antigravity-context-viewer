@@ -32,7 +32,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -82,10 +82,12 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.ready; }
+  async connect() {
+    await this.ready;
+  }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -94,13 +96,23 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
+      throw new Error(
+        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
+      );
     }
     return res?.result?.value;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
 function buildRich12CardsPayload() {
@@ -109,8 +121,8 @@ function buildRich12CardsPayload() {
   const subRoles = ['explorer', 'architect', 'reviewer', 'tester', 'auditor', 'perf-tuner'];
   const calls = [];
   for (let i = 1; i <= 18; i++) {
-    const isSub = i % 2 === 0 && (i / 2) <= subRoles.length;
-    const role = isSub ? subRoles[(i / 2) - 1] : null;
+    const isSub = i % 2 === 0 && i / 2 <= subRoles.length;
+    const role = isSub ? subRoles[i / 2 - 1] : null;
     const fresh = 6000 + (i % 5) * 3200;
     const cw = i === 4 || i === 11 ? 14000 : 0;
     const cache = 22000 + i * 2800;
@@ -134,7 +146,7 @@ function buildRich12CardsPayload() {
       streamingSec: 2.2 + (i % 5) * 1.4,
       durationSec: 4.5 + (i % 5) * 2.3,
       streamingTps: 52 + (i % 6) * 11,
-      status: i === 12 ? 'failed' : (i === 18 ? 'streaming' : 'completed'),
+      status: i === 12 ? 'failed' : i === 18 ? 'streaming' : 'completed',
       error: i === 12 ? 'Subagent timeout' : null,
       agentRole: isSub ? 'subagent' : 'main',
       subagentRole: role
@@ -185,18 +197,110 @@ function buildRich12CardsPayload() {
   };
 
   const fileActivities = [
-    { path: 'src/renderer/full-session-panel.js', basename: 'full-session-panel.js', primaryKind: 'write', readCount: 5, writeCount: 4, totalCount: 9, addedLines: 320, removedLines: 64, lastStepIndex: 48, operations: [{ kind: 'read', stepIndex: 6 }, { kind: 'write', stepIndex: 48 }] },
-    { path: 'src/renderer/styles.css', basename: 'styles.css', primaryKind: 'write', readCount: 3, writeCount: 2, totalCount: 5, addedLines: 185, removedLines: 12, lastStepIndex: 42, operations: [{ kind: 'write', stepIndex: 42 }] },
-    { path: 'src/renderer/i18n.js', basename: 'i18n.js', primaryKind: 'write', readCount: 2, writeCount: 1, totalCount: 3, addedLines: 82, removedLines: 0, lastStepIndex: 24, operations: [{ kind: 'write', stepIndex: 24 }] },
-    { path: 'tests/meter-full-session-panel.test.js', basename: 'meter-full-session-panel.test.js', primaryKind: 'read', readCount: 4, writeCount: 0, totalCount: 4, addedLines: 0, removedLines: 0, lastStepIndex: 51, operations: [{ kind: 'read', stepIndex: 51 }] }
+    {
+      path: 'src/renderer/full-session-panel.js',
+      basename: 'full-session-panel.js',
+      primaryKind: 'write',
+      readCount: 5,
+      writeCount: 4,
+      totalCount: 9,
+      addedLines: 320,
+      removedLines: 64,
+      lastStepIndex: 48,
+      operations: [
+        { kind: 'read', stepIndex: 6 },
+        { kind: 'write', stepIndex: 48 }
+      ]
+    },
+    {
+      path: 'src/renderer/styles.css',
+      basename: 'styles.css',
+      primaryKind: 'write',
+      readCount: 3,
+      writeCount: 2,
+      totalCount: 5,
+      addedLines: 185,
+      removedLines: 12,
+      lastStepIndex: 42,
+      operations: [{ kind: 'write', stepIndex: 42 }]
+    },
+    {
+      path: 'src/renderer/i18n.js',
+      basename: 'i18n.js',
+      primaryKind: 'write',
+      readCount: 2,
+      writeCount: 1,
+      totalCount: 3,
+      addedLines: 82,
+      removedLines: 0,
+      lastStepIndex: 24,
+      operations: [{ kind: 'write', stepIndex: 24 }]
+    },
+    {
+      path: 'tests/meter-full-session-panel.test.js',
+      basename: 'meter-full-session-panel.test.js',
+      primaryKind: 'read',
+      readCount: 4,
+      writeCount: 0,
+      totalCount: 4,
+      addedLines: 0,
+      removedLines: 0,
+      lastStepIndex: 51,
+      operations: [{ kind: 'read', stepIndex: 51 }]
+    }
   ];
 
   const commandExecutions = [
-    { id: 'cmd-1', stepIndex: 12, program: 'node', command: 'node scripts/check-locales.js --check', exitCode: 0, status: 'completed', durationSec: 1.4, timestamp: baseTs + 15000 },
-    { id: 'cmd-2', stepIndex: 27, program: 'npm', command: 'npm run build:renderer', exitCode: 0, status: 'completed', durationSec: 3.2, timestamp: baseTs + 34000 },
-    { id: 'cmd-3', stepIndex: 39, program: 'node', command: 'node --test tests/meter-v1070.test.js', exitCode: 1, status: 'failed', durationSec: 6.8, timestamp: baseTs + 52000 },
-    { id: 'cmd-4', stepIndex: 45, program: 'git', command: 'git status --short', exitCode: 0, status: 'completed', durationSec: 0.35, timestamp: baseTs + 66000 },
-    { id: 'cmd-5', stepIndex: 53, program: 'node', command: 'node scripts/dev-watch.js', exitCode: null, status: 'background', durationSec: 12.5, timestamp: baseTs + 78000 }
+    {
+      id: 'cmd-1',
+      stepIndex: 12,
+      program: 'node',
+      command: 'node scripts/check-locales.js --check',
+      exitCode: 0,
+      status: 'completed',
+      durationSec: 1.4,
+      timestamp: baseTs + 15000
+    },
+    {
+      id: 'cmd-2',
+      stepIndex: 27,
+      program: 'npm',
+      command: 'npm run build:renderer',
+      exitCode: 0,
+      status: 'completed',
+      durationSec: 3.2,
+      timestamp: baseTs + 34000
+    },
+    {
+      id: 'cmd-3',
+      stepIndex: 39,
+      program: 'node',
+      command: 'node --test tests/meter-v1070.test.js',
+      exitCode: 1,
+      status: 'failed',
+      durationSec: 6.8,
+      timestamp: baseTs + 52000
+    },
+    {
+      id: 'cmd-4',
+      stepIndex: 45,
+      program: 'git',
+      command: 'git status --short',
+      exitCode: 0,
+      status: 'completed',
+      durationSec: 0.35,
+      timestamp: baseTs + 66000
+    },
+    {
+      id: 'cmd-5',
+      stepIndex: 53,
+      program: 'node',
+      command: 'node scripts/dev-watch.js',
+      exitCode: null,
+      status: 'background',
+      durationSec: 12.5,
+      timestamp: baseTs + 78000
+    }
   ];
 
   const taskList = [
@@ -220,7 +324,14 @@ function buildRich12CardsPayload() {
     commandExecutions,
     taskEvents: taskList,
     attachmentsDetail: [
-      { name: 'blueprint-12cards.md', status: 'ok', chars: 8400, tokens: 2100, readable: true, reqNum: 3 }
+      {
+        name: 'blueprint-12cards.md',
+        status: 'ok',
+        chars: 8400,
+        tokens: 2100,
+        readable: true,
+        reqNum: 3
+      }
     ]
   };
 
@@ -241,16 +352,47 @@ function buildRich12CardsPayload() {
 }
 
 test('1. 静态代码与词典红线审计：中性墨色框选色值、清透钴蓝令牌与零禁用词', () => {
-  assert.ok(FSP_SRC.includes("selFill: 'rgba(236,236,239,0.06)'"), '深色框选填充必须为中性微透墨色 rgba(236,236,239,0.06)');
-  assert.ok(FSP_SRC.includes("selStroke: 'rgba(236,236,239,0.56)'"), '深色框选描边必须为 rgba(236,236,239,0.56)');
-  assert.ok(FSP_SRC.includes("selFill: 'rgba(28,29,34,0.05)'"), '浅色框选填充必须为 rgba(28,29,34,0.05)');
-  assert.ok(FSP_SRC.includes("selStroke: 'rgba(28,29,34,0.46)'"), '浅色框选描边必须为 rgba(28,29,34,0.46)');
-  assert.ok(FSP_SRC.includes("genCobalt: '#3B87E8'") && FSP_SRC.includes("genCobalt: '#2E74D6'"), '必须锁定清透钴蓝生成段色值');
-  assert.ok(FSP_SRC.includes('function snapFspTablesToWholeRows('), '必须实现滚动表格整数行高吸附函数 snapFspTablesToWholeRows');
+  assert.ok(
+    FSP_SRC.includes("selFill: 'rgba(236,236,239,0.06)'"),
+    '深色框选填充必须为中性微透墨色 rgba(236,236,239,0.06)'
+  );
+  assert.ok(
+    FSP_SRC.includes("selStroke: 'rgba(236,236,239,0.56)'"),
+    '深色框选描边必须为 rgba(236,236,239,0.56)'
+  );
+  assert.ok(
+    FSP_SRC.includes("selFill: 'rgba(28,29,34,0.05)'"),
+    '浅色框选填充必须为 rgba(28,29,34,0.05)'
+  );
+  assert.ok(
+    FSP_SRC.includes("selStroke: 'rgba(28,29,34,0.46)'"),
+    '浅色框选描边必须为 rgba(28,29,34,0.46)'
+  );
+  assert.ok(
+    FSP_SRC.includes("genCobalt: '#3B87E8'") && FSP_SRC.includes("genCobalt: '#2E74D6'"),
+    '必须锁定清透钴蓝生成段色值'
+  );
+  assert.ok(
+    FSP_SRC.includes('function snapFspTablesToWholeRows('),
+    '必须实现滚动表格整数行高吸附函数 snapFspTablesToWholeRows'
+  );
 
-  const bannedPurples = ['#8C72D8', '#9B82E0', '#B7A2F0', '#7A5AC8', '#C76293', '#D56C9E', '#A855F7', '#8B5CF6'];
+  const bannedPurples = [
+    '#8C72D8',
+    '#9B82E0',
+    '#B7A2F0',
+    '#7A5AC8',
+    '#C76293',
+    '#D56C9E',
+    '#A855F7',
+    '#8B5CF6'
+  ];
   for (const hex of bannedPurples) {
-    assert.equal(FSP_SRC.toUpperCase().includes(hex), false, `full-session-panel.js 严禁残留紫色色值: ${hex}`);
+    assert.equal(
+      FSP_SRC.toUpperCase().includes(hex),
+      false,
+      `full-session-panel.js 严禁残留紫色色值: ${hex}`
+    );
   }
 
   const forbidden = ['火焰尺', '存储舱', '元凶', '全景驾驶舱', '圣诞'];
@@ -268,15 +410,25 @@ test('2. 真实 Chromium 端到端验收：12 卡多视图切换、WizTree 下�
   }
 
   const fspStart = TEMPLATE_SRC.indexOf('<div id="fsp-root"');
-  const fspEnd = TEMPLATE_SRC.lastIndexOf('</div>', TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"'));
+  const fspEnd = TEMPLATE_SRC.lastIndexOf(
+    '</div>',
+    TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"')
+  );
   const fspHtml = TEMPLATE_SRC.slice(fspStart, fspEnd);
 
   const localesDir = path.join(ROOT, 'src/renderer/locales');
   const localeBundlesObj = {};
-  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
-    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
+    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(
+      fs.readFileSync(path.join(localesDir, lf), 'utf8')
+    );
   }
-  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(localeBundlesObj));
+  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () =>
+    JSON.stringify(localeBundlesObj)
+  );
   const payload = buildRich12CardsPayload();
 
   const html = `<!DOCTYPE html>
@@ -361,17 +513,21 @@ test('2. 真实 Chromium 端到端验收：12 卡多视图切换、WizTree 下�
   let cdp = null;
 
   try {
-    proc = spawn(browserPath, [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1440,920',
-      `http://127.0.0.1:${httpPort}/`
-    ], { stdio: 'ignore', windowsHide: true });
+    proc = spawn(
+      browserPath,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        `--remote-debugging-port=${debugPort}`,
+        `--user-data-dir=${userDataDir}`,
+        '--window-size=1440,920',
+        `http://127.0.0.1:${httpPort}/`
+      ],
+      { stdio: 'ignore', windowsHide: true }
+    );
 
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
     const pageTarget = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
@@ -380,10 +536,17 @@ test('2. 真实 Chromium 端到端验收：12 卡多视图切换、WizTree 下�
     cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
     await cdp.send('Runtime.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 920,
+      deviceScaleFactor: 1,
+      mobile: false
+    });
 
     for (let i = 0; i < 40; i++) {
-      const ok = await cdp.eval(`Boolean(window.__fspShadow && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length === 12)`);
+      const ok = await cdp.eval(
+        `Boolean(window.__fspShadow && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length === 12)`
+      );
       if (ok) break;
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -661,57 +824,144 @@ test('2. 真实 Chromium 端到端验收：12 卡多视图切换、WizTree 下�
     assert.ok(res.ov.kpStages.length >= 2, '01 卡背景折线必须包含多阶段临界转折色');
     assert.equal(res.rfSpinning, true, '刷新旋钮点击后必须挂载 360° 旋转动画类 .fsp-spinning');
 
-    assert.ok(res.trend.trendBaseTop < 200000, `03 卡低占用会话纵轴应自适应拉低 (<200K)，实际 ${res.trend.trendBaseTop}`);
-    assert.ok(Boolean(res.trend.trendSoloCat) && res.trend.trendSoloTop < res.trend.trendBaseTop, '03 卡点击分类胶囊应切换单维并进一步自适应缩放纵轴');
+    assert.ok(
+      res.trend.trendBaseTop < 200000,
+      `03 卡低占用会话纵轴应自适应拉低 (<200K)，实际 ${res.trend.trendBaseTop}`
+    );
+    assert.ok(
+      Boolean(res.trend.trendSoloCat) && res.trend.trendSoloTop < res.trend.trendBaseTop,
+      '03 卡点击分类胶囊应切换单维并进一步自适应缩放纵轴'
+    );
 
     assert.equal(res.tok.tokCanvases[0], 'scope', '05 卡首画布必须保持为 scope');
     assert.ok(res.tok.tokCanvases.includes('tokbars'), '05 卡必须包含逐请求五维柱状图 tokbars');
     assert.equal(res.tok.tbSoloKey, 'thinking', '05 卡点击思考胶囊应进入 thinking 单维模式');
-    assert.ok(res.tok.tbSoloYMax < res.tok.tbStackYMax * 0.25, '05 卡单维模式 Y 轴必须按单一指标峰值自适应缩小撑满 90%');
+    assert.ok(
+      res.tok.tbSoloYMax < res.tok.tbStackYMax * 0.25,
+      '05 卡单维模式 Y 轴必须按单一指标峰值自适应缩小撑满 90%'
+    );
     assert.equal(res.tok.tbRestoredSolo, null, '05 卡再次点击同一胶囊必须恢复五维堆叠');
 
     assert.equal(res.wfall.wfSoloKey, 'ttft', '06 卡点击首字胶囊应进入 ttft 单维模式');
-    assert.ok(res.wfall.wfSoloXMax !== res.wfall.wfStackXMax, '06 卡单维模式横轴应按单阶段峰值重拉');
+    assert.ok(
+      res.wfall.wfSoloXMax !== res.wfall.wfStackXMax,
+      '06 卡单维模式横轴应按单阶段峰值重拉'
+    );
 
     assert.equal(res.ctx.ctxDefaultMode, 'treemap', '07 卡默认激活视图必须为空间格 treemap');
     assert.equal(res.ctx.hasSlidingInd, true, '多视图滑动胶囊必须挂载 .fsp-vseg-ind 平滑底块');
-    assert.ok(res.ctx.crumbs0 === 1 && res.ctx.crumbs1 >= 2 && res.ctx.crumbs2 >= 3 && res.ctx.crumbs3 >= 4, `07 卡 WizTree 单击格子应逐级下钻面包屑: ${JSON.stringify([res.ctx.crumbs0, res.ctx.crumbs1, res.ctx.crumbs2, res.ctx.crumbs3])}`);
-    assert.ok(res.ctx.injRows2 < res.ctx.injRows0, '07 卡 WizTree 下钻分类后下方注入明细表必须联动过滤');
-    assert.ok(res.ctx.crumbsAfterUp < res.ctx.crumbs3 && res.ctx.crumbsAfterRoot === 1, '07 卡点击 ↑ 与根面包屑必须逐级回退');
-    assert.equal(res.ctx.ctxModesVisited.every((x) => x.brushKind === 'mem'), true, '07 卡全部 5 视图均须保留 mem 拖选兼容');
+    assert.ok(
+      res.ctx.crumbs0 === 1 && res.ctx.crumbs1 >= 2 && res.ctx.crumbs2 >= 3 && res.ctx.crumbs3 >= 4,
+      `07 卡 WizTree 单击格子应逐级下钻面包屑: ${JSON.stringify([res.ctx.crumbs0, res.ctx.crumbs1, res.ctx.crumbs2, res.ctx.crumbs3])}`
+    );
+    assert.ok(
+      res.ctx.injRows2 < res.ctx.injRows0,
+      '07 卡 WizTree 下钻分类后下方注入明细表必须联动过滤'
+    );
+    assert.ok(
+      res.ctx.crumbsAfterUp < res.ctx.crumbs3 && res.ctx.crumbsAfterRoot === 1,
+      '07 卡点击 ↑ 与根面包屑必须逐级回退'
+    );
+    assert.equal(
+      res.ctx.ctxModesVisited.every((x) => x.brushKind === 'mem'),
+      true,
+      '07 卡全部 5 视图均须保留 mem 拖选兼容'
+    );
 
     assert.equal(res.evBarsMode, 'bars', '08 卡必须支持切换至事件柱图 bars');
     assert.equal(res.fileModes.length, 4);
-    assert.equal(res.fileModes.every((x) => x.brushKind === 'fmat'), true, '09 卡全部 4 视图均须保留 fmat 拖选兼容');
+    assert.equal(
+      res.fileModes.every((x) => x.brushKind === 'fmat'),
+      true,
+      '09 卡全部 4 视图均须保留 fmat 拖选兼容'
+    );
 
     assert.equal(res.cmd.cmdSoloReview.dim, 'review', '10 卡脉冲柱必须支持点击审查胶囊切换单维');
-    assert.ok(res.cmd.cmdSoloReview.yMax > 0 && res.cmd.cmdSoloReview.yMax < 5, '10 卡审查单维模式纵轴应按审查耗时峰值自适应重拉');
-    assert.equal(res.cmd.cmdModes.every((x) => x.brushKind === 'ticks'), true, '10 卡全部 5 视图均须保留 ticks 拖选兼容');
+    assert.ok(
+      res.cmd.cmdSoloReview.yMax > 0 && res.cmd.cmdSoloReview.yMax < 5,
+      '10 卡审查单维模式纵轴应按审查耗时峰值自适应重拉'
+    );
+    assert.equal(
+      res.cmd.cmdModes.every((x) => x.brushKind === 'ticks'),
+      true,
+      '10 卡全部 5 视图均须保留 ticks 拖选兼容'
+    );
 
-    assert.equal(res.ag.squadPodCount, 7, '11 卡工位编队必须 100% 完整展示全部 7 个代理，绝不截断为 5 个');
-    assert.equal(res.ag.swarmBotCount, 7, '11 卡每个工位必须渲染最初版官方 Swarm 简笔画小机器人 svg.bot-svg');
-    assert.equal(res.ag.agReqColSum, 18, '11 卡 table.fsp-ag 的 children[3] 必须保持为请求数列且总和为 18');
+    assert.equal(
+      res.ag.squadPodCount,
+      7,
+      '11 卡工位编队必须 100% 完整展示全部 7 个代理，绝不截断为 5 个'
+    );
+    assert.equal(
+      res.ag.swarmBotCount,
+      7,
+      '11 卡每个工位必须渲染最初版官方 Swarm 简笔画小机器人 svg.bot-svg'
+    );
+    assert.equal(
+      res.ag.agReqColSum,
+      18,
+      '11 卡 table.fsp-ag 的 children[3] 必须保持为请求数列且总和为 18'
+    );
     assert.equal(res.ag.hasTopoFlow, true, '11 卡拓扑网络必须包含主脑→子代理动态拓扑连线 SVG');
     assert.ok(res.ag.laneBotCount >= 7, '11 卡领航泳道必须为全部 7 个代理渲染简笔画小机器人游标');
-    assert.equal(res.ag.boardColCount, 3, '11 卡 Swarm 状态看板必须渲染主脑调度 / 运转中 / 已交付三态分组列');
+    assert.equal(
+      res.ag.boardColCount,
+      3,
+      '11 卡 Swarm 状态看板必须渲染主脑调度 / 运转中 / 已交付三态分组列'
+    );
 
-    assert.equal(res.tech.hasDigestGrid && res.tech.hasPipeline && res.tech.hasTriage, true, '12 卡 5 种表现手法切换必须全部生效');
-    assert.equal(res.tech.hasDiagBar, true, '12 卡 ipclat 波形框选松手后必须在波形下方实时显示框选区间诊断明细条');
-    assert.ok(res.tech.diagBarText.includes('IPC') && res.tech.diagBarText.includes('16.7ms'), '12 卡框选诊断明细条必须包含 IPC/渲染统计与 16.7ms 帧预算指标');
-    assert.equal(res.tech.drawerOpenAfterBrush, true, '12 卡 ipclat 波形框选松手后必须自动打开右侧 #fsp-drawer 抽屉');
-    assert.equal(res.tech.hasSpikeTable, true, '右侧抽屉 trange 详情必须展示 P95 与超 16.7ms 尖峰采样时刻');
-    assert.equal(res.tech.hasSpikeScrollBox, true, '右侧抽屉尖峰表必须使用紧凑整数行限高容器 .fsp-dr-spikes-box');
-    assert.ok(res.tech.visibleDrawerSteps >= 4, `右侧抽屉底部匹配步骤表必须完整露出 >=4 行，实际 ${res.tech.visibleDrawerSteps}`);
+    assert.equal(
+      res.tech.hasDigestGrid && res.tech.hasPipeline && res.tech.hasTriage,
+      true,
+      '12 卡 5 种表现手法切换必须全部生效'
+    );
+    assert.equal(
+      res.tech.hasDiagBar,
+      true,
+      '12 卡 ipclat 波形框选松手后必须在波形下方实时显示框选区间诊断明细条'
+    );
+    assert.ok(
+      res.tech.diagBarText.includes('IPC') && res.tech.diagBarText.includes('16.7ms'),
+      '12 卡框选诊断明细条必须包含 IPC/渲染统计与 16.7ms 帧预算指标'
+    );
+    assert.equal(
+      res.tech.drawerOpenAfterBrush,
+      true,
+      '12 卡 ipclat 波形框选松手后必须自动打开右侧 #fsp-drawer 抽屉'
+    );
+    assert.equal(
+      res.tech.hasSpikeTable,
+      true,
+      '右侧抽屉 trange 详情必须展示 P95 与超 16.7ms 尖峰采样时刻'
+    );
+    assert.equal(
+      res.tech.hasSpikeScrollBox,
+      true,
+      '右侧抽屉尖峰表必须使用紧凑整数行限高容器 .fsp-dr-spikes-box'
+    );
+    assert.ok(
+      res.tech.visibleDrawerSteps >= 4,
+      `右侧抽屉底部匹配步骤表必须完整露出 >=4 行，实际 ${res.tech.visibleDrawerSteps}`
+    );
     assert.equal(res.tech.diagBarAfterClear, false, '点击 × 清除按钮后框选区间诊断条必须干净收起');
-    assert.ok(res.colBottomDiff <= 1, `12 卡全景三列底边必须严整平齐 (<=1px)，实际差值 ${res.colBottomDiff}px`);
+    assert.ok(
+      res.colBottomDiff <= 1,
+      `12 卡全景三列底边必须严整平齐 (<=1px)，实际差值 ${res.colBottomDiff}px`
+    );
     assert.equal(res.halfCutRows, 0, '完整面板内所有滚动表格必须整数行吸附，严禁出现半行水平腰斩');
     assert.equal(res.badTdFontCount, 0, '面板内所有 table td 字号必须恒为 11px');
   } finally {
     if (cdp) cdp.close();
     if (proc) {
-      try { proc.kill(); } catch { }
+      try {
+        proc.kill();
+      } catch {}
     }
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });

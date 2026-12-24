@@ -15,16 +15,35 @@ const packageRelease = require('../scripts/package-release');
 test('build-native.yml uses supported macos-15 runner for both Darwin targets and writes SHA-256 after codesign', () => {
   const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'build-native.yml'), 'utf8');
 
-  assert.equal(/\bmacos-14\b/.test(yml), false, 'build-native.yml must not reference retired macos-14 runner');
-  assert.match(yml, /key:\s*darwin-x64[\s\S]*?runner:\s*macos-15[\s\S]*?target:\s*x86_64-apple-darwin/);
-  assert.match(yml, /key:\s*darwin-arm64[\s\S]*?runner:\s*macos-15[\s\S]*?target:\s*aarch64-apple-darwin/);
+  assert.equal(
+    /\bmacos-14\b/.test(yml),
+    false,
+    'build-native.yml must not reference retired macos-14 runner'
+  );
+  assert.match(
+    yml,
+    /key:\s*darwin-x64[\s\S]*?runner:\s*macos-15[\s\S]*?target:\s*x86_64-apple-darwin/
+  );
+  assert.match(
+    yml,
+    /key:\s*darwin-arm64[\s\S]*?runner:\s*macos-15[\s\S]*?target:\s*aarch64-apple-darwin/
+  );
 
-  const buildIdx = yml.indexOf('node scripts/build-native.js --key ${{ matrix.key }} --target ${{ matrix.target }} --skip-sha256');
-  const signIdx = yml.indexOf('codesign -s - --force dist/native/${{ matrix.key }}/${{ matrix.exe }}');
-  const shaIdx = yml.indexOf('node scripts/build-native.js --write-sha256 dist/native/${{ matrix.key }}/${{ matrix.exe }}');
+  const buildIdx = yml.indexOf(
+    'node scripts/build-native.js --key ${{ matrix.key }} --target ${{ matrix.target }} --skip-sha256'
+  );
+  const signIdx = yml.indexOf(
+    'codesign -s - --force dist/native/${{ matrix.key }}/${{ matrix.exe }}'
+  );
+  const shaIdx = yml.indexOf(
+    'node scripts/build-native.js --write-sha256 dist/native/${{ matrix.key }}/${{ matrix.exe }}'
+  );
   const uploadIdx = yml.indexOf('name: Upload native artifact');
 
-  assert.ok(buildIdx !== -1, 'build step must pass --skip-sha256 so pre-signing checksums are not written');
+  assert.ok(
+    buildIdx !== -1,
+    'build step must pass --skip-sha256 so pre-signing checksums are not written'
+  );
   assert.ok(signIdx > buildIdx, 'codesign step must run after build step');
   assert.ok(shaIdx > signIdx, 'final SHA-256 manifest step must run after codesign');
   assert.ok(uploadIdx > shaIdx, 'upload step must run after final SHA-256 manifest step');
@@ -113,9 +132,16 @@ test('post-signing --write-sha256 manifest verifies signed binaries in a non-pub
       skipCleanCheck: true
     });
 
-    assert.ok(results.length >= 9, `expected all platform zips + bundles + vsix, got ${results.length}`);
+    assert.ok(
+      results.length >= 9,
+      `expected all platform zips + bundles + vsix, got ${results.length}`
+    );
     for (const key of Object.keys(TARGET_MAP)) {
-      assert.equal(results.nativeBinaries[key]?.sha256, expectedNativeHashes[key], `verified native hash mismatch for ${key}`);
+      assert.equal(
+        results.nativeBinaries[key]?.sha256,
+        expectedNativeHashes[key],
+        `verified native hash mismatch for ${key}`
+      );
     }
 
     const checksumsPath = path.join(distReleaseDir, 'checksums.txt');
@@ -125,7 +151,10 @@ test('post-signing --write-sha256 manifest verifies signed binaries in a non-pub
     for (const line of lines) {
       const m = line.match(/^([a-f0-9]{64})  (.+)$/);
       assert.ok(m, `invalid checksums.txt line: ${line}`);
-      const actual = crypto.createHash('sha256').update(fs.readFileSync(path.join(distReleaseDir, m[2]))).digest('hex');
+      const actual = crypto
+        .createHash('sha256')
+        .update(fs.readFileSync(path.join(distReleaseDir, m[2])))
+        .digest('hex');
       assert.equal(actual, m[1], `checksum mismatch for ${m[2]}`);
     }
   } finally {

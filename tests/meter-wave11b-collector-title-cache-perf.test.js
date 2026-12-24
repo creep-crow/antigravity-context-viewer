@@ -56,14 +56,16 @@ function createCountingFs(baseFs = fs) {
 }
 
 function makeUserPromptLine(text, extra = {}) {
-  return JSON.stringify({
-    step_index: 0,
-    type: 'USER_INPUT',
-    source: 'USER',
-    created_at: '2026-12-20T10:00:00.000Z',
-    content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>`,
-    ...extra
-  }) + '\n';
+  return (
+    JSON.stringify({
+      step_index: 0,
+      type: 'USER_INPUT',
+      source: 'USER',
+      created_at: '2026-12-20T10:00:00.000Z',
+      content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>`,
+      ...extra
+    }) + '\n'
+  );
 }
 
 test('W11-B 1: 未变更历史会话标题二次解析命中缓存且零重复读盘，规范化等价路径共享同一槽位', (t) => {
@@ -98,7 +100,10 @@ test('W11-B 1: 未变更历史会话标题二次解析命中缓存且零重复�
   }
   assert.equal(collector.readFirstUserTitleFromTranscriptCached(denormPath, countingFs), first);
   if (process.platform === 'win32') {
-    assert.equal(collector.readFirstUserTitleFromTranscriptCached(txPath.toUpperCase(), countingFs), first);
+    assert.equal(
+      collector.readFirstUserTitleFromTranscriptCached(txPath.toUpperCase(), countingFs),
+      first
+    );
   }
 
   assert.equal(countingFs.counts.openCalls, 1, '未变更文件二次及规范化等价路径解析严禁重复开盘');
@@ -125,7 +130,8 @@ test('W11-B 2: 会话文件增长、同尺寸改 mtimeMs 或首轮刚生成标�
 
   fs.writeFileSync(
     txPath,
-    JSON.stringify({ type: 'SYSTEM_INIT', source: 'SYSTEM_SDK', content: 'Workspace: D:/repo' }) + '\n',
+    JSON.stringify({ type: 'SYSTEM_INIT', source: 'SYSTEM_SDK', content: 'Workspace: D:/repo' }) +
+      '\n',
     'utf8'
   );
   const emptyTitle = collector.readFirstUserTitleFromTranscriptCached(txPath, countingFs);
@@ -177,7 +183,10 @@ test('W11-B 3: 容量 512 有界 LRU 淘汰验证——热点会话访问晋升�
   }
 
   for (let i = 0; i < 512; i++) {
-    assert.equal(collector.readFirstUserTitleFromTranscriptCached(filePaths[i], countingFs), `历史会话编号 #${i}`);
+    assert.equal(
+      collector.readFirstUserTitleFromTranscriptCached(filePaths[i], countingFs),
+      `历史会话编号 #${i}`
+    );
   }
   const fullStats = collector.getCollectorTitleCacheStats();
   assert.equal(fullStats.size, 512);
@@ -185,11 +194,17 @@ test('W11-B 3: 容量 512 有界 LRU 淘汰验证——热点会话访问晋升�
   assert.equal(fullStats.evictions, 0);
 
   const openBeforePromote = countingFs.counts.openCalls;
-  assert.equal(collector.readFirstUserTitleFromTranscriptCached(filePaths[0], countingFs), '历史会话编号 #0');
+  assert.equal(
+    collector.readFirstUserTitleFromTranscriptCached(filePaths[0], countingFs),
+    '历史会话编号 #0'
+  );
   assert.equal(countingFs.counts.openCalls, openBeforePromote, '0 号热点会话此时仍在缓存中');
 
   for (let i = 512; i < totalFiles; i++) {
-    assert.equal(collector.readFirstUserTitleFromTranscriptCached(filePaths[i], countingFs), `历史会话编号 #${i}`);
+    assert.equal(
+      collector.readFirstUserTitleFromTranscriptCached(filePaths[i], countingFs),
+      `历史会话编号 #${i}`
+    );
   }
 
   const afterEvictStats = collector.getCollectorTitleCacheStats();
@@ -197,12 +212,22 @@ test('W11-B 3: 容量 512 有界 LRU 淘汰验证——热点会话访问晋升�
   assert.equal(afterEvictStats.evictions, 8, '超出 512 上限的 8 条写入必须精确触发 8 次淘汰');
 
   const openCheckHot = countingFs.counts.openCalls;
-  assert.equal(collector.readFirstUserTitleFromTranscriptCached(filePaths[0], countingFs), '历史会话编号 #0');
+  assert.equal(
+    collector.readFirstUserTitleFromTranscriptCached(filePaths[0], countingFs),
+    '历史会话编号 #0'
+  );
   assert.equal(countingFs.counts.openCalls, openCheckHot, '经 LRU 晋升的 0 号热点会话不得被淘汰');
 
   const openCheckCold = countingFs.counts.openCalls;
-  assert.equal(collector.readFirstUserTitleFromTranscriptCached(filePaths[1], countingFs), '历史会话编号 #1');
-  assert.equal(countingFs.counts.openCalls, openCheckCold + 1, '最久未访问的 1 号冷会话应已被淘汰并触发重读');
+  assert.equal(
+    collector.readFirstUserTitleFromTranscriptCached(filePaths[1], countingFs),
+    '历史会话编号 #1'
+  );
+  assert.equal(
+    countingFs.counts.openCalls,
+    openCheckCold + 1,
+    '最久未访问的 1 号冷会话应已被淘汰并触发重读'
+  );
 
   const bounds = collector.getRuntimeCacheBoundsStatsForTest();
   assert.equal(bounds.limits.collectorTitleCache, 512);
@@ -221,8 +246,14 @@ test('W11-B 4: clearCollectorTitleCacheForTest 彻底重置缓存容量与全部
   const fp = path.join(tmpDir, 'reset-target.jsonl');
   fs.writeFileSync(fp, makeUserPromptLine('待重置验证的历史会话标题'), 'utf8');
 
-  assert.equal(collector.readFirstUserTitleFromTranscriptCached(fp, countingFs), '待重置验证的历史会话标题');
-  assert.equal(collector.readFirstUserTitleFromTranscriptCached(fp, countingFs), '待重置验证的历史会话标题');
+  assert.equal(
+    collector.readFirstUserTitleFromTranscriptCached(fp, countingFs),
+    '待重置验证的历史会话标题'
+  );
+  assert.equal(
+    collector.readFirstUserTitleFromTranscriptCached(fp, countingFs),
+    '待重置验证的历史会话标题'
+  );
 
   const beforeReset = collector.getCollectorTitleCacheStats();
   assert.equal(beforeReset.size, 1);
@@ -242,7 +273,10 @@ test('W11-B 4: clearCollectorTitleCacheForTest 彻底重置缓存容量与全部
     diskReads: 0
   });
 
-  assert.equal(collector.readFirstUserTitleFromTranscriptCached(fp, countingFs), '待重置验证的历史会话标题');
+  assert.equal(
+    collector.readFirstUserTitleFromTranscriptCached(fp, countingFs),
+    '待重置验证的历史会话标题'
+  );
   assert.equal(countingFs.counts.openCalls, 2);
   assert.equal(collector.getCollectorTitleCacheStats().misses, 1);
   assert.equal(collector.getCollectorTitleCacheStats().hits, 0);
@@ -272,8 +306,13 @@ test('W11-B 5: 大体积历史会话文件仅读取前 64KB 头部提取标题�
   };
 
   const bigPath = path.join(tmpDir, 'large-history.jsonl');
-  const paddingPayload = JSON.stringify({ type: 'TOOL_RESULT', content: 'A'.repeat(200 * 1024) }) + '\n';
-  fs.writeFileSync(bigPath, makeUserPromptLine('超大历史会话前 64KB 快速标题提取') + paddingPayload, 'utf8');
+  const paddingPayload =
+    JSON.stringify({ type: 'TOOL_RESULT', content: 'A'.repeat(200 * 1024) }) + '\n';
+  fs.writeFileSync(
+    bigPath,
+    makeUserPromptLine('超大历史会话前 64KB 快速标题提取') + paddingPayload,
+    'utf8'
+  );
 
   const bigTitle = collector.readFirstUserTitleFromTranscriptCached(bigPath, spyFs);
   assert.equal(bigTitle, '超大历史会话前 64KB 快速标题提取');
@@ -288,7 +327,10 @@ test('W11-B 5: 大体积历史会话文件仅读取前 64KB 头部提取标题�
   const metaTitle1 = collector.readFirstUserTitleFromTranscriptCached(metaPath, spyFs);
   assert.equal(metaTitle1, '元数据兜底会话标题');
   const hitsBefore = collector.getCollectorTitleCacheStats().hits;
-  assert.equal(collector.readFirstUserTitleFromTranscriptCached(metaPath, spyFs), '元数据兜底会话标题');
+  assert.equal(
+    collector.readFirstUserTitleFromTranscriptCached(metaPath, spyFs),
+    '元数据兜底会话标题'
+  );
   assert.equal(collector.getCollectorTitleCacheStats().hits, hitsBefore + 1);
 });
 
@@ -329,44 +371,48 @@ test('W11-B 6: 端到端 collectTokenHistoryAsync 多次聚合历史排行零重
   const scopeB = 'acct_2222222222222222';
   fs.writeFileSync(
     path.join(agDir, 'pricing_ledger_v1.json'),
-    JSON.stringify({
-      version: '1.0.0',
-      updatedAt: today.toISOString(),
-      calls: {
-        'call-a': {
-          callId: 'call-a',
-          cascadeId: cidA,
-          source: 'desktop',
-          accountScopeKey: scopeA,
-          model: 'gemini-3-pro',
-          modelLabel: 'Gemini Pro',
-          inputTokens: 10000,
-          cacheTokens: 20000,
-          outputTokens: 2000,
-          totalTokens: 32000,
-          date: d0,
-          timestamp: today.getTime() - 60000,
-          isPriced: true,
-          costUSD: 0.05
-        },
-        'call-b': {
-          callId: 'call-b',
-          cascadeId: cidB,
-          source: 'desktop',
-          accountScopeKey: scopeB,
-          model: 'gemini-3-pro',
-          modelLabel: 'Gemini Pro',
-          inputTokens: 8000,
-          cacheTokens: 12000,
-          outputTokens: 1500,
-          totalTokens: 21500,
-          date: d0,
-          timestamp: today.getTime() - 30000,
-          isPriced: true,
-          costUSD: 0.03
+    JSON.stringify(
+      {
+        version: '1.0.0',
+        updatedAt: today.toISOString(),
+        calls: {
+          'call-a': {
+            callId: 'call-a',
+            cascadeId: cidA,
+            source: 'desktop',
+            accountScopeKey: scopeA,
+            model: 'gemini-3-pro',
+            modelLabel: 'Gemini Pro',
+            inputTokens: 10000,
+            cacheTokens: 20000,
+            outputTokens: 2000,
+            totalTokens: 32000,
+            date: d0,
+            timestamp: today.getTime() - 60000,
+            isPriced: true,
+            costUSD: 0.05
+          },
+          'call-b': {
+            callId: 'call-b',
+            cascadeId: cidB,
+            source: 'desktop',
+            accountScopeKey: scopeB,
+            model: 'gemini-3-pro',
+            modelLabel: 'Gemini Pro',
+            inputTokens: 8000,
+            cacheTokens: 12000,
+            outputTokens: 1500,
+            totalTokens: 21500,
+            date: d0,
+            timestamp: today.getTime() - 30000,
+            isPriced: true,
+            costUSD: 0.03
+          }
         }
-      }
-    }, null, 2),
+      },
+      null,
+      2
+    ),
     'utf8'
   );
 
@@ -447,7 +493,10 @@ test('W11-B 7: 静态门禁——新建单测与 W11-B 标题缓存实现零永�
   );
 
   const resolverStart = collectorSrc.indexOf('const knownBrainTranscriptByCid = new Map();');
-  const resolverEnd = collectorSrc.indexOf('const sessionAssignedTotals = new Map();', resolverStart);
+  const resolverEnd = collectorSrc.indexOf(
+    'const sessionAssignedTotals = new Map();',
+    resolverStart
+  );
   assert.ok(resolverStart > 0 && resolverEnd > resolverStart, '应定位到多源会话标题解析器源码区块');
   assert.doesNotMatch(
     collectorSrc.slice(resolverStart, resolverEnd),

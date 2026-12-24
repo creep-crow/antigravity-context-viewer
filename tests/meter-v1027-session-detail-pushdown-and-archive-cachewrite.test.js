@@ -52,13 +52,19 @@ test('Round 15-1: getSessionDetail 走 SQLite 热+冷索引直查（零全表读
       timestampMs: oldTsMs,
       date: '2026-10-30'
     };
-    assert.equal(storage.writeSqliteLedgerAllSync(ledgerPath, {
-      version: '1.0.0',
-      updatedAt: new Date(nowMs).toISOString(),
-      calls
-    }).ok, true);
+    assert.equal(
+      storage.writeSqliteLedgerAllSync(ledgerPath, {
+        version: '1.0.0',
+        updatedAt: new Date(nowMs).toISOString(),
+        calls
+      }).ok,
+      true
+    );
 
-    const archRes = storage.archiveOldSqliteLedgerCallsSync(ledgerPath, { retentionDays: 30, nowMs });
+    const archRes = storage.archiveOldSqliteLedgerCallsSync(ledgerPath, {
+      retentionDays: 30,
+      nowMs
+    });
     assert.equal(archRes.ok, true);
     assert.equal(archRes.archivedCount, 1);
 
@@ -72,7 +78,11 @@ test('Round 15-1: getSessionDetail 走 SQLite 热+冷索引直查（零全表读
       homeDir: tmpDir,
       nowMs
     });
-    assert.equal(collector.getIncrementalReadStatsForTest().ledgerFullReads, 0, 'getSessionDetail 应走 cascadeId 索引直查，严禁全表反序列化账本');
+    assert.equal(
+      collector.getIncrementalReadStatsForTest().ledgerFullReads,
+      0,
+      'getSessionDetail 应走 cascadeId 索引直查，严禁全表反序列化账本'
+    );
     assert.equal(detail.ok, true);
     assert.equal(detail.sessionId, 'sess-cold-detail');
     assert.equal(detail.sessionInputTokens, 100_000);
@@ -152,13 +162,17 @@ test('Round 15-2: collectTokenHistoryAsync 账号缓存命中率、sessionArchiv
     assert.equal(acct.cacheReadStats?.cacheReadPct, 50);
     assert.equal(acct.currentMonthCacheReadStats?.cacheReadPct, 50);
 
-    const arch = (hist.crossSessionInsights?.sessionArchives || []).find(s => s.cascadeId === 'cas-cachewrite-archive');
+    const arch = (hist.crossSessionInsights?.sessionArchives || []).find(
+      (s) => s.cascadeId === 'cas-cachewrite-archive'
+    );
     assert.ok(arch, 'crossSessionInsights.sessionArchives 应包含目标会话');
     assert.equal(arch.cacheCreationTokens, 80_000);
     assert.equal(arch.cacheReadPct, 50);
-    assert.ok(arch.compositionRatios.cacheWritePct > 35 && arch.compositionRatios.cacheWritePct < 45);
+    assert.ok(
+      arch.compositionRatios.cacheWritePct > 35 && arch.compositionRatios.cacheWritePct < 45
+    );
 
-    const spd = (hist.speedRecords || []).find(r => r.callId === 'cw_speed_call_1');
+    const spd = (hist.speedRecords || []).find((r) => r.callId === 'cw_speed_call_1');
     assert.ok(spd, 'speedRecords 应包含目标测速调用');
     assert.equal(spd.cacheCreationTokens, 80_000);
     assert.equal(spd.totalTokens, 200_500);

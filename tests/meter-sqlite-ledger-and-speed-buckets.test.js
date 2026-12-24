@@ -21,36 +21,41 @@ test('SQLite ledger migration, O(1) recordModelCalls hot path, indexed cascade q
     const oldMs = nowMs - 45 * 86400000;
     const hotMs = nowMs - 2 * 86400000;
 
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-08T00:00:00Z' }, 'calls', {
-      'old_call_1': {
-        callId: 'old_call_1',
-        responseId: 'old_call_1',
-        cascadeId: cidOld,
-        stepIndex: 1,
-        source: 'desktop',
-        model: 'MODEL_PLACEHOLDER_M526',
-        inputTokens: 100,
-        outputTokens: 50,
-        totalTokens: 150,
-        status: 'final',
-        date: '2026-10-26',
-        timestamp: oldMs
-      },
-      'hot_call_1': {
-        callId: 'hot_call_1',
-        responseId: 'hot_call_1',
-        cascadeId: cidHot,
-        stepIndex: 1,
-        source: 'cli',
-        model: 'MODEL_PLACEHOLDER_M526',
-        inputTokens: 200,
-        outputTokens: 80,
-        totalTokens: 280,
-        status: 'final',
-        date: '2026-12-08',
-        timestamp: hotMs
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: '2026-12-08T00:00:00Z' },
+      'calls',
+      {
+        old_call_1: {
+          callId: 'old_call_1',
+          responseId: 'old_call_1',
+          cascadeId: cidOld,
+          stepIndex: 1,
+          source: 'desktop',
+          model: 'MODEL_PLACEHOLDER_M526',
+          inputTokens: 100,
+          outputTokens: 50,
+          totalTokens: 150,
+          status: 'final',
+          date: '2026-10-26',
+          timestamp: oldMs
+        },
+        hot_call_1: {
+          callId: 'hot_call_1',
+          responseId: 'hot_call_1',
+          cascadeId: cidHot,
+          stepIndex: 1,
+          source: 'cli',
+          model: 'MODEL_PLACEHOLDER_M526',
+          inputTokens: 200,
+          outputTokens: 80,
+          totalTokens: 280,
+          status: 'final',
+          date: '2026-12-08',
+          timestamp: hotMs
+        }
       }
-    });
+    );
 
     const jsonStBefore = fs.statSync(jsonPath);
 
@@ -94,7 +99,7 @@ test('SQLite ledger migration, O(1) recordModelCalls hot path, indexed cascade q
 
     const hotRows = collector.loadLedgerCallsForCascadeSync(tmpDir, cidHot, { readOnly: true });
     assert.equal(hotRows.length, 2);
-    assert.deepEqual(hotRows.map(r => r.callId).sort(), ['hot_call_1', 'hot_call_2']);
+    assert.deepEqual(hotRows.map((r) => r.callId).sort(), ['hot_call_1', 'hot_call_2']);
 
     const archRes = collector.archiveColdPricingLedger(tmpDir, { retentionDays: 30, nowMs });
     assert.equal(archRes.ok, true);
@@ -150,7 +155,12 @@ test('collectTokenHistoryAsync emits lossless speedAggregateBuckets beyond 5000 
         timestamp: (isOld ? 1794700000000 : 1796800000000) + i * 1000
       };
     }
-    storage.writeMapJsonStreamingSync(ledgerPath, { version: '1.0.0', updatedAt: '2026-12-10T00:00:00Z' }, 'calls', calls);
+    storage.writeMapJsonStreamingSync(
+      ledgerPath,
+      { version: '1.0.0', updatedAt: '2026-12-10T00:00:00Z' },
+      'calls',
+      calls
+    );
 
     const out = await collector.collectTokenHistoryAsync({
       agDir: tmpDir,
@@ -182,7 +192,7 @@ test('SQLite migration incrementally absorbs records appended later to pricing_l
     const jsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
     const cid = '44444444-4444-4444-8444-444444444444';
     const baseCalls = {
-      'call_base_1': {
+      call_base_1: {
         callId: 'call_base_1',
         responseId: 'call_base_1',
         cascadeId: cid,
@@ -197,36 +207,46 @@ test('SQLite migration incrementally absorbs records appended later to pricing_l
         timestamp: Date.UTC(2026, 11, 9, 10, 0, 0)
       }
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-09T10:00:00Z' }, 'calls', baseCalls);
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: '2026-12-09T10:00:00Z' },
+      'calls',
+      baseCalls
+    );
 
     const mig1 = storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true });
     assert.equal(mig1.ok, true);
     assert.equal(mig1.migrated, true);
 
-    const recRes = collector.recordModelCalls([{
-      callId: 'call_sqlite_only',
-      responseId: 'call_sqlite_only',
-      cascadeId: cid,
-      stepIndex: 2,
-      source: 'desktop',
-      model: 'gemini-3-pro',
-      inputTokens: 200,
-      outputTokens: 60,
-      totalTokens: 260,
-      status: 'final',
-      date: '2026-12-10',
-      timestamp: Date.UTC(2026, 11, 10, 10, 0, 0)
-    }], { agDir: tmpDir, useSqlite: true });
+    const recRes = collector.recordModelCalls(
+      [
+        {
+          callId: 'call_sqlite_only',
+          responseId: 'call_sqlite_only',
+          cascadeId: cid,
+          stepIndex: 2,
+          source: 'desktop',
+          model: 'gemini-3-pro',
+          inputTokens: 200,
+          outputTokens: 60,
+          totalTokens: 260,
+          status: 'final',
+          date: '2026-12-10',
+          timestamp: Date.UTC(2026, 11, 10, 10, 0, 0)
+        }
+      ],
+      { agDir: tmpDir, useSqlite: true }
+    );
     assert.equal(recRes.ok, true);
 
     const updatedJsonCalls = {
       ...baseCalls,
-      'call_base_1': {
+      call_base_1: {
         ...baseCalls.call_base_1,
         modelExactId: 'MODEL_PLACEHOLDER_M26',
         durationSec: 2.5
       },
-      'call_ext_appended': {
+      call_ext_appended: {
         callId: 'call_ext_appended',
         responseId: 'call_ext_appended',
         cascadeId: cid,
@@ -241,13 +261,30 @@ test('SQLite migration incrementally absorbs records appended later to pricing_l
         timestamp: Date.UTC(2026, 11, 10, 11, 0, 0)
       }
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-10T11:00:00Z' }, 'calls', updatedJsonCalls);
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: '2026-12-10T11:00:00Z' },
+      'calls',
+      updatedJsonCalls
+    );
 
     const loaded = collector.loadPricingLedger(tmpDir);
-    assert.equal(Boolean(loaded.calls.call_sqlite_only), true, 'SQLite-only record must be preserved');
-    assert.equal(Boolean(loaded.calls.call_ext_appended), true, 'externally appended JSON record must be absorbed into SQLite');
+    assert.equal(
+      Boolean(loaded.calls.call_sqlite_only),
+      true,
+      'SQLite-only record must be preserved'
+    );
+    assert.equal(
+      Boolean(loaded.calls.call_ext_appended),
+      true,
+      'externally appended JSON record must be absorbed into SQLite'
+    );
     assert.equal(loaded.calls.call_ext_appended.totalTokens, 440);
-    assert.equal(loaded.calls.call_base_1.modelExactId, 'MODEL_PLACEHOLDER_M26', 'missing field from external JSON should enrich existing SQLite row');
+    assert.equal(
+      loaded.calls.call_base_1.modelExactId,
+      'MODEL_PLACEHOLDER_M26',
+      'missing field from external JSON should enrich existing SQLite row'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -265,38 +302,43 @@ test('archiveColdPricingLedger preserves lossless total tokens and historical da
     const oldMs = nowMs - 45 * 86400000;
     const hotMs = nowMs - 2 * 86400000;
 
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-10T00:00:00Z' }, 'calls', {
-      'old_hist_1': {
-        callId: 'old_hist_1',
-        responseId: 'old_hist_1',
-        cascadeId: cidOld,
-        stepIndex: 1,
-        source: 'desktop',
-        model: 'gemini-3-pro',
-        modelExactId: 'MODEL_PLACEHOLDER_M26',
-        inputTokens: 1200,
-        outputTokens: 300,
-        totalTokens: 1500,
-        status: 'final',
-        date: '2026-10-26',
-        timestamp: oldMs
-      },
-      'hot_hist_1': {
-        callId: 'hot_hist_1',
-        responseId: 'hot_hist_1',
-        cascadeId: cidHot,
-        stepIndex: 1,
-        source: 'desktop',
-        model: 'gemini-3-pro',
-        modelExactId: 'MODEL_PLACEHOLDER_M26',
-        inputTokens: 800,
-        outputTokens: 200,
-        totalTokens: 1000,
-        status: 'final',
-        date: '2026-12-08',
-        timestamp: hotMs
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: '2026-12-10T00:00:00Z' },
+      'calls',
+      {
+        old_hist_1: {
+          callId: 'old_hist_1',
+          responseId: 'old_hist_1',
+          cascadeId: cidOld,
+          stepIndex: 1,
+          source: 'desktop',
+          model: 'gemini-3-pro',
+          modelExactId: 'MODEL_PLACEHOLDER_M26',
+          inputTokens: 1200,
+          outputTokens: 300,
+          totalTokens: 1500,
+          status: 'final',
+          date: '2026-10-26',
+          timestamp: oldMs
+        },
+        hot_hist_1: {
+          callId: 'hot_hist_1',
+          responseId: 'hot_hist_1',
+          cascadeId: cidHot,
+          stepIndex: 1,
+          source: 'desktop',
+          model: 'gemini-3-pro',
+          modelExactId: 'MODEL_PLACEHOLDER_M26',
+          inputTokens: 800,
+          outputTokens: 200,
+          totalTokens: 1000,
+          status: 'final',
+          date: '2026-12-08',
+          timestamp: hotMs
+        }
       }
-    });
+    );
 
     const mig = storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true });
     assert.equal(mig.ok, true);
@@ -326,8 +368,16 @@ test('archiveColdPricingLedger preserves lossless total tokens and historical da
       useWorker: false,
       useSubprocess: false
     });
-    assert.equal(after.summary.grandTotalTokens, before.summary.grandTotalTokens, 'grandTotalTokens must remain identical after cold archive');
-    assert.equal(after.dailyMap['2026-10-26']?.total, 1500, 'archived old date entry must remain intact');
+    assert.equal(
+      after.summary.grandTotalTokens,
+      before.summary.grandTotalTokens,
+      'grandTotalTokens must remain identical after cold archive'
+    );
+    assert.equal(
+      after.dailyMap['2026-10-26']?.total,
+      1500,
+      'archived old date entry must remain intact'
+    );
     assert.equal(after.dailyMap['2026-12-08']?.total, 1000);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -339,22 +389,27 @@ test('repairAndMigrateAccountLedger backs up live SQLite ledger content rather t
   try {
     const jsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
     const cid = '77777777-7777-4777-8777-777777777777';
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-01T00:00:00Z' }, 'calls', {
-      'old_json_only': {
-        callId: 'old_json_only',
-        responseId: 'old_json_only',
-        cascadeId: cid,
-        stepIndex: 1,
-        source: 'desktop',
-        model: 'gemini-3-pro',
-        inputTokens: 10,
-        outputTokens: 5,
-        totalTokens: 15,
-        status: 'final',
-        date: '2026-12-01',
-        timestamp: Date.UTC(2026, 11, 1, 10, 0, 0)
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: '2026-12-01T00:00:00Z' },
+      'calls',
+      {
+        old_json_only: {
+          callId: 'old_json_only',
+          responseId: 'old_json_only',
+          cascadeId: cid,
+          stepIndex: 1,
+          source: 'desktop',
+          model: 'gemini-3-pro',
+          inputTokens: 10,
+          outputTokens: 5,
+          totalTokens: 15,
+          status: 'final',
+          date: '2026-12-01',
+          timestamp: Date.UTC(2026, 11, 1, 10, 0, 0)
+        }
       }
-    });
+    );
 
     assert.equal(storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true }).ok, true);
     const liveCall = {
@@ -373,7 +428,10 @@ test('repairAndMigrateAccountLedger backs up live SQLite ledger content rather t
       accountScopeKey: 'acct_deadbeef00001111',
       accountAttributionConfidence: 'legacy_active_account'
     };
-    assert.equal(collector.recordModelCalls([liveCall], { agDir: tmpDir, useSqlite: true }).ok, true);
+    assert.equal(
+      collector.recordModelCalls([liveCall], { agDir: tmpDir, useSqlite: true }).ok,
+      true
+    );
 
     const repairRes = collector.repairAndMigrateAccountLedger({
       agDir: tmpDir,
@@ -382,7 +440,10 @@ test('repairAndMigrateAccountLedger backs up live SQLite ledger content rather t
     });
     assert.equal(repairRes.ok, true);
     assert.equal(repairRes.changed, true);
-    assert.ok(repairRes.backupPath && fs.existsSync(repairRes.backupPath), 'backup file should be created');
+    assert.ok(
+      repairRes.backupPath && fs.existsSync(repairRes.backupPath),
+      'backup file should be created'
+    );
     const backupContent = JSON.parse(fs.readFileSync(repairRes.backupPath, 'utf8'));
     assert.equal(
       Boolean(backupContent.calls?.sqlite_live_unattributed),
@@ -390,8 +451,15 @@ test('repairAndMigrateAccountLedger backs up live SQLite ledger content rather t
       'backup must capture live SQLite record instead of stale pricing_ledger_v1.json'
     );
 
-    const fallbackLedger = collector.loadPricingLedger(tmpDir, { disableSqlite: true, readOnly: true });
-    assert.equal(Boolean(fallbackLedger.calls.old_json_only), true, 'disableSqlite should fall back to JSON ledger path');
+    const fallbackLedger = collector.loadPricingLedger(tmpDir, {
+      disableSqlite: true,
+      readOnly: true
+    });
+    assert.equal(
+      Boolean(fallbackLedger.calls.old_json_only),
+      true,
+      'disableSqlite should fall back to JSON ledger path'
+    );
     assert.equal(fallbackLedger.__fromSqlite, undefined);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -431,18 +499,27 @@ test('savePricingLedger with useSqlite persists JSON watermarks so deleted calls
       date: '2026-12-10',
       timestamp: Date.UTC(2026, 11, 10, 10, 5, 0)
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-10T10:05:00Z' }, 'calls', {
-      'keep-1': keepCall,
-      'deleted-call-2': deletedCall
-    });
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: '2026-12-10T10:05:00Z' },
+      'calls',
+      {
+        'keep-1': keepCall,
+        'deleted-call-2': deletedCall
+      }
+    );
     const jsonStBefore = fs.statSync(jsonPath);
 
     // Full save to SQLite after deleting deleted-call-2 while legacy JSON still contains both calls
-    const saveRes = collector.savePricingLedger({
-      version: '1.0.0',
-      updatedAt: '2026-12-10T10:10:00Z',
-      calls: { 'keep-1': keepCall }
-    }, tmpDir, { useSqlite: true });
+    const saveRes = collector.savePricingLedger(
+      {
+        version: '1.0.0',
+        updatedAt: '2026-12-10T10:10:00Z',
+        calls: { 'keep-1': keepCall }
+      },
+      tmpDir,
+      { useSqlite: true }
+    );
     assert.equal(saveRes.ok, true);
     assert.equal(saveRes.sqlite, true);
 
@@ -480,9 +557,14 @@ test('writeSqliteLedgerAllSync clears stale JSON watermarks when legacy JSON is 
       date: '2026-12-10',
       timestamp: Date.UTC(2026, 11, 10, 10, 0, 0)
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-10T10:00:00Z' }, 'calls', {
-      'base-1': baseCall
-    });
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: '2026-12-10T10:00:00Z' },
+      'calls',
+      {
+        'base-1': baseCall
+      }
+    );
     assert.equal(storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true }).ok, true);
 
     // Remove legacy JSON and perform full SQLite write -> watermarks should be cleared
@@ -507,9 +589,14 @@ test('writeSqliteLedgerAllSync clears stale JSON watermarks when legacy JSON is 
       stepIndex: 2,
       totalTokens: 250
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: '2026-12-10T10:15:00Z' }, 'calls', {
-      'later-json-1': laterCall
-    });
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: '2026-12-10T10:15:00Z' },
+      'calls',
+      {
+        'later-json-1': laterCall
+      }
+    );
     const migLater = storage.ensureSqliteLedgerMigratedSync(jsonPath);
     assert.equal(migLater.ok, true);
     assert.equal(migLater.syncedExternalJson, true);
@@ -547,9 +634,14 @@ test('ensureSqliteLedgerMigratedSync upgrades streaming row to final with author
       date: '2026-12-10',
       timestamp: t0
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t0).toISOString() }, 'calls', {
-      c1: streamingC1
-    });
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: new Date(t0).toISOString() },
+      'calls',
+      {
+        c1: streamingC1
+      }
+    );
     const migInit = storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true });
     assert.equal(migInit.ok, true);
     assert.equal(migInit.migrated, true);
@@ -564,9 +656,14 @@ test('ensureSqliteLedgerMigratedSync upgrades streaming row to final with author
       status: 'final',
       timestamp: t1
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t1).toISOString() }, 'calls', {
-      c1: finalC1
-    });
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: new Date(t1).toISOString() },
+      'calls',
+      {
+        c1: finalC1
+      }
+    );
     const futureTime = new Date(Date.now() + 2000);
     fs.utimesSync(jsonPath, futureTime, futureTime);
 
@@ -583,9 +680,20 @@ test('ensureSqliteLedgerMigratedSync upgrades streaming row to final with author
     assert.equal(afterUpgrade.calls.c1.costUSD, 0.014);
 
     // Now write an older streaming record back to pricing_ledger_v1.json and sync -> final SQLite row must stay intact
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t0).toISOString() }, 'calls', {
-      c1: { ...streamingC1, inputTokens: 300, outputTokens: 150, totalTokens: 450, costUSD: 0.001 }
-    });
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: new Date(t0).toISOString() },
+      'calls',
+      {
+        c1: {
+          ...streamingC1,
+          inputTokens: 300,
+          outputTokens: 150,
+          totalTokens: 450,
+          costUSD: 0.001
+        }
+      }
+    );
     const futureTime2 = new Date(Date.now() + 4000);
     fs.utimesSync(jsonPath, futureTime2, futureTime2);
 
@@ -712,7 +820,12 @@ test('streaming-to-final external JSON import reconciles cacheTokens and cacheRe
         timestamp: t0
       }
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t0).toISOString() }, 'calls', streamingCalls);
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: new Date(t0).toISOString() },
+      'calls',
+      streamingCalls
+    );
     const migInit = storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true });
     assert.equal(migInit.ok, true);
     assert.equal(migInit.migrated, true);
@@ -755,7 +868,12 @@ test('streaming-to-final external JSON import reconciles cacheTokens and cacheRe
         timestamp: t1
       }
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t1).toISOString() }, 'calls', finalCalls);
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: new Date(t1).toISOString() },
+      'calls',
+      finalCalls
+    );
     const futureTime1 = new Date(Date.now() + 2000);
     fs.utimesSync(jsonPath, futureTime1, futureTime1);
 
@@ -772,7 +890,11 @@ test('streaming-to-final external JSON import reconciles cacheTokens and cacheRe
       assert.equal(rec.cacheTokens, 90, `${callKey} cacheTokens must be reconciled to 90`);
       assert.equal(rec.outputTokens, 20, `${callKey} outputTokens`);
       assert.equal(rec.totalTokens, 210, `${callKey} totalTokens`);
-      assert.equal(rec.inputTokens + rec.cacheTokens + rec.outputTokens, rec.totalTokens, `${callKey} component sum must equal totalTokens`);
+      assert.equal(
+        rec.inputTokens + rec.cacheTokens + rec.outputTokens,
+        rec.totalTokens,
+        `${callKey} component sum must equal totalTokens`
+      );
     }
     assert.equal(loadedAfterFinal.calls.c_both_aliases.cacheReadTokens, 90);
     assert.equal(loadedAfterFinal.calls.c_cross_alias.cacheReadTokens, 90);
@@ -866,7 +988,9 @@ test('streaming-to-final merge distinguishes explicit zeros from absent values a
     assert.equal(finalExplicitZero.merged.totalTokens, 100);
     assert.equal(finalExplicitZero.merged.costUSD, 0);
     assert.equal(
-      finalExplicitZero.merged.inputTokens + finalExplicitZero.merged.outputTokens + finalExplicitZero.merged.cacheTokens,
+      finalExplicitZero.merged.inputTokens +
+        finalExplicitZero.merged.outputTokens +
+        finalExplicitZero.merged.cacheTokens,
       finalExplicitZero.merged.totalTokens
     );
 
@@ -934,7 +1058,12 @@ test('streaming-to-final merge distinguishes explicit zeros from absent values a
         timestamp: t0
       }
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t0).toISOString() }, 'calls', streamingCalls);
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: new Date(t0).toISOString() },
+      'calls',
+      streamingCalls
+    );
     const migInit = storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true });
     assert.equal(migInit.ok, true);
     assert.equal(migInit.migrated, true);
@@ -950,7 +1079,12 @@ test('streaming-to-final merge distinguishes explicit zeros from absent values a
         timestamp: t1
       }
     };
-    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t1).toISOString() }, 'calls', finalCalls);
+    storage.writeMapJsonStreamingSync(
+      jsonPath,
+      { version: '1.0.0', updatedAt: new Date(t1).toISOString() },
+      'calls',
+      finalCalls
+    );
     const futureTime1 = new Date(Date.now() + 2000);
     fs.utimesSync(jsonPath, futureTime1, futureTime1);
 
@@ -1027,7 +1161,10 @@ test('savePricingLedger surfaces explicit warning and structured fallback metada
     };
 
     // Strict mode returns structured failure without writing fallback JSON
-    const strictRes = collector.savePricingLedger(ledger, tmpDir, { useSqlite: true, failOnSqliteError: true });
+    const strictRes = collector.savePricingLedger(ledger, tmpDir, {
+      useSqlite: true,
+      failOnSqliteError: true
+    });
     assert.equal(strictRes.ok, false);
     assert.equal(strictRes.phase, 'sqlite_write_all');
     assert.ok(strictRes.error);

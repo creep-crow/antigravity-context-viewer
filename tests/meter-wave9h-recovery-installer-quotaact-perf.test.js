@@ -46,9 +46,17 @@ async function createHostAsarFixture(destDir, version = '2.42.0', extraFiles = {
   const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-w9h-asar-src-'));
   try {
     fs.mkdirSync(path.join(srcDir, 'dist'), { recursive: true });
-    fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+    fs.writeFileSync(
+      path.join(srcDir, 'package.json'),
+      JSON.stringify({ name: 'antigravity', version }),
+      'utf8'
+    );
     fs.writeFileSync(path.join(srcDir, 'dist', 'utils.js'), SAMPLE_HOST_UTILS, 'utf8');
-    fs.writeFileSync(path.join(srcDir, 'dist', 'preload.js'), '"use strict";\nconst electron_1 = require("electron");\n', 'utf8');
+    fs.writeFileSync(
+      path.join(srcDir, 'dist', 'preload.js'),
+      '"use strict";\nconst electron_1 = require("electron");\n',
+      'utf8'
+    );
     for (const [rel, content] of Object.entries(extraFiles)) {
       const fullPath = path.join(srcDir, rel);
       fs.mkdirSync(path.dirname(fullPath), { recursive: true });
@@ -117,27 +125,45 @@ function mountMockQuotaHeatmap(data, opts = {}) {
       this.listeners = {};
       this.style = {
         _vars: {},
-        setProperty(k, v) { this._vars[k] = String(v); this[k] = String(v); },
-        getPropertyValue(k) { return this._vars[k] || ''; }
+        setProperty(k, v) {
+          this._vars[k] = String(v);
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this._vars[k] || '';
+        }
       };
       this.classList = {
         add: (...cs) => {
-          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
-          cs.forEach(c => { if (c) s.add(c); });
+          const s = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
+          cs.forEach((c) => {
+            if (c) s.add(c);
+          });
           this.className = [...s].join(' ');
         },
         remove: (...cs) => {
-          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
-          cs.forEach(c => s.delete(c));
+          const s = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
+          cs.forEach((c) => s.delete(c));
           this.className = [...s].join(' ');
         },
-        contains: (c) => String(this.className || '').split(/\s+/).includes(c)
+        contains: (c) =>
+          String(this.className || '')
+            .split(/\s+/)
+            .includes(c)
       };
       this.ownerDocument = doc;
     }
     get textContent() {
       if (this.children.length > 0) {
-        return this._text + this.children.map(c => c.textContent).join('');
+        return this._text + this.children.map((c) => c.textContent).join('');
       }
       return this._text;
     }
@@ -145,7 +171,9 @@ function mountMockQuotaHeatmap(data, opts = {}) {
       this.children = [];
       this._text = String(v ?? '');
     }
-    getRootNode() { return doc; }
+    getRootNode() {
+      return doc;
+    }
     setAttribute(k, v) {
       this.attrs[k] = String(v);
       if (k === 'class') this.className = String(v);
@@ -154,7 +182,9 @@ function mountMockQuotaHeatmap(data, opts = {}) {
       if (k === 'class') return this.className;
       return k in this.attrs ? this.attrs[k] : null;
     }
-    removeAttribute(k) { delete this.attrs[k]; }
+    removeAttribute(k) {
+      delete this.attrs[k];
+    }
     appendChild(n) {
       if (!n) return n;
       if (n.tagName === 'fragment') {
@@ -165,18 +195,35 @@ function mountMockQuotaHeatmap(data, opts = {}) {
       }
       return n;
     }
-    append(...nodes) { nodes.forEach(n => this.appendChild(n)); }
-    replaceChildren(...nodes) { this.children = []; this._text = ''; this.append(...nodes); }
-    addEventListener(k, fn) { (this.listeners[k] ||= []).push(fn); }
-    removeEventListener(k, fn) { this.listeners[k] = (this.listeners[k] || []).filter(f => f !== fn); }
+    append(...nodes) {
+      nodes.forEach((n) => this.appendChild(n));
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      this._text = '';
+      this.append(...nodes);
+    }
+    addEventListener(k, fn) {
+      (this.listeners[k] ||= []).push(fn);
+    }
+    removeEventListener(k, fn) {
+      this.listeners[k] = (this.listeners[k] || []).filter((f) => f !== fn);
+    }
     fire(k, extra = {}) {
       for (const fn of (this.listeners[k] || []).slice()) {
         fn({ target: this, stopPropagation() {}, preventDefault() {}, ...extra });
       }
     }
-    click() { if (!this.disabled) this.fire('click'); }
-    focus() { doc.activeElement = this; this.fire('focus'); }
-    getBoundingClientRect() { return { width: 820, height: 235, left: 0, top: 0, right: 820, bottom: 235 }; }
+    click() {
+      if (!this.disabled) this.fire('click');
+    }
+    focus() {
+      doc.activeElement = this;
+      this.fire('focus');
+    }
+    getBoundingClientRect() {
+      return { width: 820, height: 235, left: 0, top: 0, right: 820, bottom: 235 };
+    }
     contains(other) {
       let cur = other;
       while (cur) {
@@ -186,45 +233,64 @@ function mountMockQuotaHeatmap(data, opts = {}) {
       return false;
     }
     querySelectorAll(selector) {
-      const nodes = this.children.flatMap(c => [c, ...c.querySelectorAll('*')]);
+      const nodes = this.children.flatMap((c) => [c, ...c.querySelectorAll('*')]);
       if (selector === '*') return nodes;
       const tagMatch = selector.match(/^([a-zA-Z0-9_-]+)/);
       const tagName = tagMatch ? tagMatch[1].toLowerCase() : null;
       const attrs = Array.from(selector.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g));
-      const classes = Array.from(selector.matchAll(/\.([\w-]+)/g)).map(m => m[1]);
-      return nodes.filter(c => {
+      const classes = Array.from(selector.matchAll(/\.([\w-]+)/g)).map((m) => m[1]);
+      return nodes.filter((c) => {
         if (!tagName && !attrs.length && !classes.length) return false;
         if (tagName && c.tagName !== tagName) return false;
-        const okAttr = attrs.every(([, k, v]) => k in c.attrs && (v === undefined || c.attrs[k] === v));
-        const okCls = classes.every(cls => c.classList.contains(cls));
+        const okAttr = attrs.every(
+          ([, k, v]) => k in c.attrs && (v === undefined || c.attrs[k] === v)
+        );
+        const okCls = classes.every((cls) => c.classList.contains(cls));
         return okAttr && okCls;
       });
     }
-    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    querySelector(selector) {
+      return this.querySelectorAll(selector)[0] || null;
+    }
   }
 
   const doc = {
-    createElement: tag => new MockElement(tag),
+    createElement: (tag) => new MockElement(tag),
     createElementNS: (_, tag) => new MockElement(tag),
-    createTextNode: v => Object.assign(new MockElement('text'), { textContent: v }),
+    createTextNode: (v) => Object.assign(new MockElement('text'), { textContent: v }),
     createDocumentFragment: () => new MockElement('fragment'),
     head: null,
     activeElement: null,
-    addEventListener(k, fn) { (docListeners[k] ||= []).push(fn); },
-    removeEventListener(k, fn) { docListeners[k] = (docListeners[k] || []).filter(f => f !== fn); }
+    addEventListener(k, fn) {
+      (docListeners[k] ||= []).push(fn);
+    },
+    removeEventListener(k, fn) {
+      docListeners[k] = (docListeners[k] || []).filter((f) => f !== fn);
+    }
   };
   doc.head = new MockElement('head');
   const mount = new MockElement('main');
   const winObj = {
     innerWidth: 1200,
     innerHeight: 800,
-    addEventListener(k, fn) { (winListeners[k] ||= []).push(fn); },
-    removeEventListener(k, fn) { winListeners[k] = (winListeners[k] || []).filter(f => f !== fn); },
-    dispatchEvent(ev) { for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev); return true; }
+    addEventListener(k, fn) {
+      (winListeners[k] ||= []).push(fn);
+    },
+    removeEventListener(k, fn) {
+      winListeners[k] = (winListeners[k] || []).filter((f) => f !== fn);
+    },
+    dispatchEvent(ev) {
+      for (const fn of (winListeners[ev?.type] || []).slice()) fn(ev);
+      return true;
+    }
   };
   class MockDate extends Date {
-    constructor(...args) { super(...(args.length ? args : [2026, 11, 21, 10, 0, 0])); }
-    static now() { return new Date(2026, 11, 21, 10, 0, 0).getTime(); }
+    constructor(...args) {
+      super(...(args.length ? args : [2026, 11, 21, 10, 0, 0]));
+    }
+    static now() {
+      return new Date(2026, 11, 21, 10, 0, 0).getTime();
+    }
   }
 
   const context = vm.createContext({
@@ -235,16 +301,24 @@ function mountMockQuotaHeatmap(data, opts = {}) {
     clearTimeout,
     Date: MockDate,
     Intl,
-    __AG_NORMALIZE_PANEL_LANG__: l => l,
+    __AG_NORMALIZE_PANEL_LANG__: (l) => l,
     __AG_T_FOR_LANG__: (_lang, key) => key,
-    localStorage: { getItem: k => store.get(k) || null, setItem: (k, v) => store.set(k, v) }
+    localStorage: { getItem: (k) => store.get(k) || null, setItem: (k, v) => store.set(k, v) }
   });
 
-  const paletteSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'chart-palette.js'), 'utf8');
+  const paletteSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'chart-palette.js'),
+    'utf8'
+  );
   const hmSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'heatmap.js'), 'utf8');
-  const qaSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'quota-activity.js'), 'utf8');
+  const qaSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'quota-activity.js'),
+    'utf8'
+  );
   vm.runInContext(paletteSrc, context, { filename: 'chart-palette.js' });
-  vm.runInContext(hmSrc.slice(hmSrc.indexOf('const OM_PROFILE_HM_STYLE_ID')), context, { filename: 'heatmap.js' });
+  vm.runInContext(hmSrc.slice(hmSrc.indexOf('const OM_PROFILE_HM_STYLE_ID')), context, {
+    filename: 'heatmap.js'
+  });
   vm.runInContext(qaSrc, context, { filename: 'quota-activity.js' });
 
   const ctrl = context.window.renderProfileHeatmapInto(mount, data, {
@@ -259,8 +333,8 @@ function mountMockQuotaHeatmap(data, opts = {}) {
     ctrl,
     mount,
     context,
-    get: sel => mount.querySelector(sel),
-    all: sel => mount.querySelectorAll(sel)
+    get: (sel) => mount.querySelector(sel),
+    all: (sel) => mount.querySelectorAll(sel)
   };
 }
 
@@ -269,7 +343,13 @@ test('W9-H 1: host-recovery 版本与备份清单元数据按 (mtimeMs, size) �
   const stateDir = path.join(root, 'state');
   const hostDir = path.join(root, 'host');
   const asarPath = await createHostAsarFixture(hostDir, '2.42.0');
-  await install({ path: asarPath, stateDir, noHotInject: true, pureMeterOnly: true, skipGuardRefresh: true });
+  await install({
+    path: asarPath,
+    stateDir,
+    noHotInject: true,
+    pureMeterOnly: true,
+    skipGuardRefresh: true
+  });
 
   hostRecovery.clearHostRecoveryCacheForTest();
   hostRecovery.resetFileDigestCacheStats();
@@ -313,7 +393,11 @@ test('W9-H 1: host-recovery 版本与备份清单元数据按 (mtimeMs, size) �
   }
 
   assert.equal(rawCounts.openSync, openAfterFirst, '未变更宿主归档连续轮询不得重复打开解包');
-  assert.equal(jsonCounts.readFileSync, jsonReadAfterFirst, '未变更备份清单元数据连续轮询不得重复读盘解析');
+  assert.equal(
+    jsonCounts.readFileSync,
+    jsonReadAfterFirst,
+    '未变更备份清单元数据连续轮询不得重复读盘解析'
+  );
   assert.ok(hostRecovery.getHostRecoveryCacheStats().hits >= 12);
 
   const unpackedAppDir = path.join(root, 'unpacked-app');
@@ -322,7 +406,10 @@ test('W9-H 1: host-recovery 版本与备份清单元数据按 (mtimeMs, size) �
   fs.writeFileSync(pkgPath, JSON.stringify({ name: 'antigravity', version: '2.42.5' }), 'utf8');
   const { proxy: pkgCountingFs, counts: pkgCounts } = makeCountingFs(fs);
   assert.equal(hostRecovery.readHostVersionCached(pkgPath, { rawFs: pkgCountingFs }), '2.42.5');
-  assert.equal(hostRecovery.readHostVersionCached(unpackedAppDir, { rawFs: pkgCountingFs }), '2.42.5');
+  assert.equal(
+    hostRecovery.readHostVersionCached(unpackedAppDir, { rawFs: pkgCountingFs }),
+    '2.42.5'
+  );
   assert.equal(pkgCounts.readFileSync, 1, '同一 package.json 二次查询版本应直接复用内存缓存');
 });
 
@@ -331,12 +418,22 @@ test('W9-H 2: host-recovery 宿主文件升级或清单改写后自动失效重�
   const stateDir = path.join(root, 'state');
   const hostDir = path.join(root, 'host');
   const asarPath = await createHostAsarFixture(hostDir, '2.41.0');
-  await install({ path: asarPath, stateDir, noHotInject: true, pureMeterOnly: true, skipGuardRefresh: true });
+  await install({
+    path: asarPath,
+    stateDir,
+    noHotInject: true,
+    pureMeterOnly: true,
+    skipGuardRefresh: true
+  });
 
   hostRecovery.clearHostRecoveryCacheForTest();
   t.after(() => hostRecovery.clearHostRecoveryCacheForTest());
 
-  const initial = hostRecovery.inspectHostRecoveryState({ asarPath, stateDir, includeAsarSha256: false });
+  const initial = hostRecovery.inspectHostRecoveryState({
+    asarPath,
+    stateDir,
+    includeAsarSha256: false
+  });
   assert.equal(initial.state, 'healthy');
   assert.equal(initial.hostVersion, '2.41.0');
 
@@ -344,7 +441,11 @@ test('W9-H 2: host-recovery 宿主文件升级或清单改写后自动失效重�
   const bumpedTime = new Date(Date.now() + 5000);
   fs.utimesSync(asarPath, bumpedTime, bumpedTime);
 
-  const afterUpgrade = hostRecovery.inspectHostRecoveryState({ asarPath, stateDir, includeAsarSha256: false });
+  const afterUpgrade = hostRecovery.inspectHostRecoveryState({
+    asarPath,
+    stateDir,
+    includeAsarSha256: false
+  });
   assert.equal(afterUpgrade.hostVersion, '2.43.0', '宿主文件更新后必须立即失效缓存并读出新版本号');
   assert.equal(afterUpgrade.state, 'overwritten_by_host_update');
   assert.ok(hostRecovery.getHostRecoveryCacheStats().invalidations >= 1);
@@ -399,10 +500,18 @@ test('W9-H 3: host-recovery 元数据缓存严格遵守容量 32 的有界 LRU �
   const hitsBefore = afterEvict.hits;
   const missesBefore = afterEvict.misses;
   assert.equal(hostRecovery.readHostVersionCached(pkgFiles[0]), '2.40.0');
-  assert.equal(hostRecovery.getHostRecoveryCacheStats().hits, hitsBefore + 1, '刚刷新的热点条目 slot-0 必须保留在缓存中');
+  assert.equal(
+    hostRecovery.getHostRecoveryCacheStats().hits,
+    hitsBefore + 1,
+    '刚刷新的热点条目 slot-0 必须保留在缓存中'
+  );
 
   assert.equal(hostRecovery.readHostVersionCached(pkgFiles[1]), '2.40.1');
-  assert.equal(hostRecovery.getHostRecoveryCacheStats().misses, missesBefore + 1, '最久未访问的 slot-1 必须已被 LRU 淘汰');
+  assert.equal(
+    hostRecovery.getHostRecoveryCacheStats().misses,
+    missesBefore + 1,
+    '最久未访问的 slot-1 必须已被 LRU 淘汰'
+  );
 });
 
 test('W9-H 4: modular-installer 语法校验有界 LRU 缓存 (容量 64) O(1) 命中复用与超限淘汰', () => {
@@ -411,7 +520,10 @@ test('W9-H 4: modular-installer 语法校验有界 LRU 缓存 (容量 64) O(1) �
 
   const heavyScript = [
     '"use strict";',
-    ...Array.from({ length: 400 }, (_, idx) => `function helper_${idx}(a, b) { return (a + b) * ${idx + 1}; }`)
+    ...Array.from(
+      { length: 400 },
+      (_, idx) => `function helper_${idx}(a, b) { return (a + b) * ${idx + 1}; }`
+    )
   ].join('\n');
 
   const firstInspect = modularInstaller.inspectSyntax(heavyScript, 'dist/utils.js');
@@ -492,10 +604,27 @@ test('W9-H 6: modular-installer cleanupStaleTempFiles 严格仅清理本安装�
   const baseBackup = path.join(targetDir, 'app-2.42.0-key-base.asar');
   const pkgJson = path.join(targetDir, 'package.json');
 
-  for (const f of [staleInstallTmp, staleRestoreTmp, freshInstallTmp, currentPidTmp, unrelatedStaleTmp, hostAsar, baseBackup, pkgJson]) {
+  for (const f of [
+    staleInstallTmp,
+    staleRestoreTmp,
+    freshInstallTmp,
+    currentPidTmp,
+    unrelatedStaleTmp,
+    hostAsar,
+    baseBackup,
+    pkgJson
+  ]) {
     fs.writeFileSync(f, 'payload', 'utf8');
   }
-  for (const staleFile of [staleInstallTmp, staleRestoreTmp, currentPidTmp, unrelatedStaleTmp, hostAsar, baseBackup, pkgJson]) {
+  for (const staleFile of [
+    staleInstallTmp,
+    staleRestoreTmp,
+    currentPidTmp,
+    unrelatedStaleTmp,
+    hostAsar,
+    baseBackup,
+    pkgJson
+  ]) {
     fs.utimesSync(staleFile, staleSec, staleSec);
   }
 
@@ -510,7 +639,10 @@ test('W9-H 6: modular-installer cleanupStaleTempFiles 严格仅清理本安装�
   assert.equal(fs.existsSync(baseBackup), true, '原版基线备份绝不可误删');
   assert.equal(fs.existsSync(pkgJson), true, '常规非临时文件绝不可误删');
 
-  const resBadSuffix = modularInstaller.cleanupStaleTempFiles(targetDir, { suffix: '.json', nowMs });
+  const resBadSuffix = modularInstaller.cleanupStaleTempFiles(targetDir, {
+    suffix: '.json',
+    nowMs
+  });
   assert.equal(resBadSuffix.removed, 0);
   assert.equal(fs.existsSync(pkgJson), true);
 
@@ -541,10 +673,18 @@ test('W9-H 7: quota-activity 分位数划档签名记忆化命中、阈值或数
   assert.equal(quotaActivity.omQuotaGetScaleCacheStats().sorts, 1);
 
   const clonedMap = JSON.parse(JSON.stringify(dailyMap));
-  const s2 = quotaActivity.omQuotaScaleForDays(clonedMap, { mode: 'quantile', thresholdsPct: [5, 15, 25] }, 'zh-CN');
+  const s2 = quotaActivity.omQuotaScaleForDays(
+    clonedMap,
+    { mode: 'quantile', thresholdsPct: [5, 15, 25] },
+    'zh-CN'
+  );
   assert.equal(s2, s1, '相同紧凑签名应直接复用上次划档结果对象');
   assert.equal(quotaActivity.omQuotaGetScaleCacheStats().hits, 1);
-  assert.equal(quotaActivity.omQuotaGetScaleCacheStats().sorts, 1, '缓存命中期间不得重复克隆数组排序');
+  assert.equal(
+    quotaActivity.omQuotaGetScaleCacheStats().sorts,
+    1,
+    '缓存命中期间不得重复克隆数组排序'
+  );
 
   const customCfg1 = { mode: 'custom', thresholdsPct: [8, 20, 40] };
   const customCfg2 = { mode: 'custom', thresholdsPct: [10, 25, 50] };
@@ -582,21 +722,36 @@ test('W9-H 8: quota-activity 极端异常数值 (NaN / Infinity / 负数 / >1000
     '2026-12-17': { totalPp: 8888.8 }
   };
 
-  const qScale = quotaActivity.omQuotaScaleForDays(extremeMap, { mode: 'quantile', thresholdsPct: [5, 15, 25] }, 'zh-CN');
-  assert.equal(qScale.cuts.every(c => Number.isFinite(c) && c > 0 && c <= 1000), true, `分位切点必须有限且 <= 1000: ${qScale.cuts}`);
-  assert.equal(qScale.rangeLabels.some(lbl => /NaN|Infinity/i.test(lbl)), false);
+  const qScale = quotaActivity.omQuotaScaleForDays(
+    extremeMap,
+    { mode: 'quantile', thresholdsPct: [5, 15, 25] },
+    'zh-CN'
+  );
+  assert.equal(
+    qScale.cuts.every((c) => Number.isFinite(c) && c > 0 && c <= 1000),
+    true,
+    `分位切点必须有限且 <= 1000: ${qScale.cuts}`
+  );
+  assert.equal(
+    qScale.rangeLabels.some((lbl) => /NaN|Infinity/i.test(lbl)),
+    false
+  );
   assert.equal(qScale.resolveLevel(NaN), 0);
   assert.equal(qScale.resolveLevel(-20), 0);
   assert.equal(qScale.resolveLevel(-Infinity), 0);
   assert.equal(qScale.resolveLevel(Infinity), 4);
   assert.equal(qScale.resolveLevel(99999), 4);
 
-  const monthCtx = quotaActivity.omQuotaBuildMonthScaleContext([
-    { isFuture: false, observed: true, tokens: NaN },
-    { isFuture: false, observed: true, tokens: -30 },
-    { isFuture: false, observed: true, tokens: Infinity },
-    { isFuture: false, observed: true, tokens: 99999 }
-  ], 'hybrid', 'zh-CN');
+  const monthCtx = quotaActivity.omQuotaBuildMonthScaleContext(
+    [
+      { isFuture: false, observed: true, tokens: NaN },
+      { isFuture: false, observed: true, tokens: -30 },
+      { isFuture: false, observed: true, tokens: Infinity },
+      { isFuture: false, observed: true, tokens: 99999 }
+    ],
+    'hybrid',
+    'zh-CN'
+  );
   assert.equal(Number.isFinite(monthCtx.ceiling) && monthCtx.ceiling <= 1080, true);
   assert.equal(monthCtx.map(NaN), 0);
   assert.equal(monthCtx.map(-10), 0);
@@ -611,7 +766,10 @@ test('W9-H 8: quota-activity 极端异常数值 (NaN / Infinity / 负数 / >1000
 
     const ms = quotaActivity.omQuotaComputeAdaptiveMilestones(badTotal);
     assert.equal(Number.isFinite(ms.nextTarget) && ms.nextTarget > 0, true);
-    assert.equal(ms.cuts.every(c => Number.isFinite(c) && c >= 0), true);
+    assert.equal(
+      ms.cuts.every((c) => Number.isFinite(c) && c >= 0),
+      true
+    );
   }
 });
 
@@ -633,11 +791,30 @@ test('W9-H 9: quota-activity 全视图真 DOM/SVG 渲染在含 NaN / Infinity / 
           '2026-12-14': { totalPp: NaN, slots: [{ slotIdx: 0, samples: 1, pp: NaN }] },
           '2026-12-15': { totalPp: -35.8, slots: [{ slotIdx: 1, samples: 2, pp: -15 }] },
           '2026-12-16': { totalPp: Infinity, slots: [{ slotIdx: 2, samples: 2, pp: Infinity }] },
-          '2026-12-17': { totalPp: 54321.9, subagentTokenSharePct: 180, slots: [{ slotIdx: 0, samples: 3, pp: 9999 }] },
-          '2026-12-18': { totalPp: 12.4, subagentTokenSharePct: -25, slots: [{ slotIdx: 1, samples: 2, pp: 12.4 }] },
-          '2026-12-19': { totalPp: 24.0, slots: [{ slotIdx: 0, samples: 1, pp: 8 }, { slotIdx: 2, samples: 1, pp: 16 }] },
+          '2026-12-17': {
+            totalPp: 54321.9,
+            subagentTokenSharePct: 180,
+            slots: [{ slotIdx: 0, samples: 3, pp: 9999 }]
+          },
+          '2026-12-18': {
+            totalPp: 12.4,
+            subagentTokenSharePct: -25,
+            slots: [{ slotIdx: 1, samples: 2, pp: 12.4 }]
+          },
+          '2026-12-19': {
+            totalPp: 24.0,
+            slots: [
+              { slotIdx: 0, samples: 1, pp: 8 },
+              { slotIdx: 2, samples: 1, pp: 16 }
+            ]
+          },
           '2026-12-20': { totalPp: 6.5, slots: [{ slotIdx: 3, samples: 1, pp: 6.5 }] },
-          '2026-12-21': { totalPp: 38.2, estimated: true, resetCrossed: true, slots: [{ slotIdx: 0, samples: 2, pp: 38.2 }] }
+          '2026-12-21': {
+            totalPp: 38.2,
+            estimated: true,
+            resetCrossed: true,
+            slots: [{ slotIdx: 0, samples: 2, pp: 38.2 }]
+          }
         }
       }
     }
@@ -668,7 +845,11 @@ test('W9-H 9: quota-activity 全视图真 DOM/SVG 渲染在含 NaN / Infinity / 
         );
       }
       if (n.style && typeof n.style.width === 'string' && n.style.width) {
-        assert.doesNotMatch(n.style.width, /NaN|Infinity|-\d/i, `${label}: style.width="${n.style.width}" 非法`);
+        assert.doesNotMatch(
+          n.style.width,
+          /NaN|Infinity|-\d/i,
+          `${label}: style.width="${n.style.width}" 非法`
+        );
       }
     }
   };
@@ -733,7 +914,10 @@ test('W9-H 10: 静态门禁：四个边界文件零禁用词、渲染样式零 f
   }
 
   const qaStyles = quotaActivity.omQuotaActivityStyles();
-  const qaSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'quota-activity.js'), 'utf8');
+  const qaSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'quota-activity.js'),
+    'utf8'
+  );
 
   const weightMatches = [...qaStyles.matchAll(/font-weight\s*:\s*([^;}\n]+)/gi)];
   assert.ok(weightMatches.length > 0);
@@ -747,10 +931,17 @@ test('W9-H 10: 静态门禁：四个边界文件零禁用词、渲染样式零 f
   }
   assert.doesNotMatch(qaSrc, /font-weight\s*:\s*(?:[6-9]\d\d|bold\b|bolder\b)/i);
 
-  const forbiddenPurpleRe = /(?:#(?:e879f9|a855f7|8b5cf6|7c3aed|a78bfa|c084fc|9053f8|652ab7|4c1d95|9333ea|6b21a8|e9d5ff)\b|rgba?\(\s*(?:232\s*,\s*121\s*,\s*249|192\s*,\s*132\s*,\s*252|139\s*,\s*92\s*,\s*246|124\s*,\s*58\s*,\s*237|168\s*,\s*85\s*,\s*247|167\s*,\s*139\s*,\s*250))/i;
+  const forbiddenPurpleRe =
+    /(?:#(?:e879f9|a855f7|8b5cf6|7c3aed|a78bfa|c084fc|9053f8|652ab7|4c1d95|9333ea|6b21a8|e9d5ff)\b|rgba?\(\s*(?:232\s*,\s*121\s*,\s*249|192\s*,\s*132\s*,\s*252|139\s*,\s*92\s*,\s*246|124\s*,\s*58\s*,\s*237|168\s*,\s*85\s*,\s*247|167\s*,\s*139\s*,\s*250))/i;
   assert.doesNotMatch(qaSrc, forbiddenPurpleRe, 'quota-activity.js 不得包含刺眼紫色硬编码');
 
-  assert.match(qaStyles, /\[data-om-hm-quota-threshold-bar="true"\]\s+\.om-hm-preset-btn:focus-visible/);
+  assert.match(
+    qaStyles,
+    /\[data-om-hm-quota-threshold-bar="true"\]\s+\.om-hm-preset-btn:focus-visible/
+  );
   assert.match(qaStyles, /\.om-hm-palette-drawer\s+\.om-hm-preset-btn:focus-visible/);
-  assert.match(qaStyles, /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)[\s\S]*\[data-om-hm-quota-threshold-bar="true"\]\s+\.om-hm-preset-btn/);
+  assert.match(
+    qaStyles,
+    /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)[\s\S]*\[data-om-hm-quota-threshold-bar="true"\]\s+\.om-hm-preset-btn/
+  );
 });

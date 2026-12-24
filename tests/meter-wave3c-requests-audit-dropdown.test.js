@@ -20,9 +20,18 @@ function createWave3cDom(opts = {}) {
   let rafCancelledCount = 0;
 
   class MiniClassList {
-    constructor(el) { this.el = el; this.set = new Set(); }
-    add(...cls) { cls.forEach(c => c && this.set.add(c)); this.sync(); }
-    remove(...cls) { cls.forEach(c => this.set.delete(c)); this.sync(); }
+    constructor(el) {
+      this.el = el;
+      this.set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => c && this.set.add(c));
+      this.sync();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this.set.delete(c));
+      this.sync();
+    }
     toggle(c, force) {
       if (force === true) this.set.add(c);
       else if (force === false) this.set.delete(c);
@@ -31,10 +40,18 @@ function createWave3cDom(opts = {}) {
       this.sync();
       return this.set.has(c);
     }
-    contains(c) { return this.set.has(c); }
-    sync() { this.el._className = Array.from(this.set).join(' '); }
+    contains(c) {
+      return this.set.has(c);
+    }
+    sync() {
+      this.el._className = Array.from(this.set).join(' ');
+    }
     setFromString(s) {
-      this.set = new Set(String(s || '').split(/\s+/).filter(Boolean));
+      this.set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
       this.el._className = Array.from(this.set).join(' ');
     }
   }
@@ -71,39 +88,62 @@ function createWave3cDom(opts = {}) {
       this.focusCalls = [];
       this.replaceChildrenCalls = 0;
     }
-    get id() { return this.attrs.get('id') || ''; }
-    set id(v) { this.attrs.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this.classList.setFromString(v); }
-    get innerHTML() { return this._innerHTML || ''; }
+    get id() {
+      return this.attrs.get('id') || '';
+    }
+    set id(v) {
+      this.attrs.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this.classList.setFromString(v);
+    }
+    get innerHTML() {
+      return this._innerHTML || '';
+    }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       if (v === '') {
-        for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
+        for (const ch of this.children) {
+          ch.parentNode = null;
+          ch.parentElement = null;
+        }
         this.children = [];
       }
     }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return this.children.map(c => c.textContent).join('');
+      return this.children.map((c) => c.textContent).join('');
     }
     set textContent(v) {
       this.children = [];
       this._textContent = v == null ? '' : String(v);
     }
-    get firstChild() { return this.children[0] || null; }
-    get lastElementChild() { return this.children[this.children.length - 1] || null; }
-    get childNodes() { return this.children; }
+    get firstChild() {
+      return this.children[0] || null;
+    }
+    get lastElementChild() {
+      return this.children[this.children.length - 1] || null;
+    }
+    get childNodes() {
+      return this.children;
+    }
     setAttribute(k, v) {
       attrWriteLog.push({ el: this, op: 'set', key: k, val: String(v) });
       this.attrs.set(k, String(v));
     }
-    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+    getAttribute(k) {
+      return this.attrs.has(k) ? this.attrs.get(k) : null;
+    }
     removeAttribute(k) {
       attrWriteLog.push({ el: this, op: 'remove', key: k });
       this.attrs.delete(k);
     }
-    hasAttribute(k) { return this.attrs.has(k); }
+    hasAttribute(k) {
+      return this.attrs.has(k);
+    }
     attachShadow() {
       const sh = new MiniNode('#shadow-root', this.ownerDocument, 11);
       sh.host = this;
@@ -118,7 +158,14 @@ function createWave3cDom(opts = {}) {
     getBoundingClientRect() {
       if (typeof this._rect === 'function') return this._rect();
       if (this._rect) return { ...this._rect };
-      return { top: 0, left: 0, right: this.clientWidth, bottom: this.clientHeight, width: this.clientWidth, height: this.clientHeight };
+      return {
+        top: 0,
+        left: 0,
+        right: this.clientWidth,
+        bottom: this.clientHeight,
+        width: this.clientWidth,
+        height: this.clientHeight
+      };
     }
     appendChild(child) {
       if (!child) return child;
@@ -151,7 +198,10 @@ function createWave3cDom(opts = {}) {
     }
     replaceChildren(...nodes) {
       this.replaceChildrenCalls += 1;
-      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
+      for (const ch of this.children) {
+        ch.parentNode = null;
+        ch.parentElement = null;
+      }
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
@@ -213,7 +263,10 @@ function createWave3cDom(opts = {}) {
         composedPath() {
           const p = [];
           let cur = this.target;
-          while (cur) { p.push(cur); cur = cur.parentNode || cur.host || null; }
+          while (cur) {
+            p.push(cur);
+            cur = cur.parentNode || cur.host || null;
+          }
           return p;
         }
       };
@@ -231,7 +284,10 @@ function createWave3cDom(opts = {}) {
       this.dispatchEvent({ type: 'click', target: this });
     }
     matches(selector) {
-      return String(selector).split(',').map(s => s.trim()).some(sel => matchSingle(this, sel));
+      return String(selector)
+        .split(',')
+        .map((s) => s.trim())
+        .some((sel) => matchSingle(this, sel));
     }
     querySelectorAll(selector) {
       const out = [];
@@ -244,7 +300,9 @@ function createWave3cDom(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    querySelector(selector) {
+      return this.querySelectorAll(selector)[0] || null;
+    }
   }
 
   function matchSingle(el, sel) {
@@ -296,17 +354,29 @@ function createWave3cDom(opts = {}) {
     body: null,
     documentElement: null,
     defaultView: null,
-    createElement(tag) { return new MiniNode(tag, doc, 1); },
-    createElementNS(_ns, tag) { return new MiniNode(tag, doc, 1); },
-    createDocumentFragment() { return new MiniNode('#fragment', doc, 11); },
+    createElement(tag) {
+      return new MiniNode(tag, doc, 1);
+    },
+    createElementNS(_ns, tag) {
+      return new MiniNode(tag, doc, 1);
+    },
+    createDocumentFragment() {
+      return new MiniNode('#fragment', doc, 11);
+    },
     getElementById(id) {
-      return doc.documentElement.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
+      return (
+        doc.documentElement.querySelector(`#${id}`) ||
+        doc.head.querySelector(`#${id}`) ||
+        doc.body.querySelector(`#${id}`)
+      );
     },
     addEventListener(t, fn) {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev);
     }
@@ -325,24 +395,30 @@ function createWave3cDom(opts = {}) {
       if (!winListeners.has(t)) winListeners.set(t, new Set());
       winListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
-    matchMedia(query) {
-      return { matches: Boolean(opts.reducedMotion && String(query).includes('prefers-reduced-motion')) };
+    removeEventListener(t, fn) {
+      winListeners.get(t)?.delete(fn);
     },
-    ...(opts.withRaf ? {
-      requestAnimationFrame(cb) {
-        const id = nextRafId++;
-        rafScheduledCount += 1;
-        rafQueue.set(id, cb);
-        return id;
-      },
-      cancelAnimationFrame(id) {
-        if (rafQueue.has(id)) {
-          rafCancelledCount += 1;
-          rafQueue.delete(id);
+    matchMedia(query) {
+      return {
+        matches: Boolean(opts.reducedMotion && String(query).includes('prefers-reduced-motion'))
+      };
+    },
+    ...(opts.withRaf
+      ? {
+          requestAnimationFrame(cb) {
+            const id = nextRafId++;
+            rafScheduledCount += 1;
+            rafQueue.set(id, cb);
+            return id;
+          },
+          cancelAnimationFrame(id) {
+            if (rafQueue.has(id)) {
+              rafCancelledCount += 1;
+              rafQueue.delete(id);
+            }
+          }
         }
-      }
-    } : {})
+      : {})
   };
   doc.defaultView = win;
 
@@ -418,9 +494,21 @@ test('1. requests-table: 大会话相同快照轮询零重排重建，跨排序�
 
   const statsAfter = table.getState().perfStats;
   assert.equal(statsAfter.sortCount, statsBefore.sortCount, '相同快照轮询不得触发任何数组重排');
-  assert.equal(statsAfter.domRebuildCount, statsBefore.domRebuildCount, '相同快照轮询不得重建 tbody DOM');
-  assert.equal(statsAfter.renderSkipCount, statsBefore.renderSkipCount + 8, '8 次相同快照轮询应全部命中零闪烁短路');
-  assert.strictEqual(table.shadow.querySelectorAll('tr.rt-row')[0], preservedFirstRow, '原有 DOM 行节点必须原位保留');
+  assert.equal(
+    statsAfter.domRebuildCount,
+    statsBefore.domRebuildCount,
+    '相同快照轮询不得重建 tbody DOM'
+  );
+  assert.equal(
+    statsAfter.renderSkipCount,
+    statsBefore.renderSkipCount + 8,
+    '8 次相同快照轮询应全部命中零闪烁短路'
+  );
+  assert.strictEqual(
+    table.shadow.querySelectorAll('tr.rt-row')[0],
+    preservedFirstRow,
+    '原有 DOM 行节点必须原位保留'
+  );
   assert.equal(table.getState().expandedCallId, expandedKeyBefore, '展开行状态必须保留');
   assert.equal(scrollWrap.scrollTop, 260, '滚动偏移必须原样保留');
 
@@ -428,15 +516,30 @@ test('1. requests-table: 大会话相同快照轮询零重排重建，跨排序�
   const cacheHitsBeforePage = statsAfter.sortCacheHits;
   table.loadNextPage();
   const statsAfterPage = table.getState().perfStats;
-  assert.equal(statsAfterPage.sortCount, sortCountBeforePage, 'loadNextPage 必须复用排序缓存零重排');
-  assert.equal(statsAfterPage.sortCacheHits, cacheHitsBeforePage + 1, 'loadNextPage 应命中 sortCacheHits');
+  assert.equal(
+    statsAfterPage.sortCount,
+    sortCountBeforePage,
+    'loadNextPage 必须复用排序缓存零重排'
+  );
+  assert.equal(
+    statsAfterPage.sortCacheHits,
+    cacheHitsBeforePage + 1,
+    'loadNextPage 应命中 sortCacheHits'
+  );
   assert.equal(table.shadow.querySelectorAll('tr.rt-row').length, 200);
 
   records = records.map((r, idx) => (idx === 0 ? { ...r, costUSD: 99.999 } : r));
   table.update();
   const statsAfterMutate = table.getState().perfStats;
-  assert.equal(statsAfterMutate.sortCount, sortCountBeforePage + 1, '数据变化时必须失效缓存并重新排序');
-  assert.equal(table.shadow.querySelectorAll('tr.rt-row')[0].getAttribute('data-rt-row-key'), 'call-big-0');
+  assert.equal(
+    statsAfterMutate.sortCount,
+    sortCountBeforePage + 1,
+    '数据变化时必须失效缓存并重新排序'
+  );
+  assert.equal(
+    table.shadow.querySelectorAll('tr.rt-row')[0].getAttribute('data-rt-row-key'),
+    'call-big-0'
+  );
 
   table.destroy();
 });
@@ -470,7 +573,11 @@ test('2. audit-widgets: 相同快照轮询零重建短路、保留列表滚动�
   }
 
   const auditSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/audit-widgets.js'), 'utf8');
-  assert.doesNotMatch(auditSrc, /'font-weight'\s*:\s*'(?:[6-9]\d\d|bold)'/i, 'audit-widgets.js 不得使用 font-weight >= 600');
+  assert.doesNotMatch(
+    auditSrc,
+    /'font-weight'\s*:\s*'(?:[6-9]\d\d|bold)'/i,
+    'audit-widgets.js 不得使用 font-weight >= 600'
+  );
 
   const sandbox = {
     document: doc,
@@ -497,11 +604,19 @@ test('2. audit-widgets: 相同快照轮询零重建短路、保留列表滚动�
     setTimeout,
     clearTimeout
   };
-  vm.runInNewContext(auditSrc + '\nthis.__exports = { renderAuditWidgetsSection, AUDIT_WIDGET_CACHE };', sandbox);
+  vm.runInNewContext(
+    auditSrc + '\nthis.__exports = { renderAuditWidgetsSection, AUDIT_WIDGET_CACHE };',
+    sandbox
+  );
   const { renderAuditWidgetsSection, AUDIT_WIDGET_CACHE } = sandbox.__exports;
 
   const tl = {
-    sessionTokenTotals: { freshInputTokens: 12000, cacheReadTokens: 80000, outputTokens: 3200, thinkingTokens: 800 },
+    sessionTokenTotals: {
+      freshInputTokens: 12000,
+      cacheReadTokens: 80000,
+      outputTokens: 3200,
+      thinkingTokens: 800
+    },
     sessionCostSummary: { hasAnyPriced: true, totalCostUSD: 0.42, unpricedCount: 0 },
     contextChangeEvents: [
       { type: 'compaction', stepIndex: 3, tokensSaved: 15000, summary: 'compact' },
@@ -509,16 +624,59 @@ test('2. audit-widgets: 相同快照轮询零重建短路、保留列表滚动�
     ],
     fileActivitySummary: { uniqueFiles: 2 },
     fileActivities: [
-      { path: 'src/a.js', basename: 'a.js', readCount: 2, writeCount: 1, addedLines: 10, removedLines: 2, totalCount: 3, operations: [] },
-      { path: 'src/b.js', basename: 'b.js', readCount: 1, writeCount: 0, addedLines: 0, removedLines: 0, totalCount: 1, operations: [] }
+      {
+        path: 'src/a.js',
+        basename: 'a.js',
+        readCount: 2,
+        writeCount: 1,
+        addedLines: 10,
+        removedLines: 2,
+        totalCount: 3,
+        operations: []
+      },
+      {
+        path: 'src/b.js',
+        basename: 'b.js',
+        readCount: 1,
+        writeCount: 0,
+        addedLines: 0,
+        removedLines: 0,
+        totalCount: 1,
+        operations: []
+      }
     ],
-    commandSummary: { totalCount: 2, failedCount: 0, slowCount: 0, backgroundCount: 0, topPrograms: [{ program: 'node', count: 2 }] },
+    commandSummary: {
+      totalCount: 2,
+      failedCount: 0,
+      slowCount: 0,
+      backgroundCount: 0,
+      topPrograms: [{ program: 'node', count: 2 }]
+    },
     commandExecutions: [
-      { id: 'cmd-1', program: 'node', command: 'node --test', status: 'ok', exitCode: 0, durationSec: 1.2 },
-      { id: 'cmd-2', program: 'node', command: 'node cli.js status', status: 'ok', exitCode: 0, durationSec: 0.4 }
+      {
+        id: 'cmd-1',
+        program: 'node',
+        command: 'node --test',
+        status: 'ok',
+        exitCode: 0,
+        durationSec: 1.2
+      },
+      {
+        id: 'cmd-2',
+        program: 'node',
+        command: 'node cli.js status',
+        status: 'ok',
+        exitCode: 0,
+        durationSec: 0.4
+      }
     ]
   };
-  const breakdown = { items: [{ key: 'user', count: 4 }, { key: 'tools', count: 9 }] };
+  const breakdown = {
+    items: [
+      { key: 'user', count: 4 },
+      { key: 'tools', count: 9 }
+    ]
+  };
 
   renderAuditWidgetsSection(tl, breakdown, null);
   const firstEventRow = nodeMap.get('ctx-events-list').children[0];
@@ -537,7 +695,10 @@ test('2. audit-widgets: 相同快照轮询零重建短路、保留列表滚动�
     renderAuditWidgetsSection(tl, breakdown, null);
   }
   assert.equal(nodeMap.get('ctx-kpi-link-pills').replaceChildrenCalls, replaceCountsBefore.kpi);
-  assert.equal(nodeMap.get('ctx-token-breakdown-list').replaceChildrenCalls, replaceCountsBefore.tok);
+  assert.equal(
+    nodeMap.get('ctx-token-breakdown-list').replaceChildrenCalls,
+    replaceCountsBefore.tok
+  );
   assert.equal(nodeMap.get('ctx-events-list').replaceChildrenCalls, replaceCountsBefore.ev);
   assert.equal(nodeMap.get('ctx-file-radar-list').replaceChildrenCalls, replaceCountsBefore.file);
   assert.equal(nodeMap.get('ctx-cmd-audit-list').replaceChildrenCalls, replaceCountsBefore.cmd);
@@ -553,24 +714,48 @@ test('2. audit-widgets: 相同快照轮询零重建短路、保留列表滚动�
     ...tl,
     fileActivities: [
       ...tl.fileActivities,
-      { path: 'src/c.js', basename: 'c.js', readCount: 1, writeCount: 2, addedLines: 20, removedLines: 1, totalCount: 3, operations: [] }
+      {
+        path: 'src/c.js',
+        basename: 'c.js',
+        readCount: 1,
+        writeCount: 2,
+        addedLines: 20,
+        removedLines: 1,
+        totalCount: 3,
+        operations: []
+      }
     ]
   };
   renderAuditWidgetsSection(tlNext, breakdown, null);
-  assert.equal(nodeMap.get('ctx-file-radar-list').replaceChildrenCalls, replaceCountsBefore.file + 1);
+  assert.equal(
+    nodeMap.get('ctx-file-radar-list').replaceChildrenCalls,
+    replaceCountsBefore.file + 1
+  );
   assert.equal(nodeMap.get('ctx-file-radar-list').children.length, 3);
   assert.equal(nodeMap.get('ctx-file-radar-list').scrollTop, 95);
 });
 
 test('3. daily-usage-compare: 昨日同刻 0 vs 50M / 50M vs 0 / 100 vs 50M 极值保护、零 NaN 与 GPU scaleY 动效及 reduced-motion 直切', () => {
   const todayHuge = dailyCompare.computeVerticalBarMetrics(50_000_000, 0);
-  assert.equal(todayHuge.today.px, dailyCompare.VERTICAL_BAR_DEFAULTS.maxPx, '50M 应顶格撑满最大高度');
+  assert.equal(
+    todayHuge.today.px,
+    dailyCompare.VERTICAL_BAR_DEFAULTS.maxPx,
+    '50M 应顶格撑满最大高度'
+  );
   assert.equal(todayHuge.today.isMax, true);
-  assert.equal(todayHuge.yesterday.px, dailyCompare.VERTICAL_BAR_DEFAULTS.zeroPx, '0 柱必须保持最小可见基准高度');
+  assert.equal(
+    todayHuge.yesterday.px,
+    dailyCompare.VERTICAL_BAR_DEFAULTS.zeroPx,
+    '0 柱必须保持最小可见基准高度'
+  );
   assert.equal(todayHuge.yesterday.isZero, true);
   assert.equal(todayHuge.isExtremeGap, true);
   assert.equal(todayHuge.safeRatio, null, '分母为 0 时必须 0 除保护返回 null');
-  assert.equal(todayHuge.safeDeltaPct, null, '分母为 0 时涨跌幅必须返回 null 绝不产生 Infinity/NaN');
+  assert.equal(
+    todayHuge.safeDeltaPct,
+    null,
+    '分母为 0 时涨跌幅必须返回 null 绝不产生 Infinity/NaN'
+  );
   assert.ok(Number.isFinite(todayHuge.today.scaleY) && Number.isFinite(todayHuge.yesterday.scaleY));
 
   const yestHuge = dailyCompare.computeVerticalBarMetrics(0, 50_000_000);
@@ -583,7 +768,11 @@ test('3. daily-usage-compare: 昨日同刻 0 vs 50M / 50M vs 0 / 100 vs 50M 极�
 
   const tinyVsHuge = dailyCompare.computeVerticalBarMetrics(100, 50_000_000);
   assert.equal(tinyVsHuge.yesterday.px, dailyCompare.VERTICAL_BAR_DEFAULTS.maxPx);
-  assert.equal(tinyVsHuge.today.px, dailyCompare.VERTICAL_BAR_DEFAULTS.minNonZeroPx, '极小非零柱必须抬升至 minNonZeroPx 且高于真 0');
+  assert.equal(
+    tinyVsHuge.today.px,
+    dailyCompare.VERTICAL_BAR_DEFAULTS.minNonZeroPx,
+    '极小非零柱必须抬升至 minNonZeroPx 且高于真 0'
+  );
   assert.ok(tinyVsHuge.today.px > dailyCompare.VERTICAL_BAR_DEFAULTS.zeroPx);
   assert.equal(tinyVsHuge.today.extremeClipped, true);
   assert.equal(tinyVsHuge.isExtremeGap, true);
@@ -623,9 +812,14 @@ test('3. daily-usage-compare: 昨日同刻 0 vs 50M / 50M vs 0 / 100 vs 50M 极�
   assert.equal(cmp.chartMetrics.tokens.yesterday.px, dailyCompare.VERTICAL_BAR_DEFAULTS.zeroPx);
   assert.equal(cmp.chartMetrics.tokens.safeRatio, null);
 
-  const { doc, win, flushRaf, getRafStats } = createWave3cDom({ withRaf: true, reducedMotion: false });
+  const { doc, win, flushRaf, getRafStats } = createWave3cDom({
+    withRaf: true,
+    reducedMotion: false
+  });
   const barEl = doc.createElement('div');
-  const cancelAnim = dailyCompare.applyVerticalBarTransition(barEl, todayHuge.today, { window: win });
+  const cancelAnim = dailyCompare.applyVerticalBarTransition(barEl, todayHuge.today, {
+    window: win
+  });
   assert.equal(barEl.style.height, '54px');
   assert.equal(barEl.style.transformOrigin, 'bottom center');
   assert.match(barEl.style.transform, /^scaleY\(0\./);
@@ -654,7 +848,12 @@ test('4. hstrip-nav: rAF 合帧节流、整数几何脏检查零冗余属性写�
   parent.appendChild(strip);
   doc.body.appendChild(parent);
 
-  const handle = hstripNav.enhanceHorizontalStrip(strip, { showButtons: true, stepPx: 120, doc, win });
+  const handle = hstripNav.enhanceHorizontalStrip(strip, {
+    showButtons: true,
+    stepPx: 120,
+    doc,
+    win
+  });
   flushRaf();
   assert.equal(strip.getAttribute('data-overflow-left'), null);
   assert.equal(strip.getAttribute('data-overflow-right'), 'true');
@@ -668,12 +867,18 @@ test('4. hstrip-nav: rAF 合帧节流、整数几何脏检查零冗余属性写�
       deltaX: 0,
       ctrlKey: false,
       metaKey: false,
-      preventDefault() { prevented = true; },
+      preventDefault() {
+        prevented = true;
+      },
       stopPropagation() {}
     });
     assert.equal(prevented, true);
   }
-  assert.equal(getRafStats().scheduled - rafBeforeWheel, 1, '同一帧内 6 次 wheel 微事件必须合并为 1 次 rAF');
+  assert.equal(
+    getRafStats().scheduled - rafBeforeWheel,
+    1,
+    '同一帧内 6 次 wheel 微事件必须合并为 1 次 rAF'
+  );
   assert.equal(strip.scrollLeft, 0, 'rAF 执行前尚未触发同步布局写');
   flushRaf();
   assert.equal(strip.scrollLeft, 120, 'rAF 回调应一次性应用累加后的 120px 滚动偏移');
@@ -687,7 +892,11 @@ test('4. hstrip-nav: rAF 合帧节流、整数几何脏检查零冗余属性写�
   flushRaf();
   strip.dispatchEvent({ type: 'scroll' });
   flushRaf();
-  assert.equal(attrWriteLog.length, attrWritesBefore, '溢出布尔状态未变时不得重复读写 data-overflow-* 属性');
+  assert.equal(
+    attrWriteLog.length,
+    attrWritesBefore,
+    '溢出布尔状态未变时不得重复读写 data-overflow-* 属性'
+  );
   assert.ok(handle.getPerfStats().dirtySkips >= 1, '整数几何未变时应命中脏检查短路');
 
   strip.dispatchEvent({
@@ -767,7 +976,10 @@ test('5. dropdown: 搜索防抖、上下方向键循环滚动居中、视口底�
     setTimeout,
     clearTimeout
   };
-  vm.runInNewContext(coreSlice + '\nthis.__exports = { initDropdownController, closeAllDropdowns };', sandbox);
+  vm.runInNewContext(
+    coreSlice + '\nthis.__exports = { initDropdownController, closeAllDropdowns };',
+    sandbox
+  );
   const { initDropdownController } = sandbox.__exports;
 
   const optionsList = Array.from({ length: 12 }, (_, i) => ({
@@ -789,7 +1001,9 @@ test('5. dropdown: 搜索防抖、上下方向键循环滚动居中、视口底�
       return optionsList;
     },
     getSelectedValue: () => selected,
-    onSelect: (opt) => { selected = opt.value; }
+    onSelect: (opt) => {
+      selected = opt.value;
+    }
   });
 
   trigger._rect = { top: 430, bottom: 460, left: 40, right: 220, width: 180, height: 30 };
@@ -818,18 +1032,32 @@ test('5. dropdown: 搜索防抖、上下方向键循环滚动居中、视口底�
 
   menu.dispatchEvent({ type: 'keydown', key: 'ArrowUp' });
   items = menu.querySelectorAll('.ag-dropdown-item');
-  assert.equal(items[11].classList.contains('is-keyboard-focus'), true, 'ArrowUp 应从顶部循环跳至最后一项');
+  assert.equal(
+    items[11].classList.contains('is-keyboard-focus'),
+    true,
+    'ArrowUp 应从顶部循环跳至最后一项'
+  );
   assert.equal(trigger.getAttribute('aria-activedescendant'), 'test-dd-menu-opt-11');
-  assert.ok(menu.scrollTop > 180, `跳至第 11 项时 menu.scrollTop(${menu.scrollTop}) 应滚动居中/到底部可见`);
+  assert.ok(
+    menu.scrollTop > 180,
+    `跳至第 11 项时 menu.scrollTop(${menu.scrollTop}) 应滚动居中/到底部可见`
+  );
 
   menu.dispatchEvent({ type: 'keydown', key: 'ArrowDown' });
-  assert.equal(items[0].classList.contains('is-keyboard-focus'), true, '末项按 ArrowDown 应循环回第 0 项');
+  assert.equal(
+    items[0].classList.contains('is-keyboard-focus'),
+    true,
+    '末项按 ArrowDown 应循环回第 0 项'
+  );
   assert.equal(trigger.getAttribute('aria-activedescendant'), 'test-dd-menu-opt-0');
   assert.equal(menu.scrollTop, 0, '回到第 0 项时 scrollTop 应回顶');
 
   for (let k = 0; k < 6; k++) menu.dispatchEvent({ type: 'keydown', key: 'ArrowDown' });
   assert.equal(items[6].classList.contains('is-keyboard-focus'), true);
-  assert.ok(menu.scrollTop > 80 && menu.scrollTop < 220, `第 6 项居中滚动 scrollTop(${menu.scrollTop}) 应在可视中段`);
+  assert.ok(
+    menu.scrollTop > 80 && menu.scrollTop < 220,
+    `第 6 项居中滚动 scrollTop(${menu.scrollTop}) 应在可视中段`
+  );
 
   const searchInput = menu.querySelector('.ag-dropdown-search-input');
   assert.ok(searchInput);
@@ -842,7 +1070,7 @@ test('5. dropdown: 搜索防抖、上下方向键循环滚动居中、视口底�
   searchInput.dispatchEvent({ type: 'input', target: searchInput });
   assert.equal(getOptionsCalls, callsBeforeTyping, '防抖窗口内连续输入不得立即触发多次过滤重绘');
 
-  await new Promise(r => setTimeout(r, 70));
+  await new Promise((r) => setTimeout(r, 70));
   assert.equal(getOptionsCalls, callsBeforeTyping + 1, '防抖到期后应合并为仅执行 1 次过滤');
   assert.equal(menu.querySelectorAll('.ag-dropdown-item').length, 1);
   assert.equal(menu.querySelector('.ag-dropdown-item').getAttribute('data-value'), 'opt-10');
@@ -852,7 +1080,11 @@ test('5. dropdown: 搜索防抖、上下方向键循环滚动居中、视口底�
   assert.equal(ctrl.isOpen(), false, 'Escape 必须关闭菜单');
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
   assert.equal(trigger.getAttribute('aria-activedescendant'), null);
-  assert.equal(trigger.focusCalls.length, focusCountBefore + 1, 'Escape 关闭后焦点必须平滑归位至触发器');
+  assert.equal(
+    trigger.focusCalls.length,
+    focusCountBefore + 1,
+    'Escape 关闭后焦点必须平滑归位至触发器'
+  );
   assert.equal(trigger.focusCalls[trigger.focusCalls.length - 1].preventScroll, true);
 
   trigger._rect = { top: 40, bottom: 70, left: 40, right: 220, width: 180, height: 30 };
@@ -873,8 +1105,20 @@ test('6. 战区 W3-C 静态门禁：LF 换行、零禁用词、零 font-weight >
   for (const rel of files) {
     const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(!raw.includes('\r\n'), `${rel} 必须保持 LF 换行`);
-    assert.doesNotMatch(raw, /\u9a7e\u9a76\u8231|\u5168\u666f\u9a7e\u9a76\u8231|\u5723\u8bde/, `${rel} 不得包含禁用词`);
-    assert.doesNotMatch(raw, /font-weight\s*:\s*(?:[6-9]\d\d|bold)\b/i, `${rel} 不得包含 font-weight >= 600 或 bold`);
-    assert.doesNotMatch(raw, /#(?:a855f7|9333ea|c026d3|d946ef|7c3aed)\b/i, `${rel} 不得硬编码刺眼亮紫色`);
+    assert.doesNotMatch(
+      raw,
+      /\u9a7e\u9a76\u8231|\u5168\u666f\u9a7e\u9a76\u8231|\u5723\u8bde/,
+      `${rel} 不得包含禁用词`
+    );
+    assert.doesNotMatch(
+      raw,
+      /font-weight\s*:\s*(?:[6-9]\d\d|bold)\b/i,
+      `${rel} 不得包含 font-weight >= 600 或 bold`
+    );
+    assert.doesNotMatch(
+      raw,
+      /#(?:a855f7|9333ea|c026d3|d946ef|7c3aed)\b/i,
+      `${rel} 不得硬编码刺眼亮紫色`
+    );
   }
 });

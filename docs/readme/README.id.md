@@ -84,14 +84,14 @@ Simpan preset terpisah untuk mode Ringkas dan Penuh. Kelola anggaran model, prox
 
 ## Arsitektur dan referensi cepat
 
-| Tugas | Lokasi menu | Sumber data & batasan |
-| --- | --- | --- |
-| Periksa permintaan | Tajuk sesi → Anatomi Konteks / Alur Giliran | Data sesi berjalan dan teks sumber tersedia. Waktu cache bersifat perkiraan. |
-| Tinjau penggunaan | Profil penggunaan & Ringkasan Konteks | Buku besar SQLite lokal. Nilai referensi API bukan tagihan asli. |
-| Cek kuota | Pengaturan → Akun & Kuota | Berdasarkan cuplikan klien; akun tidak aktif bisa tertinggal. |
-| Atur anggaran | Pengaturan → Model → Pengaturan Per Model | Proxy lokal CloudCode menerapkan batas dalam cakupan klien dan server. |
-| Pulihkan konteks | Pengaturan → Context Viewer → Kompaksi & Inti | Rehydrate memakai Python untuk memulihkan hingga 45 KB dari riwayat lokal. |
-| Ubah antarmuka | Pengaturan → Context Viewer → Bahasa & Tentang | 21 bahasa panel serta tema gelap, terang, atau mengikuti sistem. |
+| Tugas              | Lokasi menu                                    | Sumber data & batasan                                                        |
+| ------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| Periksa permintaan | Tajuk sesi → Anatomi Konteks / Alur Giliran    | Data sesi berjalan dan teks sumber tersedia. Waktu cache bersifat perkiraan. |
+| Tinjau penggunaan  | Profil penggunaan & Ringkasan Konteks          | Buku besar SQLite lokal. Nilai referensi API bukan tagihan asli.             |
+| Cek kuota          | Pengaturan → Akun & Kuota                      | Berdasarkan cuplikan klien; akun tidak aktif bisa tertinggal.                |
+| Atur anggaran      | Pengaturan → Model → Pengaturan Per Model      | Proxy lokal CloudCode menerapkan batas dalam cakupan klien dan server.       |
+| Pulihkan konteks   | Pengaturan → Context Viewer → Kompaksi & Inti  | Rehydrate memakai Python untuk memulihkan hingga 45 KB dari riwayat lokal.   |
+| Ubah antarmuka     | Pengaturan → Context Viewer → Bahasa & Tentang | 21 bahasa panel serta tema gelap, terang, atau mengikuti sistem.             |
 
 ## Batasan, Kompatibilitas Platform & Bahasa UI
 
@@ -133,6 +133,7 @@ node cli.js status
 ```
 
 > [!IMPORTANT] **Aturan Eksekusi Agen AI (lihat [`AGENTS.md`](../../AGENTS.md))**:
+>
 > - **Tanpa dependensi eksternal**: Mesin ASAR Node.js murni ([`lib/asar-engine.js`](../../lib/asar-engine.js)); tidak perlu `npm install`.
 > - **Cakupan `node cli.js live`**: Injeksi CDP hanya memuat ulang renderer frontend, bukan hook proses utama (`lib/meter-main.js`).
 > - **Jangan mematikan host secara paksa dari dalam obrolan**: Biarkan pengguna me-restart `Antigravity.exe` secara manual sebelum mengecek `status`.
@@ -208,7 +209,6 @@ Terverifikasi di **Visual Studio Code** dengan 21 bahasa dan isolasi ruang kerja
 - **Batas Fitur**: Bilah status, bilah samping, tab editor penuh, ekspor sesi, dan pembukaan langsung file memori/skill/MCP lokal. Fitur khusus desktop disembunyikan.
 
 </details>
-
 
 ---
 

@@ -26,8 +26,8 @@ function buildHostQuotaSnap({
   reset5hMs = null,
   reset7dMs = null
 }) {
-  const r5 = reset5hMs ?? (fetchedAtMs + 4 * 3600 * 1000);
-  const r7 = reset7dMs ?? (fetchedAtMs + 6 * 86400 * 1000);
+  const r5 = reset5hMs ?? fetchedAtMs + 4 * 3600 * 1000;
+  const r7 = reset7dMs ?? fetchedAtMs + 6 * 86400 * 1000;
   const resolvedPools = pools || [
     {
       poolKey: 'shared_gemini_main',
@@ -92,16 +92,50 @@ test('R8-03-1: 跨账号多段任务按各段独立起止时间窗与所属账�
   const t0 = Date.UTC(2026, 11, 24, 10, 0, 0);
   const tracker = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
 
-  const acctAStart = buildHostQuotaSnap({ accountScopeKey: 'acct_a', email: 'a@example.com', g5h: 0.90, g7d: 0.90, fetchedAtMs: t0 });
-  const acctAEnd = buildHostQuotaSnap({ accountScopeKey: 'acct_a', email: 'a@example.com', g5h: 0.87, g7d: 0.895, fetchedAtMs: t0 + 3500 });
-  const acctBStart = buildHostQuotaSnap({ accountScopeKey: 'acct_b', email: 'b@example.com', g5h: 0.60, g7d: 0.70, fetchedAtMs: t0 + 3500 });
-  const acctBEnd = buildHostQuotaSnap({ accountScopeKey: 'acct_b', email: 'b@example.com', g5h: 0.56, g7d: 0.692, fetchedAtMs: t0 + 8000 });
+  const acctAStart = buildHostQuotaSnap({
+    accountScopeKey: 'acct_a',
+    email: 'a@example.com',
+    g5h: 0.9,
+    g7d: 0.9,
+    fetchedAtMs: t0
+  });
+  const acctAEnd = buildHostQuotaSnap({
+    accountScopeKey: 'acct_a',
+    email: 'a@example.com',
+    g5h: 0.87,
+    g7d: 0.895,
+    fetchedAtMs: t0 + 3500
+  });
+  const acctBStart = buildHostQuotaSnap({
+    accountScopeKey: 'acct_b',
+    email: 'b@example.com',
+    g5h: 0.6,
+    g7d: 0.7,
+    fetchedAtMs: t0 + 3500
+  });
+  const acctBEnd = buildHostQuotaSnap({
+    accountScopeKey: 'acct_b',
+    email: 'b@example.com',
+    g5h: 0.56,
+    g7d: 0.692,
+    fetchedAtMs: t0 + 8000
+  });
 
   tracker.recordSnapshot(acctAStart, { nowMs: t0 });
   tracker.recordSnapshot(acctBStart, { nowMs: t0 + 3500 });
 
-  tracker.beginTask({ taskId: 't-sw', accountScopeKey: 'acct_a', poolKey: 'shared_gemini_main', nowMs: t0 + 100 });
-  tracker.beginTask({ taskId: 't-conc-a', accountScopeKey: 'acct_a', poolKey: 'shared_gemini_main', nowMs: t0 + 200 });
+  tracker.beginTask({
+    taskId: 't-sw',
+    accountScopeKey: 'acct_a',
+    poolKey: 'shared_gemini_main',
+    nowMs: t0 + 100
+  });
+  tracker.beginTask({
+    taskId: 't-conc-a',
+    accountScopeKey: 'acct_a',
+    poolKey: 'shared_gemini_main',
+    nowMs: t0 + 200
+  });
   tracker.finishTask('t-conc-a', { taskStatus: 'completed', nowMs: t0 + 1500 });
 
   tracker.recordAccountSwitch('t-sw', {
@@ -111,10 +145,19 @@ test('R8-03-1: 跨账号多段任务按各段独立起止时间窗与所属账�
     nowMs: t0 + 3500
   });
 
-  tracker.beginTask({ taskId: 't-conc-b', accountScopeKey: 'acct_b', poolKey: 'shared_gemini_main', nowMs: t0 + 4000 });
+  tracker.beginTask({
+    taskId: 't-conc-b',
+    accountScopeKey: 'acct_b',
+    poolKey: 'shared_gemini_main',
+    nowMs: t0 + 4000
+  });
   tracker.finishTask('t-conc-b', { taskStatus: 'completed', nowMs: t0 + 6000 });
 
-  const obs = tracker.finishTask('t-sw', { taskStatus: 'completed', endSnapshot: acctBEnd, nowMs: t0 + 8000 });
+  const obs = tracker.finishTask('t-sw', {
+    taskStatus: 'completed',
+    endSnapshot: acctBEnd,
+    nowMs: t0 + 8000
+  });
   assert.equal(obs.accountSwitched, true);
   assert.equal(obs.accountSegments.length, 2);
 
@@ -139,15 +182,29 @@ test('R8-03-1: 跨账号多段任务按各段独立起止时间窗与所属账�
 
   const trackerAsym = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
   trackerAsym.recordSnapshot(acctAStart, { nowMs: t0 });
-  trackerAsym.beginTask({ taskId: 't-asym', accountScopeKey: 'acct_a', poolKey: 'shared_gemini_main', nowMs: t0 + 100 });
-  trackerAsym.beginTask({ taskId: 't-b-running', accountScopeKey: 'acct_b', poolKey: 'shared_gemini_main', nowMs: t0 + 3000 });
+  trackerAsym.beginTask({
+    taskId: 't-asym',
+    accountScopeKey: 'acct_a',
+    poolKey: 'shared_gemini_main',
+    nowMs: t0 + 100
+  });
+  trackerAsym.beginTask({
+    taskId: 't-b-running',
+    accountScopeKey: 'acct_b',
+    poolKey: 'shared_gemini_main',
+    nowMs: t0 + 3000
+  });
   trackerAsym.recordAccountSwitch('t-asym', {
     nextAccountScopeKey: 'acct_b',
     prevAccountEndSnapshot: acctAEnd,
     nextAccountStartSnapshot: acctBStart,
     nowMs: t0 + 3500
   });
-  const asymObs = trackerAsym.finishTask('t-asym', { taskStatus: 'completed', endSnapshot: acctBEnd, nowMs: t0 + 8000 });
+  const asymObs = trackerAsym.finishTask('t-asym', {
+    taskStatus: 'completed',
+    endSnapshot: acctBEnd,
+    nowMs: t0 + 8000
+  });
   assert.equal(asymObs.accountSegments[0].windows['5h'].status, 'observed');
   assert.deepEqual(asymObs.accountSegments[0].concurrentTaskIds, []);
   assert.equal(asymObs.accountSegments[1].windows['5h'].status, 'concurrent_ambiguous');
@@ -158,30 +215,85 @@ test('R8-03-2: recordModelCall 跨池切模型记录分段级模型池与混合�
   const t0 = Date.UTC(2026, 11, 24, 11, 0, 0);
   const tracker = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
 
-  const snapStart = buildHostQuotaSnap({ accountScopeKey: 'acct_mix', g5h: 0.90, p3_5h: 0.80, fetchedAtMs: t0 });
-  const snapEnd = buildHostQuotaSnap({ accountScopeKey: 'acct_mix', g5h: 0.88, p3_5h: 0.75, fetchedAtMs: t0 + 5000 });
+  const snapStart = buildHostQuotaSnap({
+    accountScopeKey: 'acct_mix',
+    g5h: 0.9,
+    p3_5h: 0.8,
+    fetchedAtMs: t0
+  });
+  const snapEnd = buildHostQuotaSnap({
+    accountScopeKey: 'acct_mix',
+    g5h: 0.88,
+    p3_5h: 0.75,
+    fetchedAtMs: t0 + 5000
+  });
   tracker.recordSnapshot(snapStart, { nowMs: t0 });
 
-  tracker.beginTask({ taskId: 't-mix-single', accountScopeKey: 'acct_mix', modelId: 'gemini-4-neon', nowMs: t0 + 100 });
-  const afterMixedCall = tracker.recordModelCall('t-mix-single', { modelId: 'claude-sonnet-4', nowMs: t0 + 1000 });
+  tracker.beginTask({
+    taskId: 't-mix-single',
+    accountScopeKey: 'acct_mix',
+    modelId: 'gemini-4-neon',
+    nowMs: t0 + 100
+  });
+  const afterMixedCall = tracker.recordModelCall('t-mix-single', {
+    modelId: 'claude-sonnet-4',
+    nowMs: t0 + 1000
+  });
   assert.equal(afterMixedCall.mixedPool, true);
   assert.deepEqual(afterMixedCall.poolKeys, ['shared_gemini_main', 'shared_3p_pool']);
   assert.equal(afterMixedCall.accountSegments[0].mixedPool, true);
-  assert.deepEqual(afterMixedCall.accountSegments[0].poolKeys, ['shared_gemini_main', 'shared_3p_pool']);
+  assert.deepEqual(afterMixedCall.accountSegments[0].poolKeys, [
+    'shared_gemini_main',
+    'shared_3p_pool'
+  ]);
 
-  tracker.beginTask({ taskId: 't-3p-peer', accountScopeKey: 'acct_mix', modelId: 'claude-opus-4', nowMs: t0 + 1200 });
+  tracker.beginTask({
+    taskId: 't-3p-peer',
+    accountScopeKey: 'acct_mix',
+    modelId: 'claude-opus-4',
+    nowMs: t0 + 1200
+  });
   tracker.finishTask('t-3p-peer', { taskStatus: 'completed', nowMs: t0 + 2000 });
-  const singleDone = tracker.finishTask('t-mix-single', { taskStatus: 'completed', endSnapshot: snapEnd, nowMs: t0 + 5000 });
+  const singleDone = tracker.finishTask('t-mix-single', {
+    taskStatus: 'completed',
+    endSnapshot: snapEnd,
+    nowMs: t0 + 5000
+  });
   assert.equal(singleDone.windows['5h'].status, 'concurrent_ambiguous');
   assert.ok(singleDone.windows['5h'].concurrentTaskIds.includes('t-3p-peer'));
 
   const swTracker = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
-  const a0 = buildHostQuotaSnap({ accountScopeKey: 'acct_a', g5h: 0.90, p3_5h: 0.80, fetchedAtMs: t0 });
-  const a1 = buildHostQuotaSnap({ accountScopeKey: 'acct_a', g5h: 0.86, p3_5h: 0.80, fetchedAtMs: t0 + 3000 });
-  const b0 = buildHostQuotaSnap({ accountScopeKey: 'acct_b', g5h: 0.70, p3_5h: 0.60, fetchedAtMs: t0 + 3000 });
-  const b1 = buildHostQuotaSnap({ accountScopeKey: 'acct_b', g5h: 0.70, p3_5h: 0.53, fetchedAtMs: t0 + 7000 });
+  const a0 = buildHostQuotaSnap({
+    accountScopeKey: 'acct_a',
+    g5h: 0.9,
+    p3_5h: 0.8,
+    fetchedAtMs: t0
+  });
+  const a1 = buildHostQuotaSnap({
+    accountScopeKey: 'acct_a',
+    g5h: 0.86,
+    p3_5h: 0.8,
+    fetchedAtMs: t0 + 3000
+  });
+  const b0 = buildHostQuotaSnap({
+    accountScopeKey: 'acct_b',
+    g5h: 0.7,
+    p3_5h: 0.6,
+    fetchedAtMs: t0 + 3000
+  });
+  const b1 = buildHostQuotaSnap({
+    accountScopeKey: 'acct_b',
+    g5h: 0.7,
+    p3_5h: 0.53,
+    fetchedAtMs: t0 + 7000
+  });
   swTracker.recordSnapshot(a0, { nowMs: t0 });
-  swTracker.beginTask({ taskId: 't-cross-pool-seg', accountScopeKey: 'acct_a', modelId: 'gemini-4-neon', nowMs: t0 + 100 });
+  swTracker.beginTask({
+    taskId: 't-cross-pool-seg',
+    accountScopeKey: 'acct_a',
+    modelId: 'gemini-4-neon',
+    nowMs: t0 + 100
+  });
   swTracker.recordAccountSwitch('t-cross-pool-seg', {
     nextAccountScopeKey: 'acct_b',
     prevAccountEndSnapshot: a1,
@@ -189,7 +301,11 @@ test('R8-03-2: recordModelCall 跨池切模型记录分段级模型池与混合�
     nowMs: t0 + 3000
   });
   swTracker.recordModelCall('t-cross-pool-seg', { modelId: 'claude-sonnet-4', nowMs: t0 + 3500 });
-  const segDone = swTracker.finishTask('t-cross-pool-seg', { taskStatus: 'completed', endSnapshot: b1, nowMs: t0 + 7000 });
+  const segDone = swTracker.finishTask('t-cross-pool-seg', {
+    taskStatus: 'completed',
+    endSnapshot: b1,
+    nowMs: t0 + 7000
+  });
 
   assert.equal(segDone.mixedPool, true);
   assert.deepEqual(segDone.poolKeys, ['shared_gemini_main', 'shared_3p_pool']);
@@ -201,9 +317,15 @@ test('R8-03-2: recordModelCall 跨池切模型记录分段级模型池与混合�
   assert.equal(segDone.accountSegments[1].mixedPool, false);
   assert.equal(segDone.accountSegments[1].windows['5h'].deltaPp, 7);
 
-  const afterSeg1Mixed = swTracker.recordModelCall('t-cross-pool-seg', { modelId: 'gemini-4-neon', nowMs: t0 + 7100 });
+  const afterSeg1Mixed = swTracker.recordModelCall('t-cross-pool-seg', {
+    modelId: 'gemini-4-neon',
+    nowMs: t0 + 7100
+  });
   assert.equal(afterSeg1Mixed.accountSegments[1].mixedPool, true);
-  assert.deepEqual(afterSeg1Mixed.accountSegments[1].poolKeys, ['shared_3p_pool', 'shared_gemini_main']);
+  assert.deepEqual(afterSeg1Mixed.accountSegments[1].poolKeys, [
+    'shared_3p_pool',
+    'shared_gemini_main'
+  ]);
 });
 
 test('R8-03-3: reconcileEstimatedTurnsWithRealSnapshot 强制校验权威源、新鲜度与单调非逆序时间戳', () => {
@@ -219,29 +341,30 @@ test('R8-03-3: reconcileEstimatedTurnsWithRealSnapshot 强制校验权威源、�
     source: 'seed'
   });
 
-  const makeTurn = (id) => taskQuota.createEstimatedTurnQuotaObservation({
-    taskId: id,
-    sessionId: 'sess-guard',
-    accountScopeKey: 'acct_guard',
-    poolKey: 'shared_gemini_main',
-    turnTokens: 200000,
-    startedAtMs: t0 + 10000,
-    endedAtMs: t0 + 20000,
-    calibrationStore: calStore,
-    nowMs: t0 + 20000
-  });
+  const makeTurn = (id) =>
+    taskQuota.createEstimatedTurnQuotaObservation({
+      taskId: id,
+      sessionId: 'sess-guard',
+      accountScopeKey: 'acct_guard',
+      poolKey: 'shared_gemini_main',
+      turnTokens: 200000,
+      startedAtMs: t0 + 10000,
+      endedAtMs: t0 + 20000,
+      calibrationStore: calStore,
+      nowMs: t0 + 20000
+    });
 
   const prevAuth = buildHostQuotaSnap({
     accountScopeKey: 'acct_guard',
-    g5h: 0.80,
-    g7d: 0.90,
+    g5h: 0.8,
+    g7d: 0.9,
     fetchedAtMs: t0
   });
 
   const nextNonAuth = buildHostQuotaSnap({
     accountScopeKey: 'acct_guard',
-    g5h: 0.80,
-    g7d: 0.90,
+    g5h: 0.8,
+    g7d: 0.9,
     sourceType: 'model_configs_only',
     fetchedAtMs: t0 + 60000
   });
@@ -261,8 +384,8 @@ test('R8-03-3: reconcileEstimatedTurnsWithRealSnapshot 强制校验权威源、�
 
   const prevNonAuth = buildHostQuotaSnap({
     accountScopeKey: 'acct_guard',
-    g5h: 0.80,
-    g7d: 0.90,
+    g5h: 0.8,
+    g7d: 0.9,
     sourceType: 'model_configs_only',
     fetchedAtMs: t0
   });
@@ -285,8 +408,8 @@ test('R8-03-3: reconcileEstimatedTurnsWithRealSnapshot 强制校验权威源、�
 
   const nextFallbackCache = buildHostQuotaSnap({
     accountScopeKey: 'acct_guard',
-    g5h: 0.80,
-    g7d: 0.90,
+    g5h: 0.8,
+    g7d: 0.9,
     dataFreshness: 'host_cache_fallback',
     fetchedAtMs: t0 + 60000
   });
@@ -303,8 +426,8 @@ test('R8-03-3: reconcileEstimatedTurnsWithRealSnapshot 强制校验权威源、�
 
   const nextTooOld = buildHostQuotaSnap({
     accountScopeKey: 'acct_guard',
-    g5h: 0.80,
-    g7d: 0.90,
+    g5h: 0.8,
+    g7d: 0.9,
     fetchedAtMs: t0 + 60000
   });
   const resStaleAge = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
@@ -333,14 +456,14 @@ test('R8-03-3: reconcileEstimatedTurnsWithRealSnapshot 强制校验权威源、�
 
   const prevLater = buildHostQuotaSnap({
     accountScopeKey: 'acct_guard',
-    g5h: 0.80,
-    g7d: 0.90,
+    g5h: 0.8,
+    g7d: 0.9,
     fetchedAtMs: t0 + 90000
   });
   const nextEarlier = buildHostQuotaSnap({
     accountScopeKey: 'acct_guard',
-    g5h: 0.80,
-    g7d: 0.90,
+    g5h: 0.8,
+    g7d: 0.9,
     fetchedAtMs: t0 + 60000
   });
   const resOutOfOrder = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
@@ -365,7 +488,12 @@ test('R8-03-3: reconcileEstimatedTurnsWithRealSnapshot 强制校验权威源、�
         title: 'Gemini',
         sourceType: 'quota_summary_and_configs',
         buckets: [
-          { windowKey: '5h', remainingFraction: 0.80, fractionSource: 'client_config', resetAtMs: t0 + 4 * 3600000 },
+          {
+            windowKey: '5h',
+            remainingFraction: 0.8,
+            fractionSource: 'client_config',
+            resetAtMs: t0 + 4 * 3600000
+          },
           { windowKey: 'weekly', remainingFraction: 0.89, resetAtMs: t0 + 6 * 86400000 }
         ]
       }
@@ -403,13 +531,15 @@ test('R8-04-1: resolveQuotaSnapshotWithFallback 自动提取 currentView 账号�
     accountEmail: 'alpha@example.com',
     syncState: 'ok',
     fetchedAtMs: nowMs - 10000,
-    pools: [{
-      poolKey: 'shared_gemini_main',
-      buckets: [
-        { windowKey: '5h', remainingFraction: 0.85, resetAtMs: nowMs + 3600000 },
-        { windowKey: 'weekly', remainingFraction: 0.92, resetAtMs: nowMs + 5 * 86400000 }
-      ]
-    }]
+    pools: [
+      {
+        poolKey: 'shared_gemini_main',
+        buckets: [
+          { windowKey: '5h', remainingFraction: 0.85, resetAtMs: nowMs + 3600000 },
+          { windowKey: 'weekly', remainingFraction: 0.92, resetAtMs: nowMs + 5 * 86400000 }
+        ]
+      }
+    ]
   };
 
   const errAcctB = {
@@ -498,8 +628,14 @@ test('R8-04-2: normalizeCacheTokenRecord 在 inputIncludesCache=true 时保证�
   assert.equal(underReported.cacheWriteTokens, 500);
   assert.equal(underReported.uncachedInputTokens, 500);
   assert.equal(underReported.freshInputTokens, 0);
-  assert.equal(underReported.freshInputTokens + underReported.cacheWriteTokens, underReported.uncachedInputTokens);
-  assert.equal(underReported.uncachedInputTokens + underReported.cacheReadTokens, underReported.totalInputTokens);
+  assert.equal(
+    underReported.freshInputTokens + underReported.cacheWriteTokens,
+    underReported.uncachedInputTokens
+  );
+  assert.equal(
+    underReported.uncachedInputTokens + underReported.cacheReadTokens,
+    underReported.totalInputTokens
+  );
 
   const turnHit = metricsSpec.computeTurnCacheHitRate({
     inputIncludesCache: true,
@@ -521,9 +657,9 @@ test('R8-04-2: normalizeCacheTokenRecord 在 inputIncludesCache=true 时保证�
   assert.equal(explicitTotalUnderReported.uncachedInputTokens, 400);
   assert.equal(explicitTotalUnderReported.freshInputTokens, 0);
   assert.equal(
-    explicitTotalUnderReported.freshInputTokens
-    + explicitTotalUnderReported.cacheWriteTokens
-    + explicitTotalUnderReported.cacheReadTokens,
+    explicitTotalUnderReported.freshInputTokens +
+      explicitTotalUnderReported.cacheWriteTokens +
+      explicitTotalUnderReported.cacheReadTokens,
     explicitTotalUnderReported.totalInputTokens
   );
 
@@ -537,9 +673,9 @@ test('R8-04-2: normalizeCacheTokenRecord 在 inputIncludesCache=true 时保证�
   assert.equal(normalIncluded.uncachedInputTokens, 1200);
   assert.equal(normalIncluded.freshInputTokens, 700);
   assert.equal(
-    normalIncluded.freshInputTokens
-    + normalIncluded.cacheWriteTokens
-    + normalIncluded.cacheReadTokens,
+    normalIncluded.freshInputTokens +
+      normalIncluded.cacheWriteTokens +
+      normalIncluded.cacheReadTokens,
     normalIncluded.totalInputTokens
   );
 });

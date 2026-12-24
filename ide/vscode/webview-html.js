@@ -24,15 +24,18 @@ const JSON_SCRIPT_ESCAPE_MAP = Object.freeze({
 });
 
 function escapeHtmlAttr(raw) {
-  return String(raw || '').replace(/[&"<>]/g, ch => HTML_ATTR_ESCAPE_MAP[ch]);
+  return String(raw || '').replace(/[&"<>]/g, (ch) => HTML_ATTR_ESCAPE_MAP[ch]);
 }
 
 function escapeHtmlText(raw) {
-  return String(raw || '').replace(/[&<>]/g, ch => HTML_TEXT_ESCAPE_MAP[ch]);
+  return String(raw || '').replace(/[&<>]/g, (ch) => HTML_TEXT_ESCAPE_MAP[ch]);
 }
 
 function serializeBootConfigJson(bootConfig) {
-  return JSON.stringify(bootConfig || {}).replace(/[<>&\u2028\u2029]/g, ch => JSON_SCRIPT_ESCAPE_MAP[ch]);
+  return JSON.stringify(bootConfig || {}).replace(
+    /[<>&\u2028\u2029]/g,
+    (ch) => JSON_SCRIPT_ESCAPE_MAP[ch]
+  );
 }
 
 const WEBVIEW_STATIC_STYLE = `  <style>
@@ -452,7 +455,9 @@ function buildWebviewHtml({
     ? bootConfig.defaultPanel
     : 'context';
   const initialConnState = bootConfig?.connected
-    ? (bootConfig?.workspaceUnmatched ? 'unmatched' : 'connected')
+    ? bootConfig?.workspaceUnmatched
+      ? 'unmatched'
+      : 'connected'
     : 'waiting';
   const initialConnTitleAttr = shell.connTitles[initialConnState];
 

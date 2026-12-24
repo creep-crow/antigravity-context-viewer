@@ -30,8 +30,12 @@ function createMockNode(tag, doc) {
       top: '',
       width: '',
       height: '',
-      setProperty(k, v) { this[k] = String(v); },
-      removeProperty(k) { delete this[k]; }
+      setProperty(k, v) {
+        this[k] = String(v);
+      },
+      removeProperty(k) {
+        delete this[k];
+      }
     },
     __rect: { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 },
     get className() {
@@ -39,15 +43,25 @@ function createMockNode(tag, doc) {
     },
     set className(v) {
       classes.clear();
-      for (const tk of String(v || '').split(/\s+/).filter(Boolean)) classes.add(tk);
+      for (const tk of String(v || '')
+        .split(/\s+/)
+        .filter(Boolean))
+        classes.add(tk);
     },
     classList: {
-      add(...tks) { for (const t of tks) if (t) classes.add(t); },
-      remove(...tks) { for (const t of tks) classes.delete(t); },
-      contains(t) { return classes.has(t); },
+      add(...tks) {
+        for (const t of tks) if (t) classes.add(t);
+      },
+      remove(...tks) {
+        for (const t of tks) classes.delete(t);
+      },
+      contains(t) {
+        return classes.has(t);
+      },
       toggle(t, force) {
         const next = force === undefined ? !classes.has(t) : Boolean(force);
-        if (next) classes.add(t); else classes.delete(t);
+        if (next) classes.add(t);
+        else classes.delete(t);
         return next;
       }
     },
@@ -101,9 +115,15 @@ function createMockNode(tag, doc) {
         this.parentElement = null;
       }
     },
-    get firstChild() { return this.children[0] || null; },
-    get firstElementChild() { return this.children[0] || null; },
-    get lastElementChild() { return this.children[this.children.length - 1] || null; },
+    get firstChild() {
+      return this.children[0] || null;
+    },
+    get firstElementChild() {
+      return this.children[0] || null;
+    },
+    get lastElementChild() {
+      return this.children[this.children.length - 1] || null;
+    },
     get previousElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -112,7 +132,9 @@ function createMockNode(tag, doc) {
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
+      return idx >= 0 && idx + 1 < this.parentElement.children.length
+        ? this.parentElement.children[idx + 1]
+        : null;
     },
     get isConnected() {
       let cur = this;
@@ -166,15 +188,15 @@ function createMockNode(tag, doc) {
     querySelector(selectorGroup) {
       return this.querySelectorAll(selectorGroup)[0] || null;
     },
-    addEventListener() { },
-    removeEventListener() { },
+    addEventListener() {},
+    removeEventListener() {},
     getContext(kind) {
       if (kind === '2d') {
         return {
-          clearRect() { },
-          fillRect() { },
-          createLinearGradient: () => ({ addColorStop() { } }),
-          createRadialGradient: () => ({ addColorStop() { } })
+          clearRect() {},
+          fillRect() {},
+          createLinearGradient: () => ({ addColorStop() {} }),
+          createRadialGradient: () => ({ addColorStop() {} })
         };
       }
       return null;
@@ -206,7 +228,12 @@ function matchSingleCompound(el, rawCompound) {
   if (!s || !el || el.nodeType !== 1) return false;
   if (s.includes(' ')) {
     const segs = s.split(/\s+/).filter(Boolean);
-    if (segs.length === 2 && segs[1] === 'div:first-child' && segs[0] === '.agy-shell' && s.includes('>')) {
+    if (
+      segs.length === 2 &&
+      segs[1] === 'div:first-child' &&
+      segs[0] === '.agy-shell' &&
+      s.includes('>')
+    ) {
       return false;
     }
     if (rawCompound.includes('>')) {
@@ -279,14 +306,20 @@ function createSplitBrowserMockDom() {
     documentElement: null,
     head: null,
     body: null,
-    createElement(tag) { return createMockNode(tag, doc); },
+    createElement(tag) {
+      return createMockNode(tag, doc);
+    },
     getElementById(id) {
       return doc.documentElement.querySelectorAll('*').find((n) => n.id === id) || null;
     },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    addEventListener() { },
-    removeEventListener() { }
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    addEventListener() {},
+    removeEventListener() {}
   };
   doc.documentElement = createMockNode('html', doc);
   doc.head = createMockNode('head', doc);
@@ -307,10 +340,12 @@ function createSplitBrowserMockDom() {
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+    },
     getComputedStyle(node) {
       return {
-        display: node?.hidden ? 'none' : (node?.style?.display || 'flex'),
+        display: node?.hidden ? 'none' : node?.style?.display || 'flex',
         visibility: node?.style?.visibility || 'visible',
         opacity: node?.style?.opacity || '1',
         position: 'relative',
@@ -322,8 +357,8 @@ function createSplitBrowserMockDom() {
         getPropertyValue: (k) => (k === '--background' ? '#141415' : '')
       };
     },
-    addEventListener() { },
-    removeEventListener() { }
+    addEventListener() {},
+    removeEventListener() {}
   };
 
   const shell = doc.createElement('div');
@@ -458,7 +493,12 @@ test('开启内置浏览器分屏 + 全窗口/画布动态背景：主会话名�
     getMainStageEl: () => env.nodes.convStage
   });
   ctrl.start();
-  ctrl.updateHostSignal({ route: 'conv-browser-open', phase: 'waiting', isGenerating: true, streamingTps: 0 });
+  ctrl.updateHostSignal({
+    route: 'conv-browser-open',
+    phase: 'waiting',
+    isGenerating: true,
+    streamingTps: 0
+  });
   env.stepRaf(32);
 
   const styleEl = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_STYLE_TAG_ID);
@@ -474,11 +514,31 @@ test('开启内置浏览器分屏 + 全窗口/画布动态背景：主会话名�
     '应包含会话名称栏长搜索标题胶囊的 title-pill 轻雾毛玻璃规则'
   );
 
-  assert.equal(env.nodes.paneTitlebar.getAttribute('data-ag-dynbg-header'), 'true', '分屏主会话 @container/titlebar 必须标记 data-ag-dynbg-header');
-  assert.equal(env.nodes.headerOuterWrap.getAttribute('data-ag-dynbg-surface'), 'true', '包裹会话名称栏的单行实心父壳必须标记透明 surface');
-  assert.equal(env.nodes.paneTitlebar.getAttribute('data-ag-dynbg-chrome'), 'topbar', '全窗口沉浸期分屏会话名称栏应纳入 topbar 通透层级');
-  assert.equal(env.nodes.searchTitlePill.getAttribute('data-ag-dynbg-glass'), 'title-pill', '368px 宽会话标题搜索框不得因 >260px 漏标，须获 title-pill 毛玻璃');
-  assert.equal(env.nodes.browserTabBar.hasAttribute('data-ag-dynbg-header'), false, '右侧内置浏览器标签栏不得被误标为主会话 header');
+  assert.equal(
+    env.nodes.paneTitlebar.getAttribute('data-ag-dynbg-header'),
+    'true',
+    '分屏主会话 @container/titlebar 必须标记 data-ag-dynbg-header'
+  );
+  assert.equal(
+    env.nodes.headerOuterWrap.getAttribute('data-ag-dynbg-surface'),
+    'true',
+    '包裹会话名称栏的单行实心父壳必须标记透明 surface'
+  );
+  assert.equal(
+    env.nodes.paneTitlebar.getAttribute('data-ag-dynbg-chrome'),
+    'topbar',
+    '全窗口沉浸期分屏会话名称栏应纳入 topbar 通透层级'
+  );
+  assert.equal(
+    env.nodes.searchTitlePill.getAttribute('data-ag-dynbg-glass'),
+    'title-pill',
+    '368px 宽会话标题搜索框不得因 >260px 漏标，须获 title-pill 毛玻璃'
+  );
+  assert.equal(
+    env.nodes.browserTabBar.hasAttribute('data-ag-dynbg-header'),
+    false,
+    '右侧内置浏览器标签栏不得被误标为主会话 header'
+  );
 
   isLight = true;
   ctrl.notifyThemeChange();
@@ -499,8 +559,16 @@ test('开启内置浏览器分屏 + 全窗口/画布动态背景：主会话名�
   const canvasEl = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
   assert.ok(canvasEl);
   assert.equal(canvasEl.style.left, '244px', '画布左边界应严格贴合左侧栏右缘');
-  assert.equal(canvasEl.style.top, '0px', '画布上边界必须向上合并覆盖同窗格会话名称栏 0..42px，消除顶部黑条');
-  assert.equal(canvasEl.style.width, '640px', '画布宽度必须严格限制在左主会话窗格 640px，绝不越界覆盖右侧内置浏览器');
+  assert.equal(
+    canvasEl.style.top,
+    '0px',
+    '画布上边界必须向上合并覆盖同窗格会话名称栏 0..42px，消除顶部黑条'
+  );
+  assert.equal(
+    canvasEl.style.width,
+    '640px',
+    '画布宽度必须严格限制在左主会话窗格 640px，绝不越界覆盖右侧内置浏览器'
+  );
   assert.equal(env.nodes.paneTitlebar.getAttribute('data-ag-dynbg-header'), 'true');
 
   ctrl.setConfig({ dynamicBgEnabled: false });
@@ -513,12 +581,21 @@ test('开启内置浏览器分屏 + 全窗口/画布动态背景：主会话名�
 
 test('精简模式或常规深浅色下开启内置浏览器：自动同步 data-ag-browser-pane-open 并注入顶栏底色融合与标题搜索胶囊防空撑窄栏布局', () => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  const colorsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
+  const colorsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
+    'utf8'
+  );
 
   assert.match(colorsSrc, /data-ag-browser-pane-open/);
 
-  assert.match(mainSrc, /html\[data-ag-browser-pane-open="true"\]:not\(\.ag-dynbg-active\)\s*\[class\*="@container\/titlebar"\]/);
-  assert.match(mainSrc, /html\[data-ag-browser-pane-open="true"\]\s*\[class\*="@container\/titlebar"\][\s\S]*?max-width:min\(100%,340px\)/);
+  assert.match(
+    mainSrc,
+    /html\[data-ag-browser-pane-open="true"\]:not\(\.ag-dynbg-active\)\s*\[class\*="@container\/titlebar"\]/
+  );
+  assert.match(
+    mainSrc,
+    /html\[data-ag-browser-pane-open="true"\]\s*\[class\*="@container\/titlebar"\][\s\S]*?max-width:min\(100%,340px\)/
+  );
 
   const startIdx = mainSrc.indexOf('function isHostNativeBrowserPaneOpenNow()');
   const endIdx = mainSrc.indexOf('function syncHostAuxTopRightFusionState(');
@@ -531,10 +608,18 @@ test('精简模式或常规深浅色下开启内置浏览器：自动同步 data
     state: { disposed: false },
     document: env.doc,
     window: env.win,
-    ensureHostWorkspaceStyles() { },
-    syncHostChatCanvasBg() { chatBgSyncCount += 1; }
+    ensureHostWorkspaceStyles() {},
+    syncHostChatCanvasBg() {
+      chatBgSyncCount += 1;
+    }
   };
-  vm.runInNewContext(`${fnCode}\nglobalThis.__ exported = { isHostNativeBrowserPaneOpenNow, syncNativeBrowserPaneOpenState };`.replace('__ exported', '__exported'), sandbox);
+  vm.runInNewContext(
+    `${fnCode}\nglobalThis.__ exported = { isHostNativeBrowserPaneOpenNow, syncNativeBrowserPaneOpenState };`.replace(
+      '__ exported',
+      '__exported'
+    ),
+    sandbox
+  );
   const { isHostNativeBrowserPaneOpenNow, syncNativeBrowserPaneOpenState } = sandbox.__exported;
 
   assert.equal(isHostNativeBrowserPaneOpenNow(), true);

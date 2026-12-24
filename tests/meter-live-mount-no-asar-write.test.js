@@ -47,7 +47,11 @@ async function createCleanHostFixture(rootDir, hostVersion = '2.38.0') {
     'utf8'
   );
   fs.writeFileSync(path.join(srcDir, 'dist', 'preload.js'), '"use strict";\n', 'utf8');
-  fs.writeFileSync(path.join(srcDir, 'dist', 'main.js'), '"use strict";\nrequire("../utils");\n', 'utf8');
+  fs.writeFileSync(
+    path.join(srcDir, 'dist', 'main.js'),
+    '"use strict";\nrequire("../utils");\n',
+    'utf8'
+  );
 
   const asarPath = path.join(resDir, 'app.asar');
   await builtinAsar.createPackage(srcDir, asarPath);
@@ -62,7 +66,10 @@ function spyAsarWriteAttempts(targetAsarPath) {
   const isTargetPath = (p) => {
     if (!p || typeof p !== 'string') return false;
     const resolved = path.resolve(p).toLowerCase();
-    return resolved === normTarget || (resolved.startsWith(targetDir + path.sep) && resolved.includes('app.asar'));
+    return (
+      resolved === normTarget ||
+      (resolved.startsWith(targetDir + path.sep) && resolved.includes('app.asar'))
+    );
   };
 
   const orig = {
@@ -76,7 +83,15 @@ function spyAsarWriteAttempts(targetAsarPath) {
 
   fs.openSync = function (p, flags, ...rest) {
     const f = typeof flags === 'string' ? flags : String(flags ?? 'r');
-    const isWriteFlag = /[wa+]/.test(f) || (typeof flags === 'number' && (flags & (fs.constants.O_WRONLY | fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_TRUNC)) !== 0);
+    const isWriteFlag =
+      /[wa+]/.test(f) ||
+      (typeof flags === 'number' &&
+        (flags &
+          (fs.constants.O_WRONLY |
+            fs.constants.O_RDWR |
+            fs.constants.O_CREAT |
+            fs.constants.O_TRUNC)) !==
+          0);
     if (isWriteFlag && isTargetPath(p)) {
       attempts.push({ op: 'openSync', path: String(p), flags: f });
     }
@@ -87,11 +102,13 @@ function spyAsarWriteAttempts(targetAsarPath) {
     return orig.writeFileSync.call(fs, p, ...rest);
   };
   fs.copyFileSync = function (src, dest, ...rest) {
-    if (isTargetPath(dest)) attempts.push({ op: 'copyFileSync', src: String(src), dest: String(dest) });
+    if (isTargetPath(dest))
+      attempts.push({ op: 'copyFileSync', src: String(src), dest: String(dest) });
     return orig.copyFileSync.call(fs, src, dest, ...rest);
   };
   fs.renameSync = function (oldP, newP) {
-    if (isTargetPath(oldP) || isTargetPath(newP)) attempts.push({ op: 'renameSync', oldP: String(oldP), newP: String(newP) });
+    if (isTargetPath(oldP) || isTargetPath(newP))
+      attempts.push({ op: 'renameSync', oldP: String(oldP), newP: String(newP) });
     return orig.renameSync.call(fs, oldP, newP);
   };
   fs.unlinkSync = function (p) {
@@ -118,7 +135,11 @@ function spyAsarWriteAttempts(targetAsarPath) {
 
 test('免改盘防回归 1: 即使存在历史改盘安装记录(overwritten_by_host_update)，live / watch / proxy:launch / liveOnly 均 0 次尝试写入 app.asar', async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-live-no-asar-'));
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {} });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
 
   const { asarPath } = await createCleanHostFixture(tmpDir, '2.38.0');
   const stateDir = path.join(tmpDir, 'state');
@@ -128,26 +149,34 @@ test('免改盘防回归 1: 即使存在历史改盘安装记录(overwritten_by_
   const shaBefore = sha256File(asarPath);
   fs.writeFileSync(
     path.join(stateDir, 'installation.json'),
-    JSON.stringify({
-      installed: asarPath,
-      version: '2.37.0',
-      meterVersion: PROJECT_VERSION,
-      installedAt: new Date(Date.now() - 60000).toISOString(),
-      targets: {
-        [targetKey]: {
-          targetKey,
-          installed: asarPath,
-          version: '2.37.0',
-          meterVersion: PROJECT_VERSION,
-          installedAt: new Date(Date.now() - 60000).toISOString()
+    JSON.stringify(
+      {
+        installed: asarPath,
+        version: '2.37.0',
+        meterVersion: PROJECT_VERSION,
+        installedAt: new Date(Date.now() - 60000).toISOString(),
+        targets: {
+          [targetKey]: {
+            targetKey,
+            installed: asarPath,
+            version: '2.37.0',
+            meterVersion: PROJECT_VERSION,
+            installedAt: new Date(Date.now() - 60000).toISOString()
+          }
         }
-      }
-    }, null, 2),
+      },
+      null,
+      2
+    ),
     'utf8'
   );
 
   const preInspect = inspectHostRecoveryState({ asarPath, stateDir });
-  assert.equal(preInspect.state, 'overwritten_by_host_update', '夹具必须先命中 overwritten_by_host_update 异常恢复条件');
+  assert.equal(
+    preInspect.state,
+    'overwritten_by_host_update',
+    '夹具必须先命中 overwritten_by_host_update 异常恢复条件'
+  );
 
   const spy = spyAsarWriteAttempts(asarPath);
   t.after(() => spy.restore());
@@ -157,28 +186,56 @@ test('免改盘防回归 1: 即使存在历史改盘安装记录(overwritten_by_
     assert.equal(r.skipped, true, `${label} 必须跳过写盘恢复`);
     assert.equal(r.reason, 'live_mode_no_asar_write');
   }
-  const rLiveOnly = await cli.tryAutoRecoverBeforeLaunch(asarPath, { stateDir, liveOnly: true }, 'custom');
+  const rLiveOnly = await cli.tryAutoRecoverBeforeLaunch(
+    asarPath,
+    { stateDir, liveOnly: true },
+    'custom'
+  );
   assert.equal(rLiveOnly.skipped, true);
   assert.equal(rLiveOnly.reason, 'live_mode_no_asar_write');
 
   let liveInjected = 0;
-  const liveRes = await cli.cmdLive(asarPath, { port: 9444, strictPort: true, stateDir }, {
-    stateDir,
-    silent: true,
-    _queryLiveWindow: async () => ({ running: true, cdpEnabled: true, cdpPort: 9444, pageFound: true, origin: 'https://127.0.0.1:50001', origins: ['https://127.0.0.1:50001'] }),
-    _ensureBridge: async () => ({
-      needed: true,
-      ready: true,
-      reused: false,
-      backendSource: 'live-host',
-      backendVersion: PROJECT_VERSION,
-      liveInfo: { pid: process.pid, port: 41234, token: 'tok-1', origin: 'https://127.0.0.1:50001', origins: ['https://127.0.0.1:50001'], version: PROJECT_VERSION }
-    }),
-    _hotInject: async () => {
-      liveInjected++;
-      return { ok: true, windowCount: 1, injectedCount: 1, backendSource: 'live-host', backendVersion: PROJECT_VERSION };
+  const liveRes = await cli.cmdLive(
+    asarPath,
+    { port: 9444, strictPort: true, stateDir },
+    {
+      stateDir,
+      silent: true,
+      _queryLiveWindow: async () => ({
+        running: true,
+        cdpEnabled: true,
+        cdpPort: 9444,
+        pageFound: true,
+        origin: 'https://127.0.0.1:50001',
+        origins: ['https://127.0.0.1:50001']
+      }),
+      _ensureBridge: async () => ({
+        needed: true,
+        ready: true,
+        reused: false,
+        backendSource: 'live-host',
+        backendVersion: PROJECT_VERSION,
+        liveInfo: {
+          pid: process.pid,
+          port: 41234,
+          token: 'tok-1',
+          origin: 'https://127.0.0.1:50001',
+          origins: ['https://127.0.0.1:50001'],
+          version: PROJECT_VERSION
+        }
+      }),
+      _hotInject: async () => {
+        liveInjected++;
+        return {
+          ok: true,
+          windowCount: 1,
+          injectedCount: 1,
+          backendSource: 'live-host',
+          backendVersion: PROJECT_VERSION
+        };
+      }
     }
-  });
+  );
   assert.equal(liveRes.ok, true);
   assert.equal(liveInjected, 1);
 
@@ -198,7 +255,11 @@ test('免改盘防回归 1: 即使存在历史改盘安装记录(overwritten_by_
 
 test('免改盘异常恢复闭环 2: 首次挂载 -> DOM 丢失 -> live-host 断连换端口 -> 客户端重启恢复 -> 构建更新重注，全程 0 写入 app.asar', async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-watch-recover-'));
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {} });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
 
   const { asarPath } = await createCleanHostFixture(tmpDir, '2.38.0');
   const stateDir = path.join(tmpDir, 'state');
@@ -213,25 +274,82 @@ test('免改盘异常恢复闭环 2: 首次挂载 -> DOM 丢失 -> live-host 断
   let cycleIdx = 0;
 
   const snapshots = [
-    () => ({ running: true, cdpEnabled: true, cdpPort: 9444, pageFound: true, origin: 'https://127.0.0.1:51001', origins: ['https://127.0.0.1:51001'], active: false, domMounted: false }),
-    () => ({ running: true, cdpEnabled: true, cdpPort: 9444, pageFound: true, origin: 'https://127.0.0.1:51001', origins: ['https://127.0.0.1:51001'], active: true, domMounted: false, version: PROJECT_VERSION, rendererBuildId: 'build-v1', liveBridgeAttached: { version: PROJECT_VERSION, port: 43001 } }),
+    () => ({
+      running: true,
+      cdpEnabled: true,
+      cdpPort: 9444,
+      pageFound: true,
+      origin: 'https://127.0.0.1:51001',
+      origins: ['https://127.0.0.1:51001'],
+      active: false,
+      domMounted: false
+    }),
+    () => ({
+      running: true,
+      cdpEnabled: true,
+      cdpPort: 9444,
+      pageFound: true,
+      origin: 'https://127.0.0.1:51001',
+      origins: ['https://127.0.0.1:51001'],
+      active: true,
+      domMounted: false,
+      version: PROJECT_VERSION,
+      rendererBuildId: 'build-v1',
+      liveBridgeAttached: { version: PROJECT_VERSION, port: 43001 }
+    }),
     () => {
       currentBridgePort = 43002;
-      fs.writeFileSync(path.join(stateDir, '.live-session.json'), JSON.stringify({
-        pid: process.pid,
-        port: 43002,
-        token: 'tok-43002',
+      fs.writeFileSync(
+        path.join(stateDir, '.live-session.json'),
+        JSON.stringify({
+          pid: process.pid,
+          port: 43002,
+          token: 'tok-43002',
+          origin: 'https://127.0.0.1:51001',
+          origins: ['https://127.0.0.1:51001'],
+          version: PROJECT_VERSION,
+          watchPid: process.pid,
+          capabilities: ['restartHost']
+        })
+      );
+      return {
+        running: true,
+        cdpEnabled: true,
+        cdpPort: 9444,
+        pageFound: true,
         origin: 'https://127.0.0.1:51001',
         origins: ['https://127.0.0.1:51001'],
+        active: true,
+        domMounted: true,
         version: PROJECT_VERSION,
-        watchPid: process.pid,
-        capabilities: ['restartHost']
-      }));
-      return { running: true, cdpEnabled: true, cdpPort: 9444, pageFound: true, origin: 'https://127.0.0.1:51001', origins: ['https://127.0.0.1:51001'], active: true, domMounted: true, version: PROJECT_VERSION, rendererBuildId: 'build-v1', liveBridgeAttached: { version: PROJECT_VERSION, port: 43001 } };
+        rendererBuildId: 'build-v1',
+        liveBridgeAttached: { version: PROJECT_VERSION, port: 43001 }
+      };
     },
     () => ({ running: false, cdpEnabled: false, pageFound: false, origins: [] }),
-    () => ({ running: true, cdpEnabled: true, cdpPort: 9444, pageFound: true, origin: 'https://127.0.0.1:51002', origins: ['https://127.0.0.1:51002'], active: false, domMounted: false }),
-    () => ({ running: true, cdpEnabled: true, cdpPort: 9444, pageFound: true, origin: 'https://127.0.0.1:51002', origins: ['https://127.0.0.1:51002'], active: true, domMounted: true, version: PROJECT_VERSION, rendererBuildId: 'old-stale-build', liveBridgeAttached: { version: PROJECT_VERSION, port: currentBridgePort } })
+    () => ({
+      running: true,
+      cdpEnabled: true,
+      cdpPort: 9444,
+      pageFound: true,
+      origin: 'https://127.0.0.1:51002',
+      origins: ['https://127.0.0.1:51002'],
+      active: false,
+      domMounted: false
+    }),
+    () => ({
+      running: true,
+      cdpEnabled: true,
+      cdpPort: 9444,
+      pageFound: true,
+      origin: 'https://127.0.0.1:51002',
+      origins: ['https://127.0.0.1:51002'],
+      active: true,
+      domMounted: true,
+      version: PROJECT_VERSION,
+      rendererBuildId: 'old-stale-build',
+      liveBridgeAttached: { version: PROJECT_VERSION, port: currentBridgePort }
+    })
   ];
 
   const watchRes = await cli.runWatchDaemon({
@@ -267,27 +385,56 @@ test('免改盘异常恢复闭环 2: 首次挂载 -> DOM 丢失 -> live-host 断
         capabilities: ['restartHost']
       };
       fs.writeFileSync(path.join(stateDir, '.live-session.json'), JSON.stringify(info));
-      return { needed: true, ready: true, reused: false, backendSource: 'live-host', backendVersion: PROJECT_VERSION, liveInfo: info };
+      return {
+        needed: true,
+        ready: true,
+        reused: false,
+        backendSource: 'live-host',
+        backendVersion: PROJECT_VERSION,
+        liveInfo: info
+      };
     },
     _hotInject: async (opts) => {
-      injectEvents.push({ cycle: cycleIdx, port: opts.liveInfo?.port || null, strictPort: opts.strictPort });
-      return { ok: true, windowCount: 1, injectedCount: 1, backendSource: 'live-host', backendVersion: PROJECT_VERSION };
+      injectEvents.push({
+        cycle: cycleIdx,
+        port: opts.liveInfo?.port || null,
+        strictPort: opts.strictPort
+      });
+      return {
+        ok: true,
+        windowCount: 1,
+        injectedCount: 1,
+        backendSource: 'live-host',
+        backendVersion: PROJECT_VERSION
+      };
     },
     _stopLiveBridge: async () => ({ stopped: true, pid: null })
   });
 
   assert.equal(watchRes.ok, true);
   assert.equal(watchRes.exitReason, 'max_cycles');
-  assert.equal(injectEvents.length, 5, '周期 1/2/3/5/6 均应自动触发挂载或恢复重注，周期 4 掉线等待');
+  assert.equal(
+    injectEvents.length,
+    5,
+    '周期 1/2/3/5/6 均应自动触发挂载或恢复重注，周期 4 掉线等待'
+  );
   assert.equal(injectEvents[2].port, 43002, 'live-host 换端口后应使用新端口重新注入');
-  assert.equal(injectEvents.every(e => e.strictPort === true), true, '每次重注均应保持 strictPort=true');
+  assert.equal(
+    injectEvents.every((e) => e.strictPort === true),
+    true,
+    '每次重注均应保持 strictPort=true'
+  );
   assert.deepEqual(spy.attempts, [], '整个异常恢复与重启循环必须 0 次尝试写入 app.asar');
   assert.equal(sha256File(asarPath), shaBefore, 'app.asar SHA-256 必须始终一致');
 });
 
 test('免改盘严格端口隔离 3: strictPort 下不误用共享 daemon_hub 且 reinjectMissingCdpPagesIfNeeded 透传 strictPort', async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-strict-port-'));
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {} });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
 
   const unusedPort = 59444;
   const snap = await cli.queryLiveWindow({
@@ -300,7 +447,16 @@ test('免改盘严格端口隔离 3: strictPort 下不误用共享 daemon_hub �
 
   let capturedHotInjectOpts = null;
   const res = await liveHost.reinjectMissingCdpPagesIfNeeded(
-    { port: 9444, pages: [{ id: 'p1', url: 'https://127.0.0.1:50001', webSocketDebuggerUrl: 'ws://127.0.0.1:9444/devtools/page/p1' }] },
+    {
+      port: 9444,
+      pages: [
+        {
+          id: 'p1',
+          url: 'https://127.0.0.1:50001',
+          webSocketDebuggerUrl: 'ws://127.0.0.1:9444/devtools/page/p1'
+        }
+      ]
+    },
     { version: PROJECT_VERSION, port: 44444 },
     {
       stateDir: tmpDir,
@@ -323,7 +479,11 @@ test('免改盘严格端口隔离 3: strictPort 下不误用共享 daemon_hub �
 
 test('免改盘常驻锁识别与清理 4: live-host 识别 targets/<key>/guard.lock 且 stopWatchDaemon 清理残留目标锁', async (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-guard-lock-'));
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {} });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
 
   const stateDir = path.join(tmpDir, 'state');
   const targetDir = path.join(stateDir, 'targets', 'deadbeef');
@@ -333,7 +493,11 @@ test('免改盘常驻锁识别与清理 4: live-host 识别 targets/<key>/guard.
   const aliveExternalPid = process.ppid && process.ppid !== process.pid ? process.ppid : null;
   if (aliveExternalPid) {
     fs.writeFileSync(lockFile, JSON.stringify({ pid: aliveExternalPid, mode: 'persistent' }));
-    assert.equal(liveHost.isExternalWatchDaemonRunning(stateDir), true, 'live-host 必须识别 targets/<key>/guard.lock 中的存活守护进程');
+    assert.equal(
+      liveHost.isExternalWatchDaemonRunning(stateDir),
+      true,
+      'live-host 必须识别 targets/<key>/guard.lock 中的存活守护进程'
+    );
   }
 
   fs.writeFileSync(lockFile, JSON.stringify({ pid: 9999999, mode: 'persistent' }));

@@ -63,10 +63,7 @@ test('W5-D WSL: UNC 大小写/斜杠边界兼容与双向路径有界 LRU 缓存
     wslUtils.windowsPathToWslPath('\\\\WSL.LOCALHOST\\Ubuntu-24.04\\home\\dev\\repo\\'),
     '/home/dev/repo'
   );
-  assert.equal(
-    wslUtils.windowsPathToWslPath('\\\\WSL$\\Debian/etc//hosts/'),
-    '/etc/hosts'
-  );
+  assert.equal(wslUtils.windowsPathToWslPath('\\\\WSL$\\Debian/etc//hosts/'), '/etc/hosts');
   assert.equal(
     wslUtils.windowsPathToWslPath('//wsl.localhost//Ubuntu///var\\log//app/'),
     '/var/log/app'
@@ -79,14 +76,8 @@ test('W5-D WSL: UNC 大小写/斜杠边界兼容与双向路径有界 LRU 缓存
     wslUtils.windowsPathToWslPath('//?/C:/Users//Alice\\AppData//Local/'),
     '/mnt/c/Users/Alice/AppData/Local'
   );
-  assert.equal(
-    wslUtils.windowsPathToWslPath('\\\\wsl.localhost\\Ubuntu\\'),
-    '/'
-  );
-  assert.equal(
-    wslUtils.windowsPathToWslPath('\\\\wsl.localhost\\'),
-    null
-  );
+  assert.equal(wslUtils.windowsPathToWslPath('\\\\wsl.localhost\\Ubuntu\\'), '/');
+  assert.equal(wslUtils.windowsPathToWslPath('\\\\wsl.localhost\\'), null);
 
   assert.equal(
     wslUtils.wslPathToWindowsUncPath('/home//dev/repo/', 'Ubuntu-24.04'),
@@ -104,10 +95,7 @@ test('W5-D WSL: UNC 大小写/斜杠边界兼容与双向路径有界 LRU 缓存
     wslUtils.wslPathToWindowsUncPath('/mnt/d//Projects/App/', 'Ubuntu-24.04'),
     'D:\\Projects\\App'
   );
-  assert.equal(
-    wslUtils.wslPathToWindowsUncPath('/mnt/c/', 'Ubuntu-24.04'),
-    'C:\\'
-  );
+  assert.equal(wslUtils.wslPathToWindowsUncPath('/mnt/c/', 'Ubuntu-24.04'), 'C:\\');
 
   const beforeHits = wslUtils.getWslCacheStats();
   for (let i = 0; i < 20; i++) {
@@ -135,7 +123,9 @@ test('W5-D WSL: UNC 大小写/斜杠边界兼容与双向路径有界 LRU 缓存
   try {
     const usersRoot = path.join(tmpDir, 'mnt', 'c', 'Users');
     const wslHome = path.join(tmpDir, 'home', 'dev');
-    fs.mkdirSync(path.join(usersRoot, 'DevWin', 'AppData', 'Local', 'AntigravityContextMeter'), { recursive: true });
+    fs.mkdirSync(path.join(usersRoot, 'DevWin', 'AppData', 'Local', 'AntigravityContextMeter'), {
+      recursive: true
+    });
     fs.mkdirSync(wslHome, { recursive: true });
 
     const opts = {
@@ -166,29 +156,33 @@ test('W5-D CLI 适配器与伴生监控: 大文件尾部定长块读取、fd 零
     const lines = [];
     const cnPadding = '中文上下文测试片段'.repeat(18);
     for (let i = 0; i < 900; i++) {
-      lines.push(JSON.stringify({
-        seq: i,
-        sessionId: 'cli-sess-w5d',
-        model: 'gemini-3.5-pro',
-        cwd: tmpDir,
-        usedTokens: 10000 + i * 25,
-        limitTokens: 1000000,
-        note: `${cnPadding}-${i}`,
-        timestampMs: 1730000000000 + i * 1000
-      }));
+      lines.push(
+        JSON.stringify({
+          seq: i,
+          sessionId: 'cli-sess-w5d',
+          model: 'gemini-3.5-pro',
+          cwd: tmpDir,
+          usedTokens: 10000 + i * 25,
+          limitTokens: 1000000,
+          note: `${cnPadding}-${i}`,
+          timestampMs: 1730000000000 + i * 1000
+        })
+      );
     }
     lines.push('{corrupt_json_line_missing_quotes');
     lines.push('["non-object-array-line"]');
-    lines.push(JSON.stringify({
-      seq: 901,
-      sessionId: 'cli-sess-w5d',
-      model: 'gemini-3.5-pro',
-      cwd: tmpDir,
-      usedTokens: 88888,
-      limitTokens: 1000000,
-      note: '最新有效记录-中文校验',
-      timestampMs: 1730009999000
-    }));
+    lines.push(
+      JSON.stringify({
+        seq: 901,
+        sessionId: 'cli-sess-w5d',
+        model: 'gemini-3.5-pro',
+        cwd: tmpDir,
+        usedTokens: 88888,
+        limitTokens: 1000000,
+        note: '最新有效记录-中文校验',
+        timestampMs: 1730009999000
+      })
+    );
     const rawBody = lines.join('\n') + '\n{"seq":902,"partial":"正在写入的半行';
     fs.writeFileSync(logPath, rawBody, 'utf8');
 
@@ -211,7 +205,11 @@ test('W5-D CLI 适配器与伴生监控: 大文件尾部定长块读取、fd 零
     assert.equal(tailRes.latest?.seq, 901);
     assert.equal(tailRes.latest?.usedTokens, 88888);
     assert.equal(tailRes.latest?.note, '最新有效记录-中文校验');
-    assert.equal(tailRes.records.some(r => String(r.note || '').includes('\uFFFD')), false, 'UTF-8 边界对齐后不应产生替换字符乱码');
+    assert.equal(
+      tailRes.records.some((r) => String(r.note || '').includes('\uFFFD')),
+      false,
+      'UTF-8 边界对齐后不应产生替换字符乱码'
+    );
 
     const failingFs = createTrackedFs(fs, { failOnRead: true });
     assert.throws(() => {
@@ -233,15 +231,21 @@ test('W5-D CLI 适配器与伴生监控: 大文件尾部定长块读取、fd 零
     assert.equal(sum2.fromCache, true, '文件 (mtimeMs, size) 未变时应直接复用摘要缓存');
     assert.equal(sum2.usedTokens, 88888);
 
-    fs.appendFileSync(logPath, '\n' + JSON.stringify({
-      seq: 903,
-      sessionId: 'cli-sess-w5d',
-      model: 'gemini-3.5-pro',
-      cwd: tmpDir,
-      usedTokens: 91234,
-      limitTokens: 1000000,
-      timestampMs: 1730010005000
-    }) + '\n', 'utf8');
+    fs.appendFileSync(
+      logPath,
+      '\n' +
+        JSON.stringify({
+          seq: 903,
+          sessionId: 'cli-sess-w5d',
+          model: 'gemini-3.5-pro',
+          cwd: tmpDir,
+          usedTokens: 91234,
+          limitTokens: 1000000,
+          timestampMs: 1730010005000
+        }) +
+        '\n',
+      'utf8'
+    );
     const sum3 = cliCompanion.collectCliSessionTailSummary(logPath, { maxBytes: 16384 });
     assert.equal(sum3.ok, true);
     assert.equal(sum3.fromCache, false);
@@ -256,16 +260,21 @@ test('W5-D Swarm: 150+ 节点 O(N) 线性拓扑构建、环路安全防护与磁
   const N = 155;
   const coordinatorId = 'conv-coord-root';
   const members = [
-    { name: 'coordinator', role: 'coordinator', conversation_id: coordinatorId, status: 'active', model: 'gemini-4-neon' }
+    {
+      name: 'coordinator',
+      role: 'coordinator',
+      conversation_id: coordinatorId,
+      status: 'active',
+      model: 'gemini-4-neon'
+    }
   ];
   const sessions = [];
   const messages = [];
 
   for (let i = 1; i <= N; i++) {
     const cid = `conv-worker-${String(i).padStart(3, '0')}`;
-    const parentId = i <= 15
-      ? coordinatorId
-      : `conv-worker-${String(((i - 1) % 15) + 1).padStart(3, '0')}`;
+    const parentId =
+      i <= 15 ? coordinatorId : `conv-worker-${String(((i - 1) % 15) + 1).padStart(3, '0')}`;
     members.push({
       name: `worker-${i}`,
       role: i <= 15 ? 'lead' : 'worker',
@@ -313,9 +322,12 @@ test('W5-D Swarm: 150+ 节点 O(N) 线性拓扑构建、环路安全防护与磁
   assert.equal(topo.maxDepth, 2);
   assert.ok(topo.edgeCount >= N, '应聚合生成完整通信边');
   assert.equal(topo.linkedMessageCount, messages.length);
-  assert.ok(elapsedMs < 200, `150+ 节点 O(N) 拓扑构建应在毫秒级完成，实际耗时 ${elapsedMs.toFixed(2)}ms`);
+  assert.ok(
+    elapsedMs < 200,
+    `150+ 节点 O(N) 拓扑构建应在毫秒级完成，实际耗时 ${elapsedMs.toFixed(2)}ms`
+  );
 
-  const coordNode = topo.nodes.find(n => n.id === coordinatorId);
+  const coordNode = topo.nodes.find((n) => n.id === coordinatorId);
   assert.equal(coordNode.sentCount, N);
   assert.equal(coordNode.receivedCount, N);
   assert.equal(coordNode.childIds.length, 15);
@@ -325,11 +337,15 @@ test('W5-D Swarm: 150+ 节点 O(N) 线性拓扑构建、环路安全防护与磁
   try {
     const swarmDir = path.join(tmpAppData, 'brain', coordinatorId, '.system_generated', 'swarm');
     fs.mkdirSync(swarmDir, { recursive: true });
-    fs.writeFileSync(path.join(swarmDir, 'swarm.json'), JSON.stringify({ title: 'Scale Disk Swarm' }), 'utf8');
+    fs.writeFileSync(
+      path.join(swarmDir, 'swarm.json'),
+      JSON.stringify({ title: 'Scale Disk Swarm' }),
+      'utf8'
+    );
     fs.writeFileSync(path.join(swarmDir, 'members.json'), JSON.stringify({ members }), 'utf8');
     fs.writeFileSync(
       path.join(swarmDir, 'board.jsonl'),
-      messages.map(m => JSON.stringify(m)).join('\n') + '\n',
+      messages.map((m) => JSON.stringify(m)).join('\n') + '\n',
       'utf8'
     );
 
@@ -374,27 +390,37 @@ test('W5-D 压缩回水: JSONL 截断行/坏行单行隔离自愈与大文件流
     const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
     const chunks = [];
     for (let i = 0; i < 800; i++) {
-      chunks.push(JSON.stringify({
-        conversationId: 'conv-rehydrate-01',
-        forkFrom: 'conv-origin-00',
-        role: i % 10 === 0 ? 'user' : 'assistant',
-        content: `第 ${i} 条历史轨迹记录-中文多字节测试-${'数据'.repeat(60)}`
-      }));
+      chunks.push(
+        JSON.stringify({
+          conversationId: 'conv-rehydrate-01',
+          forkFrom: 'conv-origin-00',
+          role: i % 10 === 0 ? 'user' : 'assistant',
+          content: `第 ${i} 条历史轨迹记录-中文多字节测试-${'数据'.repeat(60)}`
+        })
+      );
     }
     chunks.push(`{"role":"assistant","blob":"${'x'.repeat(30000)}"}`);
     chunks.push('{broken-middle-line');
-    chunks.push(JSON.stringify({
-      conversationId: 'conv-rehydrate-01',
-      forkFrom: 'conv-origin-00',
-      role: 'user',
-      content: '请继续完成 W5-D 验收'
-    }));
-    chunks.push(JSON.stringify({
-      conversationId: 'conv-rehydrate-01',
-      role: 'checkpoint',
-      summary: '已完成核心模块改造并进入单测阶段'
-    }));
-    fs.writeFileSync(transcriptPath, chunks.join('\n') + '\n{"role":"assistant","content":"尾部截断', 'utf8');
+    chunks.push(
+      JSON.stringify({
+        conversationId: 'conv-rehydrate-01',
+        forkFrom: 'conv-origin-00',
+        role: 'user',
+        content: '请继续完成 W5-D 验收'
+      })
+    );
+    chunks.push(
+      JSON.stringify({
+        conversationId: 'conv-rehydrate-01',
+        role: 'checkpoint',
+        summary: '已完成核心模块改造并进入单测阶段'
+      })
+    );
+    fs.writeFileSync(
+      transcriptPath,
+      chunks.join('\n') + '\n{"role":"assistant","content":"尾部截断',
+      'utf8'
+    );
 
     const trackedFs = createTrackedFs(fs);
     const tailCtx = rehydrate.extractRehydrateContextFromJsonl(transcriptPath, {
@@ -453,7 +479,11 @@ test('W5-D IDE 桥接: 文件 (mtimeMs, size) 元数据快照复用、写入失�
     assert.equal(st1.parses, 1, '文件未变化时应仅解析一次 JSON');
     assert.equal(st1.hits, 2, '后续两次读取应直接命中元数据缓存');
 
-    fs.writeFileSync(stateFile, JSON.stringify({ rev: 2, status: 'active', tokens: 42000 }), 'utf8');
+    fs.writeFileSync(
+      stateFile,
+      JSON.stringify({ rev: 2, status: 'active', tokens: 42000 }),
+      'utf8'
+    );
     const d4 = ideBridge.readJsonFileSnapshotCached(stateFile);
     assert.equal(d4.rev, 2);
     assert.equal(d4.tokens, 42000);
@@ -476,7 +506,8 @@ test('W5-D IDE 桥接: 文件 (mtimeMs, size) 元数据快照复用、写入失�
       workspacePath: tmpDir,
       snapshotFiles: [stateFile],
       discoverLiveDaemonHubs: () => [mockHub],
-      inspectProcessCommandLines: async () => new Map([[process.pid, `agy.exe --hub --add-dir=${tmpDir}`]]),
+      inspectProcessCommandLines: async () =>
+        new Map([[process.pid, `agy.exe --hub --add-dir=${tmpDir}`]]),
       connect: async () => ({
         call: async () => ({
           trajectorySummaries: {
@@ -512,7 +543,11 @@ test('W5-D IDE 桥接: 文件 (mtimeMs, size) 元数据快照复用、写入失�
       assert.equal(quotaCalls, 1, '监控文件未变时二次状态轮询应复用快照不重复拉取 quota');
       assert.equal(bridge.getSnapshotCacheStats().hits, 1);
 
-      fs.writeFileSync(stateFile, JSON.stringify({ rev: 3, status: 'updated', extra: 'changed-size' }), 'utf8');
+      fs.writeFileSync(
+        stateFile,
+        JSON.stringify({ rev: 3, status: 'updated', extra: 'changed-size' }),
+        'utf8'
+      );
       const s3 = await bridge.dispatch('/ide-status-summary', {});
       assert.equal(s3.ok, true);
       assert.equal(collectCalls, 2, '监控文件 (mtimeMs, size) 变化后应刷新快照');
@@ -530,7 +565,10 @@ test('W5-D IDE 桥接: 文件 (mtimeMs, size) 元数据快照复用、写入失�
     const h2 = await ideBridge.discoverIdeHubs({ daemonDir, skipProcessInspection: true });
     assert.deepEqual(h1, []);
     assert.deepEqual(h2, []);
-    assert.ok(ideBridge.getIdeBridgeSnapshotCacheStats().hubDiscovery.hits >= 1, 'daemonDir 未变化时 discoverIdeHubs 应命中目录元数据缓存');
+    assert.ok(
+      ideBridge.getIdeBridgeSnapshotCacheStats().hubDiscovery.hits >= 1,
+      'daemonDir 未变化时 discoverIdeHubs 应命中目录元数据缓存'
+    );
   } finally {
     ideBridge.clearIdeBridgeSnapshotCache();
     fs.rmSync(tmpDir, { recursive: true, force: true });

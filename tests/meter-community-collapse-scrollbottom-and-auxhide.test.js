@@ -47,11 +47,16 @@ function findBrowserExecutable() {
 function buildI18nBundleScript() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const bundles = {};
-  for (const lf of fs.readdirSync(LOCALES_DIR).filter((f) => f.endsWith('.json')).sort()) {
+  for (const lf of fs
+    .readdirSync(LOCALES_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, lf), 'utf8'));
   }
-  return i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
-    + '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n';
+  return (
+    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
+    '\nwindow.__TEST_I18N__ = { tForLang, t, PANEL_I18N };\n'
+  );
 }
 
 function createLongThreadMockServer() {
@@ -62,7 +67,10 @@ function createLongThreadMockServer() {
     comments.push({
       id: 950000 + i,
       threadNumber: 161,
-      user: { login: `dev_floor_${i}`, avatar_url: `https://avatars.githubusercontent.com/u/${2000 + i}?v=4` },
+      user: {
+        login: `dev_floor_${i}`,
+        avatar_url: `https://avatars.githubusercontent.com/u/${2000 + i}?v=4`
+      },
       author_association: i === 1 ? 'OWNER' : 'NONE',
       created_at: new Date(now - (60 - i) * 60_000).toISOString(),
       body: `Floor #${i} detailed discussion message to create a tall scrollable thread container.\nLine 2 of floor #${i} with extra vertical spacing for smooth jump-to-bottom testing.\nLine 3 of floor #${i} verifying zero reflow visibility threshold.`,
@@ -77,7 +85,10 @@ function createLongThreadMockServer() {
       state: 'open',
       title: 'Community General Lounge & Feedback Hub',
       body: 'Pinned general discussion hall for testing jump-to-bottom and collapsible topic pane.',
-      user: { login: 'elviscjn-cjn', avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4' },
+      user: {
+        login: 'elviscjn-cjn',
+        avatar_url: 'https://avatars.githubusercontent.com/u/1001?v=4'
+      },
       author_association: 'OWNER',
       labels: [{ name: 'discussion', color: '5f8de8' }],
       comments: comments.length,
@@ -105,7 +116,10 @@ function createLongThreadMockServer() {
   const server = http.createServer((req, res) => {
     const parsed = new URL(req.url || '/', 'http://127.0.0.1');
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', 'Accept, If-None-Match, Authorization, Content-Type, X-GitHub-Api-Version');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Accept, If-None-Match, Authorization, Content-Type, X-GitHub-Api-Version'
+    );
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
       res.end();
@@ -157,24 +171,70 @@ test('1. 静态契约：纯线条 SVG、零 Emoji、物理按压 scale、21 国�
   const communitySrc = fs.readFileSync(COMMUNITY_JS_PATH, 'utf8');
   const insightsCss = insightsMod.SIDEBAR_INSIGHTS_HOST_CSS;
 
-  assert.equal(/\p{Extended_Pictographic}/u.test(communitySrc), false, 'community-lounge.js 严禁包含彩色 Emoji');
+  assert.equal(
+    /\p{Extended_Pictographic}/u.test(communitySrc),
+    false,
+    'community-lounge.js 严禁包含彩色 Emoji'
+  );
 
   assert.match(communitySrc, /arrowToBottom:\s*\['M8 2\.5v8\.2'/, '必须包含向下直达底部纯线条 SVG');
   assert.match(communitySrc, /sidebarCollapse:/, '必须包含左侧栏收起纯线条 SVG');
   assert.match(communitySrc, /sidebarExpand:/, '必须包含左侧栏展开纯线条 SVG');
-  assert.match(communitySrc, /\.ag-cl-jump-bottom-pill[\s\S]*?transform:\s*translate3d\(-50%,\s*0,\s*0\)\s*scale\(0\.91\)/, '回到底部胶囊必须包含 :active scale(0.91) 按压反馈');
-  assert.match(communitySrc, /\.ag-cl-stream-jump-bottom-btn:active[\s\S]*?transform:\s*scale\(0\.92\)/, '楼层头部回到底部按钮必须包含 :active scale(0.92) 按压反馈');
-  assert.match(communitySrc, /\.ag-cl-collapse-left-btn:active[\s\S]*?transform:\s*scale\(0\.89\)/, '收起话题列表按钮必须包含 :active scale(0.89) 按压反馈');
-  assert.match(communitySrc, /\.ag-cl-expand-left-btn:active[\s\S]*?transform:\s*scale\(0\.92\)/, '展开话题列表按钮必须包含 :active scale(0.92) 按压反馈');
-  assert.match(communitySrc, /\.ag-cl-hub-grid\.is-left-collapsed\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)\s*!important;/, '收起态必须单列全宽');
-  assert.match(communitySrc, /\.ag-cl-hub-grid\.is-left-collapsed\s*>\s*\.ag-cl-hub-left\s*\{[\s\S]*?display:\s*none\s*!important;/, '收起态必须隐藏左栏');
+  assert.match(
+    communitySrc,
+    /\.ag-cl-jump-bottom-pill[\s\S]*?transform:\s*translate3d\(-50%,\s*0,\s*0\)\s*scale\(0\.91\)/,
+    '回到底部胶囊必须包含 :active scale(0.91) 按压反馈'
+  );
+  assert.match(
+    communitySrc,
+    /\.ag-cl-stream-jump-bottom-btn:active[\s\S]*?transform:\s*scale\(0\.92\)/,
+    '楼层头部回到底部按钮必须包含 :active scale(0.92) 按压反馈'
+  );
+  assert.match(
+    communitySrc,
+    /\.ag-cl-collapse-left-btn:active[\s\S]*?transform:\s*scale\(0\.89\)/,
+    '收起话题列表按钮必须包含 :active scale(0.89) 按压反馈'
+  );
+  assert.match(
+    communitySrc,
+    /\.ag-cl-expand-left-btn:active[\s\S]*?transform:\s*scale\(0\.92\)/,
+    '展开话题列表按钮必须包含 :active scale(0.92) 按压反馈'
+  );
+  assert.match(
+    communitySrc,
+    /\.ag-cl-hub-grid\.is-left-collapsed\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)\s*!important;/,
+    '收起态必须单列全宽'
+  );
+  assert.match(
+    communitySrc,
+    /\.ag-cl-hub-grid\.is-left-collapsed\s*>\s*\.ag-cl-hub-left\s*\{[\s\S]*?display:\s*none\s*!important;/,
+    '收起态必须隐藏左栏'
+  );
 
   for (const cssText of [insightsCss, communitySrc]) {
-    assert.match(cssText, /html\[data-om-fullpage-active="true"\]\s*\[data-testid="toggle-aux-sidebar"\]/);
-    assert.match(cssText, /html\[data-om-fullpage-active="true"\]\s*\[data-testid="toggle-overview-panel"\]/);
-    assert.match(cssText, /html\[data-om-fullpage-active="true"\]\s*\[data-testid="open-editor-empty"\]/);
-    assert.match(cssText, /html\[data-om-fullpage-active="true"\]\s*\[data-testid="titlebar-more-actions"\]/);
-    assert.equal(/html\[data-om-fullpage-active="true"\]\s*\[data-testid="custom-window-controls"\]/.test(cssText), false, '绝不可隐藏 custom-window-controls');
+    assert.match(
+      cssText,
+      /html\[data-om-fullpage-active="true"\]\s*\[data-testid="toggle-aux-sidebar"\]/
+    );
+    assert.match(
+      cssText,
+      /html\[data-om-fullpage-active="true"\]\s*\[data-testid="toggle-overview-panel"\]/
+    );
+    assert.match(
+      cssText,
+      /html\[data-om-fullpage-active="true"\]\s*\[data-testid="open-editor-empty"\]/
+    );
+    assert.match(
+      cssText,
+      /html\[data-om-fullpage-active="true"\]\s*\[data-testid="titlebar-more-actions"\]/
+    );
+    assert.equal(
+      /html\[data-om-fullpage-active="true"\]\s*\[data-testid="custom-window-controls"\]/.test(
+        cssText
+      ),
+      false,
+      '绝不可隐藏 custom-window-controls'
+    );
   }
 
   const requiredKeys = [
@@ -188,12 +248,18 @@ test('1. 静态契约：纯线条 SVG、零 Emoji、物理按压 scale、21 国�
   for (const k of requiredKeys) {
     assert.ok(i18nSrc.includes(`"${k}"`), `i18n.js 缺少键 ${k}`);
   }
-  const localeFiles = fs.readdirSync(LOCALES_DIR).filter((f) => f.endsWith('.json')).sort();
+  const localeFiles = fs
+    .readdirSync(LOCALES_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
   assert.equal(localeFiles.length, 18, '应存在 18 个扩展语言 JSON 文件（加基础 3 语共 21 语）');
   for (const lf of localeFiles) {
     const json = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, lf), 'utf8'));
     for (const k of requiredKeys) {
-      assert.ok(typeof json[k] === 'string' && json[k].trim().length > 0, `${lf} 缺少有效文案键 ${k}`);
+      assert.ok(
+        typeof json[k] === 'string' && json[k].trim().length > 0,
+        `${lf} 缺少有效文案键 ${k}`
+      );
     }
   }
 });
@@ -222,7 +288,9 @@ test('2. 真实 Chromium E2E：一键回到底部胶囊显隐与滚动、收起/
   const insightsUrl = pathToFileURL(INSIGHTS_JS_PATH).href;
   const loungeUrl = pathToFileURL(COMMUNITY_JS_PATH).href;
 
-  fs.writeFileSync(htmlFile, `<!doctype html>
+  fs.writeFileSync(
+    htmlFile,
+    `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
@@ -485,7 +553,9 @@ test('2. 真实 Chromium E2E：一键回到底部胶囊显隐与滚动、收起/
     });
   </script>
 </body>
-</html>`, 'utf8');
+</html>`,
+    'utf8'
+  );
 
   const userDataDir = path.join(tmp, 'profile');
   const htmlUrl = pathToFileURL(htmlFile).href;
@@ -510,11 +580,19 @@ test('2. 真实 Chromium E2E：一键回到底部胶囊显隐与滚动、收起/
 
   const errMatch = stdout.match(/data-e2e-error="([^"]*)"/);
   if (errMatch) {
-    assert.fail(`Chromium E2E 失败: ${errMatch[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')}`);
+    assert.fail(
+      `Chromium E2E 失败: ${errMatch[1]
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')}`
+    );
   }
   const okMatch = stdout.match(/data-e2e-result="([^"]*)"/);
   assert.ok(okMatch, '未捕获到 E2E 成功标记 data-e2e-result');
   const parsed = JSON.parse(okMatch[1].replace(/&quot;/g, '"'));
   assert.equal(parsed.ok, true);
-  assert.ok(parsed.widthAfter > parsed.widthBefore + 300, `收起左栏后右栏宽度应明显增加: ${parsed.widthBefore} -> ${parsed.widthAfter}`);
+  assert.ok(
+    parsed.widthAfter > parsed.widthBefore + 300,
+    `收起左栏后右栏宽度应明显增加: ${parsed.widthBefore} -> ${parsed.widthAfter}`
+  );
 });

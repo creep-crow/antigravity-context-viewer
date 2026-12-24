@@ -8,7 +8,11 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
-const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
+const {
+  CdpClient,
+  findBrowserExecutable,
+  waitForPageReady
+} = require('./host-settings-browser-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const CORE_CODE = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
@@ -103,7 +107,11 @@ function buildPopoverFixtureHtml(cid) {
 }
 
 test('1. 样式防回归：窄浮层容器查询提供紧凑按钮与重复 GitHub/版本号隐藏，且旧合并态具备滚动防溢出兜底', () => {
-  assert.match(STYLES_SRC, /@container ctx-panel \(max-width:\s*560px\)/, '应存在 560px 窄面板容器查询');
+  assert.match(
+    STYLES_SRC,
+    /@container ctx-panel \(max-width:\s*560px\)/,
+    '应存在 560px 窄面板容器查询'
+  );
   assert.match(
     STYLES_SRC,
     /\.panel-header-bar\[data-fsp-header-merged="true"\]\s*>\s*#fsp-pbar\.is-merged-into-panel-hdr[\s\S]{0,240}overflow-x:\s*auto;/,
@@ -121,7 +129,11 @@ test('2. 真实 Headless Chromium：472px 浮层 + Founders Gold 主题下顶栏
   const cid = '46404640-4640-4640-8640-464046404640';
   const html = buildPopoverFixtureHtml(cid);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-popover-hdr-'));
-  t.after(() => { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { } });
+  t.after(() => {
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
 
   const server = http.createServer((req, res) => {
     if (req.url === '/meter-core.js') {
@@ -148,25 +160,31 @@ test('2. 真实 Headless Chromium：472px 浮层 + Founders Gold 主题下顶栏
 
   const port = server.address().port;
   const targetUrl = `http://127.0.0.1:${port}/c/${cid}`;
-  const proc = spawn(browser, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-extensions',
-    '--disable-sync',
-    '--remote-debugging-port=0',
-    '--user-data-dir=' + tmpDir,
-    '--window-size=1280,860',
-    targetUrl
-  ], { stdio: 'ignore', windowsHide: true });
+  const proc = spawn(
+    browser,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--disable-extensions',
+      '--disable-sync',
+      '--remote-debugging-port=0',
+      '--user-data-dir=' + tmpDir,
+      '--window-size=1280,860',
+      targetUrl
+    ],
+    { stdio: 'ignore', windowsHide: true }
+  );
 
   let cdp = null;
   const closed = new Promise((resolve) => proc.once('close', resolve));
   t.after(async () => {
     if (cdp) {
-      try { await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]); } catch { }
+      try {
+        await Promise.race([closed, cdp.send('Browser.close').catch(() => {})]);
+      } catch {}
       cdp.close();
     }
     if (proc.pid && proc.exitCode === null && proc.signalCode === null) proc.kill();
@@ -177,19 +195,35 @@ test('2. 真实 Headless Chromium：472px 浮层 + Founders Gold 主题下顶栏
   while (!cdp && Date.now() < deadline) {
     await delay(75);
     try {
-      const dbgPort = Number(fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+      const dbgPort = Number(
+        fs.readFileSync(path.join(tmpDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]
+      );
       if (!dbgPort) continue;
-      const tabs = await (await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
-      const tab = tabs.find((entry) => entry.type === 'page' && String(entry.url || '').startsWith(`http://127.0.0.1:${port}`));
+      const tabs = await (
+        await fetch(`http://127.0.0.1:${dbgPort}/json/list`, { signal: AbortSignal.timeout(1500) })
+      ).json();
+      const tab = tabs.find(
+        (entry) =>
+          entry.type === 'page' && String(entry.url || '').startsWith(`http://127.0.0.1:${port}`)
+      );
       if (tab) cdp = new CdpClient(tab.webSocketDebuggerUrl);
-    } catch { }
+    } catch {}
   }
   assert.ok(cdp, 'Chromium DevToolsActivePort 应就绪');
   await cdp.connect();
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false });
-  await waitForPageReady(cdp, 'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)', 12000);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 860,
+    deviceScaleFactor: 1,
+    mobile: false
+  });
+  await waitForPageReady(
+    cdp,
+    'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter")?.shadowRoot)',
+    12000
+  );
 
   const geom = await cdp.evaluate(`(async () => {
     const host = document.getElementById('ag-context-meter');
@@ -277,12 +311,36 @@ test('2. 真实 Headless Chromium：472px 浮层 + Founders Gold 主题下顶栏
   assert.equal(geom.hdrMergedAttr, null, 'popover 模式不得将 #fsp-pbar 强行合入 .panel-header-bar');
   assert.equal(geom.pbarParentId, 'fsp-topchrome', '#fsp-pbar 必须保留在 #fsp-topchrome 独立一行');
   assert.ok(geom.pbarItemsCount >= 4, `预设栏应完整展示全部视图按钮，实测=${geom.pbarItemsCount}`);
-  assert.ok(geom.hdrTop >= geom.panelTop - 1, `Founders Gold 主题下顶栏(${geom.hdrTop})不得因 position:relative + top:-14px 被向上拉出面板(${geom.panelTop})`);
-  assert.ok(geom.pbarTop >= geom.hdrBottom - 1, `预设栏顶部(${geom.pbarTop})不得压到顶栏底部(${geom.hdrBottom})上方`);
-  assert.ok(geom.hdrToPbarGap <= 12, `顶栏与预设栏之间不得出现大块幽灵留白，实测=${geom.hdrToPbarGap}px`);
+  assert.ok(
+    geom.hdrTop >= geom.panelTop - 1,
+    `Founders Gold 主题下顶栏(${geom.hdrTop})不得因 position:relative + top:-14px 被向上拉出面板(${geom.panelTop})`
+  );
+  assert.ok(
+    geom.pbarTop >= geom.hdrBottom - 1,
+    `预设栏顶部(${geom.pbarTop})不得压到顶栏底部(${geom.hdrBottom})上方`
+  );
+  assert.ok(
+    geom.hdrToPbarGap <= 12,
+    `顶栏与预设栏之间不得出现大块幽灵留白，实测=${geom.hdrToPbarGap}px`
+  );
   assert.equal(geom.closeVisible, true, '472px 浮层右侧关闭按钮 #close 必须完整可见不被裁切');
-  assert.ok(!geom.titleVisible || geom.titleWidth >= 48, `窄浮层标题不得被挤成半字残影，实际=${geom.titleWidth}px`);
-  assert.deepEqual(geom.overlaps, [], `顶栏与预设栏绝不允许任何重叠: ${JSON.stringify(geom.overlaps)}`);
-  assert.deepEqual(geom.clippedHdr, [], `顶栏按钮不得越出面板右缘: ${JSON.stringify(geom.clippedHdr)}`);
-  assert.deepEqual(geom.clippedPbar, [], `预设栏按钮不得越出面板右缘: ${JSON.stringify(geom.clippedPbar)}`);
+  assert.ok(
+    !geom.titleVisible || geom.titleWidth >= 48,
+    `窄浮层标题不得被挤成半字残影，实际=${geom.titleWidth}px`
+  );
+  assert.deepEqual(
+    geom.overlaps,
+    [],
+    `顶栏与预设栏绝不允许任何重叠: ${JSON.stringify(geom.overlaps)}`
+  );
+  assert.deepEqual(
+    geom.clippedHdr,
+    [],
+    `顶栏按钮不得越出面板右缘: ${JSON.stringify(geom.clippedHdr)}`
+  );
+  assert.deepEqual(
+    geom.clippedPbar,
+    [],
+    `预设栏按钮不得越出面板右缘: ${JSON.stringify(geom.clippedPbar)}`
+  );
 });

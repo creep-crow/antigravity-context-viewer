@@ -13,7 +13,9 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.resolve(__dirname, '..');
 const SIDECAR_MAIN_URL = pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href;
 const SIDECAR_MCP_URL = pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href;
-const SINGLE_FLIGHT_CACHE_URL = pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'single-flight-cache.mjs')).href;
+const SINGLE_FLIGHT_CACHE_URL = pathToFileURL(
+  path.join(ROOT, 'sidecars', 'panel', 'single-flight-cache.mjs')
+).href;
 
 function makeTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -36,7 +38,9 @@ function isPortListening(port) {
     const finish = (alive) => {
       if (settled) return;
       settled = true;
-      try { socket.destroy(); } catch { }
+      try {
+        socket.destroy();
+      } catch {}
       resolveProbe(alive);
     };
     socket.setTimeout(300);
@@ -110,7 +114,11 @@ test('R7-05 1: writeSidecarLease 使用同目录随机临时文件原子替换�
     }
   };
 
-  const okFail = mod.writeSidecarLease({ instanceId: 'inst-fail', webPort: 45999 }, tmpDir, failingRenameFs);
+  const okFail = mod.writeSidecarLease(
+    { instanceId: 'inst-fail', webPort: 45999 },
+    tmpDir,
+    failingRenameFs
+  );
   assert.equal(okFail, false);
   assert.equal(recordedUnlinks.length, 1);
   assert.deepEqual(
@@ -324,7 +332,9 @@ test('R7-05 2: 启动半途收到退出信号等待半成品资源收敛并执�
     embedStartGate.resolve();
     const code = await Promise.race([
       exitDeferred.promise,
-      new Promise((_, rej) => setTimeout(() => rej(new Error('mid-boot stdin close timeout')), 2500))
+      new Promise((_, rej) =>
+        setTimeout(() => rej(new Error('mid-boot stdin close timeout')), 2500)
+      )
     ]);
     const rt = await procCtrl.bootPromise;
 
@@ -360,7 +370,9 @@ test('R7-05 2: 启动半途收到退出信号等待半成品资源收敛并执�
     fakeProc.emit('SIGTERM');
     const code = await Promise.race([
       exitDeferred.promise,
-      new Promise((_, rej) => setTimeout(() => rej(new Error('hung boot force exit timeout')), 1500))
+      new Promise((_, rej) =>
+        setTimeout(() => rej(new Error('hung boot force exit timeout')), 1500)
+      )
     ]);
     assert.equal(code, 0);
     assert.equal(fallbackCleaned, 1);
@@ -375,7 +387,9 @@ test('R7-05 3: setNativeMountMode(sidecar-only) 递增 mountModeEpoch、关闭 c
 
   let rt = null;
   t.after(async () => {
-    try { if (rt) await rt.shutdown({ disposeWindows: false }); } catch { }
+    try {
+      if (rt) await rt.shutdown({ disposeWindows: false });
+    } catch {}
     fs.rmSync(tmpDir, { recursive: true, force: true });
     if (prevTestMode === undefined) delete process.env.AG_METER_TEST_MODE;
     else process.env.AG_METER_TEST_MODE = prevTestMode;
@@ -453,7 +467,10 @@ test('R7-05 3: setNativeMountMode(sidecar-only) 递增 mountModeEpoch、关闭 c
         reinjectGate = null;
         await gate.promise;
       }
-      opts?.verifiedPageMap?.set(samplePage.id, { verifiedAt: Date.now(), runtimeI18nActive: false });
+      opts?.verifiedPageMap?.set(samplePage.id, {
+        verifiedAt: Date.now(),
+        runtimeI18nActive: false
+      });
       return {
         reinjected: true,
         report: { injectedCount: 1, failedCount: 0 }
@@ -571,7 +588,10 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
   const mod = await import(SIDECAR_MAIN_URL);
 
   let fakeNow = 10000;
-  const defaultCache = mod.createSingleFlightReadCache({ defaultWindowMs: 60000, now: () => fakeNow });
+  const defaultCache = mod.createSingleFlightReadCache({
+    defaultWindowMs: 60000,
+    now: () => fakeNow
+  });
   assert.equal(defaultCache.getStats().maxEntries, 256);
 
   let defaultExecs = 0;
@@ -601,12 +621,17 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
   assert.equal(evictedReload, 'reloaded-0');
   assert.equal(defaultExecs, 321);
 
-  const lruCache = mod.createSingleFlightReadCache({ defaultWindowMs: 60000, maxEntries: 3, now: () => fakeNow });
-  let lruExecs = 0;
-  const load = (k) => lruCache.run(k, () => {
-    lruExecs += 1;
-    return `${k}#${lruExecs}`;
+  const lruCache = mod.createSingleFlightReadCache({
+    defaultWindowMs: 60000,
+    maxEntries: 3,
+    now: () => fakeNow
   });
+  let lruExecs = 0;
+  const load = (k) =>
+    lruCache.run(k, () => {
+      lruExecs += 1;
+      return `${k}#${lruExecs}`;
+    });
   await load('a');
   await load('b');
   await load('c');
@@ -663,7 +688,9 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
 
   let rt = null;
   t.after(async () => {
-    try { if (rt) await rt.shutdown({ disposeWindows: false }); } catch { }
+    try {
+      if (rt) await rt.shutdown({ disposeWindows: false });
+    } catch {}
     if (prevTestMode === undefined) delete process.env.AG_METER_TEST_MODE;
     else process.env.AG_METER_TEST_MODE = prevTestMode;
   });
@@ -681,9 +708,15 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
     rt.dispatchPanelApi('/api/community-lounge-feed', { mode: 'index', state: 'open' }),
     rt.dispatchPanelApi('/api/community-lounge-feed', { state: 'open', mode: 'index' }),
     rt.dispatchPanelApi('/community-lounge-feed', { mode: 'index', state: 'open' }),
-    rt.dispatchPanelApi('/api/invoke', { route: '/community-lounge-feed', body: { mode: 'index', state: 'open' } })
+    rt.dispatchPanelApi('/api/invoke', {
+      route: '/community-lounge-feed',
+      body: { mode: 'index', state: 'open' }
+    })
   ]);
-  assert.equal(feedBatch.every((r) => r.ok === true && r.version === 1), true);
+  assert.equal(
+    feedBatch.every((r) => r.ok === true && r.version === 1),
+    true
+  );
   assert.equal(invokeCounts.get('/community-lounge-feed'), 1);
 
   const forcedReload = await rt.dispatchPanelApi('/api/community-lounge-feed', {
@@ -695,7 +728,10 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
   assert.equal(invokeCounts.get('/community-lounge-feed'), 2);
 
   await rt.dispatchPanelApi('/api/community-lounge-comment', { number: 42, body: 'hi' });
-  const feedAfterComment = await rt.dispatchPanelApi('/api/community-lounge-feed', { mode: 'index', state: 'open' });
+  const feedAfterComment = await rt.dispatchPanelApi('/api/community-lounge-feed', {
+    mode: 'index',
+    state: 'open'
+  });
   assert.equal(feedAfterComment.version, 2);
   assert.equal(invokeCounts.get('/community-lounge-feed'), 3);
 
@@ -704,7 +740,10 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
     rt.dispatchPanelApi('/community-submit-status', {}),
     rt.dispatchPanelApi('/api/invoke', { route: '/community-submit-status', body: {} })
   ]);
-  assert.equal(submitStatusBatch.every((r) => r.ok === true && r.version === 2), true);
+  assert.equal(
+    submitStatusBatch.every((r) => r.ok === true && r.version === 2),
+    true
+  );
   assert.equal(invokeCounts.get('/community-submit-status'), 1);
 
   await rt.dispatchPanelApi('/api/community-auth-poll', {});
@@ -717,7 +756,10 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
     rt.dispatchPanelApi('/config-backup-snapshots', {}),
     rt.dispatchPanelApi('/api/invoke', { route: '/config-backup-snapshots', body: {} })
   ]);
-  assert.equal(snapshotsBatch.every((r) => r.ok === true && r.version === 3), true);
+  assert.equal(
+    snapshotsBatch.every((r) => r.ok === true && r.version === 3),
+    true
+  );
   assert.equal(invokeCounts.get('/config-backup-snapshots'), 1);
 
   const syncStatusBatch = await Promise.all([
@@ -725,7 +767,10 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
     rt.dispatchPanelApi('/config-sync-status', {}),
     rt.dispatchPanelApi('/api/invoke', { route: '/config-sync-status', body: {} })
   ]);
-  assert.equal(syncStatusBatch.every((r) => r.ok === true && r.version === 3), true);
+  assert.equal(
+    syncStatusBatch.every((r) => r.ok === true && r.version === 3),
+    true
+  );
   assert.equal(invokeCounts.get('/config-sync-status'), 1);
 
   await rt.dispatchPanelApi('/api/config-sync-save', { provider: 'gist' });
@@ -734,9 +779,15 @@ test('R7-05 4: createSingleFlightReadCache 默认 256 上限 LRU 淘汰与 /api/
   assert.equal(invokeCounts.get('/config-sync-status'), 2);
 
   shouldFailFeedOnce = true;
-  const failedFeed = await rt.dispatchPanelApi('/api/community-lounge-feed', { mode: 'thread', number: 99 });
+  const failedFeed = await rt.dispatchPanelApi('/api/community-lounge-feed', {
+    mode: 'thread',
+    number: 99
+  });
   assert.equal(failedFeed.ok, false);
-  const recoveredFeed = await rt.dispatchPanelApi('/api/community-lounge-feed', { mode: 'thread', number: 99 });
+  const recoveredFeed = await rt.dispatchPanelApi('/api/community-lounge-feed', {
+    mode: 'thread',
+    number: 99
+  });
   assert.equal(recoveredFeed.ok, true);
   assert.equal(recoveredFeed.version, 4);
 });
@@ -752,7 +803,10 @@ test('R7-05 5: createMcpReadSingleFlightCache 共享单飞缓存默认 256 上�
   );
 
   let fakeNow = 20000;
-  const defaultCache = mcpMod.createMcpReadSingleFlightCache({ windowMs: 60000, now: () => fakeNow });
+  const defaultCache = mcpMod.createMcpReadSingleFlightCache({
+    windowMs: 60000,
+    now: () => fakeNow
+  });
   assert.equal(defaultCache.getStats().maxEntries, 256);
   assert.equal(defaultCache.getStats().evictions, 0);
 
@@ -786,13 +840,18 @@ test('R7-05 5: createMcpReadSingleFlightCache 共享单飞缓存默认 256 上�
   assert.equal(defaultExecs, 321);
   assert.equal(defaultCache.getStats().evictions, 65);
 
-  const lruCache = mcpMod.createMcpReadSingleFlightCache({ windowMs: 60000, maxEntries: 3, now: () => fakeNow });
+  const lruCache = mcpMod.createMcpReadSingleFlightCache({
+    windowMs: 60000,
+    maxEntries: 3,
+    now: () => fakeNow
+  });
   assert.equal(lruCache.getStats().maxEntries, 3);
   let lruExecs = 0;
-  const load = (k) => lruCache.run(k, () => {
-    lruExecs += 1;
-    return `${k}#${lruExecs}`;
-  });
+  const load = (k) =>
+    lruCache.run(k, () => {
+      lruExecs += 1;
+      return `${k}#${lruExecs}`;
+    });
   await load('a');
   await load('b');
   await load('c');

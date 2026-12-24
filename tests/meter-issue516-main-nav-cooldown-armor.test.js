@@ -22,7 +22,7 @@ function parseDiagnosticLines(logText) {
         stage: m[2],
         details: JSON.parse(m[3])
       });
-    } catch { }
+    } catch {}
   }
   return rows;
 }
@@ -42,7 +42,11 @@ function loadMeterMainWithMocks({ mockApp, mockIpcMain, hubWindowsRef }) {
         shell: null
       };
     }
-    if (request === './utils' && parent && path.resolve(parent.filename) === path.resolve(meterMainPath)) {
+    if (
+      request === './utils' &&
+      parent &&
+      path.resolve(parent.filename) === path.resolve(meterMainPath)
+    ) {
       return {
         getHubWindows: () => hubWindowsRef.list.slice()
       };
@@ -78,11 +82,19 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
 
   const mockIpcMain = new EventEmitter();
   mockIpcMain._handles = new Map();
-  mockIpcMain.handle = function (ch, fn) { this._handles.set(ch, fn); };
-  mockIpcMain.removeHandler = function (ch) { this._handles.delete(ch); };
+  mockIpcMain.handle = function (ch, fn) {
+    this._handles.set(ch, fn);
+  };
+  mockIpcMain.removeHandler = function (ch) {
+    this._handles.delete(ch);
+  };
 
   const hubWindowsRef = { list: [] };
-  const { mod: meterMain, meterMainPath, restoreMocks } = loadMeterMainWithMocks({
+  const {
+    mod: meterMain,
+    meterMainPath,
+    restoreMocks
+  } = loadMeterMainWithMocks({
     mockApp,
     mockIpcMain,
     hubWindowsRef
@@ -90,8 +102,16 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
 
   try {
     assert.equal(meterMain.IN_PAGE_NAV_ALIVE_COOLDOWN_MS, 60000, '统一冷却期常量必须为 60000ms');
-    assert.equal(meterMain.IN_PAGE_SKIP_PROBE_COOLDOWN_MS, 60000, '历史别名常量必须与 60000ms 保持一致');
-    assert.equal(meterMain.SOFT_EVENT_ALIVE_COOLDOWN_MS, 60000, '软事件冷却期必须统一收口为 60000ms');
+    assert.equal(
+      meterMain.IN_PAGE_SKIP_PROBE_COOLDOWN_MS,
+      60000,
+      '历史别名常量必须与 60000ms 保持一致'
+    );
+    assert.equal(
+      meterMain.SOFT_EVENT_ALIVE_COOLDOWN_MS,
+      60000,
+      '软事件冷却期必须统一收口为 60000ms'
+    );
 
     let currentUrl = 'http://127.0.0.1:54321/c/session-0?secret=abc#top';
     let isMainFrameLoadingFlag = true;
@@ -106,7 +126,7 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
         window: {},
         document: {
           getElementById(id) {
-            return (id === 'ag-context-meter' && hostElementPresent) ? { id } : null;
+            return id === 'ag-context-meter' && hostElementPresent ? { id } : null;
           }
         }
       };
@@ -165,7 +185,10 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
 
     meterMain.installContextMeter(mockWin);
 
-    const bootOk = await meterMain.ensureMeterInjected(mockWin, { force: false, trigger: 'dom-ready' });
+    const bootOk = await meterMain.ensureMeterInjected(mockWin, {
+      force: false,
+      trigger: 'dom-ready'
+    });
     assert.equal(bootOk, true);
     assert.equal(rendererAlive, true);
     assert.equal(mockWc.__agDocumentAliveConfirmed, true);
@@ -177,8 +200,15 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
 
       isMainFrameLoadingFlag = i % 2 === 1;
       mockWc.emit('did-start-loading');
-      assert.equal(mockWc.__agDocumentAliveConfirmed, true, `第 ${i} 次 did-start-loading 后存活标记必须保持 true`);
-      assert.ok(mockWc.__agLastAliveConfirmedAt > 0, `第 ${i} 次 did-start-loading 后存活时间戳必须保持 > 0`);
+      assert.equal(
+        mockWc.__agDocumentAliveConfirmed,
+        true,
+        `第 ${i} 次 did-start-loading 后存活标记必须保持 true`
+      );
+      assert.ok(
+        mockWc.__agLastAliveConfirmedAt > 0,
+        `第 ${i} 次 did-start-loading 后存活时间戳必须保持 > 0`
+      );
 
       mockWc.emit('did-navigate-in-page', {}, `http://127.0.0.1:54321/iframe/sub-${i}`, false);
 
@@ -211,13 +241,23 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
     const diagPath = path.join(tmpDir, 'meter-stage-diagnostics.log');
     const stageRowsAfterSwitch = parseDiagnosticLines(fs.readFileSync(diagPath, 'utf8'));
     const inPageRows = stageRowsAfterSwitch.filter((r) => r.stage === 'event:did-navigate-in-page');
-    assert.equal(inPageRows.length, 10, '10 次主 frame 与 10 次子 frame 导航后，仅应记录 10 条主 frame event:did-navigate-in-page');
+    assert.equal(
+      inPageRows.length,
+      10,
+      '10 次主 frame 与 10 次子 frame 导航后，仅应记录 10 条主 frame event:did-navigate-in-page'
+    );
     for (const row of inPageRows) {
       assert.equal(row.details.wcId, mockWc.id);
       assert.equal(row.details.isMainFrame, true, '记录的页内导航必须标明 isMainFrame: true');
     }
-    const startLoadingRows = stageRowsAfterSwitch.filter((r) => r.stage === 'event:did-start-loading');
-    assert.equal(startLoadingRows.length, 1, 'did-start-loading 轻量诊断日志必须节流防刷屏（5s 内仅记 1 条）');
+    const startLoadingRows = stageRowsAfterSwitch.filter(
+      (r) => r.stage === 'event:did-start-loading'
+    );
+    assert.equal(
+      startLoadingRows.length,
+      1,
+      'did-start-loading 轻量诊断日志必须节流防刷屏（5s 内仅记 1 条）'
+    );
 
     simulatedIpcDelayMs = 20;
     mockWc.__agLastAliveConfirmedAt = Date.now() - (meterMain.IN_PAGE_NAV_ALIVE_COOLDOWN_MS + 3000);
@@ -225,11 +265,23 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
     mockWin.emit('focus');
     await new Promise((r) => setTimeout(r, 60));
 
-    assert.equal(execRecords.length, countBeforeFocusProbe + 1, '超过 60 秒冷却后 win.focus 应仅执行 1 次 O(1) 轻量探针');
+    assert.equal(
+      execRecords.length,
+      countBeforeFocusProbe + 1,
+      '超过 60 秒冷却后 win.focus 应仅执行 1 次 O(1) 轻量探针'
+    );
     const focusProbeRec = execRecords[execRecords.length - 1];
     assert.equal(focusProbeRec.isProbe, true);
-    assert.equal(focusProbeRec.callsEnsureAliveInProbe, false, '非 force 轻量探针严禁包含或调用 ensureAlive()');
-    assert.equal(focusProbeRec.userGesture, false, '探针调用必须传 userGesture=false，严禁伪造宿主用户手势激活态');
+    assert.equal(
+      focusProbeRec.callsEnsureAliveInProbe,
+      false,
+      '非 force 轻量探针严禁包含或调用 ensureAlive()'
+    );
+    assert.equal(
+      focusProbeRec.userGesture,
+      false,
+      '探针调用必须传 userGesture=false，严禁伪造宿主用户手势激活态'
+    );
     assert.equal(focusProbeRec.result, true);
     assert.equal(ensureAliveCalls, 0, '宿主节点正常存活时绝不得调用重型 ensureAlive()');
 
@@ -237,14 +289,22 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
     const countBeforeActivateProbe = execRecords.length;
     mockApp.emit('activate');
     await new Promise((r) => setTimeout(r, 60));
-    assert.equal(execRecords.length, countBeforeActivateProbe + 1, '超过 60 秒冷却后 app.activate 应执行 1 次 O(1) 轻量探针');
+    assert.equal(
+      execRecords.length,
+      countBeforeActivateProbe + 1,
+      '超过 60 秒冷却后 app.activate 应执行 1 次 O(1) 轻量探针'
+    );
     assert.equal(ensureAliveCalls, 0, 'app.activate 轻量探针存活时严禁调用 ensureAlive()');
 
     mockWc.__agLastAliveConfirmedAt = Date.now() - (meterMain.IN_PAGE_NAV_ALIVE_COOLDOWN_MS + 3000);
     const countBeforeSecondInstProbe = execRecords.length;
     mockApp.emit('second-instance');
     await new Promise((r) => setTimeout(r, 180));
-    assert.equal(execRecords.length, countBeforeSecondInstProbe + 1, '超过 60 秒冷却后 app.second-instance 应执行 1 次 O(1) 轻量探针');
+    assert.equal(
+      execRecords.length,
+      countBeforeSecondInstProbe + 1,
+      '超过 60 秒冷却后 app.second-instance 应执行 1 次 O(1) 轻量探针'
+    );
     assert.equal(ensureAliveCalls, 0, 'app.second-instance 轻量探针存活时严禁调用 ensureAlive()');
 
     mockWc.__agLastAliveConfirmedAt = Date.now() - (meterMain.IN_PAGE_NAV_ALIVE_COOLDOWN_MS + 3000);
@@ -257,15 +317,27 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
       idleProbeDelayMs: 50
     });
     assert.equal(deferRet, true);
-    assert.equal(execRecords.length, countBeforeInPageExpired, '超冷却期页内导航同步帧必须保持 0 IPC');
+    assert.equal(
+      execRecords.length,
+      countBeforeInPageExpired,
+      '超冷却期页内导航同步帧必须保持 0 IPC'
+    );
     await new Promise((r) => setTimeout(r, 120));
-    assert.equal(execRecords.length, countBeforeInPageExpired + 1, '空闲窗口后应执行 1 次 O(1) 轻量探针');
+    assert.equal(
+      execRecords.length,
+      countBeforeInPageExpired + 1,
+      '空闲窗口后应执行 1 次 O(1) 轻量探针'
+    );
     assert.equal(ensureAliveCalls, 0, '页内空闲轻量探针存活时严禁调用 ensureAlive()');
 
     await meterMain.flushDiagnosticLogsForTest();
-    const aliveRows = parseDiagnosticLines(fs.readFileSync(diagPath, 'utf8'))
-      .filter((r) => r.stage === 'inject:alive_already');
-    assert.ok(aliveRows.length >= 4, `应至少记录 4 条 inject:alive_already 诊断，实际 ${aliveRows.length}`);
+    const aliveRows = parseDiagnosticLines(fs.readFileSync(diagPath, 'utf8')).filter(
+      (r) => r.stage === 'inject:alive_already'
+    );
+    assert.ok(
+      aliveRows.length >= 4,
+      `应至少记录 4 条 inject:alive_already 诊断，实际 ${aliveRows.length}`
+    );
     const lastFour = aliveRows.slice(-4);
     assert.deepEqual(
       lastFour.map((r) => r.details.trigger),
@@ -275,8 +347,15 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
     for (const row of lastFour) {
       assert.equal(row.details.wcId, mockWc.id);
       assert.equal(typeof row.details.ipcMs, 'number', '必须记录数字型 ipcMs');
-      assert.ok(row.details.ipcMs >= 10, `ipcMs 应真实反映 executeJavaScript 耗时，实际 ${row.details.ipcMs}`);
-      assert.equal(row.details.url, 'http://127.0.0.1:54321/c/session-10', 'url 必须经 safeDiagnosticUrl 剔除 query/hash');
+      assert.ok(
+        row.details.ipcMs >= 10,
+        `ipcMs 应真实反映 executeJavaScript 耗时，实际 ${row.details.ipcMs}`
+      );
+      assert.equal(
+        row.details.url,
+        'http://127.0.0.1:54321/c/session-10',
+        'url 必须经 safeDiagnosticUrl 剔除 query/hash'
+      );
     }
 
     simulatedIpcDelayMs = 0;
@@ -289,9 +368,17 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
       trigger: 'win-focus'
     });
     assert.equal(healedOk, true);
-    assert.equal(ensureAliveCalls, 1, '仅当宿主节点真正丢失返回 detached 时才按需调用 1 次 ensureAlive() 自愈');
+    assert.equal(
+      ensureAliveCalls,
+      1,
+      '仅当宿主节点真正丢失返回 detached 时才按需调用 1 次 ensureAlive() 自愈'
+    );
     assert.equal(hostElementPresent, true, 'ensureAlive() 应成功自愈恢复宿主节点');
-    assert.equal(execRecords.length, countBeforeDetached + 2, 'detached 自愈应仅包含 1 次轻量探针 + 1 次 ensureAlive 自愈，无需整包重注');
+    assert.equal(
+      execRecords.length,
+      countBeforeDetached + 2,
+      'detached 自愈应仅包含 1 次轻量探针 + 1 次 ensureAlive 自愈，无需整包重注'
+    );
     assert.equal(execRecords[execRecords.length - 2].result, 'detached');
     assert.equal(execRecords[execRecords.length - 1].isHeal, true);
 
@@ -303,7 +390,10 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
     await new Promise((r) => setTimeout(r, 40));
     assert.equal(rendererAlive, true, '跨文档 did-navigate 后必须立刻复位存活缓存并重新完整注入');
     assert.equal(hostElementPresent, true);
-    assert.ok(execRecords.length >= countBeforeCrossDoc + 2, '跨文档 did-navigate 应执行探活并重新注入');
+    assert.ok(
+      execRecords.length >= countBeforeCrossDoc + 2,
+      '跨文档 did-navigate 应执行探活并重新注入'
+    );
 
     rendererAlive = false;
     hostElementPresent = false;
@@ -323,7 +413,10 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
     let suspendedMode = false;
     const origExec = mockWc.executeJavaScript;
     mockWc.executeJavaScript = async (code, userGesture) => {
-      if (suspendedMode && String(code || '').includes('window.__AGContextMeter && document.getElementById')) {
+      if (
+        suspendedMode &&
+        String(code || '').includes('window.__AGContextMeter && document.getElementById')
+      ) {
         const sandbox = {
           window: {
             __AGContextMeter: {
@@ -339,7 +432,14 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
         };
         sandbox.globalThis = sandbox.window;
         const result = vm.runInNewContext(String(code), sandbox);
-        execRecords.push({ isProbe: true, isHeal: false, callsEnsureAliveInProbe: false, userGesture, result, at: Date.now() });
+        execRecords.push({
+          isProbe: true,
+          isHeal: false,
+          callsEnsureAliveInProbe: false,
+          userGesture,
+          result,
+          at: Date.now()
+        });
         return result;
       }
       return origExec(code, userGesture);
@@ -355,7 +455,11 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
     });
     suspendedMode = false;
     assert.equal(suspendRet, true, '挂起态下 O(1) 轻量探针必须直接返回存活 true');
-    assert.equal(execRecords.length, countBeforeSuspend + 1, '挂起态下仅应执行 1 次轻量探针，绝不得触发全量重注');
+    assert.equal(
+      execRecords.length,
+      countBeforeSuspend + 1,
+      '挂起态下仅应执行 1 次轻量探针，绝不得触发全量重注'
+    );
     assert.equal(ensureAliveCalls, ensureBeforeSuspend, '挂起态下轻量探针严禁调用 ensureAlive()');
 
     rendererAlive = false;
@@ -375,23 +479,44 @@ test('Issue #516 主进程导航与冷却装甲：macOS 连续切 10 次会话 6
       meterMain.safeDiagnosticUrl('http://127.0.0.1:54321/c/abc-123?token=secret#hash'),
       'http://127.0.0.1:54321/c/abc-123'
     );
-    assert.equal(meterMain.safeDiagnosticUrl({ getURL() { throw new Error('destroyed'); } }), '');
+    assert.equal(
+      meterMain.safeDiagnosticUrl({
+        getURL() {
+          throw new Error('destroyed');
+        }
+      }),
+      ''
+    );
     assert.equal(meterMain.safeDiagnosticUrl(''), '');
 
     meterMain.disposeMeterMain({ ipcMain: mockIpcMain, unbindApp: true });
     for (const ev of ['show', 'restore', 'focus', 'unmaximize', 'close', 'closed']) {
       assert.equal(mockWin.listenerCount(ev), 0, `dispose 后 win.${ev} 监听器必须归零`);
     }
-    for (const ev of ['did-start-loading', 'render-process-gone', 'did-finish-load', 'dom-ready', 'did-navigate', 'did-navigate-in-page', 'zoom-changed', 'console-message', 'destroyed']) {
+    for (const ev of [
+      'did-start-loading',
+      'render-process-gone',
+      'did-finish-load',
+      'dom-ready',
+      'did-navigate',
+      'did-navigate-in-page',
+      'zoom-changed',
+      'console-message',
+      'destroyed'
+    ]) {
       assert.equal(mockWc.listenerCount(ev), 0, `dispose 后 wc.${ev} 监听器必须归零`);
     }
   } finally {
-    try { meterMain.disposeMeterMain({ ipcMain: mockIpcMain, unbindApp: true }); } catch { }
+    try {
+      meterMain.disposeMeterMain({ ipcMain: mockIpcMain, unbindApp: true });
+    } catch {}
     restoreMocks();
     delete require.cache[meterMainPath];
     if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
     else process.env.AG_METER_STATE_DIR = prevStateDir;
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -401,9 +526,15 @@ test('Issue #516 静态与安装器契约：modular-installer focusHook 统一�
 
   assert.ok(meterUtils.focusHook.includes('force: false'), 'focusHook 必须保持 force: false');
   assert.ok(meterUtils.focusHook.includes('softEvent: true'), 'focusHook 必须启用 softEvent: true');
-  assert.ok(meterUtils.focusHook.includes("trigger: 'focus-hook'"), 'focusHook 必须传入明确 trigger: focus-hook');
+  assert.ok(
+    meterUtils.focusHook.includes("trigger: 'focus-hook'"),
+    'focusHook 必须传入明确 trigger: focus-hook'
+  );
   assert.ok(meterUtils.createHook.includes('force: true'), 'createHook 应保持 force: true');
-  assert.ok(meterUtils.createHook.includes("trigger: 'create-hook'"), 'createHook 应传入 trigger: create-hook');
+  assert.ok(
+    meterUtils.createHook.includes("trigger: 'create-hook'"),
+    'createHook 应传入 trigger: create-hook'
+  );
 
   const rawHostUtils = [
     '"use strict";',
@@ -426,10 +557,16 @@ test('Issue #516 静态与安装器契约：modular-installer focusHook 统一�
   assert.ok(patched.includes("trigger: 'focus-hook'"));
 
   const cleaned = cleanUtilsSource(patched);
-  assert.equal(cleaned, rawHostUtils, 'cleanUtilsSource 必须 100% 干净剥离升级后的 focusHook 与 createHook');
+  assert.equal(
+    cleaned,
+    rawHostUtils,
+    'cleanUtilsSource 必须 100% 干净剥离升级后的 focusHook 与 createHook'
+  );
 
   const meterMainSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-main.js'), 'utf8');
-  const startLoadingBlock = meterMainSrc.match(/const onDidStartLoading = \(\) => \{[\s\S]*?\n    \};/);
+  const startLoadingBlock = meterMainSrc.match(
+    /const onDidStartLoading = \(\) => \{[\s\S]*?\n    \};/
+  );
   assert.ok(startLoadingBlock, 'meter-main.js 应存在 onDidStartLoading 定义');
   assert.equal(
     startLoadingBlock[0].includes('resetWebContentsAliveState'),

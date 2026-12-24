@@ -22,7 +22,9 @@ function createLocalWebhookServer(handler) {
     req.on('end', () => {
       const rawBody = Buffer.concat(chunks).toString('utf8');
       let jsonBody = null;
-      try { jsonBody = JSON.parse(rawBody); } catch { }
+      try {
+        jsonBody = JSON.parse(rawBody);
+      } catch {}
       const rec = {
         method: req.method,
         url: req.url,
@@ -103,21 +105,25 @@ test('V21-P0-2 (2): 本地 http.createServer 实测 6 种平台模板 (generic/b
     const providers = ['generic', 'bark', 'telegram', 'feishu', 'wecom', 'discord'];
     for (const p of providers) {
       webhook.resetWebhookCooldownForTest();
-      const sendRes = await webhook.sendWebhookNotification({
-        enabled: true,
-        provider: p,
-        url: `${srv.baseUrl}/hook/${p}`,
-        telegramChatId: p === 'telegram' ? '-100987654' : '',
-        events: { switchSucceeded: true, switchFailed: true, quotaLow: true }
-      }, {
-        event: 'switch_succeeded',
-        fromAccount: 'alice.full.name@gmail.com',
-        toAccount: 'bob.target@gmail.com',
-        poolLabel: 'Gemini 5H',
-        remainingPct: 7.5,
-        resetAtIso: '2026-12-13T10:00:00Z',
-        nowMs: 1765600000000
-      }, { retryDelayMs: 10 });
+      const sendRes = await webhook.sendWebhookNotification(
+        {
+          enabled: true,
+          provider: p,
+          url: `${srv.baseUrl}/hook/${p}`,
+          telegramChatId: p === 'telegram' ? '-100987654' : '',
+          events: { switchSucceeded: true, switchFailed: true, quotaLow: true }
+        },
+        {
+          event: 'switch_succeeded',
+          fromAccount: 'alice.full.name@gmail.com',
+          toAccount: 'bob.target@gmail.com',
+          poolLabel: 'Gemini 5H',
+          remainingPct: 7.5,
+          resetAtIso: '2026-12-13T10:00:00Z',
+          nowMs: 1765600000000
+        },
+        { retryDelayMs: 10 }
+      );
 
       assert.equal(sendRes.ok, true, `${p} 发送应返回 ok=true`);
       assert.equal(sendRes.statusCode, 200);
@@ -152,14 +158,20 @@ test('V21-P0-2 (2): 本地 http.createServer 实测 6 种平台模板 (generic/b
     assert.ok(wcBody.text.content.includes('Gemini 5H'));
 
     const dcBody = byUrl.get('/hook/discord');
-    assert.ok(dcBody.content.startsWith('**[Antigravity]') && dcBody.content.includes('al***@gmail.com'));
+    assert.ok(
+      dcBody.content.startsWith('**[Antigravity]') && dcBody.content.includes('al***@gmail.com')
+    );
 
     failOnce = true;
-    const retryRes = await webhook.sendWebhookNotification({
-      enabled: true,
-      provider: 'generic',
-      url: `${srv.baseUrl}/hook/retry-check`
-    }, { event: 'test_ping' }, { retryDelayMs: 15 });
+    const retryRes = await webhook.sendWebhookNotification(
+      {
+        enabled: true,
+        provider: 'generic',
+        url: `${srv.baseUrl}/hook/retry-check`
+      },
+      { event: 'test_ping' },
+      { retryDelayMs: 15 }
+    );
     assert.equal(retryRes.ok, true);
     assert.equal(retryRes.attempts, 2, '首次 502 后应仅重试 1 次即第 2 次成功');
   } finally {
@@ -173,41 +185,67 @@ test('V21-P0-2 (3): 切号成功/失败/低额度全链路集成 —— 零 toke
   const srv = await createLocalWebhookServer();
 
   try {
-    const badSave = collector.savePluginSettings({
-      webhookNotification: { enabled: true, provider: 'generic', url: 'http://example.com/hook' }
-    }, tmpDir);
+    const badSave = collector.savePluginSettings(
+      {
+        webhookNotification: { enabled: true, provider: 'generic', url: 'http://example.com/hook' }
+      },
+      tmpDir
+    );
     assert.equal(badSave.ok, false, 'savePluginSettings 必须拦截非回环 http URL');
 
-    const secretTgUrl = 'https://api.telegram.org/bot123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11/sendMessage?chat_id=7788';
-    const okSaveTg = collector.savePluginSettings({
-      webhookNotification: { enabled: true, provider: 'telegram', url: secretTgUrl }
-    }, tmpDir);
+    const secretTgUrl =
+      'https://api.telegram.org/bot123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11/sendMessage?chat_id=7788';
+    const okSaveTg = collector.savePluginSettings(
+      {
+        webhookNotification: { enabled: true, provider: 'telegram', url: secretTgUrl }
+      },
+      tmpDir
+    );
     assert.equal(okSaveTg.ok, true);
     const pubSettings = collector.getPluginSettings(tmpDir);
-    assert.ok(!pubSettings.webhookNotification.url.includes('ABC-DEF1234ghIkl'), 'getPluginSettings 回显必须掩码隐藏密钥');
-    assert.ok(!pubSettings.uiPreferences.webhookNotification.url.includes('ABC-DEF1234ghIkl'), 'uiPreferences 回显同样必须掩码隐藏密钥');
+    assert.ok(
+      !pubSettings.webhookNotification.url.includes('ABC-DEF1234ghIkl'),
+      'getPluginSettings 回显必须掩码隐藏密钥'
+    );
+    assert.ok(
+      !pubSettings.uiPreferences.webhookNotification.url.includes('ABC-DEF1234ghIkl'),
+      'uiPreferences 回显同样必须掩码隐藏密钥'
+    );
     assert.ok(pubSettings.webhookNotification.url.includes('••••'), '掩码串应包含 ••••');
 
-    const keepMaskedSave = collector.savePluginSettings({
-      webhookNotification: {
-        enabled: true,
-        provider: 'telegram',
-        url: pubSettings.webhookNotification.url,
-        events: { switchSucceeded: true, switchFailed: true, quotaLow: false }
-      }
-    }, tmpDir);
+    const keepMaskedSave = collector.savePluginSettings(
+      {
+        webhookNotification: {
+          enabled: true,
+          provider: 'telegram',
+          url: pubSettings.webhookNotification.url,
+          events: { switchSucceeded: true, switchFailed: true, quotaLow: false }
+        }
+      },
+      tmpDir
+    );
     assert.equal(keepMaskedSave.ok, true);
-    assert.equal(collector.loadRawWebhookNotificationConfig(tmpDir).url, secretTgUrl, '未改掩码值保存时必须无损保留后端原 URL');
+    assert.equal(
+      collector.loadRawWebhookNotificationConfig(tmpDir).url,
+      secretTgUrl,
+      '未改掩码值保存时必须无损保留后端原 URL'
+    );
 
     const localHookUrl = `${srv.baseUrl}/autoswitch-events`;
-    assert.equal(collector.savePluginSettings({
-      webhookNotification: {
-        enabled: true,
-        provider: 'generic',
-        url: localHookUrl,
-        events: { switchSucceeded: true, switchFailed: true, quotaLow: true }
-      }
-    }, tmpDir).ok, true);
+    assert.equal(
+      collector.savePluginSettings(
+        {
+          webhookNotification: {
+            enabled: true,
+            provider: 'generic',
+            url: localHookUrl,
+            events: { switchSucceeded: true, switchFailed: true, quotaLow: true }
+          }
+        },
+        tmpDir
+      ).ok,
+      true
+    );
 
     const secretAccessA = 'ya29.mock_secret_access_token_ALICE_999';
     const secretRefreshA = '1//mock_refresh_token_ALICE_888';
@@ -249,14 +287,22 @@ test('V21-P0-2 (3): 切号成功/失败/低额度全链路集成 —— 零 toke
       email: fullEmailA,
       addedAtMs: nowMs - 100000,
       lastQuotaUpdatedAtMs: nowMs - 1000,
-      credential: { accessToken: secretAccessA, refreshToken: secretRefreshA, expiryDateMs: nowMs + 3600000 },
+      credential: {
+        accessToken: secretAccessA,
+        refreshToken: secretRefreshA,
+        expiryDateMs: nowMs + 3600000
+      },
       quotaSnapshot: makeSnap(0.05)
     };
     store.accounts[fullEmailB] = {
       email: fullEmailB,
       addedAtMs: nowMs - 90000,
       lastQuotaUpdatedAtMs: nowMs - 1000,
-      credential: { accessToken: secretAccessB, refreshToken: secretRefreshB, expiryDateMs: nowMs + 3600000 },
+      credential: {
+        accessToken: secretAccessB,
+        refreshToken: secretRefreshB,
+        expiryDateMs: nowMs + 3600000
+      },
       quotaSnapshot: makeSnap(0.92)
     };
     store.autoSwitch = {
@@ -290,7 +336,11 @@ test('V21-P0-2 (3): 切号成功/失败/低额度全链路集成 —— 零 toke
       _webhookRetryDelayMs: 10
     });
     const lowEvents = srv.received.filter((r) => r.jsonBody?.event === 'quota_low');
-    assert.equal(lowEvents.length, 1, '同一 resetTime 与 30m 冷却期内连续触发两次低额度仅允许发送 1 次请求');
+    assert.equal(
+      lowEvents.length,
+      1,
+      '同一 resetTime 与 30m 冷却期内连续触发两次低额度仅允许发送 1 次请求'
+    );
 
     await mgr.evaluateAutoSwitch({
       nowMs: nowMs + 20000,
@@ -340,22 +390,48 @@ test('V21-P0-2 (3): 切号成功/失败/低额度全链路集成 —— 零 toke
     assert.equal(srv.received.length, 4);
     for (const reqRec of srv.received) {
       const body = reqRec.rawBody;
-      assert.equal(body.includes(secretAccessA), false, `HTTP Body 严禁泄漏 accessToken A: ${body}`);
-      assert.equal(body.includes(secretRefreshA), false, `HTTP Body 严禁泄漏 refreshToken A: ${body}`);
-      assert.equal(body.includes(secretAccessB), false, `HTTP Body 严禁泄漏 accessToken B: ${body}`);
-      assert.equal(body.includes(secretRefreshB), false, `HTTP Body 严禁泄漏 refreshToken B: ${body}`);
+      assert.equal(
+        body.includes(secretAccessA),
+        false,
+        `HTTP Body 严禁泄漏 accessToken A: ${body}`
+      );
+      assert.equal(
+        body.includes(secretRefreshA),
+        false,
+        `HTTP Body 严禁泄漏 refreshToken A: ${body}`
+      );
+      assert.equal(
+        body.includes(secretAccessB),
+        false,
+        `HTTP Body 严禁泄漏 accessToken B: ${body}`
+      );
+      assert.equal(
+        body.includes(secretRefreshB),
+        false,
+        `HTTP Body 严禁泄漏 refreshToken B: ${body}`
+      );
       assert.equal(body.includes('ya29.'), false, `HTTP Body 严禁包含 ya29. 前缀: ${body}`);
       assert.equal(body.includes('1//'), false, `HTTP Body 严禁包含 1// 刷新令牌前缀: ${body}`);
       assert.equal(body.includes(fullEmailA), false, `HTTP Body 严禁泄漏未打码完整邮箱 A: ${body}`);
       assert.equal(body.includes(fullEmailB), false, `HTTP Body 严禁泄漏未打码完整邮箱 B: ${body}`);
-      assert.equal(body.includes('C:\\Users\\alice'), false, `HTTP Body 严禁泄漏本机文件系统路径: ${body}`);
+      assert.equal(
+        body.includes('C:\\Users\\alice'),
+        false,
+        `HTTP Body 严禁泄漏本机文件系统路径: ${body}`
+      );
     }
 
     const acHtml = contextSettingsUi.buildHostAccountsPageHtml();
-    assert.ok(acHtml.includes('id="ag-ac-webhook-details"'), '账号页自动切号区应挂载紧凑 Webhook 折叠区');
+    assert.ok(
+      acHtml.includes('id="ag-ac-webhook-details"'),
+      '账号页自动切号区应挂载紧凑 Webhook 折叠区'
+    );
     assert.ok(acHtml.includes('id="ag-ns-btn-test-webhook"'), '应提供发送测试通知按钮');
     const searchItems = contextSettingsUi.buildPluginSettingsSearchIndex({ lang: 'nb-NO' });
-    assert.ok(searchItems.some((it) => it.id === 'accountsPage.webhookNotification'), '21 语设置搜索索引必须包含 Webhook 通知项');
+    assert.ok(
+      searchItems.some((it) => it.id === 'accountsPage.webhookNotification'),
+      '21 语设置搜索索引必须包含 Webhook 通知项'
+    );
   } finally {
     await srv.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -402,28 +478,35 @@ test('V21-P0-2b (4): 非压缩 IPv6 回环/IPv4 映射地址与阿里云/AWS IPv
     assert.equal(uCheck.code, 'ssrf_blocked_ip');
   }
 
-  const oldFullUrl = 'https://api.telegram.org/bot123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11/sendMessage?chat_id=7788';
+  const oldFullUrl =
+    'https://api.telegram.org/bot123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11/sendMessage?chat_id=7788';
   const existingStored = webhook.sanitizeStoredWebhookConfig({
     enabled: true,
     provider: 'telegram',
     url: oldFullUrl
   });
   const exactMasked = webhook.maskWebhookUrl(oldFullUrl);
-  const keepRes = webhook.mergeWebhookConfigWithExisting({
-    enabled: true,
-    provider: 'telegram',
-    url: exactMasked
-  }, existingStored);
+  const keepRes = webhook.mergeWebhookConfigWithExisting(
+    {
+      enabled: true,
+      provider: 'telegram',
+      url: exactMasked
+    },
+    existingStored
+  );
   assert.equal(keepRes.ok, true);
   assert.equal(keepRes.config.url, oldFullUrl);
 
   const editedMasked = exactMasked.replace('api.telegram.org', 'custom-proxy.example.com');
   assert.notEqual(editedMasked, exactMasked);
-  const partialEditRes = webhook.mergeWebhookConfigWithExisting({
-    enabled: true,
-    provider: 'telegram',
-    url: editedMasked
-  }, existingStored);
+  const partialEditRes = webhook.mergeWebhookConfigWithExisting(
+    {
+      enabled: true,
+      provider: 'telegram',
+      url: editedMasked
+    },
+    existingStored
+  );
   assert.equal(partialEditRes.ok, false, '部分编辑掩码 URL 绝不可静默保存旧 URL');
   assert.equal(partialEditRes.code, 'masked_without_existing');
 
@@ -435,20 +518,28 @@ test('V21-P0-2b (4): 非压缩 IPv6 回环/IPv4 映射地址与阿里云/AWS IPv
     res.end('Forbidden');
   });
   try {
-    const httpErrRes = await webhook.sendWebhookNotification({
-      enabled: true,
-      provider: 'generic',
-      url: `${slowOrErrSrv.baseUrl}/status-403`
-    }, { event: 'test_ping' }, { maxRetries: 0 });
+    const httpErrRes = await webhook.sendWebhookNotification(
+      {
+        enabled: true,
+        provider: 'generic',
+        url: `${slowOrErrSrv.baseUrl}/status-403`
+      },
+      { event: 'test_ping' },
+      { maxRetries: 0 }
+    );
     assert.equal(httpErrRes.ok, false);
     assert.equal(httpErrRes.code, 'http_status');
     assert.equal(httpErrRes.statusCode, 403);
 
-    const timeoutRes = await webhook.sendWebhookNotification({
-      enabled: true,
-      provider: 'generic',
-      url: `${slowOrErrSrv.baseUrl}/timeout`
-    }, { event: 'test_ping' }, { maxRetries: 0, timeoutMs: 80 });
+    const timeoutRes = await webhook.sendWebhookNotification(
+      {
+        enabled: true,
+        provider: 'generic',
+        url: `${slowOrErrSrv.baseUrl}/timeout`
+      },
+      { event: 'test_ping' },
+      { maxRetries: 0, timeoutMs: 80 }
+    );
     assert.equal(timeoutRes.ok, false);
     assert.equal(timeoutRes.code, 'timeout');
   } finally {
@@ -460,7 +551,9 @@ test('V21-P0-2b (4): 非压缩 IPv6 回环/IPv4 映射地址与阿里云/AWS IPv
   const localeBundles = {};
   for (const fn of fs.readdirSync(localesDir)) {
     if (fn.endsWith('.json')) {
-      localeBundles[fn.replace(/\.json$/, '')] = JSON.parse(fs.readFileSync(path.join(localesDir, fn), 'utf8'));
+      localeBundles[fn.replace(/\.json$/, '')] = JSON.parse(
+        fs.readFileSync(path.join(localesDir, fn), 'utf8')
+      );
     }
   }
   assert.ok(
@@ -470,7 +563,18 @@ test('V21-P0-2b (4): 非压缩 IPv6 回环/IPv4 映射地址与阿里云/AWS IPv
 
   const i18nCode = fs.readFileSync(i18nPath, 'utf8');
   const ctx = {
-    Object, Array, String, Number, Boolean, Set, Map, RegExp, Math, JSON, Date, console,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    Set,
+    Map,
+    RegExp,
+    Math,
+    JSON,
+    Date,
+    console,
     currentPanelLanguage: 'en',
     AG_LOCALE_BUNDLES: localeBundles,
     window: { AG_LOCALE_BUNDLES: localeBundles },
@@ -478,7 +582,10 @@ test('V21-P0-2b (4): 非压缩 IPv6 回环/IPv4 映射地址与阿里云/AWS IPv
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(`${i18nCode}\n;globalThis.__resolveWhErr = resolveWebhookErrorText; globalThis.__langs = PANEL_LANGUAGES;`, ctx);
+  vm.runInContext(
+    `${i18nCode}\n;globalThis.__resolveWhErr = resolveWebhookErrorText; globalThis.__langs = PANEL_LANGUAGES;`,
+    ctx
+  );
 
   const errorCodesToVerify = [
     { code: 'empty_url' },
@@ -496,18 +603,39 @@ test('V21-P0-2b (4): 非压缩 IPv6 回环/IPv4 映射地址与阿里云/AWS IPv
     .filter((c) => !['zh-CN', 'zh-TW', 'ja'].includes(c));
   for (const langCode of nonCjkLangs) {
     for (const sample of errorCodesToVerify) {
-      const msg = ctx.__resolveWhErr({ ok: false, ...sample, error: '启用 Webhook 通知前请先填写有效的通知地址' }, langCode);
-      assert.ok(msg && !msg.startsWith('ns.webhook.'), `${langCode} / ${sample.code} 必须解析出有效译文`);
-      assert.equal(/[\u4e00-\u9fff]/.test(msg), false, `${langCode} / ${sample.code} 严禁泄漏中文汉字: ${msg}`);
+      const msg = ctx.__resolveWhErr(
+        { ok: false, ...sample, error: '启用 Webhook 通知前请先填写有效的通知地址' },
+        langCode
+      );
+      assert.ok(
+        msg && !msg.startsWith('ns.webhook.'),
+        `${langCode} / ${sample.code} 必须解析出有效译文`
+      );
+      assert.equal(
+        /[\u4e00-\u9fff]/.test(msg),
+        false,
+        `${langCode} / ${sample.code} 严禁泄漏中文汉字: ${msg}`
+      );
     }
   }
 
-  const hostSettingsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'), 'utf8');
-  assert.ok(hostSettingsSrc.includes('let cur = target;'), 'focusAndScrollTarget 必须从 target 自身开始向上展开 <details>');
-  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  const saveWebhookBlock = mainSrc.slice(mainSrc.indexOf("actionName === 'saveWebhook'"), mainSrc.indexOf("actionName === 'testWebhook'"));
+  const hostSettingsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'),
+    'utf8'
+  );
   assert.ok(
-    saveWebhookBlock.includes('renderAccountsOverviewSection();') && saveWebhookBlock.lastIndexOf('syncHostSettingsUi();') > saveWebhookBlock.indexOf('renderAccountsOverviewSection();'),
+    hostSettingsSrc.includes('let cur = target;'),
+    'focusAndScrollTarget 必须从 target 自身开始向上展开 <details>'
+  );
+  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
+  const saveWebhookBlock = mainSrc.slice(
+    mainSrc.indexOf("actionName === 'saveWebhook'"),
+    mainSrc.indexOf("actionName === 'testWebhook'")
+  );
+  assert.ok(
+    saveWebhookBlock.includes('renderAccountsOverviewSection();') &&
+      saveWebhookBlock.lastIndexOf('syncHostSettingsUi();') >
+        saveWebhookBlock.indexOf('renderAccountsOverviewSection();'),
     'saveWebhook 完成后必须显式调用 syncHostSettingsUi() 即时刷新掩码与状态胶囊'
   );
 });

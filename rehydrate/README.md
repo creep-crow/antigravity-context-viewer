@@ -32,15 +32,15 @@
 
 ## 环境变量说明
 
-| 变量名 | 默认值 | 说明 |
-| --- | --- | --- |
-| `AGY_REHYDRATE_MAX_BYTES` | `45000` | 注入内容的 UTF-8 字节上限（钳制范围 `4096`–`48000`，对齐宿主约 48 KiB 上限） |
-| `AGY_REHYDRATE_FORK_MODE` | `explicit` | 可选 `/fork` 衔接模式：`explicit` 仅在用户手动维护 `<brain>/fork_lineage.json`（或首条记录含显式父 ID）时生效；`off` 关闭 |
-| `AGY_REHYDRATE_MAX_PARENT_WAITS` | `2` | `/fork` 父会话日志尚未落盘 `K - 1` 步时的最大等待轮次 |
-| `AGY_REHYDRATE_RESTORE_FILES` | `1` | 设为 `0` 时禁用第 3、4 节的规范文档与工作区文件恢复 |
-| `AGY_REHYDRATE_ALLOW_DIRS` | 空 | 额外允许恢复文件的工作区目录列表（以系统路径分隔符分隔） |
-| `AGY_REHYDRATE_INCLUDE_CMD` | `0` | 设为 `1` 时在 `run_command` 摘要中附带具体命令行（仍执行脱敏） |
-| `AGY_REHYDRATE_REDACT_FILES` | `1` | 设为 `0` 时关闭恢复文件内容中的内联凭据脱敏 |
+| 变量名                           | 默认值     | 说明                                                                                                                      |
+| -------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `AGY_REHYDRATE_MAX_BYTES`        | `45000`    | 注入内容的 UTF-8 字节上限（钳制范围 `4096`–`48000`，对齐宿主约 48 KiB 上限）                                              |
+| `AGY_REHYDRATE_FORK_MODE`        | `explicit` | 可选 `/fork` 衔接模式：`explicit` 仅在用户手动维护 `<brain>/fork_lineage.json`（或首条记录含显式父 ID）时生效；`off` 关闭 |
+| `AGY_REHYDRATE_MAX_PARENT_WAITS` | `2`        | `/fork` 父会话日志尚未落盘 `K - 1` 步时的最大等待轮次                                                                     |
+| `AGY_REHYDRATE_RESTORE_FILES`    | `1`        | 设为 `0` 时禁用第 3、4 节的规范文档与工作区文件恢复                                                                       |
+| `AGY_REHYDRATE_ALLOW_DIRS`       | 空         | 额外允许恢复文件的工作区目录列表（以系统路径分隔符分隔）                                                                  |
+| `AGY_REHYDRATE_INCLUDE_CMD`      | `0`        | 设为 `1` 时在 `run_command` 摘要中附带具体命令行（仍执行脱敏）                                                            |
+| `AGY_REHYDRATE_REDACT_FILES`     | `1`        | 设为 `0` 时关闭恢复文件内容中的内联凭据脱敏                                                                               |
 
 ## 安全与边界说明
 

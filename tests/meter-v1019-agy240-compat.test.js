@@ -33,7 +33,10 @@ function createFakeWinSlottedCredStore({ homeDir, appDataDir }) {
     return val ? JSON.parse(JSON.stringify(val)) : null;
   };
   baseStore.writeWindowsSystemCredential = (payloadObj, account = 'antigravity') => {
-    const parsed = typeof payloadObj === 'string' ? JSON.parse(payloadObj) : JSON.parse(JSON.stringify(payloadObj));
+    const parsed =
+      typeof payloadObj === 'string'
+        ? JSON.parse(payloadObj)
+        : JSON.parse(JSON.stringify(payloadObj));
     winSlots.set(account, parsed);
     return { ok: true, account };
   };
@@ -45,7 +48,8 @@ function createFakeWinSlottedCredStore({ homeDir, appDataDir }) {
 }
 
 test('Windows URL 打开器首选 rundll32.exe 且 100% 保留 OAuth 多参数 & 零截断，失败时降级 PowerShell env 传参', () => {
-  const oauthUrl = 'https://accounts.google.com/o/oauth2/auth?client_id=1071006060591-demo.apps.googleusercontent.com&redirect_uri=http%3A%2F%2F127.0.0.1%3A51121&response_type=code&scope=email+profile&access_type=offline&prompt=select_account+consent&state=abc123def456';
+  const oauthUrl =
+    'https://accounts.google.com/o/oauth2/auth?client_id=1071006060591-demo.apps.googleusercontent.com&redirect_uri=http%3A%2F%2F127.0.0.1%3A51121&response_type=code&scope=email+profile&access_type=offline&prompt=select_account+consent&state=abc123def456';
 
   const calls = [];
   const fakeSpawn = (cmd, args, opts) => {
@@ -90,8 +94,22 @@ test('Windows URL 打开器首选 rundll32.exe 且 100% 保留 OAuth 多参数 &
   assert.equal(fallbackCalls[1].opts.env.AG_OPEN_URL, oauthUrl);
   assert.ok(fallbackCalls[1].args.includes('Start-Process -FilePath $env:AG_OPEN_URL'));
 
-  assert.equal(openExternalUrlWithOsFallback('javascript:alert(1)', { platform: 'win32', electronShell: null, spawn: fakeSpawn }), false);
-  assert.equal(openExternalUrlWithOsFallback('https://accounts.google.com/o/oauth2/auth\r\n&calc.exe', { platform: 'win32', electronShell: null, spawn: fakeSpawn }), false);
+  assert.equal(
+    openExternalUrlWithOsFallback('javascript:alert(1)', {
+      platform: 'win32',
+      electronShell: null,
+      spawn: fakeSpawn
+    }),
+    false
+  );
+  assert.equal(
+    openExternalUrlWithOsFallback('https://accounts.google.com/o/oauth2/auth\r\n&calc.exe', {
+      platform: 'win32',
+      electronShell: null,
+      spawn: fakeSpawn
+    }),
+    false
+  );
 });
 
 test('startOAuthLogin 透传给 openExternal 的 URL 完整包含 response_type=code 等全部多重 & 参数', async () => {
@@ -107,12 +125,13 @@ test('startOAuthLogin 透传给 openExternal 的 URL 完整包含 response_type=
           return {
             ok: true,
             status: 200,
-            text: async () => JSON.stringify({
-              access_token: 'acc_tok_oauth_ok',
-              refresh_token: 'ref_tok_oauth_ok',
-              expires_in: 3600,
-              id_token: ''
-            })
+            text: async () =>
+              JSON.stringify({
+                access_token: 'acc_tok_oauth_ok',
+                refresh_token: 'ref_tok_oauth_ok',
+                expires_in: 3600,
+                id_token: ''
+              })
           };
         }
         return {
@@ -132,14 +151,19 @@ test('startOAuthLogin 透传给 openExternal 的 URL 完整包含 response_type=
         const redirectUri = parsed.searchParams.get('redirect_uri');
         const state = parsed.searchParams.get('state');
         setTimeout(() => {
-          http.get(`${redirectUri}?code=fake_auth_code&state=${encodeURIComponent(state)}`).on('error', () => {});
+          http
+            .get(`${redirectUri}?code=fake_auth_code&state=${encodeURIComponent(state)}`)
+            .on('error', () => {});
         }, 30);
       }
     });
 
     assert.equal(res.ok, true);
     const parsedOpen = new URL(openedUrl);
-    assert.equal(parsedOpen.searchParams.get('client_id'), '1071006060591-testclient.apps.googleusercontent.com');
+    assert.equal(
+      parsedOpen.searchParams.get('client_id'),
+      '1071006060591-testclient.apps.googleusercontent.com'
+    );
     assert.equal(parsedOpen.searchParams.get('response_type'), 'code');
     assert.equal(parsedOpen.searchParams.get('access_type'), 'offline');
     assert.ok(parsedOpen.searchParams.get('redirect_uri').startsWith('http://127.0.0.1:'));
@@ -196,7 +220,10 @@ test('Antigravity 2.40.0 双槽位 slottedTokenStorage: Unified 激活态切 Cla
       credentialStore: credStore,
       now: () => fakeNowMs,
       getHostProcessPid: () => currentHostPid,
-      getHostUserStatus: async () => ({ email: activeHostEmail, name: activeHostEmail.split('@')[0] })
+      getHostUserStatus: async () => ({
+        email: activeHostEmail,
+        name: activeHostEmail.split('@')[0]
+      })
     });
 
     const impA = await mgr.importFromCurrentClient();
@@ -223,11 +250,27 @@ test('Antigravity 2.40.0 双槽位 slottedTokenStorage: Unified 激活态切 Cla
     assert.equal(applyClassicB.ok, true);
     assert.equal(applyClassicB.targetSlot, 'classic');
     assert.equal(applyClassicB.stepResults.desktopDb.reason, 'hub_keyring_only');
-    assert.equal(fs.existsSync(unifiedFlagPath), false, '切换到 Classic 后必须移除 -unified-session 标志文件');
-    assert.equal(winSlots.has('antigravity-unified'), false, '切换到 Classic 后必须清理 antigravity-unified 槽位');
+    assert.equal(
+      fs.existsSync(unifiedFlagPath),
+      false,
+      '切换到 Classic 后必须移除 -unified-session 标志文件'
+    );
+    assert.equal(
+      winSlots.has('antigravity-unified'),
+      false,
+      '切换到 Classic 后必须清理 antigravity-unified 槽位'
+    );
     assert.equal(winSlots.get('antigravity')?.id_token_email, 'beta@example.com');
-    assert.equal(Object.prototype.hasOwnProperty.call(winSlots.get('antigravity'), 'unified'), false, 'Classic 槽位不应附加 unified 字段');
-    assert.equal(Object.prototype.hasOwnProperty.call(winSlots.get('antigravity'), 'writer_id'), false, 'Classic 槽位不应附加 writer_id 字段');
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(winSlots.get('antigravity'), 'unified'),
+      false,
+      'Classic 槽位不应附加 unified 字段'
+    );
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(winSlots.get('antigravity'), 'writer_id'),
+      false,
+      'Classic 槽位不应附加 writer_id 字段'
+    );
     const syncedAppStorage = JSON.parse(fs.readFileSync(appStoragePath, 'utf8'));
     assert.equal(syncedAppStorage['agy.onboarding.lastLoginUsername'], 'beta@example.com');
     assert.equal(syncedAppStorage['agy.theme'], 'dark');
@@ -238,21 +281,26 @@ test('Antigravity 2.40.0 双槽位 slottedTokenStorage: Unified 激活态切 Cla
     assert.equal(fs.existsSync(unifiedFlagPath), true, '回滚必须恢复 -unified-session 标志文件');
     assert.equal(winSlots.has('antigravity'), false, '回滚必须清除新写入的 classic 槽位');
     assert.equal(winSlots.get('antigravity-unified')?.id_token_email, 'alpha@example.com');
-    assert.equal(JSON.parse(fs.readFileSync(appStoragePath, 'utf8'))['agy.onboarding.lastLoginUsername'], 'alpha@example.com');
+    assert.equal(
+      JSON.parse(fs.readFileSync(appStoragePath, 'utf8'))['agy.onboarding.lastLoginUsername'],
+      'alpha@example.com'
+    );
 
     const impB = mgr.importFromCockpitBackupJson({
       schema: 'cockpit-tools.data-transfer',
       accounts: {
         platforms: {
           antigravity: {
-            exported_data: [{
-              email: 'beta@example.com',
-              name: 'Beta',
-              access_token: 'acc_classic_b',
-              refresh_token: 'ref_classic_b',
-              expiry: new Date(Date.now() + 3600000).toISOString(),
-              oauth_client_key: 'antigravity_default'
-            }]
+            exported_data: [
+              {
+                email: 'beta@example.com',
+                name: 'Beta',
+                access_token: 'acc_classic_b',
+                refresh_token: 'ref_classic_b',
+                expiry: new Date(Date.now() + 3600000).toISOString(),
+                oauth_client_key: 'antigravity_default'
+              }
+            ]
           }
         }
       }
@@ -270,8 +318,16 @@ test('Antigravity 2.40.0 双槽位 slottedTokenStorage: Unified 激活态切 Cla
     assert.equal(swToB.restartPending, true);
     assert.equal(fs.existsSync(unifiedFlagPath), false);
     assert.equal(winSlots.get('antigravity')?.id_token_email, 'beta@example.com');
-    assert.equal(Object.prototype.hasOwnProperty.call(winSlots.get('antigravity'), 'unified'), false, 'Classic 槽位不应附加 unified 字段');
-    assert.equal(Object.prototype.hasOwnProperty.call(winSlots.get('antigravity'), 'writer_id'), false, 'Classic 槽位不应附加 writer_id 字段');
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(winSlots.get('antigravity'), 'unified'),
+      false,
+      'Classic 槽位不应附加 unified 字段'
+    );
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(winSlots.get('antigravity'), 'writer_id'),
+      false,
+      'Classic 槽位不应附加 writer_id 字段'
+    );
 
     currentHostPid = 41002;
     activeHostEmail = 'beta@example.com';
@@ -280,7 +336,10 @@ test('Antigravity 2.40.0 双槽位 slottedTokenStorage: Unified 激活态切 Cla
     assert.equal(detB.email, 'beta@example.com');
     const ovB = mgr.getOverviewState({ nowMs: fakeNowMs });
     assert.equal(ovB.activeAccountEmail, 'beta@example.com');
-    assert.equal(ovB.accounts.some(a => a.pendingRestartTarget), false);
+    assert.equal(
+      ovB.accounts.some((a) => a.pendingRestartTarget),
+      false
+    );
 
     const swToA = await mgr.switchActiveAccount('alpha@example.com', {
       skipTokenRefresh: true,
@@ -290,19 +349,35 @@ test('Antigravity 2.40.0 双槽位 slottedTokenStorage: Unified 激活态切 Cla
       nowMs: fakeNowMs
     });
     assert.equal(swToA.ok, true);
-    assert.equal(fs.existsSync(unifiedFlagPath), true, '切回 Unified 账号后必须置位 -unified-session 标志文件');
+    assert.equal(
+      fs.existsSync(unifiedFlagPath),
+      true,
+      '切回 Unified 账号后必须置位 -unified-session 标志文件'
+    );
     const writtenUnifiedA = winSlots.get('antigravity-unified');
     assert.equal(writtenUnifiedA?.id_token_email, 'alpha@example.com');
     assert.equal(writtenUnifiedA?.unified, true, '切回 Unified 账号必须写入 unified: true');
-    assert.match(String(writtenUnifiedA?.writer_id || ''), /^[A-Za-z0-9_-]{43}$/, '切回 Unified 账号必须写入 43 字符 base64url writer_id');
-    assert.equal(writtenUnifiedA?.writer_id, initialWriterId, '从原生 Unified 凭据导入的合法 writer_id 应在切回时保留');
+    assert.match(
+      String(writtenUnifiedA?.writer_id || ''),
+      /^[A-Za-z0-9_-]{43}$/,
+      '切回 Unified 账号必须写入 43 字符 base64url writer_id'
+    );
+    assert.equal(
+      writtenUnifiedA?.writer_id,
+      initialWriterId,
+      '从原生 Unified 凭据导入的合法 writer_id 应在切回时保留'
+    );
     assert.equal(winSlots.has('antigravity'), false);
 
     currentHostPid = 41003;
     activeHostEmail = 'beta@example.com';
     fakeNowMs += 25000;
     const ovStale = mgr.getOverviewState({ nowMs: fakeNowMs });
-    assert.equal(ovStale.accounts.some(a => a.pendingRestartTarget), false, '新 hostPid 重启后仍为旧账号时 getOverviewState 必须收敛清除待重启标记');
+    assert.equal(
+      ovStale.accounts.some((a) => a.pendingRestartTarget),
+      false,
+      '新 hostPid 重启后仍为旧账号时 getOverviewState 必须收敛清除待重启标记'
+    );
     assert.equal(ovStale.autoSwitchStatus.lastResult.restartPending, false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -312,7 +387,12 @@ test('Antigravity 2.40.0 双槽位 slottedTokenStorage: Unified 激活态切 Cla
 test('Windows 非系统盘安装路径自动纳入 resolveAntigravityRoots 白名单，确保重启语言服务精确命中', () => {
   const enhanceMod = require('../lib/meter-enhance');
   assert.equal(typeof enhanceMod._resolveAntigravityRootsForTest, 'function');
-  const customExe = path.join('D:\\CustomApps\\Antigravity', 'resources', 'bin', 'language_server.exe');
+  const customExe = path.join(
+    'D:\\CustomApps\\Antigravity',
+    'resources',
+    'bin',
+    'language_server.exe'
+  );
   const roots = enhanceMod._resolveAntigravityRootsForTest({
     hostDir: 'D:\\CustomApps\\Antigravity',
     targets: [{ id: 'desktop', label: 'Desktop', path: customExe }]

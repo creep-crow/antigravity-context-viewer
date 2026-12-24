@@ -68,9 +68,14 @@ function createSelfSignedHostCert(hostname) {
   };
   const utc = (d) => {
     const pad = (n) => String(n).padStart(2, '0');
-    const str = String(d.getUTCFullYear()).slice(-2) +
-      pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) +
-      pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
+    const str =
+      String(d.getUTCFullYear()).slice(-2) +
+      pad(d.getUTCMonth() + 1) +
+      pad(d.getUTCDate()) +
+      pad(d.getUTCHours()) +
+      pad(d.getUTCMinutes()) +
+      pad(d.getUTCSeconds()) +
+      'Z';
     return tlv(0x17, Buffer.from(str, 'ascii'));
   };
 
@@ -82,7 +87,7 @@ function createSelfSignedHostCert(hostname) {
   const sanExt = seq(oid([2, 5, 29, 17]), tlv(0x04, sanVal));
   const exts = tlv(0xa3, seq(sanExt));
   const serial = crypto.randomBytes(8);
-  serial[0] = (serial[0] & 0x7f) || 0x01;
+  serial[0] = serial[0] & 0x7f || 0x01;
 
   const tbs = seq(
     tlv(0xa0, intBuf(2)),
@@ -96,7 +101,10 @@ function createSelfSignedHostCert(hostname) {
   );
   const sig = crypto.sign('sha256', tbs, privateKey);
   const certDer = seq(tbs, sha256WithRsaAlg, bitStr(sig));
-  const b64 = certDer.toString('base64').match(/.{1,64}/g).join('\n');
+  const b64 = certDer
+    .toString('base64')
+    .match(/.{1,64}/g)
+    .join('\n');
   return {
     key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
     cert: `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`
@@ -136,10 +144,14 @@ function startLocalConnectProxy() {
           clientSock.pipe(upstream);
         });
         upstream.on('error', () => {
-          try { clientSock.destroy(); } catch { }
+          try {
+            clientSock.destroy();
+          } catch {}
         });
         clientSock.on('error', () => {
-          try { upstream.destroy(); } catch { }
+          try {
+            upstream.destroy();
+          } catch {}
         });
       };
       clientSock.on('data', onData);
@@ -149,13 +161,16 @@ function startLocalConnectProxy() {
         server,
         port: server.address().port,
         connectTargets,
-        close: () => new Promise((r) => {
-          for (const sock of activeSockets) {
-            try { sock.destroy(); } catch { }
-          }
-          activeSockets.clear();
-          server.close(r);
-        })
+        close: () =>
+          new Promise((r) => {
+            for (const sock of activeSockets) {
+              try {
+                sock.destroy();
+              } catch {}
+            }
+            activeSockets.clear();
+            server.close(r);
+          })
       });
     });
   });
@@ -176,7 +191,9 @@ function startLocalTlsUpstream(certPair) {
         res.end(body);
         return;
       }
-      const payload = JSON.stringify([{ tag_name: 'v9.9.9', draft: false, prerelease: false, body: 'proxy ok', assets: [] }]);
+      const payload = JSON.stringify([
+        { tag_name: 'v9.9.9', draft: false, prerelease: false, body: 'proxy ok', assets: [] }
+      ]);
       res.writeHead(200, {
         'Content-Type': 'application/json',
         'Content-Length': String(Buffer.byteLength(payload)),
@@ -189,10 +206,11 @@ function startLocalTlsUpstream(certPair) {
         server,
         port: server.address().port,
         getRequestCount: () => requestCount,
-        close: () => new Promise((r) => {
-          if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
-          server.close(r);
-        })
+        close: () =>
+          new Promise((r) => {
+            if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+            server.close(r);
+          })
       });
     });
   });
@@ -304,44 +322,49 @@ test('Issue #530 2: requestGithubUrl 真实本地 HTTP CONNECT 隧道自定义�
     assert.equal(proxy.connectTargets.length, 2);
 
     await assert.rejects(
-      () => requestGithubUrl(targetUrl, {
-        updateProxyMode: 'custom',
-        proxyUrl: 'ftp://127.0.0.1:7890',
-        noProxy: '',
-        rejectUnauthorized: false,
-        proxyConfigOptions: emptyPluginCfg
-      }),
+      () =>
+        requestGithubUrl(targetUrl, {
+          updateProxyMode: 'custom',
+          proxyUrl: 'ftp://127.0.0.1:7890',
+          noProxy: '',
+          rejectUnauthorized: false,
+          proxyConfigOptions: emptyPluginCfg
+        }),
       /代理地址/
     );
 
     await assert.rejects(
-      () => requestGithubUrl(targetUrl, {
-        updateProxyMode: 'custom',
-        proxyUrl: '',
-        noProxy: '',
-        rejectUnauthorized: false,
-        proxyConfigOptions: emptyPluginCfg
-      }),
+      () =>
+        requestGithubUrl(targetUrl, {
+          updateProxyMode: 'custom',
+          proxyUrl: '',
+          noProxy: '',
+          rejectUnauthorized: false,
+          proxyConfigOptions: emptyPluginCfg
+        }),
       /不能为空/
     );
 
     await assert.rejects(
-      () => requestGithubUrl(targetUrl, {
-        updateProxyMode: 'custom',
-        proxyUrl: `http://127.0.0.1:${deadPort}`,
-        noProxy: '',
-        rejectUnauthorized: false,
-        proxyConfigOptions: emptyPluginCfg,
-        timeout: 1500
-      }),
-      (err) => Boolean(err && err.diagnostics && err.diagnostics.timeoutPhase === 'proxy_tunnel_connect')
+      () =>
+        requestGithubUrl(targetUrl, {
+          updateProxyMode: 'custom',
+          proxyUrl: `http://127.0.0.1:${deadPort}`,
+          noProxy: '',
+          rejectUnauthorized: false,
+          proxyConfigOptions: emptyPluginCfg,
+          timeout: 1500
+        }),
+      (err) =>
+        Boolean(err && err.diagnostics && err.diagnostics.timeoutPhase === 'proxy_tunnel_connect')
     );
 
-    const mockRegExec = () => [
-      'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings',
-      '    ProxyEnable    REG_DWORD    0x1',
-      `    ProxyServer    REG_SZ    127.0.0.1:${proxy.port}`
-    ].join('\r\n');
+    const mockRegExec = () =>
+      [
+        'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings',
+        '    ProxyEnable    REG_DWORD    0x1',
+        `    ProxyServer    REG_SZ    127.0.0.1:${proxy.port}`
+      ].join('\r\n');
 
     const autoSysBody = await requestGithubUrl(targetUrl, {
       updateProxyMode: 'auto',
@@ -460,13 +483,15 @@ test('Issue #530 3: fetchOfficialReleasesWithFallback、resolveAssetsForWebRelea
   let cacheFetchCount = 0;
   const cacheFetcher = async (_url, opts) => {
     cacheFetchCount += 1;
-    return JSON.stringify([{
-      tag_name: 'v2.1.0',
-      draft: false,
-      prerelease: false,
-      body: `proxy=${opts.updateProxyMode}:${opts.proxyUrl || ''}`,
-      assets: []
-    }]);
+    return JSON.stringify([
+      {
+        tag_name: 'v2.1.0',
+        draft: false,
+        prerelease: false,
+        body: `proxy=${opts.updateProxyMode}:${opts.proxyUrl || ''}`,
+        assets: []
+      }
+    ]);
   };
   const r1 = await checkUpdateAsync({
     currentVersion: '1.1.28',
@@ -497,21 +522,23 @@ test('Issue #530 3: fetchOfficialReleasesWithFallback、resolveAssetsForWebRelea
   const applyFetcher = async (url, opts) => {
     directFetchCalls.push({ url, opts });
     if (url === OFFICIAL_RELEASES_API) {
-      return JSON.stringify([{
-        tag_name: 'v2.2.0',
-        draft: false,
-        prerelease: false,
-        assets: [
-          {
-            name: 'checksums.txt',
-            browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v2.2.0/checksums.txt`
-          },
-          {
-            name: pkgName,
-            browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v2.2.0/${pkgName}`
-          }
-        ]
-      }]);
+      return JSON.stringify([
+        {
+          tag_name: 'v2.2.0',
+          draft: false,
+          prerelease: false,
+          assets: [
+            {
+              name: 'checksums.txt',
+              browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v2.2.0/checksums.txt`
+            },
+            {
+              name: pkgName,
+              browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v2.2.0/${pkgName}`
+            }
+          ]
+        }
+      ]);
     }
     if (opts && opts.streamTo) {
       if (url.endsWith('checksums.txt')) {
@@ -613,28 +640,34 @@ test('Issue #530 4: live-host /check-update 与 /apply-update 及 sidecar 白名
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
 
-  const postRoute = (route, body) => new Promise((resolve, reject) => {
-    const raw = JSON.stringify(body);
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: route,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(raw),
-        Origin: testOrigin,
-        'X-AG-Context-Token': token,
-        Connection: 'close'
-      }
-    }, (res) => {
-      let data = '';
-      res.on('data', c => { data += c; });
-      res.on('end', () => resolve(JSON.parse(data)));
+  const postRoute = (route, body) =>
+    new Promise((resolve, reject) => {
+      const raw = JSON.stringify(body);
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: route,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(raw),
+            Origin: testOrigin,
+            'X-AG-Context-Token': token,
+            Connection: 'close'
+          }
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (c) => {
+            data += c;
+          });
+          res.on('end', () => resolve(JSON.parse(data)));
+        }
+      );
+      req.on('error', reject);
+      req.end(raw);
     });
-    req.on('error', reject);
-    req.end(raw);
-  });
 
   try {
     const applyResp = await postRoute('/apply-update', {
@@ -661,8 +694,14 @@ test('Issue #530 4: live-host /check-update 与 /apply-update 及 sidecar 白名
 
 test('Issue #530 5: 双端设置页 UI 控件挂载、模式显隐、Enter/change 提交与实时传参校验', () => {
   const ctxUiMod = require('../src/renderer/context-settings-ui');
-  const hostSettingsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'), 'utf8');
-  const templateHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
+  const hostSettingsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'),
+    'utf8'
+  );
+  const templateHtml = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+    'utf8'
+  );
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
 
   assert.match(templateHtml, /id="update-proxy-mode-group"/);
@@ -695,15 +734,34 @@ test('Issue #530 5: 双端设置页 UI 控件挂载、模式显隐、Enter/chang
       className: attrs.className || '',
       attrs: { ...attrs },
       classList: {
-        _set: new Set(String(attrs.className || '').split(/\s+/).filter(Boolean)),
-        toggle(c, on) { if (on) this._set.add(c); else this._set.delete(c); },
-        contains(c) { return this._set.has(c); },
-        add(c) { this._set.add(c); },
-        remove(c) { this._set.delete(c); }
+        _set: new Set(
+          String(attrs.className || '')
+            .split(/\s+/)
+            .filter(Boolean)
+        ),
+        toggle(c, on) {
+          if (on) this._set.add(c);
+          else this._set.delete(c);
+        },
+        contains(c) {
+          return this._set.has(c);
+        },
+        add(c) {
+          this._set.add(c);
+        },
+        remove(c) {
+          this._set.delete(c);
+        }
       },
-      getAttribute(k) { return this.attrs[k] ?? null; },
-      setAttribute(k, v) { this.attrs[k] = String(v); },
-      removeAttribute(k) { delete this.attrs[k]; },
+      getAttribute(k) {
+        return this.attrs[k] ?? null;
+      },
+      setAttribute(k, v) {
+        this.attrs[k] = String(v);
+      },
+      removeAttribute(k) {
+        delete this.attrs[k];
+      },
       addEventListener(ev, fn) {
         if (!listeners.has(id)) listeners.set(id, {});
         const map = listeners.get(id);
@@ -738,10 +796,10 @@ test('Issue #530 5: 双端设置页 UI 控件挂载、模式显隐、Enter/chang
       return [];
     },
     getAttribute: () => null,
-    setAttribute: () => { },
-    addEventListener: () => { },
-    removeEventListener: () => { },
-    classList: { toggle: () => { }, contains: () => false }
+    setAttribute: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    classList: { toggle: () => {}, contains: () => false }
   };
 
   const emitted = [];
@@ -766,7 +824,19 @@ test('Issue #530 5: 双端设置页 UI 控件挂载、模式显隐、Enter/chang
 
   urlInp.value = '127.0.0.1:10809';
   urlInp.dispatch('input', {});
-  urlInp.dispatch('keydown', { key: 'Enter', preventDefault: () => { } });
-  assert.equal(emitted.some(e => e.key === 'updateProxyUrl' && e.val === '127.0.0.1:10809' && e.meta?.eventType === 'input'), true);
-  assert.equal(emitted.some(e => e.key === 'updateProxyUrl' && e.val === '127.0.0.1:10809' && e.meta?.eventType === 'commit'), true);
+  urlInp.dispatch('keydown', { key: 'Enter', preventDefault: () => {} });
+  assert.equal(
+    emitted.some(
+      (e) =>
+        e.key === 'updateProxyUrl' && e.val === '127.0.0.1:10809' && e.meta?.eventType === 'input'
+    ),
+    true
+  );
+  assert.equal(
+    emitted.some(
+      (e) =>
+        e.key === 'updateProxyUrl' && e.val === '127.0.0.1:10809' && e.meta?.eventType === 'commit'
+    ),
+    true
+  );
 });

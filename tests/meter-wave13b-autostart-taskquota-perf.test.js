@@ -91,8 +91,18 @@ function makeTaskEntry({
         status: 'observed',
         deltaPp: delta5h,
         settled: true,
-        before: { remainingFraction: 0.9, remainingPct: 90, sampledAtMs: 1796000000000, source: 'host_quota_summary' },
-        after: { remainingFraction: Number((0.9 - delta5h / 100).toFixed(6)), remainingPct: Number((90 - delta5h).toFixed(4)), sampledAtMs: 1796000015000, source: 'host_quota_summary' }
+        before: {
+          remainingFraction: 0.9,
+          remainingPct: 90,
+          sampledAtMs: 1796000000000,
+          source: 'host_quota_summary'
+        },
+        after: {
+          remainingFraction: Number((0.9 - delta5h / 100).toFixed(6)),
+          remainingPct: Number((90 - delta5h).toFixed(4)),
+          sampledAtMs: 1796000015000,
+          source: 'host_quota_summary'
+        }
       },
       weekly: {
         windowKey: 'weekly',
@@ -100,8 +110,18 @@ function makeTaskEntry({
         status: 'observed',
         deltaPp: delta7d,
         settled: true,
-        before: { remainingFraction: 0.85, remainingPct: 85, sampledAtMs: 1796000000000, source: 'host_quota_summary' },
-        after: { remainingFraction: Number((0.85 - delta7d / 100).toFixed(6)), remainingPct: Number((85 - delta7d).toFixed(4)), sampledAtMs: 1796000015000, source: 'host_quota_summary' }
+        before: {
+          remainingFraction: 0.85,
+          remainingPct: 85,
+          sampledAtMs: 1796000000000,
+          source: 'host_quota_summary'
+        },
+        after: {
+          remainingFraction: Number((0.85 - delta7d / 100).toFixed(6)),
+          remainingPct: Number((85 - delta7d).toFixed(4)),
+          sampledAtMs: 1796000015000,
+          source: 'host_quota_summary'
+        }
       }
     },
     ...extra
@@ -134,13 +154,21 @@ test('W13-B-1: 自启探测默认 5000ms 短 TTL 缓存命中、深拷贝防污�
   r1.command = 'tampered';
   r1.extraInjected = { evil: true };
 
-  const r2 = autostart.getAutostartStatus({ platform: 'win32', exec: regExec, _now: () => nowMs + 4999 });
+  const r2 = autostart.getAutostartStatus({
+    platform: 'win32',
+    exec: regExec,
+    _now: () => nowMs + 4999
+  });
   assert.equal(queryCount, 1, '4999ms 仍在 5000ms TTL 窗口内，应命中缓存');
   assert.equal(r2.enabled, true, '缓存返回必须为深拷贝，不得被外部篡改污染');
   assert.match(r2.command, /cli\.js watch/);
   assert.equal('extraInjected' in r2, false);
 
-  const r3 = autostart.getAutostartStatus({ platform: 'win32', exec: regExec, _now: () => nowMs + 5000 });
+  const r3 = autostart.getAutostartStatus({
+    platform: 'win32',
+    exec: regExec,
+    _now: () => nowMs + 5000
+  });
   assert.equal(queryCount, 2, '达到 5000ms TTL 上限后应重新发起底层查询');
   assert.equal(r3.enabled, true);
 
@@ -175,7 +203,11 @@ test('W13-B-1: 自启探测默认 5000ms 短 TTL 缓存命中、深拷贝防污�
     });
   }
   const boundedStats = autostart.getAutostartCacheStats();
-  assert.equal(boundedStats.size, autostart.AUTOSTART_STATUS_CACHE_MAX_ENTRIES, '缓存条目数必须受最大容量 16 严格封顶');
+  assert.equal(
+    boundedStats.size,
+    autostart.AUTOSTART_STATUS_CACHE_MAX_ENTRIES,
+    '缓存条目数必须受最大容量 16 严格封顶'
+  );
 });
 
 test('W13-B-2: enable / disable / sync 写操作即时失效缓存，macOS LaunchAgent 短 TTL 复用零冗余读盘', async (t) => {
@@ -191,8 +223,18 @@ test('W13-B-2: enable / disable / sync 写操作即时失效缓存，macOS Launc
   const { proxy: countingFs, counts } = makeCountingFs(fs);
   let nowMs = 1_796_001_000_000;
 
-  const s0 = autostart.getAutostartStatus({ platform: 'darwin', homeDir: tmpHome, _fs: countingFs, _now: () => nowMs });
-  const s0Repeat = autostart.getAutostartStatus({ platform: 'darwin', homeDir: tmpHome, _fs: countingFs, _now: () => nowMs + 1000 });
+  const s0 = autostart.getAutostartStatus({
+    platform: 'darwin',
+    homeDir: tmpHome,
+    _fs: countingFs,
+    _now: () => nowMs
+  });
+  const s0Repeat = autostart.getAutostartStatus({
+    platform: 'darwin',
+    homeDir: tmpHome,
+    _fs: countingFs,
+    _now: () => nowMs + 1000
+  });
   assert.equal(s0.enabled, false);
   assert.equal(s0Repeat.enabled, false);
   assert.equal(counts.existsSync, 1, 'macOS 短 TTL 窗口内重复查询只应探测一次文件系统');
@@ -210,11 +252,25 @@ test('W13-B-2: enable / disable / sync 写操作即时失效缓存，macOS Launc
   assert.equal(enabledMac.enabled, true);
 
   const readsBefore = counts.readFileSync;
-  const s1 = autostart.getAutostartStatus({ platform: 'darwin', homeDir: tmpHome, _fs: countingFs, _now: () => nowMs + 1600 });
-  const s2 = autostart.getAutostartStatus({ platform: 'darwin', homeDir: tmpHome, _fs: countingFs, _now: () => nowMs + 2000 });
+  const s1 = autostart.getAutostartStatus({
+    platform: 'darwin',
+    homeDir: tmpHome,
+    _fs: countingFs,
+    _now: () => nowMs + 1600
+  });
+  const s2 = autostart.getAutostartStatus({
+    platform: 'darwin',
+    homeDir: tmpHome,
+    _fs: countingFs,
+    _now: () => nowMs + 2000
+  });
   assert.equal(s1.enabled, true);
   assert.equal(s2.enabled, true);
-  assert.equal(counts.readFileSync, readsBefore + 1, 'macOS 启用后短窗口内连续两次查询只应读取一次 plist');
+  assert.equal(
+    counts.readFileSync,
+    readsBefore + 1,
+    'macOS 启用后短窗口内连续两次查询只应读取一次 plist'
+  );
 
   const syncedOff = await autostart.syncAutostart(false, {
     platform: 'darwin',
@@ -225,7 +281,15 @@ test('W13-B-2: enable / disable / sync 写操作即时失效缓存，macOS Launc
   assert.equal(syncedOff.ok, true);
   assert.equal(syncedOff.action, 'disabled');
   assert.equal(syncedOff.enabled, false);
-  assert.equal(autostart.getAutostartStatus({ platform: 'darwin', homeDir: tmpHome, _fs: countingFs, _now: () => nowMs + 2600 }).enabled, false);
+  assert.equal(
+    autostart.getAutostartStatus({
+      platform: 'darwin',
+      homeDir: tmpHome,
+      _fs: countingFs,
+      _now: () => nowMs + 2600
+    }).enabled,
+    false
+  );
 
   autostart.clearAutostartCacheForTest({ resetStats: true });
   let winRegVal = null;
@@ -246,7 +310,10 @@ test('W13-B-2: enable / disable / sync 写操作即时失效缓存，macOS Launc
     return '';
   };
 
-  assert.equal(autostart.getAutostartStatus({ platform: 'win32', exec: winExec, _now: () => nowMs }).enabled, false);
+  assert.equal(
+    autostart.getAutostartStatus({ platform: 'win32', exec: winExec, _now: () => nowMs }).enabled,
+    false
+  );
   const winSyncOn = await autostart.syncAutostart({
     enabled: true,
     platform: 'win32',
@@ -257,7 +324,11 @@ test('W13-B-2: enable / disable / sync 写操作即时失效缓存，macOS Launc
   });
   assert.equal(winSyncOn.ok, true);
   assert.equal(winSyncOn.enabled, true);
-  assert.equal(autostart.getAutostartStatus({ platform: 'win32', exec: winExec, _now: () => nowMs + 200 }).enabled, true);
+  assert.equal(
+    autostart.getAutostartStatus({ platform: 'win32', exec: winExec, _now: () => nowMs + 200 })
+      .enabled,
+    true
+  );
 
   const winSyncOff = await autostart.syncAutostart(false, {
     platform: 'win32',
@@ -266,7 +337,11 @@ test('W13-B-2: enable / disable / sync 写操作即时失效缓存，macOS Launc
   });
   assert.equal(winSyncOff.ok, true);
   assert.equal(winSyncOff.enabled, false);
-  assert.equal(autostart.getAutostartStatus({ platform: 'win32', exec: winExec, _now: () => nowMs + 400 }).enabled, false);
+  assert.equal(
+    autostart.getAutostartStatus({ platform: 'win32', exec: winExec, _now: () => nowMs + 400 })
+      .enabled,
+    false
+  );
 });
 
 test('W13-B-3: autostart 全量子进程调用强制携带 windowsHide: true 与安全有限 timeout 守卫', async (t) => {
@@ -323,20 +398,31 @@ test('W13-B-3: autostart 全量子进程调用强制携带 windowsHide: true 与
   });
 
   let probeOpts = null;
-  assert.equal(autostart.isUsableNodeBinary('C:\\Program Files\\nodejs\\node.exe', {
-    timeout: -10,
-    _execFileSync: (_bin, _args, opts) => {
-      probeOpts = opts;
-      return 'v22.14.0\n';
-    }
-  }), true);
+  assert.equal(
+    autostart.isUsableNodeBinary('C:\\Program Files\\nodejs\\node.exe', {
+      timeout: -10,
+      _execFileSync: (_bin, _args, opts) => {
+        probeOpts = opts;
+        return 'v22.14.0\n';
+      }
+    }),
+    true
+  );
   assert.equal(probeOpts.windowsHide, true);
   assert.equal(probeOpts.timeout, 3000);
 
   assert.ok(capturedOpts.length >= 8, `应捕获足够多的子进程调用，实际仅 ${capturedOpts.length} 次`);
   for (const call of capturedOpts) {
-    assert.equal(call.opts.windowsHide, true, `子进程 ${call.file} ${call.op} 必须携带 windowsHide: true`);
-    assert.equal(typeof call.opts.timeout, 'number', `子进程 ${call.file} ${call.op} 必须携带数值型 timeout`);
+    assert.equal(
+      call.opts.windowsHide,
+      true,
+      `子进程 ${call.file} ${call.op} 必须携带 windowsHide: true`
+    );
+    assert.equal(
+      typeof call.opts.timeout,
+      'number',
+      `子进程 ${call.file} ${call.op} 必须携带数值型 timeout`
+    );
     assert.ok(
       Number.isFinite(call.opts.timeout) && call.opts.timeout >= 200 && call.opts.timeout <= 30000,
       `子进程 ${call.file} ${call.op} timeout 必须处于安全区间 [200, 30000]，实际为 ${call.opts.timeout}`
@@ -382,7 +468,9 @@ test('W13-B-4: 任务配额持久化账本未变更时通过 safeWriteJsonIfChan
   assert.equal(counts.renameSync, renameCountBefore);
   assert.equal(coldGuard.getMemoryIndexSummary().taskCount, 1, '跳过重写后也应即时刷新内存索引');
 
-  const oneShot = taskQuota.persistTaskQuotaHistoryIfChanged(filePath, fixedPayload, { fs: countingFs });
+  const oneShot = taskQuota.persistTaskQuotaHistoryIfChanged(filePath, fixedPayload, {
+    fs: countingFs
+  });
   assert.equal(oneShot.ok, true);
   assert.equal(oneShot.skipped, true);
   assert.equal(counts.writeFileSync, writeCountBefore);
@@ -399,7 +487,12 @@ test('W13-B-5: 任务配额新增/更新任务时执行完整原子写盘并即�
   const { proxy: countingFs, counts } = makeCountingFs(fs);
   const guard = taskQuota.createTaskQuotaHistoryPersistenceGuard({ fs: countingFs });
 
-  const sessMap = new Map([['sess-a::turn-1', makeTaskEntry({ sessionId: 'sess-a', taskId: 'sess-a::turn-1', delta5h: 1.5 })]]);
+  const sessMap = new Map([
+    [
+      'sess-a::turn-1',
+      makeTaskEntry({ sessionId: 'sess-a', taskId: 'sess-a::turn-1', delta5h: 1.5 })
+    ]
+  ]);
   const history = new Map([['sess-a', sessMap]]);
   const r1 = guard.persistIfChanged(filePath, history, { nowMs: 1796001000000 });
   assert.equal(r1.ok, true);
@@ -409,8 +502,19 @@ test('W13-B-5: 任务配额新增/更新任务时执行完整原子写盘并即�
   assert.equal(idx.taskCount, 1);
   assert.deepEqual(idx.sessions['sess-a'], ['sess-a::turn-1']);
 
-  sessMap.set('sess-a::turn-2', makeTaskEntry({ sessionId: 'sess-a', taskId: 'sess-a::turn-2', delta5h: 3.2 }));
-  history.set('sess-b', new Map([['sess-b::turn-1', makeTaskEntry({ sessionId: 'sess-b', taskId: 'sess-b::turn-1', delta5h: 0.9 })]]));
+  sessMap.set(
+    'sess-a::turn-2',
+    makeTaskEntry({ sessionId: 'sess-a', taskId: 'sess-a::turn-2', delta5h: 3.2 })
+  );
+  history.set(
+    'sess-b',
+    new Map([
+      [
+        'sess-b::turn-1',
+        makeTaskEntry({ sessionId: 'sess-b', taskId: 'sess-b::turn-1', delta5h: 0.9 })
+      ]
+    ])
+  );
 
   const r2 = guard.persistIfChanged(filePath, history, { nowMs: 1796001050000 });
   assert.equal(r2.ok, true);
@@ -429,10 +533,15 @@ test('W13-B-5: 任务配额新增/更新任务时执行完整原子写盘并即�
   const diskParsed = taskQuota.parseTaskQuotaHistoryPayload(fs.readFileSync(filePath, 'utf8'));
   assert.equal(diskParsed.ok, true);
   assert.equal(diskParsed.sessions.length, 2);
-  const diskTurn2 = diskParsed.sessions.find(s => s.sessionId === 'sess-a').entries.find(e => e.taskId === 'sess-a::turn-2');
+  const diskTurn2 = diskParsed.sessions
+    .find((s) => s.sessionId === 'sess-a')
+    .entries.find((e) => e.taskId === 'sess-a::turn-2');
   assert.equal(diskTurn2.windows['5h'].deltaPp, 3.2);
 
-  sessMap.set('sess-a::turn-2', makeTaskEntry({ sessionId: 'sess-a', taskId: 'sess-a::turn-2', delta5h: 4.8 }));
+  sessMap.set(
+    'sess-a::turn-2',
+    makeTaskEntry({ sessionId: 'sess-a', taskId: 'sess-a::turn-2', delta5h: 4.8 })
+  );
   const sigBeforeFail = guard.getLastSignature();
   const failFs = new Proxy(fs, {
     get(target, prop) {
@@ -451,12 +560,20 @@ test('W13-B-5: 任务配额新增/更新任务时执行完整原子写盘并即�
   assert.equal(rFail.ok, false);
   assert.equal(guard.getLastSignature(), sigBeforeFail, '写入失败时不得污染已提交签名');
 
-  const rRetry = guard.persistIfChanged(filePath, history, { fs: countingFs, nowMs: 1796001120000 });
+  const rRetry = guard.persistIfChanged(filePath, history, {
+    fs: countingFs,
+    nowMs: 1796001120000
+  });
   assert.equal(rRetry.ok, true);
   assert.equal(rRetry.skipped, false);
   assert.equal(rRetry.writesPerformed, 3);
   const reloaded = taskQuota.parseTaskQuotaHistoryPayload(fs.readFileSync(filePath, 'utf8'));
-  assert.equal(reloaded.sessions.find(s => s.sessionId === 'sess-a').entries.find(e => e.taskId === 'sess-a::turn-2').windows['5h'].deltaPp, 4.8);
+  assert.equal(
+    reloaded.sessions
+      .find((s) => s.sessionId === 'sess-a')
+      .entries.find((e) => e.taskId === 'sess-a::turn-2').windows['5h'].deltaPp,
+    4.8
+  );
 });
 
 test('W13-B-6: 兜底写盘路径 (useSafeStorage: false) 同样支持字节比对免重写与原子写盘', (t) => {
@@ -466,7 +583,17 @@ test('W13-B-6: 兜底写盘路径 (useSafeStorage: false) 同样支持字节比�
 
   const { proxy: countingFs, counts } = makeCountingFs(fs);
   const guard = taskQuota.createTaskQuotaHistoryPersistenceGuard({ fs: countingFs });
-  const history = new Map([['sess-fb', new Map([['sess-fb::t1', makeTaskEntry({ sessionId: 'sess-fb', taskId: 'sess-fb::t1', delta5h: 1.1 })]])]]);
+  const history = new Map([
+    [
+      'sess-fb',
+      new Map([
+        [
+          'sess-fb::t1',
+          makeTaskEntry({ sessionId: 'sess-fb', taskId: 'sess-fb::t1', delta5h: 1.1 })
+        ]
+      ])
+    ]
+  ]);
   const payload = taskQuota.buildTaskQuotaHistoryPayload(history, { nowMs: 1796002000000 });
 
   const w1 = guard.persistIfChanged(filePath, payload, { useSafeStorage: false });
@@ -509,8 +636,16 @@ test('W13-B-7: 任务配额持久化落盘脱敏校验（无明文邮箱与敏�
   assert.equal(res.skipped, false);
 
   const rawText = fs.readFileSync(filePath, 'utf8');
-  assert.equal(rawText.includes('real.secret.user@example.com'), false, '落盘 JSON 不得包含明文邮箱');
-  assert.equal(/TOP_SECRET_TOKEN|REFRESH_SECRET|secret_cookie/.test(rawText), false, '落盘 JSON 不得包含凭据');
+  assert.equal(
+    rawText.includes('real.secret.user@example.com'),
+    false,
+    '落盘 JSON 不得包含明文邮箱'
+  );
+  assert.equal(
+    /TOP_SECRET_TOKEN|REFRESH_SECRET|secret_cookie/.test(rawText),
+    false,
+    '落盘 JSON 不得包含凭据'
+  );
   assert.equal(rawText.includes('de***mo@example.com'), true, '脱敏掩码邮箱应正常保留');
 
   const restarted = taskQuota.createTaskQuotaHistoryPersistenceGuard();

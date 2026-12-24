@@ -23,8 +23,27 @@ const meterAccounts = require(path.join(LIB_DIR, 'meter-accounts.js'));
 const protoPackD = require(path.join(RENDERER_DIR, 'fsp-proto', 'proto-pack-d.js'));
 
 const EXPECTED_21_LANGS = Object.freeze([
-  'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'it',
-  'ru', 'uk', 'ar', 'hi', 'id', 'vi', 'th', 'tr', 'nl', 'pl', 'nb-NO'
+  'zh-CN',
+  'zh-TW',
+  'en',
+  'ja',
+  'ko',
+  'es',
+  'fr',
+  'de',
+  'pt-BR',
+  'it',
+  'ru',
+  'uk',
+  'ar',
+  'hi',
+  'id',
+  'vi',
+  'th',
+  'tr',
+  'nl',
+  'pl',
+  'nb-NO'
 ]);
 
 const BASE_3_LANGS = Object.freeze(['zh-CN', 'zh-TW', 'en']);
@@ -49,7 +68,8 @@ const ALLOWED_HTML_KEYS = new Set([
 
 const CONTROL_CHAR_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]/;
 
-const DANGEROUS_HTML_RE = /<\s*(?:script|iframe|object|embed|svg|form|meta|link)\b|javascript\s*:|on(?:error|load|click|mouseover|focus|input)\s*=/i;
+const DANGEROUS_HTML_RE =
+  /<\s*(?:script|iframe|object|embed|svg|form|meta|link)\b|javascript\s*:|on(?:error|load|click|mouseover|focus|input)\s*=/i;
 
 const BANNED_LEGACY_WORDS_RE = new RegExp(
   '\\u9a7e\\u9a76\\u8231|\\u99d5\\u99db\\u8259|cock\\x70it|\\u5723\\u8bde|\\u8056\\u8a95',
@@ -128,27 +148,28 @@ function createRendererI18nSandbox() {
   ctx.self = ctx;
 
   vm.runInContext(
-    hydrated + '\n' +
-    'globalThis.__W7C_API__ = {\n' +
-    '  PANEL_LANGUAGES,\n' +
-    '  PANEL_I18N,\n' +
-    '  PANEL_LOCALE_BUNDLES,\n' +
-    '  normalizePanelLanguage,\n' +
-    '  normalizePanelLanguageExact,\n' +
-    '  isRtlPanelLanguage,\n' +
-    '  getPanelDateLocale,\n' +
-    '  isolateRtlNumericSegments,\n' +
-    '  t,\n' +
-    '  tForLang,\n' +
-    '  translateUiPhrase,\n' +
-    '  localizeDictForLang,\n' +
-    '  formatUsdMetricDisplay,\n' +
-    '  formatCostCardUsd,\n' +
-    '  formatProxyStatusMessage,\n' +
-    '  resolveWebhookErrorText,\n' +
-    '  setCurrentLang(code) { currentPanelLanguage = normalizePanelLanguage(code); return currentPanelLanguage; },\n' +
-    '  getCurrentLang() { return currentPanelLanguage; }\n' +
-    '};',
+    hydrated +
+      '\n' +
+      'globalThis.__W7C_API__ = {\n' +
+      '  PANEL_LANGUAGES,\n' +
+      '  PANEL_I18N,\n' +
+      '  PANEL_LOCALE_BUNDLES,\n' +
+      '  normalizePanelLanguage,\n' +
+      '  normalizePanelLanguageExact,\n' +
+      '  isRtlPanelLanguage,\n' +
+      '  getPanelDateLocale,\n' +
+      '  isolateRtlNumericSegments,\n' +
+      '  t,\n' +
+      '  tForLang,\n' +
+      '  translateUiPhrase,\n' +
+      '  localizeDictForLang,\n' +
+      '  formatUsdMetricDisplay,\n' +
+      '  formatCostCardUsd,\n' +
+      '  formatProxyStatusMessage,\n' +
+      '  resolveWebhookErrorText,\n' +
+      '  setCurrentLang(code) { currentPanelLanguage = normalizePanelLanguage(code); return currentPanelLanguage; },\n' +
+      '  getCurrentLang() { return currentPanelLanguage; }\n' +
+      '};',
     ctx,
     { filename: 'src/renderer/i18n.js' }
   );
@@ -160,11 +181,22 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
   test('1.1 面板 21 国语言清单、18 份扩展 JSON 文件与源词典规模达标 (>= 7049 键, >= 126 短语)', () => {
     const listedCodes = checkLocales.PANEL_LANGUAGES.map((l) => l.code);
     assert.equal(listedCodes.length, 21, '面板语言总数必须为 21');
-    assert.deepEqual(listedCodes, [...EXPECTED_21_LANGS], '21 国语言代码顺序与集合必须与规范完全一致');
+    assert.deepEqual(
+      listedCodes,
+      [...EXPECTED_21_LANGS],
+      '21 国语言代码顺序与集合必须与规范完全一致'
+    );
 
-    const diskJsonFiles = fs.readdirSync(LOCALES_DIR).filter((f) => f.endsWith('.json')).sort();
+    const diskJsonFiles = fs
+      .readdirSync(LOCALES_DIR)
+      .filter((f) => f.endsWith('.json'))
+      .sort();
     const expectedExtraFiles = EXTRA_18_LANGS.map((c) => `${c}.json`).sort();
-    assert.deepEqual(diskJsonFiles, expectedExtraFiles, 'src/renderer/locales 下必须恰好包含 18 份扩展语言 JSON');
+    assert.deepEqual(
+      diskJsonFiles,
+      expectedExtraFiles,
+      'src/renderer/locales 下必须恰好包含 18 份扩展语言 JSON'
+    );
 
     const catalog = getCatalog();
     const keyCount = Object.keys(catalog.keyMap).length;
@@ -190,9 +222,14 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
       const missing = baseKeys.filter((k) => !bundleKeySet.has(k));
       const extra = bundleKeys.filter((k) => !baseKeySet.has(k));
       const phrasesObj = bundle.__phrases__;
-      const missingPhrases = (!phrasesObj || typeof phrasesObj !== 'object')
-        ? basePhrases
-        : basePhrases.filter((p) => !Object.prototype.hasOwnProperty.call(phrasesObj, p) || !String(phrasesObj[p] || '').trim());
+      const missingPhrases =
+        !phrasesObj || typeof phrasesObj !== 'object'
+          ? basePhrases
+          : basePhrases.filter(
+              (p) =>
+                !Object.prototype.hasOwnProperty.call(phrasesObj, p) ||
+                !String(phrasesObj[p] || '').trim()
+            );
 
       if (missing.length || extra.length || missingPhrases.length) {
         structuralDiffs.push({
@@ -205,7 +242,11 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
         });
       }
     }
-    assert.deepEqual(structuralDiffs, [], `发现扩展语言结构不同构: ${JSON.stringify(structuralDiffs.slice(0, 3))}`);
+    assert.deepEqual(
+      structuralDiffs,
+      [],
+      `发现扩展语言结构不同构: ${JSON.stringify(structuralDiffs.slice(0, 3))}`
+    );
   });
 
   test('1.3 21 国语言 x 7,049+ 键与 126 短语 {placeholder} 集合 100% 严格一致', () => {
@@ -220,9 +261,12 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
       const expectedPh = extractPlaceholderList(src.en || src.zh);
 
       for (const baseLang of BASE_3_LANGS) {
-        const val = baseLang === 'en' ? src.en : (baseLang === 'zh-TW' ? src.tw : src.zh);
+        const val = baseLang === 'en' ? src.en : baseLang === 'zh-TW' ? src.tw : src.zh;
         const actualPh = extractPlaceholderList(val);
-        if (!isMonthTitleAllowedVariant(k, actualPh) && expectedPh.join(',') !== actualPh.join(',')) {
+        if (
+          !isMonthTitleAllowedVariant(k, actualPh) &&
+          expectedPh.join(',') !== actualPh.join(',')
+        ) {
           mismatches.push({ lang: baseLang, key: k, expected: expectedPh, actual: actualPh });
         }
       }
@@ -230,7 +274,10 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
       for (const code of EXTRA_18_LANGS) {
         const val = bundles[code][k];
         const actualPh = extractPlaceholderList(val);
-        if (!isMonthTitleAllowedVariant(k, actualPh) && expectedPh.join(',') !== actualPh.join(',')) {
+        if (
+          !isMonthTitleAllowedVariant(k, actualPh) &&
+          expectedPh.join(',') !== actualPh.join(',')
+        ) {
           mismatches.push({ lang: code, key: k, expected: expectedPh, actual: actualPh });
         }
       }
@@ -242,7 +289,12 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
         const expectedPh = extractPlaceholderList(enPhrase);
         const actualPh = extractPlaceholderList(phrasesObj[enPhrase]);
         if (expectedPh.join(',') !== actualPh.join(',')) {
-          mismatches.push({ lang: code, key: `__phrases__.${enPhrase}`, expected: expectedPh, actual: actualPh });
+          mismatches.push({
+            lang: code,
+            key: `__phrases__.${enPhrase}`,
+            expected: expectedPh,
+            actual: actualPh
+          });
         }
       }
     }
@@ -297,7 +349,8 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
     for (const k of baseKeys) {
       const src = catalog.keyMap[k];
       const expectsNonEmpty = !KNOWN_EMPTY_BASE_KEYS.has(k) && Boolean(src.en || src.zh);
-      const baseAllowsHtml = ALLOWED_HTML_KEYS.has(k) || /<[a-zA-Z!/]/.test(src.en) || /<[a-zA-Z!/]/.test(src.zh);
+      const baseAllowsHtml =
+        ALLOWED_HTML_KEYS.has(k) || /<[a-zA-Z!/]/.test(src.en) || /<[a-zA-Z!/]/.test(src.zh);
 
       auditValue('zh-CN', k, src.zh, baseAllowsHtml, expectsNonEmpty);
       auditValue('zh-TW', k, src.tw, baseAllowsHtml, expectsNonEmpty);
@@ -307,20 +360,41 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
       }
     }
 
-    assert.deepEqual(braceViolations.slice(0, 5), [], `发现未闭合/非法单花括号 (共 ${braceViolations.length} 处)`);
-    assert.deepEqual(htmlViolations.slice(0, 5), [], `发现 HTML 注入或破损标签 (共 ${htmlViolations.length} 处)`);
-    assert.deepEqual(ctrlViolations.slice(0, 5), [], `发现控制字符或乱码 U+FFFD (共 ${ctrlViolations.length} 处)`);
-    assert.deepEqual(emptyViolations.slice(0, 5), [], `发现非预期空译文 (共 ${emptyViolations.length} 处)`);
+    assert.deepEqual(
+      braceViolations.slice(0, 5),
+      [],
+      `发现未闭合/非法单花括号 (共 ${braceViolations.length} 处)`
+    );
+    assert.deepEqual(
+      htmlViolations.slice(0, 5),
+      [],
+      `发现 HTML 注入或破损标签 (共 ${htmlViolations.length} 处)`
+    );
+    assert.deepEqual(
+      ctrlViolations.slice(0, 5),
+      [],
+      `发现控制字符或乱码 U+FFFD (共 ${ctrlViolations.length} 处)`
+    );
+    assert.deepEqual(
+      emptyViolations.slice(0, 5),
+      [],
+      `发现非预期空译文 (共 ${emptyViolations.length} 处)`
+    );
   });
 
   test('1.5 Sidecar 面板 (sidecar-i18n.json) 与 VS Code (ide/vscode/i18n.js & package.nls*.json) 21 国语言对齐', () => {
-    const sidecarDict = JSON.parse(fs.readFileSync(path.join(SIDECAR_DIR, 'sidecar-i18n.json'), 'utf8'));
+    const sidecarDict = JSON.parse(
+      fs.readFileSync(path.join(SIDECAR_DIR, 'sidecar-i18n.json'), 'utf8')
+    );
     const sidecarLangs = Object.keys(sidecarDict);
     for (const code of EXPECTED_21_LANGS) {
       assert.ok(sidecarLangs.includes(code), `sidecar-i18n.json 缺少语言 ${code}`);
     }
     const baseSidecarKeys = Object.keys(sidecarDict.en);
-    assert.ok(baseSidecarKeys.length >= 190, `sidecar-i18n.json 键数应 >= 190，实际 ${baseSidecarKeys.length}`);
+    assert.ok(
+      baseSidecarKeys.length >= 190,
+      `sidecar-i18n.json 键数应 >= 190，实际 ${baseSidecarKeys.length}`
+    );
     for (const code of EXPECTED_21_LANGS) {
       const langObj = sidecarDict[code];
       for (const k of baseSidecarKeys) {
@@ -340,19 +414,33 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
     assert.ok(enKeys.length >= 10, 'VS Code Webview 词典应包含核心键');
     for (const code of EXPECTED_21_LANGS) {
       const locStrings = vscodeI18n.getWebviewLocaleStrings(code);
-      assert.deepEqual(Object.keys(locStrings).sort(), enKeys.slice().sort(), `VS Code Webview 词典 ${code} 键集合须与英文一致`);
+      assert.deepEqual(
+        Object.keys(locStrings).sort(),
+        enKeys.slice().sort(),
+        `VS Code Webview 词典 ${code} 键集合须与英文一致`
+      );
       for (const k of enKeys) {
-        assert.ok(String(locStrings[k] || '').trim().length > 0, `VS Code Webview 词典 ${code}.${k} 不能为空`);
+        assert.ok(
+          String(locStrings[k] || '').trim().length > 0,
+          `VS Code Webview 词典 ${code}.${k} 不能为空`
+        );
       }
     }
 
     const baseNls = JSON.parse(fs.readFileSync(path.join(VSCODE_DIR, 'package.nls.json'), 'utf8'));
     const baseNlsKeys = Object.keys(baseNls).sort();
-    const nlsFiles = fs.readdirSync(VSCODE_DIR).filter((f) => /^package\.nls(?:\.[a-z-]+)?\.json$/.test(f)).sort();
+    const nlsFiles = fs
+      .readdirSync(VSCODE_DIR)
+      .filter((f) => /^package\.nls(?:\.[a-z-]+)?\.json$/.test(f))
+      .sort();
     assert.ok(nlsFiles.length >= 21, `VS Code package.nls 文件数应 >= 21，实际 ${nlsFiles.length}`);
     for (const nf of nlsFiles) {
       const data = JSON.parse(fs.readFileSync(path.join(VSCODE_DIR, nf), 'utf8'));
-      assert.deepEqual(Object.keys(data).sort(), baseNlsKeys, `${nf} 键集合须与 package.nls.json 一致`);
+      assert.deepEqual(
+        Object.keys(data).sort(),
+        baseNlsKeys,
+        `${nf} 键集合须与 package.nls.json 一致`
+      );
       for (const k of baseNlsKeys) {
         assert.ok(typeof data[k] === 'string' && data[k].trim().length > 0, `${nf}.${k} 不能为空`);
         assert.ok(!CONTROL_CHAR_RE.test(data[k]), `${nf}.${k} 不得含控制字符`);
@@ -415,13 +503,13 @@ test.describe('Group 2: 极长语言膨胀系数与复杂脚本防破版边界�
     const keys = Object.keys(catalog.keyMap);
     const bundles = getExtraBundles();
     const scriptSpecs = [
-      { code: 'ar', re: /[\u0600-\u06ff]/, minRatio: 0.80 },
-      { code: 'th', re: /[\u0e00-\u0e7f]/, minRatio: 0.80 },
-      { code: 'hi', re: /[\u0900-\u097f]/, minRatio: 0.80 },
-      { code: 'ru', re: /[\u0400-\u04ff]/, minRatio: 0.80 },
-      { code: 'uk', re: /[\u0400-\u04ff]/, minRatio: 0.80 },
-      { code: 'ja', re: /[\u3040-\u30ff\u4e00-\u9fff]/, minRatio: 0.80 },
-      { code: 'ko', re: /[\uac00-\ud7af\u1100-\u11ff]/, minRatio: 0.80 }
+      { code: 'ar', re: /[\u0600-\u06ff]/, minRatio: 0.8 },
+      { code: 'th', re: /[\u0e00-\u0e7f]/, minRatio: 0.8 },
+      { code: 'hi', re: /[\u0900-\u097f]/, minRatio: 0.8 },
+      { code: 'ru', re: /[\u0400-\u04ff]/, minRatio: 0.8 },
+      { code: 'uk', re: /[\u0400-\u04ff]/, minRatio: 0.8 },
+      { code: 'ja', re: /[\u3040-\u30ff\u4e00-\u9fff]/, minRatio: 0.8 },
+      { code: 'ko', re: /[\uac00-\ud7af\u1100-\u11ff]/, minRatio: 0.8 }
     ];
 
     for (const spec of scriptSpecs) {
@@ -431,7 +519,12 @@ test.describe('Group 2: 极长语言膨胀系数与复杂脚本防破版边界�
       for (const k of keys) {
         const en = catalog.keyMap[k].en;
         if (!en || en.length < 4 || /^[\d\s.,:%+\-–—/·•|<>()[\]{}$¥€£₩₹₺₽₫฿×]+$/.test(en)) continue;
-        if (/^(?:Antigravity|Context Viewer|Token|Tokens|CLI|CDP|JSON|MCP|HTTP|SOCKS5|TUN|TTFT|tok\/s|5H|7D|Pro|Ultra|Plus|Free|Auto|HEX|RGB|HSL|USD|CNY|\{\w+\})+$/i.test(en.trim())) continue;
+        if (
+          /^(?:Antigravity|Context Viewer|Token|Tokens|CLI|CDP|JSON|MCP|HTTP|SOCKS5|TUN|TTFT|tok\/s|5H|7D|Pro|Ultra|Plus|Free|Auto|HEX|RGB|HSL|USD|CNY|\{\w+\})+$/i.test(
+            en.trim()
+          )
+        )
+          continue;
         translatable += 1;
         if (spec.re.test(String(b[k] || ''))) scriptHit += 1;
       }
@@ -473,18 +566,25 @@ test.describe('Group 2: 极长语言膨胀系数与复杂脚本防破版边界�
     for (const slot of compactSlotBudgets) {
       assert.ok(catalog.keyMap[slot.key], `紧凑槽位键 ${slot.key} 必须存在于词典`);
       for (const code of EXPECTED_21_LANGS) {
-        const val = code === 'zh-CN'
-          ? catalog.keyMap[slot.key].zh
-          : (code === 'zh-TW'
-            ? catalog.keyMap[slot.key].tw
-            : (code === 'en' ? catalog.keyMap[slot.key].en : bundles[code][slot.key]));
+        const val =
+          code === 'zh-CN'
+            ? catalog.keyMap[slot.key].zh
+            : code === 'zh-TW'
+              ? catalog.keyMap[slot.key].tw
+              : code === 'en'
+                ? catalog.keyMap[slot.key].en
+                : bundles[code][slot.key];
         const len = String(val || '').trim().length;
         if (len === 0 || len > slot.maxLen) {
           overflows.push({ lang: code, key: slot.key, len, maxLen: slot.maxLen, val });
         }
       }
     }
-    assert.deepEqual(overflows, [], `高频紧凑槽位存在超长破版或空译文: ${JSON.stringify(overflows.slice(0, 5))}`);
+    assert.deepEqual(
+      overflows,
+      [],
+      `高频紧凑槽位存在超长破版或空译文: ${JSON.stringify(overflows.slice(0, 5))}`
+    );
   });
 });
 
@@ -499,12 +599,17 @@ test.describe('Group 3: src/renderer/i18n.js 21 语言插值压测与 RTL 数值
   test('3.1 沙盒成功加载 21 国语言配置、别名归一化与 RTL / DateLocale 判定准确', () => {
     assert.equal(api.PANEL_LANGUAGES.length, 21);
     assert.ok(panelKeys.length >= 2500, `PANEL_I18N 键数应 >= 2500，实际 ${panelKeys.length}`);
-    assert.ok(parameterizedKeys.length >= 150, `带占位符键数应 >= 150，实际 ${parameterizedKeys.length}`);
+    assert.ok(
+      parameterizedKeys.length >= 150,
+      `带占位符键数应 >= 150，实际 ${parameterizedKeys.length}`
+    );
 
     for (const code of EXPECTED_21_LANGS) {
       assert.equal(api.normalizePanelLanguage(code), code);
       assert.equal(api.isRtlPanelLanguage(code), code === 'ar', `${code} RTL 判定错误`);
-      assert.ok(typeof api.getPanelDateLocale(code) === 'string' && api.getPanelDateLocale(code).length >= 2);
+      assert.ok(
+        typeof api.getPanelDateLocale(code) === 'string' && api.getPanelDateLocale(code).length >= 2
+      );
     }
     assert.equal(api.normalizePanelLanguage('ar-SA'), 'ar');
     assert.equal(api.normalizePanelLanguage('ar_EG'), 'ar');
@@ -516,12 +621,13 @@ test.describe('Group 3: src/renderer/i18n.js 21 语言插值压测与 RTL 数值
   });
 
   test('3.2 21 种语言 x 全量带参键极端载荷压测 (0 / 100% / 超长文件名 / $& / $1 / $$ / <script>) 零异常且零吃字', () => {
-    const extremeFile = 'workspace_super_long_nested_module_' + 'segment_'.repeat(24) + 'contract_audit.ts';
+    const extremeFile =
+      'workspace_super_long_nested_module_' + 'segment_'.repeat(24) + 'contract_audit.ts';
     const extremeCases = [
       { label: 'zero', val: '0' },
       { label: 'pct100', val: '100%' },
       { label: 'longFile', val: extremeFile },
-      { label: 'dollarAmp', val: '$&_PROBE_$1_$$_$`_$\'' },
+      { label: 'dollarAmp', val: "$&_PROBE_$1_$$_$`_$'" },
       { label: 'scriptTag', val: '<script>alert(1)</script>' }
     ];
 
@@ -541,9 +647,9 @@ test.describe('Group 3: src/renderer/i18n.js 21 语言插值压测与 RTL 数值
 
       for (const key of parameterizedKeys) {
         const sampleText = api.tForLang(code, key);
-        const phNames = Array.from(new Set(
-          (String(sampleText).match(/\{(\w+)\}/g) || []).map((m) => m.slice(1, -1))
-        ));
+        const phNames = Array.from(
+          new Set((String(sampleText).match(/\{(\w+)\}/g) || []).map((m) => m.slice(1, -1)))
+        );
         if (!phNames.length) continue;
 
         for (const payload of extremeCases) {
@@ -553,7 +659,12 @@ test.describe('Group 3: src/renderer/i18n.js 21 语言插值压测与 RTL 数值
           totalInvocations += 1;
 
           if (/\{\w+\}/.test(rendered)) {
-            leftoverBraceFailures.push({ code, key, payload: payload.label, rendered: rendered.slice(0, 100) });
+            leftoverBraceFailures.push({
+              code,
+              key,
+              payload: payload.label,
+              rendered: rendered.slice(0, 100)
+            });
           }
 
           if (payload.label === 'dollarAmp') {
@@ -569,7 +680,10 @@ test.describe('Group 3: src/renderer/i18n.js 21 语言插值压测与 RTL 数值
           }
           if (payload.label === 'scriptTag') {
             const cleaned = rendered.replace(/[\u2066\u2069]/g, '');
-            assert.ok(cleaned.includes('<script>alert(1)</script>'), `${code}.${key} 篡改了原样字符串参数`);
+            assert.ok(
+              cleaned.includes('<script>alert(1)</script>'),
+              `${code}.${key} 篡改了原样字符串参数`
+            );
           }
         }
       }
@@ -597,7 +711,10 @@ test.describe('Group 3: src/renderer/i18n.js 21 语言插值压测与 RTL 数值
 
     for (const s of arSamples) {
       const isolated = api.isolateRtlNumericSegments(s, 'ar');
-      assert.ok(isolated.includes('\u2066') && isolated.includes('\u2069'), `ar 样本未被 FSI/PDI 双向隔离: ${s}`);
+      assert.ok(
+        isolated.includes('\u2066') && isolated.includes('\u2069'),
+        `ar 样本未被 FSI/PDI 双向隔离: ${s}`
+      );
       const fsiCount = (isolated.match(/\u2066/g) || []).length;
       const pdiCount = (isolated.match(/\u2069/g) || []).length;
       assert.equal(fsiCount, pdiCount, 'FSI (U+2066) 与 PDI (U+2069) 数量必须成对');
@@ -616,7 +733,11 @@ test.describe('Group 3: src/renderer/i18n.js 21 语言插值压测与 RTL 数值
 
     for (const code of EXPECTED_21_LANGS.filter((c) => c !== 'ar')) {
       const plain = 'Window 5H · 100% · $12.34 · 2026-12-21';
-      assert.equal(api.isolateRtlNumericSegments(plain, code), plain, `非 RTL 语言 ${code} 不得插入双向隔离符`);
+      assert.equal(
+        api.isolateRtlNumericSegments(plain, code),
+        plain,
+        `非 RTL 语言 ${code} 不得插入双向隔离符`
+      );
     }
 
     const arUsd = api.formatUsdMetricDisplay(19.99, { lang: 'ar' });
@@ -646,17 +767,32 @@ test.describe('Group 4: VS Code webview-html.js 21 语言方向性、CSP Nonce �
         `语言 ${code} 未输出期望的 <html lang="${code}" dir="${expectedDir}">`
       );
 
-      assert.ok(html.includes('http-equiv="Content-Security-Policy"'), `${code} 缺少 CSP meta 标签`);
+      assert.ok(
+        html.includes('http-equiv="Content-Security-Policy"'),
+        `${code} 缺少 CSP meta 标签`
+      );
       assert.ok(html.includes("default-src 'none'"), `${code} CSP 缺少 default-src 'none'`);
-      assert.ok(html.includes(`script-src 'nonce-${nonce}' ${cspSource}`), `${code} CSP 缺少严格 script-src nonce`);
+      assert.ok(
+        html.includes(`script-src 'nonce-${nonce}' ${cspSource}`),
+        `${code} CSP 缺少严格 script-src nonce`
+      );
 
       const srcScripts = [...html.matchAll(/<script\s+([^>]*\bsrc=[^>]*)><\/script>/g)];
-      assert.equal(srcScripts.length, 3, `${code} 应恰好加载 3 个外链脚本 (core/bootstrap/renderer)`);
+      assert.equal(
+        srcScripts.length,
+        3,
+        `${code} 应恰好加载 3 个外链脚本 (core/bootstrap/renderer)`
+      );
       for (const m of srcScripts) {
-        assert.ok(m[1].includes(`nonce="${nonce}"`), `${code} 存在未携带 CSP nonce 的脚本标签: ${m[0]}`);
+        assert.ok(
+          m[1].includes(`nonce="${nonce}"`),
+          `${code} 存在未携带 CSP nonce 的脚本标签: ${m[0]}`
+        );
       }
 
-      const bootMatch = html.match(/<script id="ag-ide-boot-config" type="application\/json">([\s\S]*?)<\/script>/);
+      const bootMatch = html.match(
+        /<script id="ag-ide-boot-config" type="application\/json">([\s\S]*?)<\/script>/
+      );
       assert.ok(bootMatch, `${code} 缺少 ag-ide-boot-config JSON 块`);
       const parsedBoot = JSON.parse(bootMatch[1]);
       assert.equal(parsedBoot.lang, code);
@@ -665,7 +801,10 @@ test.describe('Group 4: VS Code webview-html.js 21 语言方向性、CSP Nonce �
     }
 
     const arRegionHtml = webviewHtml.buildWebviewHtml({ lang: 'ar-AE', nonce });
-    assert.ok(arRegionHtml.includes('<html lang="ar" dir="rtl">'), 'ar-AE 应归一化为 lang="ar" dir="rtl"');
+    assert.ok(
+      arRegionHtml.includes('<html lang="ar" dir="rtl">'),
+      'ar-AE 应归一化为 lang="ar" dir="rtl"'
+    );
   });
 
   test('4.2 XSS 与属性/脚本边界逃逸防御 (</script>、引号、&、U+2028/U+2029) 与预载语言包安全序列化', () => {
@@ -682,12 +821,26 @@ test.describe('Group 4: VS Code webview-html.js 21 语言方向性、CSP Nonce �
       bootConfig: { workspaceName: evilPayload, connected: false }
     });
 
-    assert.ok(!html.includes('</script><script>alert("xss")'), 'JSON 序列化未转义 </script> 闭合攻击');
-    assert.ok(!html.includes('\u2028') && !html.includes('\u2029'), '未转义 JS 行分隔符 U+2028 / U+2029');
-    assert.ok(html.includes('&quot; onmouseover=&quot;alert(1)'), 'nonce 属性中的双引号未被 HTML 实体转义');
-    assert.ok(html.includes('<script id="ag-ide-panel-locales" type="application/json">'), '应包含预载语言包 JSON 标签');
+    assert.ok(
+      !html.includes('</script><script>alert("xss")'),
+      'JSON 序列化未转义 </script> 闭合攻击'
+    );
+    assert.ok(
+      !html.includes('\u2028') && !html.includes('\u2029'),
+      '未转义 JS 行分隔符 U+2028 / U+2029'
+    );
+    assert.ok(
+      html.includes('&quot; onmouseover=&quot;alert(1)'),
+      'nonce 属性中的双引号未被 HTML 实体转义'
+    );
+    assert.ok(
+      html.includes('<script id="ag-ide-panel-locales" type="application/json">'),
+      '应包含预载语言包 JSON 标签'
+    );
 
-    const locMatch = html.match(/<script id="ag-ide-panel-locales" type="application\/json">([\s\S]*?)<\/script>/);
+    const locMatch = html.match(
+      /<script id="ag-ide-panel-locales" type="application\/json">([\s\S]*?)<\/script>/
+    );
     assert.ok(locMatch);
     const parsedLoc = JSON.parse(locMatch[1]);
     assert.equal(parsedLoc.ar['demo.key'], evilPayload);
@@ -698,17 +851,44 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
   const installSrc = fs.readFileSync(path.join(LIB_DIR, 'install.js'), 'utf8');
   const packSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'package-release.js'), 'utf8');
   const collectorSrc = fs.readFileSync(path.join(LIB_DIR, 'meter-collector.js'), 'utf8');
-  const nativeInstallerSrc = fs.readFileSync(path.join(LIB_DIR, 'native-plugin-installer.js'), 'utf8');
+  const nativeInstallerSrc = fs.readFileSync(
+    path.join(LIB_DIR, 'native-plugin-installer.js'),
+    'utf8'
+  );
   const restoreSrc = fs.readFileSync(path.join(LIB_DIR, 'restore.js'), 'utf8');
 
-  const installAdditions = extractStringArrayFromSource(installSrc, /const additions = \[([\s\S]*?)\];/, 'install.js additions');
-  const releaseCommon = extractStringArrayFromSource(packSrc, /const COMMON_FILES = \[([\s\S]*?)\];/, 'package-release.js COMMON_FILES');
-  const liveRuntime = extractStringArrayFromSource(collectorSrc, /const LIVE_RUNTIME_FILES = \[([\s\S]*?)\];/, 'meter-collector.js LIVE_RUNTIME_FILES');
-  const nativePluginFiles = extractStringArrayFromSource(nativeInstallerSrc, /const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/, 'native-plugin-installer.js NATIVE_PLUGIN_FILES');
-  const restoreAdditions = extractStringArrayFromSource(restoreSrc, /const additions = \[([\s\S]*?)\];/, 'restore.js additions');
+  const installAdditions = extractStringArrayFromSource(
+    installSrc,
+    /const additions = \[([\s\S]*?)\];/,
+    'install.js additions'
+  );
+  const releaseCommon = extractStringArrayFromSource(
+    packSrc,
+    /const COMMON_FILES = \[([\s\S]*?)\];/,
+    'package-release.js COMMON_FILES'
+  );
+  const liveRuntime = extractStringArrayFromSource(
+    collectorSrc,
+    /const LIVE_RUNTIME_FILES = \[([\s\S]*?)\];/,
+    'meter-collector.js LIVE_RUNTIME_FILES'
+  );
+  const nativePluginFiles = extractStringArrayFromSource(
+    nativeInstallerSrc,
+    /const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/,
+    'native-plugin-installer.js NATIVE_PLUGIN_FILES'
+  );
+  const restoreAdditions = extractStringArrayFromSource(
+    restoreSrc,
+    /const additions = \[([\s\S]*?)\];/,
+    'restore.js additions'
+  );
 
   test('5.1 49 个安装器依赖模块在 install/release/live/native-plugin/restore 五方清单 100% 对齐且磁盘存在', () => {
-    assert.equal(installAdditions.length, 49, `install.js additions 应为 49 个模块，实际 ${installAdditions.length}`);
+    assert.equal(
+      installAdditions.length,
+      49,
+      `install.js additions 应为 49 个模块，实际 ${installAdditions.length}`
+    );
     assert.equal(new Set(installAdditions).size, 49, 'install.js additions 中存在重复条目');
 
     const missingInRelease = installAdditions.filter((f) => !releaseCommon.includes(f));
@@ -716,9 +896,17 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
     const missingInNative = installAdditions.filter((f) => !nativePluginFiles.includes(f));
     const missingInRestore = installAdditions.filter((f) => !restoreAdditions.includes(f));
 
-    assert.deepEqual(missingInRelease, [], `package-release.js 遗漏依赖: ${missingInRelease.join(', ')}`);
+    assert.deepEqual(
+      missingInRelease,
+      [],
+      `package-release.js 遗漏依赖: ${missingInRelease.join(', ')}`
+    );
     assert.deepEqual(missingInLive, [], `LIVE_RUNTIME_FILES 遗漏依赖: ${missingInLive.join(', ')}`);
-    assert.deepEqual(missingInNative, [], `NATIVE_PLUGIN_FILES 遗漏依赖: ${missingInNative.join(', ')}`);
+    assert.deepEqual(
+      missingInNative,
+      [],
+      `NATIVE_PLUGIN_FILES 遗漏依赖: ${missingInNative.join(', ')}`
+    );
     assert.deepEqual(missingInRestore, [], `restore.js 遗漏依赖: ${missingInRestore.join(', ')}`);
 
     for (const f of installAdditions) {
@@ -728,33 +916,88 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
   });
 
   test('5.2 逐一 require 全部 47 个 Node 核心模块 + 校验 renderer bundle 与 python 扫描器关键公开 API 契约', () => {
-    const nodeModules = installAdditions.filter((f) => f.endsWith('.js') && f !== 'meter-renderer.js');
+    const nodeModules = installAdditions.filter(
+      (f) => f.endsWith('.js') && f !== 'meter-renderer.js'
+    );
     assert.equal(nodeModules.length, 47, '应包含 47 个 Node.js 核心模块');
 
     const publicApiContract = {
-      'asar-engine.js': ['loadAsarEngine', 'readAsarHeader', 'findAsarPath', 'getStateDir', 'isIsolatedTestPath'],
-      'modules-config.js': ['loadModulesConfig', 'saveModulesConfig', 'normalizeBrandTitle', 'parseAndValidateProxyUrl'],
+      'asar-engine.js': [
+        'loadAsarEngine',
+        'readAsarHeader',
+        'findAsarPath',
+        'getStateDir',
+        'isIsolatedTestPath'
+      ],
+      'modules-config.js': [
+        'loadModulesConfig',
+        'saveModulesConfig',
+        'normalizeBrandTitle',
+        'parseAndValidateProxyUrl'
+      ],
       'launch-proxy-probe.js': ['parseArg', 'runLaunchProxyProbe'],
-      'modular-installer.js': ['validateSyntax', 'generateMeterPreloadCode', 'generateMeterUtilsCode', 'verifyCleanStructure'],
+      'modular-installer.js': [
+        'validateSyntax',
+        'generateMeterPreloadCode',
+        'generateMeterUtilsCode',
+        'verifyCleanStructure'
+      ],
       'host-recovery.js': ['sha256File', 'cleanupStaleRecoveryTempFiles'],
-      'host-guard.js': ['resolveSelfPluginName', 'isNativePluginModeActive', 'checkHostInstallerRunning'],
+      'host-guard.js': [
+        'resolveSelfPluginName',
+        'isNativePluginModeActive',
+        'checkHostInstallerRunning'
+      ],
       'autostart.js': ['resolveAutostartTarget', 'isElectronExecutable', 'parseNodeVersion'],
       'install.js': ['install', 'registerAntigravityPlugin', 'findAsarPath', 'tryHotInject'],
-      'restore.js': ['restore', 'tryHotDispose', 'unregisterAntigravityPlugin', 'atomicReplaceAsarFromVerifiedBackup'],
-      'live-i18n.js': ['isAllowedPluginIframeUrl', 'sanitizeTargetUrl', 'resolveRuntimeChineseConfig'],
+      'restore.js': [
+        'restore',
+        'tryHotDispose',
+        'unregisterAntigravityPlugin',
+        'atomicReplaceAsarFromVerifiedBackup'
+      ],
+      'live-i18n.js': [
+        'isAllowedPluginIframeUrl',
+        'sanitizeTargetUrl',
+        'resolveRuntimeChineseConfig'
+      ],
       'meter-main.js': ['ensureProxyEnvironment', 'ensureMeterInjected', 'installContextMeter'],
-      'meter-core.js': ['parseSemver', 'getNextReleaseVersion', 'compareVersions', 'parseQuotaFraction', 'getModelPoolKey', 'getSharedQuotaGroupKey'],
-      'meter-collector.js': ['getInstalledMeterVersion', 'getTokenHistoryResponse', 'getQuotaLedger'],
+      'meter-core.js': [
+        'parseSemver',
+        'getNextReleaseVersion',
+        'compareVersions',
+        'parseQuotaFraction',
+        'getModelPoolKey',
+        'getSharedQuotaGroupKey'
+      ],
+      'meter-collector.js': [
+        'getInstalledMeterVersion',
+        'getTokenHistoryResponse',
+        'getQuotaLedger'
+      ],
       'meter-storage.js': ['safeWriteJsonSync', 'manageProjectMemory', 'personalInstructions'],
       'meter-proxy.js': ['redactProxyUrl', 'normalizeProxyUrl', 'formatChromiumBypassList'],
-      'cloudcode-proxy.js': ['classifyCloudCodeUpstreamError', 'isValidUpstreamCloudCodeUrl', 'parseContextOverrideSpec'],
+      'cloudcode-proxy.js': [
+        'classifyCloudCodeUpstreamError',
+        'isValidUpstreamCloudCodeUrl',
+        'parseContextOverrideSpec'
+      ],
       'custom-generation.js': ['generate', 'payload', 'usageOf', 'events'],
       'model-pricing.js': ['validate', 'quote', 'index', 'lookupBuiltInRate'],
       'provider-catalog.js': ['detect', 'derive', 'formatExternalModelDisplayLabel'],
-      'custom-models.js': ['createModels', 'readConfig', 'resolveCustomModelsConfigPath', 'panelConfig'],
+      'custom-models.js': [
+        'createModels',
+        'readConfig',
+        'resolveCustomModelsConfigPath',
+        'panelConfig'
+      ],
       'model-icons.js': ['stripThinkingEffortSuffix', 'resolveModelBrand', 'getBrandSvgMarkup'],
       'role-picker.js': ['installRolePicker'],
-      'swarm-native-bridge.js': ['sanitizeConversationId', 'resolveSwarmAppDataDirs', 'inspectConversationSwarmDiskState'],
+      'swarm-native-bridge.js': [
+        'sanitizeConversationId',
+        'resolveSwarmAppDataDirs',
+        'inspectConversationSwarmDiskState'
+      ],
       'meter-cli-launcher.js': ['sanitizeCliModelName', 'resolveCliExecutable'],
       'meter-cli-monitor.js': ['queryCliUsage', 'scanCliSessions', 'maskSessionId'],
       'meter-cli-adapter.js': ['readFileTailChunkSync', 'resolveAgyLaunchChain'],
@@ -765,28 +1008,65 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
       'meter-rehydrate.js': ['sanitizeRehydrateRendererOptions', 'resolveGeminiConfigDir'],
       'native-bin.js': ['getNativePlatformKey', 'getNativeExeName', 'resolvePackagedNativeBinary'],
       'meter-autoguard.js': ['normalizeAutoGuardMode', 'sanitizeAutoGuardRendererOptions'],
-      'meter-accounts.js': ['deriveVerifiedAccountModels', 'sanitizeAccountCapabilities', 'detectAccountSuspendedSignal', 'createAccountsManager', 'fetchAccountQuotaViaCloudCode'],
-      'meter-webhook.js': ['maskEmailStrict', 'validateWebhookTargetUrl', 'isBlockedTargetIpAddress'],
+      'meter-accounts.js': [
+        'deriveVerifiedAccountModels',
+        'sanitizeAccountCapabilities',
+        'detectAccountSuspendedSignal',
+        'createAccountsManager',
+        'fetchAccountQuotaViaCloudCode'
+      ],
+      'meter-webhook.js': [
+        'maskEmailStrict',
+        'validateWebhookTargetUrl',
+        'isBlockedTargetIpAddress'
+      ],
       'meter-mcp.js': ['safeMaskEmail', 'deepStripSensitiveFields', 'validateMcpPayloadBounds'],
       'meter-task-quota.js': ['buildQuotaCalibrationKey', 'getEffectiveTokensPerPp'],
       'meter-quota-ledger.js': ['claimBoundary', 'exportQuotaLedgerJson', 'isSubagentCall'],
       'meter-next-prompt.js': ['computeNextPromptContextHash', 'buildNextPromptCacheKey'],
-      'meter-quota-autostart.js': ['isQuotaAutoStartProbeConversation', 'summarizeQuotaAutoStartStatus'],
-      'meter-step-translator.js': ['redactSensitiveSecrets', 'maskTechnicalTokens', 'unmaskTechnicalTokens'],
-      'meter-session-export.js': ['isValidConversationId', 'normalizeExportFormat', 'normalizeExportAccentColor'],
+      'meter-quota-autostart.js': [
+        'isQuotaAutoStartProbeConversation',
+        'summarizeQuotaAutoStartStatus'
+      ],
+      'meter-step-translator.js': [
+        'redactSensitiveSecrets',
+        'maskTechnicalTokens',
+        'unmaskTechnicalTokens'
+      ],
+      'meter-session-export.js': [
+        'isValidConversationId',
+        'normalizeExportFormat',
+        'normalizeExportAccentColor'
+      ],
       'meter-file-reveal.js': ['parseLocalFileTarget', 'inspectRevealTarget'],
-      'meter-workspace-fs.js': ['handleWorkspaceFsAction', 'readWorkspaceFile', 'writeWorkspaceFile', 'createHtmlPreviewTicket', 'releaseHtmlPreviewTicket'],
+      'meter-workspace-fs.js': [
+        'handleWorkspaceFsAction',
+        'readWorkspaceFile',
+        'writeWorkspaceFile',
+        'createHtmlPreviewTicket',
+        'releaseHtmlPreviewTicket'
+      ],
       'meter-media-preview.js': ['readLocalMediaSlice', 'listSiblingMedia', 'releaseMediaTicket'],
       'macos-binary-utils.js': ['isMachO64Buffer', 'parseMachO64'],
-      'wsl-bridge-utils.js': ['detectWslRuntime', 'windowsPathToWslPath', 'wslPathToWindowsUncPath'],
+      'wsl-bridge-utils.js': [
+        'detectWslRuntime',
+        'windowsPathToWslPath',
+        'wslPathToWindowsUncPath'
+      ],
       'local-api.js': ['connect', 'connectOrigin', 'createReadHotPathCache']
     };
 
     for (const modName of nodeModules) {
       const mod = require(path.join(LIB_DIR, modName));
-      assert.ok(mod && (typeof mod === 'object' || typeof mod === 'function'), `lib/${modName} 导出无效`);
+      assert.ok(
+        mod && (typeof mod === 'object' || typeof mod === 'function'),
+        `lib/${modName} 导出无效`
+      );
       const requiredFns = publicApiContract[modName];
-      assert.ok(Array.isArray(requiredFns) && requiredFns.length > 0, `未配置 lib/${modName} 契约表`);
+      assert.ok(
+        Array.isArray(requiredFns) && requiredFns.length > 0,
+        `未配置 lib/${modName} 契约表`
+      );
       for (const fnName of requiredFns) {
         assert.equal(typeof mod[fnName], 'function', `lib/${modName} 缺少公开函数 ${fnName}`);
       }
@@ -794,11 +1074,21 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
 
     const rendererBundle = fs.readFileSync(path.join(LIB_DIR, 'meter-renderer.js'), 'utf8');
     assert.ok(rendererBundle.length > 200_000, 'lib/meter-renderer.js 体积异常偏小');
-    assert.doesNotThrow(() => new vm.Script(rendererBundle, { filename: 'lib/meter-renderer.js' }), 'lib/meter-renderer.js 必须通过 JS 语法解析');
-    assert.ok(rendererBundle.includes('PANEL_LANGUAGES') && rendererBundle.includes('isolateRtlNumericSegments'), 'renderer bundle 缺少核心多语言运行时');
+    assert.doesNotThrow(
+      () => new vm.Script(rendererBundle, { filename: 'lib/meter-renderer.js' }),
+      'lib/meter-renderer.js 必须通过 JS 语法解析'
+    );
+    assert.ok(
+      rendererBundle.includes('PANEL_LANGUAGES') &&
+        rendererBundle.includes('isolateRtlNumericSegments'),
+      'renderer bundle 缺少核心多语言运行时'
+    );
 
     const pySrc = fs.readFileSync(path.join(LIB_DIR, 'attachment_scan.py'), 'utf8');
-    assert.ok(pySrc.includes('def ') && pySrc.includes('__main__'), 'lib/attachment_scan.py 缺少标准 Python 入口');
+    assert.ok(
+      pySrc.includes('def ') && pySrc.includes('__main__'),
+      'lib/attachment_scan.py 缺少标准 Python 入口'
+    );
   });
 
   test('5.3 独立隔离沙盒进程批量 require 全部 46 个 Node 核心模块：纯库零落盘且主入口仅写隔离路径', () => {
@@ -813,7 +1103,9 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
         fs.mkdirSync(d, { recursive: true });
       }
 
-      const allNodeModules = installAdditions.filter((f) => f.endsWith('.js') && f !== 'meter-renderer.js');
+      const allNodeModules = installAdditions.filter(
+        (f) => f.endsWith('.js') && f !== 'meter-renderer.js'
+      );
       const pureLibModules = allNodeModules.filter((f) => f !== 'meter-main.js');
       assert.equal(pureLibModules.length, 46, '除主进程入口 meter-main.js 外应有 46 个纯库模块');
 
@@ -855,7 +1147,11 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
         ['CWD', fakeCwd]
       ]) {
         const entries = fs.readdirSync(dir);
-        assert.deepEqual(entries, [], `45 个纯库模块加载阶段不应向 ${label} 写入任何文件: ${entries.join(', ')}`);
+        assert.deepEqual(
+          entries,
+          [],
+          `45 个纯库模块加载阶段不应向 ${label} 写入任何文件: ${entries.join(', ')}`
+        );
       }
 
       const rawOutMain = execFileSync(process.execPath, ['-e', probeScript], {
@@ -880,7 +1176,11 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
       assert.equal(parsedMain.loaded, 1);
       assert.deepEqual(fs.readdirSync(fakeCwd), [], 'meter-main.js 不得向工作目录写入任何文件');
 
-      const isolatedCfgPath = path.join(fakeLocalAppData, 'AntigravityContextMeter', 'modules.json');
+      const isolatedCfgPath = path.join(
+        fakeLocalAppData,
+        'AntigravityContextMeter',
+        'modules.json'
+      );
       if (fs.existsSync(isolatedCfgPath)) {
         const cfgObj = JSON.parse(fs.readFileSync(isolatedCfgPath, 'utf8'));
         assert.equal(typeof cfgObj, 'object', '初始化的隔离 modules.json 必须为合法 JSON 对象');
@@ -905,8 +1205,18 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
     assert.equal(getNextReleaseVersion('invalid-tag'), null);
 
     const orderedVersions = [
-      '0.8.8', '0.9.9', '1.0.0-beta.1', '1.0.0-beta.2', '1.0.0',
-      '1.0.9', '1.0.10', '1.0.99', '1.1.0', '1.99.99', '1.100.0', '2.0.0'
+      '0.8.8',
+      '0.9.9',
+      '1.0.0-beta.1',
+      '1.0.0-beta.2',
+      '1.0.0',
+      '1.0.9',
+      '1.0.10',
+      '1.0.99',
+      '1.1.0',
+      '1.99.99',
+      '1.100.0',
+      '2.0.0'
     ];
     for (let i = 0; i < orderedVersions.length; i++) {
       assert.ok(parseSemver(orderedVersions[i]), `应能解析合法版本 ${orderedVersions[i]}`);
@@ -980,17 +1290,33 @@ test.describe('Group 6: 原生模型白名单、agentModelSorts 严格隔离与�
           allUnavailable: false,
           label: 'Orchestrator',
           presets: [
-            { label: 'Orchestrator (Neon)', modelId: 'MODEL_PLACEHOLDER_M537', alias: 'gemini-pro-orchestrator-neon' },
-            { label: 'Orchestrator (Carbon)', modelId: 'MODEL_PLACEHOLDER_M667', alias: 'gemini-pro-orchestrator' }
+            {
+              label: 'Orchestrator (Neon)',
+              modelId: 'MODEL_PLACEHOLDER_M537',
+              alias: 'gemini-pro-orchestrator-neon'
+            },
+            {
+              label: 'Orchestrator (Carbon)',
+              modelId: 'MODEL_PLACEHOLDER_M667',
+              alias: 'gemini-pro-orchestrator'
+            }
           ]
         }
       },
       pools: [
         {
           models: [
-            { productLabel: 'Claude Opus 5.5', productKey: 'claude-opus-5-5', modelId: 'MODEL_PLACEHOLDER_M402' },
+            {
+              productLabel: 'Claude Opus 5.5',
+              productKey: 'claude-opus-5-5',
+              modelId: 'MODEL_PLACEHOLDER_M402'
+            },
             { productLabel: 'GPT-OSS 120B', productKey: 'gpt-oss-120b', modelId: 'gpt-oss-120b' },
-            { productLabel: 'Gemini 3.1 Flash Image', productKey: 'gemini-3.1-flash-image', modelId: 'gemini-3.1-flash-image' },
+            {
+              productLabel: 'Gemini 3.1 Flash Image',
+              productKey: 'gemini-3.1-flash-image',
+              modelId: 'gemini-3.1-flash-image'
+            },
             { productLabel: 'Nano Banana', productKey: 'nano-banana', modelId: 'nano-banana' },
             { productLabel: 'cv-qwen-max', productKey: 'cv-qwen-max', modelId: 'cv-qwen-max' }
           ]
@@ -1004,17 +1330,44 @@ test.describe('Group 6: 原生模型白名单、agentModelSorts 严格隔离与�
       ]
     };
 
-    const res = meterAccounts.deriveVerifiedAccountModels(mixedSnapshot, { quotaSource: 'cloudcode_direct' });
+    const res = meterAccounts.deriveVerifiedAccountModels(mixedSnapshot, {
+      quotaSource: 'cloudcode_direct'
+    });
     assert.equal(res.status, 'verified');
     assert.equal(res.source, 'cloudcode_direct');
 
-    for (const expectedFam of ['Neon', 'Carbon', 'Helium', 'Hydrogen', 'Orchestrator', 'Claude 5.5', 'GPT-OSS']) {
-      assert.ok(res.families.includes(expectedFam), `未识别原生模型家族 ${expectedFam}，实际: ${res.families.join(', ')}`);
+    for (const expectedFam of [
+      'Neon',
+      'Carbon',
+      'Helium',
+      'Hydrogen',
+      'Orchestrator',
+      'Claude 5.5',
+      'GPT-OSS'
+    ]) {
+      assert.ok(
+        res.families.includes(expectedFam),
+        `未识别原生模型家族 ${expectedFam}，实际: ${res.families.join(', ')}`
+      );
     }
 
     const joinedAll = [...res.families, ...res.models].join(' | ').toLowerCase();
-    for (const forbidden of ['argon', '3.8 flash', '3.5 flash', 'flash image', 'flash-lite', 'nano banana', 'deepseek', 'cv-', 'qwen', 'worker-agy']) {
-      assert.ok(!joinedAll.includes(forbidden), `结果中泄露了应剥离的模型关键字 "${forbidden}": ${joinedAll}`);
+    for (const forbidden of [
+      'argon',
+      '3.8 flash',
+      '3.5 flash',
+      'flash image',
+      'flash-lite',
+      'nano banana',
+      'deepseek',
+      'cv-',
+      'qwen',
+      'worker-agy'
+    ]) {
+      assert.ok(
+        !joinedAll.includes(forbidden),
+        `结果中泄露了应剥离的模型关键字 "${forbidden}": ${joinedAll}`
+      );
     }
   });
 
@@ -1064,7 +1417,10 @@ test.describe('Group 6: 原生模型白名单、agentModelSorts 严格隔离与�
     ]);
     assert.ok(sanitized.includes('Gemini 4 Neon'));
     assert.ok(sanitized.includes('Gemini Helium'));
-    assert.ok(!sanitized.some((x) => /argon|3\.8\s*flash/i.test(x)), `sanitizeAccountCapabilities 未清理退役项: ${sanitized.join(', ')}`);
+    assert.ok(
+      !sanitized.some((x) => /argon|3\.8\s*flash/i.test(x)),
+      `sanitizeAccountCapabilities 未清理退役项: ${sanitized.join(', ')}`
+    );
   });
 
   test('6.3 CloudCode 远端核实逻辑静态契约：严格遵循 agentModelSorts、支持 Orchestrator 合成与 3P 隔离', () => {
@@ -1074,19 +1430,24 @@ test.describe('Group 6: 原生模型白名单、agentModelSorts 严格隔离与�
       'fetchAccountQuotaViaCloudCode 必须严格读取 agentModelSorts'
     );
     assert.ok(
-      accountsSrc.includes('officialSupportedIds.size > 0 && !isOrchEntry && !officialSupportedIds.has(mKey)'),
+      accountsSrc.includes(
+        'officialSupportedIds.size > 0 && !isOrchEntry && !officialSupportedIds.has(mKey)'
+      ),
       '当服务端下发 agentModelSorts 时必须按白名单过滤非上架模型'
     );
     assert.ok(
-      accountsSrc.includes("modelId: 'gemini-pro-orchestrator-neon'") && accountsSrc.includes("label: 'Orchestrator (Neon)'"),
+      accountsSrc.includes("modelId: 'gemini-pro-orchestrator-neon'") &&
+        accountsSrc.includes("label: 'Orchestrator (Neon)'"),
       '应保留 Neon 权限账号自动合成 Orchestrator (Neon) 契约'
     );
     assert.ok(
-      accountsSrc.includes("modelId: 'gemini-pro-orchestrator'") && accountsSrc.includes("label: 'Orchestrator (Carbon)'"),
+      accountsSrc.includes("modelId: 'gemini-pro-orchestrator'") &&
+        accountsSrc.includes("label: 'Orchestrator (Carbon)'"),
       '应保留 Carbon 权限账号自动合成 Orchestrator (Carbon) 契约'
     );
     assert.ok(
-      accountsSrc.includes('!hasAnyClaudeOrGptModel') && accountsSrc.includes("!gName.includes('claude')"),
+      accountsSrc.includes('!hasAnyClaudeOrGptModel') &&
+        accountsSrc.includes("!gName.includes('claude')"),
       '当账号模型列表完全无 Claude/GPT 时必须隔离上游虚假 3P 分组'
     );
   });
@@ -1098,7 +1459,9 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
     const sidebarSrc = fs.readFileSync(path.join(RENDERER_DIR, 'sidebar-account.js'), 'utf8');
     const settingsSrc = fs.readFileSync(path.join(RENDERER_DIR, 'context-settings-ui.js'), 'utf8');
 
-    assert.ok(planSrc.includes("pro: '电光蓝紫渐变'") && planSrc.includes("pro: 'Electric Blue Violet'"));
+    assert.ok(
+      planSrc.includes("pro: '电光蓝紫渐变'") && planSrc.includes("pro: 'Electric Blue Violet'")
+    );
     assert.ok(
       planSrc.includes('linear-gradient(135deg, #2563eb 0%, #4f46e5 48%, #7c3aed 100%)'),
       '套餐页 PRO 深色徽标必须保留电光蓝紫渐变 (#2563eb -> #4f46e5 -> #7c3aed)'
@@ -1109,7 +1472,7 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
     );
     assert.ok(
       sidebarSrc.includes('.ag-plan-tier-badge[data-tier="pro"]') &&
-      sidebarSrc.includes('linear-gradient(135deg, #2563eb 0%, #4f46e5 48%, #7c3aed 100%)'),
+        sidebarSrc.includes('linear-gradient(135deg, #2563eb 0%, #4f46e5 48%, #7c3aed 100%)'),
       '侧栏 PRO 徽标必须与账号/套餐页保持一致的电光蓝紫渐变'
     );
 
@@ -1125,9 +1488,14 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
   });
 
   test('7.2 轻量字重全局契约：第 11 卡与套餐核心样式严守克制字重，无 700/800/900 粗重字体回退', () => {
-    const packDCss = fs.readFileSync(path.join(RENDERER_DIR, 'fsp-proto', 'proto-pack-d.css'), 'utf8');
+    const packDCss = fs.readFileSync(
+      path.join(RENDERER_DIR, 'fsp-proto', 'proto-pack-d.css'),
+      'utf8'
+    );
     const packDWeights = new Set(
-      [...packDCss.matchAll(/font-weight\s*:\s*([0-9]+|bold|bolder)/gi)].map((m) => m[1].toLowerCase())
+      [...packDCss.matchAll(/font-weight\s*:\s*([0-9]+|bold|bolder)/gi)].map((m) =>
+        m[1].toLowerCase()
+      )
     );
     assert.ok(packDWeights.size > 0, 'proto-pack-d.css 应显式声明字重');
     for (const w of packDWeights) {
@@ -1138,8 +1506,14 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
     }
 
     const planSrc = fs.readFileSync(path.join(RENDERER_DIR, 'plan-page-redesign.js'), 'utf8');
-    const heavyPlanWeights = [...planSrc.matchAll(/font-weight\s*:\s*(700|800|900|bold|bolder)\b/gi)];
-    assert.equal(heavyPlanWeights.length, 0, `plan-page-redesign.js 不应出现粗重字重: ${heavyPlanWeights.map((m) => m[0]).join(', ')}`);
+    const heavyPlanWeights = [
+      ...planSrc.matchAll(/font-weight\s*:\s*(700|800|900|bold|bolder)\b/gi)
+    ];
+    assert.equal(
+      heavyPlanWeights.length,
+      0,
+      `plan-page-redesign.js 不应出现粗重字重: ${heavyPlanWeights.map((m) => m[0]).join(', ')}`
+    );
   });
 
   test('7.3 第 11 卡 Swarm 简笔画小机器人 4 兵种 x 4 状态 SVG 与 4 视图 (工位编队/拓扑网络/领航泳道/状态看板) 运行时防回归', () => {
@@ -1153,12 +1527,20 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
     for (const role of roles) {
       for (const st of states) {
         const svg = protoPackD.botSVG(role, st);
-        assert.ok(svg.startsWith('<svg ') && svg.endsWith('</svg>'), `botSVG(${role}, ${st}) 必须输出完整 SVG`);
+        assert.ok(
+          svg.startsWith('<svg ') && svg.endsWith('</svg>'),
+          `botSVG(${role}, ${st}) 必须输出完整 SVG`
+        );
         assert.ok(svg.includes(`data-role="${role}"`), `botSVG 缺少 data-role="${role}"`);
         assert.ok(svg.includes(`data-st="${st}"`), `botSVG 缺少 data-st="${st}"`);
-        assert.ok(svg.includes('stroke-width="1.5"'), `botSVG(${role}, ${st}) 必须保留 1.5 精工简笔画线宽`);
         assert.ok(
-          !/<\s*(?:script|iframe|foreignObject)\b|javascript\s*:|on(?:error|load|click)\s*=/i.test(svg),
+          svg.includes('stroke-width="1.5"'),
+          `botSVG(${role}, ${st}) 必须保留 1.5 精工简笔画线宽`
+        );
+        assert.ok(
+          !/<\s*(?:script|iframe|foreignObject)\b|javascript\s*:|on(?:error|load|click)\s*=/i.test(
+            svg
+          ),
           `botSVG(${role}, ${st}) 不得包含危险脚本或事件注入`
         );
       }
@@ -1168,7 +1550,8 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
     for (const lang of BASE_3_LANGS) {
       for (const vk of required4Views) {
         assert.ok(
-          typeof protoPackD.PROTO_D_I18N[lang][vk] === 'string' && protoPackD.PROTO_D_I18N[lang][vk].trim().length > 0,
+          typeof protoPackD.PROTO_D_I18N[lang][vk] === 'string' &&
+            protoPackD.PROTO_D_I18N[lang][vk].trim().length > 0,
           `PROTO_D_I18N[${lang}] 缺少第 11 卡视图词条 ${vk}`
         );
       }
@@ -1185,9 +1568,22 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
 
     const mockReqs = [
       {
-        id: 'r0', agentId: 'main', agentName: 'main', role: 'coordinator', status: 'running', isStreaming: true,
-        freshInputTokens: 800, cacheReadTokens: 1200, inputTokens: 2000, cachedTokens: 1200, outputTokens: 500,
-        totalDurationSec: 2.0, durationSec: 2.0, costUSD: 0.03, priced: true, toolCalls: 3
+        id: 'r0',
+        agentId: 'main',
+        agentName: 'main',
+        role: 'coordinator',
+        status: 'running',
+        isStreaming: true,
+        freshInputTokens: 800,
+        cacheReadTokens: 1200,
+        inputTokens: 2000,
+        cachedTokens: 1200,
+        outputTokens: 500,
+        totalDurationSec: 2.0,
+        durationSec: 2.0,
+        costUSD: 0.03,
+        priced: true,
+        toolCalls: 3
       }
     ];
     for (let i = 1; i <= 6; i++) {
@@ -1210,8 +1606,14 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
         toolCalls: i
       });
     }
-    const norm = protoPackD.normalizeLiveData11({ sessionId: 'w7c-swarm-test', requests: mockReqs });
-    assert.ok(norm && Array.isArray(norm.agentOrder) && norm.agentOrder.length === 7, '应完整保留全部 7 个代理不截断');
+    const norm = protoPackD.normalizeLiveData11({
+      sessionId: 'w7c-swarm-test',
+      requests: mockReqs
+    });
+    assert.ok(
+      norm && Array.isArray(norm.agentOrder) && norm.agentOrder.length === 7,
+      '应完整保留全部 7 个代理不截断'
+    );
     const ledger = protoPackD.computeAgentLedger(norm);
     assert.equal(ledger.agents.length, 7);
     assert.equal(ledger.subagentCount, 6);
@@ -1222,7 +1624,10 @@ test.describe('Group 7: PRO 徽标配色、会员头像圆环、轻量字重与�
 });
 
 test.describe('Group 8: 渲染层无障碍动画、后台暂停契约与全局净度红线扫描', () => {
-  const rendererFiles = fs.readdirSync(RENDERER_DIR).filter((f) => f.endsWith('.js') || f.endsWith('.css')).sort();
+  const rendererFiles = fs
+    .readdirSync(RENDERER_DIR)
+    .filter((f) => f.endsWith('.js') || f.endsWith('.css'))
+    .sort();
 
   test('8.1 渲染层 @keyframes 动画模块 prefers-reduced-motion 覆盖率 >= 95% 且核心交互模块 100% 覆盖', () => {
     const withKeyframes = [];
@@ -1234,7 +1639,10 @@ test.describe('Group 8: 渲染层无障碍动画、后台暂停契约与全局�
       if (content.includes('prefers-reduced-motion')) withReducedMotion.add(f);
     }
 
-    assert.ok(withKeyframes.length >= 25, `含 @keyframes 的渲染模块数异常偏少: ${withKeyframes.length}`);
+    assert.ok(
+      withKeyframes.length >= 25,
+      `含 @keyframes 的渲染模块数异常偏少: ${withKeyframes.length}`
+    );
     const covered = withKeyframes.filter((f) => withReducedMotion.has(f));
     const coverageRatio = covered.length / withKeyframes.length;
     assert.ok(
@@ -1260,11 +1668,20 @@ test.describe('Group 8: 渲染层无障碍动画、后台暂停契约与全局�
       'main.js'
     ];
     for (const mod of mandatoryReducedMotionModules) {
-      assert.ok(withReducedMotion.has(mod), `核心交互模块 src/renderer/${mod} 缺少 prefers-reduced-motion 无障碍适配`);
+      assert.ok(
+        withReducedMotion.has(mod),
+        `核心交互模块 src/renderer/${mod} 缺少 prefers-reduced-motion 无障碍适配`
+      );
     }
 
-    const packDCss = fs.readFileSync(path.join(RENDERER_DIR, 'fsp-proto', 'proto-pack-d.css'), 'utf8');
-    assert.ok(packDCss.includes('prefers-reduced-motion: reduce'), 'proto-pack-d.css 缺少 prefers-reduced-motion: reduce 规则');
+    const packDCss = fs.readFileSync(
+      path.join(RENDERER_DIR, 'fsp-proto', 'proto-pack-d.css'),
+      'utf8'
+    );
+    assert.ok(
+      packDCss.includes('prefers-reduced-motion: reduce'),
+      'proto-pack-d.css 缺少 prefers-reduced-motion: reduce 规则'
+    );
   });
 
   test('8.2 持续动画与高频渲染模块 100% 实现 visibilitychange / document.hidden 后台隐藏态暂停契约', () => {
@@ -1286,15 +1703,29 @@ test.describe('Group 8: 渲染层无障碍动画、后台暂停契约与全局�
     const missing = [];
     for (const mod of mandatoryVisibilityModules) {
       const src = fs.readFileSync(path.join(RENDERER_DIR, mod), 'utf8');
-      const hasVisPause = /visibilitychange/.test(src) && /(?:document|doc)\.hidden|visibilityState/.test(src);
+      const hasVisPause =
+        /visibilitychange/.test(src) && /(?:document|doc)\.hidden|visibilityState/.test(src);
       if (!hasVisPause) missing.push(mod);
     }
-    assert.deepEqual(missing, [], `以下持续动画/渲染模块缺少后台隐藏态暂停契约: ${missing.join(', ')}`);
+    assert.deepEqual(
+      missing,
+      [],
+      `以下持续动画/渲染模块缺少后台隐藏态暂停契约: ${missing.join(', ')}`
+    );
 
     const stylesCss = fs.readFileSync(path.join(RENDERER_DIR, 'styles.css'), 'utf8');
-    assert.ok(stylesCss.includes('will-change: transform'), 'styles.css 应声明 GPU 合成层 will-change: transform');
-    assert.ok(stylesCss.includes('will-change: auto'), 'styles.css reduced-motion 应释放 will-change: auto');
-    assert.ok((stylesCss.match(/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/g) || []).length >= 10);
+    assert.ok(
+      stylesCss.includes('will-change: transform'),
+      'styles.css 应声明 GPU 合成层 will-change: transform'
+    );
+    assert.ok(
+      stylesCss.includes('will-change: auto'),
+      'styles.css reduced-motion 应释放 will-change: auto'
+    );
+    assert.ok(
+      (stylesCss.match(/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/g) || []).length >=
+        10
+    );
   });
 
   test('8.3 全局多语言词典净度防线：21 国面板/Sidecar/VS Code 词典零违禁旧词、零个人路径、零真实邮箱', () => {
@@ -1310,7 +1741,10 @@ test.describe('Group 8: 渲染层无障碍动画、后台暂停契约与全局�
       if (PERSONAL_PATH_RE.test(s)) {
         violations.push({ source, key, rule: 'personal_abs_path' });
       }
-      if (/[a-z0-9._%+-]+@gmail\.com/i.test(s) && !/(?:user|example|demo|test|alice|bob)@gmail\.com/i.test(s)) {
+      if (
+        /[a-z0-9._%+-]+@gmail\.com/i.test(s) &&
+        !/(?:user|example|demo|test|alice|bob)@gmail\.com/i.test(s)
+      ) {
         violations.push({ source, key, rule: 'real_email_leak' });
       }
     };
@@ -1331,7 +1765,9 @@ test.describe('Group 8: 渲染层无障碍动画、后台暂停契约与全局�
       }
     }
 
-    const sidecarDict = JSON.parse(fs.readFileSync(path.join(SIDECAR_DIR, 'sidecar-i18n.json'), 'utf8'));
+    const sidecarDict = JSON.parse(
+      fs.readFileSync(path.join(SIDECAR_DIR, 'sidecar-i18n.json'), 'utf8')
+    );
     for (const [lang, dict] of Object.entries(sidecarDict)) {
       for (const [k, v] of Object.entries(dict)) checkText(`sidecar:${lang}`, k, v);
     }
@@ -1339,6 +1775,10 @@ test.describe('Group 8: 渲染层无障碍动画、后台暂停契约与全局�
     const vsI18nSrc = fs.readFileSync(path.join(VSCODE_DIR, 'i18n.js'), 'utf8');
     checkText('ide/vscode/i18n.js', 'file', vsI18nSrc);
 
-    assert.deepEqual(violations.slice(0, 5), [], `全局词典净度防线触发 ${violations.length} 处违规`);
+    assert.deepEqual(
+      violations.slice(0, 5),
+      [],
+      `全局词典净度防线触发 ${violations.length} 处违规`
+    );
   });
 });

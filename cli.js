@@ -10,7 +10,9 @@ const http = require('http');
 const crypto = require('crypto');
 const readline = require('readline');
 const { spawn, execFileSync } = require('child_process');
-const LIB_DIR = fs.existsSync(path.join(__dirname, 'lib', 'meter-core.js')) ? path.join(__dirname, 'lib') : __dirname;
+const LIB_DIR = fs.existsSync(path.join(__dirname, 'lib', 'meter-core.js'))
+  ? path.join(__dirname, 'lib')
+  : __dirname;
 const resolveLibModule = (modName) => path.join(LIB_DIR, modName);
 const resolveBundleLibFile = (baseDir, filename) => {
   const flatPath = path.join(baseDir, filename);
@@ -28,7 +30,13 @@ const {
   normalizeTargetPathForCompare
 } = require(resolveLibModule('asar-engine'));
 const { inspectMacAsarIntegrity } = require(resolveLibModule('macos-binary-utils'));
-const { discoverAntigravityCdp, createCdpClient, parseExplicitPort, normalizeLoopbackOrigin, HANS_CANDIDATE_PORTS } = require(resolveLibModule('local-api'));
+const {
+  discoverAntigravityCdp,
+  createCdpClient,
+  parseExplicitPort,
+  normalizeLoopbackOrigin,
+  HANS_CANDIDATE_PORTS
+} = require(resolveLibModule('local-api'));
 const {
   install,
   findAsarPath,
@@ -42,11 +50,20 @@ const {
   getWatchBundleBuildId
 } = require(resolveLibModule('install'));
 const { restore, tryHotDispose } = require(resolveLibModule('restore'));
-const { resolvePython, syncLiveRuntimeBundle, getStagedLiveRuntime, OFFICIAL_REPO } = require(resolveLibModule('meter-collector'));
+const { resolvePython, syncLiveRuntimeBundle, getStagedLiveRuntime, OFFICIAL_REPO } = require(
+  resolveLibModule('meter-collector')
+);
 const { compareVersions } = require(resolveLibModule('meter-core'));
 const { PROJECT_VERSION } = require(resolveLibModule('modules-config'));
 const { redactProxyUrl } = require(resolveLibModule('meter-proxy'));
-const { analyzeBinary, analyzeBinaryAsync, applyUnlock, restoreUnlock, detectCliBinary, AUTHOR_INFO } = require(resolveLibModule('meter-context-unlock'));
+const {
+  analyzeBinary,
+  analyzeBinaryAsync,
+  applyUnlock,
+  restoreUnlock,
+  detectCliBinary,
+  AUTHOR_INFO
+} = require(resolveLibModule('meter-context-unlock'));
 const {
   isAllowedPluginIframeUrl,
   buildEmptyRuntimeI18nProbe,
@@ -86,7 +103,8 @@ function readWatchMetaInfo(stateDir = null) {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
     return {
-      pid: Number.isInteger(Number(parsed.pid)) && Number(parsed.pid) > 0 ? Number(parsed.pid) : null,
+      pid:
+        Number.isInteger(Number(parsed.pid)) && Number(parsed.pid) > 0 ? Number(parsed.pid) : null,
       script: typeof parsed.script === 'string' ? parsed.script : null,
       version: typeof parsed.version === 'string' ? parsed.version : null,
       repo: typeof parsed.repo === 'string' ? parsed.repo : null,
@@ -124,7 +142,15 @@ function readWatchLockInfo(stateDir = null) {
     }
     const n = parseInt(raw, 10);
     if (!Number.isInteger(n) || n <= 0) return null;
-    return { pid: n, format: 'legacy', script: null, version: null, repo: null, buildId: null, rendererBuildId: null };
+    return {
+      pid: n,
+      format: 'legacy',
+      script: null,
+      version: null,
+      repo: null,
+      buildId: null,
+      rendererBuildId: null
+    };
   } catch {
     return null;
   }
@@ -137,7 +163,11 @@ function readWatchPid(stateDir = null) {
 
 function inspectProcessCommandPosix(pid, customInspector = null) {
   if (typeof customInspector === 'function') {
-    try { return String(customInspector(pid) || ''); } catch { return ''; }
+    try {
+      return String(customInspector(pid) || '');
+    } catch {
+      return '';
+    }
   }
   if (process.platform === 'win32') return '';
   try {
@@ -159,9 +189,9 @@ function shouldTakeOverWatchLock(lockInfo, options = {}) {
   const hasExplicitBuildId = options.expectedBuildId !== undefined;
   const expectedBuildId = hasExplicitBuildId
     ? options.expectedBuildId
-    : (options.expectedBundleBuildId !== undefined
+    : options.expectedBundleBuildId !== undefined
       ? options.expectedBundleBuildId
-      : getWatchBundleBuildId(options.bundleDir || null));
+      : getWatchBundleBuildId(options.bundleDir || null);
 
   if (lockInfo.format === 'json') {
     const sameScript = Boolean(lockInfo.script && path.resolve(lockInfo.script) === expectedScript);
@@ -202,10 +232,12 @@ async function terminateProcessGracefully(pid, graceMs = 2000) {
   const deadline = Date.now() + graceMs;
   while (Date.now() < deadline) {
     if (!isPidAliveForUser(n)) return true;
-    await new Promise(r => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 50));
   }
   if (isPidAliveForUser(n)) {
-    try { process.kill(n, 'SIGKILL'); } catch {}
+    try {
+      process.kill(n, 'SIGKILL');
+    } catch {}
   }
   return true;
 }
@@ -226,18 +258,23 @@ async function stopLiveBridge(options = {}) {
         stoppedPid = info.pid;
       }
     } catch {}
-    try { if (fs.existsSync(liveFile)) fs.unlinkSync(liveFile); } catch {}
+    try {
+      if (fs.existsSync(liveFile)) fs.unlinkSync(liveFile);
+    } catch {}
   }
   return { stopped, pid: stoppedPid };
 }
 
-const DEFAULT_MANUAL_CDP_PORT = (Array.isArray(HANS_CANDIDATE_PORTS) && HANS_CANDIDATE_PORTS[0]) || 58321;
+const DEFAULT_MANUAL_CDP_PORT =
+  (Array.isArray(HANS_CANDIDATE_PORTS) && HANS_CANDIDATE_PORTS[0]) || 58321;
 
 function resolveAntigravityHostTarget(customPath = null, options = {}) {
   if (options && options._hostTarget) return options._hostTarget;
   const platform = (options && options.platform) || process.platform;
   let asarPath = null;
-  try { asarPath = findAsarPath(customPath); } catch {}
+  try {
+    asarPath = findAsarPath(customPath);
+  } catch {}
   if (!asarPath) {
     return {
       platform,
@@ -256,7 +293,9 @@ function resolveAntigravityHostTarget(customPath = null, options = {}) {
         const plistPath = path.join(appBundlePath, 'Contents', 'Info.plist');
         if (fs.existsSync(plistPath)) {
           const plistRaw = fs.readFileSync(plistPath, 'utf8');
-          const m = plistRaw.match(/<key>\s*CFBundleExecutable\s*<\/key>\s*<string>\s*([^<\s][^<]*?)\s*<\/string>/);
+          const m = plistRaw.match(
+            /<key>\s*CFBundleExecutable\s*<\/key>\s*<string>\s*([^<\s][^<]*?)\s*<\/string>/
+          );
           if (m && m[1]) exeName = m[1].trim();
         }
       } catch {}
@@ -268,12 +307,12 @@ function resolveAntigravityHostTarget(customPath = null, options = {}) {
   }
   const installDir = path.resolve(asarPath, '..', '..');
   if (platform === 'win32') {
-    const candidates = ['Antigravity.exe', 'antigravity.exe'].map(n => path.join(installDir, n));
-    const execPath = candidates.find(p => fs.existsSync(p)) || candidates[0];
+    const candidates = ['Antigravity.exe', 'antigravity.exe'].map((n) => path.join(installDir, n));
+    const execPath = candidates.find((p) => fs.existsSync(p)) || candidates[0];
     return { platform, asarPath, appBundlePath: null, execPath };
   }
-  const candidates = ['antigravity', 'Antigravity'].map(n => path.join(installDir, n));
-  const execPath = candidates.find(p => fs.existsSync(p)) || candidates[0];
+  const candidates = ['antigravity', 'Antigravity'].map((n) => path.join(installDir, n));
+  const execPath = candidates.find((p) => fs.existsSync(p)) || candidates[0];
   return { platform, asarPath, appBundlePath: null, execPath };
 }
 
@@ -299,13 +338,15 @@ function formatManualCdpLaunchCommand(target = null, port = DEFAULT_MANUAL_CDP_P
 }
 
 function buildManualCdpRestartGuidance(customPath = null, options = {}) {
-  const port = parseExplicitPort(options.port ?? process.env.AG_CDP_PORT) || DEFAULT_MANUAL_CDP_PORT;
+  const port =
+    parseExplicitPort(options.port ?? process.env.AG_CDP_PORT) || DEFAULT_MANUAL_CDP_PORT;
   const target = resolveAntigravityHostTarget(customPath, options);
   const cmd = formatManualCdpLaunchCommand(target, port);
   const effectivePlatform = target?.platform || options.platform || process.platform;
-  const persistHint = effectivePlatform === 'darwin'
-    ? '   或使用带受控重启的免改盘守护：node cli.js watch --persistent --live-only --relaunch（如需改盘免 CDP 端口，请使用 node cli.js install --force-mac-asar，签名将变为 adhoc）'
-    : '   或改用持久化安装（免 CDP 调试端口）：node cli.js install';
+  const persistHint =
+    effectivePlatform === 'darwin'
+      ? '   或使用带受控重启的免改盘守护：node cli.js watch --persistent --live-only --relaunch（如需改盘免 CDP 端口，请使用 node cli.js install --force-mac-asar，签名将变为 adhoc）'
+      : '   或改用持久化安装（免 CDP 调试端口）：node cli.js install';
   return {
     port,
     command: cmd,
@@ -325,10 +366,10 @@ function isRunningInsideAntigravitySession(env = process.env) {
   if (!env || typeof env !== 'object') return false;
   return Boolean(
     env.ANTIGRAVITY_AGENT ||
-    env.ANTIGRAVITY_CONVERSATION_ID ||
-    env.ANTIGRAVITY_LS_ADDRESS ||
-    env.ANTIGRAVITY_VSCODE_HOST ||
-    env.ANTIGRAVITY_CLI_ALIAS
+      env.ANTIGRAVITY_CONVERSATION_ID ||
+      env.ANTIGRAVITY_LS_ADDRESS ||
+      env.ANTIGRAVITY_VSCODE_HOST ||
+      env.ANTIGRAVITY_CLI_ALIAS
   );
 }
 
@@ -339,16 +380,23 @@ function listWindowsProcessesByImageName(exeBase, options = {}) {
   const safeName = String(exeBase || '').replace(/[^a-zA-Z0-9._-]/g, '');
   if (!safeName) return null;
   try {
-    const sysRoot = process.env.SystemRoot || process.env.SYSTEMROOT || process.env.WINDIR || 'C:\\Windows';
-    const sysPs = path.win32.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const sysRoot =
+      process.env.SystemRoot || process.env.SYSTEMROOT || process.env.WINDIR || 'C:\\Windows';
+    const sysPs = path.win32.join(
+      sysRoot,
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe'
+    );
     const psExe = fs.existsSync(sysPs) ? sysPs : 'powershell.exe';
     const psScript = [
       "$ErrorActionPreference = 'SilentlyContinue'",
       `$list = @(Get-CimInstance Win32_Process -Filter "Name='${safeName}'" | ForEach-Object {`,
-      "  $ts = $null",
-      "  if ($_.CreationDate) { try { $ts = [int64]([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } catch {} }",
-      "  [PSCustomObject]@{ pid = [int]$_.ProcessId; executablePath = $_.ExecutablePath; commandLine = $_.CommandLine; creationDateMs = $ts }",
-      "})",
+      '  $ts = $null',
+      '  if ($_.CreationDate) { try { $ts = [int64]([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } catch {} }',
+      '  [PSCustomObject]@{ pid = [int]$_.ProcessId; executablePath = $_.ExecutablePath; commandLine = $_.CommandLine; creationDateMs = $ts }',
+      '})',
       "if ($list.Count -eq 0) { Write-Output '[]' } else { $list | ConvertTo-Json -Compress -Depth 3 }"
     ].join('\n');
     const out = execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-Command', psScript], {
@@ -360,7 +408,7 @@ function listWindowsProcessesByImageName(exeBase, options = {}) {
     const raw = String(out || '').trim();
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? [parsed] : []);
+    return Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? [parsed] : [];
   } catch {
     return null;
   }
@@ -371,19 +419,43 @@ function inspectWindowsTargetHostProcesses(customPath = null, options = {}) {
   try {
     target = resolveAntigravityHostTarget(customPath, options);
   } catch {
-    return { ok: false, running: false, pids: [], mainPids: [], hasUpdatedFlag: false, newestMainAgeMs: null, execPath: null };
+    return {
+      ok: false,
+      running: false,
+      pids: [],
+      mainPids: [],
+      hasUpdatedFlag: false,
+      newestMainAgeMs: null,
+      execPath: null
+    };
   }
   if (!target || !target.execPath) {
-    return { ok: false, running: false, pids: [], mainPids: [], hasUpdatedFlag: false, newestMainAgeMs: null, execPath: null };
+    return {
+      ok: false,
+      running: false,
+      pids: [],
+      mainPids: [],
+      hasUpdatedFlag: false,
+      newestMainAgeMs: null,
+      execPath: null
+    };
   }
   const exeBase = path.basename(target.execPath);
   const hasDir = path.dirname(target.execPath) !== '.' && path.dirname(target.execPath) !== '';
   const expectedNorm = hasDir ? normalizeTargetPathForCompare(target.execPath) : null;
   const procs = listWindowsProcessesByImageName(exeBase, options);
   if (procs === null) {
-    return { ok: false, running: false, pids: [], mainPids: [], hasUpdatedFlag: false, newestMainAgeMs: null, execPath: target.execPath };
+    return {
+      ok: false,
+      running: false,
+      pids: [],
+      mainPids: [],
+      hasUpdatedFlag: false,
+      newestMainAgeMs: null,
+      execPath: target.execPath
+    };
   }
-  const matched = procs.filter(p => {
+  const matched = procs.filter((p) => {
     if (!p) return false;
     const cmd = String(p.commandLine || '');
     if (/(?:^|\s)--import=|sidecar_sdk|ELECTRON_RUN_AS_NODE/i.test(cmd)) {
@@ -412,7 +484,9 @@ function inspectWindowsTargetHostProcesses(customPath = null, options = {}) {
         mainPids.push(pid);
         mainProcesses.push({
           pid,
-          creationDateMs: Number.isFinite(Number(p.creationDateMs)) ? Number(p.creationDateMs) : null
+          creationDateMs: Number.isFinite(Number(p.creationDateMs))
+            ? Number(p.creationDateMs)
+            : null
         });
       }
       if (/(?:^|\s)--updated(?:\s|$)/i.test(cmd)) {
@@ -445,7 +519,13 @@ function inspectHostMainProcessIdentity(customPath = null, options = {}) {
   if (options && typeof options._inspectHostProcessIdentity === 'function') {
     const injected = options._inspectHostProcessIdentity(customPath, options);
     if (!injected || typeof injected !== 'object') {
-      return { ok: false, pid: null, startTime: null, processKey: null, reason: 'missing_start_time' };
+      return {
+        ok: false,
+        pid: null,
+        startTime: null,
+        processKey: null,
+        reason: 'missing_start_time'
+      };
     }
     const pid = Number(injected.pid);
     const startTime = injected.startTime != null ? String(injected.startTime).trim() : '';
@@ -474,12 +554,23 @@ function inspectHostMainProcessIdentity(customPath = null, options = {}) {
 
   if (platform === 'win32') {
     const snap = inspectWindowsTargetHostProcesses(customPath, options);
-    if (!snap || !snap.ok || !snap.running || !Array.isArray(snap.mainProcesses) || snap.mainProcesses.length === 0) {
+    if (
+      !snap ||
+      !snap.ok ||
+      !snap.running ||
+      !Array.isArray(snap.mainProcesses) ||
+      snap.mainProcesses.length === 0
+    ) {
       return { ok: false, pid: null, startTime: null, processKey: null, reason: 'not_running' };
     }
     const sorted = [...snap.mainProcesses].sort((a, b) => a.pid - b.pid);
-    const primary = sorted.find(p => Number.isFinite(p.creationDateMs)) || sorted[0];
-    if (!primary || !Number.isInteger(primary.pid) || primary.pid <= 0 || !Number.isFinite(primary.creationDateMs)) {
+    const primary = sorted.find((p) => Number.isFinite(p.creationDateMs)) || sorted[0];
+    if (
+      !primary ||
+      !Number.isInteger(primary.pid) ||
+      primary.pid <= 0 ||
+      !Number.isFinite(primary.creationDateMs)
+    ) {
       return {
         ok: false,
         pid: primary && Number.isInteger(primary.pid) ? primary.pid : null,
@@ -492,26 +583,39 @@ function inspectHostMainProcessIdentity(customPath = null, options = {}) {
     return { ok: true, pid: primary.pid, startTime, processKey: `${primary.pid}:${startTime}` };
   }
 
-  const execFileRunner = typeof options._execFileSync === 'function' ? options._execFileSync : execFileSync;
+  const execFileRunner =
+    typeof options._execFileSync === 'function' ? options._execFileSync : execFileSync;
   let psOut = '';
   try {
-    psOut = String(execFileRunner('ps', ['-ax', '-o', 'pid=,lstart=,command='], {
-      encoding: 'utf8',
-      timeout: options.timeoutMs || 3000,
-      env: { ...process.env, LC_ALL: 'C', LANG: 'C' },
-      stdio: ['ignore', 'pipe', 'ignore']
-    }) || '');
+    psOut = String(
+      execFileRunner('ps', ['-ax', '-o', 'pid=,lstart=,command='], {
+        encoding: 'utf8',
+        timeout: options.timeoutMs || 3000,
+        env: { ...process.env, LC_ALL: 'C', LANG: 'C' },
+        stdio: ['ignore', 'pipe', 'ignore']
+      }) || ''
+    );
   } catch {
-    return { ok: false, pid: null, startTime: null, processKey: null, reason: 'missing_start_time' };
+    return {
+      ok: false,
+      pid: null,
+      startTime: null,
+      processKey: null,
+      reason: 'missing_start_time'
+    };
   }
 
   const expectedExec = target?.execPath ? String(target.execPath).toLowerCase() : '';
-  const expectedBundle = target?.appBundlePath ? `${String(target.appBundlePath).toLowerCase()}/contents/macos/` : '';
+  const expectedBundle = target?.appBundlePath
+    ? `${String(target.appBundlePath).toLowerCase()}/contents/macos/`
+    : '';
   const matches = [];
   for (const rawLine of psOut.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
-    const m = line.match(/^(\d+)\s+([A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+)$/);
+    const m = line.match(
+      /^(\d+)\s+([A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+)$/
+    );
     if (!m) continue;
     const pid = Number(m[1]);
     const startTime = m[2].replace(/\s+/g, ' ').trim();
@@ -533,7 +637,13 @@ function inspectHostMainProcessIdentity(customPath = null, options = {}) {
     }
   }
   if (matches.length === 0) {
-    return { ok: false, pid: null, startTime: null, processKey: null, reason: 'missing_start_time' };
+    return {
+      ok: false,
+      pid: null,
+      startTime: null,
+      processKey: null,
+      reason: 'missing_start_time'
+    };
   }
   matches.sort((a, b) => a.pid - b.pid);
   const chosen = matches[0];
@@ -548,8 +658,8 @@ function inspectHostMainProcessIdentity(customPath = null, options = {}) {
 function collectOwnedSidecarDescendants(mainPids, allProcesses = []) {
   const mainSet = new Set(
     (Array.isArray(mainPids) ? mainPids : [])
-      .map(n => Number(n))
-      .filter(n => Number.isInteger(n) && n > 0)
+      .map((n) => Number(n))
+      .filter((n) => Number.isInteger(n) && n > 0)
   );
   if (mainSet.size === 0 || !Array.isArray(allProcesses) || allProcesses.length === 0) {
     return [];
@@ -578,7 +688,11 @@ function collectOwnedSidecarDescendants(mainPids, allProcesses = []) {
   const wrapperOwnerMap = new Map();
   const wrapperItems = [];
   for (const p of byPid.values()) {
-    if (lsOwnerMap.has(p.parentPid) && /^cmd(?:\.exe)?$/i.test(p.name) && /agy-node|sidecar_sdk|--import=/i.test(p.commandLine)) {
+    if (
+      lsOwnerMap.has(p.parentPid) &&
+      /^cmd(?:\.exe)?$/i.test(p.name) &&
+      /agy-node|sidecar_sdk|--import=/i.test(p.commandLine)
+    ) {
       const mainPid = lsOwnerMap.get(p.parentPid);
       wrapperOwnerMap.set(p.pid, { lsPid: p.parentPid, mainPid });
       wrapperItems.push({ ...p, lsPid: p.parentPid, mainPid, role: 'wrapper_cmd' });
@@ -593,7 +707,12 @@ function collectOwnedSidecarDescendants(mainPids, allProcesses = []) {
       const owner = wrapperOwnerMap.get(p.parentPid);
       sidecarItems.push({ ...p, lsPid: owner.lsPid, mainPid: owner.mainPid, role: 'sidecar' });
     } else if (lsOwnerMap.has(p.parentPid)) {
-      sidecarItems.push({ ...p, lsPid: p.parentPid, mainPid: lsOwnerMap.get(p.parentPid), role: 'sidecar' });
+      sidecarItems.push({
+        ...p,
+        lsPid: p.parentPid,
+        mainPid: lsOwnerMap.get(p.parentPid),
+        role: 'sidecar'
+      });
     }
   }
 
@@ -601,7 +720,12 @@ function collectOwnedSidecarDescendants(mainPids, allProcesses = []) {
 }
 
 function filterVerifiedOrphanSidecars(recorded = [], currentProcesses = []) {
-  if (!Array.isArray(recorded) || recorded.length === 0 || !Array.isArray(currentProcesses) || currentProcesses.length === 0) {
+  if (
+    !Array.isArray(recorded) ||
+    recorded.length === 0 ||
+    !Array.isArray(currentProcesses) ||
+    currentProcesses.length === 0
+  ) {
     return [];
   }
   const liveByPid = new Map();
@@ -623,8 +747,10 @@ function filterVerifiedOrphanSidecars(recorded = [], currentProcesses = []) {
     const mainPid = Number(rec.mainPid);
     const lsPid = Number(rec.lsPid);
     if (!Number.isInteger(pid) || pid <= 0) continue;
-    if ((Number.isInteger(mainPid) && mainPid > 0 && liveByPid.has(mainPid))
-      || (Number.isInteger(lsPid) && lsPid > 0 && liveByPid.has(lsPid))) {
+    if (
+      (Number.isInteger(mainPid) && mainPid > 0 && liveByPid.has(mainPid)) ||
+      (Number.isInteger(lsPid) && lsPid > 0 && liveByPid.has(lsPid))
+    ) {
       continue;
     }
     const cur = liveByPid.get(pid);
@@ -646,22 +772,33 @@ function listWindowsHostTreeProcesses(options = {}) {
   }
   if (process.platform !== 'win32') return [];
   try {
-    const sysRoot = process.env.SystemRoot || process.env.SYSTEMROOT || process.env.WINDIR || 'C:\\Windows';
-    const sysPs = path.win32.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const sysRoot =
+      process.env.SystemRoot || process.env.SYSTEMROOT || process.env.WINDIR || 'C:\\Windows';
+    const sysPs = path.win32.join(
+      sysRoot,
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe'
+    );
     const psExe = fs.existsSync(sysPs) ? sysPs : 'powershell.exe';
     const psCmd = [
-      '$items = @(Get-CimInstance Win32_Process -Filter "Name=\'Antigravity.exe\' OR Name=\'language_server.exe\' OR Name=\'cmd.exe\'" -ErrorAction SilentlyContinue | ForEach-Object {',
+      "$items = @(Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe' OR Name='language_server.exe' OR Name='cmd.exe'\" -ErrorAction SilentlyContinue | ForEach-Object {",
       '  $ts = $null; if ($_.CreationDate) { $ts = [int64][DateTimeOffset]$_.CreationDate.ToUniversalTime().ToUnixTimeMilliseconds() }',
       '  [PSCustomObject]@{ pid=[int]$_.ProcessId; parentPid=[int]$_.ParentProcessId; name=[string]$_.Name; commandLine=[string]$_.CommandLine; creationDateMs=$ts }',
       '})',
       '$items | ConvertTo-Json -Compress -Depth 3'
     ].join('; ');
-    const out = execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd], {
-      encoding: 'utf8',
-      timeout: 4000,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'ignore']
-    });
+    const out = execFileSync(
+      psExe,
+      ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd],
+      {
+        encoding: 'utf8',
+        timeout: 4000,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'ignore']
+      }
+    );
     const trimmed = String(out || '').trim();
     if (!trimmed) return [];
     const parsed = JSON.parse(trimmed);
@@ -675,35 +812,36 @@ async function stopVerifiedOrphanSidecars(verifiedItems = [], options = {}) {
   if (!Array.isArray(verifiedItems) || verifiedItems.length === 0) return [];
   if (typeof options._stopVerifiedSidecarPids === 'function') {
     await options._stopVerifiedSidecarPids(verifiedItems);
-    return verifiedItems.map(it => it.pid);
+    return verifiedItems.map((it) => it.pid);
   }
   const stopped = [];
-  const sidecars = verifiedItems.filter(it => it.role === 'sidecar');
-  const wrappers = verifiedItems.filter(it => it.role !== 'sidecar');
+  const sidecars = verifiedItems.filter((it) => it.role === 'sidecar');
+  const wrappers = verifiedItems.filter((it) => it.role !== 'sidecar');
   for (const item of sidecars) {
     try {
       process.kill(item.pid);
       stopped.push(item.pid);
-    } catch { }
+    } catch {}
   }
   if (sidecars.length > 0 && wrappers.length > 0) {
-    await new Promise(r => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 250));
   }
   for (const item of wrappers) {
     if (!isPidAliveForUser(item.pid)) continue;
     try {
       process.kill(item.pid);
       stopped.push(item.pid);
-    } catch { }
+    } catch {}
   }
   return stopped;
 }
 
 async function closeWindowsTargetHostGracefully(customPath, options = {}) {
   const timeoutMs = Math.max(150, Number(options.timeoutMs || 6000));
-  const inspectFn = typeof options._inspectWindowsTarget === 'function'
-    ? () => options._inspectWindowsTarget()
-    : () => inspectWindowsTargetHostProcesses(customPath, options);
+  const inspectFn =
+    typeof options._inspectWindowsTarget === 'function'
+      ? () => options._inspectWindowsTarget()
+      : () => inspectWindowsTargetHostProcesses(customPath, options);
   const snap = await inspectFn();
   if (!snap || !snap.running) return { ok: true, alreadyStopped: true, graceful: true };
   const pidsToClose = snap.mainPids.length ? snap.mainPids : snap.pids;
@@ -714,10 +852,17 @@ async function closeWindowsTargetHostGracefully(customPath, options = {}) {
     await options._closePids(pidsToClose, 'graceful');
   } else {
     try {
-      const sysRoot = process.env.SystemRoot || process.env.SYSTEMROOT || process.env.WINDIR || 'C:\\Windows';
-      const sysPs = path.win32.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+      const sysRoot =
+        process.env.SystemRoot || process.env.SYSTEMROOT || process.env.WINDIR || 'C:\\Windows';
+      const sysPs = path.win32.join(
+        sysRoot,
+        'System32',
+        'WindowsPowerShell',
+        'v1.0',
+        'powershell.exe'
+      );
       const psExe = fs.existsSync(sysPs) ? sysPs : 'powershell.exe';
-      const pidList = pidsToClose.filter(n => Number.isInteger(n) && n > 0).join(',');
+      const pidList = pidsToClose.filter((n) => Number.isInteger(n) && n > 0).join(',');
       if (pidList) {
         const psScript = [
           'Add-Type -TypeDefinition @"',
@@ -745,11 +890,15 @@ async function closeWindowsTargetHostGracefully(customPath, options = {}) {
           '}'
         ].join('\n');
         const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
-        execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], {
-          timeout: 5000,
-          windowsHide: true,
-          stdio: 'ignore'
-        });
+        execFileSync(
+          psExe,
+          ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded],
+          {
+            timeout: 5000,
+            windowsHide: true,
+            stdio: 'ignore'
+          }
+        );
       }
     } catch {}
   }
@@ -761,7 +910,7 @@ async function closeWindowsTargetHostGracefully(customPath, options = {}) {
       let cleanedSidecarPids = [];
       if (recordedSidecars.length > 0) {
         const settleMs = Math.max(0, Number(options.sidecarSettleMs ?? 800));
-        if (settleMs > 0) await new Promise(r => setTimeout(r, settleMs));
+        if (settleMs > 0) await new Promise((r) => setTimeout(r, settleMs));
         const postTree = listWindowsHostTreeProcesses(options);
         const verified = filterVerifiedOrphanSidecars(recordedSidecars, postTree);
         if (verified.length > 0) {
@@ -770,7 +919,7 @@ async function closeWindowsTargetHostGracefully(customPath, options = {}) {
       }
       return { ok: true, graceful: true, cleanedSidecarPids };
     }
-    await new Promise(r => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 150));
   }
 
   return { ok: false, graceful: false, reason: 'graceful_close_timeout' };
@@ -806,7 +955,10 @@ async function isAntigravityHostRunning(customPath = null, options = {}) {
   if (options && typeof options._isHostRunning === 'function') {
     return Boolean(await options._isHostRunning());
   }
-  if ((process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') && typeof options._listWindowsProcesses !== 'function') {
+  if (
+    (process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') &&
+    typeof options._listWindowsProcesses !== 'function'
+  ) {
     return false;
   }
   let target = null;
@@ -820,25 +972,36 @@ async function isAntigravityHostRunning(customPath = null, options = {}) {
     try {
       const { listMacProcessesSync } = require(resolveLibModule('macos-binary-utils'));
       const expectedExec = path.resolve(target.execPath);
-      return listMacProcessesSync().some(p => p && p.path && path.resolve(p.path) === expectedExec);
+      return listMacProcessesSync().some(
+        (p) => p && p.path && path.resolve(p.path) === expectedExec
+      );
     } catch {
       return false;
     }
   }
   if (target.platform === 'win32') {
-    const inspected = inspectWindowsTargetHostProcesses(customPath, { ...options, _hostTarget: target });
+    const inspected = inspectWindowsTargetHostProcesses(customPath, {
+      ...options,
+      _hostTarget: target
+    });
     if (inspected.ok) {
       return inspected.running;
     }
     try {
       const exeBase = path.basename(target.execPath);
-      const out = execFileSync('tasklist.exe', ['/FI', `IMAGENAME eq ${exeBase}`, '/NH', '/FO', 'CSV'], {
-        encoding: 'utf8',
-        timeout: 3000,
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'ignore']
-      });
-      return String(out || '').toLowerCase().includes(`"${exeBase.toLowerCase()}"`);
+      const out = execFileSync(
+        'tasklist.exe',
+        ['/FI', `IMAGENAME eq ${exeBase}`, '/NH', '/FO', 'CSV'],
+        {
+          encoding: 'utf8',
+          timeout: 3000,
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'ignore']
+        }
+      );
+      return String(out || '')
+        .toLowerCase()
+        .includes(`"${exeBase.toLowerCase()}"`);
     } catch {
       return false;
     }
@@ -850,18 +1013,20 @@ async function isAntigravityHostRunning(customPath = null, options = {}) {
       stdio: ['ignore', 'pipe', 'ignore']
     });
     const expectedExec = path.resolve(target.execPath);
-    return String(out || '').split(/\r?\n/).some(line => {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.includes('--type=')) return false;
-      return trimmed === expectedExec || trimmed.startsWith(expectedExec + ' ');
-    });
+    return String(out || '')
+      .split(/\r?\n/)
+      .some((line) => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.includes('--type=')) return false;
+        return trimmed === expectedExec || trimmed.startsWith(expectedExec + ' ');
+      });
   } catch {
     return false;
   }
 }
 
 function isLoopbackPortFree(port) {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const srv = net.createServer();
     srv.unref();
     srv.once('error', () => resolve(false));
@@ -872,15 +1037,16 @@ function isLoopbackPortFree(port) {
 }
 
 async function pickAvailableCdpPort(preferredPort = null, options = {}) {
-  const isPortFreeFn = (options && typeof options._isPortFree === 'function')
-    ? options._isPortFree
-    : isLoopbackPortFree;
+  const isPortFreeFn =
+    options && typeof options._isPortFree === 'function' ? options._isPortFree : isLoopbackPortFree;
   const explicit = parseExplicitPort(preferredPort ?? options?.port ?? process.env.AG_CDP_PORT);
   if (explicit) {
     if (options.checkPortOccupied) {
       const free = await isPortFreeFn(explicit);
       if (!free) {
-        const err = new Error(`指定的 CDP 端口 ${explicit} 已被其他进程占用，请改用其他 --port 端口`);
+        const err = new Error(
+          `指定的 CDP 端口 ${explicit} 已被其他进程占用，请改用其他 --port 端口`
+        );
         err.code = 'CDP_PORT_OCCUPIED';
         err.port = explicit;
         throw err;
@@ -891,17 +1057,21 @@ async function pickAvailableCdpPort(preferredPort = null, options = {}) {
   if (options && typeof options._pickPort === 'function') {
     return Number(await options._pickPort()) || DEFAULT_LAUNCH_CDP_PORT;
   }
-  if ((process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') && !options._isPortFree) {
+  if (
+    (process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') &&
+    !options._isPortFree
+  ) {
     return DEFAULT_LAUNCH_CDP_PORT;
   }
-  const pool = Array.isArray(HANS_CANDIDATE_PORTS) && HANS_CANDIDATE_PORTS.length
-    ? HANS_CANDIDATE_PORTS
-    : [DEFAULT_LAUNCH_CDP_PORT];
+  const pool =
+    Array.isArray(HANS_CANDIDATE_PORTS) && HANS_CANDIDATE_PORTS.length
+      ? HANS_CANDIDATE_PORTS
+      : [DEFAULT_LAUNCH_CDP_PORT];
   for (const candidate of pool) {
     if (await isPortFreeFn(candidate)) return candidate;
   }
   if (!options._isPortFree) {
-    const dynamicPort = await new Promise(resolve => {
+    const dynamicPort = await new Promise((resolve) => {
       const srv = net.createServer();
       srv.unref();
       srv.once('error', () => resolve(null));
@@ -950,7 +1120,12 @@ function isHostRunningWithProxyArg(target, options = {}) {
   if (typeof options._isHostRunningWithProxy === 'function') {
     return Boolean(options._isHostRunningWithProxy(target));
   }
-  if (!target || !target.execPath || process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') {
+  if (
+    !target ||
+    !target.execPath ||
+    process.env.AG_METER_TEST_MODE === '1' ||
+    process.env.NODE_ENV === 'test'
+  ) {
     return false;
   }
   try {
@@ -969,7 +1144,7 @@ function isHostRunningWithProxyArg(target, options = {}) {
         if (line.includes(' --proxy-server=')) return true;
       }
     }
-  } catch { }
+  } catch {}
   return false;
 }
 
@@ -986,7 +1161,8 @@ async function launchAntigravityHostWithCdp(target, port, options = {}) {
   const cleanEnv = buildCleanHostLaunchEnv(options.env || process.env);
   const proxyLaunch = resolveSavedProxyLaunchSpec({ ...options, baseEnv: cleanEnv });
   const launchEnv = proxyLaunch.enabled && proxyLaunch.spec?.env ? proxyLaunch.spec.env : cleanEnv;
-  const proxyArgs = proxyLaunch.enabled && Array.isArray(proxyLaunch.spec?.args) ? proxyLaunch.spec.args : [];
+  const proxyArgs =
+    proxyLaunch.enabled && Array.isArray(proxyLaunch.spec?.args) ? proxyLaunch.spec.args : [];
   const cdpArg = `--remote-debugging-port=${port}`;
   const launchArgs = [cdpArg, ...proxyArgs];
   if (target.platform === 'darwin') {
@@ -997,7 +1173,12 @@ async function launchAntigravityHostWithCdp(target, port, options = {}) {
         env: launchEnv
       });
       child.unref();
-      return { launchMethod: 'direct_binary', execPath: target.execPath, args: launchArgs, pid: child.pid || null };
+      return {
+        launchMethod: 'direct_binary',
+        execPath: target.execPath,
+        args: launchArgs,
+        pid: child.pid || null
+      };
     }
     if (target.appBundlePath) {
       execFileSync('open', ['-n', '-a', target.appBundlePath, '--args', ...launchArgs], {
@@ -1005,7 +1186,12 @@ async function launchAntigravityHostWithCdp(target, port, options = {}) {
         timeout: 10000,
         env: launchEnv
       });
-      return { launchMethod: 'open_bundle', appBundlePath: target.appBundlePath, args: launchArgs, pid: null };
+      return {
+        launchMethod: 'open_bundle',
+        appBundlePath: target.appBundlePath,
+        args: launchArgs,
+        pid: null
+      };
     }
   }
   const child = spawn(target.execPath, launchArgs, {
@@ -1015,7 +1201,12 @@ async function launchAntigravityHostWithCdp(target, port, options = {}) {
     env: launchEnv
   });
   child.unref();
-  return { launchMethod: 'direct_binary', execPath: target.execPath, args: launchArgs, pid: child.pid || null };
+  return {
+    launchMethod: 'direct_binary',
+    execPath: target.execPath,
+    args: launchArgs,
+    pid: child.pid || null
+  };
 }
 
 async function activateAntigravityHostWindow(target, options = {}) {
@@ -1049,33 +1240,54 @@ async function quitAntigravityHostGracefully(target, customPath = null, options 
       throw new Error('Test mode blocks quitting real Antigravity host');
     }
     if (target?.platform === 'darwin') {
-      execFileSync('osascript', [
-        '-e', 'on run argv',
-        '-e', 'tell application (item 1 of argv) to quit',
-        '-e', 'end run',
-        '--',
-        target.appBundlePath || 'Antigravity'
-      ], {
-        stdio: 'ignore',
-        timeout: 8000
-      });
+      execFileSync(
+        'osascript',
+        [
+          '-e',
+          'on run argv',
+          '-e',
+          'tell application (item 1 of argv) to quit',
+          '-e',
+          'end run',
+          '--',
+          target.appBundlePath || 'Antigravity'
+        ],
+        {
+          stdio: 'ignore',
+          timeout: 8000
+        }
+      );
     } else if (target?.platform === 'win32' && target.execPath) {
-      const processes = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-        '$target = [IO.Path]::GetFullPath($env:AG_METER_QUIT_EXE); ' +
-        'Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -ieq $target -and $_.CommandLine -notmatch "(^| )--type=" } | ' +
-        'ForEach-Object { $_.ProcessId }'
-      ], {
-        encoding: 'utf8',
-        env: { ...process.env, AG_METER_QUIT_EXE: target.execPath },
-        timeout: 5000,
-        windowsHide: true
-      });
-      const pids = String(processes).split(/\s+/).filter(pid => /^[1-9]\d*$/.test(pid));
-      if (pids.length) execFileSync('taskkill.exe', pids.flatMap(pid => ['/PID', pid]), {
-        stdio: 'ignore',
-        timeout: 5000,
-        windowsHide: true
-      });
+      const processes = execFileSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          '$target = [IO.Path]::GetFullPath($env:AG_METER_QUIT_EXE); ' +
+            'Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -ieq $target -and $_.CommandLine -notmatch "(^| )--type=" } | ' +
+            'ForEach-Object { $_.ProcessId }'
+        ],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, AG_METER_QUIT_EXE: target.execPath },
+          timeout: 5000,
+          windowsHide: true
+        }
+      );
+      const pids = String(processes)
+        .split(/\s+/)
+        .filter((pid) => /^[1-9]\d*$/.test(pid));
+      if (pids.length)
+        execFileSync(
+          'taskkill.exe',
+          pids.flatMap((pid) => ['/PID', pid]),
+          {
+            stdio: 'ignore',
+            timeout: 5000,
+            windowsHide: true
+          }
+        );
     } else if (target?.execPath) {
       const out = execFileSync('ps', ['-ax', '-o', 'pid=,args='], {
         encoding: 'utf8',
@@ -1090,7 +1302,9 @@ async function quitAntigravityHostGracefully(target, customPath = null, options 
         const argsStr = m[2].trim();
         if (argsStr.includes('--type=')) continue;
         if (argsStr === expectedExec || argsStr.startsWith(expectedExec + ' ')) {
-          try { process.kill(pid, 'SIGTERM'); } catch {}
+          try {
+            process.kill(pid, 'SIGTERM');
+          } catch {}
         }
       }
     }
@@ -1100,13 +1314,17 @@ async function quitAntigravityHostGracefully(target, customPath = null, options 
   const quitPollMs = options.quitPollMs ?? 200;
   const deadline = Date.now() + quitTimeoutMs;
   while (Date.now() <= deadline) {
-    const stillRunning = await isAntigravityHostRunning(customPath, { ...options, _hostTarget: target });
+    const stillRunning = await isAntigravityHostRunning(customPath, {
+      ...options,
+      _hostTarget: target
+    });
     if (!stillRunning) {
-      const settleMs = options.relaunchSettleMs ?? ((options && typeof options._quitHost === 'function') ? 0 : 300);
-      if (settleMs > 0) await new Promise(r => setTimeout(r, settleMs));
+      const settleMs =
+        options.relaunchSettleMs ?? (options && typeof options._quitHost === 'function' ? 0 : 300);
+      if (settleMs > 0) await new Promise((r) => setTimeout(r, settleMs));
       return true;
     }
-    await new Promise(r => setTimeout(r, quitPollMs));
+    await new Promise((r) => setTimeout(r, quitPollMs));
   }
   return false;
 }
@@ -1122,23 +1340,29 @@ async function confirmInteractiveRelaunch(options = {}) {
     return false;
   }
   const rl = readline.createInterface({ input: stdin, output: stdout });
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     let settled = false;
-    const finish = val => {
+    const finish = (val) => {
       if (settled) return;
       settled = true;
-      try { rl.close(); } catch {}
+      try {
+        rl.close();
+      } catch {}
       resolve(val);
     };
     rl.on('SIGINT', () => {
-      try { stdout.write('\n'); } catch {}
+      try {
+        stdout.write('\n');
+      } catch {}
       finish(false);
     });
     rl.on('close', () => finish(false));
     rl.question(
       '检测到 Antigravity 正在运行但未开启 CDP 调试端口（v2.33.0+ 默认关闭）。\n是否自动重启客户端并挂载看板？[Y/n] ',
-      answer => {
-        const normalized = String(answer || '').trim().toLowerCase();
+      (answer) => {
+        const normalized = String(answer || '')
+          .trim()
+          .toLowerCase();
         finish(normalized === '' || normalized === 'y' || normalized === 'yes');
       }
     );
@@ -1146,9 +1370,10 @@ async function confirmInteractiveRelaunch(options = {}) {
 }
 
 async function waitForLiveWindowReady(cdpOptions = {}, options = {}) {
-  const queryFn = (options && typeof options._queryLiveWindow === 'function')
-    ? options._queryLiveWindow
-    : queryLiveWindow;
+  const queryFn =
+    options && typeof options._queryLiveWindow === 'function'
+      ? options._queryLiveWindow
+      : queryLiveWindow;
   const timeoutMs = options.launchTimeoutMs ?? 20000;
   const pollMs = options.launchPollMs ?? 350;
   const deadline = Date.now() + timeoutMs;
@@ -1157,15 +1382,16 @@ async function waitForLiveWindowReady(cdpOptions = {}, options = {}) {
     if (snap && snap.running && snap.pageFound) {
       return snap;
     }
-    await new Promise(r => setTimeout(r, pollMs));
+    await new Promise((r) => setTimeout(r, pollMs));
   }
   return null;
 }
 
 async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, options = {}) {
-  const queryFn = (options && typeof options._queryLiveWindow === 'function')
-    ? options._queryLiveWindow
-    : queryLiveWindow;
+  const queryFn =
+    options && typeof options._queryLiveWindow === 'function'
+      ? options._queryLiveWindow
+      : queryLiveWindow;
 
   const initial = await queryFn(cdpOptions);
   if (initial && initial.running && initial.pageFound) {
@@ -1179,8 +1405,8 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
     const effectivePlatform = targetForActivate?.platform || options.platform || process.platform;
     const canActivateMacDock = Boolean(
       options.autoLaunch !== false &&
-      effectivePlatform === 'darwin' &&
-      (typeof options._activateHost === 'function' || targetForActivate?.appBundlePath)
+        effectivePlatform === 'darwin' &&
+        (typeof options._activateHost === 'function' || targetForActivate?.appBundlePath)
     );
     const probeOptsExisting = {
       ...cdpOptions,
@@ -1191,7 +1417,12 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
       launchTimeoutMs: options.pageReadyTimeoutMs ?? (canActivateMacDock ? 800 : 5000)
     });
     if (readyFromExistingPort) {
-      return { ok: true, live: readyFromExistingPort, action: 'connected', port: readyFromExistingPort.cdpPort || initial.cdpPort };
+      return {
+        ok: true,
+        live: readyFromExistingPort,
+        action: 'connected',
+        port: readyFromExistingPort.cdpPort || initial.cdpPort
+      };
     }
     if (canActivateMacDock) {
       if (!options.silent) {
@@ -1223,10 +1454,16 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
   try {
     target = resolveAntigravityHostTarget(customPath, options);
   } catch {}
-  const procRunning = await isAntigravityHostRunning(customPath, { ...options, _hostTarget: target });
+  const procRunning = await isAntigravityHostRunning(customPath, {
+    ...options,
+    _hostTarget: target
+  });
   const hostRunning = Boolean(
     procRunning ||
-    (initial && initial.running && initial.cdpEnabled === false && (initial.discoverySource !== 'daemon_hub' || !target))
+      (initial &&
+        initial.running &&
+        initial.cdpEnabled === false &&
+        (initial.discoverySource !== 'daemon_hub' || !target))
   );
 
   let launchPort;
@@ -1253,7 +1490,10 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
     if (options.autoLaunch === false) {
       return { ok: false, reason: 'host_not_running', manualCmd, port: launchPort };
     }
-    if (!target || (!options._launchHost && !target.asarPath && !fs.existsSync(target.execPath || ''))) {
+    if (
+      !target ||
+      (!options._launchHost && !target.asarPath && !fs.existsSync(target.execPath || ''))
+    ) {
       return { ok: false, reason: 'host_not_found', manualCmd, port: launchPort };
     }
     if (!options.silent) {
@@ -1262,7 +1502,12 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
     await launchAntigravityHostWithCdp(target, launchPort, options);
     const readyLive = await waitForLiveWindowReady(probeOpts, options);
     if (readyLive) {
-      return { ok: true, live: readyLive, action: 'launched', port: readyLive.cdpPort || launchPort };
+      return {
+        ok: true,
+        live: readyLive,
+        action: 'launched',
+        port: readyLive.cdpPort || launchPort
+      };
     }
     return { ok: false, reason: 'launch_timeout', manualCmd, port: launchPort };
   }
@@ -1290,7 +1535,12 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
   await launchAntigravityHostWithCdp(target, launchPort, options);
   const readyLive = await waitForLiveWindowReady(probeOpts, options);
   if (readyLive) {
-    return { ok: true, live: readyLive, action: 'relaunched', port: readyLive.cdpPort || launchPort };
+    return {
+      ok: true,
+      live: readyLive,
+      action: 'relaunched',
+      port: readyLive.cdpPort || launchPort
+    };
   }
   return { ok: false, reason: 'launch_timeout', manualCmd, port: launchPort };
 }
@@ -1299,10 +1549,10 @@ function discoverHostOriginsWithoutCdp(options = {}) {
   const isTestEnv = process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test';
   const hasExplicitScope = Boolean(
     options.daemonDir ||
-    options.homeDir ||
-    options.stateDir ||
-    options._discoverDaemonHubOrigins ||
-    isIsolatedTestPath(options.appDataDir)
+      options.homeDir ||
+      options.stateDir ||
+      options._discoverDaemonHubOrigins ||
+      isIsolatedTestPath(options.appDataDir)
   );
   if (isTestEnv && !hasExplicitScope) {
     return { runningWithoutCdp: false, origins: [], hubCount: 0, discoverySource: null };
@@ -1319,11 +1569,11 @@ function discoverHostOriginsWithoutCdp(options = {}) {
         ...(options.homeDir ? { homeDir: options.homeDir } : {}),
         ...(typeof options.isPidAlive === 'function' ? { isPidAlive: options.isPidAlive } : {})
       });
-    } catch { }
+    } catch {}
   }
 
   const origins = [];
-  for (const h of (Array.isArray(hubs) ? hubs : [])) {
+  for (const h of Array.isArray(hubs) ? hubs : []) {
     const norm = normalizeLoopbackOrigin(h?.origin);
     if (norm && !origins.includes(norm)) origins.push(norm);
   }
@@ -1343,7 +1593,10 @@ function discoverHostOriginsWithoutCdp(options = {}) {
       const info = JSON.parse(fs.readFileSync(liveFile, 'utf8'));
       const pidAlive = info?.pid && isPidAliveForUser(info.pid);
       if (pidAlive) {
-        const candidates = [...(Array.isArray(info.origins) ? info.origins : []), info.origin].filter(Boolean);
+        const candidates = [
+          ...(Array.isArray(info.origins) ? info.origins : []),
+          info.origin
+        ].filter(Boolean);
         for (const c of candidates) {
           const norm = normalizeLoopbackOrigin(c);
           if (norm && !origins.includes(norm)) origins.push(norm);
@@ -1358,14 +1611,19 @@ function discoverHostOriginsWithoutCdp(options = {}) {
         }
       }
     }
-  } catch { }
+  } catch {}
 
   if (typeof options._isHostRunning === 'function') {
     try {
       if (options._isHostRunning()) {
-        return { runningWithoutCdp: true, origins: [], hubCount: 0, discoverySource: 'host_process' };
+        return {
+          runningWithoutCdp: true,
+          origins: [],
+          hubCount: 0,
+          discoverySource: 'host_process'
+        };
       }
-    } catch { }
+    } catch {}
   }
 
   return { runningWithoutCdp: false, origins: [], hubCount: 0, discoverySource: null };
@@ -1374,8 +1632,17 @@ function discoverHostOriginsWithoutCdp(options = {}) {
 async function queryLiveWindow(options = {}) {
   try {
     const appData = getAppDataDir(options);
-    const hasIsolatedOpts = Boolean(options.port || options.appDataDir || options.homeDir || options.daemonDir || options._discoverDaemonHubOrigins);
-    if ((process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') && !hasIsolatedOpts) {
+    const hasIsolatedOpts = Boolean(
+      options.port ||
+        options.appDataDir ||
+        options.homeDir ||
+        options.daemonDir ||
+        options._discoverDaemonHubOrigins
+    );
+    if (
+      (process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') &&
+      !hasIsolatedOpts
+    ) {
       if (!isIsolatedTestPath(appData)) {
         return { running: false };
       }
@@ -1383,18 +1650,30 @@ async function queryLiveWindow(options = {}) {
     const discovered = await discoverAntigravityCdp(options);
     const matchedTargets = Array.isArray(discovered.pages) ? discovered.pages : [];
     const pluginIframes = (Array.isArray(discovered.allPages) ? discovered.allPages : [])
-      .filter(p => p && p.type === 'iframe' && isAllowedPluginIframeUrl(p.url, options))
-      .map(p => ({ id: p.id || null, url: p.url, hasWs: Boolean(p.webSocketDebuggerUrl) }));
+      .filter((p) => p && p.type === 'iframe' && isAllowedPluginIframeUrl(p.url, options))
+      .map((p) => ({ id: p.id || null, url: p.url, hasWs: Boolean(p.webSocketDebuggerUrl) }));
     const target = discovered.page || matchedTargets[0];
     const port = discovered.port;
-    if (!target) return { running: true, cdpEnabled: true, cdpPort: port, pageFound: false, origins: [], pluginIframes, pluginIframeCount: pluginIframes.length };
+    if (!target)
+      return {
+        running: true,
+        cdpEnabled: true,
+        cdpPort: port,
+        pageFound: false,
+        origins: [],
+        pluginIframes,
+        pluginIframeCount: pluginIframes.length
+      };
     const origin = normalizeLoopbackOrigin(target.url) || new URL(target.url).origin;
-    const origins = Array.from(new Set(matchedTargets.map(p => normalizeLoopbackOrigin(p.url)).filter(Boolean)));
+    const origins = Array.from(
+      new Set(matchedTargets.map((p) => normalizeLoopbackOrigin(p.url)).filter(Boolean))
+    );
     const lightProbe = Boolean(options.lightProbe);
 
     const client = await createCdpClient(target.webSocketDebuggerUrl, { timeoutMs: 4000 });
     try {
-      const status = await client.evaluateValue(`(async () => {
+      const status = await client.evaluateValue(
+        `(async () => {
         const light = ${lightProbe ? 'true' : 'false'};
         const s = light ? null : window.__AGContextMeter?.snapshot();
         const root = light ? null : document.getElementById('ag-context-meter')?.shadowRoot;
@@ -1440,13 +1719,28 @@ async function queryLiveWindow(options = {}) {
           runtimeI18nBuildHash: window.__AGY_RUNTIME_I18N_META__?.buildHash || null,
           runtimeI18nConfigSig: window.__AGY_RUNTIME_I18N_META__?.configSig || null
         };
-      })()`, { timeoutMs: 4000 });
-      return { running: true, cdpEnabled: true, cdpPort: port, pageFound: true, origin, origins, windowCount: matchedTargets.length, pluginIframes, pluginIframeCount: pluginIframes.length, ...(status || {}) };
+      })()`,
+        { timeoutMs: 4000 }
+      );
+      return {
+        running: true,
+        cdpEnabled: true,
+        cdpPort: port,
+        pageFound: true,
+        origin,
+        origins,
+        windowCount: matchedTargets.length,
+        pluginIframes,
+        pluginIframeCount: pluginIframes.length,
+        ...(status || {})
+      };
     } finally {
       client.close();
     }
   } catch (e) {
-    const strictExplicitPort = Boolean(options.strictPort === true && parseExplicitPort(options.port ?? process.env.AG_CDP_PORT));
+    const strictExplicitPort = Boolean(
+      options.strictPort === true && parseExplicitPort(options.port ?? process.env.AG_CDP_PORT)
+    );
     let cdpFree = { runningWithoutCdp: false, origins: [], hubCount: 0, discoverySource: null };
     if (!strictExplicitPort) {
       cdpFree = discoverHostOriginsWithoutCdp(options);
@@ -1454,13 +1748,19 @@ async function queryLiveWindow(options = {}) {
       try {
         const exactRunning = await isAntigravityHostRunning(options.customPath, options);
         if (exactRunning) {
-          cdpFree = { runningWithoutCdp: true, origins: [], hubCount: 0, discoverySource: 'host_process' };
+          cdpFree = {
+            runningWithoutCdp: true,
+            origins: [],
+            hubCount: 0,
+            discoverySource: 'host_process'
+          };
         }
       } catch {}
     }
     const isNoPageTargets = Boolean(
       e &&
-      (e.code === 'NO_PAGE_TARGETS' || String(e.message || '').includes('未找到 Antigravity 主窗口'))
+        (e.code === 'NO_PAGE_TARGETS' ||
+          String(e.message || '').includes('未找到 Antigravity 主窗口'))
     );
     if (isNoPageTargets) {
       const explicitPort = parseExplicitPort(options.port ?? process.env.AG_CDP_PORT);
@@ -1481,8 +1781,8 @@ async function queryLiveWindow(options = {}) {
       if (inferredPort) {
         let hostConfirmed = Boolean(
           (explicitPort && explicitPort === inferredPort) ||
-          inferredFromPortFile ||
-          cdpFree.runningWithoutCdp
+            inferredFromPortFile ||
+            cdpFree.runningWithoutCdp
         );
         if (!hostConfirmed) {
           try {
@@ -1498,7 +1798,9 @@ async function queryLiveWindow(options = {}) {
             windowCount: 0,
             origin: cdpFree.origins[0] || null,
             origins: cdpFree.origins,
-            discoverySource: inferredFromPortFile ? 'devtools_port' : (cdpFree.discoverySource || 'cdp_port'),
+            discoverySource: inferredFromPortFile
+              ? 'devtools_port'
+              : cdpFree.discoverySource || 'cdp_port',
             reason: 'no_page_targets',
             error: e.message
           };
@@ -1531,29 +1833,30 @@ function buildWin32DetachedBridgePowerShellScript(cmdLine, currentDir) {
   const escCwd = String(currentDir || '').replace(/'/g, "''");
   return [
     "$ErrorActionPreference = 'Stop'",
-    "$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }",
-    "$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{",
+    '$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }',
+    '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{',
     `  CommandLine = '${escCmd}'`,
     `  CurrentDirectory = '${escCwd}'`,
-    "  ProcessStartupInformation = $si",
-    "}",
-    "if ($null -eq $r -or [int]$r.ReturnValue -ne 0) {",
+    '  ProcessStartupInformation = $si',
+    '}',
+    'if ($null -eq $r -or [int]$r.ReturnValue -ne 0) {',
     "  $rv = if ($null -eq $r) { 'null' } else { $r.ReturnValue }",
-    "  Write-Error (\"WMI_CREATE_FAILED:\" + $rv)",
-    "  exit 1",
-    "}",
-    "if (-not $r.ProcessId) {",
-    "  Write-Error \"WMI_CREATE_FAILED:missing_pid\"",
-    "  exit 1",
-    "}",
-    "Write-Output (\"WMI_PID:\" + $r.ProcessId)"
+    '  Write-Error ("WMI_CREATE_FAILED:" + $rv)',
+    '  exit 1',
+    '}',
+    'if (-not $r.ProcessId) {',
+    '  Write-Error "WMI_CREATE_FAILED:missing_pid"',
+    '  exit 1',
+    '}',
+    'Write-Output ("WMI_PID:" + $r.ProcessId)'
   ].join('\n');
 }
 
 function launchBridgeViaWin32Wmi(cmdLine, currentDir, env = process.env, options = {}) {
   const { spawnSync } = require('child_process');
   const runSpawnSync = options._spawnSync || spawnSync;
-  const sysRoot = process.env.SystemRoot || process.env.SYSTEMROOT || process.env.WINDIR || 'C:\\Windows';
+  const sysRoot =
+    process.env.SystemRoot || process.env.SYSTEMROOT || process.env.WINDIR || 'C:\\Windows';
   const sysPs = path.win32.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const psExe = fs.existsSync(sysPs) ? sysPs : 'powershell.exe';
   const psCmd = buildWin32DetachedBridgePowerShellScript(cmdLine, currentDir);
@@ -1574,12 +1877,20 @@ function launchBridgeViaWin32Wmi(cmdLine, currentDir, env = process.env, options
   const stderr = String(wmiRes?.stderr || '').trim();
   const mPid = stdout.match(/(?:^|\r?\n)(?:WMI_PID:)?(\d+)\s*$/);
   const parsedPid = mPid ? Number(mPid[1]) : NaN;
-  if (wmiRes && !wmiRes.error && wmiRes.status === 0 && Number.isInteger(parsedPid) && parsedPid > 0) {
+  if (
+    wmiRes &&
+    !wmiRes.error &&
+    wmiRes.status === 0 &&
+    Number.isInteger(parsedPid) &&
+    parsedPid > 0
+  ) {
     return { ok: true, pid: parsedPid, error: null };
   }
 
   const mCode = (stderr + '\n' + stdout).match(/WMI_CREATE_FAILED:([A-Za-z0-9_-]+)/);
-  const rawErr = wmiRes?.error?.message || (mCode ? `WMI_CREATE_FAILED:${mCode[1]}` : (stderr || `status=${wmiRes?.status}`));
+  const rawErr =
+    wmiRes?.error?.message ||
+    (mCode ? `WMI_CREATE_FAILED:${mCode[1]}` : stderr || `status=${wmiRes?.status}`);
   return {
     ok: false,
     pid: null,
@@ -1591,7 +1902,9 @@ function sampleTargetHostPids(target, options = {}) {
   if (options && typeof options._getHostPids === 'function') {
     try {
       const list = options._getHostPids(target);
-      return Array.isArray(list) ? list.map(Number).filter(n => Number.isInteger(n) && n > 0) : [];
+      return Array.isArray(list)
+        ? list.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+        : [];
     } catch {
       return [];
     }
@@ -1602,8 +1915,15 @@ function sampleTargetHostPids(target, options = {}) {
       const { listMacProcessesSync } = require(resolveLibModule('macos-binary-utils'));
       const expectedExec = path.resolve(target.execPath);
       return listMacProcessesSync()
-        .filter(p => p && p.path && path.resolve(p.path) === expectedExec && Number.isInteger(p.pid) && p.pid > 0)
-        .map(p => p.pid);
+        .filter(
+          (p) =>
+            p &&
+            p.path &&
+            path.resolve(p.path) === expectedExec &&
+            Number.isInteger(p.pid) &&
+            p.pid > 0
+        )
+        .map((p) => p.pid);
     } catch {
       return [];
     }
@@ -1623,7 +1943,11 @@ function startWatchRestartControlServer(onRestartRequest) {
   return new Promise((resolve, reject) => {
     const token = crypto.randomBytes(32).toString('hex');
     const server = http.createServer((req, res) => {
-      if (req.method !== 'POST' || req.url !== '/restart-host' || !timingSafeWatchTokenEqual(req.headers['x-ag-watch-token'], token)) {
+      if (
+        req.method !== 'POST' ||
+        req.url !== '/restart-host' ||
+        !timingSafeWatchTokenEqual(req.headers['x-ag-watch-token'], token)
+      ) {
         res.writeHead(403, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: false, supported: false, error: 'Forbidden' }));
         return;
@@ -1631,7 +1955,7 @@ function startWatchRestartControlServer(onRestartRequest) {
       let body = '';
       let tooLarge = false;
       req.setEncoding('utf8');
-      req.on('data', chunk => {
+      req.on('data', (chunk) => {
         if (tooLarge) return;
         body += chunk;
         if (Buffer.byteLength(body) > 16384) {
@@ -1647,10 +1971,22 @@ function startWatchRestartControlServer(onRestartRequest) {
           const payload = body ? JSON.parse(body) : {};
           const out = await onRestartRequest(payload && typeof payload === 'object' ? payload : {});
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify(out && typeof out === 'object' ? out : { ok: false, supported: true, error: 'Invalid handler response' }));
+          res.end(
+            JSON.stringify(
+              out && typeof out === 'object'
+                ? out
+                : { ok: false, supported: true, error: 'Invalid handler response' }
+            )
+          );
         } catch (err) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ ok: false, supported: true, error: err?.message || 'Watch restart control error' }));
+          res.end(
+            JSON.stringify({
+              ok: false,
+              supported: true,
+              error: err?.message || 'Watch restart control error'
+            })
+          );
         }
       });
     });
@@ -1664,31 +2000,42 @@ function startWatchRestartControlServer(onRestartRequest) {
         url: `http://127.0.0.1:${port}/restart-host`,
         port,
         token,
-        close: () => new Promise((done) => {
-          if (closed) return done();
-          closed = true;
-          try {
-            server.close(() => done());
-            setTimeout(() => done(), 200).unref();
-          } catch {
-            done();
-          }
-        })
+        close: () =>
+          new Promise((done) => {
+            if (closed) return done();
+            closed = true;
+            try {
+              server.close(() => done());
+              setTimeout(() => done(), 200).unref();
+            } catch {
+              done();
+            }
+          })
       });
     });
   });
 }
 
 async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
-  const probeFn = typeof options?._probeLiveHost === 'function' ? options._probeLiveHost : probeLiveHostRuntimeInfo;
-  const live = liveSnapshot || await queryLiveWindow(options);
+  const probeFn =
+    typeof options?._probeLiveHost === 'function'
+      ? options._probeLiveHost
+      : probeLiveHostRuntimeInfo;
+  const live = liveSnapshot || (await queryLiveWindow(options));
   if (!live.running || !live.pageFound) {
-    return { needed: false, ready: false, reason: 'no_running_window', liveInfo: null, previousLiveInfo: null };
+    return {
+      needed: false,
+      ready: false,
+      reason: 'no_running_window',
+      liveInfo: null,
+      previousLiveInfo: null
+    };
   }
   const bundleRoot = options.bundleDir ? path.resolve(options.bundleDir) : __dirname;
   let currentPkgVersion = null;
   try {
-    currentPkgVersion = JSON.parse(fs.readFileSync(path.join(bundleRoot, 'package.json'), 'utf8')).version || null;
+    currentPkgVersion =
+      JSON.parse(fs.readFileSync(path.join(bundleRoot, 'package.json'), 'utf8')).version || null;
   } catch {}
 
   const stateDir = options.stateDir || getStateDir();
@@ -1703,17 +2050,20 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
     } catch {}
   }
 
-  const expectedOrigins = Array.isArray(live.origins) && live.origins.length
-    ? live.origins
-    : (live.origin ? [live.origin] : []);
+  const expectedOrigins =
+    Array.isArray(live.origins) && live.origins.length
+      ? live.origins
+      : live.origin
+        ? [live.origin]
+        : [];
 
   const electronIpcAligned = Boolean(
     live.hasIpcBridge &&
-    live.hasQuotaIpcBridge &&
-    (live.hasAccountsIpcBridge !== undefined ? live.hasAccountsIpcBridge : true) &&
-    live.hasRehydrateIpcBridge &&
-    currentPkgVersion &&
-    live.ipcBackendVersion === currentPkgVersion
+      live.hasQuotaIpcBridge &&
+      (live.hasAccountsIpcBridge !== undefined ? live.hasAccountsIpcBridge : true) &&
+      live.hasRehydrateIpcBridge &&
+      currentPkgVersion &&
+      live.ipcBackendVersion === currentPkgVersion
   );
   if (electronIpcAligned) {
     return {
@@ -1729,44 +2079,71 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
 
   const coversAllOrigins = (info) => {
     if (!info) return false;
-    const covered = new Set([...(Array.isArray(info.origins) ? info.origins : []), info.origin].filter(Boolean));
-    return expectedOrigins.every(o => covered.has(o));
+    const covered = new Set(
+      [...(Array.isArray(info.origins) ? info.origins : []), info.origin].filter(Boolean)
+    );
+    return expectedOrigins.every((o) => covered.has(o));
   };
 
   const expectedHostBuildId = getHostCoreBuildId(bundleRoot);
-  const bridgeCdpPort = parseExplicitPort(liveSnapshot?.cdpPort ?? options.port ?? process.env.AG_CDP_PORT);
-  const watchCtrl = (
+  const bridgeCdpPort = parseExplicitPort(
+    liveSnapshot?.cdpPort ?? options.port ?? process.env.AG_CDP_PORT
+  );
+  const watchCtrl =
     options.watchControl &&
     typeof options.watchControl === 'object' &&
     options.watchControl.url &&
     options.watchControl.token &&
     Number.isInteger(Number(options.watchControl.pid)) &&
     Number(options.watchControl.pid) > 0
-  ) ? {
-    url: String(options.watchControl.url),
-    token: String(options.watchControl.token),
-    pid: Number(options.watchControl.pid),
-    mode: String(options.watchControl.mode || (options.persistent ? 'persistent' : 'watch'))
-  } : null;
-  const hasRestartCap = (caps) => (
+      ? {
+          url: String(options.watchControl.url),
+          token: String(options.watchControl.token),
+          pid: Number(options.watchControl.pid),
+          mode: String(options.watchControl.mode || (options.persistent ? 'persistent' : 'watch'))
+        }
+      : null;
+  const hasRestartCap = (caps) =>
     Array.isArray(caps)
       ? caps.includes('restartHost')
-      : Boolean(caps && typeof caps === 'object' && caps.restartHost === true)
-  );
+      : Boolean(caps && typeof caps === 'object' && caps.restartHost === true);
   if (existingInfo && existingInfo.pid) {
     const info = existingInfo;
     let pidAlive = false;
-    try { process.kill(info.pid, 0); pidAlive = true; } catch {}
-    const infoBuildMatch = !expectedHostBuildId || !info.hostBuildId || info.hostBuildId === expectedHostBuildId;
+    try {
+      process.kill(info.pid, 0);
+      pidAlive = true;
+    } catch {}
+    const infoBuildMatch =
+      !expectedHostBuildId || !info.hostBuildId || info.hostBuildId === expectedHostBuildId;
     const infoCdpPort = parseExplicitPort(info.cdpPort);
     const cdpPortMatch = !bridgeCdpPort || infoCdpPort === bridgeCdpPort;
-    const infoWatchMatch = !watchCtrl || (Number(info.watchPid) === watchCtrl.pid && hasRestartCap(info.capabilities));
-    if (pidAlive && coversAllOrigins(info) && info.hasQuota && (!currentPkgVersion || info.version === currentPkgVersion) && infoBuildMatch && cdpPortMatch && infoWatchMatch) {
+    const infoWatchMatch =
+      !watchCtrl || (Number(info.watchPid) === watchCtrl.pid && hasRestartCap(info.capabilities));
+    if (
+      pidAlive &&
+      coversAllOrigins(info) &&
+      info.hasQuota &&
+      (!currentPkgVersion || info.version === currentPkgVersion) &&
+      infoBuildMatch &&
+      cdpPortMatch &&
+      infoWatchMatch
+    ) {
       const probe = await probeFn(info, expectedOrigins[0]);
-      const probeBuildMatch = !expectedHostBuildId || !probe?.hostBuildId || probe?.hostBuildId === expectedHostBuildId;
-      const probeCdpPortMatch = !bridgeCdpPort || !probe?.cdpPort || parseExplicitPort(probe.cdpPort) === bridgeCdpPort;
+      const probeBuildMatch =
+        !expectedHostBuildId || !probe?.hostBuildId || probe?.hostBuildId === expectedHostBuildId;
+      const probeCdpPortMatch =
+        !bridgeCdpPort || !probe?.cdpPort || parseExplicitPort(probe.cdpPort) === bridgeCdpPort;
       const probeWatchMatch = !watchCtrl || hasRestartCap(probe?.capabilities);
-      if (probe && probe.ok && hasRehydrateCapability(probe.capabilities) && (!currentPkgVersion || probe.backendVersion === currentPkgVersion) && probeBuildMatch && probeCdpPortMatch && probeWatchMatch) {
+      if (
+        probe &&
+        probe.ok &&
+        hasRehydrateCapability(probe.capabilities) &&
+        (!currentPkgVersion || probe.backendVersion === currentPkgVersion) &&
+        probeBuildMatch &&
+        probeCdpPortMatch &&
+        probeWatchMatch
+      ) {
         return {
           needed: true,
           ready: true,
@@ -1780,14 +2157,18 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
     }
   }
 
-  const stagingStamp = path.join(stateDir, `.live-session.staging.${process.pid}.${Date.now()}.json`);
+  const stagingStamp = path.join(
+    stateDir,
+    `.live-session.staging.${process.pid}.${Date.now()}.json`
+  );
   try {
     fs.mkdirSync(stateDir, { recursive: true });
     if (fs.existsSync(stagingStamp)) fs.unlinkSync(stagingStamp);
   } catch {}
 
   const liveRuntimeScript = path.join(stateDir, 'live-runtime', 'live-host.js');
-  const effectiveBundleSourceDir = process.env.AG_BUNDLE_SOURCE_DIR || options.bundleDir || __dirname;
+  const effectiveBundleSourceDir =
+    process.env.AG_BUNDLE_SOURCE_DIR || options.bundleDir || __dirname;
   let syncedRuntimeDir = null;
   try {
     syncedRuntimeDir = syncLiveRuntimeBundle(bundleRoot, {
@@ -1796,11 +2177,13 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
       bundleDir: effectiveBundleSourceDir
     });
   } catch {}
-  const hostEntryScript = (syncedRuntimeDir && fs.existsSync(liveRuntimeScript))
-    ? liveRuntimeScript
-    : (fs.existsSync(liveRuntimeScript) && !bundleRoot.toLowerCase().includes(os.tmpdir().toLowerCase())
+  const hostEntryScript =
+    syncedRuntimeDir && fs.existsSync(liveRuntimeScript)
       ? liveRuntimeScript
-      : resolveBundleLibFile(bundleRoot, 'live-host.js'));
+      : fs.existsSync(liveRuntimeScript) &&
+          !bundleRoot.toLowerCase().includes(os.tmpdir().toLowerCase())
+        ? liveRuntimeScript
+        : resolveBundleLibFile(bundleRoot, 'live-host.js');
 
   const knownCdpPort = parseExplicitPort(live.cdpPort ?? options.port ?? process.env.AG_CDP_PORT);
   const strictCdpPort = Boolean(options.strictPort && knownCdpPort);
@@ -1808,7 +2191,8 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
     ...process.env,
     ...(options.stateDir ? { AG_METER_STATE_DIR: stateDir } : {}),
     ...(options.appDataDir ? { APPDATA: options.appDataDir } : {}),
-    ...(effectiveBundleSourceDir && path.resolve(effectiveBundleSourceDir) !== path.resolve(path.dirname(liveRuntimeScript))
+    ...(effectiveBundleSourceDir &&
+    path.resolve(effectiveBundleSourceDir) !== path.resolve(path.dirname(liveRuntimeScript))
       ? { AG_BUNDLE_SOURCE_DIR: effectiveBundleSourceDir }
       : {}),
     ...(bridgeCdpPort ? { AG_CDP_PORT: String(bridgeCdpPort) } : {}),
@@ -1816,12 +2200,14 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
     AG_LIVE_STAMP_PATH: stagingStamp,
     ...(expectedOrigins.length ? { AG_LIVE_ORIGINS: JSON.stringify(expectedOrigins) } : {}),
     ...(knownCdpPort ? { AG_LIVE_CDP_PORT: String(knownCdpPort) } : {}),
-    ...(watchCtrl ? {
-      AG_LIVE_WATCH_CTRL_URL: watchCtrl.url,
-      AG_LIVE_WATCH_CTRL_TOKEN: watchCtrl.token,
-      AG_LIVE_WATCH_PID: String(watchCtrl.pid),
-      AG_LIVE_WATCH_MODE: watchCtrl.mode
-    } : {})
+    ...(watchCtrl
+      ? {
+          AG_LIVE_WATCH_CTRL_URL: watchCtrl.url,
+          AG_LIVE_WATCH_CTRL_TOKEN: watchCtrl.token,
+          AG_LIVE_WATCH_PID: String(watchCtrl.pid),
+          AG_LIVE_WATCH_MODE: watchCtrl.mode
+        }
+      : {})
   };
   delete childEnv.ELECTRON_RUN_AS_NODE;
 
@@ -1839,19 +2225,19 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
   let newInfo = null;
   let wmiError = null;
   try {
-    const canBreakawayWmi = options._enableWin32Wmi === true || (
-      !options._spawn
-      && !watchCtrl
-      && !strictCdpPort
-      && process.platform === 'win32'
-      && process.env.AG_METER_TEST_MODE !== '1'
-      && process.env.NODE_ENV !== 'test'
-      && !process.env.AG_METER_STATE_DIR
-      && !process.env.AG_DIR
-    );
+    const canBreakawayWmi =
+      options._enableWin32Wmi === true ||
+      (!options._spawn &&
+        !watchCtrl &&
+        !strictCdpPort &&
+        process.platform === 'win32' &&
+        process.env.AG_METER_TEST_MODE !== '1' &&
+        process.env.NODE_ENV !== 'test' &&
+        !process.env.AG_METER_STATE_DIR &&
+        !process.env.AG_DIR);
     if (canBreakawayWmi) {
       const cmdLine = [process.execPath, ...hostArgs]
-        .map(a => `"${String(a).replace(/"/g, '""')}"`)
+        .map((a) => `"${String(a).replace(/"/g, '""')}"`)
         .join(' ');
       const wmiAttempt = launchBridgeViaWin32Wmi(cmdLine, path.dirname(hostEntryScript), childEnv, {
         _spawnSync: options._wmiSpawnSync
@@ -1861,7 +2247,9 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
       } else {
         wmiError = wmiAttempt.error || 'WMI_CREATE_FAILED:unknown';
         if (typeof options.onWmiFallback === 'function') {
-          try { options.onWmiFallback(wmiError); } catch {}
+          try {
+            options.onWmiFallback(wmiError);
+          } catch {}
         }
       }
     }
@@ -1880,14 +2268,19 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
 
     const deadline = Date.now() + 6000;
     while (Date.now() < deadline) {
-      await new Promise(r => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 150));
       if (!fs.existsSync(stagingStamp)) continue;
       try {
         const cand = JSON.parse(fs.readFileSync(stagingStamp, 'utf8'));
         if (cand && cand.pid && cand.port && cand.token) {
           process.kill(cand.pid, 0);
           const probe = await probeFn(cand, cand.origin || expectedOrigins[0]);
-          if (probe && probe.ok && hasRehydrateCapability(probe.capabilities) && (!currentPkgVersion || probe.backendVersion === currentPkgVersion)) {
+          if (
+            probe &&
+            probe.ok &&
+            hasRehydrateCapability(probe.capabilities) &&
+            (!currentPkgVersion || probe.backendVersion === currentPkgVersion)
+          ) {
             newInfo = {
               ...cand,
               version: probe.backendVersion || cand.version || currentPkgVersion,
@@ -1902,12 +2295,16 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
     }
   } catch {}
 
-  try { if (fs.existsSync(stagingStamp)) fs.unlinkSync(stagingStamp); } catch {}
+  try {
+    if (fs.existsSync(stagingStamp)) fs.unlinkSync(stagingStamp);
+  } catch {}
 
   if (!newInfo) {
     const killPid = spawnedPid || spawnedChild?.pid;
     if (killPid) {
-      try { process.kill(killPid); } catch {}
+      try {
+        process.kill(killPid);
+      } catch {}
     }
     return {
       needed: true,
@@ -1923,12 +2320,13 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
     fs.writeFileSync(tmpMain, JSON.stringify(newInfo, null, 2));
     fs.renameSync(tmpMain, statePath);
   } catch {
-    try { fs.writeFileSync(statePath, JSON.stringify(newInfo, null, 2)); } catch {}
+    try {
+      fs.writeFileSync(statePath, JSON.stringify(newInfo, null, 2));
+    } catch {}
   }
 
-  const prevToShutdown = (existingInfo && existingInfo.pid && existingInfo.pid !== newInfo.pid)
-    ? existingInfo
-    : null;
+  const prevToShutdown =
+    existingInfo && existingInfo.pid && existingInfo.pid !== newInfo.pid ? existingInfo : null;
   return {
     needed: true,
     ready: true,
@@ -1967,16 +2365,19 @@ function resolveWatchLaunchFlags({ persistent = false, noLaunch = false, relaunc
   const isNoLaunch = Boolean(noLaunch);
   const isRelaunch = Boolean(relaunch);
   return {
-    autoLaunch: isPersistent ? (isRelaunch && !isNoLaunch) : !isNoLaunch,
+    autoLaunch: isPersistent ? isRelaunch && !isNoLaunch : !isNoLaunch,
     relaunch: isRelaunch,
-    autoBootstrapHost: isPersistent ? isRelaunch : (!isNoLaunch || isRelaunch)
+    autoBootstrapHost: isPersistent ? isRelaunch : !isNoLaunch || isRelaunch
   };
 }
 
 function requestCascadeSummariesDirect(origin, csrfToken, timeoutMs = 1500) {
   return new Promise((resolve, reject) => {
     try {
-      const targetUrl = new URL('/exa.language_server_pb.LanguageServerService/GetAllCascadeTrajectories', origin);
+      const targetUrl = new URL(
+        '/exa.language_server_pb.LanguageServerService/GetAllCascadeTrajectories',
+        origin
+      );
       const client = targetUrl.protocol === 'https:' ? https : http;
       const bodyStr = '{}';
       const req = client.request(
@@ -2021,9 +2422,9 @@ async function detectRunningConversationsWithoutCdp(options = {}) {
   const isTestEnv = process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test';
   const hasExplicitScope = Boolean(
     options.daemonDir ||
-    options.homeDir ||
-    options._discoverDaemonHubOrigins ||
-    isIsolatedTestPath(options.appDataDir)
+      options.homeDir ||
+      options._discoverDaemonHubOrigins ||
+      isIsolatedTestPath(options.appDataDir)
   );
   if (isTestEnv && !hasExplicitScope) return false;
 
@@ -2038,7 +2439,7 @@ async function detectRunningConversationsWithoutCdp(options = {}) {
         ...(options.homeDir ? { homeDir: options.homeDir } : {}),
         ...(typeof options.isPidAlive === 'function' ? { isPidAlive: options.isPidAlive } : {})
       });
-    } catch { }
+    } catch {}
   }
   for (const hub of hubs) {
     if (!hub || !hub.origin) continue;
@@ -2050,12 +2451,21 @@ async function detectRunningConversationsWithoutCdp(options = {}) {
           return true;
         }
       }
-    } catch { }
+    } catch {}
   }
   return false;
 }
 
-async function checkSafeHostAutoRestartGate({ stateDir, targetKey, hostVer, shaKey, autoCycledShas, hostGuard, options, checkInsideHostSession = true }) {
+async function checkSafeHostAutoRestartGate({
+  stateDir,
+  targetKey,
+  hostVer,
+  shaKey,
+  autoCycledShas,
+  hostGuard,
+  options,
+  checkInsideHostSession = true
+}) {
   if (checkInsideHostSession) {
     const activeEnv = (options && options.env) || process.env;
     if (isRunningInsideAntigravitySession(activeEnv)) {
@@ -2063,8 +2473,8 @@ async function checkSafeHostAutoRestartGate({ stateDir, targetKey, hostVer, shaK
     }
   }
   if (
-    (autoCycledShas && shaKey && autoCycledShas.has(shaKey))
-    || (hostGuard && hostGuard.hasAutoRestartedForVersion(stateDir, targetKey, hostVer, shaKey))
+    (autoCycledShas && shaKey && autoCycledShas.has(shaKey)) ||
+    (hostGuard && hostGuard.hasAutoRestartedForVersion(stateDir, targetKey, hostVer, shaKey))
   ) {
     return { eligible: false, reason: 'already_auto_restarted' };
   }
@@ -2075,18 +2485,26 @@ async function checkSafeHostAutoRestartGate({ stateDir, targetKey, hostVer, shaK
   return { eligible: true, reason: 'ok' };
 }
 
-async function tryAutoRecoverBeforeLaunch(customPath = null, options = {}, contextLabel = 'launch') {
+async function tryAutoRecoverBeforeLaunch(
+  customPath = null,
+  options = {},
+  contextLabel = 'launch'
+) {
   try {
     if (
-      options.liveOnly === true
-      || contextLabel === 'live'
-      || contextLabel === 'watch'
-      || contextLabel === 'proxy:launch'
+      options.liveOnly === true ||
+      contextLabel === 'live' ||
+      contextLabel === 'watch' ||
+      contextLabel === 'proxy:launch'
     ) {
       return { skipped: true, reason: 'live_mode_no_asar_write' };
     }
     const stateDir = options.stateDir ? path.resolve(String(options.stateDir)) : getStateDir();
-    if ((process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') && !customPath && !options.stateDir) {
+    if (
+      (process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') &&
+      !customPath &&
+      !options.stateDir
+    ) {
       return { skipped: true, reason: 'test_mode_isolated' };
     }
     if (isRunningInsideAntigravitySession(options)) {
@@ -2096,9 +2514,14 @@ async function tryAutoRecoverBeforeLaunch(customPath = null, options = {}, conte
     if (hostRunning) {
       return { skipped: true, reason: 'host_running' };
     }
-    const { inspectHostRecoveryState, recoverHostInstallation } = require(resolveLibModule('host-recovery'));
+    const { inspectHostRecoveryState, recoverHostInstallation } = require(
+      resolveLibModule('host-recovery')
+    );
     const inspected = inspectHostRecoveryState({ asarPath: customPath, stateDir });
-    if (inspected.state !== 'overwritten_by_host_update' && inspected.state !== 'stale_host_version') {
+    if (
+      inspected.state !== 'overwritten_by_host_update' &&
+      inspected.state !== 'stale_host_version'
+    ) {
       return { skipped: true, state: inspected.state };
     }
     if (inspected.preflight?.blocked) {
@@ -2113,7 +2536,9 @@ async function tryAutoRecoverBeforeLaunch(customPath = null, options = {}, conte
       noHotInject: true
     });
     if (res.ok && res.changed && !options.silent) {
-      console.log(`检测到宿主更新覆盖 (v${res.hostVersion})，已备份新版并自动恢复已启用的插件配置 (${contextLabel})`);
+      console.log(
+        `检测到宿主更新覆盖 (v${res.hostVersion})，已备份新版并自动恢复已启用的插件配置 (${contextLabel})`
+      );
     } else if (res.action === 'locked' && !options.silent) {
       console.log(`已跳过自动恢复 (${contextLabel}): ${res.error}`);
     }
@@ -2142,12 +2567,16 @@ async function runWatchDaemon(options = {}) {
     }
   };
 
-  let activeRendererBuildId = options.expectedBuildId !== undefined
-    ? options.expectedBuildId
-    : getRendererBuildId(rendererFilePath);
-  let activeBundleBuildId = options.expectedBuildId !== undefined
-    ? options.expectedBuildId
-    : (options.expectedBundleBuildId !== undefined ? options.expectedBundleBuildId : getWatchBundleBuildId(rootDir));
+  let activeRendererBuildId =
+    options.expectedBuildId !== undefined
+      ? options.expectedBuildId
+      : getRendererBuildId(rendererFilePath);
+  let activeBundleBuildId =
+    options.expectedBuildId !== undefined
+      ? options.expectedBuildId
+      : options.expectedBundleBuildId !== undefined
+        ? options.expectedBundleBuildId
+        : getWatchBundleBuildId(rootDir);
   const startupBundleBuildId = activeBundleBuildId;
   const startupHostBuildId = getHostCoreBuildId(rootDir);
   const startedAtIso = new Date().toISOString();
@@ -2155,10 +2584,16 @@ async function runWatchDaemon(options = {}) {
   const isPersistent = Boolean(options.persistent);
   const hostGuard = isPersistent ? require(resolveLibModule('host-guard')) : null;
   const targetResolved = isPersistent
-    ? resolveAsarTarget(options.customPath || null, { stateDir, platform: options.platform || process.platform })
+    ? resolveAsarTarget(options.customPath || null, {
+        stateDir,
+        platform: options.platform || process.platform
+      })
     : null;
-  const targetKey = targetResolved?.targetKey
-    || (options.customPath ? computeAsarTargetKey(path.resolve(String(options.customPath))) : 'default');
+  const targetKey =
+    targetResolved?.targetKey ||
+    (options.customPath
+      ? computeAsarTargetKey(path.resolve(String(options.customPath)))
+      : 'default');
   const guardTracker = isPersistent ? hostGuard.createGuardTracker() : null;
   let guardRecoveryCount = 0;
   let lastGuardTick = null;
@@ -2178,15 +2613,21 @@ async function runWatchDaemon(options = {}) {
     }
   };
 
-  const discoverFn = typeof options._discoverWindow === 'function'
-    ? options._discoverWindow
-    : () => queryLiveWindow({ ...options, lightProbe: true });
+  const discoverFn =
+    typeof options._discoverWindow === 'function'
+      ? options._discoverWindow
+      : () => queryLiveWindow({ ...options, lightProbe: true });
 
   let replacedPid = null;
-  const existingTargetLock = isPersistent ? hostGuard.readTargetGuardLock(stateDir, targetKey) : null;
-  const existingLock = (existingTargetLock && existingTargetLock.pid && isPidAliveForUser(existingTargetLock.pid))
-    ? { format: 'json', ...existingTargetLock }
-    : (isPersistent && options.customPath ? null : readWatchLockInfo(stateDir));
+  const existingTargetLock = isPersistent
+    ? hostGuard.readTargetGuardLock(stateDir, targetKey)
+    : null;
+  const existingLock =
+    existingTargetLock && existingTargetLock.pid && isPidAliveForUser(existingTargetLock.pid)
+      ? { format: 'json', ...existingTargetLock }
+      : isPersistent && options.customPath
+        ? null
+        : readWatchLockInfo(stateDir);
   const existingPid = existingLock ? existingLock.pid : null;
   if (existingPid && existingPid !== process.pid && isPidAliveForUser(existingPid)) {
     const takeoverOpts = {
@@ -2204,8 +2645,10 @@ async function runWatchDaemon(options = {}) {
       }
       await terminateProcessGracefully(existingPid, 2000);
       await stopLiveBridge({ stateDir });
-      try { if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath); } catch {}
-      await new Promise(r => setTimeout(r, 60));
+      try {
+        if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
+      } catch {}
+      await new Promise((r) => setTimeout(r, 60));
       replacedPid = existingPid;
     } else {
       if (options.autoBootstrapHost && !isPersistent) {
@@ -2228,30 +2671,42 @@ async function runWatchDaemon(options = {}) {
   const persistWatchLockAndMeta = () => {
     const rendererMtimeMs = getRendererMtimeMs();
     if (!isPersistent || !options.customPath) {
-      fs.writeFileSync(pidPath, JSON.stringify({
-        pid: process.pid,
-        script: expectedScript,
-        version: expectedVersion,
-        repo: expectedRepo,
-        buildId: activeBundleBuildId,
-        rendererBuildId: activeRendererBuildId,
-        mode: isPersistent ? 'persistent' : 'watch',
-        targetKey
-      }) + '\n', 'utf8');
-      fs.writeFileSync(metaPath, JSON.stringify({
-        pid: process.pid,
-        script: expectedScript,
-        version: expectedVersion,
-        repo: expectedRepo,
-        buildId: activeBundleBuildId,
-        rendererBuildId: activeRendererBuildId,
-        hostBuildId: startupHostBuildId,
-        rendererMtimeMs,
-        mode: isPersistent ? 'persistent' : 'watch',
-        targetKey,
-        startedAt: startedAtIso,
-        updatedAt: new Date().toISOString()
-      }, null, 2) + '\n', 'utf8');
+      fs.writeFileSync(
+        pidPath,
+        JSON.stringify({
+          pid: process.pid,
+          script: expectedScript,
+          version: expectedVersion,
+          repo: expectedRepo,
+          buildId: activeBundleBuildId,
+          rendererBuildId: activeRendererBuildId,
+          mode: isPersistent ? 'persistent' : 'watch',
+          targetKey
+        }) + '\n',
+        'utf8'
+      );
+      fs.writeFileSync(
+        metaPath,
+        JSON.stringify(
+          {
+            pid: process.pid,
+            script: expectedScript,
+            version: expectedVersion,
+            repo: expectedRepo,
+            buildId: activeBundleBuildId,
+            rendererBuildId: activeRendererBuildId,
+            hostBuildId: startupHostBuildId,
+            rendererMtimeMs,
+            mode: isPersistent ? 'persistent' : 'watch',
+            targetKey,
+            startedAt: startedAtIso,
+            updatedAt: new Date().toISOString()
+          },
+          null,
+          2
+        ) + '\n',
+        'utf8'
+      );
     }
     if (isPersistent && hostGuard) {
       hostGuard.writeTargetGuardLock(stateDir, targetKey, {
@@ -2268,33 +2723,45 @@ async function runWatchDaemon(options = {}) {
   };
   persistWatchLockAndMeta();
 
-  if (options.autoRecover === true && !isPersistent && !options.liveOnly && !options._discoverWindow && !options._ensureLiveWindow && !options._hotInject) {
+  if (
+    options.autoRecover === true &&
+    !isPersistent &&
+    !options.liveOnly &&
+    !options._discoverWindow &&
+    !options._ensureLiveWindow &&
+    !options._hotInject
+  ) {
     await tryAutoRecoverBeforeLaunch(options.customPath || null, { ...options, stateDir }, 'watch');
   }
 
-  const startupTimeoutMs = options.startupTimeoutMs ?? Number(process.env.AG_WATCH_STARTUP_TIMEOUT_MS || 60000);
-  const startupPollMs = options.startupPollMs ?? Number(process.env.AG_WATCH_STARTUP_POLL_MS || 1000);
+  const startupTimeoutMs =
+    options.startupTimeoutMs ?? Number(process.env.AG_WATCH_STARTUP_TIMEOUT_MS || 60000);
+  const startupPollMs =
+    options.startupPollMs ?? Number(process.env.AG_WATCH_STARTUP_POLL_MS || 1000);
   const pollIntervalMs = options.pollIntervalMs ?? Number(process.env.AG_WATCH_POLL_MS || 3000);
-  const maxConsecutiveMisses = options.maxConsecutiveMisses ?? Number(process.env.AG_WATCH_MAX_MISSES || 3);
+  const maxConsecutiveMisses =
+    options.maxConsecutiveMisses ?? Number(process.env.AG_WATCH_MAX_MISSES || 3);
   const maxCycles = options.maxCycles ?? Infinity;
 
   let stopped = false;
   let selfReloaded = false;
   let wakeSleep = null;
   const nowFn = typeof options._now === 'function' ? options._now : () => Date.now();
-  const sleep = typeof options._sleep === 'function'
-    ? (ms) => options._sleep(ms)
-    : (ms => new Promise(resolve => {
-      const timer = setTimeout(() => {
-        wakeSleep = null;
-        resolve();
-      }, ms);
-      wakeSleep = () => {
-        clearTimeout(timer);
-        wakeSleep = null;
-        resolve();
-      };
-    }));
+  const sleep =
+    typeof options._sleep === 'function'
+      ? (ms) => options._sleep(ms)
+      : (ms) =>
+          new Promise((resolve) => {
+            const timer = setTimeout(() => {
+              wakeSleep = null;
+              resolve();
+            }, ms);
+            wakeSleep = () => {
+              clearTimeout(timer);
+              wakeSleep = null;
+              resolve();
+            };
+          });
 
   const requestStop = () => {
     stopped = true;
@@ -2342,20 +2809,32 @@ async function runWatchDaemon(options = {}) {
   const controlledRestartHistory = [];
   const seenPluginIframes = new Map();
   const i18nFailureState = new Map();
-  const iframeReverifyIntervalMs = Number.isFinite(options.iframeReverifyIntervalMs) ? options.iframeReverifyIntervalMs : 15000;
-  const i18nRetryBaseMs = Number.isFinite(options.i18nRetryBaseMs) ? options.i18nRetryBaseMs : Math.max(pollIntervalMs, 1000);
-  const stopBridgeFn = typeof options._stopLiveBridge === 'function'
-    ? options._stopLiveBridge
-    : (opts) => stopLiveBridge(opts);
+  const iframeReverifyIntervalMs = Number.isFinite(options.iframeReverifyIntervalMs)
+    ? options.iframeReverifyIntervalMs
+    : 15000;
+  const i18nRetryBaseMs = Number.isFinite(options.i18nRetryBaseMs)
+    ? options.i18nRetryBaseMs
+    : Math.max(pollIntervalMs, 1000);
+  const stopBridgeFn =
+    typeof options._stopLiveBridge === 'function'
+      ? options._stopLiveBridge
+      : (opts) => stopLiveBridge(opts);
 
   let watchControlServer = null;
   let watchControl = null;
-  const enableControlledRestart = options.allowControlledRestart !== false && !isRunningInsideAntigravitySession(options.env || process.env);
+  const enableControlledRestart =
+    options.allowControlledRestart !== false &&
+    !isRunningInsideAntigravitySession(options.env || process.env);
   if (enableControlledRestart) {
     try {
       watchControlServer = await startWatchRestartControlServer((payload) => {
         if (stopped) {
-          return { ok: false, supported: false, reason: 'watch_stopping', error: '免改盘守护进程正在退出，无法自动重启客户端' };
+          return {
+            ok: false,
+            supported: false,
+            reason: 'watch_stopping',
+            error: '免改盘守护进程正在退出，无法自动重启客户端'
+          };
         }
         if (controlledRestartState && controlledRestartState.inFlight) {
           return {
@@ -2378,14 +2857,13 @@ async function runWatchDaemon(options = {}) {
         let target = null;
         try {
           target = resolveAntigravityHostTarget(options.customPath || null, options);
-        } catch { }
+        } catch {}
         const hasValidTarget = Boolean(
-          target && (
-            typeof options._launchHost === 'function' ||
-            target.asarPath ||
-            target.appBundlePath ||
-            (target.execPath && fs.existsSync(target.execPath))
-          )
+          target &&
+            (typeof options._launchHost === 'function' ||
+              target.asarPath ||
+              target.appBundlePath ||
+              (target.execPath && fs.existsSync(target.execPath)))
         );
         if (!hasValidTarget) {
           return {
@@ -2395,12 +2873,22 @@ async function runWatchDaemon(options = {}) {
             error: '未找到目标 Antigravity 客户端安装路径，无法自动重启'
           };
         }
-        const preferredPort = parseExplicitPort(payload?.preferredCdpPort) || lastKnownCdpPort || parseExplicitPort(options.port) || null;
+        const preferredPort =
+          parseExplicitPort(payload?.preferredCdpPort) ||
+          lastKnownCdpPort ||
+          parseExplicitPort(options.port) ||
+          null;
         const requestId = `wr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
         controlledRestartState = {
           requestId,
-          trigger: typeof payload?.trigger === 'string' && payload.trigger.trim() ? payload.trigger.trim() : 'account_switch',
-          reason: typeof payload?.reason === 'string' && payload.reason.trim() ? payload.reason.trim() : 'account_switch',
+          trigger:
+            typeof payload?.trigger === 'string' && payload.trigger.trim()
+              ? payload.trigger.trim()
+              : 'account_switch',
+          reason:
+            typeof payload?.reason === 'string' && payload.reason.trim()
+              ? payload.reason.trim()
+              : 'account_switch',
           requestedAt: Date.now(),
           target,
           preferredPort,
@@ -2424,7 +2912,9 @@ async function runWatchDaemon(options = {}) {
         mode: isPersistent ? 'persistent' : 'watch'
       };
       if (typeof options.onWatchControlReady === 'function') {
-        try { options.onWatchControlReady({ ...watchControl }); } catch { }
+        try {
+          options.onWatchControlReady({ ...watchControl });
+        } catch {}
       }
     } catch {
       watchControlServer = null;
@@ -2432,30 +2922,48 @@ async function runWatchDaemon(options = {}) {
     }
   }
 
-  const ensureBridgeFn = typeof options._ensureBridge === 'function'
-    ? (liveSnap) => options._ensureBridge(liveSnap, { ...options, stateDir, bundleDir: rootDir, ...(watchControl ? { watchControl } : {}) })
-    : (liveSnap) => ensureLiveBridgeIfNeeded(liveSnap, { ...options, stateDir, bundleDir: rootDir, ...(watchControl ? { watchControl } : {}) });
-  const hotInjectFn = typeof options._hotInject === 'function'
-    ? (injectOpts) => options._hotInject({ ...options, ...injectOpts, stateDir, bundleDir: rootDir })
-    : (injectOpts) => tryHotInjectDetailed({ ...options, ...injectOpts, stateDir, bundleDir: rootDir });
-  const hotDisposeFn = typeof options._hotDispose === 'function'
-    ? options._hotDispose
-    : () => tryHotDispose(options);
-  const injectRuntimeI18nFn = typeof options._injectRuntimeI18n === 'function'
-    ? options._injectRuntimeI18n
-    : (i18nOpts) => injectRuntimeI18nIntoTargets({ ...options, ...i18nOpts, stateDir });
+  const ensureBridgeFn =
+    typeof options._ensureBridge === 'function'
+      ? (liveSnap) =>
+          options._ensureBridge(liveSnap, {
+            ...options,
+            stateDir,
+            bundleDir: rootDir,
+            ...(watchControl ? { watchControl } : {})
+          })
+      : (liveSnap) =>
+          ensureLiveBridgeIfNeeded(liveSnap, {
+            ...options,
+            stateDir,
+            bundleDir: rootDir,
+            ...(watchControl ? { watchControl } : {})
+          });
+  const hotInjectFn =
+    typeof options._hotInject === 'function'
+      ? (injectOpts) =>
+          options._hotInject({ ...options, ...injectOpts, stateDir, bundleDir: rootDir })
+      : (injectOpts) =>
+          tryHotInjectDetailed({ ...options, ...injectOpts, stateDir, bundleDir: rootDir });
+  const hotDisposeFn =
+    typeof options._hotDispose === 'function' ? options._hotDispose : () => tryHotDispose(options);
+  const injectRuntimeI18nFn =
+    typeof options._injectRuntimeI18n === 'function'
+      ? options._injectRuntimeI18n
+      : (i18nOpts) => injectRuntimeI18nIntoTargets({ ...options, ...i18nOpts, stateDir });
 
   const closeGuardFsWatcher = () => {
     if (guardFsWatcher) {
-      try { guardFsWatcher.close(); } catch {}
+      try {
+        guardFsWatcher.close();
+      } catch {}
       guardFsWatcher = null;
       guardFsWatcherDir = null;
     }
   };
   const ensureGuardFsWatcher = (asarPath) => {
-
     if ((options.platform || process.platform) === 'win32') return;
-    if (!isPersistent || !asarPath || options.disableFsWatch === true || maxCycles !== Infinity) return;
+    if (!isPersistent || !asarPath || options.disableFsWatch === true || maxCycles !== Infinity)
+      return;
     const resDir = path.dirname(path.resolve(String(asarPath)));
     const watchDir = fs.existsSync(resDir) ? resDir : path.dirname(resDir);
     if (!watchDir || !fs.existsSync(watchDir)) return;
@@ -2464,7 +2972,11 @@ async function runWatchDaemon(options = {}) {
     try {
       guardFsWatcherDir = watchDir;
       guardFsWatcher = fs.watch(watchDir, { persistent: false }, (_eventType, filename) => {
-        if (!filename || String(filename).toLowerCase().includes('asar') || String(filename).toLowerCase() === 'resources') {
+        if (
+          !filename ||
+          String(filename).toLowerCase().includes('asar') ||
+          String(filename).toLowerCase() === 'resources'
+        ) {
           if (wakeSleep) wakeSleep();
         }
       });
@@ -2477,9 +2989,13 @@ async function runWatchDaemon(options = {}) {
   };
 
   const resolveSafeRelaunchVersionInfo = () => {
-    if (lastGuardTick?.inspected && (lastGuardTick.inspected.hostVersion || lastGuardTick.inspected.asarSha256)) {
+    if (
+      lastGuardTick?.inspected &&
+      (lastGuardTick.inspected.hostVersion || lastGuardTick.inspected.asarSha256)
+    ) {
       const ver = lastGuardTick.inspected.hostVersion || '';
-      const sha = lastGuardTick.inspected.asarSha256 || `${ver}:${lastGuardTick.targetPath || targetKey}`;
+      const sha =
+        lastGuardTick.inspected.asarSha256 || `${ver}:${lastGuardTick.targetPath || targetKey}`;
       return { hostVer: ver, shaKey: sha };
     }
     if (typeof options._inspectRecovery === 'function') {
@@ -2493,7 +3009,9 @@ async function runWatchDaemon(options = {}) {
       } catch {}
     }
     let target = null;
-    try { target = resolveAntigravityHostTarget(options.customPath || null, options); } catch {}
+    try {
+      target = resolveAntigravityHostTarget(options.customPath || null, options);
+    } catch {}
     const asarPath = target?.asarPath || options.customPath || null;
     if (hostGuard && asarPath) {
       try {
@@ -2510,7 +3028,10 @@ async function runWatchDaemon(options = {}) {
 
   const watchPlatform = options.platform || process.platform;
   const attemptedTakeoverProcessKeys = new Set();
-  const activeConversationPollIntervalMs = Math.max(10000, Number(options.activeConversationPollIntervalMs || 10000));
+  const activeConversationPollIntervalMs = Math.max(
+    10000,
+    Number(options.activeConversationPollIntervalMs || 10000)
+  );
   let consecutiveTakeoverFailures = 0;
   let takeoverHalted = false;
   let takeoverHaltNotified = false;
@@ -2538,20 +3059,27 @@ async function runWatchDaemon(options = {}) {
     consecutiveTakeoverFailures += 1;
     if (consecutiveTakeoverFailures >= 2) {
       takeoverHalted = true;
-      if (!takeoverHaltNotified && hostGuard && typeof hostGuard.sendSystemNotification === 'function') {
+      if (
+        !takeoverHaltNotified &&
+        hostGuard &&
+        typeof hostGuard.sendSystemNotification === 'function'
+      ) {
         takeoverHaltNotified = true;
         const { hostVer } = resolveSafeRelaunchVersionInfo();
         try {
-          hostGuard.sendSystemNotification({
-            kind: 'relaunch_stopped',
-            version: hostVer && hostVer !== 'unknown' ? hostVer : ''
-          }, {
-            platform: watchPlatform,
-            stateDir,
-            lang: options.lang,
-            _sendNotification: options._sendNotification,
-            _execFileSync: options._execFileSync
-          });
+          hostGuard.sendSystemNotification(
+            {
+              kind: 'relaunch_stopped',
+              version: hostVer && hostVer !== 'unknown' ? hostVer : ''
+            },
+            {
+              platform: watchPlatform,
+              stateDir,
+              lang: options.lang,
+              _sendNotification: options._sendNotification,
+              _execFileSync: options._execFileSync
+            }
+          );
         } catch {}
       }
     }
@@ -2559,7 +3087,8 @@ async function runWatchDaemon(options = {}) {
   };
 
   const trySafePersistentCdpRelaunch = async () => {
-    if (!isPersistent || options.relaunch !== true) return { attempted: false, ok: false, reason: 'disabled' };
+    if (!isPersistent || options.relaunch !== true)
+      return { attempted: false, ok: false, reason: 'disabled' };
     if (isRunningInsideAntigravitySession(options.env || process.env)) {
       return { attempted: false, ok: false, reason: 'inside_host_session' };
     }
@@ -2567,19 +3096,28 @@ async function runWatchDaemon(options = {}) {
       return { attempted: false, ok: false, reason: 'takeover_halted' };
     }
     let target = null;
-    try { target = resolveAntigravityHostTarget(options.customPath || null, options); } catch {}
+    try {
+      target = resolveAntigravityHostTarget(options.customPath || null, options);
+    } catch {}
     if (!target) {
       return { attempted: false, ok: false, reason: 'host_not_found' };
     }
     if (hostGuard && typeof hostGuard.checkHostInstallerRunning === 'function') {
       try {
-        const instCheck = await hostGuard.checkHostInstallerRunning(target.asarPath || options.customPath || null, {
-          platform: watchPlatform,
-          _isInstallerRunning: options._isInstallerRunning,
-          _execFileSync: options._execFileSync
-        });
+        const instCheck = await hostGuard.checkHostInstallerRunning(
+          target.asarPath || options.customPath || null,
+          {
+            platform: watchPlatform,
+            _isInstallerRunning: options._isInstallerRunning,
+            _execFileSync: options._execFileSync
+          }
+        );
         if (instCheck && (instCheck.running || instCheck.uncertain)) {
-          return { attempted: false, ok: false, reason: instCheck.uncertain ? 'installer_uncertain' : 'installer_running' };
+          return {
+            attempted: false,
+            ok: false,
+            reason: instCheck.uncertain ? 'installer_uncertain' : 'installer_running'
+          };
         }
       } catch {}
     }
@@ -2597,9 +3135,9 @@ async function runWatchDaemon(options = {}) {
 
     const nowTs = nowFn();
     if (
-      waitingActiveConvProcessKey === procId.processKey
-      && Number.isFinite(lastActiveConvCheckAt)
-      && (nowTs - lastActiveConvCheckAt) < activeConversationPollIntervalMs
+      waitingActiveConvProcessKey === procId.processKey &&
+      Number.isFinite(lastActiveConvCheckAt) &&
+      nowTs - lastActiveConvCheckAt < activeConversationPollIntervalMs
     ) {
       return { attempted: false, ok: false, reason: 'active_conversation_waiting' };
     }
@@ -2619,10 +3157,14 @@ async function runWatchDaemon(options = {}) {
         checkPortOccupied: false
       });
     } catch (portErr) {
-      return recordTakeoverFailure('port_occupied', { error: portErr?.message || 'CDP 端口不可用' });
+      return recordTakeoverFailure('port_occupied', {
+        error: portErr?.message || 'CDP 端口不可用'
+      });
     }
     if (!options.silent) {
-      console.log(`检测到 Antigravity 已在运行但未开启 CDP，正在正常关闭并带调试端口 (${launchPort}) 重开一次...`);
+      console.log(
+        `检测到 Antigravity 已在运行但未开启 CDP，正在正常关闭并带调试端口 (${launchPort}) 重开一次...`
+      );
     }
     let quitOk = false;
     try {
@@ -2640,7 +3182,9 @@ async function runWatchDaemon(options = {}) {
     try {
       await launchAntigravityHostWithCdp(target, launchPort, options);
     } catch (launchErr) {
-      return recordTakeoverFailure('launch_failed', { error: launchErr?.message || String(launchErr) });
+      return recordTakeoverFailure('launch_failed', {
+        error: launchErr?.message || String(launchErr)
+      });
     }
     const probeOpts = {
       ...options,
@@ -2658,7 +3202,10 @@ async function runWatchDaemon(options = {}) {
     return recordTakeoverFailure('launch_timeout', { port: launchPort });
   };
 
-  if (options.autoBootstrapHost && !(isPersistent && options.relaunch === true && options.autoLaunch === false)) {
+  if (
+    options.autoBootstrapHost &&
+    !(isPersistent && options.relaunch === true && options.autoLaunch === false)
+  ) {
     const bootstrapped = await ensureLiveWindowAvailable(options.customPath || null, options, {
       ...options,
       _queryLiveWindow: () => discoverFn()
@@ -2692,14 +3239,21 @@ async function runWatchDaemon(options = {}) {
         controlledRestartCount,
         controlledRestartHistory
       };
-    } else if (!bootstrapped.ok && (bootstrapped.reason === 'cdp_disabled_inside_host' || bootstrapped.reason === 'cdp_disabled_needs_relaunch' || bootstrapped.reason === 'relaunch_quit_timeout')) {
+    } else if (
+      !bootstrapped.ok &&
+      (bootstrapped.reason === 'cdp_disabled_inside_host' ||
+        bootstrapped.reason === 'cdp_disabled_needs_relaunch' ||
+        bootstrapped.reason === 'relaunch_quit_timeout')
+    ) {
       warnedMissingCdp = true;
       cdpRestartPrompted = true;
       cdpPromptCount++;
       if (!options.silent) {
         const portArg = options.port ? ` --port ${options.port}` : '';
         console.warn('检测到 Antigravity 正在运行但未开启 CDP 调试端口（v2.33.0+ 默认关闭）。');
-        console.warn(`请在外部终端运行 node cli.js watch${portArg} --relaunch 重启守护，或手动退出客户端后执行: ${bootstrapped.manualCmd}`);
+        console.warn(
+          `请在外部终端运行 node cli.js watch${portArg} --relaunch 重启守护，或手动退出客户端后执行: ${bootstrapped.manualCmd}`
+        );
       }
     }
   }
@@ -2715,12 +3269,14 @@ async function runWatchDaemon(options = {}) {
           ? Math.max(0, Number(options.restartDispatchDelayMs))
           : 120;
         if (dispatchDelayMs > 0) {
-          await new Promise(r => setTimeout(r, dispatchDelayMs));
+          await new Promise((r) => setTimeout(r, dispatchDelayMs));
         }
         const restartStartedAt = new Date().toISOString();
         const preRestartPids = sampleTargetHostPids(reqCtx.target, options);
         if (!options.silent) {
-          console.log(`[${restartStartedAt}] 收到受控重启请求 (${reqCtx.trigger})，开始优雅退出并带 CDP 端口重启目标客户端...`);
+          console.log(
+            `[${restartStartedAt}] 收到受控重启请求 (${reqCtx.trigger})，开始优雅退出并带 CDP 端口重启目标客户端...`
+          );
         }
         let quitOk = false;
         let quitError = null;
@@ -2771,10 +3327,16 @@ async function runWatchDaemon(options = {}) {
               });
             } catch (portErr) {
               if (options.strictPort) throw portErr;
-              launchPort = await pickAvailableCdpPort(null, { ...options, checkPortOccupied: false });
+              launchPort = await pickAvailableCdpPort(null, {
+                ...options,
+                checkPortOccupied: false
+              });
             }
           } else {
-            launchPort = await pickAvailableCdpPort(options.port, { ...options, checkPortOccupied: Boolean(options.strictPort) });
+            launchPort = await pickAvailableCdpPort(options.port, {
+              ...options,
+              checkPortOccupied: Boolean(options.strictPort)
+            });
           }
         } catch (portErr) {
           const failEntry = {
@@ -2840,9 +3402,10 @@ async function runWatchDaemon(options = {}) {
           port: launchPort,
           strictPort: Boolean(options.strictPort)
         };
-        const discoverAfterRestart = typeof options._discoverWindow === 'function'
-          ? () => options._discoverWindow(probeAfterRestartOpts)
-          : () => queryLiveWindow({ ...probeAfterRestartOpts, lightProbe: true });
+        const discoverAfterRestart =
+          typeof options._discoverWindow === 'function'
+            ? () => options._discoverWindow(probeAfterRestartOpts)
+            : () => queryLiveWindow({ ...probeAfterRestartOpts, lightProbe: true });
 
         let readyLive = await waitForLiveWindowReady(probeAfterRestartOpts, {
           ...options,
@@ -2865,14 +3428,16 @@ async function runWatchDaemon(options = {}) {
                 ...options,
                 _queryLiveWindow: () => discoverAfterRestart()
               });
-            } catch { }
+            } catch {}
           }
         }
 
         const sampledPostPids = sampleTargetHostPids(reqCtx.target, options);
         const postRestartPids = sampledPostPids.length
           ? sampledPostPids
-          : (Number.isInteger(Number(launchMeta?.pid)) && Number(launchMeta.pid) > 0 ? [Number(launchMeta.pid)] : []);
+          : Number.isInteger(Number(launchMeta?.pid)) && Number(launchMeta.pid) > 0
+            ? [Number(launchMeta.pid)]
+            : [];
 
         if (!readyLive) {
           const failEntry = {
@@ -2917,7 +3482,9 @@ async function runWatchDaemon(options = {}) {
         };
         controlledRestartHistory.push(okEntry);
         if (!options.silent) {
-          console.log(`[${reconnectedAt}] 受控重启完成，已重新连接 CDP (端口 ${okEntry.port})，正在恢复插件挂载...`);
+          console.log(
+            `[${reconnectedAt}] 受控重启完成，已重新连接 CDP (端口 ${okEntry.port})，正在恢复插件挂载...`
+          );
         }
         prefetchedLive = readyLive;
         lastKnownCdpPort = readyLive.cdpPort || launchPort;
@@ -2928,32 +3495,50 @@ async function runWatchDaemon(options = {}) {
 
       const nowCycleMs = Date.now();
       const shouldSkipIdleBuildCheck = Boolean(
-        isPersistent
-        && lastGuardTick?.idleFastPath === true
-        && lastBuildCheckAt > 0
-        && (nowCycleMs - lastBuildCheckAt) < 30000
+        isPersistent &&
+          lastGuardTick?.idleFastPath === true &&
+          lastBuildCheckAt > 0 &&
+          nowCycleMs - lastBuildCheckAt < 30000
       );
       if (!shouldSkipIdleBuildCheck) {
         lastBuildCheckAt = nowCycleMs;
         const currentHostBuildId = getHostCoreBuildId(rootDir);
-        const currentRendererBuildId = options.expectedBuildId !== undefined
-          ? options.expectedBuildId
-          : getRendererBuildId(rendererFilePath);
-        const currentBundleBuildId = options.expectedBuildId !== undefined
-          ? options.expectedBuildId
-          : (options.expectedBundleBuildId !== undefined ? options.expectedBundleBuildId : getWatchBundleBuildId(rootDir));
+        const currentRendererBuildId =
+          options.expectedBuildId !== undefined
+            ? options.expectedBuildId
+            : getRendererBuildId(rendererFilePath);
+        const currentBundleBuildId =
+          options.expectedBuildId !== undefined
+            ? options.expectedBuildId
+            : options.expectedBundleBuildId !== undefined
+              ? options.expectedBundleBuildId
+              : getWatchBundleBuildId(rootDir);
 
         const staged = getStagedLiveRuntime({ stateDir });
-        const stagedScript = staged && compareVersions(staged.version, expectedVersion) > 0 ? path.join(staged.dir, 'cli.js') : null;
-        const hostCoreChanged = Boolean(startupHostBuildId && currentHostBuildId && currentHostBuildId !== startupHostBuildId);
-        const bundleChangedForPersistent = Boolean(isPersistent && startupBundleBuildId && currentBundleBuildId && currentBundleBuildId !== startupBundleBuildId);
+        const stagedScript =
+          staged && compareVersions(staged.version, expectedVersion) > 0
+            ? path.join(staged.dir, 'cli.js')
+            : null;
+        const hostCoreChanged = Boolean(
+          startupHostBuildId && currentHostBuildId && currentHostBuildId !== startupHostBuildId
+        );
+        const bundleChangedForPersistent = Boolean(
+          isPersistent &&
+            startupBundleBuildId &&
+            currentBundleBuildId &&
+            currentBundleBuildId !== startupBundleBuildId
+        );
         if (stagedScript || hostCoreChanged || bundleChangedForPersistent) {
-          const isTestEnv = process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test';
-          const shouldSelfReload = options.selfReloadOnHostChange === true ||
+          const isTestEnv =
+            process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test';
+          const shouldSelfReload =
+            options.selfReloadOnHostChange === true ||
             (!isTestEnv && options.selfReloadOnHostChange !== false && maxCycles === Infinity);
           if (shouldSelfReload) {
             if (!options.silent) {
-              console.log(`检测到核心宿主脚本已更新 (${startupHostBuildId} -> ${currentHostBuildId})，正在重启守护进程...`);
+              console.log(
+                `检测到核心宿主脚本已更新 (${startupHostBuildId} -> ${currentHostBuildId})，正在重启守护进程...`
+              );
             }
             await stopLiveBridge({ stateDir });
             cleanupLockfile();
@@ -2980,7 +3565,10 @@ async function runWatchDaemon(options = {}) {
           }
         }
 
-        if (currentRendererBuildId !== activeRendererBuildId || currentBundleBuildId !== activeBundleBuildId) {
+        if (
+          currentRendererBuildId !== activeRendererBuildId ||
+          currentBundleBuildId !== activeBundleBuildId
+        ) {
           activeRendererBuildId = currentRendererBuildId;
           activeBundleBuildId = currentBundleBuildId;
           persistWatchLockAndMeta();
@@ -2989,12 +3577,14 @@ async function runWatchDaemon(options = {}) {
 
       if (isPersistent && hostGuard) {
         const effectivePlatform = options.platform || process.platform;
-        const canRunWindowsTargetInspect = (process.env.AG_METER_TEST_MODE !== '1' && process.env.NODE_ENV !== 'test')
-          || typeof options._inspectWindowsTarget === 'function';
-        const allowFreshAutoCycle = effectivePlatform === 'win32'
-          && !options.liveOnly
-          && options.autoCycleFreshUpdate !== false
-          && canRunWindowsTargetInspect;
+        const canRunWindowsTargetInspect =
+          (process.env.AG_METER_TEST_MODE !== '1' && process.env.NODE_ENV !== 'test') ||
+          typeof options._inspectWindowsTarget === 'function';
+        const allowFreshAutoCycle =
+          effectivePlatform === 'win32' &&
+          !options.liveOnly &&
+          options.autoCycleFreshUpdate !== false &&
+          canRunWindowsTargetInspect;
         const guardEvalBase = {
           stateDir,
           customPath: options.customPath || null,
@@ -3026,16 +3616,20 @@ async function runWatchDaemon(options = {}) {
         const sendFallbackRestartNotification = (kind, hostVer, notifyKey) => {
           if (notifyKey && guardTracker.lastNotifiedKey === notifyKey) return null;
           if (notifyKey) guardTracker.lastNotifiedKey = notifyKey;
-          const notifRes = hostGuard.sendSystemNotification({
-            kind: kind === 'ready_restart_required' ? 'ready_restart_required' : 'restart_required',
-            version: hostVer || ''
-          }, {
-            platform: effectivePlatform,
-            stateDir,
-            lang: options.lang,
-            _sendNotification: options._sendNotification,
-            _execFileSync: options._execFileSync
-          });
+          const notifRes = hostGuard.sendSystemNotification(
+            {
+              kind:
+                kind === 'ready_restart_required' ? 'ready_restart_required' : 'restart_required',
+              version: hostVer || ''
+            },
+            {
+              platform: effectivePlatform,
+              stateDir,
+              lang: options.lang,
+              _sendNotification: options._sendNotification,
+              _execFileSync: options._execFileSync
+            }
+          );
           if (notifRes.ok) {
             hostGuard.writeTargetGuardState(stateDir, targetKey, {
               lastNotification: notifRes.record
@@ -3045,17 +3639,27 @@ async function runWatchDaemon(options = {}) {
           return null;
         };
 
-        const checkFreshAutoCycleEligible = async (procSnap, hostVer, shaKey, isOverwritten, compatBlocked) => {
+        const checkFreshAutoCycleEligible = async (
+          procSnap,
+          hostVer,
+          shaKey,
+          isOverwritten,
+          compatBlocked
+        ) => {
           if (!allowFreshAutoCycle) return { eligible: false, reason: 'disabled' };
           if (!isOverwritten) return { eligible: false, reason: 'not_overwritten' };
           if (compatBlocked) return { eligible: false, reason: 'compat_blocked' };
-          if (!procSnap || !procSnap.ok || !procSnap.running) return { eligible: false, reason: 'host_not_running' };
-          if (procSnap.hasUpdatedFlag !== true) return { eligible: false, reason: 'missing_updated_flag' };
-          const hasValidAge = typeof procSnap.newestMainAgeMs === 'number'
-            && Number.isFinite(procSnap.newestMainAgeMs)
-            && procSnap.newestMainAgeMs >= 0;
+          if (!procSnap || !procSnap.ok || !procSnap.running)
+            return { eligible: false, reason: 'host_not_running' };
+          if (procSnap.hasUpdatedFlag !== true)
+            return { eligible: false, reason: 'missing_updated_flag' };
+          const hasValidAge =
+            typeof procSnap.newestMainAgeMs === 'number' &&
+            Number.isFinite(procSnap.newestMainAgeMs) &&
+            procSnap.newestMainAgeMs >= 0;
           if (!hasValidAge) return { eligible: false, reason: 'unknown_start_time' };
-          if (procSnap.newestMainAgeMs > maxFreshAgeMs) return { eligible: false, reason: 'window_too_old' };
+          if (procSnap.newestMainAgeMs > maxFreshAgeMs)
+            return { eligible: false, reason: 'window_too_old' };
           const commonGate = await checkSafeHostAutoRestartGate({
             stateDir,
             targetKey,
@@ -3075,23 +3679,36 @@ async function runWatchDaemon(options = {}) {
             _execFileSync: options._execFileSync
           });
           if (instCheck.running || instCheck.uncertain) {
-            return { eligible: false, reason: instCheck.uncertain ? 'installer_uncertain' : 'installer_running' };
+            return {
+              eligible: false,
+              reason: instCheck.uncertain ? 'installer_uncertain' : 'installer_running'
+            };
           }
           return { eligible: true, reason: 'ok' };
         };
 
         if (
-          allowFreshAutoCycle
-          && lastGuardTick?.action === 'defer_until_host_exit'
-          && lastGuardTick?.inspected?.state === 'overwritten_by_host_update'
-          && !lastGuardTick?.inspected?.preflight?.blocked
+          allowFreshAutoCycle &&
+          lastGuardTick?.action === 'defer_until_host_exit' &&
+          lastGuardTick?.inspected?.state === 'overwritten_by_host_update' &&
+          !lastGuardTick?.inspected?.preflight?.blocked
         ) {
           const hostVer = lastGuardTick.inspected.hostVersion || '';
-          const updateShaKey = lastGuardTick.inspected.asarSha256 || `${hostVer}:${lastGuardTick.targetPath}`;
-          const procSnap = typeof options._inspectWindowsTarget === 'function'
-            ? await options._inspectWindowsTarget(lastGuardTick.targetPath)
-            : inspectWindowsTargetHostProcesses(lastGuardTick.targetPath, { platform: effectivePlatform });
-          const gate = await checkFreshAutoCycleEligible(procSnap, hostVer, updateShaKey, true, false);
+          const updateShaKey =
+            lastGuardTick.inspected.asarSha256 || `${hostVer}:${lastGuardTick.targetPath}`;
+          const procSnap =
+            typeof options._inspectWindowsTarget === 'function'
+              ? await options._inspectWindowsTarget(lastGuardTick.targetPath)
+              : inspectWindowsTargetHostProcesses(lastGuardTick.targetPath, {
+                  platform: effectivePlatform
+                });
+          const gate = await checkFreshAutoCycleEligible(
+            procSnap,
+            hostVer,
+            updateShaKey,
+            true,
+            false
+          );
           if (gate.eligible) {
             autoCycledUpdatedShas.add(updateShaKey);
             hostGuard.markAutoRestartedForVersion(stateDir, targetKey, hostVer, updateShaKey);
@@ -3107,9 +3724,10 @@ async function runWatchDaemon(options = {}) {
             const closeRes = await closeWindowsTargetHostGracefully(lastGuardTick.targetPath, {
               platform: effectivePlatform,
               timeoutMs: options.freshUpdateCloseTimeoutMs || 6000,
-              _inspectWindowsTarget: typeof options._inspectWindowsTarget === 'function'
-                ? () => options._inspectWindowsTarget(lastGuardTick.targetPath)
-                : undefined,
+              _inspectWindowsTarget:
+                typeof options._inspectWindowsTarget === 'function'
+                  ? () => options._inspectWindowsTarget(lastGuardTick.targetPath)
+                  : undefined,
               _closePids: options._closePids
             });
             if (closeRes.ok) {
@@ -3121,7 +3739,7 @@ async function runWatchDaemon(options = {}) {
                   debounceStableChecks: 1
                 });
                 if (postCycleTick?.action !== 'locked_deferred') break;
-                await new Promise(r => setTimeout(r, 400));
+                await new Promise((r) => setTimeout(r, 400));
               }
               lastGuardTick = postCycleTick;
               if (postCycleTick?.action === 'recovered') {
@@ -3131,7 +3749,9 @@ async function runWatchDaemon(options = {}) {
                 _relaunchHost: options._relaunchHost
               });
               hostGuard.appendGuardDiagnosticLog(stateDir, {
-                event: postCycleTick?.ok ? 'fresh_update_auto_cycle_recovered' : 'fresh_update_auto_cycle_relaunch_fallback',
+                event: postCycleTick?.ok
+                  ? 'fresh_update_auto_cycle_recovered'
+                  : 'fresh_update_auto_cycle_relaunch_fallback',
                 targetKey,
                 hostVersion: postCycleTick?.lastRecovery?.hostVersion || hostVer,
                 status: postCycleTick?.status || 'unknown',
@@ -3141,7 +3761,11 @@ async function runWatchDaemon(options = {}) {
                 detail: `relaunched=${Boolean(relaunchRes?.ok)}, pid=${relaunchRes?.pid || 'none'}`
               });
             } else {
-              const notifRecord = sendFallbackRestartNotification('restart_required', hostVer, lastGuardTick.notifyKey || `defer:${updateShaKey}`);
+              const notifRecord = sendFallbackRestartNotification(
+                'restart_required',
+                hostVer,
+                lastGuardTick.notifyKey || `defer:${updateShaKey}`
+              );
               hostGuard.appendGuardDiagnosticLog(stateDir, {
                 event: 'fresh_update_auto_cycle_aborted_notified',
                 targetKey,
@@ -3153,7 +3777,11 @@ async function runWatchDaemon(options = {}) {
               });
             }
           } else if (lastGuardTick.pendingDeferNotify) {
-            const notifRecord = sendFallbackRestartNotification('restart_required', hostVer, lastGuardTick.notifyKey || `defer:${updateShaKey}`);
+            const notifRecord = sendFallbackRestartNotification(
+              'restart_required',
+              hostVer,
+              lastGuardTick.notifyKey || `defer:${updateShaKey}`
+            );
             hostGuard.appendGuardDiagnosticLog(stateDir, {
               event: 'fresh_update_auto_cycle_skipped_notified',
               targetKey,
@@ -3167,37 +3795,52 @@ async function runWatchDaemon(options = {}) {
         }
 
         const canCheckPostRecoveryStaleWindow = Boolean(
-          allowFreshAutoCycle
-          && lastGuardTick?.action === 'recovered'
-          && lastGuardTick?.lastRecovery?.fromState === 'overwritten_by_host_update'
+          allowFreshAutoCycle &&
+            lastGuardTick?.action === 'recovered' &&
+            lastGuardTick?.lastRecovery?.fromState === 'overwritten_by_host_update'
         );
         if (canCheckPostRecoveryStaleWindow) {
           const hostVer = lastGuardTick.lastRecovery.hostVersion || '';
-          const recShaKey = lastGuardTick.lastRecovery.previousAsarSha256
-            || lastGuardTick.lastRecovery.patchedAsarSha256
-            || `${hostVer}:${lastGuardTick.targetPath}`;
-          const procSnap = typeof options._inspectWindowsTarget === 'function'
-            ? await options._inspectWindowsTarget(lastGuardTick.targetPath)
-            : inspectWindowsTargetHostProcesses(lastGuardTick.targetPath, { platform: effectivePlatform });
+          const recShaKey =
+            lastGuardTick.lastRecovery.previousAsarSha256 ||
+            lastGuardTick.lastRecovery.patchedAsarSha256 ||
+            `${hostVer}:${lastGuardTick.targetPath}`;
+          const procSnap =
+            typeof options._inspectWindowsTarget === 'function'
+              ? await options._inspectWindowsTarget(lastGuardTick.targetPath)
+              : inspectWindowsTargetHostProcesses(lastGuardTick.targetPath, {
+                  platform: effectivePlatform
+                });
           let diskPatchedMtimeMs = Date.now();
           try {
             if (lastGuardTick.targetPath && fs.existsSync(lastGuardTick.targetPath)) {
-              diskPatchedMtimeMs = fs.statSync(lastGuardTick.targetPath).mtimeMs || diskPatchedMtimeMs;
+              diskPatchedMtimeMs =
+                fs.statSync(lastGuardTick.targetPath).mtimeMs || diskPatchedMtimeMs;
             }
           } catch {}
-          const createdMs = Number.isFinite(Number(procSnap?.newestMainCreationMs)) ? Number(procSnap.newestMainCreationMs) : null;
-          const bootedBeforeOrDuringPatch = createdMs === null || createdMs <= (diskPatchedMtimeMs + 1500);
+          const createdMs = Number.isFinite(Number(procSnap?.newestMainCreationMs))
+            ? Number(procSnap.newestMainCreationMs)
+            : null;
+          const bootedBeforeOrDuringPatch =
+            createdMs === null || createdMs <= diskPatchedMtimeMs + 1500;
           if (procSnap && procSnap.ok && procSnap.running && bootedBeforeOrDuringPatch) {
-            const gate = await checkFreshAutoCycleEligible(procSnap, hostVer, recShaKey, true, false);
+            const gate = await checkFreshAutoCycleEligible(
+              procSnap,
+              hostVer,
+              recShaKey,
+              true,
+              false
+            );
             if (gate.eligible) {
               autoCycledUpdatedShas.add(recShaKey);
               hostGuard.markAutoRestartedForVersion(stateDir, targetKey, hostVer, recShaKey);
               const closeRes = await closeWindowsTargetHostGracefully(lastGuardTick.targetPath, {
                 platform: effectivePlatform,
                 timeoutMs: options.freshUpdateCloseTimeoutMs || 6000,
-                _inspectWindowsTarget: typeof options._inspectWindowsTarget === 'function'
-                  ? () => options._inspectWindowsTarget(lastGuardTick.targetPath)
-                  : undefined,
+                _inspectWindowsTarget:
+                  typeof options._inspectWindowsTarget === 'function'
+                    ? () => options._inspectWindowsTarget(lastGuardTick.targetPath)
+                    : undefined,
                 _closePids: options._closePids
               });
               if (closeRes.ok) {
@@ -3214,7 +3857,11 @@ async function runWatchDaemon(options = {}) {
                   detail: `relaunched=${Boolean(relaunchRes?.ok)}, pid=${relaunchRes?.pid || 'none'}`
                 });
               } else {
-                const notifRecord = sendFallbackRestartNotification('ready_restart_required', hostVer, `postrec:${recShaKey}`);
+                const notifRecord = sendFallbackRestartNotification(
+                  'ready_restart_required',
+                  hostVer,
+                  `postrec:${recShaKey}`
+                );
                 hostGuard.appendGuardDiagnosticLog(stateDir, {
                   event: 'post_recovery_stale_window_notified',
                   targetKey,
@@ -3226,7 +3873,11 @@ async function runWatchDaemon(options = {}) {
                 });
               }
             } else {
-              const notifRecord = sendFallbackRestartNotification('ready_restart_required', hostVer, `postrec:${recShaKey}`);
+              const notifRecord = sendFallbackRestartNotification(
+                'ready_restart_required',
+                hostVer,
+                `postrec:${recShaKey}`
+              );
               hostGuard.appendGuardDiagnosticLog(stateDir, {
                 event: 'post_recovery_stale_window_notified',
                 targetKey,
@@ -3241,31 +3892,36 @@ async function runWatchDaemon(options = {}) {
         }
       }
 
-      const currentDevToolsSig = isPersistent && !options.liveOnly && !options.port && typeof options._discoverWindow !== 'function'
-        ? statDevToolsPortFile()
-        : null;
+      const currentDevToolsSig =
+        isPersistent &&
+        !options.liveOnly &&
+        !options.port &&
+        typeof options._discoverWindow !== 'function'
+          ? statDevToolsPortFile()
+          : null;
       const skipIdleCdpProbe = Boolean(
-        !prefetchedLive
-        && isPersistent
-        && !options.liveOnly
-        && !options.port
-        && typeof options._discoverWindow !== 'function'
-        && lastGuardTick?.idleFastPath === true
-        && !windowEverSeen
-        && currentDevToolsSig === lastDevToolsPortSig
+        !prefetchedLive &&
+          isPersistent &&
+          !options.liveOnly &&
+          !options.port &&
+          typeof options._discoverWindow !== 'function' &&
+          lastGuardTick?.idleFastPath === true &&
+          !windowEverSeen &&
+          currentDevToolsSig === lastDevToolsPortSig
       );
       if (currentDevToolsSig !== null) {
         lastDevToolsPortSig = currentDevToolsSig;
       }
 
-      const live = prefetchedLive || (skipIdleCdpProbe ? { running: false, cdpEnabled: false, pageFound: false, skippedIdle: true } : await discoverFn());
+      const live =
+        prefetchedLive ||
+        (skipIdleCdpProbe
+          ? { running: false, cdpEnabled: false, pageFound: false, skippedIdle: true }
+          : await discoverFn());
       prefetchedLive = null;
       const hasWindow = Boolean(live && live.running && live.pageFound);
       const hostResidentWithoutWindow = Boolean(
-        live &&
-        live.running &&
-        live.cdpEnabled === true &&
-        !live.pageFound
+        live && live.running && live.cdpEnabled === true && !live.pageFound
       );
 
       if (!hasWindow) {
@@ -3282,10 +3938,10 @@ async function runWatchDaemon(options = {}) {
                 continue;
               }
               if (
-                relaunched.reason === 'active_conversation_running'
-                || relaunched.reason === 'active_conversation_waiting'
-                || relaunched.reason === 'installer_running'
-                || relaunched.reason === 'installer_uncertain'
+                relaunched.reason === 'active_conversation_running' ||
+                relaunched.reason === 'active_conversation_waiting' ||
+                relaunched.reason === 'installer_running' ||
+                relaunched.reason === 'installer_uncertain'
               ) {
                 if (cycles >= maxCycles) {
                   exitReason = 'max_cycles';
@@ -3324,15 +3980,21 @@ async function runWatchDaemon(options = {}) {
             exitReason = 'max_cycles';
             break;
           }
-          const isStabilizing = lastGuardTick && (
-            lastGuardTick.action === 'wait_update_stable'
-            || lastGuardTick.action === 'wait_debounce'
-            || lastGuardTick.action === 'wait_incomplete_write'
-          );
+          const isStabilizing =
+            lastGuardTick &&
+            (lastGuardTick.action === 'wait_update_stable' ||
+              lastGuardTick.action === 'wait_debounce' ||
+              lastGuardTick.action === 'wait_incomplete_write');
           await sleep(isStabilizing ? Math.min(pollIntervalMs, 250) : pollIntervalMs);
           continue;
         }
-        if (live && live.running && live.cdpEnabled === false && !cdpRestartPrompted && !warnedMissingCdp) {
+        if (
+          live &&
+          live.running &&
+          live.cdpEnabled === false &&
+          !cdpRestartPrompted &&
+          !warnedMissingCdp
+        ) {
           cdpRestartPrompted = true;
           cdpPromptCount++;
           if (!options.silent) {
@@ -3343,7 +4005,11 @@ async function runWatchDaemon(options = {}) {
           }
         }
         if (!windowEverSeen) {
-          if (!hostResidentWithoutWindow && !warnedMissingCdp && !(live && live.running && live.cdpEnabled === false)) {
+          if (
+            !hostResidentWithoutWindow &&
+            !warnedMissingCdp &&
+            !(live && live.running && live.cdpEnabled === false)
+          ) {
             const hostRunning = await isAntigravityHostRunning(options.customPath || null, options);
             if (hostRunning) {
               warnedMissingCdp = true;
@@ -3351,17 +4017,26 @@ async function runWatchDaemon(options = {}) {
               cdpPromptCount++;
               if (!options.silent) {
                 let target = null;
-                try { target = resolveAntigravityHostTarget(options.customPath || null, options); } catch {}
+                try {
+                  target = resolveAntigravityHostTarget(options.customPath || null, options);
+                } catch {}
                 const portHint = options.port || DEFAULT_LAUNCH_CDP_PORT;
                 const portArg = options.port ? ` --port ${options.port}` : '';
                 const manualCmd = formatManualCdpLaunchCommand(target, portHint);
-                console.warn('检测到 Antigravity 正在运行但未开启 CDP 调试端口（v2.33.0+ 默认关闭）。');
-                console.warn(`请在外部终端运行 node cli.js watch${portArg} --relaunch 重启守护，或手动退出客户端后执行: ${manualCmd}`);
+                console.warn(
+                  '检测到 Antigravity 正在运行但未开启 CDP 调试端口（v2.33.0+ 默认关闭）。'
+                );
+                console.warn(
+                  `请在外部终端运行 node cli.js watch${portArg} --relaunch 重启守护，或手动退出客户端后执行: ${manualCmd}`
+                );
               }
             }
           }
           if (!hostResidentWithoutWindow && Date.now() - startedAt >= startupTimeoutMs) {
-            exitReason = (live && live.running && live.cdpEnabled === false) ? 'cdp_not_enabled' : 'startup_timeout';
+            exitReason =
+              live && live.running && live.cdpEnabled === false
+                ? 'cdp_not_enabled'
+                : 'startup_timeout';
             break;
           }
           if (cycles >= maxCycles) {
@@ -3416,8 +4091,8 @@ async function runWatchDaemon(options = {}) {
         const defaultStateDir = getStateDir();
         const isIsolatedStateDir = Boolean(
           options.stateDir &&
-          defaultStateDir &&
-          path.resolve(String(options.stateDir)) !== path.resolve(String(defaultStateDir))
+            defaultStateDir &&
+            path.resolve(String(options.stateDir)) !== path.resolve(String(defaultStateDir))
         );
         if (options.officialConfigPath || options.homeDir || !isIsolatedStateDir) {
           const { readOfficialPluginEnabledState } = require(resolveLibModule('host-guard'));
@@ -3436,26 +4111,34 @@ async function runWatchDaemon(options = {}) {
         if (didDispose) disposedCount++;
         await stopLiveBridge({ stateDir });
       } else {
-        const expectedOrigins = Array.isArray(live.origins) && live.origins.length
-          ? live.origins
-          : (live.origin ? [live.origin] : []);
+        const expectedOrigins =
+          Array.isArray(live.origins) && live.origins.length
+            ? live.origins
+            : live.origin
+              ? [live.origin]
+              : [];
         let coveredByLiveSession = false;
         let activeLiveSessionPort = null;
         try {
           const lp = path.join(stateDir, '.live-session.json');
           if (fs.existsSync(lp)) {
             const info = JSON.parse(fs.readFileSync(lp, 'utf8'));
-            const covered = new Set([...(Array.isArray(info?.origins) ? info.origins : []), info?.origin].filter(Boolean));
-            const watchRestartBound = !watchControl || typeof options._ensureBridge === 'function' || (
-              Number(info?.watchPid) === process.pid &&
-              (Array.isArray(info?.capabilities) ? info.capabilities.includes('restartHost') : info?.capabilities?.restartHost === true)
+            const covered = new Set(
+              [...(Array.isArray(info?.origins) ? info.origins : []), info?.origin].filter(Boolean)
             );
+            const watchRestartBound =
+              !watchControl ||
+              typeof options._ensureBridge === 'function' ||
+              (Number(info?.watchPid) === process.pid &&
+                (Array.isArray(info?.capabilities)
+                  ? info.capabilities.includes('restartHost')
+                  : info?.capabilities?.restartHost === true));
             coveredByLiveSession = Boolean(
               info?.pid &&
-              isPidAliveForUser(info.pid) &&
-              info?.version === expectedVersion &&
-              watchRestartBound &&
-              expectedOrigins.every(o => covered.has(o))
+                isPidAliveForUser(info.pid) &&
+                info?.version === expectedVersion &&
+                watchRestartBound &&
+                expectedOrigins.every((o) => covered.has(o))
             );
             if (coveredByLiveSession && info?.port) {
               activeLiveSessionPort = Number(info.port);
@@ -3465,26 +4148,29 @@ async function runWatchDaemon(options = {}) {
 
         const livePortMismatched = Boolean(
           activeLiveSessionPort &&
-          live.liveBridgeAttached &&
-          live.liveBridgeAttached.port &&
-          Number(live.liveBridgeAttached.port) !== activeLiveSessionPort
+            live.liveBridgeAttached &&
+            live.liveBridgeAttached.port &&
+            Number(live.liveBridgeAttached.port) !== activeLiveSessionPort
         );
         const rendererBuildMismatched = Boolean(
           activeRendererBuildId &&
-          live.rendererBuildId &&
-          live.rendererBuildId !== activeRendererBuildId
+            live.rendererBuildId &&
+            live.rendererBuildId !== activeRendererBuildId
         );
         const needsBridge = Boolean(
           (!live.hasIpcBridge || live.ipcBackendVersion !== expectedVersion) &&
-          (!coveredByLiveSession || !live.liveBridgeAttached || live.liveBridgeAttached.version !== expectedVersion || livePortMismatched)
+            (!coveredByLiveSession ||
+              !live.liveBridgeAttached ||
+              live.liveBridgeAttached.version !== expectedVersion ||
+              livePortMismatched)
         );
         const needsInject = Boolean(
           !live.active ||
-          (live.domMounted === false && !live.pluginSuspended) ||
-          live.version !== expectedVersion ||
-          rendererBuildMismatched ||
-          (live.effectiveBackendVersion && live.effectiveBackendVersion !== expectedVersion) ||
-          needsBridge
+            (live.domMounted === false && !live.pluginSuspended) ||
+            live.version !== expectedVersion ||
+            rendererBuildMismatched ||
+            (live.effectiveBackendVersion && live.effectiveBackendVersion !== expectedVersion) ||
+            needsBridge
         );
 
         if (needsBridge || needsInject) {
@@ -3498,7 +4184,9 @@ async function runWatchDaemon(options = {}) {
               source: 'cli-watch',
               liveInfo: bridgePrep?.liveInfo || null,
               liveVerified: Boolean(bridgePrep?.ready && bridgePrep?.liveInfo),
-              preferLiveHost: Boolean(bridgePrep?.ready && bridgePrep?.backendSource === 'live-host'),
+              preferLiveHost: Boolean(
+                bridgePrep?.ready && bridgePrep?.backendSource === 'live-host'
+              ),
               clearStaleLiveBridge: Boolean(bridgePrep?.clearStaleLiveBridge)
             });
             if (report?.ok) {
@@ -3513,7 +4201,10 @@ async function runWatchDaemon(options = {}) {
         }
       }
 
-      const canRunRuntimeI18n = typeof options._injectRuntimeI18n === 'function' || !options._discoverWindow || Boolean(options.port);
+      const canRunRuntimeI18n =
+        typeof options._injectRuntimeI18n === 'function' ||
+        !options._discoverWindow ||
+        Boolean(options.port);
       if (canRunRuntimeI18n) {
         const i18nCfg = resolveRuntimeChineseConfig({
           stateDir,
@@ -3548,7 +4239,11 @@ async function runWatchDaemon(options = {}) {
             return nowMs >= st.nextRetryAt;
           };
           const recordFailure = (key, reloadRequired) => {
-            const prev = i18nFailureState.get(key) || { count: 0, nextRetryAt: 0, reloadRequiredSig: null };
+            const prev = i18nFailureState.get(key) || {
+              count: 0,
+              nextRetryAt: 0,
+              reloadRequiredSig: null
+            };
             const count = prev.count + 1;
             const delay = Math.min(30000, i18nRetryBaseMs * Math.pow(2, Math.min(count - 1, 4)));
             i18nFailureState.set(key, {
@@ -3560,18 +4255,18 @@ async function runWatchDaemon(options = {}) {
 
           const rawMainNeeds = Boolean(
             !live.runtimeI18nActive ||
-            live.runtimeI18nBuildHash !== i18nBundle.buildHash ||
-            live.runtimeI18nConfigSig !== i18nBundle.configSig
+              live.runtimeI18nBuildHash !== i18nBundle.buildHash ||
+              live.runtimeI18nConfigSig !== i18nBundle.configSig
           );
           const mainNeedsI18n = rawMainNeeds && isReadyForRetry('__main__');
-          const iframeNeedsI18n = pluginIframes.some(pf => {
+          const iframeNeedsI18n = pluginIframes.some((pf) => {
             if (pf.hasWs === false) return false;
             const key = pf.id || pf.url;
             if (!key || !isReadyForRetry(key)) return false;
             const seen = seenPluginIframes.get(key);
             if (!seen) return true;
             if (seen.sig !== expectedIframeSig || seen.url !== (pf.url || '')) return true;
-            return (nowMs - seen.checkedAt) >= iframeReverifyIntervalMs;
+            return nowMs - seen.checkedAt >= iframeReverifyIntervalMs;
           });
 
           if (mainNeedsI18n || iframeNeedsI18n) {
@@ -3588,7 +4283,7 @@ async function runWatchDaemon(options = {}) {
               const targetResults = Array.isArray(i18nRes?.targets) ? i18nRes.targets : [];
               if (targetResults.length > 0) {
                 for (const t of targetResults) {
-                  const key = t.type === 'page' ? '__main__' : (t.id || t.url);
+                  const key = t.type === 'page' ? '__main__' : t.id || t.url;
                   if (t.ok) {
                     if (t.type === 'iframe' && key) {
                       seenPluginIframes.set(key, {
@@ -3633,7 +4328,12 @@ async function runWatchDaemon(options = {}) {
       watchControlServer = null;
     }
     if (!selfReloaded) {
-      if (exitReason === 'window_closed' || exitReason === 'stopped' || exitReason === 'startup_timeout' || exitReason === 'cdp_not_enabled') {
+      if (
+        exitReason === 'window_closed' ||
+        exitReason === 'stopped' ||
+        exitReason === 'startup_timeout' ||
+        exitReason === 'cdp_not_enabled'
+      ) {
         await stopBridgeFn({ stateDir });
       }
       cleanupLockfile();
@@ -3661,9 +4361,10 @@ async function runWatchDaemon(options = {}) {
 
 async function stopWatchDaemon(options = {}) {
   const stateDir = options.stateDir || getStateDir();
-  const inTestMode = process.env.AG_METER_TEST_MODE === '1'
-    || process.env.NODE_ENV === 'test'
-    || Boolean(process.env.NODE_TEST_CONTEXT);
+  const inTestMode =
+    process.env.AG_METER_TEST_MODE === '1' ||
+    process.env.NODE_ENV === 'test' ||
+    Boolean(process.env.NODE_TEST_CONTEXT);
   if (inTestMode && !isIsolatedTestPath(stateDir)) {
     throw new Error(`测试模式拒绝在真实状态目录执行 stopWatchDaemon: ${stateDir}`);
   }
@@ -3687,7 +4388,9 @@ async function stopWatchDaemon(options = {}) {
     const targetsDir = path.join(stateDir, 'targets');
     if (fs.existsSync(targetsDir)) {
       const targetEntries = fs.readdirSync(targetsDir, { withFileTypes: true });
-      const filterKey = options.customPath ? computeAsarTargetKey(path.resolve(String(options.customPath))) : null;
+      const filterKey = options.customPath
+        ? computeAsarTargetKey(path.resolve(String(options.customPath)))
+        : null;
       for (const ent of targetEntries) {
         if (!ent.isDirectory()) continue;
         if (filterKey && ent.name !== filterKey) continue;
@@ -3703,7 +4406,9 @@ async function stopWatchDaemon(options = {}) {
             }
           }
         } catch {}
-        try { fs.unlinkSync(lockFile); } catch {}
+        try {
+          fs.unlinkSync(lockFile);
+        } catch {}
       }
     }
   } catch {}
@@ -3731,7 +4436,8 @@ async function cmdStatus(customPath, cdpOptions = {}) {
   let diskRendererBuildId = null;
   let pluginVersion = null;
   try {
-    pluginVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version || null;
+    pluginVersion =
+      JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version || null;
   } catch {}
   try {
     const resolved = resolveAsarTarget(customPath, { stateDir: effectiveStateDir });
@@ -3777,7 +4483,13 @@ async function cmdStatus(customPath, cdpOptions = {}) {
     const lp = path.join(effectiveStateDir, '.live-session.json');
     if (fs.existsSync(lp)) {
       const raw = JSON.parse(fs.readFileSync(lp, 'utf8'));
-      liveSessionInfo = { port: raw.port, pid: raw.pid, version: raw.version, backendSource: raw.backendSource || 'live-host', origins: raw.origins || (raw.origin ? [raw.origin] : []) };
+      liveSessionInfo = {
+        port: raw.port,
+        pid: raw.pid,
+        version: raw.version,
+        backendSource: raw.backendSource || 'live-host',
+        origins: raw.origins || (raw.origin ? [raw.origin] : [])
+      };
     }
   } catch {}
   const watchPid = readWatchPid(effectiveStateDir);
@@ -3785,14 +4497,22 @@ async function cmdStatus(customPath, cdpOptions = {}) {
   let runtimeI18n = null;
   try {
     runtimeI18n = live?.cdpEnabled
-      ? await probeRuntimeI18nTargets({ ...cdpOptions, stateDir: effectiveStateDir, port: live.cdpPort || cdpOptions.port })
+      ? await probeRuntimeI18nTargets({
+          ...cdpOptions,
+          stateDir: effectiveStateDir,
+          port: live.cdpPort || cdpOptions.port
+        })
       : buildEmptyRuntimeI18nProbe({ stateDir: effectiveStateDir });
   } catch {}
   let hostRecovery = null;
   let hostGuardOverview = null;
   try {
     const { inspectHostRecoveryState } = require(resolveLibModule('host-recovery'));
-    const rec = inspectHostRecoveryState({ asarPath: asarPath || customPath, stateDir: effectiveStateDir, ...cdpOptions });
+    const rec = inspectHostRecoveryState({
+      asarPath: asarPath || customPath,
+      stateDir: effectiveStateDir,
+      ...cdpOptions
+    });
     hostRecovery = {
       state: rec.state,
       needsRecovery: Boolean(rec.needsRecovery),
@@ -3809,11 +4529,18 @@ async function cmdStatus(customPath, cdpOptions = {}) {
   } catch {}
   try {
     const { getHostGuardOverview } = require(resolveLibModule('host-guard'));
-    hostGuardOverview = getHostGuardOverview({ asarPath: asarPath || customPath, stateDir: effectiveStateDir, ...cdpOptions });
+    hostGuardOverview = getHostGuardOverview({
+      asarPath: asarPath || customPath,
+      stateDir: effectiveStateDir,
+      ...cdpOptions
+    });
   } catch {}
-  const effectiveWatcherPid = (watchPid && isPidAliveForUser(watchPid))
-    ? watchPid
-    : (hostGuardOverview?.daemonRunning ? hostGuardOverview.daemonPid : null);
+  const effectiveWatcherPid =
+    watchPid && isPidAliveForUser(watchPid)
+      ? watchPid
+      : hostGuardOverview?.daemonRunning
+        ? hostGuardOverview.daemonPid
+        : null;
   const report = {
     pluginVersion,
     diskVersion: diskVersion || null,
@@ -3835,8 +4562,10 @@ async function cmdStatus(customPath, cdpOptions = {}) {
       rendererVersion: live.version || null,
       ipcBackendVersion: live.ipcBackendVersion || null,
       liveHostVersion: liveSessionInfo?.version || null,
-      effectiveBackendSource: live.effectiveBackendSource || live.liveBridgeAttached?.backendSource || null,
-      effectiveBackendVersion: live.effectiveBackendVersion || live.liveBridgeAttached?.version || null
+      effectiveBackendSource:
+        live.effectiveBackendSource || live.liveBridgeAttached?.backendSource || null,
+      effectiveBackendVersion:
+        live.effectiveBackendVersion || live.liveBridgeAttached?.version || null
     },
     liveSession: liveSessionInfo,
     liveWindow: live,
@@ -3850,7 +4579,9 @@ async function cmdStatus(customPath, cdpOptions = {}) {
 async function cmdCheck(customPath, cdpOptions = {}) {
   let pluginVersion = 'unknown';
   try {
-    pluginVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version || 'unknown';
+    pluginVersion =
+      JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version ||
+      'unknown';
   } catch {}
   console.log(`Antigravity 对话上下文查看器 v${pluginVersion}: 正在执行环境预检...`);
   console.log(`  - Node.js 运行时: ${process.version} (${process.execPath})`);
@@ -3866,8 +4597,12 @@ async function cmdCheck(customPath, cdpOptions = {}) {
   }
   const macIntegrity = inspectMacAsarIntegrity(asarPath, cdpOptions);
   if (macIntegrity.isMacAppBundle) {
-    console.log(`  - macOS ASAR 完整性 (ElectronAsarIntegrity): ${macIntegrity.hasAsarIntegrity === true ? `已启用 (${macIntegrity.integrityAlgorithm || 'SHA256'})` : (macIntegrity.hasAsarIntegrity === false ? '未启用' : '未知/不可读')}`);
-    console.log(`  - macOS 代码签名: ${macIntegrity.signatureStatus}${macIntegrity.teamIdentifier ? ` (TeamIdentifier=${macIntegrity.teamIdentifier})` : ''}${macIntegrity.hardenedRuntime ? ' [Hardened Runtime]' : ''}`);
+    console.log(
+      `  - macOS ASAR 完整性 (ElectronAsarIntegrity): ${macIntegrity.hasAsarIntegrity === true ? `已启用 (${macIntegrity.integrityAlgorithm || 'SHA256'})` : macIntegrity.hasAsarIntegrity === false ? '未启用' : '未知/不可读'}`
+    );
+    console.log(
+      `  - macOS 代码签名: ${macIntegrity.signatureStatus}${macIntegrity.teamIdentifier ? ` (TeamIdentifier=${macIntegrity.teamIdentifier})` : ''}${macIntegrity.hardenedRuntime ? ' [Hardened Runtime]' : ''}`
+    );
     console.log(`  - macOS 推荐入口: ${macIntegrity.recommendedEntry} (${macIntegrity.reason})`);
   }
   const py = resolvePython();
@@ -3875,38 +4610,62 @@ async function cmdCheck(customPath, cdpOptions = {}) {
   let hasPreflightBlocker = false;
   try {
     const { inspectHostRecoveryState } = require(resolveLibModule('host-recovery'));
-    const rec = inspectHostRecoveryState({ asarPath, stateDir: cdpOptions.stateDir || getStateDir(), ...cdpOptions });
-    const recLabel = rec.state === 'healthy'
-      ? '正常'
-      : (rec.state === 'not_installed' ? '未安装（全新宿主）' : `需要恢复 (${rec.state}: ${rec.reason})`);
+    const rec = inspectHostRecoveryState({
+      asarPath,
+      stateDir: cdpOptions.stateDir || getStateDir(),
+      ...cdpOptions
+    });
+    const recLabel =
+      rec.state === 'healthy'
+        ? '正常'
+        : rec.state === 'not_installed'
+          ? '未安装（全新宿主）'
+          : `需要恢复 (${rec.state}: ${rec.reason})`;
     console.log(`  - 宿主覆盖/恢复探测: ${recLabel}`);
-    console.log(`  - 入口结构与语法预检: ${rec.preflight?.structureValid ? '通过' : `未通过 (${rec.preflight?.structureStage || rec.preflight?.reason || 'unknown'})`}`);
+    console.log(
+      `  - 入口结构与语法预检: ${rec.preflight?.structureValid ? '通过' : `未通过 (${rec.preflight?.structureStage || rec.preflight?.reason || 'unknown'})`}`
+    );
     if (rec.needsRecovery && !rec.preflight?.blocked) {
       console.log('    建议执行: node cli.js recover');
     } else if (rec.preflight?.blocked) {
       hasPreflightBlocker = true;
-      console.error(`    写前拦截 [阶段=${rec.preflight.structureStage || rec.preflight.reason || 'blocked'}]: ${rec.preflight.guidance}`);
+      console.error(
+        `    写前拦截 [阶段=${rec.preflight.structureStage || rec.preflight.reason || 'blocked'}]: ${rec.preflight.guidance}`
+      );
     }
   } catch (e) {
     hasPreflightBlocker = true;
     console.error(`  宿主结构预检异常: ${e?.message || e}`);
   }
-  const queryFn = typeof cdpOptions._queryLiveWindow === 'function' ? cdpOptions._queryLiveWindow : queryLiveWindow;
+  const queryFn =
+    typeof cdpOptions._queryLiveWindow === 'function'
+      ? cdpOptions._queryLiveWindow
+      : queryLiveWindow;
   const live = await queryFn(cdpOptions);
   if (live.running && live.cdpEnabled !== false) {
-    console.log(`  - 运行中窗口 CDP 状态: 已连接 (端口 ${live.cdpPort}${live.pageFound ? '' : '，当前暂无打开的主窗口'})`);
+    console.log(
+      `  - 运行中窗口 CDP 状态: 已连接 (端口 ${live.cdpPort}${live.pageFound ? '' : '，当前暂无打开的主窗口'})`
+    );
   } else {
     const procRunning = await isAntigravityHostRunning(customPath, cdpOptions);
-    const hostRunning = procRunning || Boolean(live.running && live.cdpEnabled === false && live.discoverySource !== 'daemon_hub');
+    const hostRunning =
+      procRunning ||
+      Boolean(live.running && live.cdpEnabled === false && live.discoverySource !== 'daemon_hub');
     if (hostRunning) {
       let target = null;
-      try { target = resolveAntigravityHostTarget(customPath, cdpOptions); } catch {}
+      try {
+        target = resolveAntigravityHostTarget(customPath, cdpOptions);
+      } catch {}
       const portHint = cdpOptions.port || DEFAULT_LAUNCH_CDP_PORT;
       const portArg = cdpOptions.port ? ` --port ${cdpOptions.port}` : '';
       const manualCmd = formatManualCdpLaunchCommand(target, portHint);
-      console.log(`  - 运行中窗口状态: 客户端正在运行，但未开启 CDP 调试端口（可运行 node cli.js live${portArg} --relaunch 自动重开挂载，或手动执行: ${manualCmd}）`);
+      console.log(
+        `  - 运行中窗口状态: 客户端正在运行，但未开启 CDP 调试端口（可运行 node cli.js live${portArg} --relaunch 自动重开挂载，或手动执行: ${manualCmd}）`
+      );
     } else {
-      console.log('  - 运行中窗口 CDP 状态: 客户端未运行（运行 node cli.js live 或 watch 可自动带调试端口启动并挂载）');
+      console.log(
+        '  - 运行中窗口 CDP 状态: 客户端未运行（运行 node cli.js live 或 watch 可自动带调试端口启动并挂载）'
+      );
     }
   }
   if (hasPreflightBlocker) {
@@ -3921,7 +4680,8 @@ async function cmdLive(customPath = null, cdpOptions = {}, options = {}) {
   const bundleRoot = options.bundleDir ? path.resolve(options.bundleDir) : __dirname;
   let meterVersion = null;
   try {
-    meterVersion = JSON.parse(fs.readFileSync(path.join(bundleRoot, 'package.json'), 'utf8')).version || null;
+    meterVersion =
+      JSON.parse(fs.readFileSync(path.join(bundleRoot, 'package.json'), 'utf8')).version || null;
   } catch {}
   const ensured = await ensureLiveWindowAvailable(customPath, cdpOptions, {
     autoLaunch: options.autoLaunch !== false,
@@ -3931,17 +4691,25 @@ async function cmdLive(customPath = null, cdpOptions = {}, options = {}) {
   if (!ensured.ok) {
     if (options.quietNoWindow || process.env.AG_QUIET_NO_WINDOW === '1') {
       if (process.env.AG_EMIT_INSTALL_META === '1') {
-        console.log('__AG_INSTALL_META__=' + JSON.stringify({
-          meterVersion,
-          liveInjected: false,
-          backendHotReloaded: false,
-          backendVersion: null,
-          backendSource: null,
-          liveHostPid: null,
-          reason: ensured.reason || 'no_running_window'
-        }));
+        console.log(
+          '__AG_INSTALL_META__=' +
+            JSON.stringify({
+              meterVersion,
+              liveInjected: false,
+              backendHotReloaded: false,
+              backendVersion: null,
+              backendSource: null,
+              liveHostPid: null,
+              reason: ensured.reason || 'no_running_window'
+            })
+        );
       }
-      return { ok: false, skipped: true, reason: ensured.reason || 'no_running_window', manualCmd: ensured.manualCmd || null };
+      return {
+        ok: false,
+        skipped: true,
+        reason: ensured.reason || 'no_running_window',
+        manualCmd: ensured.manualCmd || null
+      };
     }
     const portArg = cdpOptions.port ? ` --port ${cdpOptions.port}` : '';
     if (ensured.reason === 'port_occupied') {
@@ -3963,9 +4731,13 @@ async function cmdLive(customPath = null, cdpOptions = {}, options = {}) {
       );
     }
     if (ensured.reason === 'launch_timeout') {
-      throw new Error('已拉起 Antigravity，但等待主窗口 CDP 就绪超时。请待窗口加载完成后重试 node cli.js live。');
+      throw new Error(
+        '已拉起 Antigravity，但等待主窗口 CDP 就绪超时。请待窗口加载完成后重试 node cli.js live。'
+      );
     }
-    throw new Error('未检测到运行中的 Antigravity 主窗口，请先打开 Antigravity 或使用 node cli.js watch。');
+    throw new Error(
+      '未检测到运行中的 Antigravity 主窗口，请先打开 Antigravity 或使用 node cli.js watch。'
+    );
   }
 
   const effectiveCdpOptions = {
@@ -3974,15 +4746,19 @@ async function cmdLive(customPath = null, cdpOptions = {}, options = {}) {
     ...(options.stateDir ? { stateDir: options.stateDir } : {}),
     ...(options.bundleDir ? { bundleDir: bundleRoot } : {})
   };
-  const ensureBridgeFn = typeof options._ensureBridge === 'function' ? options._ensureBridge : ensureLiveBridgeIfNeeded;
-  const hotInjectFn = typeof options._hotInject === 'function' ? options._hotInject : tryHotInjectDetailed;
+  const ensureBridgeFn =
+    typeof options._ensureBridge === 'function' ? options._ensureBridge : ensureLiveBridgeIfNeeded;
+  const hotInjectFn =
+    typeof options._hotInject === 'function' ? options._hotInject : tryHotInjectDetailed;
 
   const bridgePrep = await ensureBridgeFn(ensured.live, effectiveCdpOptions);
   let report;
   try {
     report = await hotInjectFn({
       ...effectiveCdpOptions,
-      source: options.source || (process.env.AG_EMIT_INSTALL_META === '1' ? 'cli-live-update' : 'cli-live'),
+      source:
+        options.source ||
+        (process.env.AG_EMIT_INSTALL_META === '1' ? 'cli-live-update' : 'cli-live'),
       liveInfo: bridgePrep.liveInfo || null,
       liveVerified: Boolean(bridgePrep.ready && bridgePrep.liveInfo),
       preferLiveHost: Boolean(bridgePrep.ready && bridgePrep.backendSource === 'live-host'),
@@ -3994,10 +4770,15 @@ async function cmdLive(customPath = null, cdpOptions = {}, options = {}) {
   }
   if (!report.ok) {
     await rollbackPreparedLiveBridge(bridgePrep);
-    throw new Error('未检测到运行中的 Antigravity 主窗口，请先打开 Antigravity 或使用 node cli.js watch。');
+    throw new Error(
+      '未检测到运行中的 Antigravity 主窗口，请先打开 Antigravity 或使用 node cli.js watch。'
+    );
   }
   const deferKillPid = Number(process.env.AG_DEFER_KILL_LIVE_HOST_PID || 0);
-  if (bridgePrep.previousLiveInfo && (!deferKillPid || Number(bridgePrep.previousLiveInfo.pid) !== deferKillPid)) {
+  if (
+    bridgePrep.previousLiveInfo &&
+    (!deferKillPid || Number(bridgePrep.previousLiveInfo.pid) !== deferKillPid)
+  ) {
     await shutdownLiveHostGracefully(bridgePrep.previousLiveInfo);
   }
   let runtimeI18nReport = null;
@@ -4008,9 +4789,10 @@ async function cmdLive(customPath = null, cdpOptions = {}, options = {}) {
       ...(typeof options.chinese === 'boolean' ? { enabled: options.chinese } : {})
     });
     if (i18nCfg.shouldInject) {
-      const injectFn = typeof options._injectRuntimeI18n === 'function'
-        ? options._injectRuntimeI18n
-        : injectRuntimeI18nIntoTargets;
+      const injectFn =
+        typeof options._injectRuntimeI18n === 'function'
+          ? options._injectRuntimeI18n
+          : injectRuntimeI18nIntoTargets;
       runtimeI18nReport = await injectFn({
         ...effectiveCdpOptions,
         stateDir: options.stateDir,
@@ -4019,31 +4801,49 @@ async function cmdLive(customPath = null, cdpOptions = {}, options = {}) {
     }
   }
   if (!options.silent) {
-    console.log(`已通过 CDP 热注入当前运行的 ${report.injectedCount}/${report.windowCount} 个 Antigravity 窗口。`);
+    console.log(
+      `已通过 CDP 热注入当前运行的 ${report.injectedCount}/${report.windowCount} 个 Antigravity 窗口。`
+    );
     if (runtimeI18nReport?.ok && runtimeI18nReport.targetCount > 0) {
-      console.log(`已同步通过 CDP 注入运行时简体中文界面 (${runtimeI18nReport.injectedCount} 新注入 / ${runtimeI18nReport.skippedCount} 已激活，共 ${runtimeI18nReport.targetCount} 个目标)`);
+      console.log(
+        `已同步通过 CDP 注入运行时简体中文界面 (${runtimeI18nReport.injectedCount} 新注入 / ${runtimeI18nReport.skippedCount} 已激活，共 ${runtimeI18nReport.targetCount} 个目标)`
+      );
     }
   }
   const reportBackendVersion = report.backendVersion || bridgePrep.backendVersion || meterVersion;
   const reportBackendSource = report.backendSource || bridgePrep.backendSource || null;
-  const backendAligned = Boolean(meterVersion ? reportBackendVersion === meterVersion : bridgePrep.ready);
+  const backendAligned = Boolean(
+    meterVersion ? reportBackendVersion === meterVersion : bridgePrep.ready
+  );
   if (process.env.AG_EMIT_INSTALL_META === '1') {
-    console.log('__AG_INSTALL_META__=' + JSON.stringify({
-      meterVersion,
-      liveInjected: true,
-      backendHotReloaded: backendAligned,
-      backendVersion: reportBackendVersion,
-      backendSource: reportBackendSource,
-      liveHostPid: bridgePrep.liveInfo?.pid || null
-    }));
+    console.log(
+      '__AG_INSTALL_META__=' +
+        JSON.stringify({
+          meterVersion,
+          liveInjected: true,
+          backendHotReloaded: backendAligned,
+          backendVersion: reportBackendVersion,
+          backendSource: reportBackendSource,
+          liveHostPid: bridgePrep.liveInfo?.pid || null
+        })
+    );
   }
-  return { ...report, ...(runtimeI18nReport ? { runtimeI18n: runtimeI18nReport } : {}), action: ensured.action, port: ensured.port, backendVersion: reportBackendVersion, backendSource: reportBackendSource };
+  return {
+    ...report,
+    ...(runtimeI18nReport ? { runtimeI18n: runtimeI18nReport } : {}),
+    action: ensured.action,
+    port: ensured.port,
+    backendVersion: reportBackendVersion,
+    backendSource: reportBackendSource
+  };
 }
 
 async function cmdUpdate(customPath = null, cdpOptions = {}, options = {}) {
   const { checkUpdateAsync, applyUpdateAsync } = require(resolveLibModule('meter-collector'));
-  const checkFn = typeof options._checkUpdate === 'function' ? options._checkUpdate : checkUpdateAsync;
-  const applyFn = typeof options._applyUpdate === 'function' ? options._applyUpdate : applyUpdateAsync;
+  const checkFn =
+    typeof options._checkUpdate === 'function' ? options._checkUpdate : checkUpdateAsync;
+  const applyFn =
+    typeof options._applyUpdate === 'function' ? options._applyUpdate : applyUpdateAsync;
   const checkOnly = Boolean(options.checkOnly);
   const wantJson = Boolean(options.json);
   const silent = Boolean(options.silent);
@@ -4057,16 +4857,24 @@ async function cmdUpdate(customPath = null, cdpOptions = {}, options = {}) {
     let diskPatched = false;
     let macBlocked = false;
     try {
-      const inspectFn = options._inspectDiskModules || require(resolveLibModule('modules-config')).inspectDiskModules;
+      const inspectFn =
+        options._inspectDiskModules ||
+        require(resolveLibModule('modules-config')).inspectDiskModules;
       const disk = inspectFn(customPath || null);
       diskPatched = Boolean(disk && (disk.meter || disk.chinese || disk.proxy));
       const asarToCheck = disk?.asarPath || customPath || null;
-      if (asarToCheck && ((options.platform || process.platform) === 'darwin') && !options.forceMacAsar) {
+      if (
+        asarToCheck &&
+        (options.platform || process.platform) === 'darwin' &&
+        !options.forceMacAsar
+      ) {
         const macInfo = inspectMacAsarIntegrity(asarToCheck);
-        macBlocked = Boolean(macInfo && macInfo.isMacAppBundle && macInfo.hasAsarIntegrity === true);
+        macBlocked = Boolean(
+          macInfo && macInfo.isMacAppBundle && macInfo.hasAsarIntegrity === true
+        );
       }
     } catch {}
-    targetMode = (diskPatched && !macBlocked) ? 'install' : 'live';
+    targetMode = diskPatched && !macBlocked ? 'install' : 'live';
   }
 
   const checkOpts = {
@@ -4089,7 +4897,9 @@ async function cmdUpdate(customPath = null, cdpOptions = {}, options = {}) {
       console.log(JSON.stringify(chk, null, 2));
     } else if (!silent) {
       if (chk.hasUpdate) {
-        console.log(`发现新版本: v${chk.currentVersion} -> v${chk.latestVersion} (${chk.htmlUrl || ''})`);
+        console.log(
+          `发现新版本: v${chk.currentVersion} -> v${chk.latestVersion} (${chk.htmlUrl || ''})`
+        );
         if (chk.releaseNotes) {
           console.log('--- 更新摘要 ---');
           console.log(chk.releaseNotes);
@@ -4133,7 +4943,9 @@ async function cmdUpdate(customPath = null, cdpOptions = {}, options = {}) {
   }
 
   if (!wantJson && !silent) {
-    console.log(`发现新版本 v${chk.currentVersion} -> v${chk.latestVersion} (${targetMode === 'live' ? '免改盘模式' : '持久化安装模式'})，正在下载并校验 SHA-256...`);
+    console.log(
+      `发现新版本 v${chk.currentVersion} -> v${chk.latestVersion} (${targetMode === 'live' ? '免改盘模式' : '持久化安装模式'})，正在下载并校验 SHA-256...`
+    );
   }
   const applyRes = await applyFn({
     version: chk.latestVersion,
@@ -4161,13 +4973,20 @@ async function cmdUpdate(customPath = null, cdpOptions = {}, options = {}) {
     throw new Error(applyRes?.error || '更新安装失败');
   }
 
-  const stagedInfo = targetMode === 'live'
-    ? getStagedLiveRuntime(options.stateDir ? { stateDir: options.stateDir } : {})
-    : null;
+  const stagedInfo =
+    targetMode === 'live'
+      ? getStagedLiveRuntime(options.stateDir ? { stateDir: options.stateDir } : {})
+      : null;
   const resolvedLiveRuntimeDir = applyRes.liveRuntimeDir || stagedInfo?.dir || null;
 
   let liveFollowUp = null;
-  if (targetMode === 'live' && !options.wantWatch && !options.skipLiveReload && !applyRes.liveInjected && (options.wantLive || options._liveOpts)) {
+  if (
+    targetMode === 'live' &&
+    !options.wantWatch &&
+    !options.skipLiveReload &&
+    !applyRes.liveInjected &&
+    (options.wantLive || options._liveOpts)
+  ) {
     try {
       liveFollowUp = await cmdLive(customPath, cdpOptions, {
         autoLaunch: Boolean(options.wantLive && !options.noLaunch),
@@ -4191,28 +5010,36 @@ async function cmdUpdate(customPath = null, cdpOptions = {}, options = {}) {
       if (applyRes.bundleSynced && applyRes.bundleDir) {
         console.log(`   - 本地独立发行包已同步更新: ${applyRes.bundleDir}`);
       } else if (applyRes.bundleSkippedReason === 'git_worktree') {
-        console.log('   - 检测到当前位于 Git 源码仓库，已保护工作区源码不被覆盖（仅同步 live-runtime）');
+        console.log(
+          '   - 检测到当前位于 Git 源码仓库，已保护工作区源码不被覆盖（仅同步 live-runtime）'
+        );
       }
       if (!options.wantWatch) {
         if (effectiveLiveInjected) {
           console.log(`   - 运行中窗口热刷新: 界面与后台已即时切换至 v${applyRes.version}`);
         } else {
-          console.log('   - 运行中窗口热刷新: 当前未检测到开启 CDP 的窗口（由 watch 自动切换，或运行 node cli.js live 加载新版）');
+          console.log(
+            '   - 运行中窗口热刷新: 当前未检测到开启 CDP 的窗口（由 watch 自动切换，或运行 node cli.js live 加载新版）'
+          );
         }
       }
     } else {
-      console.log(`已完成持久化升级至 v${applyRes.version}${effectiveLiveInjected ? '（运行中窗口已即时生效）' : '（重启客户端后完整生效）'}`);
+      console.log(
+        `已完成持久化升级至 v${applyRes.version}${effectiveLiveInjected ? '（运行中窗口已即时生效）' : '（重启客户端后完整生效）'}`
+      );
     }
   }
 
   let watchResult = null;
   if (options.wantWatch) {
-    const nextBundleDir = (applyRes.bundleSynced && applyRes.bundleDir)
-      ? applyRes.bundleDir
-      : (resolvedLiveRuntimeDir || undefined);
-    const nextWatchScript = (nextBundleDir && fs.existsSync(path.join(nextBundleDir, 'cli.js')))
-      ? path.join(nextBundleDir, 'cli.js')
-      : undefined;
+    const nextBundleDir =
+      applyRes.bundleSynced && applyRes.bundleDir
+        ? applyRes.bundleDir
+        : resolvedLiveRuntimeDir || undefined;
+    const nextWatchScript =
+      nextBundleDir && fs.existsSync(path.join(nextBundleDir, 'cli.js'))
+        ? path.join(nextBundleDir, 'cli.js')
+        : undefined;
     watchResult = await runWatchDaemon({
       ...cdpOptions,
       customPath,
@@ -4232,7 +5059,9 @@ async function cmdUpdate(customPath = null, cdpOptions = {}, options = {}) {
     ...applyRes,
     mode: applyRes.mode || targetMode,
     liveInjected: effectiveLiveInjected,
-    ...(resolvedLiveRuntimeDir && !applyRes.liveRuntimeDir ? { liveRuntimeDir: resolvedLiveRuntimeDir } : {}),
+    ...(resolvedLiveRuntimeDir && !applyRes.liveRuntimeDir
+      ? { liveRuntimeDir: resolvedLiveRuntimeDir }
+      : {}),
     upToDate: false,
     ...(liveFollowUp ? { liveFollowUp } : {}),
     ...(watchResult ? { watchResult } : {})
@@ -4244,24 +5073,40 @@ async function cmdUpdate(customPath = null, cdpOptions = {}, options = {}) {
 async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = {}) {
   const stateDir = options.stateDir || getStateDir();
   const target = resolveAntigravityHostTarget(customPath, options);
-  const queryFn = typeof options._queryLiveWindow === 'function' ? options._queryLiveWindow : queryLiveWindow;
-  const runLiveFn = typeof options._runLiveCommand === 'function' ? options._runLiveCommand : runLiveCommand;
+  const queryFn =
+    typeof options._queryLiveWindow === 'function' ? options._queryLiveWindow : queryLiveWindow;
+  const runLiveFn =
+    typeof options._runLiveCommand === 'function' ? options._runLiveCommand : runLiveCommand;
   const activateHost = () => {
     if (typeof options._activateHost === 'function') {
-      try { options._activateHost(target); } catch { }
+      try {
+        options._activateHost(target);
+      } catch {}
       return;
     }
-    if (target?.platform !== 'darwin' || process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') return;
+    if (
+      target?.platform !== 'darwin' ||
+      process.env.AG_METER_TEST_MODE === '1' ||
+      process.env.NODE_ENV === 'test'
+    )
+      return;
     try {
       const appRef = target.appBundlePath || 'Antigravity';
-      execFileSync('osascript', [
-        '-e', 'on run argv',
-        '-e', 'tell application (item 1 of argv) to activate',
-        '-e', 'end run',
-        '--',
-        appRef
-      ], { stdio: 'ignore', timeout: 5000 });
-    } catch { }
+      execFileSync(
+        'osascript',
+        [
+          '-e',
+          'on run argv',
+          '-e',
+          'tell application (item 1 of argv) to activate',
+          '-e',
+          'end run',
+          '--',
+          appRef
+        ],
+        { stdio: 'ignore', timeout: 5000 }
+      );
+    } catch {}
   };
 
   let watchPid = readWatchPid(stateDir);
@@ -4269,8 +5114,11 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
   let watcherRunning = Boolean(watchPid && isPidAliveForUser(watchPid));
   if (!watcherRunning && options.ensureWatcher !== false) {
     const staged = getStagedLiveRuntime({ stateDir });
-    const watchScript = options.watchScript
-      || (staged && compareVersions(staged.version, PROJECT_VERSION) > 0 ? path.join(staged.dir, 'cli.js') : __filename);
+    const watchScript =
+      options.watchScript ||
+      (staged && compareVersions(staged.version, PROJECT_VERSION) > 0
+        ? path.join(staged.dir, 'cli.js')
+        : __filename);
     const watchArgs = [watchScript, 'watch', '--persistent', '--live-only', '--no-launch'];
     if (cdpOptions.port) watchArgs.push('--port', String(cdpOptions.port));
     if (customPath) watchArgs.push('--path', customPath);
@@ -4282,7 +5130,7 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
       fs.mkdirSync(path.dirname(logPath), { recursive: true });
       logFd = fs.openSync(logPath, 'a');
       stdioOpt = ['ignore', logFd, logFd];
-    } catch { }
+    } catch {}
     try {
       const child = spawner(process.execPath, watchArgs, {
         detached: true,
@@ -4296,7 +5144,9 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
       watcherRunning = Boolean(watchPid);
     } finally {
       if (logFd != null) {
-        try { fs.closeSync(logFd); } catch { }
+        try {
+          fs.closeSync(logFd);
+        } catch {}
       }
     }
   }
@@ -4311,7 +5161,8 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
         return {
           ok: false,
           reason: 'host_missing_notun_args',
-          error: '检测到当前 Antigravity 宿主未携带免 TUN 代理参数；请先完全退出 Antigravity（Cmd + Q），再点击 Antigravity (No-TUN) 重新启动。',
+          error:
+            '检测到当前 Antigravity 宿主未携带免 TUN 代理参数；请先完全退出 Antigravity（Cmd + Q），再点击 Antigravity (No-TUN) 重新启动。',
           watcherRunning,
           watcherPid: watchPid || null,
           hostPath: target?.execPath || null
@@ -4322,16 +5173,27 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
       let i18nActive = Boolean(initialLive.i18nActive);
       const { loadModulesConfig } = require(resolveLibModule('modules-config'));
       const modCfg = loadModulesConfig(stateDir);
-      const desiredChineseEnabled = Boolean(modCfg?.modules?.chinese?.enabled && String(modCfg?.modules?.chinese?.language || '').toLowerCase() !== 'en');
+      const desiredChineseEnabled = Boolean(
+        modCfg?.modules?.chinese?.enabled &&
+          String(modCfg?.modules?.chinese?.language || '').toLowerCase() !== 'en'
+      );
       if (!mounted || (desiredChineseEnabled && !i18nActive)) {
         try {
-          const rep = await runLiveFn({ ...cdpOptions, port: effectiveCdpPort, stateDir }, customPath, { ...options, source: 'cli-launcher' });
+          const rep = await runLiveFn(
+            { ...cdpOptions, port: effectiveCdpPort, stateDir },
+            customPath,
+            { ...options, source: 'cli-launcher' }
+          );
           mounted = Boolean(rep?.ok);
           if (mounted) {
-            const snapAfter = await queryFn({ ...cdpOptions, port: effectiveCdpPort, stateDir }).catch(() => null);
+            const snapAfter = await queryFn({
+              ...cdpOptions,
+              port: effectiveCdpPort,
+              stateDir
+            }).catch(() => null);
             if (snapAfter) i18nActive = Boolean(snapAfter.i18nActive);
           }
-        } catch { }
+        } catch {}
       }
       activateHost();
       return {
@@ -4351,7 +5213,7 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
 
   const hostRunning = Boolean(
     (initialLive && initialLive.running) ||
-    await isAntigravityHostRunning(customPath, { ...options, _hostTarget: target })
+      (await isAntigravityHostRunning(customPath, { ...options, _hostTarget: target }))
   );
 
   let mode = 'launched_with_cdp';
@@ -4374,7 +5236,8 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
       return {
         ok: false,
         reason: 'inside_antigravity_session',
-        error: '当前位于 Antigravity 内部会话中，禁止自动重启宿主；请在外部终端执行或在 Dock 外部单击启动器。',
+        error:
+          '当前位于 Antigravity 内部会话中，禁止自动重启宿主；请在外部终端执行或在 Dock 外部单击启动器。',
         watcherRunning,
         watcherPid: watchPid || null,
         hostPath: target?.execPath || null
@@ -4396,7 +5259,10 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
 
   let port;
   try {
-    port = await pickAvailableCdpPort(effectiveCdpPort, { ...options, checkPortOccupied: Boolean(effectiveCdpPort) });
+    port = await pickAvailableCdpPort(effectiveCdpPort, {
+      ...options,
+      checkPortOccupied: Boolean(effectiveCdpPort)
+    });
   } catch (err) {
     return {
       ok: false,
@@ -4426,10 +5292,13 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
   let i18nActive = Boolean(ready.i18nActive);
   const { loadModulesConfig } = require(resolveLibModule('modules-config'));
   const modCfg = loadModulesConfig(stateDir);
-  const desiredChineseEnabled = Boolean(modCfg?.modules?.chinese?.enabled && String(modCfg?.modules?.chinese?.language || '').toLowerCase() !== 'en');
+  const desiredChineseEnabled = Boolean(
+    modCfg?.modules?.chinese?.enabled &&
+      String(modCfg?.modules?.chinese?.language || '').toLowerCase() !== 'en'
+  );
   const settleDeadline = Date.now() + (options.mountWaitMs ?? 6000);
   while ((!mounted || (desiredChineseEnabled && !i18nActive)) && Date.now() < settleDeadline) {
-    await new Promise(r => setTimeout(r, options.mountPollMs ?? 300));
+    await new Promise((r) => setTimeout(r, options.mountPollMs ?? 300));
     const snap = await queryFn({ ...cdpOptions, port, stateDir });
     if (snap && snap.running && snap.pageFound && snap.active) {
       mounted = true;
@@ -4441,13 +5310,16 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
   }
   if (!mounted || (desiredChineseEnabled && !i18nActive)) {
     try {
-      const rep = await runLiveFn({ ...cdpOptions, port, stateDir }, customPath, { ...options, source: 'cli-launcher' });
+      const rep = await runLiveFn({ ...cdpOptions, port, stateDir }, customPath, {
+        ...options,
+        source: 'cli-launcher'
+      });
       mounted = Boolean(rep?.ok);
       if (mounted) {
         const snapAfter = await queryFn({ ...cdpOptions, port, stateDir }).catch(() => null);
         if (snapAfter) i18nActive = Boolean(snapAfter.i18nActive);
       }
-    } catch { }
+    } catch {}
   }
 
   activateHost();
@@ -4458,7 +5330,9 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
     port,
     mounted,
     i18nActive,
-    watcherRunning: Boolean(finalWatchPid && (options._spawnWatch ? true : isPidAliveForUser(finalWatchPid))),
+    watcherRunning: Boolean(
+      finalWatchPid && (options._spawnWatch ? true : isPidAliveForUser(finalWatchPid))
+    ),
     watcherStarted,
     watcherPid: finalWatchPid,
     hostPath: target?.execPath || null,
@@ -4468,12 +5342,18 @@ async function runMacDockLauncher(customPath = null, cdpOptions = {}, options = 
 }
 
 async function runLiveCommand(cdpOptions = {}, customPath = null) {
-  if (typeof cdpOptions === 'string' || (cdpOptions === null && typeof customPath === 'object' && customPath !== null)) {
+  if (
+    typeof cdpOptions === 'string' ||
+    (cdpOptions === null && typeof customPath === 'object' && customPath !== null)
+  ) {
     const tmp = cdpOptions;
     cdpOptions = customPath || {};
     customPath = typeof tmp === 'string' ? tmp : null;
   }
-  const queryFn = typeof cdpOptions._queryLiveWindow === 'function' ? cdpOptions._queryLiveWindow : queryLiveWindow;
+  const queryFn =
+    typeof cdpOptions._queryLiveWindow === 'function'
+      ? cdpOptions._queryLiveWindow
+      : queryLiveWindow;
   const liveBefore = await queryFn(cdpOptions);
   if (liveBefore.running && liveBefore.cdpEnabled === false && !liveBefore.pageFound) {
     const guidance = buildManualCdpRestartGuidance(customPath, cdpOptions);
@@ -4482,28 +5362,30 @@ async function runLiveCommand(cdpOptions = {}, customPath = null) {
     err.guidance = guidance;
     throw err;
   }
-  const bridgePrep = typeof cdpOptions._ensureBridge === 'function'
-    ? await cdpOptions._ensureBridge(liveBefore, cdpOptions)
-    : await ensureLiveBridgeIfNeeded(liveBefore, cdpOptions);
+  const bridgePrep =
+    typeof cdpOptions._ensureBridge === 'function'
+      ? await cdpOptions._ensureBridge(liveBefore, cdpOptions)
+      : await ensureLiveBridgeIfNeeded(liveBefore, cdpOptions);
   let report;
   try {
-    report = typeof cdpOptions._hotInject === 'function'
-      ? await cdpOptions._hotInject({
-          ...cdpOptions,
-          source: 'cli-live',
-          liveInfo: bridgePrep.liveInfo || null,
-          liveVerified: Boolean(bridgePrep.ready && bridgePrep.liveInfo),
-          preferLiveHost: Boolean(bridgePrep.ready && bridgePrep.backendSource === 'live-host'),
-          clearStaleLiveBridge: Boolean(bridgePrep.clearStaleLiveBridge)
-        })
-      : await tryHotInjectDetailed({
-          ...cdpOptions,
-          source: 'cli-live',
-          liveInfo: bridgePrep.liveInfo || null,
-          liveVerified: Boolean(bridgePrep.ready && bridgePrep.liveInfo),
-          preferLiveHost: Boolean(bridgePrep.ready && bridgePrep.backendSource === 'live-host'),
-          clearStaleLiveBridge: Boolean(bridgePrep.clearStaleLiveBridge)
-        });
+    report =
+      typeof cdpOptions._hotInject === 'function'
+        ? await cdpOptions._hotInject({
+            ...cdpOptions,
+            source: 'cli-live',
+            liveInfo: bridgePrep.liveInfo || null,
+            liveVerified: Boolean(bridgePrep.ready && bridgePrep.liveInfo),
+            preferLiveHost: Boolean(bridgePrep.ready && bridgePrep.backendSource === 'live-host'),
+            clearStaleLiveBridge: Boolean(bridgePrep.clearStaleLiveBridge)
+          })
+        : await tryHotInjectDetailed({
+            ...cdpOptions,
+            source: 'cli-live',
+            liveInfo: bridgePrep.liveInfo || null,
+            liveVerified: Boolean(bridgePrep.ready && bridgePrep.liveInfo),
+            preferLiveHost: Boolean(bridgePrep.ready && bridgePrep.backendSource === 'live-host'),
+            clearStaleLiveBridge: Boolean(bridgePrep.clearStaleLiveBridge)
+          });
   } catch (liveErr) {
     await rollbackPreparedLiveBridge(bridgePrep);
     throw liveErr;
@@ -4517,7 +5399,9 @@ async function runLiveCommand(cdpOptions = {}, customPath = null) {
       err.guidance = guidance;
       throw err;
     }
-    throw new Error('未检测到运行中的 Antigravity 主窗口，请先打开 Antigravity 或使用 node cli.js watch。');
+    throw new Error(
+      '未检测到运行中的 Antigravity 主窗口，请先打开 Antigravity 或使用 node cli.js watch。'
+    );
   }
   if (bridgePrep.previousLiveInfo) {
     await shutdownLiveHostGracefully(bridgePrep.previousLiveInfo);
@@ -4526,19 +5410,86 @@ async function runLiveCommand(cdpOptions = {}, customPath = null) {
 }
 
 const CLI_VALUE_FLAGS = new Set([
-  '--path', '--backup', '--port', '--proxy-url', '--bypass', '--out', '--name',
-  '--mode', '--limit', '--tier', '--title', '--context', '--brand', '--lang',
-  '--account', '-a', '--model', '--since', '--until', '--session', '--cwd', '--interval', '--cli-path',
-  '--ag-dir', '--cli-dir', '--state-dir', '--plugin-dir'
+  '--path',
+  '--backup',
+  '--port',
+  '--proxy-url',
+  '--bypass',
+  '--out',
+  '--name',
+  '--mode',
+  '--limit',
+  '--tier',
+  '--title',
+  '--context',
+  '--brand',
+  '--lang',
+  '--account',
+  '-a',
+  '--model',
+  '--since',
+  '--until',
+  '--session',
+  '--cwd',
+  '--interval',
+  '--cli-path',
+  '--ag-dir',
+  '--cli-dir',
+  '--state-dir',
+  '--plugin-dir'
 ]);
 
 const CLI_BOOLEAN_FLAGS = new Set([
-  '--force', '--all', '--cli', '--no-cli-sync', '--no-sync', '--previous', '--in-place', '--no-shortcut',
-  '--export', '--today', '--week', '--month', '--json', '--csv', '--compact', '--once', '--dry-run',
-  '--clear', '--sync-cli-settings', '--no-open', '--relaunch', '--force-relaunch', '--no-launch', '--force-mac-asar', '--disk-only',
-  '--check', '--check-only', '--beta', '--live', '--watch', '--install', '--quiet-no-window', '--silent', '--persistent', '--live-only', '--no-daemon', '--no-autostart', '--chinese', '--no-chinese', '--keep-alive', '--force',
-  '--add-to-dock', '--keep-dock', '--no-relaunch', '--no-tun',
-  '--sidecar-only', '--restore-asar', '--no-launcher', '--keep-launcher', '--pure-meter-only'
+  '--force',
+  '--all',
+  '--cli',
+  '--no-cli-sync',
+  '--no-sync',
+  '--previous',
+  '--in-place',
+  '--no-shortcut',
+  '--export',
+  '--today',
+  '--week',
+  '--month',
+  '--json',
+  '--csv',
+  '--compact',
+  '--once',
+  '--dry-run',
+  '--clear',
+  '--sync-cli-settings',
+  '--no-open',
+  '--relaunch',
+  '--force-relaunch',
+  '--no-launch',
+  '--force-mac-asar',
+  '--disk-only',
+  '--check',
+  '--check-only',
+  '--beta',
+  '--live',
+  '--watch',
+  '--install',
+  '--quiet-no-window',
+  '--silent',
+  '--persistent',
+  '--live-only',
+  '--no-daemon',
+  '--no-autostart',
+  '--chinese',
+  '--no-chinese',
+  '--keep-alive',
+  '--force',
+  '--add-to-dock',
+  '--keep-dock',
+  '--no-relaunch',
+  '--no-tun',
+  '--sidecar-only',
+  '--restore-asar',
+  '--no-launcher',
+  '--keep-launcher',
+  '--pure-meter-only'
 ]);
 
 const CLI_COMMAND_CATALOG = [
@@ -4554,7 +5505,8 @@ const CLI_COMMAND_CATALOG = [
         args: '[--sidecar-only] [--restore-asar] [--no-launcher] [--plugin-dir <dir>]',
         desc: {
           en: '[Recommended] Install disk-free plugin to ~/.gemini/config/plugins/context-viewer (no app.asar patch)',
-          'zh-CN': '[推荐] 免改盘安装插件到 ~/.gemini/config/plugins/context-viewer（不修改 app.asar）'
+          'zh-CN':
+            '[推荐] 免改盘安装插件到 ~/.gemini/config/plugins/context-viewer（不修改 app.asar）'
         }
       },
       {
@@ -4772,7 +5724,8 @@ const CLI_COMMAND_CATALOG = [
         args: '[daily|monthly] [--today|--week|--month|--all] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--account <q>] [--model <q>] [--json|--csv]',
         desc: {
           en: 'Read-only terminal query of cumulative, daily, or monthly token usage and reference costs (supports CSV/JSON export)',
-          'zh-CN': '在终端只读查询累计/按日/按月 Token 消耗与参考费用（口径与面板一致，支持 CSV/JSON 导出）'
+          'zh-CN':
+            '在终端只读查询累计/按日/按月 Token 消耗与参考费用（口径与面板一致，支持 CSV/JSON 导出）'
         }
       },
       {
@@ -5079,7 +6032,7 @@ const CLI_COMMAND_CATALOG = [
 ];
 
 const CLI_KNOWN_COMMANDS = new Set(
-  CLI_COMMAND_CATALOG.flatMap(group => group.commands.map(entry => entry.name))
+  CLI_COMMAND_CATALOG.flatMap((group) => group.commands.map((entry) => entry.name))
 );
 
 const CLI_POS_ARG_COMMANDS = new Set(['proxy:set', 'proxy:test', 'proxy:launch', 'proxy:launcher']);
@@ -5159,7 +6112,9 @@ function formatUsage({ locale, args = [], env = process.env, systemLocale } = {}
     lines.push('');
     lines.push(`${isZh ? group.title['zh-CN'] : group.title.en}:`);
     for (const entry of group.commands) {
-      const invocation = entry.args ? `node cli.js ${entry.name} ${entry.args}` : `node cli.js ${entry.name}`;
+      const invocation = entry.args
+        ? `node cli.js ${entry.name} ${entry.args}`
+        : `node cli.js ${entry.name}`;
       const description = isZh ? entry.desc['zh-CN'] : entry.desc.en;
       if (invocation.length <= 42) {
         lines.push(`  ${invocation.padEnd(44)}${description}`);
@@ -5182,25 +6137,15 @@ function formatCliArgError(parsedArgs, locale = 'en') {
         ? `缺少子命令，请先指定命令再传参数: ${arg}`
         : `Missing command before option: ${arg}`;
     case 'missing_value':
-      return isZh
-        ? `参数缺少值: ${arg}`
-        : `Missing value for option: ${arg}`;
+      return isZh ? `参数缺少值: ${arg}` : `Missing value for option: ${arg}`;
     case 'unknown_command':
-      return isZh
-        ? `未知命令: ${arg}`
-        : `Unknown command: ${arg}`;
+      return isZh ? `未知命令: ${arg}` : `Unknown command: ${arg}`;
     case 'unknown_flag':
-      return isZh
-        ? `未知参数: ${arg}`
-        : `Unknown option: ${arg}`;
+      return isZh ? `未知参数: ${arg}` : `Unknown option: ${arg}`;
     case 'unexpected_arg':
-      return isZh
-        ? `多余参数: ${arg}`
-        : `Unexpected argument: ${arg}`;
+      return isZh ? `多余参数: ${arg}` : `Unexpected argument: ${arg}`;
     default:
-      return isZh
-        ? `未知或无效参数: ${arg}`
-        : `Unknown or invalid argument: ${arg}`;
+      return isZh ? `未知或无效参数: ${arg}` : `Unknown or invalid argument: ${arg}`;
   }
 }
 
@@ -5227,18 +6172,36 @@ function parseCliArgs(args = []) {
     const a = String(args[i] ?? '');
     if (a.startsWith('--lang=')) {
       if (!a.slice('--lang='.length).trim()) {
-        return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: '--lang' };
+        return {
+          cmd: 'unknown',
+          showHelp: true,
+          exitCode: 1,
+          reason: 'missing_value',
+          unknownArg: '--lang'
+        };
       }
       continue;
     }
     if (a.startsWith('-')) {
       if (CLI_VALUE_FLAGS.has(a)) {
         if (i + 1 >= args.length) {
-          return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: a };
+          return {
+            cmd: 'unknown',
+            showHelp: true,
+            exitCode: 1,
+            reason: 'missing_value',
+            unknownArg: a
+          };
         }
         const nextVal = String(args[i + 1] ?? '');
         if (!nextVal.trim() || nextVal.startsWith('-')) {
-          return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_value', unknownArg: a };
+          return {
+            cmd: 'unknown',
+            showHelp: true,
+            exitCode: 1,
+            reason: 'missing_value',
+            unknownArg: a
+          };
         }
         i++;
         continue;
@@ -5251,7 +6214,13 @@ function parseCliArgs(args = []) {
     if (!cmd) {
       const lower = a.toLowerCase();
       if (!CLI_KNOWN_COMMANDS.has(lower)) {
-        return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'unknown_command', unknownArg: a };
+        return {
+          cmd: 'unknown',
+          showHelp: true,
+          exitCode: 1,
+          reason: 'unknown_command',
+          unknownArg: a
+        };
       }
       cmd = lower;
       continue;
@@ -5268,7 +6237,13 @@ function parseCliArgs(args = []) {
   }
 
   if (!cmd) {
-    return { cmd: 'unknown', showHelp: true, exitCode: 1, reason: 'missing_command', unknownArg: String(args[0] ?? '') };
+    return {
+      cmd: 'unknown',
+      showHelp: true,
+      exitCode: 1,
+      reason: 'missing_command',
+      unknownArg: String(args[0] ?? '')
+    };
   }
 
   return { cmd, showHelp: false, exitCode: 0, reason: null, unknownArg: null };
@@ -5301,9 +6276,11 @@ async function main() {
     const staged = getStagedLiveRuntime();
     if (staged && compareVersions(staged.version, PROJECT_VERSION) > 0) {
       const code = await new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [path.join(staged.dir, 'cli.js'), ...args], { stdio: 'inherit' });
+        const child = spawn(process.execPath, [path.join(staged.dir, 'cli.js'), ...args], {
+          stdio: 'inherit'
+        });
         child.once('error', reject);
-        child.once('close', code => resolve(code ?? 1));
+        child.once('close', (code) => resolve(code ?? 1));
       });
       process.exitCode = code;
       return;
@@ -5325,16 +6302,20 @@ async function main() {
     process.env.AG_METER_STATE_DIR = resolvedStateDir;
   }
   if (cmd === 'quota-snapshot') {
-    const isAccount = arg => arg === '--account' || arg === '-a';
+    const isAccount = (arg) => arg === '--account' || arg === '-a';
     const i = args.findIndex(isAccount);
-    if (i >= 0 && (!args[i + 1]?.trim() || args[i + 1].startsWith('-') || args.slice(i + 1).some(isAccount))) {
+    if (
+      i >= 0 &&
+      (!args[i + 1]?.trim() || args[i + 1].startsWith('-') || args.slice(i + 1).some(isAccount))
+    ) {
       console.log(JSON.stringify({ ok: false, reason: 'invalid_account' }));
       process.exitCode = 1;
       return;
     }
     const result = await require(resolveLibModule('meter-collector')).runQuotaSnapshot({
       account: i >= 0 ? args[i + 1] : undefined,
-      exportOnly: args.includes('--export'), dryRun: args.includes('--dry-run'),
+      exportOnly: args.includes('--export'),
+      dryRun: args.includes('--dry-run'),
       ...(resolvedStateDir ? { stateDir: resolvedStateDir } : {})
     });
     console.log(JSON.stringify(result));
@@ -5356,7 +6337,9 @@ async function main() {
     if (!isCliTarget) return null;
     const cliBin = detectCliBinary(null);
     if (!cliBin) {
-      throw new Error('未检测到 Antigravity CLI (agy) 可执行文件，请使用 --path <bin> 显式指定或将 agy 加入 PATH。');
+      throw new Error(
+        '未检测到 Antigravity CLI (agy) 可执行文件，请使用 --path <bin> 显式指定或将 agy 加入 PATH。'
+      );
     }
     return cliBin;
   };
@@ -5369,13 +6352,19 @@ async function main() {
     console.log(`- 运行状态: [${st.statusText || st.status}] ${st.details || st.reason || ''}`);
     if (st.scopeNotice) console.log(`- 作用范围: ${st.scopeNotice}`);
     if (st.backupInfo) {
-      console.log(`- 备份文件: ${st.backupInfo.backupPath}${st.backupStaleReason ? ` (${st.backupStaleReason})` : ''}`);
+      console.log(
+        `- 备份文件: ${st.backupInfo.backupPath}${st.backupStaleReason ? ` (${st.backupStaleReason})` : ''}`
+      );
     }
-    console.log(`- ${st.author?.credit || AUTHOR_INFO.credit} (${st.author?.url || AUTHOR_INFO.url})`);
+    console.log(
+      `- ${st.author?.credit || AUTHOR_INFO.credit} (${st.author?.url || AUTHOR_INFO.url})`
+    );
   };
 
   if (cmd === 'install') {
-    const meterVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version;
+    const meterVersion = JSON.parse(
+      fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')
+    ).version;
     console.log(`Antigravity 对话上下文查看器 v${meterVersion}: 正在安装上下文可视化组件...`);
     const diskOnly = args.includes('--disk-only') || process.env.AG_EMIT_INSTALL_META === '1';
     const liveBefore = diskOnly ? {} : await queryLiveWindow(cdpOptions);
@@ -5411,24 +6400,24 @@ async function main() {
       await rollbackPreparedLiveBridge(bridgePrep);
     }
 
-    const reportBackendVersion = manifest.hotInjectReport?.backendVersion || bridgePrep.backendVersion || null;
-    const reportBackendSource = manifest.hotInjectReport?.backendSource || bridgePrep.backendSource || null;
-    const backendAligned = Boolean(
-      manifest.liveInjected &&
-      reportBackendVersion === meterVersion
-    );
+    const reportBackendVersion =
+      manifest.hotInjectReport?.backendVersion || bridgePrep.backendVersion || null;
+    const reportBackendSource =
+      manifest.hotInjectReport?.backendSource || bridgePrep.backendSource || null;
+    const backendAligned = Boolean(manifest.liveInjected && reportBackendVersion === meterVersion);
     const hasStaleMainProcess = Boolean(
-      manifest.liveInjected &&
-      !backendAligned &&
-      liveBefore.running &&
-      liveBefore.hasIpcBridge
+      manifest.liveInjected && !backendAligned && liveBefore.running && liveBefore.hasIpcBridge
     );
     console.log(`插件 v${manifest.meterVersion} 安装完成 (Antigravity 宿主 v${manifest.version})`);
-    console.log(`ASAR 持久化注入完成: ${manifest.installed} (校验 ${manifest.originalFilesVerified} 个原文件)`);
+    console.log(
+      `ASAR 持久化注入完成: ${manifest.installed} (校验 ${manifest.originalFilesVerified} 个原文件)`
+    );
     if (manifest.pluginRegistration?.repoProtected && manifest.pluginRegistration.warning) {
       console.warn(`提示: ${manifest.pluginRegistration.warning}`);
       if (manifest.pluginRegistration.manualMigrationCommand) {
-        console.warn(`   如需迁移为受管注册，请手动确认并执行: ${manifest.pluginRegistration.manualMigrationCommand}`);
+        console.warn(
+          `   如需迁移为受管注册，请手动确认并执行: ${manifest.pluginRegistration.manualMigrationCommand}`
+        );
       }
     }
     const { loadModulesConfig, inspectDiskModules } = require(resolveLibModule('modules-config'));
@@ -5439,8 +6428,14 @@ async function main() {
       getHostGuardOverview
     } = require(resolveLibModule('host-guard'));
     let guardFallbackError = null;
-    const guardPref = resolveHostGuardPreference(cfg?.modules?.hostGuard, { platform: process.platform });
-    if (guardPref.effectiveEnabled && !manifest.guardSync?.refresh?.refreshed && manifest.guardSync?.refresh?.ok !== false) {
+    const guardPref = resolveHostGuardPreference(cfg?.modules?.hostGuard, {
+      platform: process.platform
+    });
+    if (
+      guardPref.effectiveEnabled &&
+      !manifest.guardSync?.refresh?.refreshed &&
+      manifest.guardSync?.refresh?.ok !== false
+    ) {
       try {
         const fallbackRes = await refreshHostGuardAfterUpgrade({
           asarPath: manifest.installed,
@@ -5458,67 +6453,105 @@ async function main() {
       asarPath: manifest.installed,
       stateDir: resolvedStateDir || undefined
     });
-    const guardStartError = guardFallbackError
-      || (manifest.guardSync?.ok === false ? manifest.guardSync.error : null)
-      || (manifest.guardSync?.refresh?.ok === false ? (manifest.guardSync.refresh.error || manifest.guardSync.refresh.detail?.error) : null)
-      || guardOverview?.lastError
-      || null;
+    const guardStartError =
+      guardFallbackError ||
+      (manifest.guardSync?.ok === false ? manifest.guardSync.error : null) ||
+      (manifest.guardSync?.refresh?.ok === false
+        ? manifest.guardSync.refresh.error || manifest.guardSync.refresh.detail?.error
+        : null) ||
+      guardOverview?.lastError ||
+      null;
     const disk = inspectDiskModules(manifest.installed);
     console.log('模块状态报告:');
     console.log('   - 上下文与 Token 监控:');
     console.log(`     * 配置状态: [配置: ${cfg.modules.meter.enabled ? '已开启' : '已关闭'}]`);
-    console.log(`     * 磁盘注入: ${disk.meter ? '已注入' : '未注入'} (磁盘版本 v${manifest.meterVersion})`);
+    console.log(
+      `     * 磁盘注入: ${disk.meter ? '已注入' : '未注入'} (磁盘版本 v${manifest.meterVersion})`
+    );
     if (manifest.liveInjected && backendAligned) {
-      console.log(`     * 运行中加载: 界面与后台已同步热加载为 v${meterVersion} (${reportBackendSource === 'live-host' ? '外置 Live-Host 接管，无需重启' : 'Electron IPC 已对齐，无需重启'})`);
+      console.log(
+        `     * 运行中加载: 界面与后台已同步热加载为 v${meterVersion} (${reportBackendSource === 'live-host' ? '外置 Live-Host 接管，无需重启' : 'Electron IPC 已对齐，无需重启'})`
+      );
     } else if (manifest.liveInjected) {
-      console.log(`     * 运行中加载: 界面已热挂载为 v${meterVersion}，但当前后台仍为旧版 (${reportBackendVersion || liveBefore.version || '未知'}，请重启客户端以加载新版主进程模块)`);
+      console.log(
+        `     * 运行中加载: 界面已热挂载为 v${meterVersion}，但当前后台仍为旧版 (${reportBackendVersion || liveBefore.version || '未知'}，请重启客户端以加载新版主进程模块)`
+      );
     } else {
-      console.log('     * 运行中加载: 未连接到支持热挂载的运行中窗口（如客户端未使用调试端口启动），请重启客户端后生效');
+      console.log(
+        '     * 运行中加载: 未连接到支持热挂载的运行中窗口（如客户端未使用调试端口启动），请重启客户端后生效'
+      );
     }
 
     console.log('   - 宿主更新后自动恢复:');
     const prefLabel = guardOverview?.enabled
       ? '已开启'
-      : (guardOverview?.legacyDisabledPromptNeeded ? '待在面板确认（旧版关闭）' : '已关闭');
+      : guardOverview?.legacyDisabledPromptNeeded
+        ? '待在面板确认（旧版关闭）'
+        : '已关闭';
     console.log(`     * 配置状态: [配置: ${prefLabel}]`);
-    console.log(`     * 守护进程: ${guardOverview?.daemonRunning ? `运行中 (PID ${guardOverview.daemonPid})` : '未运行'}`);
-    console.log(`     * 开机自启: ${guardOverview?.autostartRegistered ? '已注册' : (guardOverview?.autostartSupported ? '未注册' : '当前平台不支持')}`);
+    console.log(
+      `     * 守护进程: ${guardOverview?.daemonRunning ? `运行中 (PID ${guardOverview.daemonPid})` : '未运行'}`
+    );
+    console.log(
+      `     * 开机自启: ${guardOverview?.autostartRegistered ? '已注册' : guardOverview?.autostartSupported ? '未注册' : '当前平台不支持'}`
+    );
     if (guardStartError) {
       console.warn(`     * 启动警告: 自动恢复守护启动失败 (${guardStartError})`);
     } else if (guardOverview?.enabled && !guardOverview?.daemonRunning) {
-      console.warn('     * 启动警告: 已开启自动恢复，但未检测到运行中的守护进程，请运行 node cli.js guard:enable 排查');
+      console.warn(
+        '     * 启动警告: 已开启自动恢复，但未检测到运行中的守护进程，请运行 node cli.js guard:enable 排查'
+      );
     }
 
     console.log('   - 客户端界面汉化 (桌面客户端):');
     console.log(`     * 配置状态: [配置: ${cfg.modules.chinese.enabled ? '已开启' : '已关闭'}]`);
-    console.log(`     * 磁盘组件: ${disk.chineseReady ? '已注入（支持配置门禁与离线切换）' : (disk.chinese ? '磁盘注入不完整' : '未注入')}`);
-    console.log(`     * 生效说明: ${cfg.modules.chinese.enabled ? '重启 Antigravity 客户端后加载中文' : '默认保持官方原生英文，可在客户端面板中随时开启并重启生效'}`);
+    console.log(
+      `     * 磁盘组件: ${disk.chineseReady ? '已注入（支持配置门禁与离线切换）' : disk.chinese ? '磁盘注入不完整' : '未注入'}`
+    );
+    console.log(
+      `     * 生效说明: ${cfg.modules.chinese.enabled ? '重启 Antigravity 客户端后加载中文' : '默认保持官方原生英文，可在客户端面板中随时开启并重启生效'}`
+    );
 
     console.log('   - 免 TUN 网络直连 (本地代理):');
-    console.log(`     * 配置状态: [配置: ${cfg.modules.proxy.enabled ? '已开启' : '已关闭'}] (代理: ${redactProxyUrl(cfg.modules.proxy.proxyUrl) || '未配置'})`);
-    console.log(`     * 磁盘组件: ${disk.proxyReady ? '已注入（支持 Session 代理与环境变量拦截）' : (disk.proxy ? '磁盘注入不完整' : '未注入')}`);
-    console.log(`     * 生效说明: ${cfg.modules.proxy.enabled ? '需通过 node cli.js proxy:test 测试连通性' : '跟随系统默认网络栈，可在客户端面板中随时配置并开启'}`);
+    console.log(
+      `     * 配置状态: [配置: ${cfg.modules.proxy.enabled ? '已开启' : '已关闭'}] (代理: ${redactProxyUrl(cfg.modules.proxy.proxyUrl) || '未配置'})`
+    );
+    console.log(
+      `     * 磁盘组件: ${disk.proxyReady ? '已注入（支持 Session 代理与环境变量拦截）' : disk.proxy ? '磁盘注入不完整' : '未注入'}`
+    );
+    console.log(
+      `     * 生效说明: ${cfg.modules.proxy.enabled ? '需通过 node cli.js proxy:test 测试连通性' : '跟随系统默认网络栈，可在客户端面板中随时配置并开启'}`
+    );
     console.log(`     * 模型请求验证: 待通过真实在线会话验证 (分层标定，未发送请求前不宣称生效)`);
-    console.log(`运行中窗口热挂载状态: ${manifest.liveInjected ? (backendAligned ? '已即时生效（无需重启）' : '界面已挂载但后台需重启对齐') : '将在下次启动 Antigravity 时自动生效'}`);
+    console.log(
+      `运行中窗口热挂载状态: ${manifest.liveInjected ? (backendAligned ? '已即时生效（无需重启）' : '界面已挂载但后台需重启对齐') : '将在下次启动 Antigravity 时自动生效'}`
+    );
     if (!diskOnly) {
       const { reapplySavedEnhanceIfDrifted } = require(resolveLibModule('host-recovery'));
       const enhRe = await reapplySavedEnhanceIfDrifted({ stateDir: resolvedStateDir || undefined });
       if (enhRe.reapplied) {
-        console.log('   - 内核增强（中文标题/提示词档位）: 检测到客户端更新后补丁丢失，已按保存的配置重新写入');
+        console.log(
+          '   - 内核增强（中文标题/提示词档位）: 检测到客户端更新后补丁丢失，已按保存的配置重新写入'
+        );
       } else if (enhRe.attempted && enhRe.ok === false) {
-        console.warn(`   - 内核增强: 补回失败 (${enhRe.error || enhRe.result?.error || '未知原因'})，可退出 Antigravity/agy 后运行 node cli.js enhance --title on 重试`);
+        console.warn(
+          `   - 内核增强: 补回失败 (${enhRe.error || enhRe.result?.error || '未知原因'})，可退出 Antigravity/agy 后运行 node cli.js enhance --title on 重试`
+        );
       }
     }
     if (process.env.AG_EMIT_INSTALL_META === '1') {
-      console.log('__AG_INSTALL_META__=' + JSON.stringify({
-        meterVersion: manifest.meterVersion,
-        liveInjected: Boolean(manifest.liveInjected),
-        backendHotReloaded: Boolean(backendAligned),
-        backendVersion: reportBackendVersion,
-        backendSource: reportBackendSource,
-        hasStaleMainProcess,
-        hotInjectReport: manifest.hotInjectReport || null
-      }));
+      console.log(
+        '__AG_INSTALL_META__=' +
+          JSON.stringify({
+            meterVersion: manifest.meterVersion,
+            liveInjected: Boolean(manifest.liveInjected),
+            backendHotReloaded: Boolean(backendAligned),
+            backendVersion: reportBackendVersion,
+            backendSource: reportBackendSource,
+            hasStaleMainProcess,
+            hotInjectReport: manifest.hotInjectReport || null
+          })
+      );
     }
   } else if (cmd === 'recover') {
     const { recoverHostInstallation } = require(resolveLibModule('host-recovery'));
@@ -5538,18 +6571,26 @@ async function main() {
     } else if (!isSilent) {
       if (isCheckOnly) {
         const st = res.inspected || {};
-        console.log(`恢复状态检查: ${st.state || 'unknown'} | 宿主: v${st.hostVersion || 'unknown'} | 需要恢复: ${st.needsRecovery ? '是' : '否'}`);
+        console.log(
+          `恢复状态检查: ${st.state || 'unknown'} | 宿主: v${st.hostVersion || 'unknown'} | 需要恢复: ${st.needsRecovery ? '是' : '否'}`
+        );
         if (st.preflight?.blocked) {
           console.log(`写入前预检拦截 (${st.preflight.reason}): ${st.preflight.guidance}`);
         }
       } else if (res.action === 'recovered') {
-        console.log(`已恢复宿主 v${res.hostVersion} 上的插件与模块配置 (原状态: ${res.previousState})`);
+        console.log(
+          `已恢复宿主 v${res.hostVersion} 上的插件与模块配置 (原状态: ${res.previousState})`
+        );
         if (res.versionBackupPath) console.log(`   - 版本备份: ${res.versionBackupPath}`);
       } else if (res.action === 'noop') {
         if (res.enhanceRecovery?.reapplied) {
-          console.log('插件安装状态正常；检测到内核增强（中文标题/提示词档位）已被客户端更新覆盖，已按保存的配置重新写入。');
+          console.log(
+            '插件安装状态正常；检测到内核增强（中文标题/提示词档位）已被客户端更新覆盖，已按保存的配置重新写入。'
+          );
         } else if (res.enhanceRecovery?.ok === false) {
-          console.warn(`插件安装状态正常，但内核增强补回失败: ${res.enhanceRecovery.error || res.enhanceRecovery.result?.error || '未知原因'}`);
+          console.warn(
+            `插件安装状态正常，但内核增强补回失败: ${res.enhanceRecovery.error || res.enhanceRecovery.result?.error || '未知原因'}`
+          );
         } else {
           console.log('当前安装状态正常，无需变更。');
         }
@@ -5583,7 +6624,11 @@ async function main() {
       stateDir: customStateDir || undefined
     });
   } else if (cmd === 'live') {
-    const chineseOpt = args.includes('--chinese') ? true : (args.includes('--no-chinese') ? false : undefined);
+    const chineseOpt = args.includes('--chinese')
+      ? true
+      : args.includes('--no-chinese')
+        ? false
+        : undefined;
     await cmdLive(customPath, cdpOptions, {
       relaunch: isRelaunch,
       autoRecover: false,
@@ -5596,7 +6641,11 @@ async function main() {
     const isPersistent = args.includes('--persistent');
     const isLiveOnly = args.includes('--live-only');
     const isSilent = args.includes('--silent');
-    const chineseOpt = args.includes('--chinese') ? true : (args.includes('--no-chinese') ? false : undefined);
+    const chineseOpt = args.includes('--chinese')
+      ? true
+      : args.includes('--no-chinese')
+        ? false
+        : undefined;
     const stateDirIdx = args.indexOf('--state-dir');
     const customStateDir = stateDirIdx >= 0 ? args[stateDirIdx + 1] : null;
     if (!isSilent) {
@@ -5628,7 +6677,9 @@ async function main() {
       console.log(`守护模式已停止 (${res.exitReason})，已清理临时桥接状态。`);
     }
   } else if (cmd === 'guard-status' || cmd === 'guard:enable' || cmd === 'guard:disable') {
-    const { getHostGuardOverview, enableHostGuard, disableHostGuard } = require(resolveLibModule('host-guard'));
+    const { getHostGuardOverview, enableHostGuard, disableHostGuard } = require(
+      resolveLibModule('host-guard')
+    );
     const stateDirIdx = args.indexOf('--state-dir');
     const customStateDir = stateDirIdx >= 0 ? args[stateDirIdx + 1] : null;
     const wantJson = args.includes('--json');
@@ -5649,10 +6700,16 @@ async function main() {
       } else if (!res.ok) {
         console.error(`宿主更新常驻守护启用失败: ${res.error || res.action}`);
       } else {
-        console.log(`已启用宿主更新常驻守护 · 模式: ${res.overview?.mode} · 目标: ${res.overview?.targetPath || '待识别'}`);
+        console.log(
+          `已启用宿主更新常驻守护 · 模式: ${res.overview?.mode} · 目标: ${res.overview?.targetPath || '待识别'}`
+        );
         console.log(`   - 持久化运行包: ${res.runtime?.cliPath}`);
-        console.log(`   - 登录自启注册: ${res.overview?.autostartRegistered ? '已注册' : '未注册'} · ${res.overview?.autostartKind || 'none'}`);
-        console.log(`   - 后台守护进程: ${res.daemon?.pid ? `PID ${res.daemon.pid}` : (res.overview?.daemonRunning ? `PID ${res.overview.daemonPid}` : '待登录或手动启动')}`);
+        console.log(
+          `   - 登录自启注册: ${res.overview?.autostartRegistered ? '已注册' : '未注册'} · ${res.overview?.autostartKind || 'none'}`
+        );
+        console.log(
+          `   - 后台守护进程: ${res.daemon?.pid ? `PID ${res.daemon.pid}` : res.overview?.daemonRunning ? `PID ${res.overview.daemonPid}` : '待登录或手动启动'}`
+        );
         console.log(`   - 支持边界: ${res.overview?.supportBoundary?.note || ''}`);
       }
       if (!res.ok) process.exitCode = 1;
@@ -5674,30 +6731,55 @@ async function main() {
       if (wantJson) {
         console.log(JSON.stringify(overview, null, 2));
       } else {
-        console.log(`宿主更新常驻恢复状态: ${overview.enabled ? '已启用' : '未启用'} · 当前状态: ${overview.status}`);
-        console.log(`   - 目标路径: ${overview.targetPath || '未检测到'} · 来源: ${overview.targetSource}`);
-        console.log(`   - 宿主版本: 记录 v${overview.hostRecordedVersion || '未知'} / 磁盘 v${overview.hostDiskVersion || '未知'}`);
-        console.log(`   - 磁盘补丁: ${overview.diskPatched ? '已注入' : '未注入'} · renderer=${overview.diskRendererBuildId || '无'}`);
-        console.log(`   - 后台守护: ${overview.daemonRunning ? `运行中 PID ${overview.daemonPid}` : '未运行'} · 登录自启: ${overview.autostartRegistered ? '已注册' : '未注册'}`);
+        console.log(
+          `宿主更新常驻恢复状态: ${overview.enabled ? '已启用' : '未启用'} · 当前状态: ${overview.status}`
+        );
+        console.log(
+          `   - 目标路径: ${overview.targetPath || '未检测到'} · 来源: ${overview.targetSource}`
+        );
+        console.log(
+          `   - 宿主版本: 记录 v${overview.hostRecordedVersion || '未知'} / 磁盘 v${overview.hostDiskVersion || '未知'}`
+        );
+        console.log(
+          `   - 磁盘补丁: ${overview.diskPatched ? '已注入' : '未注入'} · renderer=${overview.diskRendererBuildId || '无'}`
+        );
+        console.log(
+          `   - 后台守护: ${overview.daemonRunning ? `运行中 PID ${overview.daemonPid}` : '未运行'} · 登录自启: ${overview.autostartRegistered ? '已注册' : '未注册'}`
+        );
         if (overview.waitingReason) console.log(`   - 等待原因: ${overview.waitingReason}`);
-        if (overview.lastRecovery) console.log(`   - 上次恢复: ${overview.lastRecovery.ok ? '成功' : '失败'} @ ${overview.lastRecovery.at} · v${overview.lastRecovery.hostVersion || '未知'}`);
+        if (overview.lastRecovery)
+          console.log(
+            `   - 上次恢复: ${overview.lastRecovery.ok ? '成功' : '失败'} @ ${overview.lastRecovery.at} · v${overview.lastRecovery.hostVersion || '未知'}`
+          );
         console.log(`   - 脱敏日志: ${overview.logPath}`);
       }
     }
   } else if (cmd === 'stop-watch') {
     const res = await stopWatchDaemon(resolvedStateDir ? { stateDir: resolvedStateDir } : {});
     if (res.watchStopped || res.liveBridgeStopped) {
-      console.log(`已停止守护进程与本地桥接服务 (watch: ${res.watchStopped ? res.watchPid : '未运行'}, live-host: ${res.liveBridgeStopped ? res.liveBridgePid : '未运行'})`);
+      console.log(
+        `已停止守护进程与本地桥接服务 (watch: ${res.watchStopped ? res.watchPid : '未运行'}, live-host: ${res.liveBridgeStopped ? res.liveBridgePid : '未运行'})`
+      );
     } else {
       console.log('当前没有正在运行的 watch 或 live-host 进程。');
     }
-  } else if (cmd === 'autostart-status' || cmd === 'autostart:enable' || cmd === 'autostart:disable') {
-    const { getAutostartStatus, enableAutostart, disableAutostart } = require(resolveLibModule('autostart'));
+  } else if (
+    cmd === 'autostart-status' ||
+    cmd === 'autostart:enable' ||
+    cmd === 'autostart:disable'
+  ) {
+    const { getAutostartStatus, enableAutostart, disableAutostart } = require(
+      resolveLibModule('autostart')
+    );
     const isPersistent = args.includes('--persistent');
     const isLiveOnly = args.includes('--live-only');
     const isKeepAlive = args.includes('--keep-alive');
     const isForce = args.includes('--force');
-    const chineseOpt = args.includes('--chinese') ? true : (args.includes('--no-chinese') ? false : undefined);
+    const chineseOpt = args.includes('--chinese')
+      ? true
+      : args.includes('--no-chinese')
+        ? false
+        : undefined;
     const autostartOptions = {
       port: cdpOptions.port,
       persistent: isPersistent,
@@ -5723,7 +6805,9 @@ async function main() {
         console.log(`已写入登录自启 · ${res.action}: ${res.file || 'HKCU Run 键'}`);
         console.log(`   命令: ${res.command}`);
         if (res.warning) console.log(`   提示: ${res.warning}`);
-        console.log('   提示: 下次登录会自动执行 watch；本会话如需立即生效，在外部终端运行 node cli.js watch。');
+        console.log(
+          '   提示: 下次登录会自动执行 watch；本会话如需立即生效，在外部终端运行 node cli.js watch。'
+        );
       }
     } else if (cmd === 'autostart:disable') {
       const res = await disableAutostart(autostartOptions);
@@ -5745,12 +6829,15 @@ async function main() {
         if (res.command) console.log(`   - 命令: ${res.command}`);
       }
     }
-  } else if (cmd === 'launcher:install' || cmd === 'launcher:status' || cmd === 'launcher:remove' || cmd === 'launcher:run') {
-    const {
-      getMacDockLauncherStatus,
-      installMacDockLauncher,
-      removeMacDockLauncher
-    } = require(resolveLibModule('autostart'));
+  } else if (
+    cmd === 'launcher:install' ||
+    cmd === 'launcher:status' ||
+    cmd === 'launcher:remove' ||
+    cmd === 'launcher:run'
+  ) {
+    const { getMacDockLauncherStatus, installMacDockLauncher, removeMacDockLauncher } = require(
+      resolveLibModule('autostart')
+    );
     const getFlagVal = (flag) => {
       const idx = args.indexOf(flag);
       return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : undefined;
@@ -5778,11 +6865,19 @@ async function main() {
         process.exitCode = 1;
       } else {
         console.log(`已生成 macOS 一键启动并挂载入口: ${res.appPath}`);
-        console.log(`   - 图标复制: ${res.iconCopied ? '已同步官方 Antigravity 图标' : '默认图标'}`);
-        console.log(`   - 本地签名: ${res.signed ? '已完成 ad-hoc 签名' : (res.signWarning ? `未签名 (${res.signWarning})` : '跳过')}`);
-        console.log(`   - Dock 固定状态: ${res.inDock ? (res.addedToDock ? '已自动固定到 Dock' : '已在 Dock 中') : '未固定（可拖入 Dock 或加 --add-to-dock）'}`);
+        console.log(
+          `   - 图标复制: ${res.iconCopied ? '已同步官方 Antigravity 图标' : '默认图标'}`
+        );
+        console.log(
+          `   - 本地签名: ${res.signed ? '已完成 ad-hoc 签名' : res.signWarning ? `未签名 (${res.signWarning})` : '跳过'}`
+        );
+        console.log(
+          `   - Dock 固定状态: ${res.inDock ? (res.addedToDock ? '已自动固定到 Dock' : '已在 Dock 中') : '未固定（可拖入 Dock 或加 --add-to-dock）'}`
+        );
         if (res.dockError) console.warn(`   Dock 写入提示: ${res.dockError}`);
-        console.log('   - 说明: 全程零修改官方 /Applications/Antigravity.app，退出后单击此入口即可带 CDP 启动并自动挂载看板。');
+        console.log(
+          '   - 说明: 全程零修改官方 /Applications/Antigravity.app，退出后单击此入口即可带 CDP 启动并自动挂载看板。'
+        );
       }
       if (!res.ok) process.exitCode = 1;
     } else if (cmd === 'launcher:status') {
@@ -5809,7 +6904,9 @@ async function main() {
       } else if (!res.existed && !res.dockRemoved) {
         console.log(`未检测到已安装的启动器: ${res.appPath}`);
       } else {
-        console.log(`已移除 macOS Dock 启动器: ${res.appPath}${res.dockRemoved ? '（并已从 Dock 移除）' : ''}`);
+        console.log(
+          `已移除 macOS Dock 启动器: ${res.appPath}${res.dockRemoved ? '（并已从 Dock 移除）' : ''}`
+        );
       }
       if (!res.ok) process.exitCode = 1;
     } else if (cmd === 'launcher:run') {
@@ -5821,7 +6918,9 @@ async function main() {
       if (wantJson) {
         console.log(JSON.stringify(res, null, 2));
       } else if (res.ok) {
-        console.log(`[${res.mode}] Antigravity 已启动/激活并挂载 (port=${res.port || 'existing'}, mounted=${res.mounted}, i18nActive=${Boolean(res.i18nActive)}, watchPid=${res.watcherPid || 'none'})`);
+        console.log(
+          `[${res.mode}] Antigravity 已启动/激活并挂载 (port=${res.port || 'existing'}, mounted=${res.mounted}, i18nActive=${Boolean(res.i18nActive)}, watchPid=${res.watcherPid || 'none'})`
+        );
       } else {
         console.error(`Dock 启动器运行失败 (${res.reason || 'error'}): ${res.error || '未知错误'}`);
       }
@@ -5831,7 +6930,13 @@ async function main() {
     const restoreAll = args.includes('--all');
     const stateDirIdx = args.indexOf('--state-dir');
     const customStateDir = stateDirIdx >= 0 ? args[stateDirIdx + 1] : null;
-    const res = await restore({ path: customPath, force: isForce, allowIntegrityOverride: isForceMacAsar, ...(customStateDir ? { stateDir: customStateDir } : {}), ...cdpOptions });
+    const res = await restore({
+      path: customPath,
+      force: isForce,
+      allowIntegrityOverride: isForceMacAsar,
+      ...(customStateDir ? { stateDir: customStateDir } : {}),
+      ...cdpOptions
+    });
     const effectiveStateDir = customStateDir || getStateDir();
     let shouldDisableGlobalGuard = !customPath;
     if (customPath && res?.restored) {
@@ -5840,7 +6945,10 @@ async function main() {
         const { normalizeTargetPathForCompare } = require(resolveLibModule('asar-engine'));
         const cfg = loadModulesConfig({ stateDir: effectiveStateDir });
         const guardTarget = cfg?.modules?.hostGuard?.targetPath;
-        if (!guardTarget || normalizeTargetPathForCompare(guardTarget) === normalizeTargetPathForCompare(res.restored)) {
+        if (
+          !guardTarget ||
+          normalizeTargetPathForCompare(guardTarget) === normalizeTargetPathForCompare(res.restored)
+        ) {
           shouldDisableGlobalGuard = true;
         }
       } catch {
@@ -5850,7 +6958,10 @@ async function main() {
     if (shouldDisableGlobalGuard) {
       try {
         const { stopHostGuardForUninstall } = require(resolveLibModule('host-guard'));
-        await stopHostGuardForUninstall({ stateDir: effectiveStateDir, asarPath: res?.restored || customPath || undefined });
+        await stopHostGuardForUninstall({
+          stateDir: effectiveStateDir,
+          asarPath: res?.restored || customPath || undefined
+        });
       } catch {}
       await stopWatchDaemon({ stateDir: effectiveStateDir });
       try {
@@ -5866,7 +6977,9 @@ async function main() {
       }
     } else if (res?.restored) {
       try {
-        const { readTargetGuardLock, writeTargetGuardState, releaseTargetGuardLock } = require(resolveLibModule('host-guard'));
+        const { readTargetGuardLock, writeTargetGuardState, releaseTargetGuardLock } = require(
+          resolveLibModule('host-guard')
+        );
         const targetKey = computeAsarTargetKey(res.restored);
         const lock = readTargetGuardLock(effectiveStateDir, targetKey);
         if (lock?.pid && lock.pid !== process.pid && isPidAliveForUser(lock.pid)) {
@@ -5913,21 +7026,30 @@ async function main() {
       }
     }
     console.log('模块清理与运行时状态说明:');
-    console.log(`   - 磁盘处理方式: ${res.inPlaceCleaned ? '原位移除插件挂载（保留宿主其他修改）' : '官方原版备份整包还原'}`);
+    console.log(
+      `   - 磁盘处理方式: ${res.inPlaceCleaned ? '原位移除插件挂载（保留宿主其他修改）' : '官方原版备份整包还原'}`
+    );
     console.log('   - 磁盘清理状态:');
     console.log('     * 上下文与 Token 监控: 磁盘代码已移除');
     console.log('     * 客户端界面汉化: 磁盘注入已移除');
     console.log('     * 免 TUN 网络直连: 磁盘代理拦截已移除');
     console.log('   - 运行中残留与重启说明:');
-    console.log(`     * 上下文监控: ${res.hotDisposed ? '已通过 CDP 即时销毁运行实例' : '运行实例需重启客户端以清理'}`);
-    console.log('     * 界面汉化: 运行中已渲染 DOM 受客户端页面内存缓存影响，需完全重启客户端以恢复英文界面');
-    console.log('     * 代理环境: 运行中进程已加载的 process.env 环境变量与 Electron session 代理无法即时热撤销，需完全重启客户端以退出代理环境');
+    console.log(
+      `     * 上下文监控: ${res.hotDisposed ? '已通过 CDP 即时销毁运行实例' : '运行实例需重启客户端以清理'}`
+    );
+    console.log(
+      '     * 界面汉化: 运行中已渲染 DOM 受客户端页面内存缓存影响，需完全重启客户端以恢复英文界面'
+    );
+    console.log(
+      '     * 代理环境: 运行中进程已加载的 process.env 环境变量与 Electron session 代理无法即时热撤销，需完全重启客户端以退出代理环境'
+    );
   } else if (cmd === 'unlock-status') {
     const explicitTarget = resolveUnlockCliOrCustomTarget();
     if (explicitTarget) {
-      const header = isCliTarget && !customPath
-        ? '正在检测 Antigravity CLI (agy) 上下文调整状态...'
-        : '正在检测 Antigravity 后端上下文调整状态...';
+      const header =
+        isCliTarget && !customPath
+          ? '正在检测 Antigravity CLI (agy) 上下文调整状态...'
+          : '正在检测 Antigravity 后端上下文调整状态...';
       const st = await analyzeBinaryAsync(explicitTarget);
       printUnlockStatusBlock(st, header);
     } else {
@@ -5938,7 +7060,9 @@ async function main() {
         const cliSt = await analyzeBinaryAsync(cliBin);
         console.log('');
         printUnlockStatusBlock(cliSt, '检测到 Antigravity CLI (agy) 独立可执行文件:');
-        console.log('  可通过 `node cli.js unlock --cli --mode ...` / `unlock-restore --cli` 单独管理 CLI');
+        console.log(
+          '  可通过 `node cli.js unlock --cli --mode ...` / `unlock-restore --cli` 单独管理 CLI'
+        );
       }
     }
   } else if (cmd === 'unlock') {
@@ -5948,10 +7072,18 @@ async function main() {
     const limitVal = limitIdx >= 0 ? args[limitIdx + 1] : undefined;
     const noCliSync = args.includes('--no-cli-sync') || args.includes('--no-sync');
     const targetBin = resolveUnlockCliOrCustomTarget();
-    console.log(`正在执行 ${isCliTarget && !customPath ? 'Antigravity CLI (agy)' : 'Antigravity 后端'}上下文长度调整...`);
+    console.log(
+      `正在执行 ${isCliTarget && !customPath ? 'Antigravity CLI (agy)' : 'Antigravity 后端'}上下文长度调整...`
+    );
     console.log(`${AUTHOR_INFO.credit} (${AUTHOR_INFO.url})`);
     console.log(`提示: ${AUTHOR_INFO.disclaimer}`);
-    const res = applyUnlock({ targetPath: targetBin, mode: modeVal, limitTokens: limitVal, syncConfigFiles: true, syncCliConfigs: !noCliSync });
+    const res = applyUnlock({
+      targetPath: targetBin,
+      mode: modeVal,
+      limitTokens: limitVal,
+      syncConfigFiles: true,
+      syncCliConfigs: !noCliSync
+    });
     if (!res.ok) {
       throw new Error(res.error);
     }
@@ -5963,8 +7095,14 @@ async function main() {
   } else if (cmd === 'unlock-restore') {
     const noCliSync = args.includes('--no-cli-sync') || args.includes('--no-sync');
     const targetBin = resolveUnlockCliOrCustomTarget();
-    console.log(`正在恢复 ${isCliTarget && !customPath ? 'Antigravity CLI (agy)' : 'Antigravity 官方原版'}二进制...`);
-    const res = restoreUnlock({ targetPath: targetBin, syncConfigFiles: true, syncCliConfigs: !noCliSync });
+    console.log(
+      `正在恢复 ${isCliTarget && !customPath ? 'Antigravity CLI (agy)' : 'Antigravity 官方原版'}二进制...`
+    );
+    const res = restoreUnlock({
+      targetPath: targetBin,
+      syncConfigFiles: true,
+      syncCliConfigs: !noCliSync
+    });
     if (!res.ok) {
       throw new Error(res.error);
     }
@@ -5986,7 +7124,12 @@ async function main() {
     const brandVal = getFlag('--brand');
     const langVal = getFlag('--lang');
     if (brandVal || langVal) {
-      const { loadModulesConfig, saveModulesConfig, normalizeBrandTitle, normalizeClientLanguage } = require(resolveLibModule('modules-config'));
+      const {
+        loadModulesConfig,
+        saveModulesConfig,
+        normalizeBrandTitle,
+        normalizeClientLanguage
+      } = require(resolveLibModule('modules-config'));
       const cfg = loadModulesConfig();
       if (langVal) {
         const nl = normalizeClientLanguage(langVal, cfg.modules.chinese.enabled);
@@ -5998,7 +7141,9 @@ async function main() {
       }
       cfg.modules.chinese.lastUpdated = new Date().toISOString();
       saveModulesConfig(cfg);
-      console.log(`已更新界面语言/品牌配置: language=${cfg.modules.chinese.language}, brandTitle=${cfg.modules.chinese.brandTitle}（重启客户端后生效）`);
+      console.log(
+        `已更新界面语言/品牌配置: language=${cfg.modules.chinese.language}, brandTitle=${cfg.modules.chinese.brandTitle}（重启客户端后生效）`
+      );
     }
     if (tierVal !== undefined || titleVal !== undefined || ctxVal !== undefined) {
       const res = applyEnhancePatch({
@@ -6008,7 +7153,7 @@ async function main() {
         contextLimitTokens: limitVal ? Number(limitVal) : undefined
       });
       if (!res.ok) throw new Error(res.error);
-      for (const l of (res.logs || [])) console.log('  ', l);
+      for (const l of res.logs || []) console.log('  ', l);
       console.log('内核增强应用完成。');
     }
   } else if (cmd === 'enhance-restore') {
@@ -6023,7 +7168,9 @@ async function main() {
     console.log(`   - 状态: ${st.status}`);
     console.log(`   - Hook 注册: ${st.hookRegistered ? '已注册' : '未注册'}`);
     console.log(`   - 恢复脚本: ${st.scriptInstalled ? '已部署' : '未部署'}`);
-    console.log(`   - Python 3.10+: ${st.pythonReady ? `就绪 (${st.pythonVersion || '可用'})` : '未就绪'}`);
+    console.log(
+      `   - Python 3.10+: ${st.pythonReady ? `就绪 (${st.pythonVersion || '可用'})` : '未就绪'}`
+    );
   } else if (cmd === 'rehydrate:enable') {
     const { applyRehydrate } = require(resolveLibModule('meter-rehydrate'));
     const res = applyRehydrate();
@@ -6043,7 +7190,9 @@ async function main() {
     const { installPythonRuntimeAsync } = require(resolveLibModule('meter-rehydrate'));
     const res = await installPythonRuntimeAsync();
     if (!res.ok) throw new Error(res.error);
-    console.log(`Python 运行环境就绪: Python ${res.python?.version || '3.10+'} (${res.python?.executable || res.python?.command || ''})`);
+    console.log(
+      `Python 运行环境就绪: Python ${res.python?.version || '3.10+'} (${res.python?.executable || res.python?.command || ''})`
+    );
   } else if (cmd === 'autoguard-status') {
     const { getAutoGuardStatus } = require(resolveLibModule('meter-autoguard'));
     const st = getAutoGuardStatus();
@@ -6054,7 +7203,9 @@ async function main() {
       console.log(`   - 状态: ${st.status} (模式: ${st.mode})`);
       console.log(`   - Hook 注册: ${st.hookRegistered ? '已注册' : '未注册'}`);
       console.log(`   - Hook 脚本: ${st.scriptInstalled ? '已部署' : '未部署'}`);
-      console.log(`   - Node 运行时: ${st.nodeReady ? `就绪 (${st.nodeVersion || '可用'})` : '未就绪'}`);
+      console.log(
+        `   - Node 运行时: ${st.nodeReady ? `就绪 (${st.nodeVersion || '可用'})` : '未就绪'}`
+      );
     }
   } else if (cmd === 'autoguard:enable') {
     const { applyAutoGuard } = require(resolveLibModule('meter-autoguard'));
@@ -6074,7 +7225,9 @@ async function main() {
     if (!res.ok) throw new Error(res.error);
     console.log('已卸载移除 Auto 智能审批护栏。');
   } else if (cmd === 'modules') {
-    const { loadModulesConfig, detectAndMigrateLegacyConfigs } = require(resolveLibModule('modules-config'));
+    const { loadModulesConfig, detectAndMigrateLegacyConfigs } = require(
+      resolveLibModule('modules-config')
+    );
     const cfg = loadModulesConfig();
     const asarPath = findAsarPath(customPath);
     let asarUtils = '';
@@ -6087,11 +7240,15 @@ async function main() {
     console.log('Antigravity 统一模块状态总览:');
     console.log('1. 上下文与 Token 监控 (Context Viewer):');
     console.log(`   - 配置状态: ${cfg.modules.meter.enabled ? '已启用' : '已禁用'}`);
-    console.log(`   - 磁盘注入: ${asarUtils.includes('installContextMeter') ? '已注入' : '未注入'}`);
+    console.log(
+      `   - 磁盘注入: ${asarUtils.includes('installContextMeter') ? '已注入' : '未注入'}`
+    );
 
     console.log('2. 客户端界面汉化 (Chinese Desktop):');
     console.log(`   - 配置状态: ${cfg.modules.chinese.enabled ? '已启用' : '已禁用'}`);
-    console.log(`   - 磁盘注入: ${asarPreload.includes('Antigravity Chinese Localization') ? '已注入' : '未注入'}`);
+    console.log(
+      `   - 磁盘注入: ${asarPreload.includes('Antigravity Chinese Localization') ? '已注入' : '未注入'}`
+    );
     if (cfg.modules.chinese.migratedFrom) {
       console.log(`   - 迁移来源: ${cfg.modules.chinese.migratedFrom}`);
     }
@@ -6100,7 +7257,9 @@ async function main() {
     console.log(`   - 配置状态: ${cfg.modules.proxy.enabled ? '已启用' : '已禁用'}`);
     console.log(`   - 代理地址: ${cfg.modules.proxy.proxyUrl || '未配置'}`);
     console.log(`   - 绕过列表: ${cfg.modules.proxy.bypassList || '默认'}`);
-    console.log(`   - 磁盘注入: ${asarUtils.includes('Antigravity Proxy NoTun') ? '已注入' : '未注入'}`);
+    console.log(
+      `   - 磁盘注入: ${asarUtils.includes('Antigravity Proxy NoTun') ? '已注入' : '未注入'}`
+    );
     if (cfg.modules.proxy.migratedFrom) {
       console.log(`   - 迁移来源: ${cfg.modules.proxy.migratedFrom}`);
     }
@@ -6121,13 +7280,16 @@ async function main() {
         if (macIntegrity.isMacAppBundle) {
           if (macIntegrity.patchRisk === 'blocked_integrity') {
             useRuntimeOnly = true;
-            fallbackNotice = '检测到 macOS ElectronAsarIntegrity 保护，已自动切换为免改盘 CDP 运行时模式（不修改 app.asar）。';
+            fallbackNotice =
+              '检测到 macOS ElectronAsarIntegrity 保护，已自动切换为免改盘 CDP 运行时模式（不修改 app.asar）。';
           } else if (macIntegrity.patchRisk === 'blocked_signature') {
             useRuntimeOnly = true;
-            fallbackNotice = '检测到 macOS 官方应用签名保护，已自动切换为免改盘 CDP 运行时模式（不修改 app.asar）。';
+            fallbackNotice =
+              '检测到 macOS 官方应用签名保护，已自动切换为免改盘 CDP 运行时模式（不修改 app.asar）。';
           } else if (macIntegrity.patchRisk === 'unknown_signature') {
             useRuntimeOnly = true;
-            fallbackNotice = '未能读取完整 macOS 签名/完整性信息，为保护应用包完整性已自动切换为免改盘 CDP 运行时模式（不修改 app.asar）。';
+            fallbackNotice =
+              '未能读取完整 macOS 签名/完整性信息，为保护应用包完整性已自动切换为免改盘 CDP 运行时模式（不修改 app.asar）。';
           }
         }
       } catch {
@@ -6136,7 +7298,8 @@ async function main() {
             const liveProbe = await queryLiveWindow(cdpOptions);
             if (liveProbe?.running && liveProbe.cdpEnabled !== false) {
               useRuntimeOnly = true;
-              fallbackNotice = '未定位到默认安装路径但检测到运行中的 CDP 窗口，已自动切换为免改盘 CDP 运行时模式。';
+              fallbackNotice =
+                '未定位到默认安装路径但检测到运行中的 CDP 窗口，已自动切换为免改盘 CDP 运行时模式。';
             }
           } catch {}
         }
@@ -6152,14 +7315,22 @@ async function main() {
       if (enable) {
         const liveRes = await injectRuntimeI18nIntoTargets({ ...cdpOptions, force: true });
         if (liveRes.ok) {
-          console.log(`已开启简体中文配置并立即通过 CDP 注入 ${liveRes.targetCount} 个运行中目标（未修改 app.asar）。`);
+          console.log(
+            `已开启简体中文配置并立即通过 CDP 注入 ${liveRes.targetCount} 个运行中目标（未修改 app.asar）。`
+          );
         } else if (liveRes.reloadRequired) {
-          console.log('已保存简体中文配置（免改盘模式）。检测到窗口存在旧版或外部汉化运行时，请刷新窗口（Cmd/Ctrl+R）后生效。');
+          console.log(
+            '已保存简体中文配置（免改盘模式）。检测到窗口存在旧版或外部汉化运行时，请刷新窗口（Cmd/Ctrl+R）后生效。'
+          );
         } else {
-          console.log('已保存简体中文配置（免改盘模式）。请运行 `node cli.js watch` 或 `node cli.js live` 启动/挂载客户端即可生效。');
+          console.log(
+            '已保存简体中文配置（免改盘模式）。请运行 `node cli.js watch` 或 `node cli.js live` 启动/挂载客户端即可生效。'
+          );
         }
       } else {
-        console.log('已关闭简体中文配置（未修改 app.asar）。请刷新（Cmd/Ctrl+R）或重启客户端恢复官方英文界面。');
+        console.log(
+          '已关闭简体中文配置（未修改 app.asar）。请刷新（Cmd/Ctrl+R）或重启客户端恢复官方英文界面。'
+        );
       }
     } else {
       await install({
@@ -6177,8 +7348,18 @@ async function main() {
       console.log(`客户端界面汉化模块已${enable ? '开启' : '关闭'}并完成 ASAR 注入同步。`);
     }
   } else if (cmd === 'proxy:enable' || cmd === 'proxy:disable') {
-    const { loadModulesConfig, saveModulesConfig, testProxyHealth, inspectDiskModules, clearLaunchProxyStatus } = require(resolveLibModule('modules-config'));
-    const { configureDesktopLaunchEntries, stripManagedProxyEnv, resolveEffectiveProxyLaunchSpec } = require(resolveLibModule('launcher-config'));
+    const {
+      loadModulesConfig,
+      saveModulesConfig,
+      testProxyHealth,
+      inspectDiskModules,
+      clearLaunchProxyStatus
+    } = require(resolveLibModule('modules-config'));
+    const {
+      configureDesktopLaunchEntries,
+      stripManagedProxyEnv,
+      resolveEffectiveProxyLaunchSpec
+    } = require(resolveLibModule('launcher-config'));
     const cfg = loadModulesConfig();
     const enable = cmd === 'proxy:enable';
     const proxyUrlFlagIdx = args.indexOf('--proxy-url');
@@ -6189,14 +7370,19 @@ async function main() {
       const targetRaw = rawFlagUrl || cfg.modules.proxy.proxyUrl || '';
       const check = parseAndValidateProxyUrl(targetRaw);
       if (!check.ok) {
-        throw new Error(check.error || '代理地址格式错误，需包含有效协议(http/https/socks5)与端口(1-65535)');
+        throw new Error(
+          check.error || '代理地址格式错误，需包含有效协议(http/https/socks5)与端口(1-65535)'
+        );
       }
       resolvedProxyUrl = check.value;
-      const safeProxyUrl = redactProxyUrl(resolvedProxyUrl) || `${check.protocol}//${check.hostname}:${check.port}`;
+      const safeProxyUrl =
+        redactProxyUrl(resolvedProxyUrl) || `${check.protocol}//${check.hostname}:${check.port}`;
       const probe = await testProxyHealth(resolvedProxyUrl, { timeout: 3000, connectOnly: true });
       if (!probe.configValid || !probe.proxyReachable || probe.authFailed) {
         const hint = probe.suggestedProxyUrl ? `（建议改为 ${probe.suggestedProxyUrl}）` : '';
-        throw new Error(`${probe.error || `代理地址 (${safeProxyUrl}) 连接失败`}${hint}；未启用代理，原设置保持不变`);
+        throw new Error(
+          `${probe.error || `代理地址 (${safeProxyUrl}) 连接失败`}${hint}；未启用代理，原设置保持不变`
+        );
       }
       cfg.modules.proxy.proxyUrl = resolvedProxyUrl;
       cfg.modules.proxy.enabled = true;
@@ -6215,9 +7401,12 @@ async function main() {
         launcherRes = configureDesktopLaunchEntries({ cdpMode: 'preserve', proxySpec });
       }
       console.log(`免 TUN 代理已开启 (${safeProxyUrl})，重启 Antigravity 后生效。`);
-      const enableWarnings = Array.isArray(probe.warnings) && probe.warnings.length
-        ? probe.warnings
-        : (probe.warning ? [probe.warning] : []);
+      const enableWarnings =
+        Array.isArray(probe.warnings) && probe.warnings.length
+          ? probe.warnings
+          : probe.warning
+            ? [probe.warning]
+            : [];
       for (const w of enableWarnings) {
         console.log(`   - 提示: ${w}`);
       }
@@ -6245,23 +7434,37 @@ async function main() {
     }
   } else if (cmd === 'proxy:set') {
     const rawUrl = args[1] && !args[1].startsWith('-') ? args[1] : args[2];
-    if (!rawUrl) throw new Error('请提供有效的代理地址，例如: node cli.js proxy:set http://127.0.0.1:7890');
+    if (!rawUrl)
+      throw new Error('请提供有效的代理地址，例如: node cli.js proxy:set http://127.0.0.1:7890');
     const { parseAndValidateProxyUrl } = require(resolveLibModule('meter-proxy'));
     const check = parseAndValidateProxyUrl(rawUrl);
     if (!check.ok) {
-      throw new Error(check.error || '代理地址格式错误，需包含有效协议(http/https/socks5)与端口(1-65535)');
+      throw new Error(
+        check.error || '代理地址格式错误，需包含有效协议(http/https/socks5)与端口(1-65535)'
+      );
     }
     const newUrl = check.value;
-    const safeNewUrl = redactProxyUrl(newUrl) || `${check.protocol}//${check.hostname}:${check.port}`;
-    const { loadModulesConfig, saveModulesConfig, testProxyHealth, inspectDiskModules, clearLaunchProxyStatus } = require(resolveLibModule('modules-config'));
-    const { configureDesktopLaunchEntries, resolveEffectiveProxyLaunchSpec } = require(resolveLibModule('launcher-config'));
+    const safeNewUrl =
+      redactProxyUrl(newUrl) || `${check.protocol}//${check.hostname}:${check.port}`;
+    const {
+      loadModulesConfig,
+      saveModulesConfig,
+      testProxyHealth,
+      inspectDiskModules,
+      clearLaunchProxyStatus
+    } = require(resolveLibModule('modules-config'));
+    const { configureDesktopLaunchEntries, resolveEffectiveProxyLaunchSpec } = require(
+      resolveLibModule('launcher-config')
+    );
     const cfg = loadModulesConfig();
     let probe = null;
     if (cfg.modules.proxy.enabled) {
       probe = await testProxyHealth(newUrl, { timeout: 3000, connectOnly: true });
       if (!probe.configValid || !probe.proxyReachable || probe.authFailed) {
         const hint = probe.suggestedProxyUrl ? `（建议改为 ${probe.suggestedProxyUrl}）` : '';
-        throw new Error(`${probe.error || `代理地址 (${safeNewUrl}) 连接失败`}${hint}；未修改已启用的代理设置`);
+        throw new Error(
+          `${probe.error || `代理地址 (${safeNewUrl}) 连接失败`}${hint}；未修改已启用的代理设置`
+        );
       }
     }
     cfg.modules.proxy.proxyUrl = newUrl;
@@ -6278,11 +7481,16 @@ async function main() {
       }
     }
     console.log(`代理地址已更新为: ${safeNewUrl}`);
-    const setWarnings = Array.isArray(probe?.warnings) && probe.warnings.length
-      ? probe.warnings
-      : (probe?.warning ? [probe.warning] : []);
+    const setWarnings =
+      Array.isArray(probe?.warnings) && probe.warnings.length
+        ? probe.warnings
+        : probe?.warning
+          ? [probe.warning]
+          : [];
     if (!setWarnings.length && (check.username || check.password)) {
-      setWarnings.push('客户端主窗口不支持带用户名和密码的代理地址，界面请求不会走这个代理。建议在代理软件里使用不需要密码的本地端口。');
+      setWarnings.push(
+        '客户端主窗口不支持带用户名和密码的代理地址，界面请求不会走这个代理。建议在代理软件里使用不需要密码的本地端口。'
+      );
     }
     for (const w of setWarnings) {
       console.log(`   - 提示: ${w}`);
@@ -6298,14 +7506,21 @@ async function main() {
       console.log(`  - 规范化地址: ${r.normalizedProxyUrl}`);
     }
     console.log(`  - 1. 配置格式验证: ${r.configValid ? '合法' : '错误'}`);
-    console.log(`  - 2. 本地代理端口: ${r.authFailed ? '可连接（需要认证或认证失败）' : (r.proxyReachable ? '可连接' : '无法连接')}`);
-    console.log(`  - 3. 实际网络连通: ${r.internetReachable ? '可访问公网' : '无法访问公网 (可能节点无境外连接或响应较慢)'}`);
+    console.log(
+      `  - 2. 本地代理端口: ${r.authFailed ? '可连接（需要认证或认证失败）' : r.proxyReachable ? '可连接' : '无法连接'}`
+    );
+    console.log(
+      `  - 3. 实际网络连通: ${r.internetReachable ? '可访问公网' : '无法访问公网 (可能节点无境外连接或响应较慢)'}`
+    );
     console.log(`  - 4. 真实模型请求: 待通过真实在线会话验证 (分层标定)`);
     if (r.suggestedProxyUrl) console.log(`  建议修改为: ${r.suggestedProxyUrl}`);
     if (r.error) console.log(`  原因说明: ${r.error}`);
-    const testWarnings = Array.isArray(r.warnings) && r.warnings.length
-      ? r.warnings.filter(w => w && w !== r.error)
-      : (r.warning && r.warning !== r.error ? [r.warning] : []);
+    const testWarnings =
+      Array.isArray(r.warnings) && r.warnings.length
+        ? r.warnings.filter((w) => w && w !== r.error)
+        : r.warning && r.warning !== r.error
+          ? [r.warning]
+          : [];
     for (const w of testWarnings) {
       console.log(`  提示信息: ${w}`);
     }
@@ -6324,7 +7539,10 @@ async function main() {
     };
     let posUrl = null;
     for (let i = 1; i < args.length; i++) {
-      if (CLI_VALUE_FLAGS.has(args[i])) { i++; continue; }
+      if (CLI_VALUE_FLAGS.has(args[i])) {
+        i++;
+        continue;
+      }
       if (args[i].startsWith('-')) continue;
       posUrl = args[i];
       break;
@@ -6336,8 +7554,10 @@ async function main() {
 
     if (cmd === 'proxy:launch') {
       const exePath = resolveAntigravityExecutable({ asarPath: customPath });
-      if (!exePath) throw new Error('未检测到 Antigravity 可执行文件，请通过 --path 指定 app.asar 路径');
-      if (isProxyLaunchHostRunning(exePath)) throw new Error('请先完整退出 Antigravity，再使用免 TUN 启动器打开');
+      if (!exePath)
+        throw new Error('未检测到 Antigravity 可执行文件，请通过 --path 指定 app.asar 路径');
+      if (isProxyLaunchHostRunning(exePath))
+        throw new Error('请先完整退出 Antigravity，再使用免 TUN 启动器打开');
       const spec = buildHostProxyLaunchSpec({ proxyUrl, noProxy });
       const proxyLaunchArgs = explicitPort
         ? [...spec.args, `--remote-debugging-port=${explicitPort}`]
@@ -6365,12 +7585,17 @@ async function main() {
       });
       console.log('已生成独立免 TUN 启动器（不修改 app.asar，跨客户端升级有效）：');
       console.log(`   - 启动脚本: ${res.launcherPath}`);
-      if (res.shortcutPath) console.log(`   - ${process.platform === 'darwin' ? '启动应用' : '桌面快捷方式'}: ${res.shortcutPath}`);
+      if (res.shortcutPath)
+        console.log(
+          `   - ${process.platform === 'darwin' ? '启动应用' : '桌面快捷方式'}: ${res.shortcutPath}`
+        );
       console.log(`   - 目标程序: ${res.exePath}`);
       console.log(`   - 本地代理: ${redactProxyUrl(res.proxyUrl)}`);
     }
   } else if (cmd === 'usage') {
-    const { queryCliUsage, formatCliUsageText, formatCliUsageCsv } = require(resolveLibModule('meter-cli-monitor'));
+    const { queryCliUsage, formatCliUsageText, formatCliUsageCsv } = require(
+      resolveLibModule('meter-cli-monitor')
+    );
     const getVal = (flag) => {
       const idx = args.indexOf(flag);
       return idx >= 0 ? args[idx + 1] : null;
@@ -6448,7 +7673,9 @@ async function main() {
       readOnly: true
     });
   } else if (cmd === 'launch-cli') {
-    const { resolveCliExecutable, launchCliSession, maskLaunchCliResultForDisplay } = require(resolveLibModule('meter-cli-launcher'));
+    const { resolveCliExecutable, launchCliSession, maskLaunchCliResultForDisplay } = require(
+      resolveLibModule('meter-cli-launcher')
+    );
     const getVal = (flag) => {
       const idx = args.indexOf(flag);
       return idx >= 0 ? args[idx + 1] : null;
@@ -6479,7 +7706,9 @@ async function main() {
       console.log(JSON.stringify(launchRes, null, 2));
     } else if (launchRes.ok) {
       const accLabel = launchRes.account ? `, 独立账号: ${launchRes.account}` : '';
-      console.log(`CLI ${dryRun ? '预检' : '启动'}成功: ${launchRes.cliPath} (工作区: ${launchRes.cwd}, 模型: ${launchRes.model}${accLabel})`);
+      console.log(
+        `CLI ${dryRun ? '预检' : '启动'}成功: ${launchRes.cliPath} (工作区: ${launchRes.cwd}, 模型: ${launchRes.model}${accLabel})`
+      );
       if (launchRes.isolatedDir) {
         console.log(`   凭据隔离: ${launchRes.isolatedDir} (已隔离系统 Keyring，互不覆盖)`);
       }
@@ -6488,7 +7717,9 @@ async function main() {
     }
     if (!launchRes.ok) process.exitCode = 1;
   } else if (cmd === 'context-set') {
-    const { saveCliModelContextPreference, parseCliWindowString } = require(resolveLibModule('meter-cli-monitor'));
+    const { saveCliModelContextPreference, parseCliWindowString } = require(
+      resolveLibModule('meter-cli-monitor')
+    );
     const getVal = (flag) => {
       const idx = args.indexOf(flag);
       return idx >= 0 ? args[idx + 1] : null;
@@ -6512,7 +7743,9 @@ async function main() {
     if (wantJson) {
       console.log(JSON.stringify(res, null, 2));
     } else if (res.ok) {
-      console.log(`已立即保存模型 ${res.model} 的 CLI 上下文偏好 (${res.mode}${res.limitTokens ? `: ${res.limitTokens}` : ''}).`);
+      console.log(
+        `已立即保存模型 ${res.model} 的 CLI 上下文偏好 (${res.mode}${res.limitTokens ? `: ${res.limitTokens}` : ''}).`
+      );
       console.log(`   生效时机: ${res.effectiveTiming.explanation}`);
     } else {
       console.error(`保存失败: ${res.error}`);
@@ -6538,21 +7771,27 @@ async function main() {
     const report = {
       ok: true,
       cliBinary: cliBin || null,
-      binaryGate: cliGate ? {
-        status: cliGate.status,
-        mode: cliGate.mode,
-        origLimit: cliGate.gate3a?.origLimit || null,
-        currentLimit: cliGate.gate3a?.limit ?? null
-      } : null,
+      binaryGate: cliGate
+        ? {
+            status: cliGate.status,
+            mode: cliGate.mode,
+            origLimit: cliGate.gate3a?.origLimit || null,
+            currentLimit: cliGate.gate3a?.limit ?? null
+          }
+        : null,
       contextPreferences: settingsSnap?.contextPreferences || {},
       ...(resolved ? { selectedModelBudget: resolved } : {})
     };
     if (wantJson) {
       console.log(JSON.stringify(report, null, 2));
     } else {
-      console.log(`CLI 上下文状态 | 二进制: ${cliBin || '未检测到'}${cliGate ? ` (${cliGate.status}, Gate3A=${cliGate.gate3a?.limit ?? '动态'})` : ''}`);
+      console.log(
+        `CLI 上下文状态 | 二进制: ${cliBin || '未检测到'}${cliGate ? ` (${cliGate.status}, Gate3A=${cliGate.gate3a?.limit ?? '动态'})` : ''}`
+      );
       if (resolved) {
-        console.log(`   模型 ${resolved.model}: 有效上限=${resolved.limitTokens ?? '未知'} (来源: ${resolved.budgetSource})`);
+        console.log(
+          `   模型 ${resolved.model}: 有效上限=${resolved.limitTokens ?? '未知'} (来源: ${resolved.budgetSource})`
+        );
       }
       console.log(`   已保存按模型偏好数: ${Object.keys(report.contextPreferences).length}`);
     }
@@ -6560,7 +7799,9 @@ async function main() {
     const { startCliUiServer } = require(resolveLibModule('meter-cli-ui'));
     const portArg = args.includes('--port') ? Number(args[args.indexOf('--port') + 1]) : undefined;
     const noOpen = args.includes('--no-open');
-    const stateDirArg = args.includes('--state-dir') ? args[args.indexOf('--state-dir') + 1] : undefined;
+    const stateDirArg = args.includes('--state-dir')
+      ? args[args.indexOf('--state-dir') + 1]
+      : undefined;
     const srv = await startCliUiServer({
       port: portArg,
       noOpen,
@@ -6574,13 +7815,21 @@ async function main() {
       await new Promise(() => {});
     }
   } else if (cmd === 'statusline') {
-    const { scanCliSessions, formatCliStatusLine, resolveCliModelContextBudget } = require(resolveLibModule('meter-cli-monitor'));
-    const { getProcessSessionBinding, recordProcessSessionBinding } = require(resolveLibModule('meter-cli-companion'));
-    const stateDirArg = args.includes('--state-dir') ? args[args.indexOf('--state-dir') + 1] : undefined;
+    const { scanCliSessions, formatCliStatusLine, resolveCliModelContextBudget } = require(
+      resolveLibModule('meter-cli-monitor')
+    );
+    const { getProcessSessionBinding, recordProcessSessionBinding } = require(
+      resolveLibModule('meter-cli-companion')
+    );
+    const stateDirArg = args.includes('--state-dir')
+      ? args[args.indexOf('--state-dir') + 1]
+      : undefined;
     const agDirArg = args.includes('--ag-dir') ? args[args.indexOf('--ag-dir') + 1] : undefined;
     const cliDirArg = args.includes('--cli-dir') ? args[args.indexOf('--cli-dir') + 1] : undefined;
     const sessionArg = args.includes('--session') ? args[args.indexOf('--session') + 1] : undefined;
-    const pidArg = args.includes('--target-pid') ? Number(args[args.indexOf('--target-pid') + 1]) : process.ppid;
+    const pidArg = args.includes('--target-pid')
+      ? Number(args[args.indexOf('--target-pid') + 1])
+      : process.ppid;
     const companionPidEnv = Number(process.env.AG_METER_COMPANION_PID || 0);
 
     let stdinSessionId = null;
@@ -6591,11 +7840,13 @@ async function main() {
         const stdinBuf = await new Promise((resolve) => {
           let chunks = '';
           const timer = setTimeout(() => {
-            try { process.stdin.pause(); } catch {}
+            try {
+              process.stdin.pause();
+            } catch {}
             resolve(chunks);
           }, 80);
           process.stdin.setEncoding('utf8');
-          process.stdin.on('data', chunk => {
+          process.stdin.on('data', (chunk) => {
             chunks += chunk;
             if (chunks.includes('}') || chunks.length > 4096) {
               clearTimeout(timer);
@@ -6615,19 +7866,41 @@ async function main() {
         if (stdinBuf && stdinBuf.trim().startsWith('{')) {
           const parsed = JSON.parse(stdinBuf.trim());
           stdinSessionId = parsed.session_id || parsed.sessionId || parsed.conversation_id || null;
-          stdinCwd = parsed.cwd || parsed.workspace?.current_dir || parsed.workspace?.project_dir || null;
+          stdinCwd =
+            parsed.cwd || parsed.workspace?.current_dir || parsed.workspace?.project_dir || null;
           if (typeof parsed.model === 'string') {
             stdinModel = parsed.model.trim();
           } else if (parsed.model && typeof parsed.model === 'object') {
-            stdinModel = String(parsed.model.id || parsed.model.model || parsed.model.display_name || parsed.model.name || '').trim() || null;
+            stdinModel =
+              String(
+                parsed.model.id ||
+                  parsed.model.model ||
+                  parsed.model.display_name ||
+                  parsed.model.name ||
+                  ''
+              ).trim() || null;
           }
           const bindTarget = stdinSessionId || sessionArg;
           if (bindTarget) {
             if (pidArg) {
-              recordProcessSessionBinding({ pid: pidArg, sessionId: bindTarget, cwd: stdinCwd, stateDir: stateDirArg });
+              recordProcessSessionBinding({
+                pid: pidArg,
+                sessionId: bindTarget,
+                cwd: stdinCwd,
+                stateDir: stateDirArg
+              });
             }
-            if (Number.isInteger(companionPidEnv) && companionPidEnv > 0 && companionPidEnv !== pidArg) {
-              recordProcessSessionBinding({ pid: companionPidEnv, sessionId: bindTarget, cwd: stdinCwd, stateDir: stateDirArg });
+            if (
+              Number.isInteger(companionPidEnv) &&
+              companionPidEnv > 0 &&
+              companionPidEnv !== pidArg
+            ) {
+              recordProcessSessionBinding({
+                pid: companionPidEnv,
+                sessionId: bindTarget,
+                cwd: stdinCwd,
+                stateDir: stateDirArg
+              });
             }
           }
         }
@@ -6638,36 +7911,44 @@ async function main() {
     let currentSession = null;
 
     if (sessionArg) {
-      currentSession = scan.sessions?.find(s => s.sessionId === sessionArg || s.shortId === sessionArg) || null;
+      currentSession =
+        scan.sessions?.find((s) => s.sessionId === sessionArg || s.shortId === sessionArg) || null;
     }
     if (!currentSession && stdinSessionId) {
-      currentSession = scan.sessions?.find(s => s.sessionId === stdinSessionId) || null;
+      currentSession = scan.sessions?.find((s) => s.sessionId === stdinSessionId) || null;
     }
     if (!currentSession) {
-      const pidList = [pidArg, companionPidEnv].filter(p => Number.isInteger(p) && p > 0);
+      const pidList = [pidArg, companionPidEnv].filter((p) => Number.isInteger(p) && p > 0);
       for (const p of pidList) {
         const binding = getProcessSessionBinding(p, { stateDir: stateDirArg });
         if (binding && binding.sessionId) {
-          currentSession = scan.sessions?.find(s => s.sessionId === binding.sessionId) || null;
+          currentSession = scan.sessions?.find((s) => s.sessionId === binding.sessionId) || null;
           if (currentSession) break;
         }
       }
     }
 
     if (currentSession && stdinModel) {
-      const budget = resolveCliModelContextBudget([stdinModel, currentSession.model, currentSession.modelLabel], {
-        stateDir: stateDirArg,
-        agCliDir: cliDirArg
-      });
+      const budget = resolveCliModelContextBudget(
+        [stdinModel, currentSession.model, currentSession.modelLabel],
+        {
+          stateDir: stateDirArg,
+          agCliDir: cliDirArg
+        }
+      );
       if (budget.limitTokens) {
         currentSession = {
           ...currentSession,
           model: stdinModel,
           contextLimitTokens: budget.limitTokens,
           contextLimitSource: budget.budgetSource,
-          contextPercent: currentSession.contextUsedTokens !== null
-            ? Math.min(999, Math.round((currentSession.contextUsedTokens / budget.limitTokens) * 1000) / 10)
-            : null
+          contextPercent:
+            currentSession.contextUsedTokens !== null
+              ? Math.min(
+                  999,
+                  Math.round((currentSession.contextUsedTokens / budget.limitTokens) * 1000) / 10
+                )
+              : null
         };
       }
     }
@@ -6676,25 +7957,35 @@ async function main() {
     process.stdout.write(line + '\n');
   } else if (cmd === 'install-cli' || (cmd === 'install' && isCliTarget)) {
     const { installCliAdapter } = require(resolveLibModule('meter-cli-adapter'));
-    const proxyArg = args.includes('--proxy-script') ? args[args.indexOf('--proxy-script') + 1] : undefined;
+    const proxyArg = args.includes('--proxy-script')
+      ? args[args.indexOf('--proxy-script') + 1]
+      : undefined;
     const res = installCliAdapter({ proxyScript: proxyArg });
     if (!res.ok) {
       throw new Error(res.error || 'CLI 终端常驻适配安装失败');
     }
     console.log(`Antigravity CLI 常驻监控安装成功:`);
-    console.log(`   - 代理入口脚本: ${res.proxyScript} (已备份至 ${path.basename(res.backupPath)})`);
-    console.log(`   - 状态行联动: ${res.statusLineConfigured ? `已注入 ${res.settingsPath}` : '未配置'}`);
+    console.log(
+      `   - 代理入口脚本: ${res.proxyScript} (已备份至 ${path.basename(res.backupPath)})`
+    );
+    console.log(
+      `   - 状态行联动: ${res.statusLineConfigured ? `已注入 ${res.settingsPath}` : '未配置'}`
+    );
     console.log(`   - 终端生效: ${formatCliInstallTerminalHint(process.platform)}`);
   } else if (cmd === 'restore-cli' || (cmd === 'restore' && isCliTarget)) {
     const { restoreCliAdapter } = require(resolveLibModule('meter-cli-adapter'));
-    const proxyArg = args.includes('--proxy-script') ? args[args.indexOf('--proxy-script') + 1] : undefined;
+    const proxyArg = args.includes('--proxy-script')
+      ? args[args.indexOf('--proxy-script') + 1]
+      : undefined;
     const res = restoreCliAdapter({ proxyScript: proxyArg });
     if (!res.ok) {
       throw new Error(res.error || 'CLI 终端常驻适配还原失败');
     }
     console.log(`Antigravity CLI 常驻监控已还原:`);
     console.log(`   - 代理脚本还原: ${res.scriptRestored ? '已恢复官方原版/备份' : '无需变更'}`);
-    console.log(`   - 状态行配置还原: ${res.statusLineRestored ? '已清理 settings.json' : '未配置'}`);
+    console.log(
+      `   - 状态行配置还原: ${res.statusLineRestored ? '已清理 settings.json' : '未配置'}`
+    );
   } else if (cmd === 'status-cli') {
     const { statusCliAdapter } = require(resolveLibModule('meter-cli-adapter'));
     const st = statusCliAdapter();
@@ -6743,14 +8034,22 @@ async function main() {
     if (res.asarMigration?.restored) {
       console.log(`   - 旧版 app.asar 迁移: 已还原为原始文件 (${res.asarMigration.asarPath})`);
     } else if (res.asarMigration?.legacyAsarPatched) {
-      console.log(`   - 提示: 检测到 app.asar 含旧版补丁，可追加 --restore-asar 或在插件侧栏点击「恢复原始 app.asar」`);
+      console.log(
+        `   - 提示: 检测到 app.asar 含旧版补丁，可追加 --restore-asar 或在插件侧栏点击「恢复原始 app.asar」`
+      );
     }
     if (res.launcherResult) {
-      const updatedCnt = Array.isArray(res.launcherResult.updated) ? res.launcherResult.updated.length : 0;
-      const cfgCnt = Array.isArray(res.launcherResult.configured) ? res.launcherResult.configured.length : 0;
+      const updatedCnt = Array.isArray(res.launcherResult.updated)
+        ? res.launcherResult.updated.length
+        : 0;
+      const cfgCnt = Array.isArray(res.launcherResult.configured)
+        ? res.launcherResult.configured.length
+        : 0;
       console.log(`   - 快捷方式/启动器同步: 已就绪 ${cfgCnt} 处（本次更新 ${updatedCnt} 处）`);
     }
-    console.log(`   - 下一步: 打开 Antigravity 左侧 Customizations / Plugins -> Installed 启用 AGY-Context，并从桌面快捷方式或侧栏「重启客户端」启动生效.`);
+    console.log(
+      `   - 下一步: 打开 Antigravity 左侧 Customizations / Plugins -> Installed 启用 AGY-Context，并从桌面快捷方式或侧栏「重启客户端」启动生效.`
+    );
   } else if (cmd === 'uninstall-plugin') {
     const { uninstallNativePlugin } = require(resolveLibModule('native-plugin-installer'));
     const parseUninstallFlag = (flag) => {
@@ -6773,7 +8072,9 @@ async function main() {
     });
     console.log(`AGY-Context 插件卸载完成:`);
     console.log(`   - 目标目录: ${res.pluginDir}`);
-    console.log(`   - 目录清理: ${res.removed ? '已移除' : (res.protectedReason ? `已跳过 (${res.protectedReason})` : '目录不存在')}`);
+    console.log(
+      `   - 目录清理: ${res.removed ? '已移除' : res.protectedReason ? `已跳过 (${res.protectedReason})` : '目录不存在'}`
+    );
     console.log(`   - 快捷方式清理: ${res.launcherCleaned?.ok ? '已剥离受管启动参数' : '跳过'}`);
   } else if (cmd === 'plugin-status') {
     const { inspectNativeMigrationStatus } = require(resolveLibModule('native-plugin-installer'));
@@ -6795,10 +8096,18 @@ async function main() {
     });
     const lc = inspectLauncherStatus();
     console.log(`AGY-Context 插件状态:`);
-    console.log(`   - 插件目录: ${st.pluginDir} (${st.pluginInstalled ? `已安装 v${st.installedVersion || 'unknown'}` : '未安装'})`);
-    console.log(`   - 宿主 app.asar 状态: ${st.legacyAsarPatched ? '含旧版补丁（可运行 migrate-to-plugin 恢复）' : '原始文件'}`);
-    console.log(`   - 当前调试端口: ${lc.cdpPortDetected ? `端口 ${lc.devToolsPort}` : '未开启（需通过快捷方式或侧栏重启客户端）'}`);
-    console.log(`   - 本地启动器代理: ${lc.proxySpec?.enabled ? `已启用 (${lc.proxySpec.proxyUrl})` : '未启用'}`);
+    console.log(
+      `   - 插件目录: ${st.pluginDir} (${st.pluginInstalled ? `已安装 v${st.installedVersion || 'unknown'}` : '未安装'})`
+    );
+    console.log(
+      `   - 宿主 app.asar 状态: ${st.legacyAsarPatched ? '含旧版补丁（可运行 migrate-to-plugin 恢复）' : '原始文件'}`
+    );
+    console.log(
+      `   - 当前调试端口: ${lc.cdpPortDetected ? `端口 ${lc.devToolsPort}` : '未开启（需通过快捷方式或侧栏重启客户端）'}`
+    );
+    console.log(
+      `   - 本地启动器代理: ${lc.proxySpec?.enabled ? `已启用 (${lc.proxySpec.proxyUrl})` : '未启用'}`
+    );
   } else if (cmd === 'status') {
     await cmdStatus(customPath, cdpOptions);
   } else if (cmd === 'check') {
@@ -6876,7 +8185,7 @@ module.exports = {
 };
 
 if (require.main === module) {
-  main().catch(error => {
+  main().catch((error) => {
     console.error('执行失败:', error.message);
     process.exitCode = 1;
   });

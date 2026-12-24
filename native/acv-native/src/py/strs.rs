@@ -157,7 +157,7 @@ pub fn py_purepath_stem(filename: &str) -> &str {
 }
 
 pub fn py_splitext(path_str: &str) -> (&str, &str) {
-    let sep_pos = path_str.rfind(|c| c == '/' || c == '\\');
+    let sep_pos = path_str.rfind(['/', '\\']);
     let base_start = sep_pos.map(|i| i + 1).unwrap_or(0);
     let base = &path_str[base_start..];
     let lead_dots = base.bytes().take_while(|&b| b == b'.').count();

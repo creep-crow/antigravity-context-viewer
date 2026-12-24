@@ -64,9 +64,10 @@ const SAMPLE_CATALOG = [
 ];
 
 function makeEnvelope(payloadOrBytes, flags = 0) {
-  const bytes = payloadOrBytes instanceof Uint8Array
-    ? payloadOrBytes
-    : new TextEncoder().encode(JSON.stringify(payloadOrBytes));
+  const bytes =
+    payloadOrBytes instanceof Uint8Array
+      ? payloadOrBytes
+      : new TextEncoder().encode(JSON.stringify(payloadOrBytes));
   const out = new Uint8Array(5 + bytes.length);
   const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
   view.setUint8(0, flags);
@@ -184,7 +185,6 @@ test('1: 真实 ConnectRPC 5-byte JSON 与压缩帧防护 + WebSocket Lcc 帧编
 });
 
 test('2: 二进制 Protobuf 精确使用真实字段号 (5 -> 2 -> 5)，并无损保留其余字段与动态清除', () => {
-
   const plannerBytes = engine.encodeVarintField(1, 1037);
   const existingCpBytes = concatBytes(
     engine.encodeVarintField(2, 1),
@@ -228,20 +228,36 @@ test('2: 二进制 Protobuf 精确使用真实字段号 (5 -> 2 -> 5)，并无�
   assert.equal(meta.existingContextWindow, '512K');
 
   const topFields = engine.parseProtoFields(txProto.output);
-  assert.ok(topFields.some(f => f.fieldNumber === 9), '顶层保留字段不可丢失');
-  const cfgField = topFields.find(f => f.fieldNumber === 5);
+  assert.ok(
+    topFields.some((f) => f.fieldNumber === 9),
+    '顶层保留字段不可丢失'
+  );
+  const cfgField = topFields.find((f) => f.fieldNumber === 5);
   const cfgSub = engine.parseProtoFields(cfgField.bytesValue);
-  assert.ok(cfgSub.some(f => f.fieldNumber === 3), 'executor_config(3) 必须完整保留且不被 checkpoint_config 覆盖');
-  const cpSub = engine.parseProtoFields(cfgSub.find(f => f.fieldNumber === 2).bytesValue);
-  assert.equal(Number(cpSub.find(f => f.fieldNumber === 2).varintValue), 1, 'CheckpointConfig.is_sync(2) 必须保持为 true');
-  assert.equal(Number(cpSub.find(f => f.fieldNumber === 5).varintValue), 333333, 'CheckpointConfig.max_token_limit(5) 必须精确等于 333333');
+  assert.ok(
+    cfgSub.some((f) => f.fieldNumber === 3),
+    'executor_config(3) 必须完整保留且不被 checkpoint_config 覆盖'
+  );
+  const cpSub = engine.parseProtoFields(cfgSub.find((f) => f.fieldNumber === 2).bytesValue);
+  assert.equal(
+    Number(cpSub.find((f) => f.fieldNumber === 2).varintValue),
+    1,
+    'CheckpointConfig.is_sync(2) 必须保持为 true'
+  );
+  assert.equal(
+    Number(cpSub.find((f) => f.fieldNumber === 5).varintValue),
+    333333,
+    'CheckpointConfig.max_token_limit(5) 必须精确等于 333333'
+  );
 
   const txClean = engine.transformOutgoingSendRequest(txProto.output, {
     channel: 'fetch',
     urlOrProcedure: '/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage',
     contentType: 'application/proto',
     scopeMode: 'per_model',
-    contextPreferencesMap: { 'product:google:gemini-3.8-flash': { mode: 'dynamic', limitTokens: null } },
+    contextPreferencesMap: {
+      'product:google:gemini-3.8-flash': { mode: 'dynamic', limitTokens: null }
+    },
     knownConfigs: SAMPLE_CATALOG,
     groupProduct: groupModelProduct,
     resolveStableModelId
@@ -267,7 +283,9 @@ test('3: 面板正在查看模型与外发请求隔离、缺模型不猜测透�
     scopeMode: 'per_model',
     contextPreferencesMap: prefs,
     knownConfigs: SAMPLE_CATALOG,
-    verifiedConversationBindings: { 'conv-other': { productKey: 'product:anthropic:claude-opus-4-6-thinking' } },
+    verifiedConversationBindings: {
+      'conv-other': { productKey: 'product:anthropic:claude-opus-4-6-thinking' }
+    },
     groupProduct: groupModelProduct,
     resolveStableModelId
   });
@@ -296,13 +314,18 @@ test('3: 面板正在查看模型与外发请求隔离、缺模型不猜测透�
   });
   assert.equal(txBuf.modified, true);
   assert.equal(txBuf.productKey, 'product:google:gemini-3.8-flash');
-  assert.equal(protoJsReq.cascadeConfig.checkpointConfig.$typeName, 'exa.cortex_pb.CheckpointConfig');
+  assert.equal(
+    protoJsReq.cascadeConfig.checkpointConfig.$typeName,
+    'exa.cortex_pb.CheckpointConfig'
+  );
   assert.equal(protoJsReq.cascadeConfig.checkpointConfig.maxTokenLimit, 512000);
 
   const txDef = engine.transformOutgoingSendRequest(protoJsReq, {
     channel: 'client_object',
     scopeMode: 'per_model',
-    contextPreferencesMap: { 'product:google:gemini-3.8-flash': { mode: 'default', limitTokens: null } },
+    contextPreferencesMap: {
+      'product:google:gemini-3.8-flash': { mode: 'default', limitTokens: null }
+    },
     knownConfigs: SAMPLE_CATALOG,
     groupProduct: groupModelProduct,
     resolveStableModelId
@@ -314,10 +337,16 @@ test('3: 面板正在查看模型与外发请求隔离、缺模型不猜测透�
     $typeName: 'exa.language_server_pb.SendUserCascadeMessageRequest',
     cascadeId: 'conv-minimal-proto'
   };
-  const appliedMinimal = engine.applyBudgetPolicyToObject(minimalProtoReq, { mode: 'fixed', limitTokens: 400000 });
+  const appliedMinimal = engine.applyBudgetPolicyToObject(minimalProtoReq, {
+    mode: 'fixed',
+    limitTokens: 400000
+  });
   assert.equal(appliedMinimal.modified, true);
   assert.equal(minimalProtoReq.cascadeConfig.$typeName, 'exa.cortex_pb.CascadeConfig');
-  assert.ok(Array.isArray(minimalProtoReq.cascadeConfig.dynamicWorkspaceUris), 'new CascadeConfig must initialize dynamicWorkspaceUris');
+  assert.ok(
+    Array.isArray(minimalProtoReq.cascadeConfig.dynamicWorkspaceUris),
+    'new CascadeConfig must initialize dynamicWorkspaceUris'
+  );
   const ck = minimalProtoReq.cascadeConfig.checkpointConfig;
   assert.equal(ck.$typeName, 'exa.cortex_pb.CheckpointConfig');
   assert.equal(ck.maxTokenLimit, 400000);
@@ -332,8 +361,14 @@ test('4: 因果状态机：并发会话隔离、旧快照不可伪造确认、�
     confirmTimeoutMs: 45000,
     now: () => fakeNow
   });
-  const flashProd = { productKey: 'product:google:gemini-3.8-flash', productLabel: 'Gemini 3.8 Flash' };
-  const opusProd = { productKey: 'product:anthropic:claude-opus-4-6-thinking', productLabel: 'Claude Opus 4.6 (Thinking)' };
+  const flashProd = {
+    productKey: 'product:google:gemini-3.8-flash',
+    productLabel: 'Gemini 3.8 Flash'
+  };
+  const opusProd = {
+    productKey: 'product:anthropic:claude-opus-4-6-thinking',
+    productLabel: 'Claude Opus 4.6 (Thinking)'
+  };
 
   tracker.recordObservation({
     convoId: 'conv-flash',
@@ -453,7 +488,10 @@ test('4: 因果状态机：并发会话隔离、旧快照不可伪造确认、�
   });
   assert.equal(evalOpusClamped.status, 'clamped_by_model_limit');
 
-  tracker.updateDispatchStatus(dispFlash.dispatchId, { status: 'send_failed', errorMessage: 'HTTP 502' });
+  tracker.updateDispatchStatus(dispFlash.dispatchId, {
+    status: 'send_failed',
+    errorMessage: 'HTTP 502'
+  });
   const evalFailed = tracker.evaluateStatus({
     product: flashProd,
     scopeMode: 'per_model',
@@ -485,11 +523,18 @@ test('4: 因果状态机：并发会话隔离、旧快照不可伪造确认、�
 
 test('5: 冷启动 preload 注入的主世界客户端装饰器链式兼容、防重包装与错误回传', async () => {
   const preloadCode = installer.generateMeterPreloadCode();
-  assert.ok(preloadCode.includes('webFrame.executeJavaScript'), 'preload 必须在 contextIsolation 下注入主世界脚本');
+  assert.ok(
+    preloadCode.includes('webFrame.executeJavaScript'),
+    'preload 必须在 contextIsolation 下注入主世界脚本'
+  );
   assert.ok(installer.validateSyntax(preloadCode, 'dist/preload.js'));
 
   const stripped = installer.cleanPreloadSource(`// orig\n${preloadCode}`);
-  assert.equal(stripped.includes('__JETSKI_LS_CLIENT_DECORATOR__'), false, '卸载清洗必须完整清除冷启动装饰器');
+  assert.equal(
+    stripped.includes('__JETSKI_LS_CLIENT_DECORATOR__'),
+    false,
+    '卸载清洗必须完整清除冷启动装饰器'
+  );
 
   const hookCalls = [];
   const hookOutcomes = [];
@@ -509,7 +554,10 @@ test('5: 冷启动 preload 注入的主世界客户端装饰器链式兼容、�
   sandbox.globalThis.__AG_METER_ON_SEND_MESSAGE__ = (req, ch) => {
     hookCalls.push({ req, ch });
     req.cascadeConfig = req.cascadeConfig || {};
-    req.cascadeConfig.checkpointConfig = { $typeName: 'exa.cortex_pb.CheckpointConfig', maxTokenLimit: 512000 };
+    req.cascadeConfig.checkpointConfig = {
+      $typeName: 'exa.cortex_pb.CheckpointConfig',
+      maxTokenLimit: 512000
+    };
     return { dispatchId: 'disp-dec-1' };
   };
   sandbox.globalThis.__AG_METER_ON_SEND_RESULT__ = (id, ok, err) => {
@@ -549,7 +597,10 @@ test('5: 冷启动 preload 注入的主世界客户端装饰器链式兼容、�
     }
   };
   const wrappedFail = sandbox.globalThis.__JETSKI_LS_CLIENT_DECORATOR__(failClient);
-  await assert.rejects(() => wrappedFail.sendUserCascadeMessage({ cascadeId: 'c2' }), /network boom/);
+  await assert.rejects(
+    () => wrappedFail.sendUserCascadeMessage({ cascadeId: 'c2' }),
+    /network boom/
+  );
   assert.equal(hookOutcomes.at(-1).ok, false);
 });
 
@@ -560,20 +611,30 @@ test('6: 存储层 contextScopeMode 与 contextUnifiedPreference 隔离持久化
     assert.equal(defSettings.contextScopeMode, 'unified');
     assert.equal(defSettings.contextUnifiedPreference.mode, 'default');
 
-    const saveUni = collector.savePluginSettings({
-      contextScopeMode: 'unified',
-      contextUnifiedPreference: { mode: 'fixed', limitTokens: 480000 }
-    }, { agDir: tmpDir });
+    const saveUni = collector.savePluginSettings(
+      {
+        contextScopeMode: 'unified',
+        contextUnifiedPreference: { mode: 'fixed', limitTokens: 480000 }
+      },
+      { agDir: tmpDir }
+    );
     assert.equal(saveUni.ok, true);
 
     const loadedUni = collector.getPluginSettings({ agDir: tmpDir });
     assert.equal(loadedUni.contextScopeMode, 'unified');
     assert.equal(loadedUni.contextUnifiedPreference.limitTokens, 480000);
 
-    const savePer = collector.savePluginSettings({
-      contextScopeMode: 'per_model',
-      contextPreference: { modelId: 'claude-opus-5-5-thinking', mode: 'fixed', limitTokens: 600000 }
-    }, { agDir: tmpDir });
+    const savePer = collector.savePluginSettings(
+      {
+        contextScopeMode: 'per_model',
+        contextPreference: {
+          modelId: 'claude-opus-5-5-thinking',
+          mode: 'fixed',
+          limitTokens: 600000
+        }
+      },
+      { agDir: tmpDir }
+    );
     assert.equal(savePer.ok, true);
 
     const loadedPer = collector.getPluginSettings({ agDir: tmpDir });
@@ -587,9 +648,9 @@ test('6: 存储层 contextScopeMode 与 contextUnifiedPreference 隔离持久化
 
 test('7: sanitizeCascadeModelConfig 保留 Carbon/Argon/Hydrogen Unavailable 状态与枚举前缀对齐', () => {
   const sanitizedCatalog = SAMPLE_CATALOG.map(collector.sanitizeCascadeModelConfig);
-  const carbon = sanitizedCatalog.find(c => c.label === 'Carbon');
-  const argon = sanitizedCatalog.find(c => c.label === 'Argon');
-  const hydrogen = sanitizedCatalog.find(c => c.label === 'Hydrogen');
+  const carbon = sanitizedCatalog.find((c) => c.label === 'Carbon');
+  const argon = sanitizedCatalog.find((c) => c.label === 'Argon');
+  const hydrogen = sanitizedCatalog.find((c) => c.label === 'Hydrogen');
 
   assert.equal(carbon.unavailable, true);
   assert.equal(carbon.tagTitle, 'Unavailable');
@@ -607,11 +668,17 @@ test('7: sanitizeCascadeModelConfig 保留 Carbon/Argon/Hydrogen Unavailable 状
 
   const resolvedFlash = resolveStableModelId({ modelId: 'PLACEHOLDER_M37' }, sanitizedCatalog);
   assert.equal(resolvedFlash, 'model_placeholder_m37');
-  assert.notEqual(groupModelProduct(sanitizedCatalog[1]).productKey, groupModelProduct(sanitizedCatalog[5]).productKey);
+  assert.notEqual(
+    groupModelProduct(sanitizedCatalog[1]).productKey,
+    groupModelProduct(sanitizedCatalog[5]).productKey
+  );
 });
 
 test('8: 已构建的 meter-renderer.js 端到端集成（DOM 排除、WebSocket 拦截、历史模型不覆盖当前模型）', async () => {
-  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
 
   const createEl = (tag, extra = {}) => {
     const el = {
@@ -620,33 +687,69 @@ test('8: 已构建的 meter-renderer.js 端到端集成（DOM 排除、WebSocket
       className: '',
       children: [],
       attributes: {},
-      style: { setProperty() {}, removeProperty() {}, getPropertyValue() { return ''; } },
+      style: {
+        setProperty() {},
+        removeProperty() {},
+        getPropertyValue() {
+          return '';
+        }
+      },
       classList: {
         _set: new Set(),
-        add(...cs) { cs.forEach(c => this._set.add(c)); },
-        remove(...cs) { cs.forEach(c => this._set.delete(c)); },
-        toggle(c, f) { if (f) this._set.add(c); else this._set.delete(c); },
-        contains(c) { return this._set.has(c); }
+        add(...cs) {
+          cs.forEach((c) => this._set.add(c));
+        },
+        remove(...cs) {
+          cs.forEach((c) => this._set.delete(c));
+        },
+        toggle(c, f) {
+          if (f) this._set.add(c);
+          else this._set.delete(c);
+        },
+        contains(c) {
+          return this._set.has(c);
+        }
       },
       textContent: '',
       innerHTML: '',
       hidden: false,
       disabled: false,
       value: '',
-      setAttribute(k, v) { this.attributes[k] = String(v); },
-      getAttribute(k) { return this.attributes[k] ?? null; },
-      removeAttribute(k) { delete this.attributes[k]; },
-      appendChild(child) { this.children.push(child); child.parentElement = this; return child; },
-      replaceChildren(...nodes) { this.children = nodes; nodes.forEach(n => { if (n) n.parentElement = this; }); },
+      setAttribute(k, v) {
+        this.attributes[k] = String(v);
+      },
+      getAttribute(k) {
+        return this.attributes[k] ?? null;
+      },
+      removeAttribute(k) {
+        delete this.attributes[k];
+      },
+      appendChild(child) {
+        this.children.push(child);
+        child.parentElement = this;
+        return child;
+      },
+      replaceChildren(...nodes) {
+        this.children = nodes;
+        nodes.forEach((n) => {
+          if (n) n.parentElement = this;
+        });
+      },
       remove() {},
       addEventListener() {},
       removeEventListener() {},
-      closest() { return null; },
+      closest() {
+        return null;
+      },
       contains(target) {
         if (target === this) return true;
-        return this.children.some(c => c && typeof c.contains === 'function' && c.contains(target));
+        return this.children.some(
+          (c) => c && typeof c.contains === 'function' && c.contains(target)
+        );
       },
-      cloneNode() { return createEl(this.tagName, { textContent: this.textContent }); },
+      cloneNode() {
+        return createEl(this.tagName, { textContent: this.textContent });
+      },
       attachShadow() {
         const s = createEl('shadow');
         const idMap = new Map();
@@ -661,9 +764,15 @@ test('8: 已构建的 meter-renderer.js 端到端集成（DOM 排除、WebSocket
         s.querySelector = () => null;
         return s;
       },
-      querySelectorAll() { return []; },
-      querySelector() { return null; },
-      getBoundingClientRect() { return { left: 100, top: 0, width: 120, height: 24 }; },
+      querySelectorAll() {
+        return [];
+      },
+      querySelector() {
+        return null;
+      },
+      getBoundingClientRect() {
+        return { left: 100, top: 0, width: 120, height: 24 };
+      },
       ...extra
     };
     return el;
@@ -673,8 +782,12 @@ test('8: 已构建的 meter-renderer.js 端到端集成（DOM 排除、WebSocket
   const fakeMeterTrigger = createEl('button', { textContent: 'Claude Opus 5.5' });
 
   const sentWsFrames = [];
-  function FakeWebSocket(url) { this.url = url; }
-  FakeWebSocket.prototype.send = function(data) { sentWsFrames.push(data); };
+  function FakeWebSocket(url) {
+    this.url = url;
+  }
+  FakeWebSocket.prototype.send = function (data) {
+    sentWsFrames.push(data);
+  };
 
   const bodyEl = createEl('body');
   let meterHostRef = null;
@@ -697,23 +810,34 @@ test('8: 已构建的 meter-renderer.js 端到端集成（DOM 排除、WebSocket
   const sandbox = {
     window: null,
     globalThis: null,
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-4111-8111-111111111111' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-4111-8111-111111111111'
+    },
     document: {
       body: bodyEl,
       documentElement: bodyEl,
       hidden: false,
       createElement: (tag) => createEl(tag),
       getElementById: () => null,
-      querySelectorAll: (sel) => sel === '[data-testid="model-selector-trigger"]' ? [fakeMeterTrigger, realHostTrigger] : [],
+      querySelectorAll: (sel) =>
+        sel === '[data-testid="model-selector-trigger"]' ? [fakeMeterTrigger, realHostTrigger] : [],
       querySelector: () => null,
       addEventListener() {},
       removeEventListener() {}
     },
     localStorage: {
       _m: new Map(),
-      getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
-      setItem(k, v) { this._m.set(k, String(v)); },
-      removeItem(k) { this._m.delete(k); }
+      getItem(k) {
+        return this._m.has(k) ? this._m.get(k) : null;
+      },
+      setItem(k, v) {
+        this._m.set(k, String(v));
+      },
+      removeItem(k) {
+        this._m.delete(k);
+      }
     },
     WebSocket: FakeWebSocket,
     XMLHttpRequest: function FakeXHR() {},
@@ -733,7 +857,12 @@ test('8: 已构建的 meter-renderer.js 端到端集成（DOM 排除、WebSocket
     TextDecoder,
     console
   };
-  sandbox.XMLHttpRequest.prototype = { open() {}, setRequestHeader() {}, send() {}, addEventListener() {} };
+  sandbox.XMLHttpRequest.prototype = {
+    open() {},
+    setRequestHeader() {},
+    send() {},
+    addEventListener() {}
+  };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
 
@@ -744,25 +873,31 @@ test('8: 已构建的 meter-renderer.js 端到端集成（DOM 排除、WebSocket
     { model: 'Claude Opus 5.5', modelId: 'claude-opus-5-5', budget: 186368 },
     SAMPLE_CATALOG.map(collector.sanitizeCascadeModelConfig)
   );
-  assert.equal(selRes.activeSessionProductKey, 'product:google:gemini-3.8-flash', '必须排除插件 DOM 并以宿主选择 Flash 为准，不可被历史 Opus 5.5 覆盖');
+  assert.equal(
+    selRes.activeSessionProductKey,
+    'product:google:gemini-3.8-flash',
+    '必须排除插件 DOM 并以宿主选择 Flash 为准，不可被历史 Opus 5.5 覆盖'
+  );
 
   const ws = new sandbox.WebSocket('wss://127.0.0.1/connect-websocket');
-  ws.send(JSON.stringify({
-    streamId: 's-live-1',
-    type: 'start',
-    procedure: '/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage',
-    stream: false,
-    headers: {},
-    payload: {
-      cascadeId: '11111111-1111-4111-8111-111111111111',
-      cascadeConfig: { plannerConfig: { planModel: 'MODEL_PLACEHOLDER_M37' } }
-    }
-  }));
+  ws.send(
+    JSON.stringify({
+      streamId: 's-live-1',
+      type: 'start',
+      procedure: '/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage',
+      stream: false,
+      headers: {},
+      payload: {
+        cascadeId: '11111111-1111-4111-8111-111111111111',
+        cascadeConfig: { plannerConfig: { planModel: 'MODEL_PLACEHOLDER_M37' } }
+      }
+    })
+  );
   assert.equal(sentWsFrames.length, 1);
   const sentObj = JSON.parse(sentWsFrames[0]);
   assert.equal(sentObj.payload.cascadeConfig.checkpointConfig.maxTokenLimit, 512000);
 
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   sandbox.__AGContextMeter.dispose();
 });
 
@@ -814,21 +949,27 @@ test('模型能力采集：GetAvailableModels 与 Step.metadata.modelInfo 提取
   assert.equal(stepCaps.claude_4_opus_thinking.maxTokens, 200000);
   assert.equal(stepCaps.claude_4_opus_thinking.maxOutputTokens, 32000);
   assert.equal(stepCaps.claude_4_opus_thinking.capabilitySource, 'step_model_info');
-  assert.equal(JSON.stringify(stepCaps).includes('PRIVATE_USER_PROMPT_DO_NOT_LEAK_12345'), false, '能力元数据绝不能携带任何用户对话文本');
+  assert.equal(
+    JSON.stringify(stepCaps).includes('PRIVATE_USER_PROMPT_DO_NOT_LEAK_12345'),
+    false,
+    '能力元数据绝不能携带任何用户对话文本'
+  );
 
   const statusMerged = await collector.fetchUserStatusFromHost({
     userStatus: { userStatus: { cascadeModelConfigData: { clientModelConfigs: SAMPLE_CATALOG } } },
     availableModels: availRes
   });
-  const mergedWithStep = collector.mergeModelCapabilitiesIntoConfigs(
-    statusMerged.cascadeModelConfigs,
-    statusMerged.availableModelDetails,
-    stepCaps
-  ).map(collector.sanitizeCascadeModelConfig);
+  const mergedWithStep = collector
+    .mergeModelCapabilitiesIntoConfigs(
+      statusMerged.cascadeModelConfigs,
+      statusMerged.availableModelDetails,
+      stepCaps
+    )
+    .map(collector.sanitizeCascadeModelConfig);
 
-  const flashCfg = mergedWithStep.find(c => c.modelId === 'MODEL_PLACEHOLDER_M37');
-  const opusCfg = mergedWithStep.find(c => c.modelId === 'MODEL_CLAUDE_4_OPUS_THINKING');
-  const unknownCfg = mergedWithStep.find(c => c.modelId === 'MODEL_PLACEHOLDER_M106');
+  const flashCfg = mergedWithStep.find((c) => c.modelId === 'MODEL_PLACEHOLDER_M37');
+  const opusCfg = mergedWithStep.find((c) => c.modelId === 'MODEL_CLAUDE_4_OPUS_THINKING');
+  const unknownCfg = mergedWithStep.find((c) => c.modelId === 'MODEL_PLACEHOLDER_M106');
   assert.equal(flashCfg.maxTokens, 1048576);
   assert.equal(flashCfg.maxOutputTokens, 65536);
   assert.equal(opusCfg.maxTokens, 200000);
@@ -841,22 +982,46 @@ test('能力参考推导公式、超限评估、统一模式逐模型预测与�
     productKey: 'product:google:gemini-3.8-flash',
     productLabel: 'Gemini 3.8 Flash',
     vendor: 'Google',
-    members: [{ modelId: 'placeholder_m37', maxTokens: 1048576, maxOutputTokens: 65536, capabilitySource: 'get_available_models' }]
+    members: [
+      {
+        modelId: 'placeholder_m37',
+        maxTokens: 1048576,
+        maxOutputTokens: 65536,
+        capabilitySource: 'get_available_models'
+      }
+    ]
   };
-  const flashDynCap = engine.deriveModelCapabilitySummary(flashProd, { configuredMode: 'dynamic', gate3a: { clampState: 'DYN' } });
+  const flashDynCap = engine.deriveModelCapabilitySummary(flashProd, {
+    configuredMode: 'dynamic',
+    gate3a: { clampState: 'DYN' }
+  });
   assert.equal(flashDynCap.dynamicDefaultBudget, 983040);
   assert.equal(flashDynCap.effectiveDefaultBudget, 983040);
   assert.equal(flashDynCap.maxAdjustableTokens, 983040);
   assert.equal(flashDynCap.hasMetadata, true);
 
-  const flashStockCap = engine.deriveModelCapabilitySummary(flashProd, { configuredMode: 'default', gate3a: { clampState: 'ORIG' } });
-  assert.equal(flashStockCap.effectiveDefaultBudget, 256000, '未解锁时默认预算应诚实反映 256K 钳位');
+  const flashStockCap = engine.deriveModelCapabilitySummary(flashProd, {
+    configuredMode: 'default',
+    gate3a: { clampState: 'ORIG' }
+  });
+  assert.equal(
+    flashStockCap.effectiveDefaultBudget,
+    256000,
+    '未解锁时默认预算应诚实反映 256K 钳位'
+  );
 
   const hydroProd = {
     productKey: 'product:google:gemini-4-hydrogen',
     productLabel: 'Gemini 4 Hydrogen',
     vendor: 'Google',
-    members: [{ modelId: 'placeholder_m107', maxTokens: 1048576, maxOutputTokens: 262144, capabilitySource: 'get_available_models' }]
+    members: [
+      {
+        modelId: 'placeholder_m107',
+        maxTokens: 1048576,
+        maxOutputTokens: 262144,
+        capabilitySource: 'get_available_models'
+      }
+    ]
   };
   const hydroCap = engine.deriveModelCapabilitySummary(hydroProd, { configuredMode: 'dynamic' });
   assert.equal(hydroCap.maxAdjustableTokens, 786432);
@@ -870,7 +1035,9 @@ test('能力参考推导公式、超限评估、统一模式逐模型预测与�
       { modelId: 'claude_high', effort: 'High', maxTokens: 1000000, maxOutputTokens: 64000 }
     ]
   };
-  const multiCap = engine.deriveModelCapabilitySummary(multiTierProd, { configuredMode: 'dynamic' });
+  const multiCap = engine.deriveModelCapabilitySummary(multiTierProd, {
+    configuredMode: 'dynamic'
+  });
   assert.equal(multiCap.hasTierVariance, true);
   assert.equal(multiCap.tierDetails.length, 2);
 
@@ -880,7 +1047,9 @@ test('能力参考推导公式、超限评估、统一模式逐模型预测与�
     vendor: 'Anthropic',
     members: [{ modelId: 'claude_next_unknown', maxTokens: null, maxOutputTokens: null }]
   };
-  const unknownCap = engine.deriveModelCapabilitySummary(noMetaClaude, { configuredMode: 'dynamic' });
+  const unknownCap = engine.deriveModelCapabilitySummary(noMetaClaude, {
+    configuredMode: 'dynamic'
+  });
   assert.equal(unknownCap.hasMetadata, false);
   assert.equal(unknownCap.maxAdjustableTokens, null);
 
@@ -888,7 +1057,10 @@ test('能力参考推导公式、超限评估、统一模式逐模型预测与�
   assert.equal(overEv.exceedsModelLimit, true);
   assert.equal(overEv.adoptableTokens, 786432);
 
-  const lockEv = engine.evaluateLimitInput(512000, flashStockCap, { configuredMode: 'default', gate3a: { clampState: 'ORIG' } });
+  const lockEv = engine.evaluateLimitInput(512000, flashStockCap, {
+    configuredMode: 'default',
+    gate3a: { clampState: 'ORIG' }
+  });
   assert.equal(lockEv.requiresDynamicUnlock, true);
 
   const projs = engine.projectUnifiedBudgetForProducts(
@@ -927,7 +1099,10 @@ test('能力参考推导公式、超限评估、统一模式逐模型预测与�
 });
 
 test('端到端 UI 能力参考、按模型最大可用预设、超限不静默改写及“尚无本次验证”区分', async () => {
-  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
   const elemMap = new Map();
   let savePayloads = [];
   const makeEl = (id, tagName = 'DIV') => {
@@ -947,30 +1122,69 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
       textContent: '',
       innerHTML: '',
       classList: {
-        add: (...c) => c.forEach(x => classSet.add(x)),
-        remove: (...c) => c.forEach(x => classSet.delete(x)),
-        contains: c => classSet.has(c),
-        toggle: (c, f) => (f === undefined ? (classSet.has(c) ? classSet.delete(c) : classSet.add(c)) : (f ? classSet.add(c) : classSet.delete(c)))
+        add: (...c) => c.forEach((x) => classSet.add(x)),
+        remove: (...c) => c.forEach((x) => classSet.delete(x)),
+        contains: (c) => classSet.has(c),
+        toggle: (c, f) =>
+          f === undefined
+            ? classSet.has(c)
+              ? classSet.delete(c)
+              : classSet.add(c)
+            : f
+              ? classSet.add(c)
+              : classSet.delete(c)
       },
-      setAttribute(k, v) { this.attributes.set(k, String(v)); },
-      getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; },
-      removeAttribute(k) { this.attributes.delete(k); },
-      appendChild(c) { this.children.push(c); return c; },
-      replaceChildren(...n) { this.children = n; },
+      setAttribute(k, v) {
+        this.attributes.set(k, String(v));
+      },
+      getAttribute(k) {
+        return this.attributes.has(k) ? this.attributes.get(k) : null;
+      },
+      removeAttribute(k) {
+        this.attributes.delete(k);
+      },
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      },
+      replaceChildren(...n) {
+        this.children = n;
+      },
       remove() {},
-      addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
       removeEventListener() {},
-      click() { (listeners.get('click') || []).forEach(fn => fn({ target: this, preventDefault() {}, stopPropagation() {} })); },
-      trigger(type, ev = {}) { (listeners.get(type) || []).forEach(fn => fn({ preventDefault() {}, stopPropagation() {}, ...ev })); },
-      querySelector() { return null; },
+      click() {
+        (listeners.get('click') || []).forEach((fn) =>
+          fn({ target: this, preventDefault() {}, stopPropagation() {} })
+        );
+      },
+      trigger(type, ev = {}) {
+        (listeners.get(type) || []).forEach((fn) =>
+          fn({ preventDefault() {}, stopPropagation() {}, ...ev })
+        );
+      },
+      querySelector() {
+        return null;
+      },
       querySelectorAll(sel) {
         if (sel === '.ctx-preset-btn' && id === 'ctx-preset-grid') return this.children;
         return [];
       },
-      closest() { return null; },
-      contains(target) { return target === this; },
-      cloneNode() { return makeEl(null, this.tagName); },
-      getBoundingClientRect() { return { left: 100, top: 0, width: 120, height: 24 }; },
+      closest() {
+        return null;
+      },
+      contains(target) {
+        return target === this;
+      },
+      cloneNode() {
+        return makeEl(null, this.tagName);
+      },
+      getBoundingClientRect() {
+        return { left: 100, top: 0, width: 120, height: 24 };
+      },
       focus() {}
     };
     if (id) elemMap.set(id, obj);
@@ -978,14 +1192,34 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
   };
   const registerStaticIds = () => {
     const ids = [
-      'ctx-cap-window', 'ctx-cap-output', 'ctx-cap-model-max', 'ctx-cap-client-policy',
-      'ctx-cap-default', 'ctx-cap-range', 'ctx-cap-formula',
-      'ctx-ref-saved', 'ctx-ref-sent', 'ctx-ref-adopted', 'ctx-unified-projection',
-      'ctx-card-tier-caps-row', 'ctx-card-tier-caps', 'ctx-preset-modelmax-sub',
-      'ctx-preset-grid', 'ctx-custom-limit-input', 'ctx-limit-validation',
-      'btn-save-model-ctx', 'btn-reset-model-ctx', 'unlock-result-box', 'unlock-result-text',
-      'btn-ctx-mode-unified', 'btn-ctx-mode-per-model', 'ctx-model-select',
-      'ctx-card-saved', 'ctx-card-request', 'ctx-card-observed-budget', 'ctx-card-diagnosis'
+      'ctx-cap-window',
+      'ctx-cap-output',
+      'ctx-cap-model-max',
+      'ctx-cap-client-policy',
+      'ctx-cap-default',
+      'ctx-cap-range',
+      'ctx-cap-formula',
+      'ctx-ref-saved',
+      'ctx-ref-sent',
+      'ctx-ref-adopted',
+      'ctx-unified-projection',
+      'ctx-card-tier-caps-row',
+      'ctx-card-tier-caps',
+      'ctx-preset-modelmax-sub',
+      'ctx-preset-grid',
+      'ctx-custom-limit-input',
+      'ctx-limit-validation',
+      'btn-save-model-ctx',
+      'btn-reset-model-ctx',
+      'unlock-result-box',
+      'unlock-result-text',
+      'btn-ctx-mode-unified',
+      'btn-ctx-mode-per-model',
+      'ctx-model-select',
+      'ctx-card-saved',
+      'ctx-card-request',
+      'ctx-card-observed-budget',
+      'ctx-card-diagnosis'
     ];
     for (const id of ids) makeEl(id, id.includes('input') ? 'INPUT' : 'DIV');
     const grid = elemMap.get('ctx-preset-grid');
@@ -1020,8 +1254,23 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
   };
   const sandbox = {
     URL,
-    localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) || null; }, setItem(k, v) { this._m.set(k, String(v)); }, removeItem(k) { this._m.delete(k); } },
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/33333333-3333-4333-8333-333333333333' },
+    localStorage: {
+      _m: new Map(),
+      getItem(k) {
+        return this._m.get(k) || null;
+      },
+      setItem(k, v) {
+        this._m.set(k, String(v));
+      },
+      removeItem(k) {
+        this._m.delete(k);
+      }
+    },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/33333333-3333-4333-8333-333333333333'
+    },
     document: {
       documentElement: makeEl('html', 'HTML'),
       body: makeEl('body', 'BODY'),
@@ -1040,7 +1289,10 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
     __APP_CONFIG__: { csrfToken: 'test-csrf' },
     __AGContextMeterCore: core,
     contextMeterAPI: {
-      saveSettings: async (payload) => { savePayloads.push(payload); return { ok: true }; },
+      saveSettings: async (payload) => {
+        savePayloads.push(payload);
+        return { ok: true };
+      },
       getContextUnlockStatus: async () => ({
         ok: true,
         data: { status: 'patched_loaded', configuredMode: 'dynamic', gate3a: { clampState: 'DYN' } }
@@ -1057,7 +1309,12 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
     console
   };
   sandbox.WebSocket.prototype = { send() {} };
-  sandbox.XMLHttpRequest.prototype = { open() {}, setRequestHeader() {}, send() {}, addEventListener() {} };
+  sandbox.XMLHttpRequest.prototype = {
+    open() {},
+    setRequestHeader() {},
+    send() {},
+    addEventListener() {}
+  };
   sandbox.document.createElement = (tag) => {
     const n = makeEl(null, tag);
     n.attachShadow = () => shadowRoot;
@@ -1067,11 +1324,11 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
   sandbox.globalThis = sandbox;
 
   vm.runInNewContext(rendererCode, sandbox);
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
 
   const api = sandbox.__AGContextMeter;
   api.switchContextTabForTest('models');
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
 
   const hydroCfg = {
     modelId: 'MODEL_PLACEHOLDER_M107',
@@ -1096,7 +1353,7 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
     { model: 'Gemini 4 Hydrogen', modelId: 'MODEL_PLACEHOLDER_M107', status: 'pending' },
     [hydroCfg, smallModelCfg].map(collector.sanitizeCascadeModelConfig)
   );
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(elemMap.get('ctx-cap-window').textContent, '1,048,576 tokens');
   assert.equal(elemMap.get('ctx-cap-output').textContent, '262,144 tokens');
@@ -1105,12 +1362,12 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
   assert.equal(elemMap.get('ctx-ref-adopted').textContent, '尚无本次验证');
 
   const grid = elemMap.get('ctx-preset-grid');
-  const modelMaxBtn = grid.children.find(b => b.getAttribute('data-ctx-mode') === 'model_max');
+  const modelMaxBtn = grid.children.find((b) => b.getAttribute('data-ctx-mode') === 'model_max');
   assert.equal(modelMaxBtn.disabled, false);
   grid.trigger('click', { target: { closest: () => modelMaxBtn } });
   assert.equal(elemMap.get('ctx-custom-limit-input').value, '786432');
   elemMap.get('btn-save-model-ctx').click();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(savePayloads.at(-1).contextPreference.limitTokens, 786432);
 
   const inputEl = elemMap.get('ctx-custom-limit-input');
@@ -1118,22 +1375,24 @@ test('端到端 UI 能力参考、按模型最大可用预设、超限不静默�
   inputEl.trigger('input');
   const prevSaveCount = savePayloads.length;
   elemMap.get('btn-save-model-ctx').click();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(savePayloads.length, prevSaveCount, '单模型超限时严禁静默修改或虚假保存');
   assert.match(elemMap.get('unlock-result-text').innerHTML, /786,432/);
 
   elemMap.get('ctx-model-select').value = 'product:other:small-model-200k';
-  elemMap.get('ctx-model-select').trigger('change', { target: { value: 'product:other:small-model-200k' } });
-  await new Promise(resolve => setImmediate(resolve));
-  const p256Btn = grid.children.find(b => b.getAttribute('data-ctx-limit') === '256000');
-  const p512Btn = grid.children.find(b => b.getAttribute('data-ctx-limit') === '512000');
-  const p128Btn = grid.children.find(b => b.getAttribute('data-ctx-limit') === '128000');
+  elemMap
+    .get('ctx-model-select')
+    .trigger('change', { target: { value: 'product:other:small-model-200k' } });
+  await new Promise((resolve) => setImmediate(resolve));
+  const p256Btn = grid.children.find((b) => b.getAttribute('data-ctx-limit') === '256000');
+  const p512Btn = grid.children.find((b) => b.getAttribute('data-ctx-limit') === '512000');
+  const p128Btn = grid.children.find((b) => b.getAttribute('data-ctx-limit') === '128000');
   assert.equal(p256Btn.disabled, true);
   assert.equal(p512Btn.disabled, true);
   assert.equal(p128Btn.disabled, false);
 
   api.setContextScopeModeForTest('unified');
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(modelMaxBtn.disabled, true);
 
   api.dispose();
@@ -1168,7 +1427,11 @@ test('能力参考、预设校验与统一模式预测在 default / fixed 不同
   };
   const products = [flashProduct, hydroProduct];
 
-  const statusDefault = { status: 'not_patched', configuredMode: 'default', gate3a: { clampState: 'ORIG' } };
+  const statusDefault = {
+    status: 'not_patched',
+    configuredMode: 'default',
+    gate3a: { clampState: 'ORIG' }
+  };
   const capDefault = engine.deriveModelCapabilitySummary(flashProduct, statusDefault);
   assert.equal(capDefault.modelTheoreticalMaxTokens, 983040);
   assert.equal(capDefault.currentClientLimitTokens, 256000);
@@ -1184,13 +1447,21 @@ test('能力参考、预设校验与统一模式预测在 default / fixed 不同
   assert.equal(evalDef512.requiresDynamicUnlock, true);
   assert.equal(evalDef512.adoptableTokens, 256000);
 
-  const projDef512 = engine.projectUnifiedBudgetForProducts({ mode: 'fixed', limitTokens: 512000 }, products, statusDefault);
+  const projDef512 = engine.projectUnifiedBudgetForProducts(
+    { mode: 'fixed', limitTokens: 512000 },
+    products,
+    statusDefault
+  );
   assert.equal(projDef512[0].outcome, 'exceeds_client_policy');
   assert.equal(projDef512[0].projectedTokens, 256000);
   assert.equal(projDef512[1].outcome, 'exceeds_client_policy');
   assert.equal(projDef512[1].projectedTokens, 256000);
 
-  const statusFixed128 = { status: 'patched_loaded', configuredMode: 'fixed', configuredLimitTokens: 128000 };
+  const statusFixed128 = {
+    status: 'patched_loaded',
+    configuredMode: 'fixed',
+    configuredLimitTokens: 128000
+  };
   const capFixed128 = engine.deriveModelCapabilitySummary(flashProduct, statusFixed128);
   assert.equal(capFixed128.modelTheoreticalMaxTokens, 983040);
   assert.equal(capFixed128.currentClientLimitTokens, 128000);
@@ -1200,32 +1471,60 @@ test('能力参考、预设校验与统一模式预测在 default / fixed 不同
   const evalFix128_512 = engine.evaluateLimitInput(512000, capFixed128, statusFixed128);
   assert.equal(evalFix128_512.exceedsClientPolicy, true);
   assert.equal(evalFix128_512.adoptableTokens, 128000);
-  assert.ok(evalFix128_512.warnings.some(w => w.code === 'exceeds_fixed_client_limit' && w.fixedCap === 128000));
-  const projFix128_512 = engine.projectUnifiedBudgetForProducts({ mode: 'fixed', limitTokens: 512000 }, [flashProduct], statusFixed128);
+  assert.ok(
+    evalFix128_512.warnings.some(
+      (w) => w.code === 'exceeds_fixed_client_limit' && w.fixedCap === 128000
+    )
+  );
+  const projFix128_512 = engine.projectUnifiedBudgetForProducts(
+    { mode: 'fixed', limitTokens: 512000 },
+    [flashProduct],
+    statusFixed128
+  );
   assert.equal(projFix128_512[0].outcome, 'exceeds_client_policy');
   assert.equal(projFix128_512[0].projectedTokens, 128000);
 
-  const statusFixed600 = { status: 'patched_loaded', configuredMode: 'fixed', configuredLimitTokens: 600000 };
+  const statusFixed600 = {
+    status: 'patched_loaded',
+    configuredMode: 'fixed',
+    configuredLimitTokens: 600000
+  };
   const capFixed600 = engine.deriveModelCapabilitySummary(flashProduct, statusFixed600);
   assert.equal(capFixed600.currentClientLimitTokens, 600000);
   assert.equal(capFixed600.effectiveDefaultBudget, 600000);
   assert.equal(capFixed600.maxAdjustableTokens, 600000);
   assert.equal(capFixed600.rangeMax, 600000);
-  const projFix600_512 = engine.projectUnifiedBudgetForProducts({ mode: 'fixed', limitTokens: 512000 }, [flashProduct], statusFixed600);
+  const projFix600_512 = engine.projectUnifiedBudgetForProducts(
+    { mode: 'fixed', limitTokens: 512000 },
+    [flashProduct],
+    statusFixed600
+  );
   assert.equal(projFix600_512[0].outcome, 'exact');
   assert.equal(projFix600_512[0].projectedTokens, 512000);
-  const projFix600_700 = engine.projectUnifiedBudgetForProducts({ mode: 'fixed', limitTokens: 700000 }, [flashProduct], statusFixed600);
+  const projFix600_700 = engine.projectUnifiedBudgetForProducts(
+    { mode: 'fixed', limitTokens: 700000 },
+    [flashProduct],
+    statusFixed600
+  );
   assert.equal(projFix600_700[0].outcome, 'exceeds_client_policy');
   assert.equal(projFix600_700[0].projectedTokens, 600000);
 
-  const statusFixed1200 = { status: 'patched_loaded', configuredMode: 'fixed', configuredLimitTokens: 1200000 };
+  const statusFixed1200 = {
+    status: 'patched_loaded',
+    configuredMode: 'fixed',
+    configuredLimitTokens: 1200000
+  };
   const capFixed1200 = engine.deriveModelCapabilitySummary(flashProduct, statusFixed1200);
   assert.equal(capFixed1200.currentClientLimitTokens, 1200000);
   assert.equal(capFixed1200.effectiveDefaultBudget, 983040);
   assert.equal(capFixed1200.maxAdjustableTokens, 983040);
   assert.equal(capFixed1200.rangeMax, 983040);
 
-  const statusDynamic = { status: 'patched_loaded', configuredMode: 'dynamic', gate3a: { clampState: 'DYN' } };
+  const statusDynamic = {
+    status: 'patched_loaded',
+    configuredMode: 'dynamic',
+    gate3a: { clampState: 'DYN' }
+  };
   const capDynamicFlash = engine.deriveModelCapabilitySummary(flashProduct, statusDynamic);
   assert.equal(capDynamicFlash.modelTheoreticalMaxTokens, 983040);
   assert.equal(capDynamicFlash.dynamicDefaultBudget, 983040);
@@ -1235,7 +1534,11 @@ test('能力参考、预设校验与统一模式预测在 default / fixed 不同
   assert.equal(capDynamicHydro.modelTheoreticalMaxTokens, 786432);
   assert.equal(capDynamicHydro.effectiveDefaultBudget, 786432);
   assert.equal(capDynamicHydro.maxAdjustableTokens, 786432);
-  const projDyn900 = engine.projectUnifiedBudgetForProducts({ mode: 'fixed', limitTokens: 900000 }, products, statusDynamic);
+  const projDyn900 = engine.projectUnifiedBudgetForProducts(
+    { mode: 'fixed', limitTokens: 900000 },
+    products,
+    statusDynamic
+  );
   assert.equal(projDyn900[0].outcome, 'exact');
   assert.equal(projDyn900[0].projectedTokens, 900000);
   assert.equal(projDyn900[1].outcome, 'clamped_to_model_max');
@@ -1243,18 +1546,54 @@ test('能力参考、预设校验与统一模式预测在 default / fixed 不同
 
   const unresolvedCases = [
     { input: null, expectedOutcome: 'unknown_policy', expectedState: 'unknown' },
-    { input: { status: 'partial_match', configuredMode: 'partial' }, expectedOutcome: 'partial_policy_unconfirmed', expectedState: 'partial' },
-    { input: { status: 'patched_pending_restart', configuredMode: 'dynamic', runtimeEvidence: { restartDetected: false } }, expectedOutcome: 'pending_restart_unconfirmed', expectedState: 'pending_restart' },
-    { input: { status: 'patched_loaded', configuredMode: 'dynamic', runtimeEvidence: { restartDetected: false } }, expectedOutcome: 'pending_restart_unconfirmed', expectedState: 'pending_restart' },
-    { input: { status: 'patched_runtime_unconfirmed', configuredMode: 'fixed', configuredLimitTokens: 600000 }, expectedOutcome: 'runtime_unconfirmed', expectedState: 'runtime_unconfirmed' }
+    {
+      input: { status: 'partial_match', configuredMode: 'partial' },
+      expectedOutcome: 'partial_policy_unconfirmed',
+      expectedState: 'partial'
+    },
+    {
+      input: {
+        status: 'patched_pending_restart',
+        configuredMode: 'dynamic',
+        runtimeEvidence: { restartDetected: false }
+      },
+      expectedOutcome: 'pending_restart_unconfirmed',
+      expectedState: 'pending_restart'
+    },
+    {
+      input: {
+        status: 'patched_loaded',
+        configuredMode: 'dynamic',
+        runtimeEvidence: { restartDetected: false }
+      },
+      expectedOutcome: 'pending_restart_unconfirmed',
+      expectedState: 'pending_restart'
+    },
+    {
+      input: {
+        status: 'patched_runtime_unconfirmed',
+        configuredMode: 'fixed',
+        configuredLimitTokens: 600000
+      },
+      expectedOutcome: 'runtime_unconfirmed',
+      expectedState: 'runtime_unconfirmed'
+    }
   ];
   for (const c of unresolvedCases) {
     const capUnres = engine.deriveModelCapabilitySummary(flashProduct, c.input);
-    assert.equal(capUnres.modelTheoreticalMaxTokens, 983040, `保留模型理论参考: ${c.expectedState}`);
+    assert.equal(
+      capUnres.modelTheoreticalMaxTokens,
+      983040,
+      `保留模型理论参考: ${c.expectedState}`
+    );
     assert.equal(capUnres.runtimePolicy.policyKnown, false);
     assert.equal(capUnres.runtimePolicy.runtimeState, c.expectedState);
     assert.equal(capUnres.currentClientLimitTokens, null);
-    assert.equal(capUnres.effectiveDefaultBudget, null, `未知/未确认态绝不能误报默认预算: ${c.expectedState}`);
+    assert.equal(
+      capUnres.effectiveDefaultBudget,
+      null,
+      `未知/未确认态绝不能误报默认预算: ${c.expectedState}`
+    );
     assert.equal(capUnres.maxAdjustableTokens, null);
     assert.equal(capUnres.rangeMax, null);
 
@@ -1262,17 +1601,38 @@ test('能力参考、预设校验与统一模式预测在 default / fixed 不同
     assert.equal(evalUnres.ok, true);
     assert.equal(evalUnres.policyKnown, false);
     assert.equal(evalUnres.adoptableTokens, null);
-    assert.ok(evalUnres.warnings.some(w => w.code === 'unconfirmed_runtime_policy' && w.runtimeState === c.expectedState));
+    assert.ok(
+      evalUnres.warnings.some(
+        (w) => w.code === 'unconfirmed_runtime_policy' && w.runtimeState === c.expectedState
+      )
+    );
 
-    const projUnres = engine.projectUnifiedBudgetForProducts({ mode: 'fixed', limitTokens: 512000 }, products, c.input);
+    const projUnres = engine.projectUnifiedBudgetForProducts(
+      { mode: 'fixed', limitTokens: 512000 },
+      products,
+      c.input
+    );
     assert.equal(projUnres[0].outcome, c.expectedOutcome);
     assert.equal(projUnres[0].projectedTokens, null);
   }
 });
 
 test('端到端 UI 一致性回归：fixed(128K) 与磁盘待重启态下参考卡、最大可用按钮、自定义提示及统一预测规则完全同步且无禁用词', async () => {
-  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
-  const forbiddenTerms = ['共享后端', '动态透传', 'Gate', 'sidecar', 'PE 指纹', '补丁', '二进制', 'language_server', 'manifest'];
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
+  const forbiddenTerms = [
+    '共享后端',
+    '动态透传',
+    'Gate',
+    'sidecar',
+    'PE 指纹',
+    '补丁',
+    '二进制',
+    'language_server',
+    'manifest'
+  ];
 
   async function mountWithUnlockStatus(unlockStatus) {
     const elemMap = new Map();
@@ -1294,45 +1654,110 @@ test('端到端 UI 一致性回归：fixed(128K) 与磁盘待重启态下参考�
         attributes: new Map(),
         classList: {
           _s: new Set(),
-          add(...cls) { cls.forEach(c => this._s.add(c)); },
-          remove(...cls) { cls.forEach(c => this._s.delete(c)); },
-          contains(c) { return this._s.has(c); },
-          toggle(c, f) { f === undefined ? (this._s.has(c) ? this._s.delete(c) : this._s.add(c)) : (f ? this._s.add(c) : this._s.delete(c)); }
+          add(...cls) {
+            cls.forEach((c) => this._s.add(c));
+          },
+          remove(...cls) {
+            cls.forEach((c) => this._s.delete(c));
+          },
+          contains(c) {
+            return this._s.has(c);
+          },
+          toggle(c, f) {
+            f === undefined
+              ? this._s.has(c)
+                ? this._s.delete(c)
+                : this._s.add(c)
+              : f
+                ? this._s.add(c)
+                : this._s.delete(c);
+          }
         },
-        setAttribute(k, v) { this.attributes.set(k, String(v)); },
-        getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; },
-        removeAttribute(k) { this.attributes.delete(k); },
-        appendChild(c) { this.children.push(c); return c; },
-        replaceChildren(...n) { this.children = n; },
+        setAttribute(k, v) {
+          this.attributes.set(k, String(v));
+        },
+        getAttribute(k) {
+          return this.attributes.has(k) ? this.attributes.get(k) : null;
+        },
+        removeAttribute(k) {
+          this.attributes.delete(k);
+        },
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        },
+        replaceChildren(...n) {
+          this.children = n;
+        },
         remove() {},
-        addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
+        addEventListener(type, fn) {
+          if (!listeners.has(type)) listeners.set(type, []);
+          listeners.get(type).push(fn);
+        },
         removeEventListener() {},
-        click() { (listeners.get('click') || []).forEach(fn => fn({ target: this, preventDefault() {}, stopPropagation() {} })); },
-        trigger(type, ev = {}) { (listeners.get(type) || []).forEach(fn => fn({ preventDefault() {}, stopPropagation() {}, ...ev })); },
-        querySelector() { return null; },
+        click() {
+          (listeners.get('click') || []).forEach((fn) =>
+            fn({ target: this, preventDefault() {}, stopPropagation() {} })
+          );
+        },
+        trigger(type, ev = {}) {
+          (listeners.get(type) || []).forEach((fn) =>
+            fn({ preventDefault() {}, stopPropagation() {}, ...ev })
+          );
+        },
+        querySelector() {
+          return null;
+        },
         querySelectorAll(sel) {
           if (sel === '.ctx-preset-btn' && id === 'ctx-preset-grid') return this.children;
           return [];
         },
-        closest() { return null; },
-        contains(t) { return t === this; },
-        cloneNode() { return makeEl(null, this.tagName); },
-        getBoundingClientRect() { return { left: 100, top: 0, width: 120, height: 24 }; },
+        closest() {
+          return null;
+        },
+        contains(t) {
+          return t === this;
+        },
+        cloneNode() {
+          return makeEl(null, this.tagName);
+        },
+        getBoundingClientRect() {
+          return { left: 100, top: 0, width: 120, height: 24 };
+        },
         focus() {}
       };
       if (id) elemMap.set(id, obj);
       return obj;
     };
     const ids = [
-      'ctx-cap-window', 'ctx-cap-output', 'ctx-cap-model-max', 'ctx-cap-client-policy',
-      'ctx-cap-default', 'ctx-cap-range', 'ctx-cap-formula',
-      'ctx-ref-saved', 'ctx-ref-sent', 'ctx-ref-adopted', 'ctx-unified-projection',
-      'ctx-preset-modelmax-sub', 'ctx-preset-grid', 'ctx-custom-limit-input', 'ctx-limit-validation',
-      'btn-save-model-ctx', 'ctx-model-select', 'ctx-card-client', 'ctx-card-client-tag'
+      'ctx-cap-window',
+      'ctx-cap-output',
+      'ctx-cap-model-max',
+      'ctx-cap-client-policy',
+      'ctx-cap-default',
+      'ctx-cap-range',
+      'ctx-cap-formula',
+      'ctx-ref-saved',
+      'ctx-ref-sent',
+      'ctx-ref-adopted',
+      'ctx-unified-projection',
+      'ctx-preset-modelmax-sub',
+      'ctx-preset-grid',
+      'ctx-custom-limit-input',
+      'ctx-limit-validation',
+      'btn-save-model-ctx',
+      'ctx-model-select',
+      'ctx-card-client',
+      'ctx-card-client-tag'
     ];
     for (const id of ids) makeEl(id, id.includes('input') ? 'INPUT' : 'DIV');
     const grid = elemMap.get('ctx-preset-grid');
-    for (const p of [{ mode: 'default', limit: '' }, { mode: 'fixed', limit: '128000' }, { mode: 'fixed', limit: '512000' }, { mode: 'model_max', limit: '' }]) {
+    for (const p of [
+      { mode: 'default', limit: '' },
+      { mode: 'fixed', limit: '128000' },
+      { mode: 'fixed', limit: '512000' },
+      { mode: 'model_max', limit: '' }
+    ]) {
       const b = makeEl(null, 'BUTTON');
       b.className = 'ctx-preset-btn';
       b.dataset = { ctxMode: p.mode, ctxLimit: p.limit };
@@ -1351,8 +1776,23 @@ test('端到端 UI 一致性回归：fixed(128K) 与磁盘待重启态下参考�
     };
     const sandbox = {
       URL,
-      localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) || null; }, setItem(k, v) { this._m.set(k, String(v)); }, removeItem(k) { this._m.delete(k); } },
-      location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/44444444-4444-4444-8444-444444444444' },
+      localStorage: {
+        _m: new Map(),
+        getItem(k) {
+          return this._m.get(k) || null;
+        },
+        setItem(k, v) {
+          this._m.set(k, String(v));
+        },
+        removeItem(k) {
+          this._m.delete(k);
+        }
+      },
+      location: {
+        protocol: 'https:',
+        hostname: '127.0.0.1',
+        pathname: '/c/44444444-4444-4444-8444-444444444444'
+      },
       document: {
         documentElement: makeEl('html', 'HTML'),
         body: makeEl('body', 'BODY'),
@@ -1375,12 +1815,27 @@ test('端到端 UI 一致性回归：fixed(128K) 与磁盘待重启态下参考�
         saveSettings: async () => ({ ok: true }),
         getContextUnlockStatus: async () => ({ ok: true, data: unlockStatus })
       },
-      setTimeout, clearTimeout, setInterval: () => 1, clearInterval: () => {},
-      AbortController, TextEncoder, TextDecoder, console
+      setTimeout,
+      clearTimeout,
+      setInterval: () => 1,
+      clearInterval: () => {},
+      AbortController,
+      TextEncoder,
+      TextDecoder,
+      console
     };
     sandbox.WebSocket.prototype = { send() {} };
-    sandbox.XMLHttpRequest.prototype = { open() {}, setRequestHeader() {}, send() {}, addEventListener() {} };
-    sandbox.document.createElement = (tag) => { const n = makeEl(null, tag); n.attachShadow = () => shadowRoot; return n; };
+    sandbox.XMLHttpRequest.prototype = {
+      open() {},
+      setRequestHeader() {},
+      send() {},
+      addEventListener() {}
+    };
+    sandbox.document.createElement = (tag) => {
+      const n = makeEl(null, tag);
+      n.attachShadow = () => shadowRoot;
+      return n;
+    };
     sandbox.window = sandbox;
     sandbox.globalThis = sandbox;
     vm.runInNewContext(rendererCode, sandbox);
@@ -1388,44 +1843,57 @@ test('端到端 UI 一致性回归：fixed(128K) 与磁盘待重启态下参考�
     api.switchContextTabForTest('models');
     api.setContextLatestForTest(
       { model: 'Gemini 3.8 Flash', modelId: 'MODEL_PLACEHOLDER_M37', status: 'pending' },
-      [{
-        modelId: 'MODEL_PLACEHOLDER_M37',
-        modelOrAlias: { model: 'MODEL_PLACEHOLDER_M37' },
-        label: 'Gemini 3.8 Flash',
-        maxTokens: 1048576,
-        maxOutputTokens: 65536,
-        capabilitySource: 'get_available_models',
-        isHistorical: false
-      }].map(collector.sanitizeCascadeModelConfig)
+      [
+        {
+          modelId: 'MODEL_PLACEHOLDER_M37',
+          modelOrAlias: { model: 'MODEL_PLACEHOLDER_M37' },
+          label: 'Gemini 3.8 Flash',
+          maxTokens: 1048576,
+          maxOutputTokens: 65536,
+          capabilitySource: 'get_available_models',
+          isHistorical: false
+        }
+      ].map(collector.sanitizeCascadeModelConfig)
     );
-    await new Promise(resolve => setImmediate(resolve));
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     return { api, elemMap, grid };
   }
 
-  const a = await mountWithUnlockStatus({ status: 'patched_loaded', configuredMode: 'fixed', configuredLimitTokens: 128000 });
+  const a = await mountWithUnlockStatus({
+    status: 'patched_loaded',
+    configuredMode: 'fixed',
+    configuredLimitTokens: 128000
+  });
   assert.equal(a.elemMap.get('ctx-cap-model-max').textContent, '983,040 tokens');
   assert.match(a.elemMap.get('ctx-cap-client-policy').textContent, /128,000/);
   assert.match(a.elemMap.get('ctx-cap-default').textContent, /128,000 tokens/);
   assert.equal(a.elemMap.get('ctx-cap-range').textContent, '16,384 – 128,000 tokens');
-  const maxBtnA = a.grid.children.find(b => b.getAttribute('data-ctx-mode') === 'model_max');
+  const maxBtnA = a.grid.children.find((b) => b.getAttribute('data-ctx-mode') === 'model_max');
   assert.equal(maxBtnA.disabled, false);
-  const p512A = a.grid.children.find(b => b.getAttribute('data-ctx-limit') === '512000');
+  const p512A = a.grid.children.find((b) => b.getAttribute('data-ctx-limit') === '512000');
   assert.equal(p512A.disabled, false, '超出固定客户端策略但未超模型理论上限时仍可选以提示警告');
   a.grid.trigger('click', { target: { closest: () => p512A } });
   assert.match(a.elemMap.get('ctx-limit-validation').textContent, /128,000/);
   a.api.setContextScopeModeForTest('unified');
-  await new Promise(resolve => setImmediate(resolve));
-  const projTextA = a.elemMap.get('ctx-unified-projection').children.map(c => c.textContent || c.children.map(x => x.textContent).join(' ')).join('\n');
+  await new Promise((resolve) => setImmediate(resolve));
+  const projTextA = a.elemMap
+    .get('ctx-unified-projection')
+    .children.map((c) => c.textContent || c.children.map((x) => x.textContent).join(' '))
+    .join('\n');
   assert.match(projTextA, /128,000/);
   a.api.dispose();
 
-  const b = await mountWithUnlockStatus({ status: 'patched_pending_restart', configuredMode: 'dynamic', runtimeEvidence: { restartDetected: false } });
+  const b = await mountWithUnlockStatus({
+    status: 'patched_pending_restart',
+    configuredMode: 'dynamic',
+    runtimeEvidence: { restartDetected: false }
+  });
   assert.equal(b.elemMap.get('ctx-cap-model-max').textContent, '983,040 tokens');
   assert.match(b.elemMap.get('ctx-cap-client-policy').textContent, /待重启/);
   assert.match(b.elemMap.get('ctx-cap-default').textContent, /未知/);
   assert.match(b.elemMap.get('ctx-cap-range').textContent, /运行策略未知/);
-  const maxBtnB = b.grid.children.find(bEl => bEl.getAttribute('data-ctx-mode') === 'model_max');
+  const maxBtnB = b.grid.children.find((bEl) => bEl.getAttribute('data-ctx-mode') === 'model_max');
   assert.equal(maxBtnB.disabled, true, '运行态待重启未确认时禁用按模型最大可用按钮');
   const inputB = b.elemMap.get('ctx-custom-limit-input');
   inputB.value = '512000';
@@ -1484,7 +1952,11 @@ test('v0.8.3 回归 14: scan 降级快照防假确认、恢复默认与失败改
     activeConvId: convoId,
     now: 2600
   });
-  assert.equal(sWait.status, 'dispatched_pending_confirm', '缺少 callId 且步数未增的旧预算扫描不得误判为 mismatch 或 confirmed');
+  assert.equal(
+    sWait.status,
+    'dispatched_pending_confirm',
+    '缺少 callId 且步数未增的旧预算扫描不得误判为 mismatch 或 confirmed'
+  );
 
   tracker.recordObservation({
     convoId,
@@ -1586,7 +2058,10 @@ test('v0.8.3 回归 14: scan 降级快照防假确认、恢复默认与失败改
     errorMessage: 'HTTP 500',
     timestamp: 3800
   });
-  tracker.updateDispatchStatus(failedRec.dispatchId, { status: 'send_failed', errorMessage: 'HTTP 500' });
+  tracker.updateDispatchStatus(failedRec.dispatchId, {
+    status: 'send_failed',
+    errorMessage: 'HTTP 500'
+  });
   const sChangedAfterFail = tracker.evaluateStatus({
     product: prod,
     scopeMode: 'per_model',
@@ -1607,23 +2082,37 @@ test('v0.8.3 回归 15: meter-renderer 部分档位不可用不误杀整产品�
     const attrs = new Map();
     const listeners = new Map();
     const node = {
-      id, tagName, children: [], hidden: false, disabled: false, textContent: '', innerHTML: '', value: '', title: '', placeholder: '',
+      id,
+      tagName,
+      children: [],
+      hidden: false,
+      disabled: false,
+      textContent: '',
+      innerHTML: '',
+      value: '',
+      title: '',
+      placeholder: '',
       classList: {
-        add: (...c) => c.forEach(x => classSet.add(x)),
-        remove: (...c) => c.forEach(x => classSet.delete(x)),
-        contains: c => classSet.has(c)
+        add: (...c) => c.forEach((x) => classSet.add(x)),
+        remove: (...c) => c.forEach((x) => classSet.delete(x)),
+        contains: (c) => classSet.has(c)
       },
       setAttribute: (k, v) => attrs.set(k, String(v)),
-      getAttribute: k => (attrs.has(k) ? attrs.get(k) : null),
-      removeAttribute: k => attrs.delete(k),
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      removeAttribute: (k) => attrs.delete(k),
       addEventListener: (ev, fn) => {
         if (!listeners.has(ev)) listeners.set(ev, []);
         listeners.get(ev).push(fn);
       },
-      appendChild: c => { node.children.push(c); return c; },
-      replaceChildren: (...nodes) => { node.children = nodes; },
+      appendChild: (c) => {
+        node.children.push(c);
+        return c;
+      },
+      replaceChildren: (...nodes) => {
+        node.children = nodes;
+      },
       closest: () => null,
-      contains: t => t === node,
+      contains: (t) => t === node,
       cloneNode: () => makeEl(null, tagName),
       getBoundingClientRect: () => ({ left: 100, top: 0, width: 120, height: 24 }),
       querySelector: () => null,
@@ -1638,15 +2127,30 @@ test('v0.8.3 回归 15: meter-renderer 部分档位不可用不误杀整产品�
   makeEl('ctx-compact-saved', 'DIV');
   makeEl('ctx-model-list', 'DIV');
   const shadowRoot = {
-    getElementById: id => elemMap.get(id) || makeEl(id),
+    getElementById: (id) => elemMap.get(id) || makeEl(id),
     querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener: () => {}
   };
   const sandbox = {
     URL,
-    localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) || null; }, setItem(k, v) { this._m.set(k, String(v)); }, removeItem(k) { this._m.delete(k); } },
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/66666666-6666-4666-8666-666666666666' },
+    localStorage: {
+      _m: new Map(),
+      getItem(k) {
+        return this._m.get(k) || null;
+      },
+      setItem(k, v) {
+        this._m.set(k, String(v));
+      },
+      removeItem(k) {
+        this._m.delete(k);
+      }
+    },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/66666666-6666-4666-8666-666666666666'
+    },
     document: {
       documentElement: makeEl('html', 'HTML'),
       body: makeEl('body', 'BODY'),
@@ -1655,7 +2159,11 @@ test('v0.8.3 回归 15: meter-renderer 部分档位不可用不误杀整产品�
       querySelector: () => null,
       addEventListener() {},
       removeEventListener() {},
-      createElement: (tag) => { const n = makeEl(null, tag); n.attachShadow = () => shadowRoot; return n; },
+      createElement: (tag) => {
+        const n = makeEl(null, tag);
+        n.attachShadow = () => shadowRoot;
+        return n;
+      },
       hidden: false
     },
     matchMedia: () => ({ matches: true, addEventListener() {} }),
@@ -1670,13 +2178,27 @@ test('v0.8.3 回归 15: meter-renderer 部分档位不可用不误杀整产品�
     },
     contextMeterAPI: {
       saveSettings: async () => ({ ok: true }),
-      getContextUnlockStatus: async () => ({ ok: true, data: { status: 'patched_loaded', configuredMode: 'dynamic' } })
+      getContextUnlockStatus: async () => ({
+        ok: true,
+        data: { status: 'patched_loaded', configuredMode: 'dynamic' }
+      })
     },
-    setTimeout, clearTimeout, setInterval: () => 1, clearInterval: () => {},
-    AbortController, TextEncoder, TextDecoder, console
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    AbortController,
+    TextEncoder,
+    TextDecoder,
+    console
   };
   sandbox.WebSocket.prototype = { send() {} };
-  sandbox.XMLHttpRequest.prototype = { open() {}, setRequestHeader() {}, send() {}, addEventListener() {} };
+  sandbox.XMLHttpRequest.prototype = {
+    open() {},
+    setRequestHeader() {},
+    send() {},
+    addEventListener() {}
+  };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.runInNewContext(rendererCode, sandbox);
@@ -1715,36 +2237,59 @@ test('v0.8.3 回归 15: meter-renderer 部分档位不可用不误杀整产品�
       }
     ].map(collector.sanitizeCascadeModelConfig)
   );
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   const compactSavedEl = elemMap.get('ctx-compact-saved');
-  assert.equal(compactSavedEl.textContent.includes('512'), false, '当前模型未确认时不得借用首模型保存的 512K 展示');
+  assert.equal(
+    compactSavedEl.textContent.includes('512'),
+    false,
+    '当前模型未确认时不得借用首模型保存的 512K 展示'
+  );
 
   api.switchContextTabForTest('models');
   const listEl = elemMap.get('ctx-model-list');
   const flatText = JSON.stringify(listEl.children);
   const flashRowMatch = listEl.children
-    .flatMap(g => g.children || [])
-    .find(r => typeof r.getAttribute === 'function' && r.getAttribute('data-product-key')?.includes('gemini-3.8-flash'));
+    .flatMap((g) => g.children || [])
+    .find(
+      (r) =>
+        typeof r.getAttribute === 'function' &&
+        r.getAttribute('data-product-key')?.includes('gemini-3.8-flash')
+    );
   assert.ok(flashRowMatch, 'Gemini 3.8 Flash 产品行应存在');
-  assert.equal(flashRowMatch.className.includes('is-unavailable'), false, '仅有部分档位不可用时整产品不应标记 is-unavailable');
+  assert.equal(
+    flashRowMatch.className.includes('is-unavailable'),
+    false,
+    '仅有部分档位不可用时整产品不应标记 is-unavailable'
+  );
   assert.equal(flatText.includes('不可用'), false, '不应把整个 Gemini 3.8 Flash 打上不可用标签');
   api.dispose();
 });
 
 test('v0.8.3 回归 16: plugin.json 与 package.json 版本统一，且原位卸载不残留 meter-enhance.js', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-  const pluginManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugin.json'), 'utf8'));
+  const pluginManifest = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'plugin.json'), 'utf8')
+  );
   assert.equal(pluginManifest.version, pkg.version, 'plugin.json 版本必须与 package.json 一致');
 
   const restoreSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'restore.js'), 'utf8');
-  assert.ok(restoreSrc.includes("'meter-enhance.js'"), 'restore.js additions 必须包含 meter-enhance.js 避免原位卸载残留');
+  assert.ok(
+    restoreSrc.includes("'meter-enhance.js'"),
+    'restore.js additions 必须包含 meter-enhance.js 避免原位卸载残留'
+  );
 });
 
 test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings 冷启动恢复与防慢返回覆盖及跨冷启动持久化', async () => {
-  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-elv81-state-'));
   try {
-    const createHttpSandbox = (initialSettings, { onSave, slowGetSettingsDelayMs = 0, slowGetSettingsPayload = null } = {}) => {
+    const createHttpSandbox = (
+      initialSettings,
+      { onSave, slowGetSettingsDelayMs = 0, slowGetSettingsPayload = null } = {}
+    ) => {
       const elemMap = new Map();
       const listenerMap = new Map();
       const makeEl = (id = null, tagName = 'DIV') => {
@@ -1752,15 +2297,24 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
         const attrs = new Map();
         const listeners = new Map();
         const node = {
-          id, tagName, children: [], hidden: false, disabled: false, textContent: '', innerHTML: '', value: '', title: '', placeholder: '',
+          id,
+          tagName,
+          children: [],
+          hidden: false,
+          disabled: false,
+          textContent: '',
+          innerHTML: '',
+          value: '',
+          title: '',
+          placeholder: '',
           classList: {
-            add: (...c) => c.forEach(x => classSet.add(x)),
-            remove: (...c) => c.forEach(x => classSet.delete(x)),
-            contains: c => classSet.has(c)
+            add: (...c) => c.forEach((x) => classSet.add(x)),
+            remove: (...c) => c.forEach((x) => classSet.delete(x)),
+            contains: (c) => classSet.has(c)
           },
           setAttribute: (k, v) => attrs.set(k, String(v)),
-          getAttribute: k => (attrs.has(k) ? attrs.get(k) : null),
-          removeAttribute: k => attrs.delete(k),
+          getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+          removeAttribute: (k) => attrs.delete(k),
           addEventListener: (ev, fn) => {
             if (!listeners.has(ev)) listeners.set(ev, []);
             listeners.get(ev).push(fn);
@@ -1769,10 +2323,15 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
             const list = listeners.get(ev.type) || [];
             for (const fn of list) fn(ev);
           },
-          appendChild: c => { node.children.push(c); return c; },
-          replaceChildren: (...nodes) => { node.children = nodes; },
+          appendChild: (c) => {
+            node.children.push(c);
+            return c;
+          },
+          replaceChildren: (...nodes) => {
+            node.children = nodes;
+          },
           closest: () => null,
-          contains: t => t === node,
+          contains: (t) => t === node,
           cloneNode: () => makeEl(null, tagName),
           getBoundingClientRect: () => ({ left: 100, top: 0, width: 120, height: 24 }),
           querySelector: () => null,
@@ -1787,17 +2346,40 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
         }
         return node;
       };
-      ['ctx-compact-saved', 'ctx-model-list', 'ctx-custom-limit-input', 'btn-save-model-ctx', 'ctx-preset-grid', 'btn-reset-model-ctx'].forEach(id => makeEl(id));
+      [
+        'ctx-compact-saved',
+        'ctx-model-list',
+        'ctx-custom-limit-input',
+        'btn-save-model-ctx',
+        'ctx-preset-grid',
+        'btn-reset-model-ctx'
+      ].forEach((id) => makeEl(id));
       const shadowRoot = {
-        getElementById: id => elemMap.get(id) || makeEl(id),
+        getElementById: (id) => elemMap.get(id) || makeEl(id),
         querySelector: () => null,
         querySelectorAll: () => [],
         addEventListener: () => {}
       };
       const sandbox = {
         URL,
-        localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) || null; }, setItem(k, v) { this._m.set(k, String(v)); }, removeItem(k) { this._m.delete(k); } },
-        location: { protocol: 'http:', hostname: '127.0.0.1', port: '51234', pathname: '/c/77777777-7777-4777-8777-777777777777' },
+        localStorage: {
+          _m: new Map(),
+          getItem(k) {
+            return this._m.get(k) || null;
+          },
+          setItem(k, v) {
+            this._m.set(k, String(v));
+          },
+          removeItem(k) {
+            this._m.delete(k);
+          }
+        },
+        location: {
+          protocol: 'http:',
+          hostname: '127.0.0.1',
+          port: '51234',
+          pathname: '/c/77777777-7777-4777-8777-777777777777'
+        },
         document: {
           documentElement: makeEl('html', 'HTML'),
           body: makeEl('body', 'BODY'),
@@ -1806,7 +2388,11 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
           querySelector: () => null,
           addEventListener() {},
           removeEventListener() {},
-          createElement: (tag) => { const n = makeEl(null, tag); n.attachShadow = () => shadowRoot; return n; },
+          createElement: (tag) => {
+            const n = makeEl(null, tag);
+            n.attachShadow = () => shadowRoot;
+            return n;
+          },
           hidden: false
         },
         matchMedia: () => ({ matches: true, addEventListener() {} }),
@@ -1818,17 +2404,32 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
         __AGContextMeterSettings: initialSettings,
         contextMeterAPI: {
           getSettings: async () => {
-            if (slowGetSettingsDelayMs > 0) await new Promise(r => setTimeout(r, slowGetSettingsDelayMs));
+            if (slowGetSettingsDelayMs > 0)
+              await new Promise((r) => setTimeout(r, slowGetSettingsDelayMs));
             return slowGetSettingsPayload || initialSettings;
           },
           saveSettings: async (payload) => onSave(payload),
-          getContextUnlockStatus: async () => ({ ok: true, data: { status: 'patched_loaded', configuredMode: 'dynamic' } })
+          getContextUnlockStatus: async () => ({
+            ok: true,
+            data: { status: 'patched_loaded', configuredMode: 'dynamic' }
+          })
         },
-        setTimeout, clearTimeout, setInterval: () => 1, clearInterval: () => {},
-        AbortController, TextEncoder, TextDecoder, console
+        setTimeout,
+        clearTimeout,
+        setInterval: () => 1,
+        clearInterval: () => {},
+        AbortController,
+        TextEncoder,
+        TextDecoder,
+        console
       };
       sandbox.WebSocket.prototype = { send() {} };
-      sandbox.XMLHttpRequest.prototype = { open() {}, setRequestHeader() {}, send() {}, addEventListener() {} };
+      sandbox.XMLHttpRequest.prototype = {
+        open() {},
+        setRequestHeader() {},
+        send() {},
+        addEventListener() {}
+      };
       sandbox.window = sandbox;
       sandbox.globalThis = sandbox;
       vm.runInNewContext(rendererCode, sandbox);
@@ -1852,17 +2453,20 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
       maxOutputTokens: 32000
     });
 
-    await collector.savePluginSettings({
-      customPlan: { provider: 'google', tier: 'pro' },
-      contextScopeMode: 'unified',
-      contextUnifiedPreference: { modelId: 'unified', mode: 'fixed', limitTokens: 409600 },
-      contextPreference: {
-        scope: 'product',
-        productKey: 'product:google:gemini-3.8-flash',
-        mode: 'fixed',
-        limitTokens: 512000
-      }
-    }, { agDir: tmpDir });
+    await collector.savePluginSettings(
+      {
+        customPlan: { provider: 'google', tier: 'pro' },
+        contextScopeMode: 'unified',
+        contextUnifiedPreference: { modelId: 'unified', mode: 'fixed', limitTokens: 409600 },
+        contextPreference: {
+          scope: 'product',
+          productKey: 'product:google:gemini-3.8-flash',
+          mode: 'fixed',
+          limitTokens: 512000
+        }
+      },
+      { agDir: tmpDir }
+    );
 
     const boot1 = await collector.getPluginSettings({ agDir: tmpDir });
     const h1 = createHttpSandbox(boot1, {
@@ -1879,30 +2483,62 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
 
     const api1 = h1.sandbox.__AGContextMeter;
     assert.ok(api1, 'http://127.0.0.1 环境下必须成功初始化 __AGContextMeter');
-    assert.equal(api1.getContextScopeModeForTest(), 'unified', '启动即应从 __AGContextMeterSettings 恢复 contextScopeMode');
-    assert.equal(api1.getContextUnifiedPreferenceForTest().limitTokens, 409600, '启动即应恢复统一上限 409600');
+    assert.equal(
+      api1.getContextScopeModeForTest(),
+      'unified',
+      '启动即应从 __AGContextMeterSettings 恢复 contextScopeMode'
+    );
+    assert.equal(
+      api1.getContextUnifiedPreferenceForTest().limitTokens,
+      409600,
+      '启动即应恢复统一上限 409600'
+    );
 
     api1.setContextScopeModeForTest('per_model');
     api1.setContextLatestForTest(
-      { modelId: 'MODEL_CLAUDE_4_OPUS_THINKING', model: 'Claude Opus 4.6 (Thinking)', modelDisplayName: 'Claude Opus 4.6 (Thinking)' },
+      {
+        modelId: 'MODEL_CLAUDE_4_OPUS_THINKING',
+        model: 'Claude Opus 4.6 (Thinking)',
+        modelDisplayName: 'Claude Opus 4.6 (Thinking)'
+      },
       [flashCfg, opusCfg]
     );
     const inputEl = h1.elemMap.get('ctx-custom-limit-input');
     inputEl.value = '655360';
     inputEl.dispatchEvent({ type: 'input', target: inputEl });
-    h1.elemMap.get('btn-save-model-ctx').dispatchEvent({ type: 'click', target: h1.elemMap.get('btn-save-model-ctx') });
+    h1.elemMap
+      .get('btn-save-model-ctx')
+      .dispatchEvent({ type: 'click', target: h1.elemMap.get('btn-save-model-ctx') });
 
-    await new Promise(r => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 80));
 
-    assert.equal(api1.getContextScopeModeForTest(), 'per_model', '慢返回不得将 per_model 覆盖回 unified');
+    assert.equal(
+      api1.getContextScopeModeForTest(),
+      'per_model',
+      '慢返回不得将 per_model 覆盖回 unified'
+    );
     assert.equal(
       h1.sandbox.__AGContextPreferences['product:anthropic:claude-opus-4.6-thinking']?.limitTokens,
       655360,
       '用户刚保存的 655360 不得被慢返回覆盖为 {}'
     );
 
-    api1.setContextLatestForTest({ modelId: 'MODEL_PLACEHOLDER_M37_LOW', model: 'Gemini 3.8 Flash Low', modelDisplayName: 'Gemini 3.8 Flash Low' }, [flashCfg, opusCfg]);
-    const backState = api1.setContextLatestForTest({ modelId: 'MODEL_CLAUDE_4_OPUS_THINKING', model: 'Claude Opus 4.6 (Thinking)', modelDisplayName: 'Claude Opus 4.6 (Thinking)' }, [flashCfg, opusCfg]);
+    api1.setContextLatestForTest(
+      {
+        modelId: 'MODEL_PLACEHOLDER_M37_LOW',
+        model: 'Gemini 3.8 Flash Low',
+        modelDisplayName: 'Gemini 3.8 Flash Low'
+      },
+      [flashCfg, opusCfg]
+    );
+    const backState = api1.setContextLatestForTest(
+      {
+        modelId: 'MODEL_CLAUDE_4_OPUS_THINKING',
+        model: 'Claude Opus 4.6 (Thinking)',
+        modelDisplayName: 'Claude Opus 4.6 (Thinking)'
+      },
+      [flashCfg, opusCfg]
+    );
     assert.equal(backState.draft.mode, 'fixed');
     assert.equal(backState.draft.limitTokens, 655360);
     api1.dispose();
@@ -1914,8 +2550,14 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
     const api2 = h2.sandbox.__AGContextMeter;
     await api2.restoreSettingsForTest();
     assert.equal(api2.getContextScopeModeForTest(), 'per_model');
-    assert.equal(h2.sandbox.__AGContextPreferences['product:google:gemini-3.8-flash']?.limitTokens, 512000);
-    assert.equal(h2.sandbox.__AGContextPreferences['product:anthropic:claude-opus-4.6-thinking']?.limitTokens, 655360);
+    assert.equal(
+      h2.sandbox.__AGContextPreferences['product:google:gemini-3.8-flash']?.limitTokens,
+      512000
+    );
+    assert.equal(
+      h2.sandbox.__AGContextPreferences['product:anthropic:claude-opus-4.6-thinking']?.limitTokens,
+      655360
+    );
     api2.dispose();
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -1923,34 +2565,56 @@ test('回归: http://127.0.0.1 Mac 窗口正常挂载、__AGContextMeterSettings
 });
 
 test('模型设置页档位去重与规范排序：同一档位多个成员仅显示去重后档位且按 meter-core 顺序排列，不影响成员与设置保存', async () => {
-  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
   const elemMap = new Map();
   const makeEl = (id = null, tagName = 'DIV') => {
     const classSet = new Set();
     const attrs = new Map();
     const listeners = new Map();
     const node = {
-      id, tagName, children: [], hidden: false, disabled: false, textContent: '', innerHTML: '', value: '', title: '', placeholder: '',
+      id,
+      tagName,
+      children: [],
+      hidden: false,
+      disabled: false,
+      textContent: '',
+      innerHTML: '',
+      value: '',
+      title: '',
+      placeholder: '',
       classList: {
-        add: (...c) => c.forEach(x => classSet.add(x)),
-        remove: (...c) => c.forEach(x => classSet.delete(x)),
-        toggle: (c, f) => { const on = f === undefined ? !classSet.has(c) : Boolean(f); if (on) classSet.add(c); else classSet.delete(c); return on; },
-        contains: c => classSet.has(c)
+        add: (...c) => c.forEach((x) => classSet.add(x)),
+        remove: (...c) => c.forEach((x) => classSet.delete(x)),
+        toggle: (c, f) => {
+          const on = f === undefined ? !classSet.has(c) : Boolean(f);
+          if (on) classSet.add(c);
+          else classSet.delete(c);
+          return on;
+        },
+        contains: (c) => classSet.has(c)
       },
       setAttribute: (k, v) => attrs.set(k, String(v)),
-      getAttribute: k => (attrs.has(k) ? attrs.get(k) : null),
-      removeAttribute: k => attrs.delete(k),
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      removeAttribute: (k) => attrs.delete(k),
       addEventListener: (ev, fn) => {
         if (!listeners.has(ev)) listeners.set(ev, []);
         listeners.get(ev).push(fn);
       },
       dispatchEvent: (ev) => {
-        for (const fn of (listeners.get(ev.type) || [])) fn(ev);
+        for (const fn of listeners.get(ev.type) || []) fn(ev);
       },
-      appendChild: c => { node.children.push(c); return c; },
-      replaceChildren: (...nodes) => { node.children = nodes; },
+      appendChild: (c) => {
+        node.children.push(c);
+        return c;
+      },
+      replaceChildren: (...nodes) => {
+        node.children = nodes;
+      },
       closest: () => null,
-      contains: t => t === node,
+      contains: (t) => t === node,
       cloneNode: () => makeEl(null, tagName),
       getBoundingClientRect: () => ({ left: 100, top: 0, width: 120, height: 24 }),
       querySelector: () => null,
@@ -1962,9 +2626,16 @@ test('模型设置页档位去重与规范排序：同一档位多个成员仅�
     if (id) elemMap.set(id, node);
     return node;
   };
-  ['ctx-card-efforts-list', 'ctx-model-list', 'ctx-custom-limit-input', 'btn-save-model-ctx', 'ctx-preset-grid', 'btn-reset-model-ctx'].forEach(id => makeEl(id));
+  [
+    'ctx-card-efforts-list',
+    'ctx-model-list',
+    'ctx-custom-limit-input',
+    'btn-save-model-ctx',
+    'ctx-preset-grid',
+    'btn-reset-model-ctx'
+  ].forEach((id) => makeEl(id));
   const shadowRoot = {
-    getElementById: id => elemMap.get(id) || makeEl(id),
+    getElementById: (id) => elemMap.get(id) || makeEl(id),
     querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener: () => {}
@@ -1972,8 +2643,24 @@ test('模型设置页档位去重与规范排序：同一档位多个成员仅�
   const savedPayloads = [];
   const sandbox = {
     URL,
-    localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) || null; }, setItem(k, v) { this._m.set(k, String(v)); }, removeItem(k) { this._m.delete(k); } },
-    location: { protocol: 'https:', hostname: '127.0.0.1', port: '51234', pathname: '/c/88888888-8888-4888-8888-888888888888' },
+    localStorage: {
+      _m: new Map(),
+      getItem(k) {
+        return this._m.get(k) || null;
+      },
+      setItem(k, v) {
+        this._m.set(k, String(v));
+      },
+      removeItem(k) {
+        this._m.delete(k);
+      }
+    },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      port: '51234',
+      pathname: '/c/88888888-8888-4888-8888-888888888888'
+    },
     document: {
       documentElement: makeEl('html', 'HTML'),
       body: makeEl('body', 'BODY'),
@@ -1982,7 +2669,11 @@ test('模型设置页档位去重与规范排序：同一档位多个成员仅�
       querySelector: () => null,
       addEventListener() {},
       removeEventListener() {},
-      createElement: (tag) => { const n = makeEl(null, tag); n.attachShadow = () => shadowRoot; return n; },
+      createElement: (tag) => {
+        const n = makeEl(null, tag);
+        n.attachShadow = () => shadowRoot;
+        return n;
+      },
       hidden: false
     },
     matchMedia: () => ({ matches: true, addEventListener() {} }),
@@ -1993,14 +2684,34 @@ test('模型设置页档位去重与规范排序：同一档位多个成员仅�
     __AGContextMeterCore: core,
     contextMeterAPI: {
       getSettings: async () => ({ ok: true, contextPreferences: {} }),
-      saveSettings: async (payload) => { savedPayloads.push(payload); return { ok: true, contextPreferences: { [payload.contextPreference.productKey]: payload.contextPreference } }; },
-      getContextUnlockStatus: async () => ({ ok: true, data: { status: 'patched_loaded', configuredMode: 'dynamic' } })
+      saveSettings: async (payload) => {
+        savedPayloads.push(payload);
+        return {
+          ok: true,
+          contextPreferences: { [payload.contextPreference.productKey]: payload.contextPreference }
+        };
+      },
+      getContextUnlockStatus: async () => ({
+        ok: true,
+        data: { status: 'patched_loaded', configuredMode: 'dynamic' }
+      })
     },
-    setTimeout, clearTimeout, setInterval: () => 1, clearInterval: () => {},
-    AbortController, TextEncoder, TextDecoder, console
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    AbortController,
+    TextEncoder,
+    TextDecoder,
+    console
   };
   sandbox.WebSocket.prototype = { send() {} };
-  sandbox.XMLHttpRequest.prototype = { open() {}, setRequestHeader() {}, send() {}, addEventListener() {} };
+  sandbox.XMLHttpRequest.prototype = {
+    open() {},
+    setRequestHeader() {},
+    send() {},
+    addEventListener() {}
+  };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.runInNewContext(rendererCode, sandbox);
@@ -2010,36 +2721,109 @@ test('模型设置页档位去重与规范排序：同一档位多个成员仅�
   api.setContextScopeModeForTest('per_model');
 
   const neonConfigs = [
-    { modelId: 'gemini-4-neon-xhigh', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M535' }, label: 'Gemini 4 Neon (XHigh)', maxTokens: 1048576, maxOutputTokens: 65536 },
-    { modelId: 'gemini-4-neon-high', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' }, label: 'Gemini 4 Neon (High)', maxTokens: 1048576, maxOutputTokens: 65536 },
-    { modelId: 'gemini-4-neon-medium', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M533' }, label: 'Gemini 4 Neon (Medium)', maxTokens: 1048576, maxOutputTokens: 65536 },
-    { modelId: 'gemini-4-neon-low', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M534' }, label: 'Gemini 4 Neon (Low)', maxTokens: 1048576, maxOutputTokens: 65536 }
-  ].map(c => collector.sanitizeCascadeModelConfig(c));
+    {
+      modelId: 'gemini-4-neon-xhigh',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M535' },
+      label: 'Gemini 4 Neon (XHigh)',
+      maxTokens: 1048576,
+      maxOutputTokens: 65536
+    },
+    {
+      modelId: 'gemini-4-neon-high',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' },
+      label: 'Gemini 4 Neon (High)',
+      maxTokens: 1048576,
+      maxOutputTokens: 65536
+    },
+    {
+      modelId: 'gemini-4-neon-medium',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M533' },
+      label: 'Gemini 4 Neon (Medium)',
+      maxTokens: 1048576,
+      maxOutputTokens: 65536
+    },
+    {
+      modelId: 'gemini-4-neon-low',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M534' },
+      label: 'Gemini 4 Neon (Low)',
+      maxTokens: 1048576,
+      maxOutputTokens: 65536
+    }
+  ].map((c) => collector.sanitizeCascadeModelConfig(c));
 
   api.setSpeedRecordsForTest([
-    { callId: 'c1', modelExactId: 'MODEL_PLACEHOLDER_M533', modelLabel: 'Gemini 4 Neon (Medium)', effort: 'Medium', tps: 80, ts: Date.now() - 5000 },
-    { callId: 'c2', modelExactId: 'MODEL_PLACEHOLDER_M532', modelLabel: 'Gemini 4 Neon (High)', effort: 'High', tps: 75, ts: Date.now() - 4000 },
-    { callId: 'c3', modelExactId: 'gemini-4-neon', modelLabel: 'Gemini 4 Neon (High)', effort: 'High', tps: 72, ts: Date.now() - 3000 },
-    { callId: 'c4', modelExactId: 'MODEL_PLACEHOLDER_M535', modelLabel: 'Gemini 4 Neon (XHigh)', effort: 'XHigh', tps: 65, ts: Date.now() - 2000 }
+    {
+      callId: 'c1',
+      modelExactId: 'MODEL_PLACEHOLDER_M533',
+      modelLabel: 'Gemini 4 Neon (Medium)',
+      effort: 'Medium',
+      tps: 80,
+      ts: Date.now() - 5000
+    },
+    {
+      callId: 'c2',
+      modelExactId: 'MODEL_PLACEHOLDER_M532',
+      modelLabel: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      tps: 75,
+      ts: Date.now() - 4000
+    },
+    {
+      callId: 'c3',
+      modelExactId: 'gemini-4-neon',
+      modelLabel: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      tps: 72,
+      ts: Date.now() - 3000
+    },
+    {
+      callId: 'c4',
+      modelExactId: 'MODEL_PLACEHOLDER_M535',
+      modelLabel: 'Gemini 4 Neon (XHigh)',
+      effort: 'XHigh',
+      tps: 65,
+      ts: Date.now() - 2000
+    }
   ]);
 
   api.setContextLatestForTest(
-    { modelId: 'gemini-4-neon-high', model: 'Gemini 4 Neon (High)', modelDisplayName: 'Gemini 4 Neon (High)', effort: 'High' },
+    {
+      modelId: 'gemini-4-neon-high',
+      model: 'Gemini 4 Neon (High)',
+      modelDisplayName: 'Gemini 4 Neon (High)',
+      effort: 'High'
+    },
     neonConfigs
   );
   api.switchContextTabForTest('models');
 
   const effortsText = elemMap.get('ctx-card-efforts-list').textContent;
-  assert.equal(effortsText, 'Efforts: Low · Medium · High · XHigh', '档位列表必须按 meter-core 顺序去重展示');
+  assert.equal(
+    effortsText,
+    'Efforts: Low · Medium · High · XHigh',
+    '档位列表必须按 meter-core 顺序去重展示'
+  );
 
   const inputEl = elemMap.get('ctx-custom-limit-input');
   inputEl.value = '512000';
   inputEl.dispatchEvent({ type: 'input', target: inputEl });
-  elemMap.get('btn-save-model-ctx').dispatchEvent({ type: 'click', target: elemMap.get('btn-save-model-ctx') });
-  await new Promise(r => setTimeout(r, 30));
+  elemMap
+    .get('btn-save-model-ctx')
+    .dispatchEvent({ type: 'click', target: elemMap.get('btn-save-model-ctx') });
+  await new Promise((r) => setTimeout(r, 30));
 
-  assert.ok(savedPayloads.some(p => p?.contextPreference?.productKey === 'product:google:gemini-4-neon' && p.contextPreference.limitTokens === 512000), '设置保存应照常写入产品级偏好');
-  assert.deepEqual(core.sortEffortsCanonical(['XHigh', 'High', 'Medium', 'High', 'Low', 'Medium']), ['Low', 'Medium', 'High', 'XHigh']);
+  assert.ok(
+    savedPayloads.some(
+      (p) =>
+        p?.contextPreference?.productKey === 'product:google:gemini-4-neon' &&
+        p.contextPreference.limitTokens === 512000
+    ),
+    '设置保存应照常写入产品级偏好'
+  );
+  assert.deepEqual(
+    core.sortEffortsCanonical(['XHigh', 'High', 'Medium', 'High', 'Low', 'Medium']),
+    ['Low', 'Medium', 'High', 'XHigh']
+  );
   api.dispose();
 });
 
@@ -2048,23 +2832,57 @@ test('只读策略合成：原版未修改客户端开启本地 CloudCode 上下
     productKey: 'product:google:gemini-4-neon',
     productLabel: 'Gemini 4 Neon',
     vendor: 'Google',
-    members: [{ modelId: 'gemini-4-neon-high', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' }, maxTokens: 1048576, maxOutputTokens: 262144, capabilitySource: 'get_available_models' }]
+    members: [
+      {
+        modelId: 'gemini-4-neon-high',
+        modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' },
+        maxTokens: 1048576,
+        maxOutputTokens: 262144,
+        capabilitySource: 'get_available_models'
+      }
+    ]
   };
   const claudeProd = {
     productKey: 'product:anthropic:claude-opus-5.5',
     productLabel: 'Claude Opus 5.5',
     vendor: 'Anthropic',
-    members: [{ modelId: 'claude-opus-5-5-high', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M402' }, maxTokens: 1000000, maxOutputTokens: 128000, capabilitySource: 'get_available_models' }]
+    members: [
+      {
+        modelId: 'claude-opus-5-5-high',
+        modelOrAlias: { model: 'MODEL_PLACEHOLDER_M402' },
+        maxTokens: 1000000,
+        maxOutputTokens: 128000,
+        capabilitySource: 'get_available_models'
+      }
+    ]
   };
   const argonProd = {
     productKey: 'product:google:orchestrator-argon',
     productLabel: 'Orchestrator (Argon)',
     vendor: 'Google',
-    members: [{ modelId: 'gemini-pro-orchestrator-argon', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M681' }, maxTokens: 1048576, maxOutputTokens: 65536, capabilitySource: 'get_available_models' }]
+    members: [
+      {
+        modelId: 'gemini-pro-orchestrator-argon',
+        modelOrAlias: { model: 'MODEL_PLACEHOLDER_M681' },
+        maxTokens: 1048576,
+        maxOutputTokens: 65536,
+        capabilitySource: 'get_available_models'
+      }
+    ]
   };
-  const stockUnlock = { status: 'not_patched', configuredMode: 'default', gate3a: { clampState: 'ORIG' } };
+  const stockUnlock = {
+    status: 'not_patched',
+    configuredMode: 'default',
+    gate3a: { clampState: 'ORIG' }
+  };
 
-  const ccDynamic = { ok: true, enabled: true, running: true, port: 54852, overrides: { '*': 'dynamic' } };
+  const ccDynamic = {
+    ok: true,
+    enabled: true,
+    running: true,
+    port: 54852,
+    overrides: { '*': 'dynamic' }
+  };
   const neonDynCap = engine.deriveModelCapabilitySummary(neonProd, stockUnlock, null, ccDynamic);
   assert.equal(neonDynCap.runtimePolicy.diskMode, 'default');
   assert.equal(neonDynCap.runtimePolicy.diskLimitTokens, 256000);
@@ -2074,9 +2892,15 @@ test('只读策略合成：原版未修改客户端开启本地 CloudCode 上下
   assert.equal(neonDynCap.maxAdjustableTokens, 786432);
   assert.equal(neonDynCap.rangeMax, 786432);
 
-  const dynProjs = engine.projectUnifiedBudgetForProducts({ mode: 'dynamic' }, [neonProd, claudeProd, argonProd], stockUnlock, null, ccDynamic);
+  const dynProjs = engine.projectUnifiedBudgetForProducts(
+    { mode: 'dynamic' },
+    [neonProd, claudeProd, argonProd],
+    stockUnlock,
+    null,
+    ccDynamic
+  );
   assert.deepEqual(
-    dynProjs.map(p => ({ outcome: p.outcome, tokens: p.projectedTokens })),
+    dynProjs.map((p) => ({ outcome: p.outcome, tokens: p.projectedTokens })),
     [
       { outcome: 'dynamic_follow', tokens: 786432 },
       { outcome: 'dynamic_follow', tokens: 872000 },
@@ -2100,29 +2924,51 @@ test('只读策略合成：原版未修改客户端开启本地 CloudCode 上下
   assert.equal(eval512On95.requiresDynamicUnlock, false);
   assert.equal(eval512On95.adoptableTokens, 512000);
 
-  const mixedProjs = engine.projectUnifiedBudgetForProducts({ mode: 'default' }, [neonProd, claudeProd, argonProd], stockUnlock, null, ccMixed);
+  const mixedProjs = engine.projectUnifiedBudgetForProducts(
+    { mode: 'default' },
+    [neonProd, claudeProd, argonProd],
+    stockUnlock,
+    null,
+    ccMixed
+  );
   assert.deepEqual(
-    mixedProjs.map(p => p.projectedTokens),
+    mixedProjs.map((p) => p.projectedTokens),
     [747110, 512000, 933888]
   );
 
-  const patchedFixed = { status: 'patched_loaded', configuredMode: 'fixed', configuredLimitTokens: 320000 };
+  const patchedFixed = {
+    status: 'patched_loaded',
+    configuredMode: 'fixed',
+    configuredLimitTokens: 320000
+  };
   const patchedCap = engine.deriveModelCapabilitySummary(neonProd, patchedFixed, null, ccDynamic);
   assert.equal(patchedCap.runtimePolicy.policySource, undefined);
   assert.equal(patchedCap.currentStrategyDefaultBudget, 320000);
 
-  const pendingStatus = { status: 'patched_pending_restart', configuredMode: 'dynamic', runtimeEvidence: { restartDetected: false } };
+  const pendingStatus = {
+    status: 'patched_pending_restart',
+    configuredMode: 'dynamic',
+    runtimeEvidence: { restartDetected: false }
+  };
   const pendingCap = engine.deriveModelCapabilitySummary(neonProd, pendingStatus, null, ccDynamic);
   assert.equal(pendingCap.runtimePolicy.policyKnown, false);
   assert.equal(pendingCap.runtimePolicy.runtimeState, 'pending_restart');
 
   const futureUnsupported = { status: 'unsupported', isPlatformSupported: true };
-  const futureCap = engine.deriveModelCapabilitySummary(neonProd, futureUnsupported, null, ccDynamic);
+  const futureCap = engine.deriveModelCapabilitySummary(
+    neonProd,
+    futureUnsupported,
+    null,
+    ccDynamic
+  );
   assert.equal(futureCap.runtimePolicy.policyKnown, true);
   assert.equal(futureCap.runtimePolicy.policySource, 'cloudcode_proxy');
   assert.equal(futureCap.currentStrategyDefaultBudget, 786432);
 
-  const rendererCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
   const elemMap = new Map();
   const makeEl = (id, tag = 'DIV') => {
     const listeners = new Map();
@@ -2142,35 +2988,88 @@ test('只读策略合成：原版未修改客户端开启本地 CloudCode 上下
       attributes: new Map(),
       classList: {
         _s: new Set(),
-        add(...cls) { cls.forEach(c => this._s.add(c)); },
-        remove(...cls) { cls.forEach(c => this._s.delete(c)); },
-        contains(c) { return this._s.has(c); },
-        toggle(c, f) { f === undefined ? (this._s.has(c) ? this._s.delete(c) : this._s.add(c)) : (f ? this._s.add(c) : this._s.delete(c)); }
+        add(...cls) {
+          cls.forEach((c) => this._s.add(c));
+        },
+        remove(...cls) {
+          cls.forEach((c) => this._s.delete(c));
+        },
+        contains(c) {
+          return this._s.has(c);
+        },
+        toggle(c, f) {
+          f === undefined
+            ? this._s.has(c)
+              ? this._s.delete(c)
+              : this._s.add(c)
+            : f
+              ? this._s.add(c)
+              : this._s.delete(c);
+        }
       },
-      setAttribute(k, v) { this.attributes.set(k, String(v)); },
-      getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; },
-      removeAttribute(k) { this.attributes.delete(k); },
-      appendChild(c) { this.children.push(c); return c; },
-      replaceChildren(...n) { this.children = n; },
+      setAttribute(k, v) {
+        this.attributes.set(k, String(v));
+      },
+      getAttribute(k) {
+        return this.attributes.has(k) ? this.attributes.get(k) : null;
+      },
+      removeAttribute(k) {
+        this.attributes.delete(k);
+      },
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      },
+      replaceChildren(...n) {
+        this.children = n;
+      },
       remove() {},
-      addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
       removeEventListener() {},
-      dispatchEvent(ev = {}) { (listeners.get(ev.type) || []).forEach(fn => fn({ preventDefault() {}, stopPropagation() {}, ...ev })); },
-      querySelector() { return null; },
-      querySelectorAll() { return []; },
-      closest() { return null; },
-      contains(t) { return t === this; },
-      cloneNode() { return makeEl(null, this.tagName); },
-      getBoundingClientRect() { return { left: 100, top: 0, width: 120, height: 24 }; },
+      dispatchEvent(ev = {}) {
+        (listeners.get(ev.type) || []).forEach((fn) =>
+          fn({ preventDefault() {}, stopPropagation() {}, ...ev })
+        );
+      },
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      closest() {
+        return null;
+      },
+      contains(t) {
+        return t === this;
+      },
+      cloneNode() {
+        return makeEl(null, this.tagName);
+      },
+      getBoundingClientRect() {
+        return { left: 100, top: 0, width: 120, height: 24 };
+      },
       focus() {}
     };
     if (id) elemMap.set(id, obj);
     return obj;
   };
   for (const id of [
-    'ctx-cap-window', 'ctx-cap-output', 'ctx-cap-model-max', 'ctx-cap-client-policy',
-    'ctx-cap-default', 'ctx-cap-range', 'ctx-cap-formula', 'ctx-unified-projection',
-    'ctx-compact-saved', 'ctx-compact-client', 'ctx-card-client', 'ctx-card-client-tag'
+    'ctx-cap-window',
+    'ctx-cap-output',
+    'ctx-cap-model-max',
+    'ctx-cap-client-policy',
+    'ctx-cap-default',
+    'ctx-cap-range',
+    'ctx-cap-formula',
+    'ctx-unified-projection',
+    'ctx-compact-saved',
+    'ctx-compact-client',
+    'ctx-card-client',
+    'ctx-card-client-tag'
   ]) {
     makeEl(id);
   }
@@ -2185,8 +3084,23 @@ test('只读策略合成：原版未修改客户端开启本地 CloudCode 上下
   };
   const sandbox = {
     URL,
-    localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) || null; }, setItem(k, v) { this._m.set(k, String(v)); }, removeItem(k) { this._m.delete(k); } },
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/55555555-5555-4555-8555-555555555555' },
+    localStorage: {
+      _m: new Map(),
+      getItem(k) {
+        return this._m.get(k) || null;
+      },
+      setItem(k, v) {
+        this._m.set(k, String(v));
+      },
+      removeItem(k) {
+        this._m.delete(k);
+      }
+    },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/55555555-5555-4555-8555-555555555555'
+    },
     document: {
       documentElement: makeEl('html', 'HTML'),
       body: makeEl('body', 'BODY'),
@@ -2195,7 +3109,11 @@ test('只读策略合成：原版未修改客户端开启本地 CloudCode 上下
       querySelector: () => null,
       addEventListener() {},
       removeEventListener() {},
-      createElement: (tag) => { const n = makeEl(null, tag); n.attachShadow = () => shadowRoot; return n; },
+      createElement: (tag) => {
+        const n = makeEl(null, tag);
+        n.attachShadow = () => shadowRoot;
+        return n;
+      },
       hidden: false
     },
     matchMedia: () => ({ matches: true, addEventListener() {} }),
@@ -2211,26 +3129,58 @@ test('只读策略合成：原版未修改客户端开启本地 CloudCode 上下
       getContextUnlockStatus: async () => ({ ok: true, data: stockUnlock }),
       getCloudCodeContextStatus: async () => ccDynamic
     },
-    setTimeout, clearTimeout, setInterval: () => 1, clearInterval: () => {},
-    AbortController, TextEncoder, TextDecoder, console
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    AbortController,
+    TextEncoder,
+    TextDecoder,
+    console
   };
   sandbox.WebSocket.prototype = { send() {} };
-  sandbox.XMLHttpRequest.prototype = { open() {}, setRequestHeader() {}, send() {}, addEventListener() {} };
+  sandbox.XMLHttpRequest.prototype = {
+    open() {},
+    setRequestHeader() {},
+    send() {},
+    addEventListener() {}
+  };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.runInNewContext(rendererCode, sandbox);
 
   const api = sandbox.__AGContextMeter;
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Neon (High)', modelId: 'gemini-4-neon-high', status: 'reported', budget: 786432 },
+    {
+      model: 'Gemini 4 Neon (High)',
+      modelId: 'gemini-4-neon-high',
+      status: 'reported',
+      budget: 786432
+    },
     [
-      { modelId: 'gemini-4-neon-high', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' }, label: 'Gemini 4 Neon (High)', maxTokens: 1048576, maxOutputTokens: 262144, capabilitySource: 'get_available_models', isHistorical: false },
-      { modelId: 'claude-opus-5-5-high', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M402' }, label: 'Claude Opus 5.5 (High)', maxTokens: 1000000, maxOutputTokens: 128000, capabilitySource: 'get_available_models', isHistorical: false }
+      {
+        modelId: 'gemini-4-neon-high',
+        modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' },
+        label: 'Gemini 4 Neon (High)',
+        maxTokens: 1048576,
+        maxOutputTokens: 262144,
+        capabilitySource: 'get_available_models',
+        isHistorical: false
+      },
+      {
+        modelId: 'claude-opus-5-5-high',
+        modelOrAlias: { model: 'MODEL_PLACEHOLDER_M402' },
+        label: 'Claude Opus 5.5 (High)',
+        maxTokens: 1000000,
+        maxOutputTokens: 128000,
+        capabilitySource: 'get_available_models',
+        isHistorical: false
+      }
     ].map(collector.sanitizeCascadeModelConfig)
   );
   api.switchContextTabForTest('models');
-  await new Promise(resolve => setImmediate(resolve));
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
 
   assert.match(elemMap.get('ctx-cap-client-policy').textContent, /上下文上限代理/);
   assert.match(elemMap.get('ctx-cap-client-policy').textContent, /Dynamic/);
@@ -2240,7 +3190,9 @@ test('只读策略合成：原版未修改客户端开启本地 CloudCode 上下
   assert.equal(elemMap.get('ctx-card-client-tag').textContent, '上下文上限代理');
 
   const projRows = elemMap.get('ctx-unified-projection').children.slice(1);
-  const projSummary = projRows.map(r => `${r.children[0]?.textContent}:${r.children[1]?.textContent}`).join(' | ');
+  const projSummary = projRows
+    .map((r) => `${r.children[0]?.textContent}:${r.children[1]?.textContent}`)
+    .join(' | ');
   assert.match(projSummary, /Gemini 4 Neon:.*786,432/);
   assert.match(projSummary, /Claude Opus 5\.5:.*872,000/);
   assert.doesNotMatch(projSummary, /256,000/);
@@ -2253,12 +3205,20 @@ test('标准版 Electron preload 与主进程 IPC 完整打通 CloudCode 上下�
 
   assert.equal(MAIN_CAPABILITIES.cloudCodeContextProxy, true);
   const preloadCode = generateMeterPreloadCode();
-  assert.match(preloadCode, /getCloudCodeContextStatus:\s*\(\)\s*=>\s*electron_1\.ipcRenderer\.invoke\("context-meter:cloudcode-context-status"\)/);
-  assert.match(preloadCode, /saveCloudCodeContextConfig:\s*\(payload\)\s*=>\s*electron_1\.ipcRenderer\.invoke\("context-meter:cloudcode-context-save",\s*payload\)/);
+  assert.match(
+    preloadCode,
+    /getCloudCodeContextStatus:\s*\(\)\s*=>\s*electron_1\.ipcRenderer\.invoke\("context-meter:cloudcode-context-status"\)/
+  );
+  assert.match(
+    preloadCode,
+    /saveCloudCodeContextConfig:\s*\(payload\)\s*=>\s*electron_1\.ipcRenderer\.invoke\("context-meter:cloudcode-context-save",\s*payload\)/
+  );
 
   const handlers = new Map();
   const mockIpc = {
-    handle(channel, fn) { handlers.set(channel, fn); },
+    handle(channel, fn) {
+      handlers.set(channel, fn);
+    },
     on() {}
   };
   registerMeterIpcHandlers(mockIpc);

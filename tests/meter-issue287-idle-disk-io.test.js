@@ -92,7 +92,10 @@ test('issue287-A: 2.9MB 中型账本自动启用 SQLite WAL O(1) 点写，且 $0
   const ledgerData = buildMediumLedger(4200);
   fs.writeFileSync(ledgerPath, JSON.stringify(ledgerData), 'utf8');
   const jsonStatBefore = fs.statSync(ledgerPath);
-  assert.ok(jsonStatBefore.size >= 2.2 * 1024 * 1024, `期望合成账本 >= 2.2MB，实际 ${jsonStatBefore.size}`);
+  assert.ok(
+    jsonStatBefore.size >= 2.2 * 1024 * 1024,
+    `期望合成账本 >= 2.2MB，实际 ${jsonStatBefore.size}`
+  );
 
   const newCall = {
     callId: 'live_new_call_287',
@@ -137,7 +140,10 @@ test('issue287-A: 2.9MB 中型账本自动启用 SQLite WAL O(1) 点写，且 $0
   assert.equal(epochAfter, epochBefore, '重复对账 0 写盘时 SQLite 写周期不得递增');
 
   const bigCachePath = path.join(agDir, 'token_history_snapshot_cache_v1.json');
-  const bigPayload = { version: 1, entries: Array.from({ length: 6000 }, (_, i) => ({ id: i, text: 'a'.repeat(48) })) };
+  const bigPayload = {
+    version: 1,
+    entries: Array.from({ length: 6000 }, (_, i) => ({ id: i, text: 'a'.repeat(48) }))
+  };
   const writeBig = storage.safeWriteJsonSync(bigCachePath, bigPayload, { indent: 0 });
   assert.equal(writeBig.ok, true);
   assert.ok(writeBig.bytesWritten >= 256 * 1024);
@@ -146,14 +152,22 @@ test('issue287-A: 2.9MB 中型账本自动启用 SQLite WAL O(1) 点写，且 $0
 
   let validateCalled = 0;
   const smallValidatedPath = path.join(agDir, 'small_validated.json');
-  const writeValidated = storage.safeWriteJsonSync(smallValidatedPath, { ok: true }, {
-    validate: (obj) => {
-      validateCalled += 1;
-      return Boolean(obj && obj.ok === true);
+  const writeValidated = storage.safeWriteJsonSync(
+    smallValidatedPath,
+    { ok: true },
+    {
+      validate: (obj) => {
+        validateCalled += 1;
+        return Boolean(obj && obj.ok === true);
+      }
     }
-  });
+  );
   assert.equal(writeValidated.ok, true);
-  assert.equal(validateCalled, 2, '传入 validate 时必须同时执行 pre-verify 和 post-verify 业务校验');
+  assert.equal(
+    validateCalled,
+    2,
+    '传入 validate 时必须同时执行 pre-verify 和 post-verify 业务校验'
+  );
 });
 
 test('issue287-B: EPERM 瞬态锁重试自愈、失败必删 .tmp，以及前端指数退避与 60s 告警节流', async (t) => {
@@ -175,7 +189,11 @@ test('issue287-B: EPERM 瞬态锁重试自愈、失败必删 .tmp，以及前端
       return fs.renameSync(src, dst);
     }
   };
-  const healRes = storage.safeWriteJsonSync(targetA, { v: 2 }, { fs: healFs, renameRetryDelaysMs: [1, 1, 1] });
+  const healRes = storage.safeWriteJsonSync(
+    targetA,
+    { v: 2 },
+    { fs: healFs, renameRetryDelaysMs: [1, 1, 1] }
+  );
   assert.equal(healRes.ok, true);
   assert.equal(renameAttemptsA, 3);
   assert.equal(JSON.parse(fs.readFileSync(targetA, 'utf8')).v, 2);
@@ -191,12 +209,20 @@ test('issue287-B: EPERM 瞬态锁重试自愈、失败必删 .tmp，以及前端
       throw err;
     }
   };
-  const failRes = storage.safeWriteJsonSync(targetB, { v: 20 }, { fs: failFs, renameRetryDelaysMs: [1, 1] });
+  const failRes = storage.safeWriteJsonSync(
+    targetB,
+    { v: 20 },
+    { fs: failFs, renameRetryDelaysMs: [1, 1] }
+  );
   assert.equal(failRes.ok, false);
   assert.equal(failRes.phase, 'rename');
   assert.equal(failRes.code, 'EPERM');
   assert.equal(JSON.parse(fs.readFileSync(targetB, 'utf8')).v, 10, 'rename 失败必须保留原文件完整');
-  assert.equal(fs.readdirSync(root).filter((n) => n.endsWith('.tmp')).length, 0, 'rename 失败不得残留 .tmp');
+  assert.equal(
+    fs.readdirSync(root).filter((n) => n.endsWith('.tmp')).length,
+    0,
+    'rename 失败不得残留 .tmp'
+  );
 
   const partDir = path.join(root, 'account_ledgers');
   fs.mkdirSync(partDir, { recursive: true });
@@ -216,12 +242,25 @@ test('issue287-B: EPERM 瞬态锁重试自愈、失败必删 .tmp，以及前端
   assert.throws(() => {
     collector.syncAccountLedgerPartitions(
       path.join(root, 'pricing_ledger_v1.json'),
-      { c1: { callId: 'c1', accountScopeKey: 'acct_0123456789abcdef', accountAttributionConfidence: 'explicit_account_email' } },
+      {
+        c1: {
+          callId: 'c1',
+          accountScopeKey: 'acct_0123456789abcdef',
+          accountAttributionConfidence: 'explicit_account_email'
+        }
+      },
       partFailFs
     );
   }, /EPERM/);
-  assert.ok(seenTmpBasename.startsWith('.acct_0123456789abcdef.json.'), `分片临时文件应采用规范点前缀命名，实际: ${seenTmpBasename}`);
-  assert.equal(fs.readdirSync(partDir).filter((n) => n.endsWith('.tmp')).length, 0, '分片写盘失败不得残留 .tmp');
+  assert.ok(
+    seenTmpBasename.startsWith('.acct_0123456789abcdef.json.'),
+    `分片临时文件应采用规范点前缀命名，实际: ${seenTmpBasename}`
+  );
+  assert.equal(
+    fs.readdirSync(partDir).filter((n) => n.endsWith('.tmp')).length,
+    0,
+    '分片写盘失败不得残留 .tmp'
+  );
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
   const warnStart = mainSrc.indexOf('const RECORD_CALLS_WARN_THROTTLE_MS = 60000;');
@@ -231,7 +270,10 @@ test('issue287-B: EPERM 瞬态锁重试自愈、失败必删 .tmp，以及前端
 
   const flushStart = mainSrc.indexOf('function computeFlushRetryDelayMs(streak)');
   const flushEnd = mainSrc.indexOf('function getRendererCsrfToken()', flushStart);
-  assert.ok(flushStart > 0 && flushEnd > flushStart, '应能定位 flushPendingFinalCalls 指数退避代码块');
+  assert.ok(
+    flushStart > 0 && flushEnd > flushStart,
+    '应能定位 flushPendingFinalCalls 指数退避代码块'
+  );
   const flushSnippet = mainSrc.slice(flushStart, flushEnd);
 
   let fakeNow = 1_700_000_000_000;
@@ -253,7 +295,9 @@ test('issue287-B: EPERM 瞬态锁重试自愈、失败必删 .tmp，以及前端
       warn: (...args) => warnLogs.push(args.join(' '))
     },
     document: {
-      get hidden() { return docHidden; }
+      get hidden() {
+        return docHidden;
+      }
     },
     window: {
       contextMeterAPI: {
@@ -303,7 +347,11 @@ test('issue287-B: EPERM 瞬态锁重试自愈、失败必删 .tmp，以及前端
     assert.equal(backendCalls, beforeCall + 1);
     assert.equal(sandbox.state.flushFailureStreak, i + 1);
     const actualDelay = sandbox.state.nextFlushRetryAt - fakeNow;
-    assert.equal(actualDelay, expectedDelays[i], `第 ${i + 1} 次失败退避延迟应为 ${expectedDelays[i]}ms，实际 ${actualDelay}ms`);
+    assert.equal(
+      actualDelay,
+      expectedDelays[i],
+      `第 ${i + 1} 次失败退避延迟应为 ${expectedDelays[i]}ms，实际 ${actualDelay}ms`
+    );
 
     fakeNow += Math.max(1000, expectedDelays[i] - 100);
     await sandbox.flushPendingFinalCalls(false);
@@ -322,16 +370,26 @@ test('issue287-B: EPERM 瞬态锁重试自愈、失败必删 .tmp，以及前端
     await sandbox.recordModelCallsRemote([{ callId: 'c_warn' }]);
     fakeNow += 3000;
   }
-  assert.equal(warnLogs.length, 1, `60s 内连续 10 次相同失败只应打印 1 次警告，实际 ${warnLogs.length} 次`);
+  assert.equal(
+    warnLogs.length,
+    1,
+    `60s 内连续 10 次相同失败只应打印 1 次警告，实际 ${warnLogs.length} 次`
+  );
 
   backendOk = true;
   sandbox.state.nextFlushRetryAt = fakeNow;
   await sandbox.flushPendingFinalCalls(false);
   assert.equal(sandbox.state.flushFailureStreak, 0);
   assert.equal(sandbox.state.pendingFinalCalls.size, 0);
-  assert.ok(warnLogs.some((m) => m.includes('suppressed=9')), `恢复后应附带 suppressed=9 计数，实际日志: ${JSON.stringify(warnLogs)}`);
+  assert.ok(
+    warnLogs.some((m) => m.includes('suppressed=9')),
+    `恢复后应附带 suppressed=9 计数，实际日志: ${JSON.stringify(warnLogs)}`
+  );
 
-  assert.match(mainSrc, /if \(hasNewLivePending\) \{\s*state\.flushFailureStreak = 0;\s*state\.nextFlushRetryAt = 0;\s*\} else if \(hasNewOrProgressedPending && !\(state\.flushFailureStreak > 0\)\) \{\s*state\.nextFlushRetryAt = 0;\s*\}/);
+  assert.match(
+    mainSrc,
+    /if \(hasNewLivePending\) \{\s*state\.flushFailureStreak = 0;\s*state\.nextFlushRetryAt = 0;\s*\} else if \(hasNewOrProgressedPending && !\(state\.flushFailureStreak > 0\)\) \{\s*state\.nextFlushRetryAt = 0;\s*\}/
+  );
 });
 
 test('issue287-C: 静止状态下 conversations WAL/SHM/摘要及目录 mtime 抖动 100% 不击穿缓存，真实会话变更立即穿透', async (t) => {
@@ -352,16 +410,20 @@ test('issue287-C: 静止状态下 conversations WAL/SHM/摘要及目录 mtime �
   const logDir = path.join(brainDir, cid, '.system_generated', 'logs');
   fs.mkdirSync(logDir, { recursive: true });
   const transcriptPath = path.join(logDir, 'transcript.jsonl');
-  fs.writeFileSync(transcriptPath, JSON.stringify({
-    type: 'MODEL_RESPONSE',
-    created_at: '2026-11-12T08:00:00.000Z',
-    responseId: 'resp_c_1',
-    stepIndex: 1,
-    chatModel: {
-      model: 'MODEL_PLACEHOLDER_M26',
-      usage: { inputTokens: 2000, outputTokens: 400, cacheReadTokens: 0 }
-    }
-  }) + '\n', 'utf8');
+  fs.writeFileSync(
+    transcriptPath,
+    JSON.stringify({
+      type: 'MODEL_RESPONSE',
+      created_at: '2026-11-12T08:00:00.000Z',
+      responseId: 'resp_c_1',
+      stepIndex: 1,
+      chatModel: {
+        model: 'MODEL_PLACEHOLDER_M26',
+        usage: { inputTokens: 2000, outputTokens: 400, cacheReadTokens: 0 }
+      }
+    }) + '\n',
+    'utf8'
+  );
 
   const realPbPath = path.join(convDir, `${cid}.pb`);
   fs.writeFileSync(realPbPath, Buffer.from('real-session-pb-v1'));
@@ -372,13 +434,19 @@ test('issue287-C: 静止状态下 conversations WAL/SHM/摘要及目录 mtime �
   process.env.HOME = root;
   process.env.USERPROFILE = root;
   t.after(() => {
-    if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-    if (prevUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevUserProfile;
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
+    if (prevUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = prevUserProfile;
     collector.resetTokenHistoryMemoryCacheForTest?.();
   });
   collector.resetTokenHistoryMemoryCacheForTest?.();
 
-  const baseHist = await collector.collectTokenHistoryAsync({ force: true, useWorker: false, stateDir });
+  const baseHist = await collector.collectTokenHistoryAsync({
+    force: true,
+    useWorker: false,
+    stateDir
+  });
   assert.ok(baseHist && baseHist.summary);
   const snapCachePath = path.join(agDir, 'token_history_snapshot_cache_v1.json');
   const snapStat0 = fs.existsSync(snapCachePath) ? fs.statSync(snapCachePath) : null;
@@ -388,9 +456,18 @@ test('issue287-C: 静止状态下 conversations WAL/SHM/摘要及目录 mtime �
   const readsBefore = collector.getIncrementalReadStats().ledgerFullReads;
 
   for (let round = 1; round <= 4; round++) {
-    fs.writeFileSync(path.join(convDir, 'conversation_summaries.db-wal'), Buffer.alloc(1024 * round, round));
-    fs.writeFileSync(path.join(convDir, 'conversation_summaries.db-shm'), Buffer.alloc(512 * round, round));
-    fs.writeFileSync(path.join(convDir, 'agyhub_summaries_proto.pb'), Buffer.from(`summary-tick-${round}`));
+    fs.writeFileSync(
+      path.join(convDir, 'conversation_summaries.db-wal'),
+      Buffer.alloc(1024 * round, round)
+    );
+    fs.writeFileSync(
+      path.join(convDir, 'conversation_summaries.db-shm'),
+      Buffer.alloc(512 * round, round)
+    );
+    fs.writeFileSync(
+      path.join(convDir, 'agyhub_summaries_proto.pb'),
+      Buffer.from(`summary-tick-${round}`)
+    );
     fs.writeFileSync(path.join(convDir, `scratch_${round}.tmp`), 'tmp');
     fs.writeFileSync(path.join(convDir, `holder_${round}.lock`), 'lock');
     const futureSec = Math.floor(Date.now() / 1000) + 60 + round * 10;
@@ -400,14 +477,22 @@ test('issue287-C: 静止状态下 conversations WAL/SHM/摘要及目录 mtime �
 
   const stateAfterJitter = await collector.computeTokenHistoryDiskStateAsync({ stateDir });
   const syncSigAfterJitter = collector.computeTokenHistoryFastDiskSig({ stateDir });
-  assert.equal(stateAfterJitter.sig, state0.sig, '宿主 WAL/SHM/摘要/目录 mtime 抖动不得改变 async diskSig');
+  assert.equal(
+    stateAfterJitter.sig,
+    state0.sig,
+    '宿主 WAL/SHM/摘要/目录 mtime 抖动不得改变 async diskSig'
+  );
   assert.equal(stateAfterJitter.baseSig, state0.baseSig, '宿主抖动不得改变 baseSig');
   assert.equal(syncSigAfterJitter, syncSig0, '宿主抖动不得改变 sync diskSig');
 
   collector.expireTokenHistoryTtlForTest?.();
   const cachedHist = await collector.collectTokenHistoryAsync({ useWorker: false, stateDir });
   assert.equal(cachedHist.summary.grandTotalTokens, baseHist.summary.grandTotalTokens);
-  assert.equal(collector.getIncrementalReadStats().ledgerFullReads, readsBefore, '缓存命中期间不得重读账本');
+  assert.equal(
+    collector.getIncrementalReadStats().ledgerFullReads,
+    readsBefore,
+    '缓存命中期间不得重读账本'
+  );
   if (snapStat0) {
     const snapStatAfter = fs.statSync(snapCachePath);
     assert.equal(snapStatAfter.mtimeMs, snapStat0.mtimeMs, '缓存命中期间不得重写快照缓存文件');
@@ -418,18 +503,26 @@ test('issue287-C: 静止状态下 conversations WAL/SHM/摘要及目录 mtime �
   assert.notEqual(stateAfterPbChange.sig, state0.sig, '真实会话 .pb 变动必须立即穿透缓存签名');
 
   const stateBeforeTranscript = stateAfterPbChange.sig;
-  fs.appendFileSync(transcriptPath, JSON.stringify({
-    type: 'MODEL_RESPONSE',
-    created_at: '2026-11-12T08:05:00.000Z',
-    responseId: 'resp_c_2',
-    stepIndex: 2,
-    chatModel: {
-      model: 'MODEL_PLACEHOLDER_M26',
-      usage: { inputTokens: 3000, outputTokens: 500, cacheReadTokens: 0 }
-    }
-  }) + '\n', 'utf8');
+  fs.appendFileSync(
+    transcriptPath,
+    JSON.stringify({
+      type: 'MODEL_RESPONSE',
+      created_at: '2026-11-12T08:05:00.000Z',
+      responseId: 'resp_c_2',
+      stepIndex: 2,
+      chatModel: {
+        model: 'MODEL_PLACEHOLDER_M26',
+        usage: { inputTokens: 3000, outputTokens: 500, cacheReadTokens: 0 }
+      }
+    }) + '\n',
+    'utf8'
+  );
   const stateAfterTranscript = await collector.computeTokenHistoryDiskStateAsync({ stateDir });
-  assert.notEqual(stateAfterTranscript.sig, stateBeforeTranscript, '真实 transcript.jsonl 变动必须立即穿透缓存签名');
+  assert.notEqual(
+    stateAfterTranscript.sig,
+    stateBeforeTranscript,
+    '真实 transcript.jsonl 变动必须立即穿透缓存签名'
+  );
 });
 
 test('issue287-D: cleanupStalePluginDataTempFiles 安全清理死进程孤儿 .tmp 并严格保护存活进程与正式文件', (t) => {
@@ -464,9 +557,18 @@ test('issue287-D: cleanupStalePluginDataTempFiles 安全清理死进程孤儿 .t
   }
 
   const shouldKeep = [
-    { p: path.join(agDir, `.pricing_ledger_v1.json.${alivePid}.1700000000.11112222.tmp`), t: oldSec },
-    { p: path.join(partDir, `.acct_0123456789abcdef.json.${alivePid}.1700000000.33334444.tmp`), t: oldSec },
-    { p: path.join(agDir, `.db_speed_meta_cache_v1.json.${deadPid}.1700000000.55556666.tmp`), t: freshSec },
+    {
+      p: path.join(agDir, `.pricing_ledger_v1.json.${alivePid}.1700000000.11112222.tmp`),
+      t: oldSec
+    },
+    {
+      p: path.join(partDir, `.acct_0123456789abcdef.json.${alivePid}.1700000000.33334444.tmp`),
+      t: oldSec
+    },
+    {
+      p: path.join(agDir, `.db_speed_meta_cache_v1.json.${deadPid}.1700000000.55556666.tmp`),
+      t: freshSec
+    },
     { p: path.join(agDir, 'pricing_ledger_v1.json'), t: oldSec },
     { p: path.join(agDir, 'pricing_ledger_v1.sqlite'), t: oldSec },
     { p: path.join(agDir, 'user_other_file.tmp'), t: oldSec },

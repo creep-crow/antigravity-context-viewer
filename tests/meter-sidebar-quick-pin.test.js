@@ -22,35 +22,63 @@ function createMockElement(tagName, ownerDoc) {
     type: '',
     _innerHTML: '',
     _textContent: '',
-    get id() { return attrs.get('id') || ''; },
-    set id(v) { attrs.set('id', String(v || '')); },
-    get className() { return Array.from(classes).join(' '); },
+    get id() {
+      return attrs.get('id') || '';
+    },
+    set id(v) {
+      attrs.set('id', String(v || ''));
+    },
+    get className() {
+      return Array.from(classes).join(' ');
+    },
     set className(v) {
       classes.clear();
-      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+      String(v || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classes.add(c));
     },
-    get innerHTML() { return el._innerHTML; },
-    set innerHTML(v) { el._innerHTML = String(v ?? ''); },
-    get textContent() { return el._textContent; },
-    set textContent(v) { el._textContent = String(v ?? ''); },
-    get firstElementChild() { return el.children[0] || null; },
+    get innerHTML() {
+      return el._innerHTML;
+    },
+    set innerHTML(v) {
+      el._innerHTML = String(v ?? '');
+    },
+    get textContent() {
+      return el._textContent;
+    },
+    set textContent(v) {
+      el._textContent = String(v ?? '');
+    },
+    get firstElementChild() {
+      return el.children[0] || null;
+    },
     get nextElementSibling() {
       if (!el.parentElement) return null;
       const idx = el.parentElement.children.indexOf(el);
-      return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
     },
     get isConnected() {
       let cur = el;
       while (cur) {
-        if (cur === ownerDoc.body || cur === ownerDoc.head || cur === ownerDoc.documentElement) return true;
+        if (cur === ownerDoc.body || cur === ownerDoc.head || cur === ownerDoc.documentElement)
+          return true;
         cur = cur.parentElement;
       }
       return false;
     },
-    setAttribute(k, v) { attrs.set(String(k), String(v)); },
-    getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-    hasAttribute(k) { return attrs.has(String(k)); },
-    removeAttribute(k) { attrs.delete(String(k)); },
+    setAttribute(k, v) {
+      attrs.set(String(k), String(v));
+    },
+    getAttribute(k) {
+      return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+    },
+    hasAttribute(k) {
+      return attrs.has(String(k));
+    },
+    removeAttribute(k) {
+      attrs.delete(String(k));
+    },
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.remove();
@@ -88,7 +116,10 @@ function createMockElement(tagName, ownerDoc) {
             const eq = inner.indexOf('=');
             if (eq === -1) return attrs.has(inner);
             const k = inner.slice(0, eq).trim();
-            const v = inner.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+            const v = inner
+              .slice(eq + 1)
+              .trim()
+              .replace(/^["']|["']$/g, '');
             return attrs.get(k) === v;
           });
         }
@@ -137,7 +168,9 @@ function createMockElement(tagName, ownerDoc) {
         stopped = true;
       };
       if (typeof eventObj.preventDefault !== 'function') {
-        eventObj.preventDefault = () => { eventObj.defaultPrevented = true; };
+        eventObj.preventDefault = () => {
+          eventObj.defaultPrevented = true;
+        };
       }
       let cur = el;
       while (cur) {
@@ -165,10 +198,18 @@ function createMockDoc() {
   const observers = [];
   const doc = {
     activeElement: null,
-    createElement(tag) { return createMockElement(tag, doc); },
-    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    createElement(tag) {
+      return createMockElement(tag, doc);
+    },
+    getElementById(id) {
+      return doc.documentElement.querySelector(`#${id}`);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     _observers: observers
   };
   doc.documentElement = createMockElement('html', doc);
@@ -182,15 +223,30 @@ function createMockDoc() {
       this._cb = cb;
       observers.push(this);
     }
-    observe() { }
-    disconnect() { this._disconnected = true; }
-    trigger(records) { if (!this._disconnected) this._cb(records); }
+    observe() {}
+    disconnect() {
+      this._disconnected = true;
+    }
+    trigger(records) {
+      if (!this._disconnected) this._cb(records);
+    }
   }
 
   return { doc, win: { MutationObserver: MockMutationObserver }, observers };
 }
 
-function buildConversationRow(doc, { id, title, pinned = false, selected = false, withArchive = true, onNativePin = null, onWorkspacePin = null }) {
+function buildConversationRow(
+  doc,
+  {
+    id,
+    title,
+    pinned = false,
+    selected = false,
+    withArchive = true,
+    onNativePin = null,
+    onWorkspacePin = null
+  }
+) {
   const row = doc.createElement('div');
   row.setAttribute('data-testid', 'conversation-row-sidebar');
   row.setAttribute('data-cascade-id', id);
@@ -215,13 +271,15 @@ function buildConversationRow(doc, { id, title, pinned = false, selected = false
     archiveBtn = doc.createElement('button');
     archiveBtn.setAttribute('data-testid', 'conversation-archive-button');
     archiveBtn.setAttribute('aria-label', '归档会话');
-    archiveBtn.className = 'agy-button agy-button-icon bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-6 w-6 shrink-0 rounded-md';
+    archiveBtn.className =
+      'agy-button agy-button-icon bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-6 w-6 shrink-0 rounded-md';
     actions.appendChild(archiveBtn);
   }
   const kebabBtn = doc.createElement('button');
   kebabBtn.setAttribute('data-testid', 'conversation-kebab');
   kebabBtn.setAttribute('aria-label', '更多选项');
-  kebabBtn.className = 'agy-button agy-button-icon bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-6 w-6 shrink-0 rounded-md';
+  kebabBtn.className =
+    'agy-button agy-button-icon bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-6 w-6 shrink-0 rounded-md';
   actions.appendChild(kebabBtn);
   row.appendChild(actions);
 
@@ -231,11 +289,14 @@ function buildConversationRow(doc, { id, title, pinned = false, selected = false
         return: {
           memoizedProps: {
             items: () => [
-              { id: 'rename', testId: 'conversation-rename-menu-item', onClick: () => { } },
+              { id: 'rename', testId: 'conversation-rename-menu-item', onClick: () => {} },
               {
                 id: 'pin',
                 testId: 'conversation-pin-menu-item',
-                label: row.getAttribute('data-pinned') === 'true' ? 'Unpin This Conversation' : 'Pin This Conversation',
+                label:
+                  row.getAttribute('data-pinned') === 'true'
+                    ? 'Unpin This Conversation'
+                    : 'Pin This Conversation',
                 onClick: () => {
                   const next = row.getAttribute('data-pinned') !== 'true';
                   row.setAttribute('data-pinned', next ? 'true' : 'false');
@@ -245,7 +306,9 @@ function buildConversationRow(doc, { id, title, pinned = false, selected = false
               {
                 id: 'pin-workspace',
                 testId: 'conversation-pin-workspace-menu-item',
-                onClick: () => { if (typeof onWorkspacePin === 'function') onWorkspacePin(); }
+                onClick: () => {
+                  if (typeof onWorkspacePin === 'function') onWorkspacePin();
+                }
               }
             ]
           }
@@ -259,12 +322,28 @@ function buildConversationRow(doc, { id, title, pinned = false, selected = false
 
 test('快捷置顶图钉挂载于归档按钮左侧、沿用宿主按钮样式、图标形态与三语文案同步', () => {
   const { doc, win } = createMockDoc();
-  const r1 = buildConversationRow(doc, { id: 'conv-a', title: '会话 A', pinned: false, withArchive: true, onNativePin: () => { } });
-  const r2 = buildConversationRow(doc, { id: 'conv-b', title: '会话 B', pinned: true, withArchive: false, onNativePin: () => { } });
+  const r1 = buildConversationRow(doc, {
+    id: 'conv-a',
+    title: '会话 A',
+    pinned: false,
+    withArchive: true,
+    onNativePin: () => {}
+  });
+  const r2 = buildConversationRow(doc, {
+    id: 'conv-b',
+    title: '会话 B',
+    pinned: true,
+    withArchive: false,
+    onNativePin: () => {}
+  });
   doc.body.appendChild(r1.row);
   doc.body.appendChild(r2.row);
 
-  const ctrl = quickPinMod.createSidebarQuickPinController({ document: doc, window: win, lang: 'zh-CN' });
+  const ctrl = quickPinMod.createSidebarQuickPinController({
+    document: doc,
+    window: win,
+    lang: 'zh-CN'
+  });
   ctrl.start();
 
   const pinA = r1.actions.children[0];
@@ -299,9 +378,16 @@ test('快捷置顶图钉挂载于归档按钮左侧、沿用宿主按钮样式�
   const styleTag = doc.getElementById(quickPinMod.QUICK_PIN_STYLE_ID);
   assert.ok(styleTag);
   assert.ok(styleTag.textContent.includes(':focus-within .agy-row-actions'));
-  assert.ok(styleTag.textContent.includes('[data-pinned="true"]:not(:hover):not(:focus-within) .agy-row-actions'));
+  assert.ok(
+    styleTag.textContent.includes(
+      '[data-pinned="true"]:not(:hover):not(:focus-within) .agy-row-actions'
+    )
+  );
   assert.ok(styleTag.textContent.includes('[data-pinned="true"]:hover .agy-row-actions'));
-  assert.equal(styleTag.textContent.includes('[data-pinned="true"] .agy-row-actions {\n        opacity: 1'), false);
+  assert.equal(
+    styleTag.textContent.includes('[data-pinned="true"] .agy-row-actions {\n        opacity: 1'),
+    false
+  );
 
   ctrl.dispose();
   assert.equal(doc.querySelectorAll('[data-ag-quick-pin="true"]').length, 0);
@@ -327,9 +413,13 @@ test('点击及键盘 Enter/Space 仅切换置顶状态，复用宿主原生置�
     pinned: false,
     selected: false,
     onNativePin: (next) => pinHistory.push(next),
-    onWorkspacePin: () => { workspacePinCalls += 1; }
+    onWorkspacePin: () => {
+      workspacePinCalls += 1;
+    }
   });
-  rB.row.addEventListener('click', () => { rowNavClicks += 1; });
+  rB.row.addEventListener('click', () => {
+    rowNavClicks += 1;
+  });
   doc.body.appendChild(rB.row);
 
   const ctrl = quickPinMod.createSidebarQuickPinController({
@@ -395,7 +485,11 @@ test('无 React Fiber 时降级通过宿主 kebab 菜单点击 conversation-pin-
     doc.body.appendChild(item);
   });
 
-  const ctrl = quickPinMod.createSidebarQuickPinController({ document: doc, window: win, debounceMs: 0 });
+  const ctrl = quickPinMod.createSidebarQuickPinController({
+    document: doc,
+    window: win,
+    debounceMs: 0
+  });
   ctrl.start();
   const pinBtn = rC.actions.querySelector('[data-ag-quick-pin="true"]');
   pinBtn.click();

@@ -15,7 +15,16 @@ const taskQuota = require('../lib/meter-task-quota');
 const nextPrompt = require('../lib/meter-next-prompt');
 const core = require('../lib/meter-core');
 
-function linearFilterSamples(samples, { startMs = -Infinity, endMs = Infinity, accountScopeKey = null, poolKey = null, windowKey = null }) {
+function linearFilterSamples(
+  samples,
+  {
+    startMs = -Infinity,
+    endMs = Infinity,
+    accountScopeKey = null,
+    poolKey = null,
+    windowKey = null
+  }
+) {
   const scope = accountScopeKey ? String(accountScopeKey).toLowerCase() : null;
   const win = windowKey ? String(windowKey).toLowerCase() : null;
   const matched = [];
@@ -37,7 +46,9 @@ function linearFilterSamples(samples, { startMs = -Infinity, endMs = Infinity, a
     byAccount[acct].totalConsumedPp = Number((byAccount[acct].totalConsumedPp + pp).toFixed(10));
     byPool[s.poolKey] = byPool[s.poolKey] || { count: 0, totalConsumedPp: 0 };
     byPool[s.poolKey].count += 1;
-    byPool[s.poolKey].totalConsumedPp = Number((byPool[s.poolKey].totalConsumedPp + pp).toFixed(10));
+    byPool[s.poolKey].totalConsumedPp = Number(
+      (byPool[s.poolKey].totalConsumedPp + pp).toFixed(10)
+    );
   }
   return { matched, total, byAccount, byPool };
 }
@@ -79,13 +90,25 @@ test('W3-D-1: 万条账本样本窗口查询（5H/7D/30D/分账号/分池）二�
     windowKey: '5h'
   });
   assert.equal(q5h.stats.strategy, 'binary_search', '有序数组必须走二分查找下界');
-  assert.ok(q5h.stats.skippedHeadCount > 19800, `5H 查询应跳过超过 19800 条陈旧样本，实际跳过 ${q5h.stats.skippedHeadCount}`);
-  assert.ok(q5h.stats.scannedCount < 200, `5H 查询仅应扫描窗口内少量样本，实际扫描 ${q5h.stats.scannedCount}`);
+  assert.ok(
+    q5h.stats.skippedHeadCount > 19800,
+    `5H 查询应跳过超过 19800 条陈旧样本，实际跳过 ${q5h.stats.skippedHeadCount}`
+  );
+  assert.ok(
+    q5h.stats.scannedCount < 200,
+    `5H 查询仅应扫描窗口内少量样本，实际扫描 ${q5h.stats.scannedCount}`
+  );
   assert.equal(q5h.matchedCount, ref5h.matched.length);
   assert.equal(q5h.totalConsumedPp, ref5h.total);
-  assert.deepEqual(q5h.samples.map(s => s.id), ref5h.matched.map(s => s.id));
+  assert.deepEqual(
+    q5h.samples.map((s) => s.id),
+    ref5h.matched.map((s) => s.id)
+  );
 
-  for (const [rangeKey, durMs] of [['7d', 7 * 86400000], ['30d', 30 * 86400000]]) {
+  for (const [rangeKey, durMs] of [
+    ['7d', 7 * 86400000],
+    ['30d', 30 * 86400000]
+  ]) {
     const q = ledger.queryQuotaWindowSamples(samples, { windowRange: rangeKey, nowMs: endMs });
     const ref = linearFilterSamples(samples, { startMs: endMs - durMs, endMs });
     assert.equal(q.stats.strategy, 'binary_search');
@@ -108,7 +131,7 @@ test('W3-D-1: 万条账本样本窗口查询（5H/7D/30D/分账号/分池）二�
   for (let d = 1; d <= 20; d++) {
     const dayYmd = `2026-12-${String(d).padStart(2, '0')}`;
     for (let slotIdx = 0; slotIdx < 4; slotIdx++) {
-      weights.push({ dayYmd, slotIdx, weight: (d * 10) + slotIdx + 1 });
+      weights.push({ dayYmd, slotIdx, weight: d * 10 + slotIdx + 1 });
     }
   }
   const prevCursor = {
@@ -135,7 +158,11 @@ test('W3-D-1: 万条账本样本窗口查询（5H/7D/30D/分账号/分池）二�
     callWeightsBySlot: weights,
     tzOffsetMinutes: 0
   });
-  assert.equal(tr.slotDeltas.length, 3, '跨 2026-12-19 slot3 -> 2026-12-20 slot1 应精确匹配 3 个槽位');
+  assert.equal(
+    tr.slotDeltas.length,
+    3,
+    '跨 2026-12-19 slot3 -> 2026-12-20 slot1 应精确匹配 3 个槽位'
+  );
   assert.equal(Number(tr.slotDeltas.reduce((s, d) => s + d.deltaPp, 0).toFixed(6)), 10);
 });
 
@@ -162,8 +189,18 @@ test('W3-D-2: 任务配额状态落盘前有效字段比对抑制冗余写盘，
           status: 'observed',
           deltaPp,
           settled: true,
-          before: { remainingFraction: 0.9, remainingPct: 90, sampledAtMs: 1795679000000, source: 'host_quota_summary' },
-          after: { remainingFraction: 0.9 - deltaPp / 100, remainingPct: 90 - deltaPp, sampledAtMs: 1795679020000, source: 'host_quota_summary' }
+          before: {
+            remainingFraction: 0.9,
+            remainingPct: 90,
+            sampledAtMs: 1795679000000,
+            source: 'host_quota_summary'
+          },
+          after: {
+            remainingFraction: 0.9 - deltaPp / 100,
+            remainingPct: 90 - deltaPp,
+            sampledAtMs: 1795679020000,
+            source: 'host_quota_summary'
+          }
         }
       }
     });
@@ -176,7 +213,9 @@ test('W3-D-2: 任务配额状态落盘前有效字段比对抑制冗余写盘，
     assert.equal(fs.existsSync(filePath), true);
 
     for (let i = 1; i <= 20; i++) {
-      const sameHist = new Map([['sess-1', new Map([['sess-1::turn-1', makeEntry(2.5, 1000 + i * 5000)]])]]);
+      const sameHist = new Map([
+        ['sess-1', new Map([['sess-1::turn-1', makeEntry(2.5, 1000 + i * 5000)]])]
+      ]);
       assert.equal(taskQuota.hasTaskQuotaHistoryChanged(history, sameHist), false);
       const res = guard.persistIfChanged(filePath, sameHist, { nowMs: 1795679100000 + i * 5000 });
       assert.equal(res.ok, true);
@@ -185,7 +224,9 @@ test('W3-D-2: 任务配额状态落盘前有效字段比对抑制冗余写盘，
     }
     assert.deepEqual(guard.getStats(), { writesPerformed: 1, writesSkipped: 20 });
 
-    const changedHist = new Map([['sess-1', new Map([['sess-1::turn-1', makeEntry(3.0, 200000)]])]]);
+    const changedHist = new Map([
+      ['sess-1', new Map([['sess-1::turn-1', makeEntry(3.0, 200000)]])]
+    ]);
     assert.equal(taskQuota.hasTaskQuotaHistoryChanged(history, changedHist), true);
     const second = guard.persistIfChanged(filePath, changedHist, { nowMs: 1795679999000 });
     assert.equal(second.ok, true);
@@ -194,7 +235,9 @@ test('W3-D-2: 任务配额状态落盘前有效字段比对抑制冗余写盘，
 
     const restartedGuard = taskQuota.createTaskQuotaHistoryPersistenceGuard();
     assert.equal(restartedGuard.seedFromFile(filePath), true);
-    const afterRestart = restartedGuard.persistIfChanged(filePath, changedHist, { nowMs: 1795680000000 });
+    const afterRestart = restartedGuard.persistIfChanged(filePath, changedHist, {
+      nowMs: 1795680000000
+    });
     assert.equal(afterRestart.skipped, true);
     assert.equal(afterRestart.reason, 'unchanged');
     assert.equal(restartedGuard.getStats().writesPerformed, 0);
@@ -202,7 +245,8 @@ test('W3-D-2: 任务配额状态落盘前有效字段比对抑制冗余写盘，
     let failOnce = true;
     const retryGuard = taskQuota.createTaskQuotaHistoryPersistenceGuard();
     const failed = retryGuard.persistIfChanged(filePath, changedHist, {
-      writeFn: () => (failOnce ? (failOnce = false, { ok: false, reason: 'disk_busy' }) : { ok: true })
+      writeFn: () =>
+        failOnce ? ((failOnce = false), { ok: false, reason: 'disk_busy' }) : { ok: true }
     });
     assert.equal(failed.ok, false);
     const retried = retryGuard.persistIfChanged(filePath, changedHist, {
@@ -222,7 +266,9 @@ test('W3-D-3: 后端下一句预测并发相同上下文 Single-Flight 仅发 1 
 
   const generateFn = async () => {
     underlyingCalls += 1;
-    await new Promise(resolve => { releaseGate = resolve; });
+    await new Promise((resolve) => {
+      releaseGate = resolve;
+    });
     return {
       ok: true,
       transport: 'mock_backend',
@@ -236,20 +282,45 @@ test('W3-D-3: 后端下一句预测并发相同上下文 Single-Flight 仅发 1 
     cascadeId: 'conv-w3d-sf-1',
     turnId: 'turn-1',
     turns: [
-      { role: 'user', sourceType: 'user', text: '帮我加速大时间窗查询并加上去重缓存', status: 'completed' },
-      { role: 'assistant', sourceType: 'assistant', text: '已完成全部代码优化并通过本地构建验证。', status: 'completed' }
+      {
+        role: 'user',
+        sourceType: 'user',
+        text: '帮我加速大时间窗查询并加上去重缓存',
+        status: 'completed'
+      },
+      {
+        role: 'assistant',
+        sourceType: 'assistant',
+        text: '已完成全部代码优化并通过本地构建验证。',
+        status: 'completed'
+      }
     ]
   };
 
   const concurrentPromises = [
-    nextPrompt.predictNextPromptAsync({ ...baseInput, turnId: 'turn-a' }, { model: 'gemini-3-flash', generateFn }),
-    nextPrompt.predictNextPromptAsync({ ...baseInput, turnId: 'turn-b' }, { model: 'gemini-3-flash', generateFn }),
-    nextPrompt.predictNextPromptAsync({ ...baseInput, turnId: 'turn-c' }, { model: 'gemini-3-flash', generateFn }),
-    nextPrompt.predictNextPromptAsync({ ...baseInput, turnId: 'turn-d' }, { model: 'gemini-3-flash', generateFn }),
-    nextPrompt.predictNextPromptAsync({ ...baseInput, turnId: 'turn-e' }, { model: 'gemini-3-flash', generateFn })
+    nextPrompt.predictNextPromptAsync(
+      { ...baseInput, turnId: 'turn-a' },
+      { model: 'gemini-3-flash', generateFn }
+    ),
+    nextPrompt.predictNextPromptAsync(
+      { ...baseInput, turnId: 'turn-b' },
+      { model: 'gemini-3-flash', generateFn }
+    ),
+    nextPrompt.predictNextPromptAsync(
+      { ...baseInput, turnId: 'turn-c' },
+      { model: 'gemini-3-flash', generateFn }
+    ),
+    nextPrompt.predictNextPromptAsync(
+      { ...baseInput, turnId: 'turn-d' },
+      { model: 'gemini-3-flash', generateFn }
+    ),
+    nextPrompt.predictNextPromptAsync(
+      { ...baseInput, turnId: 'turn-e' },
+      { model: 'gemini-3-flash', generateFn }
+    )
   ];
 
-  await new Promise(r => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 10));
   assert.equal(underlyingCalls, 1, '并发 5 个相同签名请求底层必须只发 1 次');
   releaseGate();
 
@@ -269,7 +340,9 @@ test('W3-D-3: 后端下一句预测并发相同上下文 Single-Flight 仅发 1 
     { ...baseInput, turnId: 'turn-after' },
     {
       model: 'gemini-3-flash',
-      generateFn: () => { throw new Error('命中 LRU 时绝不能发起底层请求'); }
+      generateFn: () => {
+        throw new Error('命中 LRU 时绝不能发起底层请求');
+      }
     }
   );
   assert.equal(lruRes.ok, true);
@@ -283,7 +356,13 @@ test('W3-D-3: 后端下一句预测并发相同上下文 Single-Flight 仅发 1 
     model: 'gemini-4-neon',
     generateFn: async () => {
       diffModelCalls += 1;
-      return { ok: true, transport: 'mock_backend', model: 'gemini-4-neon', rawText: '顺便跑一下 i18n 严格校验', latencyMs: 12 };
+      return {
+        ok: true,
+        transport: 'mock_backend',
+        model: 'gemini-4-neon',
+        rawText: '顺便跑一下 i18n 严格校验',
+        latencyMs: 12
+      };
     }
   });
   assert.equal(diffModelCalls, 1);
@@ -293,16 +372,30 @@ test('W3-D-3: 后端下一句预测并发相同上下文 Single-Flight 仅发 1 
   let seqCalls = 0;
   const fastGen = async (_p, _c, o) => {
     seqCalls += 1;
-    return { ok: true, transport: 'mock', model: o.model || 'gemini-3-flash', rawText: `检查第 ${seqCalls} 项验证结果`, latencyMs: 5 };
+    return {
+      ok: true,
+      transport: 'mock',
+      model: o.model || 'gemini-3-flash',
+      rawText: `检查第 ${seqCalls} 项验证结果`,
+      latencyMs: 5
+    };
   };
   for (let i = 1; i <= 3; i++) {
-    await nextPrompt.predictNextPromptAsync({
-      cascadeId: `c-${i}`,
-      turns: [
-        { role: 'user', sourceType: 'user', text: `问题 ${i}`, status: 'completed' },
-        { role: 'assistant', sourceType: 'assistant', text: `已完成回答 ${i}`, status: 'completed' }
-      ]
-    }, { cacheMaxEntries: 2, generateFn: fastGen });
+    await nextPrompt.predictNextPromptAsync(
+      {
+        cascadeId: `c-${i}`,
+        turns: [
+          { role: 'user', sourceType: 'user', text: `问题 ${i}`, status: 'completed' },
+          {
+            role: 'assistant',
+            sourceType: 'assistant',
+            text: `已完成回答 ${i}`,
+            status: 'completed'
+          }
+        ]
+      },
+      { cacheMaxEntries: 2, generateFn: fastGen }
+    );
   }
   assert.equal(nextPrompt.getNextPromptCacheStats().size, 2, 'LRU 容量必须严格封顶');
   nextPrompt.resetNextPromptCacheForTest();
@@ -310,11 +403,17 @@ test('W3-D-3: 后端下一句预测并发相同上下文 Single-Flight 仅发 1 
 
 test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、prefers-reduced-motion 与用户输入首字 0ms 瞬时消隐零残留', async () => {
   const rendererSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-renderer.js'), 'utf8');
-  const nextPromptSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt.js'), 'utf8');
+  const nextPromptSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt.js'),
+    'utf8'
+  );
 
   assert.doesNotMatch(nextPromptSrc, /#(?:a855f7|c084fc|9333ea|d946ef|bf00ff|ff00ff)/i);
   assert.doesNotMatch(nextPromptSrc, /font-weight\s*:\s*(?:[6-9]\d\d|bold)/i);
-  assert.doesNotMatch(nextPromptSrc, /\u9a7e\u9a76\u8231|\u5168\u666f\u9a7e\u9a76\u8231|cock\x70it|\u5723\u8bde/i);
+  assert.doesNotMatch(
+    nextPromptSrc,
+    /\u9a7e\u9a76\u8231|\u5168\u666f\u9a7e\u9a76\u8231|cock\x70it|\u5723\u8bde/i
+  );
   assert.match(nextPromptSrc, /prefers-reduced-motion:\s*reduce/);
   assert.match(nextPromptSrc, /translate3d\(0,\s*3px,\s*0\)/);
   assert.match(nextPromptSrc, /\.ag-np-dismissed/);
@@ -334,21 +433,55 @@ test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、pr
       textContent: '',
       value: undefined,
       parentElement: null,
-      style: { display: '', opacity: '', visibility: '', setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
-      classList: {
-        add: c => classes.add(c),
-        remove: c => classes.delete(c),
-        contains: c => classes.has(c)
+      style: {
+        display: '',
+        opacity: '',
+        visibility: '',
+        setProperty() {},
+        removeProperty() {},
+        getPropertyValue: () => ''
       },
-      get className() { return Array.from(classes).join(' '); },
-      set className(v) { classes.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach(c => classes.add(c)); },
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v)); },
-      setAttribute(k, v) { attrs.set(k, String(v)); },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
-      appendChild(c) { c.parentElement = el; el.children.push(c); el.childNodes.push(c); return c; },
-      replaceChildren(...items) { el.children = []; el.childNodes = []; items.forEach(x => el.appendChild(x)); },
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c)
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
+      set className(v) {
+        classes.clear();
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
+      },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v));
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      appendChild(c) {
+        c.parentElement = el;
+        el.children.push(c);
+        el.childNodes.push(c);
+        return c;
+      },
+      replaceChildren(...items) {
+        el.children = [];
+        el.childNodes = [];
+        items.forEach((x) => el.appendChild(x));
+      },
       contains(target) {
         let cur = target;
         while (cur) {
@@ -357,11 +490,13 @@ test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、pr
         }
         return false;
       },
-      getBoundingClientRect() { return { left: 100, top: 100, width: 320, height: 32, right: 420, bottom: 132 }; },
+      getBoundingClientRect() {
+        return { left: 100, top: 100, width: 320, height: 32, right: 420, bottom: 132 };
+      },
       remove() {
         if (el.parentElement) {
-          el.parentElement.children = el.parentElement.children.filter(x => x !== el);
-          el.parentElement.childNodes = el.parentElement.childNodes.filter(x => x !== el);
+          el.parentElement.children = el.parentElement.children.filter((x) => x !== el);
+          el.parentElement.childNodes = el.parentElement.childNodes.filter((x) => x !== el);
         }
         el.parentElement = null;
       },
@@ -373,17 +508,39 @@ test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、pr
       querySelectorAll(sel) {
         const out = [];
         for (const ch of el.children) {
-          if (sel.includes('.surface-composer') && ch.classList?.contains?.('surface-composer')) out.push(ch);
-          if (sel.includes('[data-lexical-editor="true"]') && ch.getAttribute?.('data-lexical-editor') === 'true') out.push(ch);
-          if (sel.includes('[data-ag-next-prompt-ghost]') && ch.getAttribute?.('data-ag-next-prompt-ghost') === 'true') out.push(ch);
+          if (sel.includes('.surface-composer') && ch.classList?.contains?.('surface-composer'))
+            out.push(ch);
+          if (
+            sel.includes('[data-lexical-editor="true"]') &&
+            ch.getAttribute?.('data-lexical-editor') === 'true'
+          )
+            out.push(ch);
+          if (
+            sel.includes('[data-ag-next-prompt-ghost]') &&
+            ch.getAttribute?.('data-ag-next-prompt-ghost') === 'true'
+          )
+            out.push(ch);
           out.push(...ch.querySelectorAll(sel));
         }
         return out;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
-      addEventListener(t, fn) { if (!listeners.has(t)) listeners.set(t, []); listeners.get(t).push(fn); },
-      removeEventListener(t, fn) { const a = listeners.get(t); if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); } },
-      dispatchEvent(ev) { for (const fn of (listeners.get(ev.type) || [])) fn(ev); },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
+      addEventListener(t, fn) {
+        if (!listeners.has(t)) listeners.set(t, []);
+        listeners.get(t).push(fn);
+      },
+      removeEventListener(t, fn) {
+        const a = listeners.get(t);
+        if (a) {
+          const i = a.indexOf(fn);
+          if (i >= 0) a.splice(i, 1);
+        }
+      },
+      dispatchEvent(ev) {
+        for (const fn of listeners.get(ev.type) || []) fn(ev);
+      },
       focus() {}
     };
     return el;
@@ -414,44 +571,66 @@ test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、pr
   let resolveRpc = null;
 
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/dddddddd-dddd-dddd-dddd-dddddddddddd' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/dddddddd-dddd-dddd-dddd-dddddddddddd'
+    },
     document: {
       head,
       body,
       documentElement: doc,
       hidden: false,
       activeElement: editor,
-      createElement: t => makeEl(t),
-      getElementById: id => head.children.find(c => c.id === id) || doc.children.find(c => c.id === id) || null,
-      querySelector: sel => {
-        if (sel.includes('stop-button') || sel.includes('approval') || sel.includes('alertdialog')) return null;
+      createElement: (t) => makeEl(t),
+      getElementById: (id) =>
+        head.children.find((c) => c.id === id) || doc.children.find((c) => c.id === id) || null,
+      querySelector: (sel) => {
+        if (sel.includes('stop-button') || sel.includes('approval') || sel.includes('alertdialog'))
+          return null;
         if (sel.includes('.surface-composer')) return comp;
         return null;
       },
-      querySelectorAll: sel => (sel.includes('.surface-composer') ? [comp] : []),
-      addEventListener: (t, fn) => { if (!docListeners.has(t)) docListeners.set(t, new Set()); docListeners.get(t).add(fn); },
+      querySelectorAll: (sel) => (sel.includes('.surface-composer') ? [comp] : []),
+      addEventListener: (t, fn) => {
+        if (!docListeners.has(t)) docListeners.set(t, new Set());
+        docListeners.get(t).add(fn);
+      },
       removeEventListener: (t, fn) => docListeners.get(t)?.delete(fn),
-      dispatchEvent: ev => { for (const fn of (docListeners.get(ev.type) || [])) fn(ev); }
+      dispatchEvent: (ev) => {
+        for (const fn of docListeners.get(ev.type) || []) fn(ev);
+      }
     },
     window: {
       __APP_CONFIG__: { csrfToken: 'test' },
       matchMedia: () => ({ matches: reducedMotion }),
-      addEventListener: (t, fn) => { if (!winListeners.has(t)) winListeners.set(t, new Set()); winListeners.get(t).add(fn); },
+      addEventListener: (t, fn) => {
+        if (!winListeners.has(t)) winListeners.set(t, new Set());
+        winListeners.get(t).add(fn);
+      },
       removeEventListener: (t, fn) => winListeners.get(t)?.delete(fn),
-      dispatchEvent: ev => { for (const fn of (winListeners.get(ev.type) || [])) fn(ev); },
+      dispatchEvent: (ev) => {
+        for (const fn of winListeners.get(ev.type) || []) fn(ev);
+      },
       contextMeterAPI: {
         scan: () => new Promise(() => {}),
-        predictNextPrompt: () => new Promise(resolve => {
-          predictRpcCount += 1;
-          resolveRpc = resolve;
-        })
+        predictNextPrompt: () =>
+          new Promise((resolve) => {
+            predictRpcCount += 1;
+            resolveRpc = resolve;
+          })
       }
     },
     __AGContextMeterCore: core,
     AbortController,
     Date,
-    requestAnimationFrame: cb => { rafQueue.push(cb); return rafQueue.length; },
-    cancelAnimationFrame: id => { if (rafQueue[id - 1]) rafQueue[id - 1] = null; },
+    requestAnimationFrame: (cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    },
+    cancelAnimationFrame: (id) => {
+      if (rafQueue[id - 1]) rafQueue[id - 1] = null;
+    },
     setTimeout: () => 1,
     clearTimeout() {},
     setInterval: () => 1,
@@ -465,7 +644,7 @@ test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、pr
       const host = makeEl('DIV');
       host.attachShadow = () => ({
         innerHTML: '',
-        getElementById: id => {
+        getElementById: (id) => {
           if (!elements.has(id)) {
             const d = makeEl('DIV');
             d.id = id;
@@ -502,7 +681,11 @@ test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、pr
       turns: sameTurns
     });
     assert.equal(predictRpcCount, 1, '前端并发相同上下文必须合并为 1 次底层请求');
-    resolveRpc({ ok: true, suggestion: '帮我提交到当前分支并贴出 commit hash', model: 'gemini-3-flash' });
+    resolveRpc({
+      ok: true,
+      suggestion: '帮我提交到当前分支并贴出 commit hash',
+      model: 'gemini-3-flash'
+    });
     const [r1, r2] = await Promise.all([p1, p2]);
     assert.equal(r1.stale, true);
     assert.equal(r2.ok, true);
@@ -518,9 +701,20 @@ test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、pr
     assert.equal(ghost.classList.contains('ag-np-entering'), false);
     assert.equal(ghost.classList.contains('ag-np-visible'), true);
 
-    sandbox.window.dispatchEvent({ type: 'keydown', key: 'a', target: editor, ctrlKey: false, metaKey: false, altKey: false });
+    sandbox.window.dispatchEvent({
+      type: 'keydown',
+      key: 'a',
+      target: editor,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false
+    });
     assert.equal(ghost.hidden, true, '用户输入首字时幽灵字必须 0ms 立即隐藏');
-    assert.equal(ghost.classList.contains('ag-np-dismissed'), true, '必须进入无过渡瞬时消隐态 ag-np-dismissed');
+    assert.equal(
+      ghost.classList.contains('ag-np-dismissed'),
+      true,
+      '必须进入无过渡瞬时消隐态 ag-np-dismissed'
+    );
     assert.equal(ghost.classList.contains('ag-np-visible'), false);
     assert.equal(api.getNextPromptStateForTest().suggestion, '', '建议正文必须立即清空零残留');
 
@@ -535,10 +729,19 @@ test('W3-D-4: 渲染端 Single-Flight + LRU 秒返、GPU 合成层微入场、pr
     assert.equal(lruHit.cacheHit, true);
     assert.equal(lruHit.requestCount, 0);
     assert.equal(ghost.hidden, false);
-    assert.equal(ghost.classList.contains('ag-np-entering'), false, 'reduced-motion 模式下不走 entering 过渡帧');
+    assert.equal(
+      ghost.classList.contains('ag-np-entering'),
+      false,
+      'reduced-motion 模式下不走 entering 过渡帧'
+    );
     assert.equal(ghost.classList.contains('ag-np-visible'), true);
 
-    sandbox.document.dispatchEvent({ type: 'beforeinput', inputType: 'insertText', data: '你', target: editor });
+    sandbox.document.dispatchEvent({
+      type: 'beforeinput',
+      inputType: 'insertText',
+      data: '你',
+      target: editor
+    });
     assert.equal(ghost.hidden, true, 'beforeinput 首字出现时必须 0ms 瞬时消隐');
     assert.equal(ghost.classList.contains('ag-np-dismissed'), true);
     assert.equal(api.getNextPromptStateForTest().suggestion, '');

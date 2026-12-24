@@ -4,7 +4,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { safeWriteJsonSync, safeReadJsonSync, personalInstructions } = require('../lib/meter-storage');
+const {
+  safeWriteJsonSync,
+  safeReadJsonSync,
+  personalInstructions
+} = require('../lib/meter-storage');
 
 test('personal reply instructions round-trip as an always-on global rule', (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-reply-rule-'));
@@ -89,7 +93,7 @@ test('safeWriteJsonSync: 临时文件写入失败时正确返回错误并清理�
     assert.match(writeRes.error, /Disk full on write/);
     assert.equal(fs.existsSync(targetPath), false);
     const files = fs.readdirSync(tempDir);
-    assert.equal(files.filter(f => f.endsWith('.tmp')).length, 0);
+    assert.equal(files.filter((f) => f.endsWith('.tmp')).length, 0);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -120,7 +124,7 @@ test('safeWriteJsonSync: 重命名失败后原文件保持完整无损，且不�
     assert.deepEqual(preserved, originalData);
 
     const files = fs.readdirSync(tempDir);
-    assert.equal(files.filter(f => f.endsWith('.tmp')).length, 0);
+    assert.equal(files.filter((f) => f.endsWith('.tmp')).length, 0);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -132,9 +136,13 @@ test('safeWriteJsonSync: 校验失败时错误正确传播并区分前置与后�
     const targetPath = path.join(tempDir, 'validate.json');
     fs.writeFileSync(targetPath, JSON.stringify({ initial: true }), 'utf8');
 
-    const writeRes1 = safeWriteJsonSync(targetPath, { score: 5 }, {
-      validate: (data) => data.score > 10
-    });
+    const writeRes1 = safeWriteJsonSync(
+      targetPath,
+      { score: 5 },
+      {
+        validate: (data) => data.score > 10
+      }
+    );
     assert.equal(writeRes1.ok, false);
     assert.equal(writeRes1.phase, 'pre_verify');
     assert.deepEqual(JSON.parse(fs.readFileSync(targetPath, 'utf8')), { initial: true });
@@ -154,10 +162,14 @@ test('safeWriteJsonSync: 校验失败时错误正确传播并区分前置与后�
       }
     };
 
-    const writeRes2 = safeWriteJsonSync(targetPath, { score: 20 }, {
-      fs: mockFs,
-      validate: (data) => data.score >= 10
-    });
+    const writeRes2 = safeWriteJsonSync(
+      targetPath,
+      { score: 20 },
+      {
+        fs: mockFs,
+        validate: (data) => data.score >= 10
+      }
+    );
     assert.equal(writeRes2.ok, false);
     assert.equal(writeRes2.phase, 'post_verify');
     assert.match(writeRes2.error, /未通过业务规则/);
@@ -176,7 +188,7 @@ test('loadPricingLedger & recordModelCalls: 损坏文件隔离保护与拒绝空
     assert.equal(ledger.__corrupted, true);
 
     const files = fs.readdirSync(tempDir);
-    const corruptBaks = files.filter(f => f.includes('.corrupt.'));
+    const corruptBaks = files.filter((f) => f.includes('.corrupt.'));
     assert.equal(corruptBaks.length, 1);
 
     const call = {
@@ -194,7 +206,11 @@ test('loadPricingLedger & recordModelCalls: 损坏文件隔离保护与拒绝空
     assert.equal(fs.readFileSync(ledgerPath, 'utf8').startsWith('{ invalid json'), true);
 
     const bakPath = path.join(tempDir, 'pricing_ledger_v1.bak.json');
-    const goodData = { version: '1.0.0', updatedAt: '', calls: { 'call-from-bak': { outputTokens: 50 } } };
+    const goodData = {
+      version: '1.0.0',
+      updatedAt: '',
+      calls: { 'call-from-bak': { outputTokens: 50 } }
+    };
     fs.writeFileSync(bakPath, JSON.stringify(goodData), 'utf8');
 
     const recoveredLedger = loadPricingLedger(tempDir);
@@ -264,12 +280,16 @@ test('meter-proxy: 统一配置探测、禁用与优先级解析', () => {
     }
 
     const cfgPath = path.join(tempDir, 'proxy.json');
-    fs.writeFileSync(cfgPath, JSON.stringify({
-      enabled: true,
-      httpProxy: 'http://127.0.0.1:7890',
-      allProxy: 'socks5://127.0.0.1:7890',
-      noProxy: 'localhost,127.0.0.1'
-    }), 'utf8');
+    fs.writeFileSync(
+      cfgPath,
+      JSON.stringify({
+        enabled: true,
+        httpProxy: 'http://127.0.0.1:7890',
+        allProxy: 'socks5://127.0.0.1:7890',
+        noProxy: 'localhost,127.0.0.1'
+      }),
+      'utf8'
+    );
 
     const detected = detectProxyConfig({ candidates: [cfgPath] });
     assert.equal(detected.enabled, true);
@@ -283,10 +303,14 @@ test('meter-proxy: 统一配置探测、禁用与优先级解析', () => {
     assert.equal(targetEnv.ALL_PROXY, 'socks5://127.0.0.1:7890');
 
     const disabledCfg = path.join(tempDir, 'disabled.json');
-    fs.writeFileSync(disabledCfg, JSON.stringify({
-      enabled: false,
-      httpProxy: 'http://127.0.0.1:9999'
-    }), 'utf8');
+    fs.writeFileSync(
+      disabledCfg,
+      JSON.stringify({
+        enabled: false,
+        httpProxy: 'http://127.0.0.1:9999'
+      }),
+      'utf8'
+    );
     const detectDisabled = detectProxyConfig({ candidates: [disabledCfg] });
     assert.equal(detectDisabled.enabled, false);
 
@@ -294,7 +318,10 @@ test('meter-proxy: 统一配置探测、禁用与优先级解析', () => {
     applyProxyEnvironment(emptyEnv, { candidates: [disabledCfg] });
     assert.equal(emptyEnv.HTTP_PROXY, undefined);
 
-    const cliEnv = buildCliProxyEnv({ ELECTRON_RUN_AS_NODE: '1', NO_COLOR: '1' }, { candidates: [cfgPath] });
+    const cliEnv = buildCliProxyEnv(
+      { ELECTRON_RUN_AS_NODE: '1', NO_COLOR: '1' },
+      { candidates: [cfgPath] }
+    );
     assert.equal(cliEnv.ELECTRON_RUN_AS_NODE, undefined);
     assert.equal(cliEnv.HTTPS_PROXY, 'http://127.0.0.1:7890');
     if (process.platform === 'win32') {
@@ -312,9 +339,16 @@ test('savePluginSettings & getPluginSettings: panelLanguage 白名单校验、�
     const init = getPluginSettings({ agDir: tempDir });
     assert.equal(init.panelLanguage, 'zh-CN');
 
-    const r1 = savePluginSettings({
-      contextPreference: { modelId: 'product:google:gemini-3-1-pro', mode: 'fixed', limitTokens: 512000 }
-    }, { agDir: tempDir });
+    const r1 = savePluginSettings(
+      {
+        contextPreference: {
+          modelId: 'product:google:gemini-3-1-pro',
+          mode: 'fixed',
+          limitTokens: 512000
+        }
+      },
+      { agDir: tempDir }
+    );
     assert.equal(r1.ok, true);
 
     const r2 = savePluginSettings({ panelLanguage: 'zh-TW' }, { agDir: tempDir });
@@ -339,7 +373,6 @@ test('savePluginSettings & getPluginSettings: panelLanguage 白名单校验、�
   }
 });
 
-
 test('recordModelCalls & loadPricingLedger: 显式 agDir 与默认 AG_DIR 交替写入不相互覆盖（A -> A+B -> A+B+C）', async () => {
   const { collectTokenHistoryAsync } = require('../lib/meter-collector');
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ledger-interleave-'));
@@ -348,26 +381,34 @@ test('recordModelCalls & loadPricingLedger: 显式 agDir 与默认 AG_DIR 交替
   try {
     process.env.AG_DIR = tempDir;
 
-    const resA = recordModelCalls([{
-      callId: 'call-live-A',
-      source: 'desktop',
-      cascadeId: '11111111-1111-1111-1111-111111111111',
-      stepIndex: 2,
-      model: 'Gemini 4 Carbon (High)',
-      modelKey: 'gemini-4-carbon',
-      inputTokens: 1000,
-      cacheTokens: 0,
-      outputTokens: 200,
-      totalTokens: 1200,
-      status: 'final',
-      isPriced: true,
-      costUSD: 0.004,
-      date: '2026-11-12'
-    }]);
+    const resA = recordModelCalls([
+      {
+        callId: 'call-live-A',
+        source: 'desktop',
+        cascadeId: '11111111-1111-1111-1111-111111111111',
+        stepIndex: 2,
+        model: 'Gemini 4 Carbon (High)',
+        modelKey: 'gemini-4-carbon',
+        inputTokens: 1000,
+        cacheTokens: 0,
+        outputTokens: 200,
+        totalTokens: 1200,
+        status: 'final',
+        isPriced: true,
+        costUSD: 0.004,
+        date: '2026-11-12'
+      }
+    ]);
     assert.equal(resA.ok, true);
     assert.equal(resA.changed, true);
 
-    const brainSessionDir = path.join(tempDir, 'brain', '22222222-2222-2222-2222-222222222222', '.system_generated', 'logs');
+    const brainSessionDir = path.join(
+      tempDir,
+      'brain',
+      '22222222-2222-2222-2222-222222222222',
+      '.system_generated',
+      'logs'
+    );
     fs.mkdirSync(brainSessionDir, { recursive: true });
     fs.writeFileSync(
       path.join(brainSessionDir, 'transcript.jsonl'),
@@ -411,7 +452,9 @@ test('recordModelCalls & loadPricingLedger: 显式 agDir 与默认 AG_DIR 交替
     assert.equal(resC.changed, true);
 
     const memLedger = loadPricingLedger();
-    const diskLedger = JSON.parse(fs.readFileSync(path.join(tempDir, 'pricing_ledger_v1.json'), 'utf8'));
+    const diskLedger = JSON.parse(
+      fs.readFileSync(path.join(tempDir, 'pricing_ledger_v1.json'), 'utf8')
+    );
     for (const target of [memLedger, diskLedger]) {
       assert.ok(target.calls['call-live-A'], 'A 不得丢失');
       assert.ok(target.calls['call-scan-B'], 'B 绝不能被后续无参 recordModelCalls 覆盖丢失');
@@ -470,7 +513,10 @@ test('[P1] loadPricingLedger & recordModelCalls: statSync EBUSY、readFileSync E
     const seedRes = recordModelCalls([callA, callB], { agDir: tempDir });
     assert.equal(seedRes.ok, true);
     assert.equal(seedRes.changed, true);
-    assert.deepEqual(Object.keys(JSON.parse(origReadFileSync(ledgerPath, 'utf8')).calls).sort(), ['call-guard-A', 'call-guard-B']);
+    assert.deepEqual(Object.keys(JSON.parse(origReadFileSync(ledgerPath, 'utf8')).calls).sort(), [
+      'call-guard-A',
+      'call-guard-B'
+    ]);
 
     let statFaultActive = true;
     fs.statSync = function (p, ...rest) {
@@ -587,7 +633,11 @@ test('[P1] loadPricingLedger & recordModelCalls: statSync EBUSY、readFileSync E
     const finalDisk = JSON.parse(origReadFileSync(ledgerPath, 'utf8'));
     const finalMem = loadPricingLedger(tempDir);
     for (const target of [finalDisk, finalMem]) {
-      assert.deepEqual(Object.keys(target.calls).sort(), ['call-guard-A', 'call-guard-B', 'call-guard-C']);
+      assert.deepEqual(Object.keys(target.calls).sort(), [
+        'call-guard-A',
+        'call-guard-B',
+        'call-guard-C'
+      ]);
     }
   } finally {
     fs.statSync = origStatSync;
@@ -632,7 +682,11 @@ test('loadPricingLedger: 读取前后 statSync (mtimeMs / size) 发生变化时�
     assert.equal(Boolean(firstRead.calls['call-v2-concurrent']), false);
 
     const secondRead = loadPricingLedger(tempDir);
-    assert.equal(Boolean(secondRead.calls['call-v2-concurrent']), true, '读取前后 stat 不一致时不得缓存旧快照');
+    assert.equal(
+      Boolean(secondRead.calls['call-v2-concurrent']),
+      true,
+      '读取前后 stat 不一致时不得缓存旧快照'
+    );
     assert.equal(secondRead.calls['call-v2-concurrent'].totalTokens, 999);
   } finally {
     fs.readFileSync = origReadFileSync;
@@ -652,28 +706,43 @@ test('meter-proxy & modules-config: modules.json 优先于遗留 proxy.json，�
     if (process.platform === 'win32') process.env.LOCALAPPDATA = tempDir;
     else process.env.XDG_STATE_HOME = tempDir;
 
-    fs.writeFileSync(path.join(stateRoot, 'proxy.json'), JSON.stringify({
-      enabled: true,
-      httpProxy: 'http://127.0.0.1:7897',
-      allProxy: 'socks5://127.0.0.1:7897'
-    }), 'utf8');
-    fs.writeFileSync(path.join(stateRoot, 'modules.json'), JSON.stringify({
-      schemaVersion: 1,
-      modules: {
-        proxy: {
-          enabled: false,
-          proxyUrl: 'http://127.0.0.1:17890',
-          bypassList: 'localhost,127.0.0.1'
+    fs.writeFileSync(
+      path.join(stateRoot, 'proxy.json'),
+      JSON.stringify({
+        enabled: true,
+        httpProxy: 'http://127.0.0.1:7897',
+        allProxy: 'socks5://127.0.0.1:7897'
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(stateRoot, 'modules.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        modules: {
+          proxy: {
+            enabled: false,
+            proxyUrl: 'http://127.0.0.1:17890',
+            bypassList: 'localhost,127.0.0.1'
+          }
         }
-      }
-    }), 'utf8');
+      }),
+      'utf8'
+    );
 
     const cands = getProxyCandidatePaths();
-    assert.equal(path.basename(cands[0]), 'modules.json', 'modules.json 必须排在历史 proxy.json 之前');
+    assert.equal(
+      path.basename(cands[0]),
+      'modules.json',
+      'modules.json 必须排在历史 proxy.json 之前'
+    );
     const detected = detectProxyConfig();
     assert.equal(detected.enabled, false, '禁用状态不得被旧 proxy.json 的 enabled:true 覆盖');
     assert.equal(detected.detected, true);
-    assert.equal(path.resolve(detected.configPath), path.resolve(path.join(stateRoot, 'modules.json')));
+    assert.equal(
+      path.resolve(detected.configPath),
+      path.resolve(path.join(stateRoot, 'modules.json'))
+    );
 
     const cfg = JSON.parse(fs.readFileSync(path.join(stateRoot, 'modules.json'), 'utf8'));
     cfg.modules.proxy.enabled = true;
@@ -683,9 +752,12 @@ test('meter-proxy & modules-config: modules.json 优先于遗留 proxy.json，�
     assert.equal(targetEnv.HTTPS_PROXY, 'http://127.0.0.1:17890');
     assert.equal(targetEnv.ALL_PROXY, 'http://127.0.0.1:17890');
   } finally {
-    if (prevMeterState === undefined) delete process.env.AG_METER_STATE_DIR; else process.env.AG_METER_STATE_DIR = prevMeterState;
-    if (prevLocalApp === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = prevLocalApp;
-    if (prevXdgState === undefined) delete process.env.XDG_STATE_HOME; else process.env.XDG_STATE_HOME = prevXdgState;
+    if (prevMeterState === undefined) delete process.env.AG_METER_STATE_DIR;
+    else process.env.AG_METER_STATE_DIR = prevMeterState;
+    if (prevLocalApp === undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA = prevLocalApp;
+    if (prevXdgState === undefined) delete process.env.XDG_STATE_HOME;
+    else process.env.XDG_STATE_HOME = prevXdgState;
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
@@ -782,7 +854,11 @@ test('meter-main.js 模块 IPC: 跨平台提示无 install.bat、代理校验与
     else process.env.XDG_STATE_HOME = tempDir;
 
     const handlers = {};
-    const mockIpc = { handle: (ch, fn) => { handlers[ch] = fn; } };
+    const mockIpc = {
+      handle: (ch, fn) => {
+        handlers[ch] = fn;
+      }
+    };
     const { registerMeterIpcHandlers } = require('../lib/meter-main');
     registerMeterIpcHandlers(mockIpc, {});
     const localFrame = { url: 'https://127.0.0.1:5173/' };
@@ -790,7 +866,9 @@ test('meter-main.js 模块 IPC: 跨平台提示无 install.bat、代理校验与
 
     Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
     const fakeUninjectedAsar = path.join(tempDir, 'empty.asar');
-    const modResMac = await handlers['context-meter:toggle-module'](localEv, 'proxy', true, { asarPath: fakeUninjectedAsar });
+    const modResMac = await handlers['context-meter:toggle-module'](localEv, 'proxy', true, {
+      asarPath: fakeUninjectedAsar
+    });
     assert.equal(modResMac.ok, false);
     assert.equal(modResMac.status, 'install_failed');
     assert.doesNotMatch(modResMac.error, /install\.bat/);
@@ -803,9 +881,12 @@ test('meter-main.js 模块 IPC: 跨平台提示无 install.bat、代理校验与
     assert.equal(typeof statusRes.runtime.proxyNeedsRestart, 'boolean');
   } finally {
     if (origPlatform) Object.defineProperty(process, 'platform', origPlatform);
-    if (prevMeterState === undefined) delete process.env.AG_METER_STATE_DIR; else process.env.AG_METER_STATE_DIR = prevMeterState;
-    if (prevLocalApp === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = prevLocalApp;
-    if (prevXdgState === undefined) delete process.env.XDG_STATE_HOME; else process.env.XDG_STATE_HOME = prevXdgState;
+    if (prevMeterState === undefined) delete process.env.AG_METER_STATE_DIR;
+    else process.env.AG_METER_STATE_DIR = prevMeterState;
+    if (prevLocalApp === undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA = prevLocalApp;
+    if (prevXdgState === undefined) delete process.env.XDG_STATE_HOME;
+    else process.env.XDG_STATE_HOME = prevXdgState;
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
@@ -813,7 +894,10 @@ test('meter-main.js 模块 IPC: 跨平台提示无 install.bat、代理校验与
 test('Issue #51: 锁文件残留/空锁/跨进程竞争下事件循环阻塞 < 100ms 且支持超时与过期回收', async () => {
   const { spawn } = require('child_process');
   const { withFileLockAsync, parseLockFileMetadata } = require('../lib/meter-storage');
-  const { recordModelCallsLockedAsync, repairAndMigrateAccountLedgerAsync } = require('../lib/meter-collector');
+  const {
+    recordModelCallsLockedAsync,
+    repairAndMigrateAccountLedgerAsync
+  } = require('../lib/meter-collector');
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue51-lock-'));
   const targetPath = path.join(tempDir, 'pricing_ledger_v1.json');
@@ -843,12 +927,19 @@ test('Issue #51: 锁文件残留/空锁/跨进程竞争下事件循环阻塞 < 1
   }
 
   try {
-    fs.writeFileSync(lockPath, JSON.stringify({ pid: 999999, createdAtMs: Date.now() - 5000, nonce: 'dead' }), 'utf8');
+    fs.writeFileSync(
+      lockPath,
+      JSON.stringify({ pid: 999999, createdAtMs: Date.now() - 5000, nonce: 'dead' }),
+      'utf8'
+    );
     const rDead = await measureEventLoopMaxLag(() =>
       withFileLockAsync(targetPath, async () => 'ok-dead', { timeoutMs: 2000 })
     );
     assert.equal(rDead.res, 'ok-dead');
-    assert.ok(rDead.maxLagMs < 100, `死锁残留回收期间事件循环阻塞应 < 100ms，实际 ${rDead.maxLagMs}ms`);
+    assert.ok(
+      rDead.maxLagMs < 100,
+      `死锁残留回收期间事件循环阻塞应 < 100ms，实际 ${rDead.maxLagMs}ms`
+    );
     assert.equal(fs.existsSync(lockPath), false);
 
     fs.writeFileSync(lockPath, '', 'utf8');
@@ -856,7 +947,10 @@ test('Issue #51: 锁文件残留/空锁/跨进程竞争下事件循环阻塞 < 1
       withFileLockAsync(targetPath, async () => 'ok-empty', { timeoutMs: 2000, emptyGraceMs: 40 })
     );
     assert.equal(rEmpty.res, 'ok-empty');
-    assert.ok(rEmpty.maxLagMs < 100, `空锁回收期间事件循环阻塞应 < 100ms，实际 ${rEmpty.maxLagMs}ms`);
+    assert.ok(
+      rEmpty.maxLagMs < 100,
+      `空锁回收期间事件循环阻塞应 < 100ms，实际 ${rEmpty.maxLagMs}ms`
+    );
     assert.equal(fs.existsSync(lockPath), false);
 
     const holderReadyFile = path.join(tempDir, 'holder.ready');
@@ -873,30 +967,48 @@ test('Issue #51: 锁文件残留/空锁/跨进程竞争下事件循环阻塞 < 1
     const waitStart = Date.now();
     while (!fs.existsSync(holderReadyFile)) {
       if (Date.now() - waitStart > 4000) break;
-      await new Promise(r => setTimeout(r, 10));
+      await new Promise((r) => setTimeout(r, 10));
     }
     const rContend = await measureEventLoopMaxLag(() =>
-      withFileLockAsync(targetPath, async () => {
-        const meta = parseLockFileMetadata(fs.readFileSync(lockPath, 'utf8'));
-        assert.equal(meta.validOwner, true);
-        assert.equal(meta.pid, process.pid);
-        return 'ok-contend';
-      }, { timeoutMs: 5000, staleMs: 10000 })
+      withFileLockAsync(
+        targetPath,
+        async () => {
+          const meta = parseLockFileMetadata(fs.readFileSync(lockPath, 'utf8'));
+          assert.equal(meta.validOwner, true);
+          assert.equal(meta.pid, process.pid);
+          return 'ok-contend';
+        },
+        { timeoutMs: 5000, staleMs: 10000 }
+      )
     );
     if (child.exitCode === null) {
       await Promise.race([
-        new Promise(resolve => child.once('exit', resolve)),
-        new Promise(resolve => setTimeout(resolve, 3000))
+        new Promise((resolve) => child.once('exit', resolve)),
+        new Promise((resolve) => setTimeout(resolve, 3000))
       ]);
     }
     assert.equal(rContend.res, 'ok-contend');
-    assert.ok(rContend.maxLagMs < 100, `跨进程等锁期间事件循环阻塞应 < 100ms，实际 ${rContend.maxLagMs}ms`);
+    assert.ok(
+      rContend.maxLagMs < 100,
+      `跨进程等锁期间事件循环阻塞应 < 100ms，实际 ${rContend.maxLagMs}ms`
+    );
 
-    fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, createdAtMs: Date.now() - 1000, nonce: 'expired' }), 'utf8');
-    const rStale = await withFileLockAsync(targetPath, async () => 'ok-stale', { timeoutMs: 1000, staleMs: 200 });
+    fs.writeFileSync(
+      lockPath,
+      JSON.stringify({ pid: process.pid, createdAtMs: Date.now() - 1000, nonce: 'expired' }),
+      'utf8'
+    );
+    const rStale = await withFileLockAsync(targetPath, async () => 'ok-stale', {
+      timeoutMs: 1000,
+      staleMs: 200
+    });
     assert.equal(rStale, 'ok-stale');
 
-    fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, createdAtMs: Date.now(), nonce: 'active' }), 'utf8');
+    fs.writeFileSync(
+      lockPath,
+      JSON.stringify({ pid: process.pid, createdAtMs: Date.now(), nonce: 'active' }),
+      'utf8'
+    );
     await assert.rejects(
       withFileLockAsync(targetPath, async () => 'never', { timeoutMs: 120, staleMs: 30000 }),
       /获取文件写锁超时/
@@ -905,22 +1017,34 @@ test('Issue #51: 锁文件残留/空锁/跨进程竞争下事件循环阻塞 < 1
 
     fs.writeFileSync(lockPath, '', 'utf8');
     const recRes = await measureEventLoopMaxLag(() =>
-      recordModelCallsLockedAsync([{
-        callId: 'call_issue51_async_1',
-        source: 'desktop',
-        model: 'gemini-4-hydrogen',
-        inputTokens: 100,
-        outputTokens: 20,
-        totalTokens: 120,
-        date: '2026-11-19',
-        allowSynthetic: true
-      }], { ledgerPath: targetPath, allowSynthetic: true, lockOptions: { timeoutMs: 2000, emptyGraceMs: 40 } })
+      recordModelCallsLockedAsync(
+        [
+          {
+            callId: 'call_issue51_async_1',
+            source: 'desktop',
+            model: 'gemini-4-hydrogen',
+            inputTokens: 100,
+            outputTokens: 20,
+            totalTokens: 120,
+            date: '2026-11-19',
+            allowSynthetic: true
+          }
+        ],
+        {
+          ledgerPath: targetPath,
+          allowSynthetic: true,
+          lockOptions: { timeoutMs: 2000, emptyGraceMs: 40 }
+        }
+      )
     );
     assert.equal(recRes.res.ok, true);
     assert.equal(recRes.res.changed, true);
     assert.ok(recRes.maxLagMs < 100);
 
-    const repRes = await repairAndMigrateAccountLedgerAsync({ ledgerPath: targetPath, lockOptions: { timeoutMs: 2000 } });
+    const repRes = await repairAndMigrateAccountLedgerAsync({
+      ledgerPath: targetPath,
+      lockOptions: { timeoutMs: 2000 }
+    });
     assert.equal(repRes.ok, true);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -968,15 +1092,27 @@ test('免改盘独立免 TUN 启动器: 环境变量/Chromium 参数构造、防
   ]);
   const mockFs = { existsSync: (p) => fakeExisting.has(p) };
   assert.equal(
-    resolveAntigravityExecutable({ platform: 'win32', asarPath: 'C:\\Apps\\antigravity\\resources\\app.asar', fs: mockFs }),
+    resolveAntigravityExecutable({
+      platform: 'win32',
+      asarPath: 'C:\\Apps\\antigravity\\resources\\app.asar',
+      fs: mockFs
+    }),
     'C:\\Apps\\antigravity\\Antigravity.exe'
   );
   assert.equal(
-    resolveAntigravityExecutable({ platform: 'darwin', asarPath: '/Applications/Antigravity.app/Contents/Resources/app.asar', fs: mockFs }),
+    resolveAntigravityExecutable({
+      platform: 'darwin',
+      asarPath: '/Applications/Antigravity.app/Contents/Resources/app.asar',
+      fs: mockFs
+    }),
     '/Applications/Antigravity.app/Contents/MacOS/Antigravity'
   );
   assert.equal(
-    resolveAntigravityExecutable({ platform: 'linux', asarPath: '/opt/antigravity/resources/app.asar', fs: mockFs }),
+    resolveAntigravityExecutable({
+      platform: 'linux',
+      asarPath: '/opt/antigravity/resources/app.asar',
+      fs: mockFs
+    }),
     '/opt/antigravity/antigravity'
   );
 
@@ -999,18 +1135,37 @@ test('免改盘独立免 TUN 启动器: 环境变量/Chromium 参数构造、防
   assert.match(localizedVbs, /Workspace\\Bob's Antigravity/);
   assert.match(localizedVbs, /env\("AG_METER_NO_TUN_LAUNCH"\) = "1"/);
 
-  const launch = buildHostProxyLaunchSpec({ proxyUrl: 'http://127.0.0.1:7897', noProxy: '', baseEnv: {} });
+  const launch = buildHostProxyLaunchSpec({
+    proxyUrl: 'http://127.0.0.1:7897',
+    noProxy: '',
+    baseEnv: {}
+  });
   const merged = { ...launch.env, HTTPS_PROXY: 'http://127.0.0.1:9999', NO_PROXY: 'old-shell' };
-  require('../lib/meter-proxy').applyProxyEnvironment(merged, { overrideExisting: true, launchEnv: launch.env, candidates: [] });
-  for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
+  require('../lib/meter-proxy').applyProxyEnvironment(merged, {
+    overrideExisting: true,
+    launchEnv: launch.env,
+    candidates: []
+  });
+  for (const key of [
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'ALL_PROXY',
+    'http_proxy',
+    'https_proxy',
+    'all_proxy'
+  ]) {
     assert.equal(merged[key], 'http://127.0.0.1:7897');
   }
   assert.equal('NO_PROXY' in merged, false);
-  assert.throws(() => generateWindowsNoTunVbs({
-    exePath: 'C:\\a\r\nMsgBox 1',
-    proxyUrl: 'http://127.0.0.1:7897',
-    noProxy: 'localhost'
-  }), /控制字符/);
+  assert.throws(
+    () =>
+      generateWindowsNoTunVbs({
+        exePath: 'C:\\a\r\nMsgBox 1',
+        proxyUrl: 'http://127.0.0.1:7897',
+        noProxy: 'localhost'
+      }),
+    /控制字符/
+  );
 
   const sh = generatePosixNoTunLauncher({
     exePath: "/opt/it's/antigravity",
@@ -1020,27 +1175,39 @@ test('免改盘独立免 TUN 启动器: 环境变量/Chromium 参数构造、防
   assert.match(sh, /^#!\/bin\/sh/);
   assert.match(sh, /exec '\/opt\/it'\\''s\/antigravity'/);
   assert.match(sh, /export NODE_USE_ENV_PROXY=1/);
-  assert.throws(() => generatePosixNoTunLauncher({
-    exePath: '/opt/antigravity\nrm -rf /',
-    proxyUrl: 'http://127.0.0.1:7897',
-    noProxy: 'localhost'
-  }), /控制字符/);
+  assert.throws(
+    () =>
+      generatePosixNoTunLauncher({
+        exePath: '/opt/antigravity\nrm -rf /',
+        proxyUrl: 'http://127.0.0.1:7897',
+        noProxy: 'localhost'
+      }),
+    /控制字符/
+  );
 
   const {
     formatChromiumBypassList,
     formatEnvNoProxy,
     detectSystemProxy
   } = require('../lib/meter-proxy');
-  assert.equal(DEFAULT_NO_PROXY.includes('<-loopback>'), false, 'DEFAULT_NO_PROXY 不得包含反向规则 <-loopback>');
+  assert.equal(
+    DEFAULT_NO_PROXY.includes('<-loopback>'),
+    false,
+    'DEFAULT_NO_PROXY 不得包含反向规则 <-loopback>'
+  );
   assert.equal(DEFAULT_NO_PROXY.includes('<local>'), true);
-  assert.equal(formatChromiumBypassList('10.0.0.0/8,<-loopback>'), '::1;127.0.0.1;localhost;10.0.0.0/8');
+  assert.equal(
+    formatChromiumBypassList('10.0.0.0/8,<-loopback>'),
+    '::1;127.0.0.1;localhost;10.0.0.0/8'
+  );
   assert.equal(formatEnvNoProxy('10.0.0.0/8,<-loopback>').includes('<-loopback>'), false);
   assert.equal(formatEnvNoProxy('10.0.0.0/8,<-loopback>').includes('127.0.0.1'), true);
 
   const winSys = detectSystemProxy({
     platform: 'win32',
     env: {},
-    execFileSync: () => '    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    127.0.0.1:7890\r\n'
+    execFileSync: () =>
+      '    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    127.0.0.1:7890\r\n'
   });
   assert.equal(winSys.detected, true);
   assert.equal(winSys.proxyUrl, 'http://127.0.0.1:7890');
@@ -1048,7 +1215,8 @@ test('免改盘独立免 TUN 启动器: 环境变量/Chromium 参数构造、防
   const macSys = detectSystemProxy({
     platform: 'darwin',
     env: {},
-    execFileSync: () => '<dictionary> {\n  HTTPEnable : 1\n  HTTPPort : 6152\n  HTTPProxy : 127.0.0.1\n}\n'
+    execFileSync: () =>
+      '<dictionary> {\n  HTTPEnable : 1\n  HTTPPort : 6152\n  HTTPProxy : 127.0.0.1\n}\n'
   });
   assert.equal(macSys.detected, true);
   assert.equal(macSys.proxyUrl, 'http://127.0.0.1:6152');
@@ -1092,7 +1260,12 @@ test('免改盘独立免 TUN 启动器: 环境变量/Chromium 参数构造、防
     assert.equal(macRes.shortcutPath, path.join(tempDir, 'apps-mac', 'Antigravity (No-TUN).app'));
     assert.equal(fs.existsSync(macRes.launcherPath), true);
     assert.equal(fs.existsSync(path.join(macRes.shortcutPath, 'Contents', 'Info.plist')), true);
-    assert.equal(fs.existsSync(path.join(macRes.shortcutPath, 'Contents', 'MacOS', 'launch-antigravity-no-tun')), true);
+    assert.equal(
+      fs.existsSync(
+        path.join(macRes.shortcutPath, 'Contents', 'MacOS', 'launch-antigravity-no-tun')
+      ),
+      true
+    );
 
     const macNoShortcut = createStandaloneNoTunLauncher({
       platform: 'darwin',
@@ -1108,9 +1281,26 @@ test('免改盘独立免 TUN 启动器: 环境变量/Chromium 参数构造、防
   }
 
   const { parseCliArgs } = require('../cli');
-  assert.deepEqual(parseCliArgs(['proxy:launch', 'http://127.0.0.1:7897', '--bypass', 'localhost']).cmd, 'proxy:launch');
-  assert.equal(parseCliArgs(['proxy:launch', 'http://127.0.0.1:7897', '--bypass', 'localhost']).showHelp, false);
-  assert.equal(parseCliArgs(['proxy:launcher', 'http://127.0.0.1:7897', '--no-shortcut', '--out', '/tmp/x', '--name', 'AG']).cmd, 'proxy:launcher');
+  assert.deepEqual(
+    parseCliArgs(['proxy:launch', 'http://127.0.0.1:7897', '--bypass', 'localhost']).cmd,
+    'proxy:launch'
+  );
+  assert.equal(
+    parseCliArgs(['proxy:launch', 'http://127.0.0.1:7897', '--bypass', 'localhost']).showHelp,
+    false
+  );
+  assert.equal(
+    parseCliArgs([
+      'proxy:launcher',
+      'http://127.0.0.1:7897',
+      '--no-shortcut',
+      '--out',
+      '/tmp/x',
+      '--name',
+      'AG'
+    ]).cmd,
+    'proxy:launcher'
+  );
   assert.equal(parseCliArgs(['proxy:launcher', '--no-shortcut']).showHelp, false);
 });
 

@@ -27,10 +27,20 @@ test('Round 12-1: calculateReferenceModelCost 与 summarizeSessionHybridCost 完
   );
   assert.equal(opusRef.hasBreakdown, true);
   assert.equal(opusRef.cacheWriteTokens, 1_000_000);
-  assert.ok(opusRef.cacheWriteCostUSD > opusRef.inputCostUSD, 'Claude Opus 5.5 写缓存费率应高于普通输入费率 (1.25x)');
+  assert.ok(
+    opusRef.cacheWriteCostUSD > opusRef.inputCostUSD,
+    'Claude Opus 5.5 写缓存费率应高于普通输入费率 (1.25x)'
+  );
   assert.equal(opusRef.categoryBreakdown.cacheWrite.tokens, 1_000_000);
   assert.equal(
-    Number((opusRef.inputCostUSD + opusRef.cacheWriteCostUSD + opusRef.cacheCostUSD + opusRef.outputCostUSD).toFixed(4)),
+    Number(
+      (
+        opusRef.inputCostUSD +
+        opusRef.cacheWriteCostUSD +
+        opusRef.cacheCostUSD +
+        opusRef.outputCostUSD
+      ).toFixed(4)
+    ),
     opusRef.totalCostUSD
   );
 
@@ -120,7 +130,9 @@ test('Round 12-3: state.vscdb 写后缓存失效、损坏降级零崩溃与读�
     const initDb = new DatabaseSync(dbPath);
     try {
       initDb.exec('CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT);');
-      initDb.prepare('INSERT INTO ItemTable (key, value) VALUES (?, ?)').run('auth.token', 'TOKEN_AAAA_1111');
+      initDb
+        .prepare('INSERT INTO ItemTable (key, value) VALUES (?, ?)')
+        .run('auth.token', 'TOKEN_AAAA_1111');
     } finally {
       initDb.close();
     }
@@ -131,7 +143,9 @@ test('Round 12-3: state.vscdb 写后缓存失效、损坏降级零崩溃与读�
     const stBefore = fs.statSync(dbPath);
     const wRes = accounts.writeStateDbItems(dbPath, { 'auth.token': 'TOKEN_BBBB_2222' });
     assert.equal(wRes.ok, true);
-    try { fs.utimesSync(dbPath, stBefore.atime, stBefore.mtime); } catch { }
+    try {
+      fs.utimesSync(dbPath, stBefore.atime, stBefore.mtime);
+    } catch {}
 
     const r2 = accounts.readStateDbItems(dbPath, ['auth.token']);
     assert.equal(r2['auth.token'], 'TOKEN_BBBB_2222');
@@ -153,7 +167,10 @@ test('Round 12-3: state.vscdb 写后缓存失效、损坏降级零崩溃与读�
       const res = accounts.readStateDbItems(p, ['k']);
       assert.equal(res.k, `v_${i}`);
     }
-    assert.ok(accounts.getStateDbItemsCacheSizeForTest() <= 32, 'state.vscdb 读缓存必须严格受 <= 32 上限保护');
+    assert.ok(
+      accounts.getStateDbItemsCacheSizeForTest() <= 32,
+      'state.vscdb 读缓存必须严格受 <= 32 上限保护'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -166,27 +183,34 @@ test('Round 12-4: ledgerCacheByPath 严格遵守真 LRU 硬上限 (<=16) 防多�
       const subDir = path.join(tmpDir, `ws_${i}`);
       fs.mkdirSync(subDir, { recursive: true });
       const lp = path.join(subDir, 'pricing_ledger_v1.json');
-      fs.writeFileSync(lp, JSON.stringify({
-        version: '1.0.0',
-        updatedAt: '2026-12-14T10:00:00.000Z',
-        calls: {
-          [`call_${i}`]: {
-            callId: `call_${i}`,
-            model: 'claude-opus-5-5',
-            inputTokens: 1000,
-            outputTokens: 200,
-            totalTokens: 1200,
-            isPriced: true,
-            costUSD: 0.01
+      fs.writeFileSync(
+        lp,
+        JSON.stringify({
+          version: '1.0.0',
+          updatedAt: '2026-12-14T10:00:00.000Z',
+          calls: {
+            [`call_${i}`]: {
+              callId: `call_${i}`,
+              model: 'claude-opus-5-5',
+              inputTokens: 1000,
+              outputTokens: 200,
+              totalTokens: 1200,
+              isPriced: true,
+              costUSD: 0.01
+            }
           }
-        }
-      }), 'utf8');
+        }),
+        'utf8'
+      );
       const loaded = collector.loadPricingLedger(subDir, { readOnly: true, disableSqlite: true });
       assert.ok(loaded.calls[`call_${i}`]);
     }
     const stats = collector.getRuntimeCacheBoundsStatsForTest();
     assert.equal(stats.limits.ledgerCacheByPath, 16);
-    assert.ok(stats.sizes.ledgerCacheByPath <= 16, `ledgerCacheByPath 应封顶 <= 16，实测 ${stats.sizes.ledgerCacheByPath}`);
+    assert.ok(
+      stats.sizes.ledgerCacheByPath <= 16,
+      `ledgerCacheByPath 应封顶 <= 16，实测 ${stats.sizes.ledgerCacheByPath}`
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -16,7 +16,7 @@ const install = fs.readFileSync(resolveRepoSource('install.js'), 'utf8');
 function files(source, pattern) {
   const match = source.match(pattern);
   if (!match) throw new Error('Release file list not found');
-  return [...match[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  return [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 const common = files(pack, /const COMMON_FILES = \[([\s\S]*?)\];/);
 const required = files(install, /const additions = \[([\s\S]*?)\];/);
@@ -54,37 +54,59 @@ const mandatoryRuntimeModules = [
   'wsl-bridge-utils.js'
 ];
 for (const file of mandatoryRuntimeModules) {
-  if (!required.includes(file)) throw new Error('Missing mandatory runtime module in install additions. ' + file);
-  if (!common.includes(file)) throw new Error('Missing mandatory runtime module in release manifest. ' + file);
-  if (!liveRuntime.includes(file)) throw new Error('Missing mandatory runtime module in LIVE_RUNTIME_FILES. ' + file);
-  if (!nativePluginFiles.includes(file)) throw new Error('Missing mandatory runtime module in NATIVE_PLUGIN_FILES. ' + file);
-  if (!restoreAdditions.includes(file)) throw new Error('Missing mandatory runtime module in restore additions. ' + file);
+  if (!required.includes(file))
+    throw new Error('Missing mandatory runtime module in install additions. ' + file);
+  if (!common.includes(file))
+    throw new Error('Missing mandatory runtime module in release manifest. ' + file);
+  if (!liveRuntime.includes(file))
+    throw new Error('Missing mandatory runtime module in LIVE_RUNTIME_FILES. ' + file);
+  if (!nativePluginFiles.includes(file))
+    throw new Error('Missing mandatory runtime module in NATIVE_PLUGIN_FILES. ' + file);
+  if (!restoreAdditions.includes(file))
+    throw new Error('Missing mandatory runtime module in restore additions. ' + file);
 }
 for (const file of required) {
-  if (!common.includes(file)) throw new Error('Missing installer dependency in release manifest. ' + file);
-  if (!liveRuntime.includes(file)) throw new Error('Missing installer dependency in LIVE_RUNTIME_FILES. ' + file);
-  if (!nativePluginFiles.includes(file)) throw new Error('Missing installer dependency in NATIVE_PLUGIN_FILES. ' + file);
-  if (!restoreAdditions.includes(file)) throw new Error('Missing installer dependency in restore additions. ' + file);
+  if (!common.includes(file))
+    throw new Error('Missing installer dependency in release manifest. ' + file);
+  if (!liveRuntime.includes(file))
+    throw new Error('Missing installer dependency in LIVE_RUNTIME_FILES. ' + file);
+  if (!nativePluginFiles.includes(file))
+    throw new Error('Missing installer dependency in NATIVE_PLUGIN_FILES. ' + file);
+  if (!restoreAdditions.includes(file))
+    throw new Error('Missing installer dependency in restore additions. ' + file);
 }
 for (const file of common) {
   if (!fs.existsSync(resolveRepoSource(file))) throw new Error('Missing release source. ' + file);
 }
 for (const file of nativePluginFiles) {
-  if (!fs.existsSync(resolveRepoSource(file))) throw new Error('Missing native plugin source. ' + file);
+  if (!fs.existsSync(resolveRepoSource(file)))
+    throw new Error('Missing native plugin source. ' + file);
 }
 const nativeBinJsPath = resolveRepoSource('native-bin.js');
 const versionRsPath = path.join(root, 'native', 'acv-native', 'src', 'version.rs');
 if (fs.existsSync(nativeBinJsPath) && fs.existsSync(versionRsPath)) {
   const jsProto = fs.readFileSync(nativeBinJsPath, 'utf8').match(/const NATIVE_PROTOCOL = (\d+);/);
-  const rsProto = fs.readFileSync(versionRsPath, 'utf8').match(/pub const PROTOCOL:\s*u32\s*=\s*(\d+);/);
+  const rsProto = fs
+    .readFileSync(versionRsPath, 'utf8')
+    .match(/pub const PROTOCOL:\s*u32\s*=\s*(\d+);/);
   if (!jsProto || !rsProto || jsProto[1] !== rsProto[1]) {
-    throw new Error('NATIVE_PROTOCOL mismatch between lib/native-bin.js and native/acv-native/src/version.rs');
+    throw new Error(
+      'NATIVE_PROTOCOL mismatch between lib/native-bin.js and native/acv-native/src/version.rs'
+    );
   }
 }
-console.log('Release manifest includes all ' + required.length + ' installer dependencies (verified across release, live, native-plugin and restore manifests).');
+console.log(
+  'Release manifest includes all ' +
+    required.length +
+    ' installer dependencies (verified across release, live, native-plugin and restore manifests).'
+);
 const rootPkgVer = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const pluginJsonVer = JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'), 'utf8')).version;
-const vscodePkgVer = JSON.parse(fs.readFileSync(path.join(root, 'ide', 'vscode', 'package.json'), 'utf8')).version;
+const vscodePkgVer = JSON.parse(
+  fs.readFileSync(path.join(root, 'ide', 'vscode', 'package.json'), 'utf8')
+).version;
 if (rootPkgVer !== pluginJsonVer || rootPkgVer !== vscodePkgVer) {
-  throw new Error(`Manifest version mismatch: package.json=${rootPkgVer}, plugin.json=${pluginJsonVer}, ide/vscode/package.json=${vscodePkgVer}`);
+  throw new Error(
+    `Manifest version mismatch: package.json=${rootPkgVer}, plugin.json=${pluginJsonVer}, ide/vscode/package.json=${vscodePkgVer}`
+  );
 }

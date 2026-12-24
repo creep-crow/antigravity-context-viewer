@@ -90,7 +90,10 @@ test('Issue #269 静态源码与构建产物约束：解除 .ag-ci-usage-cols �
   const src = fs.readFileSync(srcPath, 'utf8');
   const bundle = fs.readFileSync(bundlePath, 'utf8');
 
-  for (const [label, content] of [['src/renderer/insights-and-views.js', src], ['lib/meter-renderer.js', bundle]]) {
+  for (const [label, content] of [
+    ['src/renderer/insights-and-views.js', src],
+    ['lib/meter-renderer.js', bundle]
+  ]) {
     assert.doesNotMatch(
       content,
       /usageCols\.className\s*=\s*['"][^'"]*ag-ci-range-bars[^'"]*['"]/,
@@ -134,32 +137,37 @@ test('Issue #269 静态源码与构建产物约束：解除 .ag-ci-usage-cols �
   }
 });
 
-test('Issue #269 真实浏览器像素级几何验收：近 7 天柱状图底边、0 基线、纵坐标刻度与比例尺严格对齐', { timeout: 120000 }, async (t) => {
-  const verifyMod = await import(pathToFileURL(path.join(REPO_ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
-  const browserPath = verifyMod.findBrowserExecutable();
-  if (!browserPath) {
-    t.skip('未检测到本机 Chrome/Edge 可执行文件，跳过真浏览器几何测试');
-    return;
-  }
+test(
+  'Issue #269 真实浏览器像素级几何验收：近 7 天柱状图底边、0 基线、纵坐标刻度与比例尺严格对齐',
+  { timeout: 120000 },
+  async (t) => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(REPO_ROOT, 'scripts', 'verify-rework-v3.mjs')).href
+    );
+    const browserPath = verifyMod.findBrowserExecutable();
+    if (!browserPath) {
+      t.skip('未检测到本机 Chrome/Edge 可执行文件，跳过真浏览器几何测试');
+      return;
+    }
 
-  const customHtml = buildIssue269FixtureHtml(verifyMod.createAntigravityHostFixtureHtml, {
-    width: 1440,
-    height: 900
-  });
-  const session = await verifyMod.launchReworkBrowserSession({
-    width: 1440,
-    height: 900,
-    customHtml
-  });
-  const { cdp } = session;
+    const customHtml = buildIssue269FixtureHtml(verifyMod.createAntigravityHostFixtureHtml, {
+      width: 1440,
+      height: 900
+    });
+    const session = await verifyMod.launchReworkBrowserSession({
+      width: 1440,
+      height: 900,
+      customHtml
+    });
+    const { cdp } = session;
 
-  try {
-    await verifyMod.seedRichSessionForStage4(cdp);
-    await sleep(300);
-    await verifyMod.openDetailedContextFullpage(cdp);
-    await sleep(500);
+    try {
+      await verifyMod.seedRichSessionForStage4(cdp);
+      await sleep(300);
+      await verifyMod.openDetailedContextFullpage(cdp);
+      await sleep(500);
 
-    const geo = await cdp.evaluate(`(() => {
+      const geo = await cdp.evaluate(`(() => {
       const card = document.querySelector('#ag-context-insights-page [data-ag-ci-7d-chart="true"]');
       if (!card) return null;
       card.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -218,131 +226,151 @@ test('Issue #269 真实浏览器像素级几何验收：近 7 天柱状图底边
       };
     })()`);
 
-    assert.ok(geo && geo.canvasRect && geo.colsRect && geo.baseLineRect && geo.topLineRect, '近 7 天柱状图关键 DOM 节点应全部渲染');
-    assert.equal(geo.cols.length, 7, '近 7 天柱状图必须严格渲染 7 列');
+      assert.ok(
+        geo && geo.canvasRect && geo.colsRect && geo.baseLineRect && geo.topLineRect,
+        '近 7 天柱状图关键 DOM 节点应全部渲染'
+      );
+      assert.equal(geo.cols.length, 7, '近 7 天柱状图必须严格渲染 7 列');
 
-    assert.ok(
-      geo.canvasRect.height >= 180,
-      `画布实际高度应 >= 180px 以复现高卡片拉伸场景，实际为 ${geo.canvasRect.height.toFixed(2)}px`
-    );
+      assert.ok(
+        geo.canvasRect.height >= 180,
+        `画布实际高度应 >= 180px 以复现高卡片拉伸场景，实际为 ${geo.canvasRect.height.toFixed(2)}px`
+      );
 
-    const colsHeightDiff = Math.abs(geo.colsRect.height - geo.canvasRect.height);
-    const colsBaseDiff = Math.abs(geo.colsRect.bottom - geo.baseLineRect.bottom);
-    assert.ok(
-      colsHeightDiff <= 0.5,
-      `.ag-ci-usage-cols 高度(${geo.colsRect.height.toFixed(2)}px)与画布高度(${geo.canvasRect.height.toFixed(2)}px)差值应 <= 0.5px，实际 ${colsHeightDiff.toFixed(2)}px`
-    );
-    assert.ok(
-      colsBaseDiff <= 1,
-      `.ag-ci-usage-cols 底边(${geo.colsRect.bottom.toFixed(2)})与 0 基线底边(${geo.baseLineRect.bottom.toFixed(2)})差值应 <= 1px，实际 ${colsBaseDiff.toFixed(2)}px`
-    );
+      const colsHeightDiff = Math.abs(geo.colsRect.height - geo.canvasRect.height);
+      const colsBaseDiff = Math.abs(geo.colsRect.bottom - geo.baseLineRect.bottom);
+      assert.ok(
+        colsHeightDiff <= 0.5,
+        `.ag-ci-usage-cols 高度(${geo.colsRect.height.toFixed(2)}px)与画布高度(${geo.canvasRect.height.toFixed(2)}px)差值应 <= 0.5px，实际 ${colsHeightDiff.toFixed(2)}px`
+      );
+      assert.ok(
+        colsBaseDiff <= 1,
+        `.ag-ci-usage-cols 底边(${geo.colsRect.bottom.toFixed(2)})与 0 基线底边(${geo.baseLineRect.bottom.toFixed(2)})差值应 <= 1px，实际 ${colsBaseDiff.toFixed(2)}px`
+      );
 
-    const leftTick0 = geo.leftTicks.find((tk) => tk.text === '0');
-    const rightTick0 = geo.rightTicks.find((tk) => tk.text === '0');
-    const leftTick100 = geo.leftTicks.find((tk) => tk.topStyle === '0%');
-    const rightTick100 = geo.rightTicks.find((tk) => tk.topStyle === '0%');
-    assert.ok(leftTick0 && rightTick0 && leftTick100 && rightTick100, '左右纵坐标 0 与 100% 刻度必须完整存在');
+      const leftTick0 = geo.leftTicks.find((tk) => tk.text === '0');
+      const rightTick0 = geo.rightTicks.find((tk) => tk.text === '0');
+      const leftTick100 = geo.leftTicks.find((tk) => tk.topStyle === '0%');
+      const rightTick100 = geo.rightTicks.find((tk) => tk.topStyle === '0%');
+      assert.ok(
+        leftTick0 && rightTick0 && leftTick100 && rightTick100,
+        '左右纵坐标 0 与 100% 刻度必须完整存在'
+      );
 
-    const leftTick0CenterY = leftTick0.rect.top + leftTick0.rect.height / 2;
-    const rightTick0CenterY = rightTick0.rect.top + rightTick0.rect.height / 2;
-    const leftTick100CenterY = leftTick100.rect.top + leftTick100.rect.height / 2;
-    const rightTick100CenterY = rightTick100.rect.top + rightTick100.rect.height / 2;
+      const leftTick0CenterY = leftTick0.rect.top + leftTick0.rect.height / 2;
+      const rightTick0CenterY = rightTick0.rect.top + rightTick0.rect.height / 2;
+      const leftTick100CenterY = leftTick100.rect.top + leftTick100.rect.height / 2;
+      const rightTick100CenterY = rightTick100.rect.top + rightTick100.rect.height / 2;
 
-    let nonZeroBarCount = 0;
-    let zeroBarCount = 0;
-    let maxBaseDelta = 0;
-    let maxTick0Delta = 0;
+      let nonZeroBarCount = 0;
+      let zeroBarCount = 0;
+      let maxBaseDelta = 0;
+      let maxTick0Delta = 0;
 
-    for (const col of geo.cols) {
-      for (const [metric, styleHeight, rect] of [
-        ['tokens', col.tokStyleHeight, col.tokRect],
-        ['cost', col.costStyleHeight, col.costRect]
-      ]) {
-        const pct = parseFloat(String(styleHeight || '0'));
-        if (pct <= 0) {
-          zeroBarCount += 1;
-          assert.equal(rect.height, 0, `${col.date} ${metric} 0 值柱高度应为 0px`);
-          continue;
+      for (const col of geo.cols) {
+        for (const [metric, styleHeight, rect] of [
+          ['tokens', col.tokStyleHeight, col.tokRect],
+          ['cost', col.costStyleHeight, col.costRect]
+        ]) {
+          const pct = parseFloat(String(styleHeight || '0'));
+          if (pct <= 0) {
+            zeroBarCount += 1;
+            assert.equal(rect.height, 0, `${col.date} ${metric} 0 值柱高度应为 0px`);
+            continue;
+          }
+          nonZeroBarCount += 1;
+          const diffBase = Math.abs(rect.bottom - geo.baseLineRect.bottom);
+          const diffLeft0 = Math.abs(rect.bottom - leftTick0CenterY);
+          const diffRight0 = Math.abs(rect.bottom - rightTick0CenterY);
+          maxBaseDelta = Math.max(maxBaseDelta, diffBase);
+          maxTick0Delta = Math.max(maxTick0Delta, diffLeft0, diffRight0);
+
+          assert.ok(
+            diffBase <= 1.5,
+            `${col.date} ${metric} 柱底边(${rect.bottom.toFixed(2)})与 0 基线底边(${geo.baseLineRect.bottom.toFixed(2)})偏差应 <= 1.5px，实际 ${diffBase.toFixed(2)}px`
+          );
+          assert.ok(
+            diffLeft0 <= 1.5,
+            `${col.date} ${metric} 柱底边(${rect.bottom.toFixed(2)})与左纵坐标 0 刻度中心(${leftTick0CenterY.toFixed(2)})偏差应 <= 1.5px，实际 ${diffLeft0.toFixed(2)}px`
+          );
+          assert.ok(
+            diffRight0 <= 1.5,
+            `${col.date} ${metric} 柱底边(${rect.bottom.toFixed(2)})与右纵坐标 0 刻度中心(${rightTick0CenterY.toFixed(2)})偏差应 <= 1.5px，实际 ${diffRight0.toFixed(2)}px`
+          );
         }
-        nonZeroBarCount += 1;
-        const diffBase = Math.abs(rect.bottom - geo.baseLineRect.bottom);
-        const diffLeft0 = Math.abs(rect.bottom - leftTick0CenterY);
-        const diffRight0 = Math.abs(rect.bottom - rightTick0CenterY);
-        maxBaseDelta = Math.max(maxBaseDelta, diffBase);
-        maxTick0Delta = Math.max(maxTick0Delta, diffLeft0, diffRight0);
+      }
 
+      assert.ok(nonZeroBarCount >= 10, `应覆盖足够多的非零柱体，实际 ${nonZeroBarCount}`);
+      assert.ok(zeroBarCount >= 2, `应包含 0 值日双柱，实际 ${zeroBarCount}`);
+
+      const peakCol = geo.cols.find(
+        (c) => c.tokStyleHeight === '100%' && c.costStyleHeight === '100%'
+      );
+      const midCol = geo.cols.find(
+        (c) => c.tokStyleHeight === '50%' && c.costStyleHeight === '50%'
+      );
+      assert.ok(peakCol, '测试数据应渲染出 100% 峰值日柱体');
+      assert.ok(midCol, '测试数据应渲染出 50% 中间值日柱体');
+
+      for (const [metric, rect] of [
+        ['tokens', peakCol.tokRect],
+        ['cost', peakCol.costRect]
+      ]) {
+        const diffTopLine = Math.abs(rect.top - geo.topLineRect.top);
+        const diffLeft100 = Math.abs(rect.top - leftTick100CenterY);
+        const diffRight100 = Math.abs(rect.top - rightTick100CenterY);
         assert.ok(
-          diffBase <= 1.5,
-          `${col.date} ${metric} 柱底边(${rect.bottom.toFixed(2)})与 0 基线底边(${geo.baseLineRect.bottom.toFixed(2)})偏差应 <= 1.5px，实际 ${diffBase.toFixed(2)}px`
+          diffTopLine <= 1.5,
+          `100% 峰值 ${metric} 柱顶(${rect.top.toFixed(2)})与 100% 顶线(${geo.topLineRect.top.toFixed(2)})偏差应 <= 1.5px，实际 ${diffTopLine.toFixed(2)}px`
         );
         assert.ok(
-          diffLeft0 <= 1.5,
-          `${col.date} ${metric} 柱底边(${rect.bottom.toFixed(2)})与左纵坐标 0 刻度中心(${leftTick0CenterY.toFixed(2)})偏差应 <= 1.5px，实际 ${diffLeft0.toFixed(2)}px`
+          diffLeft100 <= 1.5,
+          `100% 峰值 ${metric} 柱顶(${rect.top.toFixed(2)})与左 100% 刻度中心(${leftTick100CenterY.toFixed(2)})偏差应 <= 1.5px，实际 ${diffLeft100.toFixed(2)}px`
         );
         assert.ok(
-          diffRight0 <= 1.5,
-          `${col.date} ${metric} 柱底边(${rect.bottom.toFixed(2)})与右纵坐标 0 刻度中心(${rightTick0CenterY.toFixed(2)})偏差应 <= 1.5px，实际 ${diffRight0.toFixed(2)}px`
+          diffRight100 <= 1.5,
+          `100% 峰值 ${metric} 柱顶(${rect.top.toFixed(2)})与右 100% 刻度中心(${rightTick100CenterY.toFixed(2)})偏差应 <= 1.5px，实际 ${diffRight100.toFixed(2)}px`
         );
       }
+
+      const expectedMidHeight = geo.canvasRect.height * 0.5;
+      for (const [metric, rect] of [
+        ['tokens', midCol.tokRect],
+        ['cost', midCol.costRect]
+      ]) {
+        const midHeightErr = Math.abs(rect.height - expectedMidHeight);
+        assert.ok(
+          midHeightErr <= 2,
+          `50% ${metric} 柱高度(${rect.height.toFixed(2)}px)与 0.5 * canvasHeight(${expectedMidHeight.toFixed(2)}px)误差应 <= 2px，实际 ${midHeightErr.toFixed(2)}px`
+        );
+      }
+
+      if (process.env.AG_ISSUE269_PRINT_GEO === '1') {
+        console.log(
+          'ISSUE269_GEO_JSON=' +
+            JSON.stringify({
+              canvasRect: geo.canvasRect,
+              colsRect: geo.colsRect,
+              baseLineRect: geo.baseLineRect,
+              topLineRect: geo.topLineRect,
+              leftTick0CenterY,
+              rightTick0CenterY,
+              leftTick100CenterY,
+              rightTick100CenterY,
+              maxBaseDelta,
+              maxTick0Delta,
+              peakTokRect: peakCol.tokRect,
+              peakCostRect: peakCol.costRect,
+              mid50TokRect: midCol.tokRect,
+              mid50CostRect: midCol.costRect,
+              expectedMidHeight,
+              nonZeroBarCount,
+              zeroBarCount
+            })
+        );
+      }
+    } finally {
+      await session.close();
     }
-
-    assert.ok(nonZeroBarCount >= 10, `应覆盖足够多的非零柱体，实际 ${nonZeroBarCount}`);
-    assert.ok(zeroBarCount >= 2, `应包含 0 值日双柱，实际 ${zeroBarCount}`);
-
-    const peakCol = geo.cols.find((c) => c.tokStyleHeight === '100%' && c.costStyleHeight === '100%');
-    const midCol = geo.cols.find((c) => c.tokStyleHeight === '50%' && c.costStyleHeight === '50%');
-    assert.ok(peakCol, '测试数据应渲染出 100% 峰值日柱体');
-    assert.ok(midCol, '测试数据应渲染出 50% 中间值日柱体');
-
-    for (const [metric, rect] of [['tokens', peakCol.tokRect], ['cost', peakCol.costRect]]) {
-      const diffTopLine = Math.abs(rect.top - geo.topLineRect.top);
-      const diffLeft100 = Math.abs(rect.top - leftTick100CenterY);
-      const diffRight100 = Math.abs(rect.top - rightTick100CenterY);
-      assert.ok(
-        diffTopLine <= 1.5,
-        `100% 峰值 ${metric} 柱顶(${rect.top.toFixed(2)})与 100% 顶线(${geo.topLineRect.top.toFixed(2)})偏差应 <= 1.5px，实际 ${diffTopLine.toFixed(2)}px`
-      );
-      assert.ok(
-        diffLeft100 <= 1.5,
-        `100% 峰值 ${metric} 柱顶(${rect.top.toFixed(2)})与左 100% 刻度中心(${leftTick100CenterY.toFixed(2)})偏差应 <= 1.5px，实际 ${diffLeft100.toFixed(2)}px`
-      );
-      assert.ok(
-        diffRight100 <= 1.5,
-        `100% 峰值 ${metric} 柱顶(${rect.top.toFixed(2)})与右 100% 刻度中心(${rightTick100CenterY.toFixed(2)})偏差应 <= 1.5px，实际 ${diffRight100.toFixed(2)}px`
-      );
-    }
-
-    const expectedMidHeight = geo.canvasRect.height * 0.5;
-    for (const [metric, rect] of [['tokens', midCol.tokRect], ['cost', midCol.costRect]]) {
-      const midHeightErr = Math.abs(rect.height - expectedMidHeight);
-      assert.ok(
-        midHeightErr <= 2,
-        `50% ${metric} 柱高度(${rect.height.toFixed(2)}px)与 0.5 * canvasHeight(${expectedMidHeight.toFixed(2)}px)误差应 <= 2px，实际 ${midHeightErr.toFixed(2)}px`
-      );
-    }
-
-    if (process.env.AG_ISSUE269_PRINT_GEO === '1') {
-      console.log('ISSUE269_GEO_JSON=' + JSON.stringify({
-        canvasRect: geo.canvasRect,
-        colsRect: geo.colsRect,
-        baseLineRect: geo.baseLineRect,
-        topLineRect: geo.topLineRect,
-        leftTick0CenterY,
-        rightTick0CenterY,
-        leftTick100CenterY,
-        rightTick100CenterY,
-        maxBaseDelta,
-        maxTick0Delta,
-        peakTokRect: peakCol.tokRect,
-        peakCostRect: peakCol.costRect,
-        mid50TokRect: midCol.tokRect,
-        mid50CostRect: midCol.costRect,
-        expectedMidHeight,
-        nonZeroBarCount,
-        zeroBarCount
-      }));
-    }
-  } finally {
-    await session.close();
   }
-});
+);

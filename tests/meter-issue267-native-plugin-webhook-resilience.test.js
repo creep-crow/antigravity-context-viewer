@@ -9,10 +9,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 
 const repoRoot = path.resolve(__dirname, '..');
-const {
-  NATIVE_PLUGIN_FILES,
-  installNativePlugin
-} = require('../lib/native-plugin-installer');
+const { NATIVE_PLUGIN_FILES, installNativePlugin } = require('../lib/native-plugin-installer');
 const { applyUpdateAsync } = require('../lib/meter-collector');
 const { createReleaseZip } = require('../scripts/package-release');
 
@@ -61,17 +58,25 @@ test('Issue #267 断言 1: NATIVE_PLUGIN_FILES 包含 meter-webhook.js，完整�
   );
 
   const accountsStorePath = path.join(stateDir, 'accounts_v1.json');
-  fs.writeFileSync(accountsStorePath, JSON.stringify({
-    version: 1,
-    activeAccountEmail: 'dev-user@example.com',
-    accounts: {
-      'dev-user@example.com': {
-        email: 'dev-user@example.com',
-        name: 'Dev User',
-        addedAt: '2026-12-14T00:00:00.000Z'
-      }
-    }
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    accountsStorePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: 'dev-user@example.com',
+        accounts: {
+          'dev-user@example.com': {
+            email: 'dev-user@example.com',
+            name: 'Dev User',
+            addedAt: '2026-12-14T00:00:00.000Z'
+          }
+        }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const script = `
     const path = require('path');
@@ -96,7 +101,12 @@ test('Issue #267 断言 1: NATIVE_PLUGIN_FILES 包含 meter-webhook.js，完整�
   });
   assert.ifError(sub.error);
   assert.equal(sub.status, 0, `子进程退出异常: ${sub.stderr}`);
-  const parsed = JSON.parse(String(sub.stdout || '').trim().split(/\r?\n/).pop());
+  const parsed = JSON.parse(
+    String(sub.stdout || '')
+      .trim()
+      .split(/\r?\n/)
+      .pop()
+  );
   assert.equal(parsed.activeAccountEmail, 'dev-user@example.com');
   assert.equal(parsed.accountCount, 1);
   assert.equal(parsed.hasWebhookObj, true);
@@ -128,17 +138,25 @@ test('Issue #267 断言 2: 模拟 1.0.23 旧更新器漏拷 meter-webhook.js，�
   fs.unlinkSync(webhookTarget);
   assert.equal(fs.existsSync(webhookTarget), false);
 
-  fs.writeFileSync(path.join(stateDir, 'accounts_v1.json'), JSON.stringify({
-    version: 1,
-    activeAccountEmail: 'legacy-upgrade@example.com',
-    accounts: {
-      'legacy-upgrade@example.com': {
-        email: 'legacy-upgrade@example.com',
-        name: 'Legacy Upgrade User',
-        addedAt: '2026-12-14T00:00:00.000Z'
-      }
-    }
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, 'accounts_v1.json'),
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: 'legacy-upgrade@example.com',
+        accounts: {
+          'legacy-upgrade@example.com': {
+            email: 'legacy-upgrade@example.com',
+            name: 'Legacy Upgrade User',
+            addedAt: '2026-12-14T00:00:00.000Z'
+          }
+        }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const script = `
     (async () => {
@@ -196,14 +214,22 @@ test('Issue #267 断言 2: 模拟 1.0.23 旧更新器漏拷 meter-webhook.js，�
   assert.equal(sub.status, 0, `缺失 meter-webhook.js 时子进程不得报错: ${sub.stderr}`);
   assert.doesNotMatch(sub.stderr, /Cannot find module '\.\/meter-webhook'/);
 
-  const parsed = JSON.parse(String(sub.stdout || '').trim().split(/\r?\n/).pop());
+  const parsed = JSON.parse(
+    String(sub.stdout || '')
+      .trim()
+      .split(/\r?\n/)
+      .pop()
+  );
   assert.equal(parsed.activeAccountEmail, 'legacy-upgrade@example.com');
   assert.equal(parsed.accountCount, 1);
   assert.equal(parsed.settingsBeforeOk, true);
   assert.equal(parsed.saveNormalOk, true);
   assert.equal(parsed.saveWebhookOk, true);
   assert.equal(parsed.hasWebhookUrl, true);
-  assert.ok(!parsed.maskedWebhookUrl.includes('secret-token-123456'), '降级配置回显也不得暴露明文 Webhook token');
+  assert.ok(
+    !parsed.maskedWebhookUrl.includes('secret-token-123456'),
+    '降级配置回显也不得暴露明文 Webhook token'
+  );
   assert.equal(parsed.testSendOk, false);
   assert.equal(parsed.testSendErrorCode, 'webhook_module_missing');
 });
@@ -213,9 +239,16 @@ test('Issue #267 断言 3: check-release-manifest.js 在 NATIVE_PLUGIN_FILES 或
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
   const packSource = fs.readFileSync(path.join(repoRoot, 'scripts', 'package-release.js'), 'utf8');
-  const commonFiles = [...packSource.match(/const COMMON_FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-  const nativeSource = fs.readFileSync(path.join(repoRoot, 'lib', 'native-plugin-installer.js'), 'utf8');
-  const nativeFiles = [...nativeSource.match(/const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  const commonFiles = [
+    ...packSource.match(/const COMMON_FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)
+  ].map((m) => m[1]);
+  const nativeSource = fs.readFileSync(
+    path.join(repoRoot, 'lib', 'native-plugin-installer.js'),
+    'utf8'
+  );
+  const nativeFiles = [
+    ...nativeSource.match(/const NATIVE_PLUGIN_FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)
+  ].map((m) => m[1]);
   const allPlaceholders = Array.from(new Set([...commonFiles, ...nativeFiles]));
 
   const manifestSources = [
@@ -281,17 +314,27 @@ test('Issue #267 断言 4: applyUpdateAsync 原生插件更新优先委托新版
   const futureVersion = '9.9.9';
   const zipName = `antigravity-context-viewer_${futureVersion}_plugin.zip`;
 
-  const realInstallerSrc = fs.readFileSync(path.join(repoRoot, 'lib', 'native-plugin-installer.js'), 'utf8');
+  const realInstallerSrc = fs.readFileSync(
+    path.join(repoRoot, 'lib', 'native-plugin-installer.js'),
+    'utf8'
+  );
   const upgradedInstallerSrc = realInstallerSrc.replace(
     "'meter-webhook.js',",
     `'meter-webhook.js',\n  '${futureFileName}',`
   );
-  assert.notEqual(upgradedInstallerSrc, realInstallerSrc, '构造新版 installer 时必须成功追加 futureFileName');
+  assert.notEqual(
+    upgradedInstallerSrc,
+    realInstallerSrc,
+    '构造新版 installer 时必须成功追加 futureFileName'
+  );
 
   const realPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
-  const upgradedPkgJson = JSON.stringify({ ...realPkg, version: futureVersion, displayVersion: futureVersion }, null, 2) + '\n';
+  const upgradedPkgJson =
+    JSON.stringify({ ...realPkg, version: futureVersion, displayVersion: futureVersion }, null, 2) +
+    '\n';
   const realPluginJson = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin.json'), 'utf8'));
-  const upgradedPluginJson = JSON.stringify({ ...realPluginJson, version: futureVersion }, null, 2) + '\n';
+  const upgradedPluginJson =
+    JSON.stringify({ ...realPluginJson, version: futureVersion }, null, 2) + '\n';
 
   const zipFiles = Array.from(new Set([...NATIVE_PLUGIN_FILES, futureFileName])).sort();
   const zipBuf = createReleaseZip(zipFiles, null, {
@@ -321,10 +364,11 @@ test('Issue #267 断言 4: applyUpdateAsync 原生插件更新优先委托新版
     ]
   };
 
-  const writeStreamAsync = (ws, data) => new Promise((resolve, reject) => {
-    ws.once('error', reject);
-    ws.end(data, resolve);
-  });
+  const writeStreamAsync = (ws, data) =>
+    new Promise((resolve, reject) => {
+      ws.once('error', reject);
+      ws.end(data, resolve);
+    });
 
   const mockFetcher = async (url, opts = {}) => {
     const u = String(url || '');

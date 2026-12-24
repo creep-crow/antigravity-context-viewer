@@ -6,10 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const {
-  PANEL_LANGUAGES,
-  validateAllLocales
-} = require('../scripts/check-locales');
+const { PANEL_LANGUAGES, validateAllLocales } = require('../scripts/check-locales');
 const { getPluginSettings, savePluginSettings } = require('../lib/meter-collector');
 
 const EXPECTED_20_LANGUAGES = [
@@ -77,14 +74,23 @@ test('1. 20 种面板语言注册表与设置页选择器严格匹配产品要�
   const actualPairs = PANEL_LANGUAGES.map((l) => [l.code, l.label]);
   assert.deepEqual(actualPairs, EXPECTED_20_LANGUAGES);
 
-  const settingsUiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsUiSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   const selMatch = settingsUiSrc.match(/<select id="ag-ns-sel-panelLanguage"[\s\S]*?<\/select>/);
   assert.ok(selMatch, '设置页必须提供 #ag-ns-sel-panelLanguage 选择器');
-  const optMatches = [...selMatch[0].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
+  const optMatches = [...selMatch[0].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(
+    (m) => [m[1], m[2]]
+  );
   assert.deepEqual(optMatches, EXPECTED_20_LANGUAGES, '选择器 20 项值与自称必须与产品规格严格一致');
 
   const tplSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'template.html'), 'utf8');
-  assert.equal(tplSrc.includes('panel-lang-top-segmented'), false, '面板标题栏必须移除旧三语言分段切换器');
+  assert.equal(
+    tplSrc.includes('panel-lang-top-segmented'),
+    false,
+    '面板标题栏必须移除旧三语言分段切换器'
+  );
   assert.equal(tplSrc.includes('btn-top-lang-'), false, '面板标题栏不得残留 btn-top-lang-* 按钮');
 });
 
@@ -125,12 +131,19 @@ test('3. 旧版 3 种语言保存值及常见规范化变体升级迁移正确�
   try {
     const settingsPath = path.join(tmpDir, 'custom_plan_v1.json');
     for (const [code] of EXPECTED_20_LANGUAGES) {
-      savePluginSettings({ panelLanguage: code, uiPreferences: { panelLanguage: code } }, { settingsPath });
+      savePluginSettings(
+        { panelLanguage: code, uiPreferences: { panelLanguage: code } },
+        { settingsPath }
+      );
       const loaded = getPluginSettings({ settingsPath });
       assert.equal(loaded.panelLanguage, code, `后端持久化重启读取必须保留语言 ${code}`);
       assert.equal(loaded.panelLanguageExplicit, true);
     }
-    assert.equal(fs.existsSync(settingsPath), true, 'settingsPath 必须实际落盘到临时隔离目录，禁止写入用户真实配置');
+    assert.equal(
+      fs.existsSync(settingsPath),
+      true,
+      'settingsPath 必须实际落盘到临时隔离目录，禁止写入用户真实配置'
+    );
     const savedJson = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
     assert.equal(savedJson.uiPreferences?.panelLanguage, 'nb-NO');
   } finally {
@@ -148,7 +161,10 @@ test('4. 逐项切换全部 20 种语言后，核心面板、设置与搜索文�
     'ns.planTier.title',
     'hostSettings.subtitle'
   ];
-  const uiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const uiSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   const sbUi = {
     console,
     Object,
@@ -174,11 +190,21 @@ test('4. 逐项切换全部 20 种语言后，核心面板、设置与搜索文�
       const val = api.t(k);
       assert.ok(val && val !== k, `[${code}] key ${k} 必须存在有效译文`);
     }
-    const idx = sbUi.__buildIdx({ t: api.t, lang: code, capabilities: { profileHomeEnabled: true } });
+    const idx = sbUi.__buildIdx({
+      t: api.t,
+      lang: code,
+      capabilities: { profileHomeEnabled: true }
+    });
     const panelLangEntry = idx.find((e) => e.id === 'appearance.panelLanguage');
     const accountsCatEntry = idx.find((e) => e.id === 'category.accounts');
-    assert.ok(panelLangEntry && panelLangEntry.label === api.t('ns.panelLang.title'), `[${code}] 设置搜索项必须实时切换为当前语言`);
-    assert.ok(accountsCatEntry && accountsCatEntry.label === api.t('ns.cat.accounts.title'), `[${code}] 账号与额度分类搜索项必须实时更新`);
+    assert.ok(
+      panelLangEntry && panelLangEntry.label === api.t('ns.panelLang.title'),
+      `[${code}] 设置搜索项必须实时切换为当前语言`
+    );
+    assert.ok(
+      accountsCatEntry && accountsCatEntry.label === api.t('ns.cat.accounts.title'),
+      `[${code}] 账号与额度分类搜索项必须实时更新`
+    );
     if (code !== 'en' && code !== 'zh-CN' && code !== 'zh-TW') {
       assert.notEqual(
         panelLangEntry.label,
@@ -190,10 +216,25 @@ test('4. 逐项切换全部 20 种语言后，核心面板、设置与搜索文�
 });
 
 test('5. 重启语言恢复优先磁盘持久化配置，且设置行布局在长文案语言下防挤压并正确隐藏色块', () => {
-  const uiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
-  assert.match(uiSrc, /\.ag-ns-row\s*\{[^}]*flex-wrap:\s*wrap;/, '设置行必须允许换行以避免长文案挤压左侧标题');
-  assert.match(uiSrc, /\.ag-ns-row:not\(\.ag-ns-row-stack\)\s*>\s*\.ag-ns-row-text\s*\{[^}]*min-width:\s*min\(220px,\s*100%\);/, '设置行左侧文本区必须保留最小可读宽度');
-  assert.match(uiSrc, /\.ag-ns-color-item\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/, '隐藏的自定义颜色块不得被 display:flex 覆盖而错误显示');
+  const uiSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
+  assert.match(
+    uiSrc,
+    /\.ag-ns-row\s*\{[^}]*flex-wrap:\s*wrap;/,
+    '设置行必须允许换行以避免长文案挤压左侧标题'
+  );
+  assert.match(
+    uiSrc,
+    /\.ag-ns-row:not\(\.ag-ns-row-stack\)\s*>\s*\.ag-ns-row-text\s*\{[^}]*min-width:\s*min\(220px,\s*100%\);/,
+    '设置行左侧文本区必须保留最小可读宽度'
+  );
+  assert.match(
+    uiSrc,
+    /\.ag-ns-color-item\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/,
+    '隐藏的自定义颜色块不得被 display:flex 覆盖而错误显示'
+  );
 
   const built = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
   const start = built.indexOf('const PANEL_LANGUAGES = Object.freeze([');
@@ -223,7 +264,11 @@ test('5. 重启语言恢复优先磁盘持久化配置，且设置行布局在�
   };
   sb.globalThis = sb;
   vm.runInNewContext(`${snippet}\nthis.__initialLang = currentPanelLanguage;`, sb);
-  assert.equal(sb.__initialLang, 'zh-CN', '重启冷启动必须优先使用磁盘保存的上次语言，不得被旧端口 localStorage 覆盖');
+  assert.equal(
+    sb.__initialLang,
+    'zh-CN',
+    '重启冷启动必须优先使用磁盘保存的上次语言，不得被旧端口 localStorage 覆盖'
+  );
 });
 
 test('6. 全渲染层子模块 20 语彻底覆盖：精简上下文、精简图标提示、首次引导 UI 与时间格式化无未翻译残留', () => {
@@ -234,7 +279,9 @@ test('6. 全渲染层子模块 20 语彻底覆盖：精简上下文、精简图�
   const rendererDir = path.join(ROOT, 'src', 'renderer');
   for (const f of fs.readdirSync(rendererDir).filter((x) => x.endsWith('.js'))) {
     const src = fs.readFileSync(path.join(rendererDir, f), 'utf8');
-    for (const m of src.matchAll(/__AG_LOCALIZE_DICT__\([^,]+,\s*([A-Za-z0-9_]+)\s*,\s*['"]([^'"]+)['"]\)/g)) {
+    for (const m of src.matchAll(
+      /__AG_LOCALIZE_DICT__\([^,]+,\s*([A-Za-z0-9_]+)\s*,\s*['"]([^'"]+)['"]\)/g
+    )) {
       const ns = m[2];
       const hasAny = Object.keys(catalog.keyMap).some((k) => k.startsWith(`${ns}.`));
       assert.equal(hasAny, true, `${f} 中的命名空间 ${ns} 未注册进 scripts/check-locales.js`);
@@ -269,19 +316,44 @@ test('6. 全渲染层子模块 20 语彻底覆盖：精简上下文、精简图�
 
   for (const [code] of EXPECTED_20_LANGUAGES) {
     const copy = cpApi.getCopy(code);
-    assert.ok(copy.sectionContext && copy.overviewSwitchToCompactTip && copy.modeGuideTitle && copy.modeGuideGotIt);
+    assert.ok(
+      copy.sectionContext &&
+        copy.overviewSwitchToCompactTip &&
+        copy.modeGuideTitle &&
+        copy.modeGuideGotIt
+    );
     const durTxt = cpApi.formatForecastDuration(70 * 60 * 1000, code);
     assert.ok(durTxt && durTxt.length > 0, `[${code}] formatForecastDuration 不可为空`);
     if (code === 'ja') {
-      assert.equal(/[\u3040-\u30ff]/.test(copy.modeGuideTitle), true, `[ja] 首次引导标题须为地道日语: ${copy.modeGuideTitle}`);
+      assert.equal(
+        /[\u3040-\u30ff]/.test(copy.modeGuideTitle),
+        true,
+        `[ja] 首次引导标题须为地道日语: ${copy.modeGuideTitle}`
+      );
     } else if (code !== 'zh-CN' && code !== 'zh-TW') {
-      assert.equal(/[\u4e00-\u9fff]/.test(copy.modeGuideTitle), false, `[${code}] 首次引导标题不应残留中文: ${copy.modeGuideTitle}`);
-      assert.equal(/[\u4e00-\u9fff]/.test(durTxt), false, `[${code}] 预测时长不应残留中文: ${durTxt}`);
+      assert.equal(
+        /[\u4e00-\u9fff]/.test(copy.modeGuideTitle),
+        false,
+        `[${code}] 首次引导标题不应残留中文: ${copy.modeGuideTitle}`
+      );
+      assert.equal(
+        /[\u4e00-\u9fff]/.test(durTxt),
+        false,
+        `[${code}] 预测时长不应残留中文: ${durTxt}`
+      );
     }
     if (code !== 'en' && code !== 'zh-CN' && code !== 'zh-TW') {
       assert.notEqual(copy.modeCompact, 'Compact mode', `[${code}] 精简模式标题应已翻译`);
-      assert.notEqual(copy.modeGuideTitle, 'Switch Compact & Full views', `[${code}] 首次引导标题应已翻译`);
-      assert.notEqual(copy.overviewSwitchToCompactTip, 'Switch to compact Overview mode', `[${code}] 切换图标提示应已翻译`);
+      assert.notEqual(
+        copy.modeGuideTitle,
+        'Switch Compact & Full views',
+        `[${code}] 首次引导标题应已翻译`
+      );
+      assert.notEqual(
+        copy.overviewSwitchToCompactTip,
+        'Switch to compact Overview mode',
+        `[${code}] 切换图标提示应已翻译`
+      );
     }
   }
 });
@@ -290,36 +362,78 @@ test('7. Issue #252 挪威语 Bokmål (nb-NO) 全链路别名归一化、词典�
   const { normalizeNotificationLang, GUARD_NOTIFICATION_LOCALES } = require('../lib/host-guard');
   const { buildSourceCatalog } = require('../scripts/check-locales');
   const { pathToFileURL } = require('node:url');
-  const sidecarMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const sidecarMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
+  );
 
   for (const alias of ['no', 'nb', 'nb-NO', 'no-NO', 'nb_no']) {
-    assert.equal(normalizeNotificationLang(alias), 'nb-NO', `normalizeNotificationLang(${alias}) 必须落到 nb-NO`);
+    assert.equal(
+      normalizeNotificationLang(alias),
+      'nb-NO',
+      `normalizeNotificationLang(${alias}) 必须落到 nb-NO`
+    );
   }
   const nbGuard = GUARD_NOTIFICATION_LOCALES['nb-NO'];
   assert.ok(nbGuard, 'GUARD_NOTIFICATION_LOCALES 必须包含 nb-NO');
-  for (const key of ['restart_required', 'ready_restart_required', 'recovered', 'incompatible', 'locked_retry', 'relaunch_stopped']) {
+  for (const key of [
+    'restart_required',
+    'ready_restart_required',
+    'recovered',
+    'incompatible',
+    'locked_retry',
+    'relaunch_stopped'
+  ]) {
     assert.ok(nbGuard[key]?.title && nbGuard[key]?.body, `nb-NO 通知文案缺少 ${key}`);
-    assert.equal(/[åøæÅØÆ]/.test(`${nbGuard[key].title} ${nbGuard[key].body}`), true, `nb-NO 通知文案 ${key} 应保留地道挪威语字符`);
+    assert.equal(
+      /[åøæÅØÆ]/.test(`${nbGuard[key].title} ${nbGuard[key].body}`),
+      true,
+      `nb-NO 通知文案 ${key} 应保留地道挪威语字符`
+    );
   }
 
   for (const alias of ['nb', 'no', 'nb-NO', 'no-NO']) {
     const bundle = sidecarMod.resolveSidecarLanguageBundle({ panelLanguage: alias });
-    assert.equal(bundle.panelLanguage, 'nb-NO', `sidecar resolveSidecarLanguageBundle(${alias}) 必须落到 nb-NO`);
+    assert.equal(
+      bundle.panelLanguage,
+      'nb-NO',
+      `sidecar resolveSidecarLanguageBundle(${alias}) 必须落到 nb-NO`
+    );
     assert.equal(bundle.isRtl, false);
-    assert.ok(/[åøæÅØÆ]/.test(String(bundle.i18n['sidecar.noDebugBanner'] || '')), 'sidecar nb-NO 横幅应为地道挪威语');
+    assert.ok(
+      /[åøæÅØÆ]/.test(String(bundle.i18n['sidecar.noDebugBanner'] || '')),
+      'sidecar nb-NO 横幅应为地道挪威语'
+    );
   }
 
   const catalog = buildSourceCatalog();
-  const nbLocale = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'locales', 'nb-NO.json'), 'utf8'));
+  const nbLocale = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'locales', 'nb-NO.json'), 'utf8')
+  );
   const enKeys = Object.keys(catalog.keyMap).sort();
-  const nbKeys = Object.keys(nbLocale).filter((k) => k !== '__phrases__').sort();
+  const nbKeys = Object.keys(nbLocale)
+    .filter((k) => k !== '__phrases__')
+    .sort();
   assert.deepEqual(nbKeys, enKeys, 'nb-NO.json 键集合必须与 en 100% 一致 (0 missing / 0 extra)');
 
-  const pkgDefault = JSON.parse(fs.readFileSync(path.join(ROOT, 'ide', 'vscode', 'package.nls.json'), 'utf8'));
-  const pkgNb = JSON.parse(fs.readFileSync(path.join(ROOT, 'ide', 'vscode', 'package.nls.nb.json'), 'utf8'));
-  const pkgNbNo = JSON.parse(fs.readFileSync(path.join(ROOT, 'ide', 'vscode', 'package.nls.nb-no.json'), 'utf8'));
-  assert.deepEqual(pkgNb, pkgNbNo, 'package.nls.nb.json 与 package.nls.nb-no.json 内容必须完全一致');
-  assert.deepEqual(Object.keys(pkgNb).sort(), Object.keys(pkgDefault).sort(), 'package.nls.nb.json 键集合必须等于 package.nls.json');
+  const pkgDefault = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'ide', 'vscode', 'package.nls.json'), 'utf8')
+  );
+  const pkgNb = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'ide', 'vscode', 'package.nls.nb.json'), 'utf8')
+  );
+  const pkgNbNo = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'ide', 'vscode', 'package.nls.nb-no.json'), 'utf8')
+  );
+  assert.deepEqual(
+    pkgNb,
+    pkgNbNo,
+    'package.nls.nb.json 与 package.nls.nb-no.json 内容必须完全一致'
+  );
+  assert.deepEqual(
+    Object.keys(pkgNb).sort(),
+    Object.keys(pkgDefault).sort(),
+    'package.nls.nb.json 键集合必须等于 package.nls.json'
+  );
 
   const api = loadBuiltI18nRuntime();
   assert.equal(api.getPanelDateLocale('nb-NO'), 'nb-NO');

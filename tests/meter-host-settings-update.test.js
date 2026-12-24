@@ -10,9 +10,18 @@ const vm = require('node:vm');
 const core = require('../lib/meter-core');
 const liveHost = require('../lib/live-host');
 
-const I18N_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
-const TPL_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
-const STYLES_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
+const I18N_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'),
+  'utf8'
+);
+const TPL_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+  'utf8'
+);
+const STYLES_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
+  'utf8'
+);
 
 function createHostSettingsTestHarness(options = {}) {
   const rendererPath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
@@ -67,15 +76,21 @@ function createHostSettingsTestHarness(options = {}) {
           return k === 'display' ? this.display : '';
         }
       },
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const prev = attrs.get('id');
         if (prev && docElements.get(prev) === node) docElements.delete(prev);
         attrs.set('id', String(v));
         if (v) docElements.set(String(v), node);
       },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(c) {
           const list = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -121,7 +136,11 @@ function createHostSettingsTestHarness(options = {}) {
       },
       appendChild(child) {
         if (!child) return child;
-        if (child.parentElement && child.parentElement !== this && typeof child.remove === 'function') {
+        if (
+          child.parentElement &&
+          child.parentElement !== this &&
+          typeof child.remove === 'function'
+        ) {
           child.remove();
         } else if (child.parentElement === this) {
           const curIdx = this.children.indexOf(child);
@@ -161,7 +180,10 @@ function createHostSettingsTestHarness(options = {}) {
       },
       closest(sel) {
         let cur = this;
-        const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         while (cur) {
           for (const p of parts) {
             if (p.startsWith('.') && cur.classList?.contains?.(p.slice(1))) return cur;
@@ -177,7 +199,7 @@ function createHostSettingsTestHarness(options = {}) {
       querySelectorAll(sel) {
         const res = [];
         const walk = (n) => {
-          for (const c of (n.children || [])) {
+          for (const c of n.children || []) {
             if (matchesSelector(c, sel)) res.push(c);
             walk(c);
           }
@@ -213,10 +235,21 @@ function createHostSettingsTestHarness(options = {}) {
         }
       },
       click() {
-        this.dispatchEvent({ type: 'click', target: this, preventDefault() {}, stopPropagation() {} });
+        this.dispatchEvent({
+          type: 'click',
+          target: this,
+          preventDefault() {},
+          stopPropagation() {}
+        });
       },
       trigger(type, extra = {}) {
-        this.dispatchEvent({ type, target: this, preventDefault() {}, stopPropagation() {}, ...extra });
+        this.dispatchEvent({
+          type,
+          target: this,
+          preventDefault() {},
+          stopPropagation() {},
+          ...extra
+        });
       },
       getBoundingClientRect() {
         return { left: 200, top: 600, width: 120, height: 26, right: 320, bottom: 626 };
@@ -226,17 +259,26 @@ function createHostSettingsTestHarness(options = {}) {
       },
       set innerHTML(val) {
         _innerHtml = String(val || '');
-        if (_innerHtml && (this.id === 'ag-cm-host-settings-page' || this.id === 'ag-cm-host-settings-nav')) {
+        if (
+          _innerHtml &&
+          (this.id === 'ag-cm-host-settings-page' || this.id === 'ag-cm-host-settings-nav')
+        ) {
           this.children = [];
           let nsRoot = null;
-          for (const m of _innerHtml.matchAll(/<(section|button|input|select|span|h1|h2|p|div|header|label)\b([^>]*)>/gi)) {
+          for (const m of _innerHtml.matchAll(
+            /<(section|button|input|select|span|h1|h2|p|div|header|label)\b([^>]*)>/gi
+          )) {
             const rawAttrs = m[2] || '';
             const idMatch = rawAttrs.match(/\bid="([^"]+)"/i);
-            const hasNsAttr = /\bdata-ag-ns-(seg|switch|select|input|action|color)\b/i.test(rawAttrs);
+            const hasNsAttr = /\bdata-ag-ns-(seg|switch|select|input|action|color)\b/i.test(
+              rawAttrs
+            );
             if (!idMatch && !hasNsAttr) continue;
             const sub = createMockNode(m[1]);
             if (idMatch) sub.id = idMatch[1];
-            for (const am of rawAttrs.matchAll(/\b(data-[a-z0-9-]+|role|type|aria-[a-z-]+)="([^"]*)"/gi)) {
+            for (const am of rawAttrs.matchAll(
+              /\b(data-[a-z0-9-]+|role|type|aria-[a-z-]+)="([^"]*)"/gi
+            )) {
               sub.setAttribute(am[1], am[2]);
             }
             if (sub.id === 'ag-ns-root') {
@@ -256,7 +298,10 @@ function createHostSettingsTestHarness(options = {}) {
   }
 
   function matchesSelector(node, sel) {
-    const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const parts = String(sel || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     for (const p of parts) {
       if (p.startsWith('#') && node.id === p.slice(1)) return true;
       if (p.startsWith('.') && node.classList?.contains?.(p.slice(1))) return true;
@@ -265,8 +310,14 @@ function createHostSettingsTestHarness(options = {}) {
       const attrEq = p.match(/^\[([a-z0-9-]+)="([^"]*)"\]$/i);
       if (attrEq && node.getAttribute?.(attrEq[1]) === attrEq[2]) return true;
       if (p === 'button' && node.tagName === 'BUTTON') return true;
-      if (p === 'button[id^="settings-nav-item-"]' && node.tagName === 'BUTTON' && String(node.id || '').startsWith('settings-nav-item-')) return true;
-      if (p === '#settings-nav-item-Browser' && node.id === 'settings-nav-item-Browser') return true;
+      if (
+        p === 'button[id^="settings-nav-item-"]' &&
+        node.tagName === 'BUTTON' &&
+        String(node.id || '').startsWith('settings-nav-item-')
+      )
+        return true;
+      if (p === '#settings-nav-item-Browser' && node.id === 'settings-nav-item-Browser')
+        return true;
       if (p === '#ag-cm-host-settings-nav' && node.id === 'ag-cm-host-settings-nav') return true;
     }
     return false;
@@ -274,7 +325,7 @@ function createHostSettingsTestHarness(options = {}) {
 
   const host = createMockNode('div');
   host.attachShadow = () => ({
-    set innerHTML(_) { },
+    set innerHTML(_) {},
     getElementById(id) {
       if (!elements.has(id)) {
         const n = createMockNode('div');
@@ -283,10 +334,14 @@ function createHostSettingsTestHarness(options = {}) {
       }
       return elements.get(id);
     },
-    querySelectorAll() { return []; },
-    querySelector() { return null; },
-    addEventListener() { },
-    removeEventListener() { }
+    querySelectorAll() {
+      return [];
+    },
+    querySelector() {
+      return null;
+    },
+    addEventListener() {},
+    removeEventListener() {}
   });
 
   const bodyNode = createMockNode('body');
@@ -327,7 +382,7 @@ function createHostSettingsTestHarness(options = {}) {
       querySelectorAll(sel) {
         const res = [];
         const walk = (n) => {
-          for (const c of (n.children || [])) {
+          for (const c of n.children || []) {
             if (matchesSelector(c, sel)) res.push(c);
             walk(c);
           }
@@ -347,7 +402,7 @@ function createHostSettingsTestHarness(options = {}) {
       },
       dispatchEvent(ev = {}) {
         const t = ev.type || ev;
-        for (const fn of (docListeners.get(t) || [])) fn(ev);
+        for (const fn of docListeners.get(t) || []) fn(ev);
       }
     },
     window: {
@@ -361,19 +416,42 @@ function createHostSettingsTestHarness(options = {}) {
           savedSettingsPayloads.push(payload);
           return { ok: true };
         },
-        checkUpdate: options.noUpdateBridge ? undefined : async (req) => {
-          const nextFn = checkUpdateHandlers.shift();
-          return nextFn ? nextFn(req) : { ok: true, hasUpdate: false, currentVersion: '0.9.2', installedVersion: '0.9.2' };
-        },
-        applyUpdate: options.noUpdateBridge ? undefined : async (req) => {
-          const nextFn = applyUpdateHandlers.shift();
-          return nextFn ? nextFn(req) : { ok: true, diskInstalled: false, liveStaged: true, downloaded: true, version: req?.version };
-        },
+        checkUpdate: options.noUpdateBridge
+          ? undefined
+          : async (req) => {
+              const nextFn = checkUpdateHandlers.shift();
+              return nextFn
+                ? nextFn(req)
+                : {
+                    ok: true,
+                    hasUpdate: false,
+                    currentVersion: '0.9.2',
+                    installedVersion: '0.9.2'
+                  };
+            },
+        applyUpdate: options.noUpdateBridge
+          ? undefined
+          : async (req) => {
+              const nextFn = applyUpdateHandlers.shift();
+              return nextFn
+                ? nextFn(req)
+                : {
+                    ok: true,
+                    diskInstalled: false,
+                    liveStaged: true,
+                    downloaded: true,
+                    version: req?.version
+                  };
+            },
         getRuntimeInfo: async () => {
           if (runtimeInfoQueue.length > 0) return runtimeInfoQueue.shift();
           return { ok: true, backendVersion: options.initialBackendVersion || '0.9.2' };
         },
-        getQuota: async () => ({ ok: true, collectorVersion: options.initialBackendVersion || '0.9.2', pools: [] })
+        getQuota: async () => ({
+          ok: true,
+          collectorVersion: options.initialBackendVersion || '0.9.2',
+          pools: []
+        })
       }
     },
     localStorage: lStore,
@@ -383,7 +461,7 @@ function createHostSettingsTestHarness(options = {}) {
     setTimeout,
     clearTimeout,
     setInterval: () => 1,
-    clearInterval: () => { },
+    clearInterval: () => {},
     fetch: async () => ({ ok: true, json: async () => ({}) })
   };
 
@@ -428,7 +506,16 @@ function createHostSettingsTestHarness(options = {}) {
     modal.appendChild(contentPane);
     bodyNode.appendChild(modal);
 
-    return { modal, navList, btnGen, btnBrowser, btnAccount, contentPane, nativePane1, nativePane2 };
+    return {
+      modal,
+      navList,
+      btnGen,
+      btnBrowser,
+      btnAccount,
+      contentPane,
+      nativePane1,
+      nativePane2
+    };
   }
 
   return {
@@ -453,7 +540,14 @@ test('Phase 7.2: computeStrictUpdateState 严格三态与防假报Active校验',
     hasBridge: true,
     rendererVersion: '0.9.2',
     backendVersion: '0.9.2',
-    applyResult: { ok: true, diskInstalled: false, liveStaged: true, downloaded: true, stagedVersion: '0.9.3', liveInjected: false }
+    applyResult: {
+      ok: true,
+      diskInstalled: false,
+      liveStaged: true,
+      downloaded: true,
+      stagedVersion: '0.9.3',
+      liveInjected: false
+    }
   });
   assert.equal(liveDownloaded.stage, 'downloaded');
   assert.equal(liveDownloaded.downloaded, true);
@@ -473,7 +567,13 @@ test('Phase 7.2: computeStrictUpdateState 严格三态与防假报Active校验',
     rendererVersion: '0.9.3',
     backendVersion: '0.9.2',
     targetVersion: '0.9.3',
-    applyResult: { ok: true, diskInstalled: true, liveInjected: true, backendHotReloaded: false, version: '0.9.3' }
+    applyResult: {
+      ok: true,
+      diskInstalled: true,
+      liveInjected: true,
+      backendHotReloaded: false,
+      version: '0.9.3'
+    }
   });
   assert.equal(halfReloaded.stage, 'pending_restart');
   assert.equal(halfReloaded.backendMismatch, true);
@@ -487,7 +587,13 @@ test('Phase 7.2: computeStrictUpdateState 严格三态与防假报Active校验',
     targetVersion: '0.9.3',
     backendVersionMismatch: false,
     pendingUpdateRestart: false,
-    applyResult: { ok: true, diskInstalled: true, liveInjected: true, backendHotReloaded: true, version: '0.9.3' }
+    applyResult: {
+      ok: true,
+      diskInstalled: true,
+      liveInjected: true,
+      backendHotReloaded: true,
+      version: '0.9.3'
+    }
   });
   assert.equal(bothActive.stage, 'active');
   assert.equal(bothActive.activeConfirmed, true);
@@ -610,9 +716,7 @@ test('Phase 7.2: 严格三态更新流程、跨热加载校验对齐后转 Activ
       },
       async () => ({ ok: false, error: 'checksum mismatch' })
     ],
-    runtimeInfos: [
-      { ok: true, backendVersion: '0.9.0' }
-    ]
+    runtimeInfos: [{ ok: true, backendVersion: '0.9.0' }]
   });
   const api = h.sandbox.__AGContextMeter;
   try {
@@ -623,12 +727,18 @@ test('Phase 7.2: 严格三态更新流程、跨热加载校验对齐后转 Activ
 
     await api.checkUpdate(true);
     assert.equal(api.getStrictUpdateState().stage, 'available');
-    assert.equal(h.docElements.get('ag-hs-update-stage-pill').getAttribute('data-stage'), 'available');
+    assert.equal(
+      h.docElements.get('ag-hs-update-stage-pill').getAttribute('data-stage'),
+      'available'
+    );
 
     await api.applyUpdate();
     const afterLive = api.getStrictUpdateState();
     assert.equal(afterLive.stage, 'downloaded');
-    assert.equal(h.docElements.get('ag-hs-update-stage-pill').getAttribute('data-stage'), 'downloaded');
+    assert.equal(
+      h.docElements.get('ag-hs-update-stage-pill').getAttribute('data-stage'),
+      'downloaded'
+    );
     assert.equal(h.docElements.get('ag-hs-btn-restart-host').hidden, true);
 
     api.setNextPromptEnabledForTest(true);
@@ -637,7 +747,11 @@ test('Phase 7.2: 严格三态更新流程、跨热加载校验对齐后转 Activ
     const afterFail = api.getStrictUpdateState();
     assert.equal(afterFail.stage, 'error');
     assert.equal(api.getUpdateStateForTest().nextPromptEnabled, true, '更新失败不得重置已有配置');
-    assert.equal(h.docElements.get('ag-hs-btn-apply-update').hidden, false, '更新失败必须保留重试按钮');
+    assert.equal(
+      h.docElements.get('ag-hs-btn-apply-update').hidden,
+      false,
+      '更新失败必须保留重试按钮'
+    );
 
     const currentVer = h.sandbox.__AGContextMeter.version;
     api.setBackendStatusForTest({ backendVersion: '0.8.9', backendSource: 'electron-ipc' });
@@ -646,7 +760,13 @@ test('Phase 7.2: 严格三态更新流程、跨热加载校验对齐后转 Activ
         targetVersion: currentVer,
         activatedTarget: true,
         actionPhase: 'idle',
-        applyResult: { ok: true, diskInstalled: true, liveInjected: true, backendHotReloaded: false, version: currentVer }
+        applyResult: {
+          ok: true,
+          diskInstalled: true,
+          liveInjected: true,
+          backendHotReloaded: false,
+          version: currentVer
+        }
       }
     });
     assert.equal(api.getStrictUpdateState().stage, 'pending_restart');
@@ -663,35 +783,46 @@ test('Phase 7.2: 严格三态更新流程、跨热加载校验对齐后转 Activ
 test('Phase 7.2: live-host HTTP /apply-update 与 /shutdown 并发防早退保护', async () => {
   let resolveApply;
   let shutdownCalled = 0;
-  const server = http.createServer(liveHost.createLiveRequestHandler({
-    api: { origin: 'http://127.0.0.1:12345', origins: ['http://127.0.0.1:12345'] },
-    secret: 'test-secret',
-    onShutdown: () => { shutdownCalled += 1; },
-    _applyUpdateAsync: async () => new Promise((resolve) => {
-      resolveApply = resolve;
+  const server = http.createServer(
+    liveHost.createLiveRequestHandler({
+      api: { origin: 'http://127.0.0.1:12345', origins: ['http://127.0.0.1:12345'] },
+      secret: 'test-secret',
+      onShutdown: () => {
+        shutdownCalled += 1;
+      },
+      _applyUpdateAsync: async () =>
+        new Promise((resolve) => {
+          resolveApply = resolve;
+        })
     })
-  }));
+  );
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
-  const postRoute = (route, payload) => new Promise((resolve, reject) => {
-    const req = http.request({
-      host: '127.0.0.1',
-      port,
-      path: route,
-      method: 'POST',
-      headers: {
-        Origin: 'http://127.0.0.1:12345',
-        'X-AG-Context-Token': 'test-secret',
-        'Content-Type': 'application/json'
-      }
-    }, (res) => {
-      let data = '';
-      res.on('data', (d) => { data += d; });
-      res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(data) }));
+  const postRoute = (route, payload) =>
+    new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          host: '127.0.0.1',
+          port,
+          path: route,
+          method: 'POST',
+          headers: {
+            Origin: 'http://127.0.0.1:12345',
+            'X-AG-Context-Token': 'test-secret',
+            'Content-Type': 'application/json'
+          }
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (d) => {
+            data += d;
+          });
+          res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(data) }));
+        }
+      );
+      req.on('error', reject);
+      req.end(JSON.stringify(payload || {}));
     });
-    req.on('error', reject);
-    req.end(JSON.stringify(payload || {}));
-  });
 
   try {
     const applyPromise = postRoute('/apply-update', { version: '0.9.5' });
@@ -701,7 +832,13 @@ test('Phase 7.2: live-host HTTP /apply-update 与 /shutdown 并发防早退保�
     assert.equal(shutdownRes.body.deferredForApplyUpdate, true);
     assert.equal(shutdownCalled, 0, '/apply-update 进行中绝不能立刻退出');
 
-    resolveApply({ ok: true, diskInstalled: false, liveStaged: true, downloaded: true, version: '0.9.5' });
+    resolveApply({
+      ok: true,
+      diskInstalled: false,
+      liveStaged: true,
+      downloaded: true,
+      version: '0.9.5'
+    });
     const applyRes = await applyPromise;
     assert.equal(applyRes.status, 200);
     assert.equal(applyRes.body.ok, true);
@@ -715,14 +852,28 @@ test('Phase 7.2: live-host HTTP /apply-update 与 /shutdown 并发防早退保�
 });
 
 test('Phase 7.3: 底栏开关解耦、#csb-group-status 直达与窄窗优先露出 + 新增三语不带括号检验', async () => {
-  assert.match(TPL_SOURCE, /<div id="composer-status-bar" class="composer-status-bar" data-dock="composer" hidden>/);
-  assert.match(STYLES_SOURCE, /:host #composer-status-bar,\s*\.composer-status-bar\[hidden\]\s*\{\s*display:\s*none !important;/);
-  assert.match(STYLES_SOURCE, /\.composer-status-bar\[data-csb-width="tight"\] \.csb-runtime-pill[\s\S]*order:\s*-10 !important/);
+  assert.match(
+    TPL_SOURCE,
+    /<div id="composer-status-bar" class="composer-status-bar" data-dock="composer" hidden>/
+  );
+  assert.match(
+    STYLES_SOURCE,
+    /:host #composer-status-bar,\s*\.composer-status-bar\[hidden\]\s*\{\s*display:\s*none !important;/
+  );
+  assert.match(
+    STYLES_SOURCE,
+    /\.composer-status-bar\[data-csb-width="tight"\] \.csb-runtime-pill[\s\S]*order:\s*-10 !important/
+  );
 
   const keys = [
-    'update.doneLiveSynced', 'composer.runtime.clickHint',
-    'hostSettings.subtitle', 'hostSettings.sec.version', 'hostSettings.stage.downloaded',
-    'hostSettings.stage.pendingRestart', 'hostSettings.stage.active', 'hostSettings.beta.label'
+    'update.doneLiveSynced',
+    'composer.runtime.clickHint',
+    'hostSettings.subtitle',
+    'hostSettings.sec.version',
+    'hostSettings.stage.downloaded',
+    'hostSettings.stage.pendingRestart',
+    'hostSettings.stage.active',
+    'hostSettings.beta.label'
   ];
   for (const key of keys) {
     const match = I18N_SOURCE.match(new RegExp(`'${key.replace(/\./g, '\\.')}':\\s*\\{[^\\n]+\\}`));
@@ -748,13 +899,20 @@ test('Phase 7.3: 底栏开关解耦、#csb-group-status 直达与窄窗优先露
     const statusBtn = h.elements.get('csb-group-status');
     assert.match(statusBtn.getAttribute('data-tooltip') || '', /点击查看实时请求/);
     statusBtn.click();
-    assert.equal(h.elements.get('panel-tokens').hidden, false, '#csb-group-status 点击必须直达实时请求与用量面板');
-    assert.equal(h.elements.get('token-five-line-card').hidden, true, '必须保持 token-five-line-card 隐藏契约');
+    assert.equal(
+      h.elements.get('panel-tokens').hidden,
+      false,
+      '#csb-group-status 点击必须直达实时请求与用量面板'
+    );
+    assert.equal(
+      h.elements.get('token-five-line-card').hidden,
+      true,
+      '必须保持 token-five-line-card 隐藏契约'
+    );
   } finally {
     api.dispose();
   }
 });
-
 
 test('Issue #124: 普通 [role="dialog"] 提示弹窗与单一按钮确认框不得被误注入宿主设置导航', async () => {
   const h = createHostSettingsTestHarness({ initialBackendVersion: '0.9.3' });
@@ -781,7 +939,11 @@ test('Issue #124: 普通 [role="dialog"] 提示弹窗与单一按钮确认框不
     h.bodyNode.appendChild(toast);
 
     assert.equal(api.syncHostSettingsForTest(), false, '归档提示弹窗不得匹配为宿主设置弹窗');
-    assert.equal(h.docElements.get('ag-cm-host-settings-nav'), undefined, '不得挂载 #ag-cm-host-settings-nav');
+    assert.equal(
+      h.docElements.get('ag-cm-host-settings-nav'),
+      undefined,
+      '不得挂载 #ag-cm-host-settings-nav'
+    );
     assert.equal(toastHeader.children.length, 2, '归档提示头部子节点数量必须保持不变');
 
     toast.remove();
@@ -800,13 +962,24 @@ test('Issue #124: 普通 [role="dialog"] 提示弹窗与单一按钮确认框不
     confirmDlg.appendChild(confirmMsg);
     h.bodyNode.appendChild(confirmDlg);
 
-    assert.equal(api.syncHostSettingsForTest(), false, '仅有单个关键词按钮的普通 [role="dialog"] 不得误挂载');
+    assert.equal(
+      api.syncHostSettingsForTest(),
+      false,
+      '仅有单个关键词按钮的普通 [role="dialog"] 不得误挂载'
+    );
     assert.equal(h.docElements.get('ag-cm-host-settings-nav'), undefined);
 
     confirmDlg.remove();
     const genericSettingsDlg = h.createMockNode('div');
     genericSettingsDlg.setAttribute('role', 'dialog');
-    genericSettingsDlg.getBoundingClientRect = () => ({ left: 200, top: 80, width: 900, height: 600, right: 1100, bottom: 680 });
+    genericSettingsDlg.getBoundingClientRect = () => ({
+      left: 200,
+      top: 80,
+      width: 900,
+      height: 600,
+      right: 1100,
+      bottom: 680
+    });
     const navWrap = h.createMockNode('div');
     const navBtn1 = h.createMockNode('button');
     navBtn1.textContent = 'General';
@@ -820,13 +993,16 @@ test('Issue #124: 普通 [role="dialog"] 提示弹窗与单一按钮确认框不
     genericSettingsDlg.appendChild(pane);
     h.bodyNode.appendChild(genericSettingsDlg);
 
-    assert.equal(api.syncHostSettingsForTest(), true, '具备 >= 2 个真实设置分类导航的 [role="dialog"] 仍应正常挂载');
+    assert.equal(
+      api.syncHostSettingsForTest(),
+      true,
+      '具备 >= 2 个真实设置分类导航的 [role="dialog"] 仍应正常挂载'
+    );
     assert.ok(h.docElements.get('ag-cm-host-settings-nav'), '应成功挂载 #ag-cm-host-settings-nav');
   } finally {
     api.dispose();
   }
 });
-
 
 test('Regression: 对话搜索弹窗等非设置 [role="dialog"] 不得误挂载 Context Meter 导航项', async () => {
   const h = createHostSettingsTestHarness();
@@ -861,8 +1037,16 @@ test('Regression: 对话搜索弹窗等非设置 [role="dialog"] 不得误挂载
     searchDialog.appendChild(resultsList);
     h.bodyNode.appendChild(searchDialog);
 
-    assert.equal(api.syncHostSettingsForTest(), false, '对话搜索弹窗不得触发 Context Meter 设置导航挂载');
-    assert.equal(h.bodyNode.querySelector('#ag-cm-host-settings-nav'), null, '搜索弹窗内不得出现 #ag-cm-host-settings-nav');
+    assert.equal(
+      api.syncHostSettingsForTest(),
+      false,
+      '对话搜索弹窗不得触发 Context Meter 设置导航挂载'
+    );
+    assert.equal(
+      h.bodyNode.querySelector('#ag-cm-host-settings-nav'),
+      null,
+      '搜索弹窗内不得出现 #ag-cm-host-settings-nav'
+    );
 
     searchDialog.remove();
     const bareSearchDialog = h.createMockNode('div');
@@ -883,7 +1067,11 @@ test('Regression: 对话搜索弹窗等非设置 [role="dialog"] 不得误挂载
     bareSearchDialog.appendChild(bareList);
     h.bodyNode.appendChild(bareSearchDialog);
 
-    assert.equal(api.syncHostSettingsForTest(), false, '无 placeholder 的搜索弹窗同样不得触发 Context Meter 挂载');
+    assert.equal(
+      api.syncHostSettingsForTest(),
+      false,
+      '无 placeholder 的搜索弹窗同样不得触发 Context Meter 挂载'
+    );
     assert.equal(h.bodyNode.querySelector('#ag-cm-host-settings-nav'), null);
 
     bareSearchDialog.remove();
@@ -902,18 +1090,24 @@ test('Regression: 对话搜索弹窗等非设置 [role="dialog"] 不得误挂载
     confirmDialog.appendChild(footer);
     h.bodyNode.appendChild(confirmDialog);
 
-    assert.equal(api.syncHostSettingsForTest(), false, '普通确认弹窗不得触发 Context Meter 设置导航挂载');
+    assert.equal(
+      api.syncHostSettingsForTest(),
+      false,
+      '普通确认弹窗不得触发 Context Meter 设置导航挂载'
+    );
     assert.equal(h.bodyNode.querySelector('#ag-cm-host-settings-nav'), null);
 
     confirmDialog.remove();
     h.mountHostSettingsModal();
     assert.equal(api.syncHostSettingsForTest(), true, '真实设置弹窗必须继续正常挂载 Context Meter');
-    assert.ok(h.bodyNode.querySelector('#ag-cm-host-settings-nav'), '真实设置弹窗内应存在 #ag-cm-host-settings-nav');
+    assert.ok(
+      h.bodyNode.querySelector('#ag-cm-host-settings-nav'),
+      '真实设置弹窗内应存在 #ag-cm-host-settings-nav'
+    );
   } finally {
     api.dispose();
   }
 });
-
 
 test('Issue #124: 普通 [role="dialog"] 归档提示与确认弹窗不被误注入 Context Meter，真实设置弹窗仍正常挂载', async () => {
   const h = createHostSettingsTestHarness();
@@ -955,18 +1149,24 @@ test('Issue #124: 普通 [role="dialog"] 归档提示与确认弹窗不被误注
     h.bodyNode.appendChild(confirmDialog);
 
     api.syncHostSettingsForTest();
-    assert.equal(h.docElements.get('ag-cm-host-settings-nav'), undefined, '普通 [role="dialog"] 不得挂载 Context Meter 导航项');
+    assert.equal(
+      h.docElements.get('ag-cm-host-settings-nav'),
+      undefined,
+      '普通 [role="dialog"] 不得挂载 Context Meter 导航项'
+    );
     assert.equal(toastHeader.children.length, 2, '归档提示标题行不得被注入额外按钮');
     assert.equal(confirmActions.children.length, 2, '确认弹窗按钮栏不得被注入额外按钮');
 
     h.mountHostSettingsModal();
     api.syncHostSettingsForTest();
-    assert.ok(h.docElements.get('ag-cm-host-settings-nav'), '真实宿主设置弹窗必须正常挂载 Context Meter 导航项');
+    assert.ok(
+      h.docElements.get('ag-cm-host-settings-nav'),
+      '真实宿主设置弹窗必须正常挂载 Context Meter 导航项'
+    );
   } finally {
     api.dispose();
   }
 });
-
 
 test('底栏挂载防呆: 不得误插进横排分栏右侧且错位后可自愈重挂', async () => {
   const h = createHostSettingsTestHarness();
@@ -976,7 +1176,11 @@ test('底栏挂载防呆: 不得误插进横排分栏右侧且错位后可自愈
     const csbBar = h.elements.get('composer-status-bar');
     assert.ok(csbBar, 'composer-status-bar 应存在');
 
-    const rowSplit = { tagName: 'DIV', style: { display: 'flex', flexDirection: 'row' }, children: [] };
+    const rowSplit = {
+      tagName: 'DIV',
+      style: { display: 'flex', flexDirection: 'row' },
+      children: []
+    };
     const chatColumn = {
       tagName: 'DIV',
       parentElement: rowSplit,
@@ -987,7 +1191,10 @@ test('底栏挂载防呆: 不得误插进横排分栏右侧且错位后可自愈
     rowSplit.children = [chatColumn, csbBar];
     csbBar.parentElement = rowSplit;
     Object.defineProperty(csbBar, 'isConnected', { value: true, configurable: true });
-    Object.defineProperty(csbBar, 'previousElementSibling', { get: () => chatColumn, configurable: true });
+    Object.defineProperty(csbBar, 'previousElementSibling', {
+      get: () => chatColumn,
+      configurable: true
+    });
     csbBar.hidden = false;
 
     const origGetComputedStyle = h.sandbox.getComputedStyle;
@@ -1006,7 +1213,10 @@ test('底栏挂载防呆: 不得误插进横排分栏右侧且错位后可自愈
 });
 
 test('openHostSettingsPage 未传 onResolved 时，点击原生设置按钮异步打开弹窗后仍自动轮询并切换至 Context Meter', async () => {
-  const hostSettingsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'), 'utf8');
+  const hostSettingsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'),
+    'utf8'
+  );
   const h = createHostSettingsTestHarness();
   const api = h.sandbox.__AGContextMeter;
   api.dispose();
@@ -1030,7 +1240,10 @@ test('openHostSettingsPage 未传 onResolved 时，点击原生设置按钮异�
     console
   };
   vm.createContext(localSandbox);
-  vm.runInContext(`${hostSettingsSrc}\nthis.__createCtrl = createHostSettingsController;`, localSandbox);
+  vm.runInContext(
+    `${hostSettingsSrc}\nthis.__createCtrl = createHostSettingsController;`,
+    localSandbox
+  );
 
   const ctrl = localSandbox.__createCtrl({
     mountSettingsContent: (shadow) => {

@@ -26,34 +26,37 @@ test('Round 19-1: coldArchiveCacheByPath 命中真 LRU 零重读、冷归档写�
     fs.mkdirSync(agCliDir, { recursive: true });
 
     const ledgerPath = path.join(agDir, 'pricing_ledger_v1.json');
-    assert.equal(storage.writeSqliteLedgerAllSync(ledgerPath, {
-      version: '1.0.0',
-      updatedAt: now.toISOString(),
-      calls: {
-        cold_call_1: {
-          callId: 'cold_call_1',
-          cascadeId: 'cas-cold-1',
-          source: 'desktop',
-          model: 'gemini-4-neon',
-          inputTokens: 10_000,
-          outputTokens: 2_000,
-          totalTokens: 12_000,
-          date: '2026-10-30',
-          timestampMs: oldMs1
-        },
-        hot_call_1: {
-          callId: 'hot_call_1',
-          cascadeId: 'cas-hot-1',
-          source: 'desktop',
-          model: 'gemini-4-neon',
-          inputTokens: 3_000,
-          outputTokens: 1_000,
-          totalTokens: 4_000,
-          date: '2026-12-14',
-          timestampMs: nowMs - 1000
+    assert.equal(
+      storage.writeSqliteLedgerAllSync(ledgerPath, {
+        version: '1.0.0',
+        updatedAt: now.toISOString(),
+        calls: {
+          cold_call_1: {
+            callId: 'cold_call_1',
+            cascadeId: 'cas-cold-1',
+            source: 'desktop',
+            model: 'gemini-4-neon',
+            inputTokens: 10_000,
+            outputTokens: 2_000,
+            totalTokens: 12_000,
+            date: '2026-10-30',
+            timestampMs: oldMs1
+          },
+          hot_call_1: {
+            callId: 'hot_call_1',
+            cascadeId: 'cas-hot-1',
+            source: 'desktop',
+            model: 'gemini-4-neon',
+            inputTokens: 3_000,
+            outputTokens: 1_000,
+            totalTokens: 4_000,
+            date: '2026-12-14',
+            timestampMs: nowMs - 1000
+          }
         }
-      }
-    }).ok, true);
+      }).ok,
+      true
+    );
 
     const arch1 = collector.archiveColdPricingLedger(agDir, { retentionDays: 30, nowMs });
     assert.equal(arch1.ok, true);
@@ -90,25 +93,30 @@ test('Round 19-1: coldArchiveCacheByPath 命中真 LRU 零重读、冷归档写�
     assert.equal(st2.coldArchiveFullReads, 1, '二次扫描应零重读冷归档 SQLite');
     assert.ok(st2.coldArchiveCacheHits >= 1, '应命中冷归档内存缓存');
 
-    assert.equal(storage.upsertSqliteLedgerCallsSync(ledgerPath, {
-      upserts: [{
-        key: 'cold_call_2',
-        value: {
-          callId: 'cold_call_2',
-          cascadeId: 'cas-cold-2',
-          source: 'desktop',
-          model: 'gemini-4-neon',
-          inputTokens: 5_000,
-          outputTokens: 1_000,
-          totalTokens: 6_000,
-          date: '2026-10-25',
-          timestampMs: oldMs2
-        }
-      }],
-      deletes: [],
-      version: '1.0.0',
-      updatedAt: now.toISOString()
-    }).ok, true);
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+        upserts: [
+          {
+            key: 'cold_call_2',
+            value: {
+              callId: 'cold_call_2',
+              cascadeId: 'cas-cold-2',
+              source: 'desktop',
+              model: 'gemini-4-neon',
+              inputTokens: 5_000,
+              outputTokens: 1_000,
+              totalTokens: 6_000,
+              date: '2026-10-25',
+              timestampMs: oldMs2
+            }
+          }
+        ],
+        deletes: [],
+        version: '1.0.0',
+        updatedAt: now.toISOString()
+      }).ok,
+      true
+    );
     const arch2 = collector.archiveColdPricingLedger(agDir, { retentionDays: 30, nowMs });
     assert.equal(arch2.ok, true);
     assert.equal(arch2.archivedCount, 1);
@@ -187,26 +195,29 @@ test('Round 19-2: collectTokenHistoryAsync 触发写缓存富化回写，且纯�
     const nowIso = now.toISOString();
 
     const ledgerPath = path.join(agDir, 'pricing_ledger_v1.json');
-    assert.equal(storage.writeSqliteLedgerAllSync(ledgerPath, {
-      version: '1.0.0',
-      updatedAt: nowIso,
-      calls: {
-        req_enrich_cw: {
-          callId: 'req_enrich_cw',
-          responseId: 'req_enrich_cw',
-          cascadeId,
-          stepIndex: 1,
-          source: 'desktop',
-          model: 'claude-opus-5-5',
-          inputTokens: 10_000,
-          outputTokens: 2_000,
-          totalTokens: 52_000,
-          date: todayKey,
-          created_at: nowIso,
-          timestampMs: now.getTime() - 20_000
+    assert.equal(
+      storage.writeSqliteLedgerAllSync(ledgerPath, {
+        version: '1.0.0',
+        updatedAt: nowIso,
+        calls: {
+          req_enrich_cw: {
+            callId: 'req_enrich_cw',
+            responseId: 'req_enrich_cw',
+            cascadeId,
+            stepIndex: 1,
+            source: 'desktop',
+            model: 'claude-opus-5-5',
+            inputTokens: 10_000,
+            outputTokens: 2_000,
+            totalTokens: 52_000,
+            date: todayKey,
+            created_at: nowIso,
+            timestampMs: now.getTime() - 20_000
+          }
         }
-      }
-    }).ok, true);
+      }).ok,
+      true
+    );
 
     const lines = [
       {
@@ -290,7 +301,11 @@ test('Round 19-2: collectTokenHistoryAsync 触发写缓存富化回写，且纯�
     const persisted = collector.loadLedgerCallsForCascadeSync(agDir, [cascadeId]);
     assert.equal(persisted.length, 4, '应完整保留 4 条独立记录，纯写缓存与异写缓存绝不丢失或碰撞');
     const enrichedRec = persisted.find((r) => r.callId === 'req_enrich_cw');
-    assert.equal(enrichedRec?.cacheCreationInputTokens, 40_000, '旧记录应通过 usageEnriched 回写 40K 写缓存');
+    assert.equal(
+      enrichedRec?.cacheCreationInputTokens,
+      40_000,
+      '旧记录应通过 usageEnriched 回写 40K 写缓存'
+    );
     const pureRec = persisted.find((r) => r.callId === 'req_pure_cw');
     assert.equal(pureRec?.cacheCreationInputTokens, 30_000, '纯写缓存记录必须持久化落盘');
   } finally {

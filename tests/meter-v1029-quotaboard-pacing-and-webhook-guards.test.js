@@ -11,7 +11,10 @@ const core = require('../lib/meter-core');
 const webhook = require('../lib/meter-webhook');
 
 function loadQuotaBoardHelpers() {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'quota-board.js'), 'utf8');
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'quota-board.js'),
+    'utf8'
+  );
   const wrapped = `
     (function() {
       ${src}
@@ -99,7 +102,7 @@ test('切片12-1: quota-board 防止 Carbon/Argon 独立池劫持 Gemini 主池�
           {
             bucketId: 'gemini_weekly',
             windowKey: '7d',
-            remainingFraction: 0.60,
+            remainingFraction: 0.6,
             hasResetTime: true,
             resetAtMs: futureResetSec,
             pace: { available: true, timeRemaining: null }
@@ -128,9 +131,9 @@ test('切片12-1: quota-board 防止 Carbon/Argon 独立池劫持 Gemini 主池�
   assert.equal(extraPools.length, 1);
   assert.equal(extraPools[0].poolKey, 'shared_gemini_carbon');
 
-  const g7d = items.find(i => i.id === 'gemini-7d');
-  const g5h = items.find(i => i.id === 'gemini-5h');
-  const s5h = items.find(i => i.id === 'shared-5h');
+  const g7d = items.find((i) => i.id === 'gemini-7d');
+  const g5h = items.find((i) => i.id === 'gemini-5h');
+  const s5h = items.find((i) => i.id === 'shared-5h');
   assert.equal(g7d.poolKey, 'shared_gemini_main');
   assert.equal(g5h.poolKey, 'shared_gemini_main');
 
@@ -141,12 +144,15 @@ test('切片12-1: quota-board 防止 Carbon/Argon 独立池劫持 Gemini 主池�
 
   assert.equal(g7d.hasResetTime, true);
   assert.equal(g7d.resetAtMs, futureResetSec * 1000);
-  assert.ok(g7d.benchmarkPct > 1 && g7d.benchmarkPct < 3, `expected fallback benchmarkPct ~1.78%, got ${g7d.benchmarkPct}`);
+  assert.ok(
+    g7d.benchmarkPct > 1 && g7d.benchmarkPct < 3,
+    `expected fallback benchmarkPct ~1.78%, got ${g7d.benchmarkPct}`
+  );
 
   assert.equal(s5h.noPermission, true);
   assert.equal(s5h.pct, null);
 
-  const carbonRows = items.filter(i => i.poolKey === 'shared_gemini_carbon');
+  const carbonRows = items.filter((i) => i.poolKey === 'shared_gemini_carbon');
   assert.equal(carbonRows.length, 2);
   assert.equal(carbonRows[0].windowKey, 'weekly');
   assert.equal(carbonRows[0].resetAtMs, Date.parse(weeklyResetIso));
@@ -169,11 +175,24 @@ test('切片12-2: computeWeeklyQuotaPacing 与 computePromptCacheWarmth 免疫 n
   const resetAtSec = Math.floor(resetAtMs / 1000);
   const nowSec = Math.floor(nowMs / 1000);
 
-  assert.equal(core.computeWeeklyQuotaPacing({ remainingPct: false, resetAtMs, nowMs }).active, false);
-  assert.equal(core.computeWeeklyQuotaPacing({ remainingPct: true, resetAtMs, nowMs }).active, false);
-  assert.equal(core.computeWeeklyQuotaPacing({ remainingPct: '   ', resetAtMs, nowMs }).active, false);
+  assert.equal(
+    core.computeWeeklyQuotaPacing({ remainingPct: false, resetAtMs, nowMs }).active,
+    false
+  );
+  assert.equal(
+    core.computeWeeklyQuotaPacing({ remainingPct: true, resetAtMs, nowMs }).active,
+    false
+  );
+  assert.equal(
+    core.computeWeeklyQuotaPacing({ remainingPct: '   ', resetAtMs, nowMs }).active,
+    false
+  );
 
-  const pFromSec = core.computeWeeklyQuotaPacing({ remainingPct: 50, resetAtMs: resetAtSec, nowMs: nowSec });
+  const pFromSec = core.computeWeeklyQuotaPacing({
+    remainingPct: 50,
+    resetAtMs: resetAtSec,
+    nowMs: nowSec
+  });
   assert.equal(pFromSec.active, true);
   assert.equal(pFromSec.warnEarlyExhaust, true);
   assert.ok(pFromSec.paceMultiplier >= 3.4 && pFromSec.paceMultiplier <= 3.6);
@@ -188,7 +207,11 @@ test('切片12-2: computeWeeklyQuotaPacing 与 computePromptCacheWarmth 免疫 n
   assert.equal(pFromIso.warnEarlyExhaust, true);
 
   const realReset = Date.now() + 144 * 3600 * 1000;
-  const pNullNow = core.computeWeeklyQuotaPacing({ remainingPct: 50, resetAtMs: realReset, nowMs: null });
+  const pNullNow = core.computeWeeklyQuotaPacing({
+    remainingPct: 50,
+    resetAtMs: realReset,
+    nowMs: null
+  });
   assert.equal(pNullNow.active, true);
   assert.equal(pNullNow.warnEarlyExhaust, true);
 
@@ -246,35 +269,47 @@ test('切片12-3: meter-webhook 免疫空值/布尔/null归零冷却，并容忍
   const resetJitter45s = new Date(baseNow + 4 * 3600 * 1000 + 45 * 1000).toISOString();
   const resetNextCycle = new Date(baseNow + 9 * 3600 * 1000).toISOString();
 
-  assert.equal(webhook.shouldAllowQuotaLowNotification({
-    accountEmail: 'Alice@Example.com',
-    poolKey: 'shared_gemini_main:5h',
-    resetAtIso: resetA,
-    nowMs: baseNow,
-    cooldownMs: null
-  }), true);
+  assert.equal(
+    webhook.shouldAllowQuotaLowNotification({
+      accountEmail: 'Alice@Example.com',
+      poolKey: 'shared_gemini_main:5h',
+      resetAtIso: resetA,
+      nowMs: baseNow,
+      cooldownMs: null
+    }),
+    true
+  );
 
-  assert.equal(webhook.shouldAllowQuotaLowNotification({
-    accountEmail: 'alice@example.com',
-    poolKey: 'shared_gemini_main:5h',
-    resetAtIso: resetNextCycle,
-    nowMs: baseNow + 10 * 60 * 1000,
-    cooldownMs: false
-  }), false);
+  assert.equal(
+    webhook.shouldAllowQuotaLowNotification({
+      accountEmail: 'alice@example.com',
+      poolKey: 'shared_gemini_main:5h',
+      resetAtIso: resetNextCycle,
+      nowMs: baseNow + 10 * 60 * 1000,
+      cooldownMs: false
+    }),
+    false
+  );
 
-  assert.equal(webhook.shouldAllowQuotaLowNotification({
-    accountEmail: 'alice@example.com',
-    poolKey: 'shared_gemini_main:5h',
-    resetAtIso: resetJitter45s,
-    nowMs: baseNow + 45 * 60 * 1000
-  }), false);
+  assert.equal(
+    webhook.shouldAllowQuotaLowNotification({
+      accountEmail: 'alice@example.com',
+      poolKey: 'shared_gemini_main:5h',
+      resetAtIso: resetJitter45s,
+      nowMs: baseNow + 45 * 60 * 1000
+    }),
+    false
+  );
 
-  assert.equal(webhook.shouldAllowQuotaLowNotification({
-    accountEmail: 'alice@example.com',
-    poolKey: 'shared_gemini_main:5h',
-    resetAtIso: resetNextCycle,
-    nowMs: baseNow + 45 * 60 * 1000
-  }), true);
+  assert.equal(
+    webhook.shouldAllowQuotaLowNotification({
+      accountEmail: 'alice@example.com',
+      poolKey: 'shared_gemini_main:5h',
+      resetAtIso: resetNextCycle,
+      nowMs: baseNow + 45 * 60 * 1000
+    }),
+    true
+  );
 
   webhook.resetWebhookCooldownForTest();
   let receivedCount = 0;
@@ -305,11 +340,19 @@ test('切片12-3: meter-webhook 免疫空值/布尔/null归零冷却，并容忍
       remainingPct: 12,
       nowMs: null
     };
-    const r1 = await webhook.sendWebhookNotification(cfg, ev, { cooldownMs: null, retryDelayMs: null, maxRetries: 0 });
+    const r1 = await webhook.sendWebhookNotification(cfg, ev, {
+      cooldownMs: null,
+      retryDelayMs: null,
+      maxRetries: 0
+    });
     assert.equal(r1.ok, true);
     assert.equal(r1.skipped, false);
 
-    const r2 = await webhook.sendWebhookNotification(cfg, ev, { cooldownMs: null, retryDelayMs: false, maxRetries: 0 });
+    const r2 = await webhook.sendWebhookNotification(cfg, ev, {
+      cooldownMs: null,
+      retryDelayMs: false,
+      maxRetries: 0
+    });
     assert.equal(r2.ok, true);
     assert.equal(r2.skipped, true);
     assert.equal(r2.reason, 'quota_low_cooldown');

@@ -19,28 +19,40 @@ test('Phase 6 backend: CloudCode tools:[] + mode:NONE、不启动子进程、输
     return {
       ok: true,
       status: 200,
-      text: async () => JSON.stringify({
-        response: {
-          candidates: [{ content: { parts: [{ text: '发一条消息，确认能收到回复' }] } }],
-          usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 12, totalTokenCount: 132 }
-        }
-      })
+      text: async () =>
+        JSON.stringify({
+          response: {
+            candidates: [{ content: { parts: [{ text: '发一条消息，确认能收到回复' }] } }],
+            usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 12, totalTokenCount: 132 }
+          }
+        })
     };
   };
 
-  const res = await nextPrompt.predictNextPromptAsync({
-    cascadeId: 'conv-p6-1',
-    turns: [
-      { sourceType: 'user', role: 'user', text: '先装再发一条真实消息，不要泄露密钥 sk-secret1234567890abcdef 或 user@example.com' },
-      { sourceType: 'assistant', role: 'assistant', text: '已完成安装。校验结果一切正常，等待你的下一步指令。' }
-    ],
-    taskMarkdown: '- [x] 完成插件安装\n- [ ] 发一条真实测试消息验证回复'
-  }, {
-    accessToken: 'ya29.fake_access_token_value',
-    projectId: 'proj-test-123',
-    directGoogleInternalApiEnabled: true,
-    fetch: customFetch
-  });
+  const res = await nextPrompt.predictNextPromptAsync(
+    {
+      cascadeId: 'conv-p6-1',
+      turns: [
+        {
+          sourceType: 'user',
+          role: 'user',
+          text: '先装再发一条真实消息，不要泄露密钥 sk-secret1234567890abcdef 或 user@example.com'
+        },
+        {
+          sourceType: 'assistant',
+          role: 'assistant',
+          text: '已完成安装。校验结果一切正常，等待你的下一步指令。'
+        }
+      ],
+      taskMarkdown: '- [x] 完成插件安装\n- [ ] 发一条真实测试消息验证回复'
+    },
+    {
+      accessToken: 'ya29.fake_access_token_value',
+      projectId: 'proj-test-123',
+      directGoogleInternalApiEnabled: true,
+      fetch: customFetch
+    }
+  );
 
   assert.equal(res.ok, true);
   assert.equal(res.abstained, false);
@@ -53,37 +65,59 @@ test('Phase 6 backend: CloudCode tools:[] + mode:NONE、不启动子进程、输
   assert.deepEqual(reqBody.tools, []);
   assert.equal(reqBody.toolConfig?.functionCallingConfig?.mode, 'NONE');
   const serializedPrompt = JSON.stringify(reqBody);
-  assert.equal(serializedPrompt.includes('sk-secret1234567890abcdef'), false, '敏感 API key 必须脱敏');
+  assert.equal(
+    serializedPrompt.includes('sk-secret1234567890abcdef'),
+    false,
+    '敏感 API key 必须脱敏'
+  );
   assert.equal(serializedPrompt.includes('user@example.com'), false, '用户邮箱必须脱敏');
   assert.ok(serializedPrompt.includes('[REDACTED_SECRET]'));
   assert.ok(serializedPrompt.includes('[REDACTED_EMAIL]'));
 
-  assert.equal(nextPrompt.sanitizeAndValidateSuggestion('继续', { taskChecklist: { completed: [] } }), '');
   assert.equal(
-    nextPrompt.sanitizeAndValidateSuggestion('完成插件安装', { taskChecklist: { completed: ['完成插件安装'] } }),
+    nextPrompt.sanitizeAndValidateSuggestion('继续', { taskChecklist: { completed: [] } }),
+    ''
+  );
+  assert.equal(
+    nextPrompt.sanitizeAndValidateSuggestion('完成插件安装', {
+      taskChecklist: { completed: ['完成插件安装'] }
+    }),
     ''
   );
 
-  const bgAbstain = await nextPrompt.predictNextPromptAsync({
-    cascadeId: 'conv-p6-bg',
-    turns: [
-      { sourceType: 'user', role: 'user', text: '先放着吧' },
-      { sourceType: 'background_notification', role: 'user', text: 'Delegated task done' },
-      { sourceType: 'assistant', role: 'assistant', text: '收到后台完成通知' }
-    ]
-  }, {
-    generateFn: () => { throw new Error('不应发起请求'); }
-  });
+  const bgAbstain = await nextPrompt.predictNextPromptAsync(
+    {
+      cascadeId: 'conv-p6-bg',
+      turns: [
+        { sourceType: 'user', role: 'user', text: '先放着吧' },
+        { sourceType: 'background_notification', role: 'user', text: 'Delegated task done' },
+        { sourceType: 'assistant', role: 'assistant', text: '收到后台完成通知' }
+      ]
+    },
+    {
+      generateFn: () => {
+        throw new Error('不应发起请求');
+      }
+    }
+  );
   assert.equal(bgAbstain.abstained, true);
   assert.equal(bgAbstain.requestCount, 0);
 
-  const failNoFallback = await nextPrompt.callControlledGetModelResponseFallback({ systemPrompt: 'a', userPrompt: 'b' }, {
-    allowGetModelResponseFallback: false
-  });
+  const failNoFallback = await nextPrompt.callControlledGetModelResponseFallback(
+    { systemPrompt: 'a', userPrompt: 'b' },
+    {
+      allowGetModelResponseFallback: false
+    }
+  );
   assert.equal(failNoFallback.ok, false);
 
   const srcMod = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-next-prompt.js'), 'utf8');
-  assert.equal(/require\(['"](?:node:)?child_process['"]\)|\bspawnSync?\s*\(|\bexecFile(?:Sync)?\s*\(/i.test(srcMod), false);
+  assert.equal(
+    /require\(['"](?:node:)?child_process['"]\)|\bspawnSync?\s*\(|\bexecFile(?:Sync)?\s*\(/i.test(
+      srcMod
+    ),
+    false
+  );
 });
 
 test('Phase 6 eval: 18 条脱敏中英文样本离线 A/B 评估全部可用，增强组命中率与留空表现显著优于基线', async () => {
@@ -92,7 +126,9 @@ test('Phase 6 eval: 18 条脱敏中英文样本离线 A/B 评估全部可用，�
   assert.equal(report.groups.enhanced.samples, EVAL_CASES.length);
   assert.equal(report.groups.enhanced.intentHits, EVAL_CASES.length);
   assert.equal(report.groups.enhanced.falsePositiveOnAbstain, 0, '增强组在应留空样例上不得误弹出');
-  assert.ok(report.groups.baseline.falsePositiveOnAbstain > report.groups.enhanced.falsePositiveOnAbstain);
+  assert.ok(
+    report.groups.baseline.falsePositiveOnAbstain > report.groups.enhanced.falsePositiveOnAbstain
+  );
 });
 
 test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发送、Esc 关闭与切会话草稿防覆盖', async () => {
@@ -108,21 +144,55 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
   }
 
   function makeEl(tag) {
-    const attrs = new Map(), listeners = new Map(), classes = new Set();
+    const attrs = new Map(),
+      listeners = new Map(),
+      classes = new Set();
     const el = {
       tagName: String(tag || 'DIV').toUpperCase(),
-      children: [], hidden: false, disabled: false, textContent: '', value: undefined, parentElement: null,
+      children: [],
+      hidden: false,
+      disabled: false,
+      textContent: '',
+      value: undefined,
+      parentElement: null,
       style: { display: '', setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
-      classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v)); },
-      setAttribute(k, v) { attrs.set(k, String(v)); },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
-      appendChild(c) { c.parentElement = el; el.children.push(c); return c; },
-      replaceChildren(...items) { el.children = []; items.forEach(x => el.appendChild(x)); },
-      getBoundingClientRect() { return { left: 100, top: 100, width: 10, height: 10, right: 110, bottom: 110 }; },
-      cloneNode() { const cl = makeEl(tag); cl.textContent = el.textContent; return cl; },
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c)
+      },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v));
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      appendChild(c) {
+        c.parentElement = el;
+        el.children.push(c);
+        return c;
+      },
+      replaceChildren(...items) {
+        el.children = [];
+        items.forEach((x) => el.appendChild(x));
+      },
+      getBoundingClientRect() {
+        return { left: 100, top: 100, width: 10, height: 10, right: 110, bottom: 110 };
+      },
+      cloneNode() {
+        const cl = makeEl(tag);
+        cl.textContent = el.textContent;
+        return cl;
+      },
       remove() {
         if (el.parentElement) {
           const i = el.parentElement.children.indexOf(el);
@@ -137,8 +207,13 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
       querySelectorAll(sel) {
         const out = [];
         for (const ch of el.children) {
-          if (sel.includes('.surface-composer') && ch.classList?.contains?.('surface-composer')) out.push(ch);
-          if (sel.includes('[data-lexical-editor="true"]') && ch.getAttribute?.('data-lexical-editor') === 'true') out.push(ch);
+          if (sel.includes('.surface-composer') && ch.classList?.contains?.('surface-composer'))
+            out.push(ch);
+          if (
+            sel.includes('[data-lexical-editor="true"]') &&
+            ch.getAttribute?.('data-lexical-editor') === 'true'
+          )
+            out.push(ch);
           out.push(...ch.querySelectorAll(sel));
         }
         return out;
@@ -147,61 +222,109 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
         if (sel.includes('.ag-np-ghost-text')) return el.children[0] || null;
         return el.querySelectorAll(sel)[0] || null;
       },
-      addEventListener(t, fn) { if (!listeners.has(t)) listeners.set(t, []); listeners.get(t).push(fn); },
-      removeEventListener(t, fn) { const a = listeners.get(t); if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); } },
-      dispatchEvent(ev) { for (const fn of (listeners.get(ev.type) || [])) fn(ev); },
+      addEventListener(t, fn) {
+        if (!listeners.has(t)) listeners.set(t, []);
+        listeners.get(t).push(fn);
+      },
+      removeEventListener(t, fn) {
+        const a = listeners.get(t);
+        if (a) {
+          const i = a.indexOf(fn);
+          if (i >= 0) a.splice(i, 1);
+        }
+      },
+      dispatchEvent(ev) {
+        for (const fn of listeners.get(ev.type) || []) fn(ev);
+      },
       focus() {}
     };
     return el;
   }
 
-  const head = makeEl('HEAD'), body = makeEl('BODY'), doc = makeEl('HTML');
-  doc.appendChild(head); doc.appendChild(body);
-  const compA = makeEl('DIV'); compA.classList.add('surface-composer');
-  const convA = makeEl('DIV'); convA.setAttribute('data-cascade-id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
-  const edA = makeEl('DIV'); edA.setAttribute('data-lexical-editor', 'true'); edA.setAttribute('contenteditable', 'true');
-  compA.appendChild(edA); convA.appendChild(compA); body.appendChild(convA);
+  const head = makeEl('HEAD'),
+    body = makeEl('BODY'),
+    doc = makeEl('HTML');
+  doc.appendChild(head);
+  doc.appendChild(body);
+  const compA = makeEl('DIV');
+  compA.classList.add('surface-composer');
+  const convA = makeEl('DIV');
+  convA.setAttribute('data-cascade-id', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+  const edA = makeEl('DIV');
+  edA.setAttribute('data-lexical-editor', 'true');
+  edA.setAttribute('contenteditable', 'true');
+  compA.appendChild(edA);
+  convA.appendChild(compA);
+  body.appendChild(convA);
 
-  const compB = makeEl('DIV'); compB.classList.add('surface-composer');
-  const convB = makeEl('DIV'); convB.setAttribute('data-cascade-id', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
-  const edB = makeEl('DIV'); edB.setAttribute('data-lexical-editor', 'true'); edB.setAttribute('contenteditable', 'true');
+  const compB = makeEl('DIV');
+  compB.classList.add('surface-composer');
+  const convB = makeEl('DIV');
+  convB.setAttribute('data-cascade-id', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+  const edB = makeEl('DIV');
+  edB.setAttribute('data-lexical-editor', 'true');
+  edB.setAttribute('contenteditable', 'true');
   edB.textContent = 'existing side draft';
-  compB.appendChild(edB); convB.appendChild(compB); body.appendChild(convB);
+  compB.appendChild(edB);
+  convB.appendChild(compB);
+  body.appendChild(convB);
 
-  const elements = new Map(), docListeners = new Map(), predictCalls = [];
+  const elements = new Map(),
+    docListeners = new Map(),
+    predictCalls = [];
   let pendingResolve = null;
   let activeComp = edA;
 
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+    },
     document: {
-      head, body, documentElement: doc, hidden: false,
-      get activeElement() { return activeComp; },
-      createElement: t => makeEl(t),
-      getElementById: id => doc.children.find(c => c.id === id) || null,
-      querySelector: sel => {
-        if (sel.includes('stop-button') || sel.includes('approval') || sel.includes('alertdialog')) return null;
+      head,
+      body,
+      documentElement: doc,
+      hidden: false,
+      get activeElement() {
+        return activeComp;
+      },
+      createElement: (t) => makeEl(t),
+      getElementById: (id) => doc.children.find((c) => c.id === id) || null,
+      querySelector: (sel) => {
+        if (sel.includes('stop-button') || sel.includes('approval') || sel.includes('alertdialog'))
+          return null;
         if (sel.includes('.surface-composer')) return compA;
         return null;
       },
-      querySelectorAll: sel => (sel.includes('.surface-composer') ? [compA, compB] : []),
-      addEventListener: (t, fn) => { if (!docListeners.has(t)) docListeners.set(t, new Set()); docListeners.get(t).add(fn); },
+      querySelectorAll: (sel) => (sel.includes('.surface-composer') ? [compA, compB] : []),
+      addEventListener: (t, fn) => {
+        if (!docListeners.has(t)) docListeners.set(t, new Set());
+        docListeners.get(t).add(fn);
+      },
       removeEventListener: (t, fn) => docListeners.get(t)?.delete(fn),
-      dispatchEvent: ev => { for (const fn of (docListeners.get(ev.type) || [])) fn(ev); }
+      dispatchEvent: (ev) => {
+        for (const fn of docListeners.get(ev.type) || []) fn(ev);
+      }
     },
     window: {
       __APP_CONFIG__: { csrfToken: 'test' },
       contextMeterAPI: {
         scan: () => new Promise(() => {}),
-        predictNextPrompt: (payload) => new Promise(resolve => {
-          predictCalls.push(payload);
-          pendingResolve = resolve;
-        })
+        predictNextPrompt: (payload) =>
+          new Promise((resolve) => {
+            predictCalls.push(payload);
+            pendingResolve = resolve;
+          })
       }
     },
     __AGContextMeterCore: core,
-    AbortController, Date,
-    setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+    AbortController,
+    Date,
+    setTimeout: () => 1,
+    clearTimeout() {},
+    setInterval: () => 1,
+    clearInterval() {},
     fetch: () => new Promise(() => {})
   };
   let first = true;
@@ -209,7 +332,17 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
     if (first) {
       first = false;
       const host = makeEl('DIV');
-      host.attachShadow = () => ({ innerHTML: '', getElementById: id => { if (!elements.has(id)) { const d = makeEl('DIV'); d.id = id; elements.set(id, d); } return elements.get(id); } });
+      host.attachShadow = () => ({
+        innerHTML: '',
+        getElementById: (id) => {
+          if (!elements.has(id)) {
+            const d = makeEl('DIV');
+            d.id = id;
+            elements.set(id, d);
+          }
+          return elements.get(id);
+        }
+      });
       return host;
     }
     return makeEl(t);
@@ -223,7 +356,10 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
     const rOff = await api.maybeRequestNextPromptForTest({
       routeId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       composer: compA,
-      turns: [{ role: 'user', text: 'hello' }, { role: 'assistant', text: 'hi' }]
+      turns: [
+        { role: 'user', text: 'hello' },
+        { role: 'assistant', text: 'hi' }
+      ]
     });
     assert.equal(rOff.skipped, true);
     assert.equal(predictCalls.length, 0);
@@ -233,7 +369,10 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
       routeId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       composer: compA,
       turnKey: 'turn-1',
-      turns: [{ role: 'user', text: 'install then msg' }, { role: 'assistant', text: 'installed cleanly' }]
+      turns: [
+        { role: 'user', text: 'install then msg' },
+        { role: 'assistant', text: 'installed cleanly' }
+      ]
     });
     assert.equal(predictCalls.length, 1);
     pendingResolve({ ok: true, suggestion: '发一条消息，确认能收到回复', model: 'gemini-3-flash' });
@@ -245,18 +384,29 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
       routeId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       composer: compA,
       turnKey: 'turn-1',
-      turns: [{ role: 'user', text: 'install then msg' }, { role: 'assistant', text: 'installed cleanly' }]
+      turns: [
+        { role: 'user', text: 'install then msg' },
+        { role: 'assistant', text: 'installed cleanly' }
+      ]
     });
     assert.equal(dupRes.reason, 'already_predicted_for_turn');
 
-    sandbox.document.dispatchEvent({ type: 'keydown', key: 'Escape', target: edA, preventDefault() {} });
+    sandbox.document.dispatchEvent({
+      type: 'keydown',
+      key: 'Escape',
+      target: edA,
+      preventDefault() {}
+    });
     assert.equal(api.getNextPromptStateForTest().ghostHidden, true);
 
     const p2 = api.maybeRequestNextPromptForTest({
       routeId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       composer: compA,
       turnKey: 'turn-2',
-      turns: [{ role: 'user', text: 'install then msg' }, { role: 'assistant', text: 'installed cleanly' }]
+      turns: [
+        { role: 'user', text: 'install then msg' },
+        { role: 'assistant', text: 'installed cleanly' }
+      ]
     });
     pendingResolve({ ok: true, suggestion: '发一条消息，确认能收到回复', model: 'gemini-3-flash' });
     await p2;
@@ -266,11 +416,21 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
     assert.equal(shownState.particleRunning, false, '候选返回时不得播放点阵');
     assert.equal(shownState.accepting, false);
     assert.equal(edA.textContent, '', '按 Tab 前候选不得写入草稿');
-    sandbox.document.dispatchEvent({ type: 'keydown', key: 'Tab', target: edA, preventDefault() {} });
+    sandbox.document.dispatchEvent({
+      type: 'keydown',
+      key: 'Tab',
+      target: edA,
+      preventDefault() {}
+    });
     if (api.getNextPromptStateForTest().accepting) {
       assert.equal(edA.textContent, '', '组字完成前不得提前写入草稿');
       assert.equal(api.getNextPromptStateForTest().tabHintVisible, false, '按 Tab 后隐藏提示');
-      sandbox.document.dispatchEvent({ type: 'keydown', key: 'Tab', target: edA, preventDefault() {} });
+      sandbox.document.dispatchEvent({
+        type: 'keydown',
+        key: 'Tab',
+        target: edA,
+        preventDefault() {}
+      });
     }
     assert.equal(edA.textContent, '发一条消息，确认能收到回复');
     assert.equal(api.getNextPromptStateForTest().ghostHidden, true);
@@ -281,7 +441,10 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
       routeId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       composer: compA,
       turnKey: 'turn-late',
-      turns: [{ role: 'user', text: 'install' }, { role: 'assistant', text: 'done' }]
+      turns: [
+        { role: 'user', text: 'install' },
+        { role: 'assistant', text: 'done' }
+      ]
     });
     api.setContextLatestForTest(null, null, { route: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' });
     activeComp = edB;
@@ -299,7 +462,10 @@ test('Phase 6 UI: 默认关闭、8 项门禁、Tab 仅填入草稿不自动发�
 
 test('#143 live 模式：/predict-next-prompt 必须在 ALLOWED_ROUTES 白名单内（否则 403），账号管理器暴露令牌刷新', () => {
   const live = require('../lib/live-host');
-  assert.ok(live.ALLOWED_ROUTES.includes('/predict-next-prompt'), 'live-host 必须放行 /predict-next-prompt');
+  assert.ok(
+    live.ALLOWED_ROUTES.includes('/predict-next-prompt'),
+    'live-host 必须放行 /predict-next-prompt'
+  );
   const accounts = require('../lib/meter-accounts');
   const mgr = accounts.getSharedAccountsManager({});
   assert.equal(typeof mgr.ensureFreshTokenForAccount, 'function');
@@ -307,20 +473,32 @@ test('#143 live 模式：/predict-next-prompt 必须在 ALLOWED_ROUTES 白名单
 
 test('B 点阵粒子组字（素材 a_b.html 方案 B · 弧线涌入）：分词、逐词时间表、点阵山峰、贝塞尔落点；减少动态效果不播放', () => {
   const P = require('../src/renderer/next-prompt-particles');
-  const en = P.tokenizeText('Remind me to call Maya, then' + String.fromCharCode(10) + 'book a table.').filter(t => t.type === 'token').map(t => t.text);
+  const en = P.tokenizeText(
+    'Remind me to call Maya, then' + String.fromCharCode(10) + 'book a table.'
+  )
+    .filter((t) => t.type === 'token')
+    .map((t) => t.text);
   assert.deepEqual(en, ['Remind', 'me', 'to', 'call', 'Maya,', 'then', 'book', 'a', 'table.']);
-  const zh = P.tokenizeText('明天上午提醒我，再订桌。').filter(t => t.type === 'token').map(t => t.text);
-  assert.ok(zh.every(t => t.replace(/[，。]/g, '').length <= 2), '中文按 1~2 字语块');
+  const zh = P.tokenizeText('明天上午提醒我，再订桌。')
+    .filter((t) => t.type === 'token')
+    .map((t) => t.text);
+  assert.ok(
+    zh.every((t) => t.replace(/[，。]/g, '').length <= 2),
+    '中文按 1~2 字语块'
+  );
   assert.equal(zh.join(''), '明天上午提醒我，再订桌。');
   assert.deepEqual(P.tokenizeText('   '), []);
   const sch = P.buildTokenSchedule(['Remind', 'me', 'to', 'call', 'Maya,', 'then', 'book']);
   assert.equal(sch.starts[0], P.PREP_SEC);
   for (let i = 1; i < sch.starts.length; i++) assert.ok(sch.starts[i] > sch.starts[i - 1]);
   assert.ok(sch.assembleSec <= P.MAX_ASSEMBLE_SEC);
-  assert.ok((sch.starts[5] - sch.starts[4]) > (sch.starts[4] - sch.starts[3]), '逗号后停顿');
+  assert.ok(sch.starts[5] - sch.starts[4] > sch.starts[4] - sch.starts[3], '逗号后停顿');
   const long = P.buildTokenSchedule(Array.from({ length: 80 }, (_, i) => 'w' + i));
   assert.equal(long.assembleSec, P.MAX_ASSEMBLE_SEC, '长建议组字窗口封顶');
-  assert.ok(sch.totalSec > sch.starts[sch.starts.length - 1] + P.FLIGHT_SEC, '最后一词落定后才结束');
+  assert.ok(
+    sch.totalSec > sch.starts[sch.starts.length - 1] + P.FLIGHT_SEC,
+    '最后一词落定后才结束'
+  );
   const peak = P.sampleEmitterHeightAt(0.5, 0.5, 0, 40);
   assert.ok(peak > P.sampleEmitterHeightAt(0.3, 0.5, 0, 40));
   assert.equal(P.sampleEmitterHeightAt(0.02, 0.5, 0, 40), 0);
@@ -330,7 +508,15 @@ test('B 点阵粒子组字（素材 a_b.html 方案 B · 弧线涌入）：分�
   assert.deepEqual(P.bezierAt(p, 0), { x: 10, y: 90 });
   assert.deepEqual(P.bezierAt(p, 1), { x: 80, y: 20 });
 
-  const pending = { classList: { removed: [], remove(c) { this.removed.push(c); }, add() {} } };
+  const pending = {
+    classList: {
+      removed: [],
+      remove(c) {
+        this.removed.push(c);
+      },
+      add() {}
+    }
+  };
   const res = P.startParticleCompose({
     document: { getElementById: () => null, createElement: () => ({}), head: null },
     window: { matchMedia: () => ({ matches: true }) },
@@ -339,26 +525,42 @@ test('B 点阵粒子组字（素材 a_b.html 方案 B · 弧线涌入）：分�
     text: '继续验证'
   });
   assert.equal(res, null);
-  assert.deepEqual(pending.classList.removed, ['ag-np-particle-pending'], '减少动态效果时必须立即显示真实文字');
+  assert.deepEqual(
+    pending.classList.removed,
+    ['ag-np-particle-pending'],
+    '减少动态效果时必须立即显示真实文字'
+  );
 });
 
 test('B 点阵：进入组字态不做 opacity 过渡（不先闪现真实文字），揭示时才淡入', () => {
   const P = require('../src/renderer/next-prompt-particles');
-  assert.match(P.PARTICLE_CSS, /\.ag-np-ghost-text\.ag-np-particle-pending \{ opacity: 0; transition: none;/);
+  assert.match(
+    P.PARTICLE_CSS,
+    /\.ag-np-ghost-text\.ag-np-particle-pending \{ opacity: 0; transition: none;/
+  );
   assert.match(P.PARTICLE_CSS, /\.ag-np-ghost-text \{ transition: opacity 220ms ease; \}/);
 });
 
 test('下一句：模型用目录别名；Tab 按下 0ms 立即同步原子写入（不阻塞于粒子动画）；Lexical 失焦 execCommand 失效时自动回退 ClipboardEvent paste 写入', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'next-prompt.js'), 'utf8');
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'next-prompt.js'),
+    'utf8'
+  );
   assert.match(src, /function resolveNextPromptModelAlias\(\)/);
   assert.match(src, /\/\^MODEL_\/\.test\(alias\)/);
   assert.match(src, /model: opts\.model \|\| resolveNextPromptModelAlias\(\)/);
   const renderAt = src.indexOf('function renderNextPromptGhost(');
-  const renderBody = src.slice(renderAt, src.indexOf('function extractTurnsFromVisibleConversationDom', renderAt));
+  const renderBody = src.slice(
+    renderAt,
+    src.indexOf('function extractTurnsFromVisibleConversationDom', renderAt)
+  );
   assert.doesNotMatch(renderBody, /startParticleCompose/);
   assert.match(src, /beginAcceptNextPrompt\(comp\);/);
   const acceptBeginAt = src.indexOf('function beginAcceptNextPrompt(');
-  const acceptBeginBody = src.slice(acceptBeginAt, src.indexOf('function renderNextPromptGhost(', acceptBeginAt));
+  const acceptBeginBody = src.slice(
+    acceptBeginAt,
+    src.indexOf('function renderNextPromptGhost(', acceptBeginAt)
+  );
   assert.match(acceptBeginBody, /return acceptNextPromptIntoComposer\(liveComp\);/);
   assert.doesNotMatch(acceptBeginBody, /startParticleCompose/);
   assert.match(src, /if \(cmdOk && didTextLand\(\)\)/);
@@ -368,7 +570,18 @@ test('下一句：模型用目录别名；Tab 按下 0ms 立即同步原子写�
 
 test('下一句预测：采用 PR #143 提示词（倾向给出可执行建议、只在无上下文或只能说空话时弃权）；CloudCode 429 后冷却直接走回退，超时不串行叠加', async () => {
   const np = require('../lib/meter-next-prompt');
-  const { systemPrompt } = np.buildPredictionPrompts({ language: 'zh-CN', recentGoals: [], preferences: [], taskChecklist: { completed: [], inProgress: [], pending: [] }, olderTurns: [], lastUserText: 'x', lastAssistantText: 'y' }, 'enhanced');
+  const { systemPrompt } = np.buildPredictionPrompts(
+    {
+      language: 'zh-CN',
+      recentGoals: [],
+      preferences: [],
+      taskChecklist: { completed: [], inProgress: [], pending: [] },
+      olderTurns: [],
+      lastUserText: 'x',
+      lastAssistantText: 'y'
+    },
+    'enhanced'
+  );
   assert.match(systemPrompt, /prefer giving a helpful concrete suggestion rather than abstaining/);
   assert.match(systemPrompt, /NO_SUGGESTION only in these narrow cases/);
   assert.doesNotMatch(systemPrompt, /offers two or more choices/);
@@ -376,11 +589,42 @@ test('下一句预测：采用 PR #143 提示词（倾向给出可执行建议�
 
   np.resetCloudCodeCooldownForTest();
   let cloudCalls = 0;
-  const fakeFetch = async () => { cloudCalls += 1; return { ok: false, status: 429, text: async () => JSON.stringify({ error: { message: 'Resource has been exhausted' } }) }; };
+  const fakeFetch = async () => {
+    cloudCalls += 1;
+    return {
+      ok: false,
+      status: 429,
+      text: async () => JSON.stringify({ error: { message: 'Resource has been exhausted' } })
+    };
+  };
   let fbCalls = 0;
-  const connect = async () => ({ call: async () => { fbCalls += 1; return { response: '把卡片高度上限再实测一遍' }; } });
-  const input = { cascadeId: 'c', turnId: 't', turns: [{ role: 'user', sourceType: 'user', text: '修一下卡片', status: 'completed' }, { role: 'assistant', sourceType: 'assistant', text: '已修复卡片高度上限。', status: 'completed' }] };
-  const opts = { fetch: fakeFetch, accessToken: 'tok', projectId: 'p', directGoogleInternalApiEnabled: true, allowGetModelResponseFallback: true, connect };
+  const connect = async () => ({
+    call: async () => {
+      fbCalls += 1;
+      return { response: '把卡片高度上限再实测一遍' };
+    }
+  });
+  const input = {
+    cascadeId: 'c',
+    turnId: 't',
+    turns: [
+      { role: 'user', sourceType: 'user', text: '修一下卡片', status: 'completed' },
+      {
+        role: 'assistant',
+        sourceType: 'assistant',
+        text: '已修复卡片高度上限。',
+        status: 'completed'
+      }
+    ]
+  };
+  const opts = {
+    fetch: fakeFetch,
+    accessToken: 'tok',
+    projectId: 'p',
+    directGoogleInternalApiEnabled: true,
+    allowGetModelResponseFallback: true,
+    connect
+  };
   const r1 = await np.predictNextPromptAsync(input, opts);
   assert.equal(r1.suggestion, '把卡片高度上限再实测一遍');
   assert.equal(r1.transport, 'get_model_response_fallback');

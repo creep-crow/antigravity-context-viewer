@@ -30,55 +30,58 @@ test('Round 16-1: fetchAccountQuotaViaCloudCode 完整兼容 CloudCode snake_cas
     }
     if (u.includes(':fetchAvailableModels')) {
       const bodyObj = JSON.parse(String(init?.body || '{}'));
-      assert.equal(bodyObj.project, loadPayload.cloudaicompanion_project?.id || loadPayload.cloudaicompanion_project);
+      assert.equal(
+        bodyObj.project,
+        loadPayload.cloudaicompanion_project?.id || loadPayload.cloudaicompanion_project
+      );
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          agent_model_sorts: [
-            { groups: [{ model_ids: ['gemini-4-neon', 'claude-opus-5-5'] }] }
-          ],
-          models: {
-            'gemini-4-neon': {
-              display_name: 'Gemini 4 Neon',
-              model: 'gemini-4-neon',
-              quota_info: { remainingFraction: 0.85, resetTime: '2026-12-15T00:00:00Z' }
-            },
-            'claude-opus-5-5': {
-              display_name: 'Claude Opus 5.5',
-              model: 'claude-opus-5-5',
-              quota_info: { remainingFraction: 0.72, resetTime: '2026-12-15T00:00:00Z' }
-            },
-            'internal-debug-model': {
-              display_name: 'Internal Debug',
-              is_internal: true,
-              quota_info: { remainingFraction: 1 }
+        text: async () =>
+          JSON.stringify({
+            agent_model_sorts: [{ groups: [{ model_ids: ['gemini-4-neon', 'claude-opus-5-5'] }] }],
+            models: {
+              'gemini-4-neon': {
+                display_name: 'Gemini 4 Neon',
+                model: 'gemini-4-neon',
+                quota_info: { remainingFraction: 0.85, resetTime: '2026-12-15T00:00:00Z' }
+              },
+              'claude-opus-5-5': {
+                display_name: 'Claude Opus 5.5',
+                model: 'claude-opus-5-5',
+                quota_info: { remainingFraction: 0.72, resetTime: '2026-12-15T00:00:00Z' }
+              },
+              'internal-debug-model': {
+                display_name: 'Internal Debug',
+                is_internal: true,
+                quota_info: { remainingFraction: 1 }
+              }
             }
-          }
-        })
+          })
       };
     }
     if (u.includes(':retrieveUserQuotaSummary')) {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          groups: [
-            {
-              display_name: 'Gemini',
-              windows: [
-                { duration: '5h', remainingFraction: 0.85, resetTime: '2026-12-15T00:00:00Z' },
-                { duration: '7d', remainingFraction: 0.90, resetTime: '2026-12-20T00:00:00Z' }
-              ]
-            },
-            {
-              display_name: 'Claude / 3P',
-              windows: [
-                { duration: '5h', remainingFraction: 0.72, resetTime: '2026-12-15T00:00:00Z' }
-              ]
-            }
-          ]
-        })
+        text: async () =>
+          JSON.stringify({
+            groups: [
+              {
+                display_name: 'Gemini',
+                windows: [
+                  { duration: '5h', remainingFraction: 0.85, resetTime: '2026-12-15T00:00:00Z' },
+                  { duration: '7d', remainingFraction: 0.9, resetTime: '2026-12-20T00:00:00Z' }
+                ]
+              },
+              {
+                display_name: 'Claude / 3P',
+                windows: [
+                  { duration: '5h', remainingFraction: 0.72, resetTime: '2026-12-15T00:00:00Z' }
+                ]
+              }
+            ]
+          })
       };
     }
     return { ok: false, status: 404, text: async () => '{}' };
@@ -101,11 +104,19 @@ test('Round 16-1: fetchAccountQuotaViaCloudCode 完整兼容 CloudCode snake_cas
   assert.equal(res20x.tierCode, 'ULTRA');
   assert.equal(res20x.tierName, 'Google AI Ultra 20x');
   assert.match(String(res20x.tierId || ''), /20x/i);
-  const allModels20x = (res20x.snapshot?.pools || []).flatMap((p) => Array.isArray(p.models) ? p.models : []);
+  const allModels20x = (res20x.snapshot?.pools || []).flatMap((p) =>
+    Array.isArray(p.models) ? p.models : []
+  );
   assert.equal(allModels20x.length, 2, '应仅保留支持的 2 个非内部核心模型');
-  assert.ok(!allModels20x.some((m) => String(m.modelId || m.label || '').includes('internal')), 'is_internal 模型应被过滤');
+  assert.ok(
+    !allModels20x.some((m) => String(m.modelId || m.label || '').includes('internal')),
+    'is_internal 模型应被过滤'
+  );
   const gemPool20x = (res20x.snapshot?.pools || []).find((p) => p.poolKey === 'shared_gemini_main');
-  assert.ok(gemPool20x && gemPool20x.remainingFraction === 0.85, 'snake_case quota_info 应准确映射剩余比例');
+  assert.ok(
+    gemPool20x && gemPool20x.remainingFraction === 0.85,
+    'snake_case quota_info 应准确映射剩余比例'
+  );
   const resolved20x = resolveAccountSubscriptionTier({
     quotaSnapshot: {
       ...res20x.snapshot,
@@ -123,7 +134,12 @@ test('Round 16-1: fetchAccountQuotaViaCloudCode 完整兼容 CloudCode snake_cas
       cloudaicompanion_project: 'proj-snake-5x',
       allowed_tiers: [
         { id: 'free-tier', is_default: true },
-        { id: 'google-ai-ultra', display_name: 'Google AI Ultra', is_active: true, tier_multiplier: 5 }
+        {
+          id: 'google-ai-ultra',
+          display_name: 'Google AI Ultra',
+          is_active: true,
+          tier_multiplier: 5
+        }
       ]
     }),
     baseUrl: 'https://daily-cloudcode-pa.googleapis.com'
@@ -220,11 +236,14 @@ test('Round 16-2: collectTokenHistoryAsync 全链路写缓存日汇总、全站�
       }
     };
 
-    assert.equal(storage.writeSqliteLedgerAllSync(ledgerPath, {
-      version: '1.0.0',
-      updatedAt: now.toISOString(),
-      calls
-    }).ok, true);
+    assert.equal(
+      storage.writeSqliteLedgerAllSync(ledgerPath, {
+        version: '1.0.0',
+        updatedAt: now.toISOString(),
+        calls
+      }).ok,
+      true
+    );
 
     const hist = await collector.collectTokenHistoryAsync({
       agDir,
@@ -254,17 +273,33 @@ test('Round 16-2: collectTokenHistoryAsync 全链路写缓存日汇总、全站�
     assert.equal(unattrRec.dailyMap[todayKey]?.cacheWrite, 30_000);
     assert.equal(unattrRec.cacheReadStats.cacheReadPct, 30);
 
-    assert.equal(hist.crossSessionInsights.dailyByAccount[scopeKey]?.[todayKey]?.cacheWrite, 120_000);
-    assert.equal(hist.crossSessionInsights.dailyByAccount.unattributed?.[todayKey]?.cacheWrite, 30_000);
+    assert.equal(
+      hist.crossSessionInsights.dailyByAccount[scopeKey]?.[todayKey]?.cacheWrite,
+      120_000
+    );
+    assert.equal(
+      hist.crossSessionInsights.dailyByAccount.unattributed?.[todayKey]?.cacheWrite,
+      30_000
+    );
 
     const hybrid = hist.referenceCost?.hybrid;
     assert.ok(hybrid && hybrid.hybrid, '应返回有效 hybrid 参考成本');
     assert.equal(hybrid.cacheWriteTokens, 150_000, '全站参考成本应携带完整 150k 写缓存');
-    assert.equal(hybrid.hybrid.residualTokensBreakdown?.cacheWrite, 30_000, 'hybrid 残差写缓存应恰好等于未计价的 30,000 tokens');
-    assert.ok(hybrid.hybrid.residualTokensBreakdown?.cacheWriteCostUSD > 0, '未计价写缓存残差应产生正参考成本');
+    assert.equal(
+      hybrid.hybrid.residualTokensBreakdown?.cacheWrite,
+      30_000,
+      'hybrid 残差写缓存应恰好等于未计价的 30,000 tokens'
+    );
+    assert.ok(
+      hybrid.hybrid.residualTokensBreakdown?.cacheWriteCostUSD > 0,
+      '未计价写缓存残差应产生正参考成本'
+    );
     assert.ok(hist.costEstimate.pricedCostUSD > 0, '已计价调用应产生正 API 价值');
     assert.ok(
-      Math.abs(hybrid.hybrid.combinedTotalUSD - (hist.costEstimate.pricedCostUSD + hybrid.hybrid.unpricedResidualCostUSD)) < 0.001,
+      Math.abs(
+        hybrid.hybrid.combinedTotalUSD -
+          (hist.costEstimate.pricedCostUSD + hybrid.hybrid.unpricedResidualCostUSD)
+      ) < 0.001,
       'hybrid 总成本应精确等于已计价精确成本与未计价残差成本之和'
     );
   } finally {
@@ -286,7 +321,13 @@ test('Round 16-3: meter-core 缓存命中率统计完整兼容 snake_case 写缓
   assert.equal(stats.totalCacheRead, 50_000);
 
   const dailyStats = core.summarizeDailyMapCacheStats({
-    '2026-12-14': { input: 20_000, cacheWrite: 80_000, cache: 100_000, output: 10_000, total: 210_000 }
+    '2026-12-14': {
+      input: 20_000,
+      cacheWrite: 80_000,
+      cache: 100_000,
+      output: 10_000,
+      total: 210_000
+    }
   });
   assert.equal(dailyStats.cacheReadPct, 50);
   assert.equal(dailyStats.totalUncachedInput, 100_000);

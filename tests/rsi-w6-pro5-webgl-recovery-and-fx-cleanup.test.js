@@ -44,18 +44,21 @@ function createStrictDomEnv(opts = {}) {
     const styleMap = new Map();
     let boundContextMode = null;
 
-    const styleProxy = new Proxy({}, {
-      get(_, prop) {
-        if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
-        if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
-        if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
-        return styleMap.get(String(prop)) || '';
-      },
-      set(_, prop, val) {
-        styleMap.set(String(prop), String(val));
-        return true;
+    const styleProxy = new Proxy(
+      {},
+      {
+        get(_, prop) {
+          if (prop === 'setProperty') return (k, v) => styleMap.set(String(k), String(v));
+          if (prop === 'removeProperty') return (k) => styleMap.delete(String(k));
+          if (prop === 'getPropertyValue') return (k) => styleMap.get(String(k)) || '';
+          return styleMap.get(String(prop)) || '';
+        },
+        set(_, prop, val) {
+          styleMap.set(String(prop), String(val));
+          return true;
+        }
       }
-    });
+    );
 
     const el = {
       nodeType: 1,
@@ -87,19 +90,32 @@ function createStrictDomEnv(opts = {}) {
         }
         return false;
       },
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); },
-      get className() { return Array.from(classSet).join(' '); },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+      },
+      get className() {
+        return Array.from(classSet).join(' ');
+      },
       set className(v) {
         classSet.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classSet.add(c));
       },
-      get firstChild() { return children[0] || null; },
-      get firstElementChild() { return children[0] || null; },
+      get firstChild() {
+        return children[0] || null;
+      },
+      get firstElementChild() {
+        return children[0] || null;
+      },
       get nextSibling() {
         if (!this.parentElement) return null;
         const idx = this.parentElement.children.indexOf(this);
-        return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+        return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
       },
       get previousElementSibling() {
         if (!this.parentElement) return null;
@@ -119,18 +135,31 @@ function createStrictDomEnv(opts = {}) {
         remove: (...cs) => cs.forEach((c) => classSet.delete(c)),
         toggle: (c, force) => {
           if (force === undefined) {
-            if (classSet.has(c)) { classSet.delete(c); return false; }
-            classSet.add(c); return true;
+            if (classSet.has(c)) {
+              classSet.delete(c);
+              return false;
+            }
+            classSet.add(c);
+            return true;
           }
-          if (force) classSet.add(c); else classSet.delete(c);
+          if (force) classSet.add(c);
+          else classSet.delete(c);
           return Boolean(force);
         },
         contains: (c) => classSet.has(c)
       },
-      setAttribute(k, v) { attrs.set(String(k), String(v)); },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      setAttribute(k, v) {
+        attrs.set(String(k), String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       appendChild(child) {
         if (child.parentElement) child.remove();
         child.parentElement = this;
@@ -168,9 +197,14 @@ function createStrictDomEnv(opts = {}) {
           for (const fn of Array.from(set)) fn(evObj);
         }
       },
-      getBoundingClientRect() { return { ...this.__rect }; },
+      getBoundingClientRect() {
+        return { ...this.__rect };
+      },
       matches(sel) {
-        const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         return parts.some((p) => {
           let rest = p;
           const tagMatch = /^([a-zA-Z][a-zA-Z0-9_-]*)/.exec(rest);
@@ -225,8 +259,12 @@ function createStrictDomEnv(opts = {}) {
         walk(this);
         return out;
       },
-      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
-      getElementById(id) { return this.querySelector(`#${id}`); },
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      },
+      getElementById(id) {
+        return this.querySelector(`#${id}`);
+      },
       getContext(kind) {
         if (kind === 'webgl') {
           if (!allowWebgl) return null;
@@ -253,39 +291,39 @@ function createStrictDomEnv(opts = {}) {
                   if (lost) return;
                   lost = true;
                   stats.webglLoseContextCalls += 1;
-                  el.dispatchEvent({ type: 'webglcontextlost', preventDefault() { } });
+                  el.dispatchEvent({ type: 'webglcontextlost', preventDefault() {} });
                 }
               };
             },
             createShader: (t) => ({ t }),
-            shaderSource: () => { },
-            compileShader: () => { },
+            shaderSource: () => {},
+            compileShader: () => {},
             getShaderParameter: () => true,
-            deleteShader: () => { },
+            deleteShader: () => {},
             createProgram: () => ({}),
-            attachShader: () => { },
-            linkProgram: () => { },
+            attachShader: () => {},
+            linkProgram: () => {},
             getProgramParameter: () => true,
-            deleteProgram: () => { },
-            useProgram: () => { },
+            deleteProgram: () => {},
+            useProgram: () => {},
             createBuffer: () => ({}),
-            bindBuffer: () => { },
-            bufferData: () => { },
-            deleteBuffer: () => { },
+            bindBuffer: () => {},
+            bufferData: () => {},
+            deleteBuffer: () => {},
             getAttribLocation: () => 0,
-            enableVertexAttribArray: () => { },
-            vertexAttribPointer: () => { },
+            enableVertexAttribArray: () => {},
+            vertexAttribPointer: () => {},
             getUniformLocation: (_, name) => name,
             viewport: () => {
               el.__glViewportCalls += 1;
               stats.webglViewportCalls += 1;
             },
-            clearColor: () => { },
-            clear: () => { },
-            uniform1f: () => { },
-            uniform2f: () => { },
-            uniform3f: () => { },
-            uniform4f: () => { },
+            clearColor: () => {},
+            clear: () => {},
+            uniform1f: () => {},
+            uniform2f: () => {},
+            uniform3f: () => {},
+            uniform4f: () => {},
             drawArrays: () => {
               el.__glDrawCalls += 1;
               stats.webglDrawCalls += 1;
@@ -309,28 +347,28 @@ function createStrictDomEnv(opts = {}) {
             shadowColor: '',
             shadowBlur: 0,
             filter: 'none',
-            save: () => { },
-            restore: () => { },
-            translate: () => { },
-            scale: () => { },
-            rotate: () => { },
-            beginPath: () => { },
-            closePath: () => { },
-            moveTo: () => { },
-            lineTo: () => { },
-            arc: () => { },
-            ellipse: () => { },
-            rect: () => { },
-            fill: () => { },
-            stroke: () => { },
-            clearRect: () => { },
-            setTransform: () => { },
+            save: () => {},
+            restore: () => {},
+            translate: () => {},
+            scale: () => {},
+            rotate: () => {},
+            beginPath: () => {},
+            closePath: () => {},
+            moveTo: () => {},
+            lineTo: () => {},
+            arc: () => {},
+            ellipse: () => {},
+            rect: () => {},
+            fill: () => {},
+            stroke: () => {},
+            clearRect: () => {},
+            setTransform: () => {},
             fillRect: () => {
               el.__ctx2dFillCalls += 1;
               stats.fallback2dFillRectCalls += 1;
             },
-            createRadialGradient: () => ({ addColorStop: () => { } }),
-            createLinearGradient: () => ({ addColorStop: () => { } })
+            createRadialGradient: () => ({ addColorStop: () => {} }),
+            createLinearGradient: () => ({ addColorStop: () => {} })
           };
         }
         return null;
@@ -377,8 +415,8 @@ function createStrictDomEnv(opts = {}) {
     constructor(cb) {
       this.cb = cb;
     }
-    observe() { }
-    disconnect() { }
+    observe() {}
+    disconnect() {}
   }
 
   const doc = {
@@ -404,9 +442,15 @@ function createStrictDomEnv(opts = {}) {
     getListenerCount(ev) {
       return docListeners.get(ev)?.size || 0;
     },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    getElementById(id) { return doc.documentElement.getElementById(id); }
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    getElementById(id) {
+      return doc.documentElement.getElementById(id);
+    }
   };
 
   doc.documentElement = createEl('html');
@@ -463,7 +507,11 @@ function createStrictDomEnv(opts = {}) {
       transform: 'none',
       getPropertyValue: (k) => (k === '--background' ? '#141415' : '')
     }),
-    matchMedia: () => ({ matches: false, addEventListener: () => { }, removeEventListener: () => { } }),
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }),
     MutationObserver: MockMutationObserver,
     IntersectionObserver: MockIntersectionObserver,
     ResizeObserver: MockResizeObserver
@@ -482,7 +530,9 @@ function createStrictDomEnv(opts = {}) {
     win,
     stats,
     getNow: () => nowMs,
-    advanceNow: (ms) => { nowMs += ms; },
+    advanceNow: (ms) => {
+      nowMs += ms;
+    },
     stepRaf
   };
 }
@@ -575,7 +625,12 @@ test('R6-08: strict WebGL canvas contextlost falls back to dedicated 2D canvas a
   assert.ok(primaryCanvas);
 
   let prevented = false;
-  primaryCanvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => { prevented = true; } });
+  primaryCanvas.dispatchEvent({
+    type: 'webglcontextlost',
+    preventDefault: () => {
+      prevented = true;
+    }
+  });
   assert.equal(prevented, true);
   assert.equal(ctrl.getMetrics().rendererMode, '2d');
 
@@ -614,7 +669,7 @@ test('R6-08: strict WebGL canvas contextlost falls back to dedicated 2D canvas a
   cssCtrl.start();
   cssCtrl.updateHostSignal({ route: 'conv-r6-08-css', phase: 'waiting', isGenerating: true });
   const cssCanvas = cssEnv.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
-  cssCanvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => { } });
+  cssCanvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => {} });
   assert.equal(cssCtrl.getMetrics().rendererMode, 'css');
   assert.equal(cssCanvas.getAttribute('data-ag-dynbg-css-fallback'), 'true');
   assert.ok(cssCanvas.style.backgroundColor.length > 0);
@@ -653,7 +708,7 @@ test('R6-08: webglcontextrestored in settled idle state synchronously repaints a
   assert.equal(settledMetrics.rafActive, false);
 
   const primaryCanvas = env.doc.getElementById(dynamicBgMod.DYNAMIC_BG_CANVAS_ID);
-  primaryCanvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => { } });
+  primaryCanvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => {} });
   const fbCanvas = env.doc.querySelector('canvas[data-ag-dynamic-bg-fallback="2d"]');
   assert.ok(fbCanvas);
   assert.ok(fbCanvas.__ctx2dFillCalls > 0);
@@ -686,7 +741,7 @@ test('R6-08: dynamic-bg preview handles contextlost/restored, explicit loseConte
   assert.equal(pv1.getMetrics().rendererMode, 'webgl');
   assert.equal(env.doc.getListenerCount('visibilitychange'), 1);
 
-  dom1.canvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => { } });
+  dom1.canvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => {} });
   assert.equal(pv1.getMetrics().rendererMode, '2d');
   const pvFallback = dom1.stage.querySelector('canvas[data-ag-dynamic-bg-fallback="2d"]');
   assert.ok(pvFallback);
@@ -778,7 +833,7 @@ test('R6-09: composer-glow main and preview dispose call WEBGL_lose_context only
     initialConfig: { enabled: true }
   });
   const pvCanvas = pvStage.querySelector('canvas[data-ag-cg-preview="webgl"]');
-  pvCanvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => { } });
+  pvCanvas.dispatchEvent({ type: 'webglcontextlost', preventDefault: () => {} });
   const loseBeforePv2 = env.stats.webglLoseContextCalls;
   pv2.dispose();
   assert.equal(env.stats.webglLoseContextCalls, loseBeforePv2);
@@ -895,8 +950,16 @@ test('R6-11: typing-prediction-fx preview cleans up on re-init/detach, guards as
   let legacyRemoveCalls = 0;
   env.win.matchMedia = () => ({
     matches: false,
-    addListener: (fn) => { legacyAddCalls += 1; legacyListener = fn; },
-    removeListener: (fn) => { if (fn === legacyListener) { legacyRemoveCalls += 1; legacyListener = null; } }
+    addListener: (fn) => {
+      legacyAddCalls += 1;
+      legacyListener = fn;
+    },
+    removeListener: (fn) => {
+      if (fn === legacyListener) {
+        legacyRemoveCalls += 1;
+        legacyListener = null;
+      }
+    }
   });
 
   const fxCtrl = typingFxMod.createTypingPredictionFxController({
@@ -914,7 +977,9 @@ test('R6-11: typing-prediction-fx preview cleans up on re-init/detach, guards as
 
   const dom1 = buildTypingPreviewDom(env.doc);
   let resolveModels = null;
-  const deferredModels = new Promise((resolve) => { resolveModels = resolve; });
+  const deferredModels = new Promise((resolve) => {
+    resolveModels = resolve;
+  });
 
   typingFxMod.initTypingPredictionSettings(dom1.root, {
     document: env.doc,
@@ -946,7 +1011,9 @@ test('R6-11: typing-prediction-fx preview cleans up on re-init/detach, guards as
 
   dom1.root.remove();
   resolveModels({
-    providers: [{ id: 'p1', name: 'P1', enabled: true, models: [{ id: 'm1', label: 'M1', enabled: true }] }]
+    providers: [
+      { id: 'p1', name: 'P1', enabled: true, models: [{ id: 'm1', label: 'M1', enabled: true }] }
+    ]
   });
   await deferredModels;
   await new Promise((r) => setImmediate(r));
