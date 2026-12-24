@@ -288,7 +288,8 @@ const TEST_FILES = [
   'tests/meter-github-http.test.js',
   'tests/meter-account-refresh-worker-pool.test.js',
   'tests/meter-context-inspector-spec-math.test.js',
-  'tests/meter-compact-unified-context-gate.test.js'
+  'tests/meter-compact-unified-context-gate.test.js',
+  'tests/meter-speed-compare-weighted-cold-buckets.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
