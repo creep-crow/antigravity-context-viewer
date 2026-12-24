@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "Wyświetlanie 0 z 0",
   "reqTable.pagerRange": "Wyświetlanie 1–{shown} z {total}",
+  "reqTable.pagerRangeCapped": "Wyświetlanie 1–{shown} z {total} (załadowano pierwsze {cap} wierszy)",
   "reqTable.pricingFoot": "Ceny zaktualizowano {updated} · Źródło: {sources}",
   "reqTable.provisionalTimeTip": "{time} · Brak oryginalnego czasu żądania; pokazano lokalny czas zapisu",
   "reqTable.shortDurTip": "Czas trwania zbyt krótki dla wiarygodnego pomiaru prędkości",

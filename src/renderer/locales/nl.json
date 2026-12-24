@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "0 van 0 weergegeven",
   "reqTable.pagerRange": "1-{shown} van {total} weergegeven",
+  "reqTable.pagerRangeCapped": "1-{shown} van {total} weergegeven (bovenste {cap} rijen geladen)",
   "reqTable.pricingFoot": "Prijzen bijgewerkt op {updated} · Bron: {sources}",
   "reqTable.provisionalTimeTip": "{time} · Oorspronkelijk tijdstip niet beschikbaar; lokale registratietijd weergegeven",
   "reqTable.shortDurTip": "Duur te kort voor een betrouwbare snelheid",

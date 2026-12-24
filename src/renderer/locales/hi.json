@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "0 में से 0 दिख रहे हैं",
   "reqTable.pagerRange": "{total} में से 1-{shown} दिख रहे हैं",
+  "reqTable.pagerRangeCapped": "{total} में से 1-{shown} दिख रहे हैं (शीर्ष {cap} पंक्तियाँ लोड हुईं)",
   "reqTable.pricingFoot": "मूल्य अद्यतन {updated} · स्रोत {sources}",
   "reqTable.provisionalTimeTip": "{time} · मूल अनुरोध समय अनुपलब्ध है; स्थानीय रिकॉर्ड समय दिखाया जा रहा है",
   "reqTable.shortDurTip": "विश्वसनीय गति मापन के लिए अवधि बहुत कम है",

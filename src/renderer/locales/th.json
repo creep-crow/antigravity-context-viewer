@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "แสดง 0 จาก 0 รายการ",
   "reqTable.pagerRange": "แสดง 1-{shown} จาก {total} รายการ",
+  "reqTable.pagerRangeCapped": "แสดง 1-{shown} จาก {total} รายการ (โหลดแล้ว {cap} แถวแรก)",
   "reqTable.pricingFoot": "อัปเดตราคาเมื่อ {updated} · แหล่งที่มา {sources}",
   "reqTable.provisionalTimeTip": "{time} · ไม่พบเวลาคำขอต้นฉบับ จึงแสดงเวลาที่บันทึกในเครื่องแทน",
   "reqTable.shortDurTip": "ระยะเวลาสั้นเกินกว่าจะวัดความเร็วได้อย่างแม่นยำ",

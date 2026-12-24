@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "Menampilkan 0 dari 0",
   "reqTable.pagerRange": "Menampilkan 1-{shown} dari {total}",
+  "reqTable.pagerRangeCapped": "Menampilkan 1-{shown} dari {total} ({cap} baris teratas dimuat)",
   "reqTable.pricingFoot": "Harga diperbarui {updated} · Sumber {sources}",
   "reqTable.provisionalTimeTip": "{time} · Waktu permintaan asli tidak tersedia; menampilkan waktu catatan lokal",
   "reqTable.shortDurTip": "Durasi terlalu singkat untuk kecepatan yang akurat",

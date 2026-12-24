@@ -115,6 +115,7 @@
     'reqTable.durSub': { 'zh-CN': '首字 {ttft} · {speed}', 'zh-TW': '首字 {ttft} · {speed}', en: 'TTFT {ttft} · {speed}' },
     'reqTable.pagerEmpty': { 'zh-CN': '显示 0 / 共 0 条', 'zh-TW': '顯示 0 / 共 0 條', en: 'Showing 0 of 0' },
     'reqTable.pagerRange': { 'zh-CN': '显示 1-{shown} / 共 {total} 条', 'zh-TW': '顯示 1-{shown} / 共 {total} 條', en: 'Showing 1-{shown} of {total}' },
+    'reqTable.pagerRangeCapped': { 'zh-CN': '显示 1-{shown} / 共 {total} 条（最多加载前 {cap} 条）', 'zh-TW': '顯示 1-{shown} / 共 {total} 條（最多載入前 {cap} 條）', en: 'Showing 1-{shown} of {total} (top {cap} rows loaded)' },
     'reqTable.pricingFoot': { 'zh-CN': '价格更新于 {updated} · 来源 {sources}', 'zh-TW': '價格更新於 {updated} · 來源 {sources}', en: 'Prices updated {updated} · Source {sources}' },
     'reqTable.provisionalTimeTip': { 'zh-CN': '{time} · 未获取到原始请求时间，显示为本地记录时间', 'zh-TW': '{time} · 未取得原始請求時間，顯示為本機記錄時間', en: '{time} · Original timestamp unavailable; showing local record time' },
     'reqTable.shortDurTip': { 'zh-CN': '耗时过短，速度不可靠', 'zh-TW': '耗時過短，速度不可靠', en: 'Duration too short for reliable speed' },
@@ -1080,6 +1081,7 @@
     let latestRenderedMetaSig = '';
     let latestPricingSig = '';
     let latestRowCount = 0;
+    let latestTotalMatchCount = 0;
     let latestRenderSig = '';
     let latestVirtualRangeKey = '';
     let filterSortCache = { sig: '', result: null };
@@ -1481,12 +1483,37 @@
         }
       };
 
+      let totalTokens = 0;
+      let totalInputAll = 0;
+      let totalCacheReadAll = 0;
+      let totalCost = 0;
+      let totalSaved = 0;
+      for (const rec of statusFiltered) {
+        const c = getCachedCost(rec);
+        totalTokens += (c.inp + c.cacheWrite + c.cacheRead + c.outp);
+        totalInputAll += (c.inp + c.cacheWrite + c.cacheRead);
+        totalCacheReadAll += c.cacheRead;
+        if (c.isPriced && c.costUSD != null) totalCost += c.costUSD;
+        totalSaved += c.savedUSD || 0;
+      }
+
       const sorted = (sortMod && typeof sortMod.sortRequestRecords === 'function')
         ? sortMod.sortRequestRecords(statusFiltered, state.sortBy, sortOpts)
         : statusFiltered.slice();
 
+      const summaryStats = {
+        count: sorted.length,
+        totalTokens,
+        totalInputAll,
+        totalCacheReadAll,
+        totalCost,
+        totalSaved
+      };
+
       const out = {
         rows: sorted.slice(0, state.maxRows),
+        totalMatchCount: sorted.length,
+        summaryStats,
         costCache
       };
       if (cacheSig) {
@@ -1495,26 +1522,36 @@
       return out;
     }
 
-    function renderSummary(rows, costCache) {
+    function renderSummary(rows, costCache, totalMatchCount = null, summaryStats = null) {
+      let count = totalMatchCount != null ? totalMatchCount : rows.length;
       let totalTokens = 0;
       let totalInputAll = 0;
       let totalCacheReadAll = 0;
       let totalCost = 0;
       let totalSaved = 0;
 
-      for (const rec of rows) {
-        const c = costCache.get(rec) || computeRecordCostDetail(rec, options);
-        totalTokens += (c.inp + c.cacheWrite + c.cacheRead + c.outp);
-        totalInputAll += (c.inp + c.cacheWrite + c.cacheRead);
-        totalCacheReadAll += c.cacheRead;
-        if (c.isPriced && c.costUSD != null) totalCost += c.costUSD;
-        totalSaved += c.savedUSD || 0;
+      if (summaryStats && typeof summaryStats === 'object') {
+        count = totalMatchCount != null ? totalMatchCount : (summaryStats.count ?? rows.length);
+        totalTokens = summaryStats.totalTokens || 0;
+        totalInputAll = summaryStats.totalInputAll || 0;
+        totalCacheReadAll = summaryStats.totalCacheReadAll || 0;
+        totalCost = summaryStats.totalCost || 0;
+        totalSaved = summaryStats.totalSaved || 0;
+      } else {
+        for (const rec of rows) {
+          const c = costCache.get(rec) || computeRecordCostDetail(rec, options);
+          totalTokens += (c.inp + c.cacheWrite + c.cacheRead + c.outp);
+          totalInputAll += (c.inp + c.cacheWrite + c.cacheRead);
+          totalCacheReadAll += c.cacheRead;
+          if (c.isPriced && c.costUSD != null) totalCost += c.costUSD;
+          totalSaved += c.savedUSD || 0;
+        }
       }
 
       const avgHitText = totalInputAll > 0 ? `${Math.round((totalCacheReadAll / totalInputAll) * 100)}%` : '—';
       summaryEl.replaceChildren();
       const items = [
-        [rtT('reqTable.summaryCount', { n: rows.length }), true],
+        [rtT('reqTable.summaryCount', { n: count }), true],
         [rtT('reqTable.summaryTotalTok', { val: formatCompactTokens(totalTokens) }), false],
         [rtT('reqTable.summaryAvgHit', { val: avgHitText }), false],
         [rtT('reqTable.summaryTotalCost', { val: formatUsd3(totalCost) }), false],
@@ -1936,11 +1973,18 @@
       return { tr, detailTr, rowKey };
     }
 
-    function updateFooter(shownCount, totalCount, pricingMeta) {
-      if (totalCount <= 0) {
+    function updateFooter(shownCount, displayCapCount, pricingMeta, totalMatchCount = displayCapCount) {
+      const effectiveTotal = Number.isFinite(Number(totalMatchCount)) ? Number(totalMatchCount) : Number(displayCapCount || 0);
+      if (effectiveTotal <= 0) {
         pagerInfoEl.textContent = rtT('reqTable.pagerEmpty');
+      } else if (effectiveTotal > displayCapCount) {
+        pagerInfoEl.textContent = rtT('reqTable.pagerRangeCapped', {
+          shown: shownCount,
+          total: effectiveTotal,
+          cap: displayCapCount
+        });
       } else {
-        pagerInfoEl.textContent = rtT('reqTable.pagerRange', { shown: shownCount, total: totalCount });
+        pagerInfoEl.textContent = rtT('reqTable.pagerRange', { shown: shownCount, total: effectiveTotal });
       }
       pricingFootEl.textContent = rtT('reqTable.pricingFoot', { updated: pricingMeta.updatedText, sources: pricingMeta.sources });
     }
@@ -2059,14 +2103,15 @@
       }
 
       const allowSortCache = !opts.force || Boolean(opts.reuseSortCache);
-      const { rows, costCache } = filterAndSort(raw, filterSortSig, allowSortCache);
+      const { rows, totalMatchCount, summaryStats, costCache } = filterAndSort(raw, filterSortSig, allowSortCache);
       latestRenderedRows = rows;
       latestCostCache = costCache;
       latestPricingMeta = pricingMeta;
       latestFilterSortSig = filterSortSig;
       latestRowCount = rows.length;
+      latestTotalMatchCount = totalMatchCount;
 
-      renderSummary(rows, costCache);
+      renderSummary(rows, costCache, totalMatchCount, summaryStats);
 
       const shownCount = Math.min(rows.length, Math.min(state.maxRows, state.loadedCount));
       const visible = rows.slice(0, shownCount);
@@ -2077,7 +2122,7 @@
       if (isLargeList) tableEl.setAttribute('data-rt-large', 'true');
       else tableEl.removeAttribute('data-rt-large');
 
-      updateFooter(shownCount, rows.length, pricingMeta);
+      updateFooter(shownCount, rows.length, pricingMeta, totalMatchCount);
 
       if (!visible.length) {
         tbodyEl.replaceChildren();
@@ -2486,7 +2531,7 @@
         ...state,
         hiddenCols: state.hiddenCols.slice(),
         renderedCount: latestVisibleKeys.length,
-        totalFilteredCount: latestRowCount,
+        totalFilteredCount: latestTotalMatchCount,
         sortDropdownState: sortCtrl?.getState?.() || null,
         toast: toastState ? { ...toastState } : null,
         perfStats: { ...perfStats }

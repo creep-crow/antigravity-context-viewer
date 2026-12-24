@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "Показано 0 із 0",
   "reqTable.pagerRange": "Показано 1–{shown} із {total}",
+  "reqTable.pagerRangeCapped": "Показано 1–{shown} із {total} (завантажено перші {cap} рядків)",
   "reqTable.pricingFoot": "Ціни оновлено {updated} · Джерело: {sources}",
   "reqTable.provisionalTimeTip": "{time} · Оригінальний час запиту недоступний; показано локальний час запису",
   "reqTable.shortDurTip": "Замала тривалість для надійного заміру швидкості",
