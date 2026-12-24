@@ -10361,6 +10361,9 @@ svg[hidden] {
         onToggleTheme: function () {
           if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeToggleTheme', null);
         },
+        onToggleHeaderPrompt: function () {
+          if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeToggleHeaderPrompt', null);
+        },
         onOpenRepo: function () {
           if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeOpenRepo', null);
         },
