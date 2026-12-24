@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify-js-python:
+    name: Verify JS, VSIX & Python (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-15
+          - windows-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: Build renderer bundle
+        run: npm run build:renderer
+
+      - name: Check locales
+        run: npm run check:locales
+
+      - name: Check strict i18n
+        run: npm run check:i18n-strict
+
+      - name: Check release manifest
+        run: npm run check:release-manifest
+
+      - name: Build VS Code extension VSIX
+        run: npm run build:vscode
+
+      - name: Run JS test suite and cleanliness check
+        run: npm test
+
+      - name: Run Python attachment scanner tests
+        shell: bash
+        run: |
+          if command -v python3 >/dev/null 2>&1 && python3 --version >/dev/null 2>&1; then
+            python3 -m unittest tests/attachment_scan_test.py
+          else
+            python -m unittest tests/attachment_scan_test.py
+          fi
+
+  verify-rust-native:
+    name: Verify Rust Native Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo registry and build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            native/acv-native/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('native/acv-native/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Run Rust unit tests
+        run: cargo test --locked --manifest-path native/acv-native/Cargo.toml

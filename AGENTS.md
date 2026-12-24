@@ -4,7 +4,19 @@
 
 - Edit renderer code in `src/renderer/`, then run `npm run build:renderer`.
   `lib/meter-renderer.js` is the generated bundle; include it with renderer changes.
-- Run `npm test` after source changes. Tests use temporary directories for settings and usage data.
+- Run the full verification sequence matching `.github/workflows/ci.yml` after source changes (tests use temporary directories for settings and usage data):
+
+```sh
+npm run build:renderer
+npm run check:locales
+npm run check:i18n-strict
+npm run check:release-manifest
+npm run build:vscode
+npm test
+python3 -m unittest tests/attachment_scan_test.py
+cargo test --locked --manifest-path native/acv-native/Cargo.toml
+```
+
 - Keep local transcripts, installation manifests, backups and capture output outside the repository.
 - The runtime uses Node.js built-ins and the bundled ASAR engine. No `npm install` is needed.
 

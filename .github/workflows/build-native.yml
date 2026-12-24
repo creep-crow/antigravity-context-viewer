@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   workflow_call:
 
+concurrency:
+  group: build-native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-native:
     name: Build acv-native (${{ matrix.key }})
@@ -67,6 +71,19 @@ jobs:
         with:
           toolchain: ${{ matrix.toolchain }}
           targets: ${{ matrix.target }}
+
+      - name: Cache Cargo registry and build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ${{ runner.temp }}/acv-native-target
+          key: ${{ runner.os }}-${{ matrix.key }}-cargo-${{ hashFiles('native/acv-native/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.key }}-cargo-
 
       - name: Run unit tests
         if: matrix.can_run == true
