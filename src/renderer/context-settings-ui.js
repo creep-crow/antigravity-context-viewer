@@ -12414,10 +12414,29 @@ svg[hidden] {
                 <option value="feishu" data-i18n="ns.webhook.provider.feishu">飞书机器人</option>
                 <option value="wecom" data-i18n="ns.webhook.provider.wecom">企业微信机器人</option>
                 <option value="discord" data-i18n="ns.webhook.provider.discord">Discord Webhook</option>
+                <option value="slack" data-i18n="ns.webhook.provider.slack">Slack Webhook</option>
               </select>
               <input id="ag-ns-inp-webhookUrl" class="ag-ns-input" style="flex:1;min-width:220px;" type="url" autocomplete="off" spellcheck="false" data-i18n-placeholder="ns.webhook.urlPlaceholder" placeholder="https://..." />
             </div>
             <input id="ag-ns-inp-webhookChatId" class="ag-ns-input" style="margin-top:6px;max-width:280px;" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="ns.webhook.chatIdPlaceholder" placeholder="Telegram Chat ID" hidden />
+          </div>
+
+          <div id="ag-ac-row-webhookCostBudget" class="ag-ns-row ag-ns-row-stack">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;width:100%;align-items:flex-end;">
+              <label style="display:flex;flex-direction:column;gap:4px;min-width:128px;flex:1;">
+                <span class="ag-ns-row-desc" data-i18n="ns.webhook.dailyCapLabel">每日上限 (USD)</span>
+                <input id="ag-ns-inp-wh-dailyCap" class="ag-ns-input" type="number" min="0" step="any" inputmode="decimal" autocomplete="off" placeholder="0" />
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;min-width:128px;flex:1;">
+                <span class="ag-ns-row-desc" data-i18n="ns.webhook.monthlyCapLabel">每月上限 (USD)</span>
+                <input id="ag-ns-inp-wh-monthlyCap" class="ag-ns-input" type="number" min="0" step="any" inputmode="decimal" autocomplete="off" placeholder="0" />
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;min-width:112px;width:124px;">
+                <span class="ag-ns-row-desc" data-i18n="ns.webhook.warningPctLabel">预警阈值 (%)</span>
+                <input id="ag-ns-inp-wh-warningPct" class="ag-ns-input" type="number" min="1" max="99" step="1" inputmode="numeric" autocomplete="off" value="80" />
+              </label>
+            </div>
+            <div class="ag-ns-row-desc" style="margin-top:4px;" data-i18n="ns.webhook.costBudgetHint">填 0 或留空表示不启用对应周期费用告警，仅发送通知不拦截请求</div>
           </div>
 
           <div id="ag-ac-row-webhookActions" class="ag-ns-row ag-ns-row-stack">
@@ -12434,6 +12453,14 @@ svg[hidden] {
                 <label id="ag-ns-lbl-wh-low" class="ag-ns-cand-chip is-checked">
                   <input type="checkbox" id="ag-ns-chk-wh-low" checked />
                   <span data-i18n="ns.webhook.evQuotaLow">低额度预警</span>
+                </label>
+                <label id="ag-ns-lbl-wh-cost-warn" class="ag-ns-cand-chip is-checked">
+                  <input type="checkbox" id="ag-ns-chk-wh-cost-warn" checked />
+                  <span data-i18n="ns.webhook.evCostWarning">费用预警</span>
+                </label>
+                <label id="ag-ns-lbl-wh-cost-exceeded" class="ag-ns-cand-chip is-checked">
+                  <input type="checkbox" id="ag-ns-chk-wh-cost-exceeded" checked />
+                  <span data-i18n="ns.webhook.evCostExceeded">费用超限</span>
                 </label>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -15029,6 +15056,11 @@ svg[hidden] {
     var whChkOk = byId(root, 'ag-ns-chk-wh-success');
     var whChkFail = byId(root, 'ag-ns-chk-wh-failed');
     var whChkLow = byId(root, 'ag-ns-chk-wh-low');
+    var whChkCostWarn = byId(root, 'ag-ns-chk-wh-cost-warn');
+    var whChkCostExceeded = byId(root, 'ag-ns-chk-wh-cost-exceeded');
+    var whDailyCap = byId(root, 'ag-ns-inp-wh-dailyCap');
+    var whMonthlyCap = byId(root, 'ag-ns-inp-wh-monthlyCap');
+    var whWarnPct = byId(root, 'ag-ns-inp-wh-warningPct');
     var whSaveBtn = byId(root, 'ag-ns-btn-save-webhook');
     var whTestBtn = byId(root, 'ag-ns-btn-test-webhook');
     var whPillLive = byId(root, 'ag-ac-webhook-pill');
@@ -15055,6 +15087,9 @@ svg[hidden] {
     }
 
     var readWebhookFormPayload = function () {
+      var rawDaily = whDailyCap ? String(whDailyCap.value ?? '').trim() : '';
+      var rawMonthly = whMonthlyCap ? String(whMonthlyCap.value ?? '').trim() : '';
+      var rawWarnPct = whWarnPct ? String(whWarnPct.value ?? '').trim() : '';
       return {
         enabled: whSw ? whSw.getAttribute('aria-checked') === 'true' : false,
         provider: whProv ? String(whProv.value || 'generic') : 'generic',
@@ -15063,7 +15098,14 @@ svg[hidden] {
         events: {
           switchSucceeded: whChkOk ? Boolean(whChkOk.checked) : true,
           switchFailed: whChkFail ? Boolean(whChkFail.checked) : true,
-          quotaLow: whChkLow ? Boolean(whChkLow.checked) : true
+          quotaLow: whChkLow ? Boolean(whChkLow.checked) : true,
+          costBudgetWarning: whChkCostWarn ? Boolean(whChkCostWarn.checked) : true,
+          costBudgetExceeded: whChkCostExceeded ? Boolean(whChkCostExceeded.checked) : true
+        },
+        costBudget: {
+          dailyCapUSD: rawDaily === '' ? 0 : Number(rawDaily),
+          monthlyCapUSD: rawMonthly === '' ? 0 : Number(rawMonthly),
+          warningPct: rawWarnPct === '' ? 80 : Number(rawWarnPct)
         }
       };
     };
@@ -15135,10 +15177,15 @@ svg[hidden] {
     if (whProv) whProv.addEventListener('change', markWebhookFormDirty);
     if (whUrl) whUrl.addEventListener('input', markWebhookFormDirty);
     if (whChat) whChat.addEventListener('input', markWebhookFormDirty);
+    if (whDailyCap) whDailyCap.addEventListener('input', markWebhookFormDirty);
+    if (whMonthlyCap) whMonthlyCap.addEventListener('input', markWebhookFormDirty);
+    if (whWarnPct) whWarnPct.addEventListener('input', markWebhookFormDirty);
     var whCheckPairs = [
       [whChkOk, byId(root, 'ag-ns-lbl-wh-success')],
       [whChkFail, byId(root, 'ag-ns-lbl-wh-failed')],
-      [whChkLow, byId(root, 'ag-ns-lbl-wh-low')]
+      [whChkLow, byId(root, 'ag-ns-lbl-wh-low')],
+      [whChkCostWarn, byId(root, 'ag-ns-lbl-wh-cost-warn')],
+      [whChkCostExceeded, byId(root, 'ag-ns-lbl-wh-cost-exceeded')]
     ];
     for (var wci = 0; wci < whCheckPairs.length; wci++) {
       (function (pair) {
@@ -16480,6 +16527,25 @@ svg[hidden] {
       syncWhChk('ag-ns-chk-wh-success', 'ag-ns-lbl-wh-success', evs.switchSucceeded);
       syncWhChk('ag-ns-chk-wh-failed', 'ag-ns-lbl-wh-failed', evs.switchFailed);
       syncWhChk('ag-ns-chk-wh-low', 'ag-ns-lbl-wh-low', evs.quotaLow);
+      syncWhChk('ag-ns-chk-wh-cost-warn', 'ag-ns-lbl-wh-cost-warn', evs.costBudgetWarning);
+      syncWhChk('ag-ns-chk-wh-cost-exceeded', 'ag-ns-lbl-wh-cost-exceeded', evs.costBudgetExceeded);
+      var cbCfg = (whCfg.costBudget && typeof whCfg.costBudget === 'object') ? whCfg.costBudget : {};
+      var rWhDaily = byId(root, 'ag-ns-inp-wh-dailyCap');
+      if (rWhDaily) {
+        var nextDaily = Number(cbCfg.dailyCapUSD) > 0 ? String(cbCfg.dailyCapUSD) : '';
+        if (rWhDaily.value !== nextDaily) rWhDaily.value = nextDaily;
+      }
+      var rWhMonthly = byId(root, 'ag-ns-inp-wh-monthlyCap');
+      if (rWhMonthly) {
+        var nextMonthly = Number(cbCfg.monthlyCapUSD) > 0 ? String(cbCfg.monthlyCapUSD) : '';
+        if (rWhMonthly.value !== nextMonthly) rWhMonthly.value = nextMonthly;
+      }
+      var rWhWarnPct = byId(root, 'ag-ns-inp-wh-warningPct');
+      if (rWhWarnPct) {
+        var warnNum = Number(cbCfg.warningPct);
+        var nextWarn = (Number.isFinite(warnNum) && warnNum >= 1 && warnNum <= 99) ? String(Math.round(warnNum)) : '80';
+        if (rWhWarnPct.value !== nextWarn) rWhWarnPct.value = nextWarn;
+      }
     }
     var rWhTestBtn = byId(root, 'ag-ns-btn-test-webhook');
     var rWhSaveBtn = byId(root, 'ag-ns-btn-save-webhook');
@@ -18929,15 +18995,20 @@ svg[hidden] {
       targetId: 'ag-ac-webhook-details',
       expandTarget: 'ac-rules-details',
       keywords: [
-        'webhook', 'bark', 'telegram', 'feishu', 'lark', 'wecom', 'discord',
-        'notify', 'notification', 'push',
+        'webhook', 'bark', 'telegram', 'feishu', 'lark', 'wecom', 'discord', 'slack',
+        'notify', 'notification', 'push', 'budget', 'spend', 'cost', 'cap', 'usd',
         tx('ns.webhook.enableTitle', ''),
         tx('ns.webhook.testBtn', ''),
         tx('ns.webhook.evSuccess', ''),
         tx('ns.webhook.evFailed', ''),
         tx('ns.webhook.evQuotaLow', ''),
+        tx('ns.webhook.evCostWarning', ''),
+        tx('ns.webhook.evCostExceeded', ''),
+        tx('ns.webhook.dailyCapLabel', ''),
+        tx('ns.webhook.monthlyCapLabel', ''),
         tx('ns.webhook.provider.feishu', ''),
-        tx('ns.webhook.provider.wecom', '')
+        tx('ns.webhook.provider.wecom', ''),
+        tx('ns.webhook.provider.slack', '')
       ]
     });
     add({

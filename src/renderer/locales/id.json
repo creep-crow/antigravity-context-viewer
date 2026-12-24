@@ -8029,5 +8029,14 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Mode proxy pembaruan tidak valid. Nilai yang didukung: auto, custom, atau direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "URL proxy pembaruan kustom tidak boleh kosong. Masukkan URL proxy yang valid atau ubah ke Otomatis/Langsung"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Salin laporan waktu perpindahan sesi yang disamarkan"
+  "cmdPalette.cmd_copy_switch_profile": "Salin laporan waktu perpindahan sesi yang disamarkan",
+  "ns.webhook.provider.slack": "Slack Webhook",
+  "ns.webhook.evCostWarning": "Peringatan Biaya",
+  "ns.webhook.evCostExceeded": "Batas Biaya Terlampaui",
+  "ns.webhook.dailyCapLabel": "Batas Harian (USD)",
+  "ns.webhook.monthlyCapLabel": "Batas Bulanan (USD)",
+  "ns.webhook.warningPctLabel": "Ambang Peringatan (%)",
+  "ns.webhook.costBudgetHint": "Isi 0 atau kosongkan untuk menonaktifkan peringatan periode tersebut; hanya memberi notifikasi tanpa memblokir permintaan",
+  "ns.webhook.err.invalid_cost_budget": "Batas biaya harus berupa angka valid lebih besar atau sama dengan 0",
+  "ns.webhook.err.invalid_warning_pct": "Persentase peringatan harus antara 1 hingga 99"
 }
