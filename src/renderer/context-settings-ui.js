@@ -29,7 +29,13 @@ const {
   buildPluginSettingsSearchIndex,
   getPluginSettingsSearchIndexCacheStats,
   clearPluginSettingsSearchIndexCacheForTest,
-  matchPluginSettingsSearch
+  matchPluginSettingsSearch,
+  SETTING_SINCE_VERSIONS,
+  normalizeSettingVersion,
+  isSettingNewInCurrentVersion,
+  resolveSettingSinceVersion,
+  syncSettingVersionBadges,
+  AGContextSettingsUI
 } = (function () {
   'use strict';
 
@@ -250,7 +256,7 @@ const {
       showTopbarThemeSwitchTitle: '左上角明暗主题切换',
       showTopbarThemeSwitchDesc: '在窗口左上角菜单栏显示浅色、自动、深色快捷切换开关，关闭后隐藏该入口',
       sessionFourViewsTitle: '会话内检视视图',
-      sessionFourViewsDesc: '在主会话标题下方显示对话、上下文解剖、请求流谱与完整工作台页签，关闭后完全回到原生界面',
+      sessionFourViewsDesc: '在主会话标题下方显示对话、时间线、完整工作台与 Swarm 页签，关闭后完全回到原生界面',
       profileHomeTitle: '个人 Token 用量主页',
       profileHomeDesc: '在主内容区提供独立个人用量主页与左起热力图，关闭后隐藏全部入口并移除页面',
       statusPillTitle: '会话状态胶囊',
@@ -285,7 +291,7 @@ const {
       modePresetsItemRadialOrb: '快捷悬浮球',
       modePresetsItemRadialOrbDesc: '环形快捷功能入口',
       modePresetsItemFourViews: '会话内检视视图',
-      modePresetsItemFourViewsDesc: '对话、上下文解剖、请求流谱与完整工作台',
+      modePresetsItemFourViewsDesc: '对话、时间线、完整工作台与 Swarm',
       modePresetsItemProfileHome: '个人主页与侧栏入口',
       modePresetsItemProfileHomeDesc: '独立 Token 用量主页与热力图',
       sidebarStatusIconTitle: '侧栏显示会话状态图标',
@@ -296,6 +302,23 @@ const {
       sidebarStatusFilterBarDesc: '在已置顶分组上方显示各状态计数与待我处理筛选胶囊，支持多选过滤',
       sidebarStatusRememberFilterTitle: '记住侧栏状态筛选',
       sidebarStatusRememberFilterDesc: '重启客户端后保留上次激活的侧栏状态筛选条件，默认关闭',
+      sidebarRecentEnabledTitle: '侧栏显示「最近会话」分区',
+      sidebarRecentEnabledDesc: '在已置顶上方展示固定数量滑窗，自动淘汰较早会话且不触碰系统置顶；也可在原生侧栏自定义菜单中配置',
+      sidebarRecentLimitTitle: '最近会话最多显示数量',
+      sidebarRecentLimitDesc: '超出该数量的较早会话自动滑出窗口，默认 5 条（范围 1 至 30 条）',
+      sidebarRecentLimitUnit: '条',
+      sidebarRecentSortByTitle: '最近会话排序口径',
+      sidebarRecentSortByDesc: '按最近活跃、最新创建或状态优先级（阻塞 > 待审 > 进行中）动态排序',
+      sidebarRecentSortLastActive: '最近活跃',
+      sidebarRecentSortCreatedAt: '最新创建',
+      sidebarRecentSortStatusPriority: '状态优先',
+      sidebarRecentScopeTitle: '最近会话覆盖范围',
+      sidebarRecentScopeDesc: '跨全部项目聚合，或仅展示当前工作区项目（无活跃项目时自动回退全部）',
+      sidebarRecentScopeAll: '全部项目',
+      sidebarRecentScopeCurrentProject: '仅当前项目',
+      sidebarRecentSyncFilterTitle: '状态筛选同步截断前 N 条',
+      sidebarRecentSyncFilterDesc: '激活顶部状态筛选条时自动启用「最近 N 条」截断，默认关闭',
+      sidebarRecentNeedEnabledHint: '请先开启「侧栏显示最近会话分区」',
       fileLinkContextMenuTitle: '对话文件链接右键定位',
       fileLinkContextMenuDesc: '右键点击对话中的本地文件链接时提供安全打开、选择打开方式、文件夹定位与复制路径',
       localHtmlGuardTitle: '大体积本地 HTML 防卡死保护',
@@ -443,7 +466,7 @@ const {
       showTopbarThemeSwitchTitle: '左上角明暗主題切換',
       showTopbarThemeSwitchDesc: '在視窗左上角選單列顯示淺色、自動、深色快捷切換開關，關閉後隱藏該入口',
       sessionFourViewsTitle: '工作階段檢視頁籤',
-      sessionFourViewsDesc: '在主工作階段標題下方顯示對話、上下文解剖、請求流譜與完整工作台頁籤，關閉後完全回到原生介面',
+      sessionFourViewsDesc: '在主工作階段標題下方顯示對話、時間線、完整工作台與 Swarm 頁籤，關閉後完全回到原生介面',
       profileHomeTitle: '個人 Token 用量主頁',
       profileHomeDesc: '在主內容區提供獨立個人用量主頁與左起熱力圖，關閉後隱藏全部入口並移除頁面',
       statusPillTitle: '工作階段狀態膠囊',
@@ -478,7 +501,7 @@ const {
       modePresetsItemRadialOrb: '快捷懸浮球',
       modePresetsItemRadialOrbDesc: '環形快捷功能入口',
       modePresetsItemFourViews: '工作階段檢視頁籤',
-      modePresetsItemFourViewsDesc: '對話、上下文解剖、請求流譜與完整工作台',
+      modePresetsItemFourViewsDesc: '對話、時間線、完整工作台與 Swarm',
       modePresetsItemProfileHome: '個人主頁與側欄入口',
       modePresetsItemProfileHomeDesc: '獨立 Token 用量主頁與熱力圖',
       sidebarStatusIconTitle: '側欄顯示工作階段狀態圖示',
@@ -489,6 +512,23 @@ const {
       sidebarStatusFilterBarDesc: '在已置頂分組上方顯示各狀態計數與待我處理篩選膠囊，支援多選過濾',
       sidebarStatusRememberFilterTitle: '記住側欄狀態篩選',
       sidebarStatusRememberFilterDesc: '重啟用戶端後保留上次啟用的側欄狀態篩選條件，預設關閉',
+      sidebarRecentEnabledTitle: '側欄顯示「最近工作階段」分區',
+      sidebarRecentEnabledDesc: '在已置頂上方顯示固定數量滑窗，自動淘汰較早工作階段且不觸碰系統置頂；也可在原生側欄自訂選單中設定',
+      sidebarRecentLimitTitle: '最近工作階段最多顯示數量',
+      sidebarRecentLimitDesc: '超出此數量的較早工作階段自動滑出視窗，預設 5 條（範圍 1 至 30 條）',
+      sidebarRecentLimitUnit: '條',
+      sidebarRecentSortByTitle: '最近工作階段排序口徑',
+      sidebarRecentSortByDesc: '依最近活躍、最新建立或狀態優先級（阻塞 > 待審 > 進行中）動態排序',
+      sidebarRecentSortLastActive: '最近活躍',
+      sidebarRecentSortCreatedAt: '最新建立',
+      sidebarRecentSortStatusPriority: '狀態優先',
+      sidebarRecentScopeTitle: '最近工作階段涵蓋範圍',
+      sidebarRecentScopeDesc: '跨全部專案彙整，或僅顯示目前工作區專案（無活躍專案時自動回退全部）',
+      sidebarRecentScopeAll: '全部專案',
+      sidebarRecentScopeCurrentProject: '僅目前專案',
+      sidebarRecentSyncFilterTitle: '狀態篩選同步截斷前 N 條',
+      sidebarRecentSyncFilterDesc: '啟用頂部狀態篩選條時自動啟用「最近 N 條」截斷，預設關閉',
+      sidebarRecentNeedEnabledHint: '請先開啟「側欄顯示最近工作階段分區」',
       fileLinkContextMenuTitle: '對話檔案連結右鍵定位',
       fileLinkContextMenuDesc: '右鍵點擊對話中的本地檔案連結時提供安全開啟、選擇開啟方式、資料夾定位與複製路徑',
       localHtmlGuardTitle: '大體積本地 HTML 防卡死保護',
@@ -636,7 +676,7 @@ const {
       showTopbarThemeSwitchTitle: 'Top-left theme switcher',
       showTopbarThemeSwitchDesc: 'Show the quick Light, Auto, and Dark theme switcher in the top-left title bar; turn off to hide it',
       sessionFourViewsTitle: 'In-session telemetry views',
-      sessionFourViewsDesc: 'Show Chat, Context Anatomy, Turn Stream and Full Studio tabs below the session header; turn off to restore native UI',
+      sessionFourViewsDesc: 'Show Chat, Timeline, Full Studio and Swarm tabs below the session header; turn off to restore native UI',
       profileHomeTitle: 'Personal Token Usage Home',
       profileHomeDesc: 'Provide a standalone Token Usage profile page with left-to-right heatmap; turn off to hide entries and unmount',
       statusPillTitle: 'Session status pill',
@@ -671,7 +711,7 @@ const {
       modePresetsItemRadialOrb: 'Quick floating orb',
       modePresetsItemRadialOrbDesc: 'Radial shortcut orb overlay',
       modePresetsItemFourViews: 'In-session telemetry views',
-      modePresetsItemFourViewsDesc: 'Chat, Context Anatomy, Turn Stream & Full Studio',
+      modePresetsItemFourViewsDesc: 'Chat, Timeline, Full Studio & Swarm',
       modePresetsItemProfileHome: 'Personal usage home',
       modePresetsItemProfileHomeDesc: 'Standalone Token Usage page & heatmap',
       sidebarStatusIconTitle: 'Show session status icons in sidebar',
@@ -682,6 +722,23 @@ const {
       sidebarStatusFilterBarDesc: 'Display status counts and the Needs attention shortcut bar above Pinned conversations with multi-select filtering',
       sidebarStatusRememberFilterTitle: 'Remember sidebar status filter',
       sidebarStatusRememberFilterDesc: 'Restore active sidebar status filters after restarting the client',
+      sidebarRecentEnabledTitle: 'Show Recent Sessions section in sidebar',
+      sidebarRecentEnabledDesc: 'Show a fixed-size sliding window above Pinned that auto-evicts older sessions without touching native Pins; also configurable from the native sidebar customizer menu',
+      sidebarRecentLimitTitle: 'Recent Sessions max count',
+      sidebarRecentLimitDesc: 'Automatically evict older sessions beyond this cap, default 5 (range 1 to 30)',
+      sidebarRecentLimitUnit: 'items',
+      sidebarRecentSortByTitle: 'Recent Sessions sort order',
+      sidebarRecentSortByDesc: 'Order by last active time, creation time, or status priority (Blocked > In review > In progress)',
+      sidebarRecentSortLastActive: 'Last active',
+      sidebarRecentSortCreatedAt: 'Newest created',
+      sidebarRecentSortStatusPriority: 'Status priority',
+      sidebarRecentScopeTitle: 'Recent Sessions scope',
+      sidebarRecentScopeDesc: 'Show sessions across all projects or limit to the current workspace (falls back gracefully when no workspace is active)',
+      sidebarRecentScopeAll: 'All projects',
+      sidebarRecentScopeCurrentProject: 'Current project',
+      sidebarRecentSyncFilterTitle: 'Sync top-N truncation with status filter',
+      sidebarRecentSyncFilterDesc: 'Automatically apply the Recent N cap when the sidebar status filter bar is active',
+      sidebarRecentNeedEnabledHint: 'Enable Recent Sessions section first',
       fileLinkContextMenuTitle: 'Right-click local file links to reveal',
       fileLinkContextMenuDesc: 'Show safe Open, Open with, Reveal in File Explorer or Finder, and Copy file path when right-clicking local file links in chat',
       localHtmlGuardTitle: 'Large local HTML freeze guard',
@@ -805,6 +862,754 @@ const {
       questionNavCapsuleDesc: 'Show the floating Previous/Next Question and Bookmarks capsule on the right side of chat; keeps the Command Palette and shortcuts'
     })
   });
+
+  const SETTING_VERSION_TAG_STORAGE_KEY = 'ag_show_setting_version_tags';
+
+  const SETTING_VERSION_TAG_I18N = Object.freeze({
+    'zh-CN': Object.freeze({
+      title: '设置项显示引入版本标签',
+      desc: '在每项设置名称下方显示该功能引入的版本号，方便直观区分新旧功能'
+    }),
+    'zh-TW': Object.freeze({
+      title: '設定項目顯示引入版本標籤',
+      desc: '在每項設定名稱下方顯示該功能引入的版本號，方便直覺區分新舊功能'
+    }),
+    en: Object.freeze({
+      title: 'Show introduced version tag on settings',
+      desc: 'Display the version number each setting was introduced below its label to distinguish newer and older options'
+    }),
+    ja: Object.freeze({
+      title: '設定項目に導入バージョンを表示',
+      desc: '各設定名の下に導入バージョン番号を表示し、新旧機能をひと目で区別します'
+    }),
+    ko: Object.freeze({
+      title: '설정 항목에 도입 버전 태그 표시',
+      desc: '각 설정 이름 아래에 기능이 도입된 버전 번호를 표시하여 신구 기능을 쉽게 구분합니다'
+    }),
+    es: Object.freeze({
+      title: 'Mostrar versión de introducción en ajustes',
+      desc: 'Muestra debajo de cada ajuste la versión en que se añadió para distinguir funciones nuevas y antiguas'
+    }),
+    fr: Object.freeze({
+      title: 'Afficher la version d’introduction des réglages',
+      desc: 'Affiche sous chaque réglage la version d’ajout pour distinguer les fonctions récentes des anciennes'
+    }),
+    de: Object.freeze({
+      title: 'Einführungsversion bei Einstellungen anzeigen',
+      desc: 'Zeigt unter jeder Einstellung die eingeführte Version an, um neue und ältere Funktionen klar zu unterscheiden'
+    }),
+    'pt-BR': Object.freeze({
+      title: 'Mostrar versão de introdução nas configurações',
+      desc: 'Exibe abaixo de cada opção a versão em que foi lançada para diferenciar recursos novos e antigos'
+    }),
+    it: Object.freeze({
+      title: 'Mostra versione di introduzione nelle impostazioni',
+      desc: 'Mostra sotto ogni impostazione la versione di introduzione per distinguere funzioni nuove e precedenti'
+    }),
+    ru: Object.freeze({
+      title: 'Показывать версию добавления у настроек',
+      desc: 'Отображает под названием каждой настройки версию её появления для быстрого различения новых и старых функций'
+    }),
+    uk: Object.freeze({
+      title: 'Показувати версію появи у налаштуваннях',
+      desc: 'Відображає під назвою кожного налаштування версію його додавання для зручного розрізнення нових і старих функцій'
+    }),
+    ar: Object.freeze({
+      title: 'عرض إصدار الإضافة أسفل كل إعداد',
+      desc: 'يعرض رقم الإصدار الذي أُضيفت فيه كل ميزة أسفل اسم الإعداد لتمييز الميزات الجديدة والقديمة بوضوح'
+    }),
+    hi: Object.freeze({
+      title: 'सेटिंग्स पर परिचय संस्करण टैग दिखाएं',
+      desc: 'नई और पुरानी सुविधाओं को आसानी से पहचानने के लिए प्रत्येक सेटिंग के नीचे उसका परिचय संस्करण दिखाता है'
+    }),
+    id: Object.freeze({
+      title: 'Tampilkan tag versi rilis pada pengaturan',
+      desc: 'Menampilkan nomor versi saat fitur diperkenalkan di bawah nama pengaturan untuk membedakan fitur baru dan lama'
+    }),
+    vi: Object.freeze({
+      title: 'Hiển thị nhãn phiên bản ra mắt trên mục cài đặt',
+      desc: 'Hiển thị số phiên bản tính năng được thêm vào bên dưới tên mục cài đặt để dễ phân biệt tính năng mới và cũ'
+    }),
+    th: Object.freeze({
+      title: 'แสดงป้ายเวอร์ชันที่เปิดตัวใต้รายการตั้งค่า',
+      desc: 'แสดงหมายเลขเวอร์ชันที่เพิ่มฟีเจอร์ไว้ใต้ชื่อการตั้งค่าแต่ละรายการเพื่อแยกแยะฟีเจอร์ใหม่และเก่าได้ชัดเจน'
+    }),
+    tr: Object.freeze({
+      title: 'Ayarlarda eklendiği sürüm etiketini göster',
+      desc: 'Yeni ve eski özellikleri ayırt etmek için her ayarın adının altında eklendiği sürüm numarasını gösterir'
+    }),
+    nl: Object.freeze({
+      title: 'Introductieversie bij instellingen tonen',
+      desc: 'Toont onder elke instelling de versie waarin deze is toegevoegd om nieuwe en oudere opties te onderscheiden'
+    }),
+    pl: Object.freeze({
+      title: 'Pokazuj wersję wprowadzenia przy ustawieniach',
+      desc: 'Wyświetla pod nazwą każdego ustawienia numer wersji jego dodania, ułatwiając rozróżnienie nowych i starszych funkcji'
+    }),
+    'nb-NO': Object.freeze({
+      title: 'Vis introdusert versjon på innstillinger',
+      desc: 'Viser versjonsnummeret under hver innstilling for enkelt å skille nye og eldre funksjoner'
+    })
+  });
+
+  const SETTING_VERSION_TAG_LANG_ALIASES = Object.freeze({
+    'zh-hk': 'zh-TW',
+    'zh-mo': 'zh-TW',
+    'zh-hant': 'zh-TW',
+    'zh-hans': 'zh-CN',
+    'zh-sg': 'zh-CN',
+    pt: 'pt-BR',
+    nb: 'nb-NO',
+    no: 'nb-NO'
+  });
+
+  function resolveSettingVersionTagCopy(lang) {
+    var norm = '';
+    if (typeof globalThis !== 'undefined' && typeof globalThis.__AG_NORMALIZE_PANEL_LANG__ === 'function') {
+      norm = String(globalThis.__AG_NORMALIZE_PANEL_LANG__(lang) || '');
+    } else {
+      norm = String(lang || '').trim();
+    }
+    if (norm && Object.prototype.hasOwnProperty.call(SETTING_VERSION_TAG_I18N, norm)) {
+      return SETTING_VERSION_TAG_I18N[norm];
+    }
+    var low = norm.toLowerCase().replace(/_/g, '-');
+    if (low && Object.prototype.hasOwnProperty.call(SETTING_VERSION_TAG_LANG_ALIASES, low)) {
+      return SETTING_VERSION_TAG_I18N[SETTING_VERSION_TAG_LANG_ALIASES[low]];
+    }
+    if (low) {
+      var keys = Object.keys(SETTING_VERSION_TAG_I18N);
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].toLowerCase() === low) return SETTING_VERSION_TAG_I18N[keys[i]];
+      }
+      var prefix = low.split('-')[0];
+      for (var j = 0; j < keys.length; j++) {
+        if (keys[j].toLowerCase().split('-')[0] === prefix) return SETTING_VERSION_TAG_I18N[keys[j]];
+      }
+    }
+    return SETTING_VERSION_TAG_I18N['zh-CN'];
+  }
+
+  function readShowSettingVersionTagsPref(root, settings) {
+    if (settings && typeof settings.showSettingVersionTags === 'boolean') {
+      return settings.showSettingVersionTags;
+    }
+    try {
+      var doc = (root && root.ownerDocument) || (root && root.nodeType === 9 ? root : null) || (typeof document !== 'undefined' ? document : null);
+      var win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
+      var store = (win && win.localStorage) || (typeof localStorage !== 'undefined' ? localStorage : null);
+      if (store && typeof store.getItem === 'function') {
+        var saved = store.getItem(SETTING_VERSION_TAG_STORAGE_KEY);
+        if (saved === 'false') return false;
+        if (saved === 'true') return true;
+      }
+    } catch { }
+    return true;
+  }
+
+  function normalizeSettingVersion(rawVersion) {
+    if (rawVersion === undefined || rawVersion === null) return '';
+    var cleaned = String(rawVersion).trim();
+    if (!cleaned) return '';
+    return cleaned.replace(/^[vV]+/, '').trim();
+  }
+
+  function isSettingNewInCurrentVersion(sinceVersion, currentVersion) {
+    var normSince = normalizeSettingVersion(sinceVersion);
+    var normCurrent = normalizeSettingVersion(currentVersion);
+    return Boolean(normSince && normCurrent && normSince === normCurrent);
+  }
+
+  const SETTING_SINCE_VERSIONS = Object.freeze({
+    'ag-ns-row-auto-check-update': '0.8.0',
+    'check-auto-update': '0.8.0',
+    'row-auto-update': '0.8.0',
+    'ag-ns-row-proxy-url': '0.8.1',
+    'ag-ns-row-custom-colors': '0.8.3',
+    'ag-ns-row-client-lang': '0.8.3',
+    'ag-ns-row-brand-title': '0.8.3',
+    'ag-ns-row-enhance-prompt': '0.8.3',
+    'ag-ns-row-enhance-chinese-title': '0.8.3',
+    'chk-enhance-chinese-title': '0.8.3',
+    'chk-rec-prompt': '0.8.3',
+    'chk-rec-title': '0.8.3',
+    'chk-rec-lang': '0.8.3',
+    'chk-rec-ctx': '0.8.3',
+    'ag-ns-row-display-mode': '0.8.4',
+    'row-panel-display-mode': '0.8.4',
+    'ag-ac-row-autoSwitchCandidates': '0.8.8',
+    'ag-ns-row-beta-channel': '0.8.9',
+    'check-allow-beta-updates': '0.8.9',
+    'row-allow-beta-updates': '0.8.9',
+    'ag-ns-row-show-composer-bar': '0.9.0',
+    'ag-ns-row-show-turn-footer': '0.9.0',
+    'ag-ns-row-rehydrate': '0.9.0',
+    'row-composer-quota': '0.9.0',
+    'row-turn-footer': '0.9.0',
+    'row-palette': '0.9.0',
+    'chk-rec-rehydrate': '0.9.0',
+    'ag-ns-row-radial-topbar': '0.9.1',
+    'ag-ns-row-panel-dock-mode': '0.9.1',
+    'ag-ns-row-quick-actions': '0.9.1',
+    'ag-ns-row-radial-bottombar': '0.9.1',
+    'ag-ns-row-radial-orb': '0.9.1',
+    'row-panel-dock-mode': '0.9.1',
+    'row-quick-actions': '0.9.1',
+    'row-radial-orb': '0.9.1',
+    'row-radial-bottombar': '0.9.1',
+    'ag-ns-row-theme-mode': '0.9.3',
+    'ag-ns-row-next-prompt': '0.9.3',
+    'ag-ns-row-panel-lang': '0.9.3',
+    'ag-ns-row-auto-compact': '0.9.3',
+    'ag-ns-row-proxy-enabled': '0.9.3',
+    'ag-ns-row-version-update': '0.9.3',
+    'ag-ns-row-diagnostics': '0.9.3',
+    'ag-ns-row-clear-cache': '0.9.3',
+    'ag-ns-row-autoSwitchEnabled': '0.9.3',
+    'ag-ac-row-autoSwitchTarget': '0.9.3',
+    'ag-ac-row-autoSwitchRule': '0.9.3',
+    'row-next-prompt': '0.9.3',
+    'ag-ns-row-cli-icon-color': '0.9.4',
+    'ag-ns-row-session-four-views-enabled': '0.9.4',
+    'ag-ns-row-session-status-pill-enabled': '0.9.4',
+    'ag-ns-row-session-status-pill-lang': '0.9.4',
+    'ag-ns-row-profile-home-enabled': '0.9.4',
+    'ag-ns-row-aux-coexist-mode': '0.9.4',
+    'ag-ns-row-aux-layout-shortcut': '0.9.4',
+    'ag-ns-row-speed-display-mode': '0.9.4',
+    'ag-ns-row-bar-font-scale': '0.9.4',
+    'ag-ns-row-footer-contrast': '0.9.4',
+    'ag-ns-row-auto-quota-refresh': '0.9.4',
+    'ag-ns-row-autoQuotaRefreshIntervalMin': '0.9.4',
+    'ag-ns-row-perTurnQuotaStatsEnabled': '0.9.4',
+    'ag-ns-row-shortcuts': '0.9.4',
+    'ag-ns-row-autoguard': '0.9.4',
+    'ag-ns-row-install-path': '0.9.4',
+    'ag-ns-row-host-guard': '0.9.4',
+    'ag-ac-row-perTurnQuotaStatsEnabled': '0.9.4',
+    'ag-ac-row-directBackupAccountQuotaQueryEnabled': '0.9.4',
+    'row-speed-display-mode': '0.9.4',
+    'row-session-status-pill': '0.9.4',
+    'row-session-status-pill-lang': '0.9.4',
+    'ag-ns-row-topbar-usage-style': '0.9.6',
+    'ag-ns-row-capsule-metric-font-size': '0.9.6',
+    'ag-ns-row-composer-glow-inline': '0.9.9',
+    'ag-ns-row-composerBarAlign': '0.9.9',
+    'ag-cg-row-enabled': '0.9.9',
+    'ag-cg-row-disable-halo': '0.9.9',
+    'ag-cg-row-style': '0.9.9',
+    'ag-cg-row-trigger': '0.9.9',
+    'ag-cg-row-preset': '0.9.9',
+    'ag-cg-row-advanced-toggle': '0.9.9',
+    'ag-cg-row-weights': '0.9.9',
+    'ag-cg-row-period': '0.9.9',
+    'ag-cg-row-arc': '0.9.9',
+    'ag-cg-row-line-width': '0.9.9',
+    'ag-cg-row-intensity': '0.9.9',
+    'ag-cg-row-typing-pulse': '0.9.9',
+    'ag-cg-row-reset': '0.9.9',
+    'ag-cg-row-speed': '1.0.0',
+    'ag-ns-row-sidebar-status-icon-enabled': '1.0.2',
+    'ag-ns-row-sidebar-status-reserve-space': '1.0.2',
+    'ag-ns-row-sidebar-status-filter-bar-enabled': '1.0.2',
+    'ag-ns-row-sidebar-status-remember-filter': '1.0.2',
+    'ag-ns-row-file-link-context-menu-enabled': '1.0.2',
+    'ag-ns-row-export-session': '1.0.2',
+    'ag-ns-row-right-pane-native-popover-entry': '1.0.2',
+    'ag-ns-row-right-pane-show-recent-turns': '1.0.2',
+    'ag-ac-row-autoSwitchAutoRestart': '1.0.2',
+    'ag-cg-row-brightness': '1.0.2',
+    'ag-cg-row-sharpness': '1.0.2',
+    'ag-tfx-row-enabled': '1.0.2',
+    'ag-tfx-row-predict-enabled': '1.0.2',
+    'ag-tfx-row-trigger-mode': '1.0.2',
+    'ag-tfx-row-palette': '1.0.2',
+    'ag-tfx-row-advanced-toggle': '1.0.2',
+    'ag-tfx-row-beam-range': '1.0.2',
+    'ag-tfx-row-beam-spread': '1.0.2',
+    'ag-tfx-row-beam-alpha': '1.0.2',
+    'ag-tfx-row-particle-density': '1.0.2',
+    'ag-tfx-row-ghost-opacity': '1.0.2',
+    'ag-tfx-row-accept-sweep': '1.0.2',
+    'ag-tfx-row-reset': '1.0.2',
+    'ag-dbg-row-enabled': '1.0.2',
+    'ag-dbg-row-color-logo': '1.0.2',
+    'ag-dbg-row-scope': '1.0.2',
+    'ag-dbg-row-spread': '1.0.2',
+    'ag-dbg-row-ambient-tint': '1.0.2',
+    'ag-dbg-row-translucent-bubbles': '1.0.2',
+    'ag-dbg-row-advanced-toggle': '1.0.2',
+    'ag-dbg-row-intensity': '1.0.2',
+    'ag-dbg-row-speed': '1.0.2',
+    'ag-dbg-row-spatial-lag': '1.0.2',
+    'ag-dbg-row-depth': '1.0.2',
+    'ag-dbg-row-dot-pitch': '1.0.2',
+    'ag-dbg-row-dot-glow': '1.0.2',
+    'ag-dbg-row-dot-duration': '1.0.2',
+    'ag-dbg-row-reset': '1.0.2',
+    'ag-dbg-row-dot-trigger': '1.0.3',
+    'ag-dbg-row-thinking-mode': '1.0.3',
+    'ag-dbg-row-thinking-duration-mode': '1.0.3',
+    'ag-dbg-row-thinking-duration-sec': '1.0.3',
+    'ag-dbg-row-keep-in-settings': '1.0.4',
+    'ag-ns-row-share-button-position': '1.0.5',
+    'ag-ns-row-share-button-show-label': '1.0.5',
+    'ag-ns-row-mode-presets': '1.0.7',
+    'ag-ns-row-show-topbar-theme-switch': '1.0.9',
+    'ag-ns-row-sidebar-context-menu-mode': '1.0.15',
+    'ag-ns-row-proxy-reset-direct': '1.0.15',
+    'ag-ns-row-code-collapse-enabled': '1.0.16',
+    'ag-ns-row-code-collapse-threshold': '1.0.16',
+    'row-code-block-collapse': '1.0.16',
+    'ag-ns-row-turn-branch-enabled': '1.0.17',
+    'ag-ns-row-sidebar-quick-pin-enabled': '1.0.17',
+    'ag-ns-row-sidebar-account-widget-enabled': '1.0.17',
+    'ag-tfx-row-params-toggle': '1.0.19',
+    'ag-dbg-row-params-toggle': '1.0.19',
+    'ag-ac-row-webhookEnabled': '1.0.21',
+    'ag-ac-row-webhookEndpoint': '1.0.21',
+    'ag-ac-row-webhookActions': '1.0.21',
+    'ag-ns-row-anti-silence-nudge': '1.0.37',
+    'ag-ns-row-work-steps-i18n': '1.0.42',
+    'ag-tfx-row-predict-backend': '1.0.52',
+    'ag-tfx-row-predict-ext-model': '1.0.52',
+    'ag-tfx-row-predict-custom-endpoint': '1.0.52',
+    'ag-tfx-row-predict-strict-isolation': '1.0.52',
+    'ag-ns-row-hover-cards': '1.0.64',
+    'row-hover-cards': '1.0.64',
+    'ag-ns-row-scheduledQuotaSnapshotEnabled': '1.0.67',
+    'ag-ns-row-quotaSnapshotGranularity': '1.0.67',
+    'ag-ns-row-quotaAutoStartWeekly': '1.0.67',
+    'ag-ns-row-quotaAutoStartFive': '1.0.67',
+    'ag-ns-quota-probe': '1.0.67',
+    'ag-ns-row-ws-tree-ctx-menu': '1.0.95',
+    'ag-ns-row-aux-file-tabs': '1.0.95',
+    'ag-ns-row-ws-tree-single-click-tab': '1.0.95',
+    'ag-ns-row-local-html-guard-enabled': '1.0.95',
+    'ag-ns-row-panel-rescue': '1.0.95',
+    'ag-ns-row-panel-rescue-position': '1.0.95',
+    'ag-ns-row-inline-media': '1.0.95',
+    'ag-ns-row-file-lightbox-enabled': '1.0.95',
+    'ag-ns-row-composer-draft-persistence': '1.0.95',
+    'ag-ns-row-visual-explain': '1.0.95',
+    'ag-ns-row-founder-gold-theme': '1.0.96',
+    'ag-star-card-theme-row': '1.0.96',
+    'ag-ns-row-compact-auto-open-overview-on-new-session': '1.1.0',
+    'ag-ns-row-cc-auto-rebind': '1.1.0',
+    'ag-ns-row-question-nav-capsule-enabled': '1.1.21',
+    'ag-ns-row-classic-topbar-show-quota': '1.1.22',
+    'ag-ns-row-classic-topbar-show-context': '1.1.22',
+    'ag-ns-row-classic-topbar-show-speed': '1.1.22',
+    'ag-ns-row-classic-topbar-show-tokens': '1.1.22',
+    'ag-ns-row-classic-topbar-show-cli': '1.1.22',
+    'ag-ns-row-topbar-overview-mode-toggle-enabled': '1.1.22',
+    'ag-ns-row-topbar-storage-badge-enabled': '1.1.22',
+    'ag-ns-row-sidebar-community-entry-enabled': '1.1.22',
+    'ag-ns-row-sidebar-batch-manage-enabled': '1.1.22',
+    'ag-ns-row-sidebar-storage-badge-enabled': '1.1.22',
+    'ag-cbs-row-auto-sync': '1.1.24',
+    'ag-cbs-row-remote-mcp-read': '1.1.24',
+    'ag-cbs-row-remote-mcp-switch': '1.1.24',
+    'ag-cbs-block-backup': '1.1.24',
+    'ag-cbs-block-snapshots': '1.1.24',
+    'ag-cbs-block-sync': '1.1.24',
+    'ag-ns-row-update-proxy': '1.1.29',
+    'update-proxy-settings-block': '1.1.29',
+    'ag-ns-row-sidebar-recent-enabled': '1.1.35',
+    'ag-ns-row-sidebar-recent-limit': '1.1.35',
+    'ag-ns-row-sidebar-recent-sort-by': '1.1.35',
+    'ag-ns-row-sidebar-recent-scope': '1.1.35',
+    'ag-ns-row-sidebar-recent-sync-filter-limit': '1.1.35',
+    'ag-ns-row-code-block-quick-actions-enabled': '1.1.35',
+    'ag-ns-row-show-setting-version-tags': '1.1.35'
+  });
+
+  const SETTING_SWITCH_SINCE_VERSIONS = Object.freeze({
+    autoCheckUpdate: '0.8.0',
+    enhanceChineseTitle: '0.8.3',
+    betaChannel: '0.8.9',
+    showComposerBar: '0.9.0',
+    showTurnFooter: '0.9.0',
+    radialTopbar: '0.9.1',
+    radialBottombar: '0.9.1',
+    radialOrb: '0.9.1',
+    nextPromptEnabled: '0.9.3',
+    autoCompactEnabled: '0.9.3',
+    proxyEnabled: '0.9.3',
+    autoSwitchEnabled: '0.9.3',
+    sessionFourViewsEnabled: '0.9.4',
+    sessionStatusPillEnabled: '0.9.4',
+    profileHomeEnabled: '0.9.4',
+    autoQuotaRefreshEnabled: '0.9.4',
+    perTurnQuotaStatsEnabled: '0.9.4',
+    directBackupAccountQuotaQueryEnabled: '0.9.4',
+    hostGuardEnabled: '0.9.4',
+    composerGlowEnabled: '0.9.9',
+    sidebarStatusIconEnabled: '1.0.2',
+    sidebarStatusReserveSpace: '1.0.2',
+    sidebarStatusFilterBarEnabled: '1.0.2',
+    sidebarStatusRememberFilter: '1.0.2',
+    fileLinkContextMenuEnabled: '1.0.2',
+    rightPaneNativePopoverEntry: '1.0.2',
+    rightPaneShowRecentTurns: '1.0.2',
+    autoSwitchAutoRestart: '1.0.2',
+    enabled: '1.0.2',
+    predictEnabled: '1.0.2',
+    acceptSweep: '1.0.2',
+    dynamicBgEnabled: '1.0.2',
+    dynamicBgColorLogo: '1.0.2',
+    dynamicBgAmbientTint: '1.0.2',
+    dynamicBgTranslucentBubbles: '1.0.2',
+    dynamicBgKeepInSettings: '1.0.4',
+    shareButtonShowLabel: '1.0.5',
+    showTopbarThemeSwitch: '1.0.9',
+    codeCollapseEnabled: '1.0.16',
+    turnBranchEnabled: '1.0.17',
+    sidebarQuickPinEnabled: '1.0.17',
+    sidebarAccountWidgetEnabled: '1.0.17',
+    webhookEnabled: '1.0.21',
+    antiSilenceNudgeEnabled: '1.0.37',
+    workStepsTranslateEnabled: '1.0.42',
+    predictStrictIsolation: '1.0.52',
+    hoverCardsEnabled: '1.0.64',
+    scheduledQuotaSnapshotEnabled: '1.0.67',
+    quotaAutoStartWeekly: '1.0.67',
+    quotaAutoStartFive: '1.0.67',
+    workspaceFileTreeContextMenuEnabled: '1.0.95',
+    auxFileTabsEnabled: '1.0.95',
+    workspaceFileTreeSingleClickNewTab: '1.0.95',
+    localHtmlGuardEnabled: '1.0.95',
+    fileLightboxEnabled: '1.0.95',
+    composerDraftPersistenceEnabled: '1.0.95',
+    visualExplainEnabled: '1.0.95',
+    compactAutoOpenOverviewOnNewSession: '1.1.0',
+    cloudCodeAutoRebind: '1.1.0',
+    questionNavCapsuleEnabled: '1.1.21',
+    classicTopbarShowQuota: '1.1.22',
+    classicTopbarShowContext: '1.1.22',
+    classicTopbarShowSpeed: '1.1.22',
+    classicTopbarShowTokens: '1.1.22',
+    classicTopbarShowCli: '1.1.22',
+    topbarOverviewModeToggleEnabled: '1.1.22',
+    topbarStorageBadgeEnabled: '1.1.22',
+    sidebarCommunityEntryEnabled: '1.1.22',
+    sidebarBatchManageEnabled: '1.1.22',
+    sidebarStorageBadgeEnabled: '1.1.22',
+    sidebarRecentEnabled: '1.1.35',
+    sidebarRecentSyncFilterLimit: '1.1.35',
+    codeBlockQuickActionsEnabled: '1.1.35',
+    showSettingVersionTags: '1.1.35'
+  });
+
+  function resolveSettingSinceVersionFromKey(rawKey) {
+    var key = String(rawKey || '').trim();
+    if (!key) return '';
+    if (Object.prototype.hasOwnProperty.call(SETTING_SINCE_VERSIONS, key)) {
+      return SETTING_SINCE_VERSIONS[key];
+    }
+    if (Object.prototype.hasOwnProperty.call(SETTING_SWITCH_SINCE_VERSIONS, key)) {
+      return SETTING_SWITCH_SINCE_VERSIONS[key];
+    }
+    if (key.indexOf('ag-tfx-row-') === 0) return '1.0.2';
+    if (key.indexOf('ag-dbg-row-') === 0) return '1.0.2';
+    if (key.indexOf('ag-cbs-block-') === 0 || key.indexOf('ag-cbs-row-') === 0) return '1.1.24';
+    return '';
+  }
+
+  function resolveSettingSinceVersion(rowOrKey) {
+    if (!rowOrKey) return '';
+    if (typeof rowOrKey === 'string') {
+      return normalizeSettingVersion(resolveSettingSinceVersionFromKey(rowOrKey));
+    }
+    var el = rowOrKey;
+    var explicitSince = el.getAttribute ? el.getAttribute('data-ag-setting-since') : '';
+    if (explicitSince) return normalizeSettingVersion(explicitSince);
+    var ownId = el.id || (el.getAttribute ? el.getAttribute('id') : '') || '';
+    var hit = resolveSettingSinceVersionFromKey(ownId);
+    if (hit) return normalizeSettingVersion(hit);
+    if (el.classList && typeof el.classList.contains === 'function' && el.classList.contains('ag-star-card-theme-row')) {
+      return '1.0.96';
+    }
+    var attrKeys = ['data-ag-dbg-switch-row', 'data-ag-tfx-switch-row', 'data-ag-ns-switch', 'data-ag-ac-switch', 'data-switch-row'];
+    for (var ai = 0; ai < attrKeys.length; ai++) {
+      var av = el.getAttribute ? el.getAttribute(attrKeys[ai]) : '';
+      if (av) {
+        var aHit = resolveSettingSinceVersionFromKey(av);
+        if (aHit) return normalizeSettingVersion(aHit);
+      }
+    }
+    if (typeof el.querySelectorAll === 'function') {
+      var swNodes = el.querySelectorAll('[data-ag-ns-switch], [data-ag-ac-switch], [data-ag-dbg-switch-row], [data-ag-tfx-switch-row]');
+      for (var si = 0; si < swNodes.length; si++) {
+        var sn = swNodes[si];
+        var sk = (sn.getAttribute && (sn.getAttribute('data-ag-ns-switch') || sn.getAttribute('data-ag-ac-switch') || sn.getAttribute('data-ag-dbg-switch-row') || sn.getAttribute('data-ag-tfx-switch-row'))) || '';
+        var sHit = resolveSettingSinceVersionFromKey(sk);
+        if (sHit) return normalizeSettingVersion(sHit);
+      }
+      var idNodes = el.querySelectorAll('[id]');
+      for (var ii = 0; ii < idNodes.length; ii++) {
+        var cid = idNodes[ii].id || (idNodes[ii].getAttribute ? idNodes[ii].getAttribute('id') : '') || '';
+        if (!cid) continue;
+        if (Object.prototype.hasOwnProperty.call(SETTING_SINCE_VERSIONS, cid)) {
+          return normalizeSettingVersion(SETTING_SINCE_VERSIONS[cid]);
+        }
+      }
+    }
+    return '';
+  }
+
+  function resolveCurrentMeterVersion(root, data, explicitVersion) {
+    var fromExplicit = normalizeSettingVersion(explicitVersion);
+    if (fromExplicit) return fromExplicit;
+    var fromData = normalizeSettingVersion(data && data.rendererVersion);
+    if (fromData) return fromData;
+    var doc = (root && root.ownerDocument) || (root && root.nodeType === 9 ? root : null) || (typeof document !== 'undefined' ? document : null);
+    var fromDocEl = normalizeSettingVersion(doc && doc.documentElement && typeof doc.documentElement.getAttribute === 'function'
+      ? doc.documentElement.getAttribute('data-ag-meter-version')
+      : '');
+    if (fromDocEl) return fromDocEl;
+    var meterHost = doc && typeof doc.getElementById === 'function' ? doc.getElementById('ag-context-meter') : null;
+    var fromMeterHost = normalizeSettingVersion(meterHost && typeof meterHost.getAttribute === 'function'
+      ? meterHost.getAttribute('data-meter-version')
+      : '');
+    if (fromMeterHost) return fromMeterHost;
+    var fromRootAttr = normalizeSettingVersion(root && typeof root.getAttribute === 'function'
+      ? (root.getAttribute('data-meter-version') || root.getAttribute('data-ag-meter-version'))
+      : '');
+    if (fromRootAttr) return fromRootAttr;
+    var fromHostAttr = normalizeSettingVersion(root && root.host && typeof root.host.getAttribute === 'function'
+      ? (root.host.getAttribute('data-meter-version') || root.host.getAttribute('data-ag-meter-version'))
+      : '');
+    return fromHostAttr;
+  }
+
+  function findDirectChildByAttr(parent, attrName, attrVal) {
+    if (!parent || !parent.children) return null;
+    for (var i = 0; i < parent.children.length; i++) {
+      var ch = parent.children[i];
+      if (ch && ch.getAttribute && ch.getAttribute(attrName) === attrVal) return ch;
+    }
+    return null;
+  }
+
+  function hasOwnSettingRowId(el) {
+    if (!el) return false;
+    var cid = el.id || (el.getAttribute ? el.getAttribute('id') : '') || '';
+    if (!cid) return false;
+    return cid.indexOf('ag-ns-row-') === 0
+      || cid.indexOf('ag-ac-row-') === 0
+      || cid.indexOf('ag-cg-row-') === 0
+      || cid.indexOf('ag-tfx-row-') === 0
+      || cid.indexOf('ag-dbg-row-') === 0
+      || cid.indexOf('ag-cbs-row-') === 0
+      || cid.indexOf('ag-cbs-block-') === 0
+      || cid === 'ag-star-card-theme-row'
+      || cid === 'ag-ns-quota-probe'
+      || cid === 'update-proxy-settings-block'
+      || cid.indexOf('row-') === 0;
+  }
+
+  function isStandaloneSettingRowElement(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (hasOwnSettingRowId(el)) return true;
+    if (el.classList && el.classList.contains('ag-star-card-theme-row')) return true;
+    if (el.classList && (el.classList.contains('ag-cbs-inline-switch-row') || el.classList.contains('ag-cbs-remote-row') || el.classList.contains('ctx-prefs-row') || el.classList.contains('ctx-toggle-row') || el.classList.contains('ctx-preset-check-item'))) {
+      return true;
+    }
+    if (el.classList && (el.classList.contains('ag-ns-row') || el.classList.contains('ag-ns-shortcut-row') || el.classList.contains('ag-ns-collapse-toggle-row'))) {
+      var anc = el.parentElement;
+      while (anc) {
+        if (hasOwnSettingRowId(anc) || (anc.classList && anc.classList.contains('ag-ns-row'))) {
+          return false;
+        }
+        anc = anc.parentElement;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function isElementNestedInsideAnotherSettingRow(node, rowEl) {
+    var cur = node && node.parentElement;
+    while (cur && cur !== rowEl) {
+      if (isStandaloneSettingRowElement(cur)) {
+        return true;
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function findSettingRowTextHost(rowEl) {
+    if (!rowEl || typeof rowEl.querySelectorAll !== 'function') return null;
+    var preferredSelectors = [
+      '.ag-ns-row-text',
+      '.ctx-prefs-row-main',
+      '.ctx-toggle-row-text',
+      '.ctx-preset-check-meta'
+    ];
+    for (var pi = 0; pi < preferredSelectors.length; pi++) {
+      var candidates = rowEl.querySelectorAll(preferredSelectors[pi]);
+      for (var ci = 0; ci < candidates.length; ci++) {
+        var cand = candidates[ci];
+        if (!cand || (cand.hasAttribute && cand.hasAttribute('data-i18n'))) continue;
+        if (isElementNestedInsideAnotherSettingRow(cand, rowEl)) continue;
+        return cand;
+      }
+    }
+    var cbsTitles = rowEl.querySelectorAll('.ag-cbs-block-title');
+    for (var bi = 0; bi < cbsTitles.length; bi++) {
+      var bt = cbsTitles[bi];
+      var btParent = bt && bt.parentElement;
+      if (btParent && btParent !== rowEl && !(btParent.hasAttribute && btParent.hasAttribute('data-i18n')) && !isElementNestedInsideAnotherSettingRow(btParent, rowEl)) {
+        return btParent;
+      }
+    }
+    if (rowEl.id === 'update-proxy-settings-block' && rowEl.children && rowEl.children.length > 0) {
+      var firstChild = rowEl.children[0];
+      if (firstChild && !(firstChild.hasAttribute && firstChild.hasAttribute('data-i18n'))) {
+        return firstChild;
+      }
+    }
+    var fallbackTitle = rowEl.querySelector('.ag-ns-row-title, .ctx-prefs-row-title, .ctx-toggle-row-title');
+    if (fallbackTitle && fallbackTitle.parentElement && !(fallbackTitle.parentElement.hasAttribute && fallbackTitle.parentElement.hasAttribute('data-i18n')) && !isElementNestedInsideAnotherSettingRow(fallbackTitle.parentElement, rowEl)) {
+      return fallbackTitle.parentElement;
+    }
+    return !(rowEl.hasAttribute && rowEl.hasAttribute('data-i18n')) ? rowEl : null;
+  }
+
+  function collectSettingRowElements(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return [];
+    var selector = [
+      '.ag-ns-row',
+      '.ag-ns-shortcut-row',
+      '.ag-ns-collapse-toggle-row',
+      '[id^="ag-ns-row-"]',
+      '[id^="ag-ac-row-"]',
+      '[id^="ag-cg-row-"]',
+      '[id^="ag-tfx-row-"]',
+      '[id^="ag-dbg-row-"]',
+      '[id^="ag-cbs-row-"]',
+      '[id^="ag-cbs-block-"]',
+      '#ag-star-card-theme-row',
+      '.ag-star-card-theme-row',
+      '#ag-ns-quota-probe',
+      '.ctx-prefs-row',
+      '.ctx-toggle-row',
+      '.ctx-preset-check-item',
+      '#update-proxy-settings-block'
+    ].join(', ');
+    var rows = [];
+    var seen = new Set();
+    var matched = root.querySelectorAll(selector);
+    for (var i = 0; i < matched.length; i++) {
+      var el = matched[i];
+      if (el && !seen.has(el) && isStandaloneSettingRowElement(el)) {
+        seen.add(el);
+        rows.push(el);
+      }
+    }
+    var standaloneControlIds = ['check-auto-update', 'check-allow-beta-updates', 'chk-enhance-chinese-title'];
+    for (var si = 0; si < standaloneControlIds.length; si++) {
+      var ctrl = byId(root, standaloneControlIds[si]);
+      if (!ctrl) continue;
+      var hostRow = (ctrl.closest && ctrl.closest('.ctx-toggle-row, .ctx-prefs-row, label')) || ctrl.parentElement;
+      if (hostRow && !seen.has(hostRow)) {
+        seen.add(hostRow);
+        rows.push(hostRow);
+      }
+    }
+    return rows;
+  }
+
+  function syncSettingVersionBadges(root, options) {
+    var emptyResult = {
+      totalRows: 0,
+      taggedCount: 0,
+      newCount: 0,
+      currentVersion: '',
+      showVersionTags: true
+    };
+    if (!root) return emptyResult;
+    var opts = (options && typeof options === 'object') ? options : {};
+    var dataObj = opts.data && typeof opts.data === 'object' ? opts.data : opts;
+    var settingsObj = (opts.settings && typeof opts.settings === 'object')
+      ? opts.settings
+      : (dataObj && dataObj.settings && typeof dataObj.settings === 'object' ? dataObj.settings : null);
+    var currentVersion = resolveCurrentMeterVersion(root, dataObj, opts.currentVersion);
+    var showVersionTags = typeof opts.showVersionTags === 'boolean'
+      ? opts.showVersionTags
+      : readShowSettingVersionTagsPref(root, settingsObj);
+    var doc = root.ownerDocument || (root.nodeType === 9 ? root : null) || (typeof document !== 'undefined' ? document : null);
+    var rows = collectSettingRowElements(root);
+    var taggedCount = 0;
+    var newCount = 0;
+
+    for (var i = 0; i < rows.length; i++) {
+      var rowEl = rows[i];
+      var sinceVer = resolveSettingSinceVersion(rowEl);
+      var textHost = findSettingRowTextHost(rowEl);
+      var existingVer = textHost ? findDirectChildByAttr(textHost, 'data-ag-setting-ver', 'true') : null;
+      var existingNew = findDirectChildByAttr(rowEl, 'data-ag-setting-new', 'true');
+
+      if (!sinceVer) {
+        if (existingVer && typeof existingVer.remove === 'function') existingVer.remove();
+        if (existingNew && typeof existingNew.remove === 'function') existingNew.remove();
+        if (rowEl.removeAttribute) rowEl.removeAttribute('data-ag-has-new-badge');
+        continue;
+      }
+
+      if (showVersionTags && textHost && doc) {
+        var verLabel = 'v' + sinceVer;
+        var verNode = existingVer;
+        if (!verNode) {
+          verNode = doc.createElement('span');
+          verNode.className = 'ag-setting-ver-tag';
+          verNode.setAttribute('data-ag-setting-ver', 'true');
+          textHost.appendChild(verNode);
+        }
+        if (verNode.getAttribute('data-since-version') !== sinceVer) {
+          verNode.setAttribute('data-since-version', sinceVer);
+        }
+        if (verNode.textContent !== verLabel) {
+          verNode.textContent = verLabel;
+        }
+        if (verNode.hidden) verNode.hidden = false;
+        taggedCount += 1;
+      } else if (existingVer && typeof existingVer.remove === 'function') {
+        existingVer.remove();
+      }
+
+      var isNew = isSettingNewInCurrentVersion(sinceVer, currentVersion);
+      if (isNew && doc) {
+        var newNode = existingNew;
+        if (!newNode) {
+          newNode = doc.createElement('span');
+          newNode.className = 'ag-setting-new-badge';
+          newNode.setAttribute('data-ag-setting-new', 'true');
+          newNode.setAttribute('aria-hidden', 'true');
+          newNode.textContent = 'New';
+          rowEl.appendChild(newNode);
+        } else {
+          if (newNode.textContent !== 'New') newNode.textContent = 'New';
+          if (newNode.getAttribute('aria-hidden') !== 'true') newNode.setAttribute('aria-hidden', 'true');
+        }
+        if (rowEl.setAttribute) rowEl.setAttribute('data-ag-has-new-badge', 'true');
+        newCount += 1;
+      } else {
+        if (existingNew && typeof existingNew.remove === 'function') existingNew.remove();
+        if (rowEl.removeAttribute) rowEl.removeAttribute('data-ag-has-new-badge');
+      }
+    }
+
+    return {
+      totalRows: rows.length,
+      taggedCount: taggedCount,
+      newCount: newCount,
+      currentVersion: currentVersion,
+      showVersionTags: showVersionTags
+    };
+  }
 
   function resolveLocalExtraCopy(lang) {
     if (typeof globalThis !== 'undefined' && typeof globalThis.__AG_LOCALIZE_DICT__ === 'function') {
@@ -1513,6 +2318,7 @@ svg[hidden] {
 }
 
 .ag-ns-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1533,6 +2339,7 @@ svg[hidden] {
 
 .ag-ns-shortcut-row,
 .ag-ns-collapse-toggle-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1541,6 +2348,43 @@ svg[hidden] {
   padding: 12px 16px;
   border-top: 1px solid var(--ag-ns-border-divider);
   transition: background-color 120ms ease;
+}
+
+.ag-cbs-block,
+.ag-cbs-inline-switch-row,
+.ag-cbs-remote-row,
+[data-ag-has-new-badge="true"] {
+  position: relative;
+}
+
+.ag-setting-ver-tag {
+  display: block;
+  font-size: 9.5px;
+  line-height: 1.25;
+  margin-top: 2px;
+  opacity: 0.44;
+  color: var(--ag-ns-text-muted, var(--ag-text-muted, rgba(161, 161, 170, 0.78)));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ag-setting-new-badge {
+  position: absolute;
+  top: 5px;
+  right: 12px;
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: var(--ag-ns-accent, var(--ag-host-accent, #3b82f6));
+  background: color-mix(in srgb, var(--ag-ns-accent, var(--ag-host-accent, #3b82f6)) 14%, transparent);
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
 }
 
 .ag-ns-row.is-switch-row,
@@ -4872,6 +5716,76 @@ svg[hidden] {
           </div>
         </div>
       </div>
+
+      <div id="ag-ns-row-sidebar-recent-enabled" class="ag-ns-row is-switch-row" data-switch-row="sidebarRecentEnabled">
+        <div class="ag-ns-row-text">
+          <div id="ag-ns-title-sidebarRecentEnabled" class="ag-ns-row-title">侧栏显示「最近会话」分区</div>
+          <div id="ag-ns-desc-sidebarRecentEnabled" class="ag-ns-row-desc">在已置顶上方展示固定数量滑窗，自动淘汰较早会话且不触碰系统置顶</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span id="ag-ns-status-sidebarRecentEnabled" class="ag-ns-switch-state" data-ag-ns-sw-status="sidebarRecentEnabled" aria-live="polite" hidden></span>
+            <button type="button" id="ag-ns-sw-sidebarRecentEnabled" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="sidebarRecentEnabled" aria-labelledby="ag-ns-title-sidebarRecentEnabled" aria-describedby="ag-ns-desc-sidebarRecentEnabled"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="ag-ns-row-sidebar-recent-limit" class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div id="ag-ns-title-sidebarRecentLimit" class="ag-ns-row-title">最近会话最多显示数量</div>
+          <div id="ag-ns-desc-sidebarRecentLimit" class="ag-ns-row-desc">超出该数量的较早会话自动滑出窗口，默认 5 条（范围 1 至 30 条）</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-px-control">
+            <div class="ag-ns-px-stepper" role="group" aria-labelledby="ag-ns-title-sidebarRecentLimit">
+              <button type="button" id="ag-ns-btn-sidebar-recent-dec" class="ag-ns-px-step-btn" aria-label="-">−</button>
+              <input type="number" id="ag-ns-input-sidebarRecentLimit" class="ag-ns-px-input" min="1" max="30" step="1" value="5" aria-labelledby="ag-ns-title-sidebarRecentLimit" />
+              <span id="ag-ns-unit-sidebarRecentLimit" class="ag-ns-px-unit">条</span>
+              <button type="button" id="ag-ns-btn-sidebar-recent-inc" class="ag-ns-px-step-btn" aria-label="+">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="ag-ns-row-sidebar-recent-sort-by" class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div id="ag-ns-title-sidebarRecentSortBy" class="ag-ns-row-title">最近会话排序口径</div>
+          <div id="ag-ns-desc-sidebarRecentSortBy" class="ag-ns-row-desc">按最近活跃、最新创建或状态优先级动态排序</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" aria-labelledby="ag-ns-title-sidebarRecentSortBy" aria-describedby="ag-ns-desc-sidebarRecentSortBy" data-ag-ns-seg="sidebarRecentSortBy">
+            <button type="button" id="ag-ns-btn-recent-sort-last-active" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="last_active" data-value="last_active">最近活跃</button>
+            <button type="button" id="ag-ns-btn-recent-sort-created-at" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="created_at" data-value="created_at">最新创建</button>
+            <button type="button" id="ag-ns-btn-recent-sort-status-priority" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="status_priority" data-value="status_priority">状态优先</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="ag-ns-row-sidebar-recent-scope" class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div id="ag-ns-title-sidebarRecentScope" class="ag-ns-row-title">最近会话覆盖范围</div>
+          <div id="ag-ns-desc-sidebarRecentScope" class="ag-ns-row-desc">跨全部项目聚合，或仅展示当前工作区项目</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" aria-labelledby="ag-ns-title-sidebarRecentScope" aria-describedby="ag-ns-desc-sidebarRecentScope" data-ag-ns-seg="sidebarRecentScope">
+            <button type="button" id="ag-ns-btn-recent-scope-all" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="all" data-value="all">全部项目</button>
+            <button type="button" id="ag-ns-btn-recent-scope-current" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="current_project" data-value="current_project">仅当前项目</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="ag-ns-row-sidebar-recent-sync-filter-limit" class="ag-ns-row is-switch-row" data-switch-row="sidebarRecentSyncFilterLimit">
+        <div class="ag-ns-row-text">
+          <div id="ag-ns-title-sidebarRecentSyncFilterLimit" class="ag-ns-row-title">状态筛选同步截断前 N 条</div>
+          <div id="ag-ns-desc-sidebarRecentSyncFilterLimit" class="ag-ns-row-desc">激活顶部状态筛选条时自动启用「最近 N 条」截断，默认关闭</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span id="ag-ns-status-sidebarRecentSyncFilterLimit" class="ag-ns-switch-state" data-ag-ns-sw-status="sidebarRecentSyncFilterLimit" aria-live="polite" hidden></span>
+            <button type="button" id="ag-ns-sw-sidebarRecentSyncFilterLimit" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="sidebarRecentSyncFilterLimit" aria-labelledby="ag-ns-title-sidebarRecentSyncFilterLimit" aria-describedby="ag-ns-desc-sidebarRecentSyncFilterLimit"></button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -4882,7 +5796,7 @@ svg[hidden] {
       <div id="ag-ns-row-session-four-views-enabled" class="ag-ns-row is-switch-row" data-switch-row="sessionFourViewsEnabled">
         <div class="ag-ns-row-text">
           <div id="ag-ns-title-sessionFourViewsEnabled" class="ag-ns-row-title">会话内检视视图</div>
-          <div id="ag-ns-desc-sessionFourViewsEnabled" class="ag-ns-row-desc">在主会话标题下方显示对话、上下文解剖、请求流谱与完整工作台页签，关闭后完全回到原生界面</div>
+          <div id="ag-ns-desc-sessionFourViewsEnabled" class="ag-ns-row-desc">在主会话标题下方显示对话、时间线、完整工作台与 Swarm 页签，关闭后完全回到原生界面</div>
         </div>
         <div class="ag-ns-control">
           <div class="ag-ns-switch-wrap">
@@ -5155,6 +6069,19 @@ svg[hidden] {
         </div>
       </div>
 
+      <div id="ag-ns-row-code-block-quick-actions-enabled" class="ag-ns-row is-switch-row" data-switch-row="codeBlockQuickActionsEnabled">
+        <div class="ag-ns-row-text">
+          <div id="ag-ns-title-codeBlockQuickActionsEnabled" class="ag-ns-row-title" data-i18n="settings.codeBlockActions.title">代码块快捷操作按钮</div>
+          <div id="ag-ns-desc-codeBlockQuickActionsEnabled" class="ag-ns-row-desc" data-i18n="settings.codeBlockActions.desc">在聊天代码块头部集成另存为与用默认编辑器打开图标，关闭后立即隐藏</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span id="ag-ns-status-codeBlockQuickActionsEnabled" class="ag-ns-switch-state" data-ag-ns-sw-status="codeBlockQuickActionsEnabled" aria-live="polite" hidden></span>
+            <button type="button" id="ag-ns-sw-codeBlockQuickActionsEnabled" class="ag-ns-switch is-on" role="switch" aria-checked="true" data-ag-ns-switch="codeBlockQuickActionsEnabled" aria-labelledby="ag-ns-title-codeBlockQuickActionsEnabled" aria-describedby="ag-ns-desc-codeBlockQuickActionsEnabled"></button>
+          </div>
+        </div>
+      </div>
+
       <div id="ag-ns-row-turn-branch-enabled" class="ag-ns-row is-switch-row" data-switch-row="turnBranchEnabled">
         <div class="ag-ns-row-text">
           <div id="ag-ns-title-turnBranchEnabled" class="ag-ns-row-title">每轮消息分支到新聊天</div>
@@ -5352,7 +6279,7 @@ svg[hidden] {
           <div class="ag-ns-preset-item" data-preset-feature="sessionFourViews">
             <div class="ag-ns-preset-meta">
               <span id="ag-ns-preset-name-sessionFourViews" class="ag-ns-preset-name">会话内检视视图</span>
-              <span id="ag-ns-preset-desc-sessionFourViews" class="ag-ns-preset-desc">对话、上下文解剖、请求流谱与完整工作台</span>
+              <span id="ag-ns-preset-desc-sessionFourViews" class="ag-ns-preset-desc">对话、时间线、完整工作台与 Swarm</span>
             </div>
             <button type="button" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-preset-sw="sessionFourViews"></button>
           </div>
@@ -5896,6 +6823,19 @@ svg[hidden] {
             <option value="pl">Polski</option>
             <option value="nb-NO">Norsk bokmål</option>
           </select>
+        </div>
+      </div>
+
+      <div id="ag-ns-row-show-setting-version-tags" class="ag-ns-row is-switch-row" data-switch-row="showSettingVersionTags">
+        <div class="ag-ns-row-text">
+          <div id="ag-ns-title-showSettingVersionTags" class="ag-ns-row-title">设置项显示引入版本标签</div>
+          <div id="ag-ns-desc-showSettingVersionTags" class="ag-ns-row-desc">在每项设置名称下方显示该功能引入的版本号，方便直观区分新旧功能</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span id="ag-ns-status-showSettingVersionTags" class="ag-ns-switch-state" data-ag-ns-sw-status="showSettingVersionTags" aria-live="polite" hidden></span>
+            <button type="button" id="ag-ns-sw-showSettingVersionTags" class="ag-ns-switch is-on" role="switch" aria-checked="true" data-ag-ns-switch="showSettingVersionTags" aria-labelledby="ag-ns-title-showSettingVersionTags" aria-describedby="ag-ns-desc-showSettingVersionTags"></button>
+          </div>
         </div>
       </div>
     </div>
@@ -9832,6 +10772,31 @@ svg[hidden] {
               }
             } catch { }
           }
+          if (key === 'showSettingVersionTags') {
+            var vtWin = container.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null);
+            try {
+              var vtStore = (vtWin && vtWin.localStorage) || (typeof localStorage !== 'undefined' ? localStorage : null);
+              if (vtStore && typeof vtStore.setItem === 'function') {
+                vtStore.setItem(SETTING_VERSION_TAG_STORAGE_KEY, nextVal ? 'true' : 'false');
+              }
+            } catch { }
+            if (container._agNsLastSettings && typeof container._agNsLastSettings === 'object') {
+              container._agNsLastSettings.showSettingVersionTags = nextVal;
+            }
+            syncSettingVersionBadges(root, {
+              data: container._agNsLastRenderData || { settings: container._agNsLastSettings || {} },
+              showVersionTags: nextVal
+            });
+            try {
+              if (vtWin && typeof vtWin.dispatchEvent === 'function') {
+                var VtEvt = typeof vtWin.CustomEvent === 'function' ? vtWin.CustomEvent : (typeof CustomEvent === 'function' ? CustomEvent : null);
+                var vtEv = VtEvt
+                  ? new VtEvt('ag:setting-version-tags-toggle', { detail: { enabled: nextVal, source: 'settings-ui' } })
+                  : { type: 'ag:setting-version-tags-toggle', detail: { enabled: nextVal, source: 'settings-ui' } };
+                vtWin.dispatchEvent(vtEv);
+              }
+            } catch { }
+          }
           if (typeof cbs.onChange === 'function') {
             var swRet;
             try {
@@ -10226,6 +11191,49 @@ svg[hidden] {
       });
     }
 
+    var sidebarRecentLimitInp = byId(root, 'ag-ns-input-sidebarRecentLimit');
+    var sidebarRecentDec = byId(root, 'ag-ns-btn-sidebar-recent-dec');
+    var sidebarRecentInc = byId(root, 'ag-ns-btn-sidebar-recent-inc');
+    var applySidebarRecentLimitUi = function (rawVal, sourceEl, evType) {
+      var rawStr = String(rawVal ?? '').trim();
+      var n = rawStr === '' ? NaN : Number(rawStr);
+      if (!Number.isFinite(n)) n = 5;
+      var clamped = Math.max(1, Math.min(30, Math.round(n)));
+      if (sidebarRecentLimitInp) sidebarRecentLimitInp.value = String(clamped);
+      if (sidebarRecentDec) sidebarRecentDec.disabled = clamped <= 1;
+      if (sidebarRecentInc) sidebarRecentInc.disabled = clamped >= 30;
+      if (typeof cbs.onChange === 'function') {
+        cbs.onChange('sidebarRecentLimit', clamped, { sourceEl: sourceEl, eventType: evType });
+      }
+    };
+    if (sidebarRecentLimitInp) {
+      sidebarRecentLimitInp.addEventListener('input', function () {
+        var rawStr = String(sidebarRecentLimitInp.value ?? '').trim();
+        var v = rawStr === '' ? NaN : Number(rawStr);
+        if (Number.isFinite(v) && v >= 1 && v <= 30) {
+          applySidebarRecentLimitUi(v, sidebarRecentLimitInp, 'input');
+        }
+      });
+      sidebarRecentLimitInp.addEventListener('change', function () {
+        applySidebarRecentLimitUi(sidebarRecentLimitInp.value, sidebarRecentLimitInp, 'change');
+      });
+      sidebarRecentLimitInp.addEventListener('blur', function () {
+        applySidebarRecentLimitUi(sidebarRecentLimitInp.value, sidebarRecentLimitInp, 'blur');
+      });
+    }
+    if (sidebarRecentDec) {
+      sidebarRecentDec.addEventListener('click', function () {
+        var cur = Number(sidebarRecentLimitInp ? sidebarRecentLimitInp.value : 5);
+        applySidebarRecentLimitUi((Number.isFinite(cur) ? cur : 5) - 1, sidebarRecentDec, 'dec');
+      });
+    }
+    if (sidebarRecentInc) {
+      sidebarRecentInc.addEventListener('click', function () {
+        var cur = Number(sidebarRecentLimitInp ? sidebarRecentLimitInp.value : 5);
+        applySidebarRecentLimitUi((Number.isFinite(cur) ? cur : 5) + 1, sidebarRecentInc, 'inc');
+      });
+    }
+
     var toggleColorsBtn = byId(root, 'ag-ns-toggle-colors');
     var toggleColorsLabel = byId(root, 'ag-ns-toggle-colors-label');
     var colorsBody = byId(root, 'ag-ns-colors-body');
@@ -10555,6 +11563,7 @@ svg[hidden] {
     var status = data.status || {};
     var swFbMap = status.switchFeedback || {};
     container._agNsLastSettings = settings;
+    container._agNsLastRenderData = data;
 
     var syncSegSlider = function (group) {
       var ctrl = ensureLiquidGlassSegControl(group);
@@ -10662,6 +11671,8 @@ svg[hidden] {
     var isFullDisplayMode = settings.displayMode !== 'compact';
     var sidebarIconOff = settings.sidebarStatusIconEnabled === false;
     var sidebarFilterBarOff = sidebarIconOff || settings.sidebarStatusFilterBarEnabled === false;
+    var sidebarRecentOff = settings.sidebarRecentEnabled !== true;
+    var sidebarRecentDisabledHint = resolveLocalExtraCopy(settings.panelLanguage).sidebarRecentNeedEnabledHint;
     var composerOff = settings.showComposerBar === false;
     var turnFooterOff = settings.showTurnFooter === false;
     var autoQuotaOff = settings.autoQuotaRefreshEnabled === false;
@@ -10681,6 +11692,10 @@ svg[hidden] {
     applySubRowDisabled('ag-ns-row-sidebar-status-reserve-space', sidebarIconOff, nsT('ns.subDisabled.needSidebarIcon', null, 'Enable sidebar status icons first'));
     applySubRowDisabled('ag-ns-row-sidebar-status-filter-bar-enabled', sidebarIconOff, nsT('ns.subDisabled.needSidebarIcon', null, 'Enable sidebar status icons first'));
     applySubRowDisabled('ag-ns-row-sidebar-status-remember-filter', sidebarFilterBarOff, nsT('ns.subDisabled.needSidebarFilter', null, 'Enable sidebar status filter bar first'));
+    applySubRowDisabled('ag-ns-row-sidebar-recent-limit', sidebarRecentOff, sidebarRecentDisabledHint);
+    applySubRowDisabled('ag-ns-row-sidebar-recent-sort-by', sidebarRecentOff, sidebarRecentDisabledHint);
+    applySubRowDisabled('ag-ns-row-sidebar-recent-scope', sidebarRecentOff, sidebarRecentDisabledHint);
+    applySubRowDisabled('ag-ns-row-sidebar-recent-sync-filter-limit', sidebarRecentOff, sidebarRecentDisabledHint);
     applySubRowDisabled('ag-ns-row-composerBarAlign', composerOff, nsT('ns.radialBottombar.disabledHint', null, 'Bottom status bar is off'));
     applySubRowDisabled('ag-ns-row-bar-font-scale', composerOff && turnFooterOff, nsT('ns.radialBottombar.disabledHint', null, 'Bottom status bar is off'));
     applySubRowDisabled('ag-ns-row-footer-contrast', turnFooterOff, nsT('ns.subDisabled.needTurnFooter', null, 'Enable per-turn footer stats first'));
@@ -10739,6 +11754,9 @@ svg[hidden] {
           isOn = true;
         }
       }
+      if (swKey === 'showSettingVersionTags' && settings[swKey] === undefined) {
+        isOn = readShowSettingVersionTagsPref(root, settings);
+      }
       if (swKey === 'quotaAutoStartFive' && quotaWeeklyOff) isOn = false;
       if (swKey === 'nextPromptEnabled' && doesPredictionTouchGoogleDirectApi(settings) && settings.directBackupAccountQuotaQueryEnabled === false) {
         isOn = false;
@@ -10751,6 +11769,7 @@ svg[hidden] {
         || (swKey === 'sidebarStatusReserveSpace' && sidebarIconOff)
         || (swKey === 'sidebarStatusFilterBarEnabled' && sidebarIconOff)
         || (swKey === 'sidebarStatusRememberFilter' && sidebarFilterBarOff)
+        || (swKey === 'sidebarRecentSyncFilterLimit' && sidebarRecentOff)
         || ((swKey === 'rightPaneNativePopoverEntry' || swKey === 'rightPaneShowRecentTurns' || swKey === 'compactAutoOpenOverviewOnNewSession') && isFullDisplayMode);
       var effSwOn = isOn && !(swKey === 'perTurnQuotaStatsEnabled' && autoQuotaOff);
       if (nsOptMap && swKey && nsOptMap.has(swKey)) {
@@ -10796,6 +11815,7 @@ svg[hidden] {
         else if (swKey === 'shareButtonShowLabel') derivedHint = nsT('ns.subDisabled.needShareBtn', null, 'Share button is hidden');
         else if (swKey === 'sidebarStatusReserveSpace' || swKey === 'sidebarStatusFilterBarEnabled') derivedHint = nsT('ns.subDisabled.needSidebarIcon', null, 'Enable sidebar status icons first');
         else if (swKey === 'sidebarStatusRememberFilter') derivedHint = nsT('ns.subDisabled.needSidebarFilter', null, 'Enable sidebar status filter bar first');
+        else if (swKey === 'sidebarRecentSyncFilterLimit') derivedHint = sidebarRecentDisabledHint;
         else if (swKey === 'rightPaneNativePopoverEntry' || swKey === 'rightPaneShowRecentTurns' || swKey === 'compactAutoOpenOverviewOnNewSession') derivedHint = compactOnlyHint;
       }
       if (sw.disabled) {
@@ -11098,6 +12118,9 @@ svg[hidden] {
       setTextById('ag-ns-btn-topbar-usage-off', extraCopy.topbarUsageStyleOff);
       setTextById('ag-ns-title-showTopbarThemeSwitch', extraCopy.showTopbarThemeSwitchTitle);
       setTextById('ag-ns-desc-showTopbarThemeSwitch', extraCopy.showTopbarThemeSwitchDesc);
+      var versionTagCopy = resolveSettingVersionTagCopy(data.lang || settings.panelLanguage || 'zh-CN');
+      setTextById('ag-ns-title-showSettingVersionTags', versionTagCopy.title);
+      setTextById('ag-ns-desc-showSettingVersionTags', versionTagCopy.desc);
       setTextById('ag-ns-title-sessionFourViewsEnabled', extraCopy.sessionFourViewsTitle);
       setTextById('ag-ns-desc-sessionFourViewsEnabled', extraCopy.sessionFourViewsDesc);
       setTextById('ag-ns-title-profileHomeEnabled', extraCopy.profileHomeTitle);
@@ -11175,6 +12198,41 @@ svg[hidden] {
     setTextById('ag-ns-desc-sidebarStatusFilterBarEnabled', extraCopy.sidebarStatusFilterBarDesc);
     setTextById('ag-ns-title-sidebarStatusRememberFilter', extraCopy.sidebarStatusRememberFilterTitle);
     setTextById('ag-ns-desc-sidebarStatusRememberFilter', extraCopy.sidebarStatusRememberFilterDesc);
+    setTextById('ag-ns-title-sidebarRecentEnabled', extraCopy.sidebarRecentEnabledTitle);
+    setTextById('ag-ns-desc-sidebarRecentEnabled', extraCopy.sidebarRecentEnabledDesc);
+    setTextById('ag-ns-title-sidebarRecentLimit', extraCopy.sidebarRecentLimitTitle);
+    setTextById('ag-ns-desc-sidebarRecentLimit', extraCopy.sidebarRecentLimitDesc);
+    setTextById('ag-ns-unit-sidebarRecentLimit', extraCopy.sidebarRecentLimitUnit);
+    setTextById('ag-ns-title-sidebarRecentSortBy', extraCopy.sidebarRecentSortByTitle);
+    setTextById('ag-ns-desc-sidebarRecentSortBy', extraCopy.sidebarRecentSortByDesc);
+    setTextById('ag-ns-btn-recent-sort-last-active', extraCopy.sidebarRecentSortLastActive);
+    setTextById('ag-ns-btn-recent-sort-created-at', extraCopy.sidebarRecentSortCreatedAt);
+    setTextById('ag-ns-btn-recent-sort-status-priority', extraCopy.sidebarRecentSortStatusPriority);
+    setTextById('ag-ns-title-sidebarRecentScope', extraCopy.sidebarRecentScopeTitle);
+    setTextById('ag-ns-desc-sidebarRecentScope', extraCopy.sidebarRecentScopeDesc);
+    setTextById('ag-ns-btn-recent-scope-all', extraCopy.sidebarRecentScopeAll);
+    setTextById('ag-ns-btn-recent-scope-current', extraCopy.sidebarRecentScopeCurrentProject);
+    setTextById('ag-ns-title-sidebarRecentSyncFilterLimit', extraCopy.sidebarRecentSyncFilterTitle);
+    setTextById('ag-ns-desc-sidebarRecentSyncFilterLimit', extraCopy.sidebarRecentSyncFilterDesc);
+    var sbRecEnabledNow = settings.sidebarRecentEnabled === true;
+    var sbRecRawStr = settings.sidebarRecentLimit === undefined || settings.sidebarRecentLimit === null
+      ? ''
+      : String(settings.sidebarRecentLimit).trim();
+    var sbRecParsed = sbRecRawStr === '' ? NaN : Number(sbRecRawStr);
+    var sbRecLimitNow = Number.isFinite(sbRecParsed)
+      ? Math.max(1, Math.min(30, Math.round(sbRecParsed)))
+      : 5;
+    var sbRecLimitInp = byId(root, 'ag-ns-input-sidebarRecentLimit');
+    if (sbRecLimitInp) {
+      if (root.activeElement !== sbRecLimitInp && sbRecLimitInp.value !== String(sbRecLimitNow)) {
+        sbRecLimitInp.value = String(sbRecLimitNow);
+      }
+      sbRecLimitInp.disabled = !sbRecEnabledNow;
+    }
+    var sbRecDecBtn = byId(root, 'ag-ns-btn-sidebar-recent-dec');
+    var sbRecIncBtn = byId(root, 'ag-ns-btn-sidebar-recent-inc');
+    if (sbRecDecBtn) sbRecDecBtn.disabled = !sbRecEnabledNow || sbRecLimitNow <= 1;
+    if (sbRecIncBtn) sbRecIncBtn.disabled = !sbRecEnabledNow || sbRecLimitNow >= 30;
     setTextById('ag-ns-title-fileLinkContextMenuEnabled', extraCopy.fileLinkContextMenuTitle);
     setTextById('ag-ns-desc-fileLinkContextMenuEnabled', extraCopy.fileLinkContextMenuDesc);
     var rescueButton = byId(root, 'ag-ns-btn-panel-rescue');
@@ -12012,6 +13070,11 @@ svg[hidden] {
       });
     }
     // @ag-ide-exclude-end:config-backup-sync
+
+    syncSettingVersionBadges(root, {
+      data: data,
+      showVersionTags: readShowSettingVersionTagsPref(root, settings)
+    });
 
     if (data.toastMessage) showToast(root, data.toastMessage);
     if (nsScrollGuard && !container._agNsPendingLinkedFocus) {
@@ -16695,6 +17758,8 @@ svg[hidden] {
       }
     }
 
+    syncSettingVersionBadges(root, { data: data });
+
     if (data.toastMessage) showToast(root, data.toastMessage);
     restoreSettingsScrollGuard(acScrollGuard);
   }
@@ -17505,6 +18570,7 @@ svg[hidden] {
         cgToast._agCgToastTimer = setTimeout(function () { cgToast.hidden = true; }, 2400);
       }
     }
+    syncSettingVersionBadges(root, { data: data });
     restoreSettingsScrollGuard(cgScrollGuard);
   }
 
@@ -18037,6 +19103,15 @@ svg[hidden] {
         '简体中文', '繁體中文', 'English', '日本語', '한국어', 'Español', 'Français', 'Deutsch', 'Português', 'Italiano', 'Русский', 'Українська', 'العربية', 'हिन्दी', 'Bahasa Indonesia', 'Tiếng Việt', 'ไทย', 'Türkçe', 'Nederlands', 'Polski', 'Norsk bokmål', 'Norsk', 'Norwegian'
       ]
     });
+    var verTagSearchCopy = resolveSettingVersionTagCopy(opts.lang);
+    add({
+      id: 'appearance.showSettingVersionTags',
+      label: verTagSearchCopy.title,
+      description: verTagSearchCopy.desc,
+      subpage: 'appearance',
+      targetId: 'ag-ns-row-show-setting-version-tags',
+      keywords: ['version', 'tag', 'badge', 'new', 'since', 'introduced', '版本', '版本号', '版本标签', '引入版本', '新功能', '微标']
+    });
 
     add({
       id: 'topbar.mainCapsuleEnabled',
@@ -18202,6 +19277,46 @@ svg[hidden] {
       keywords: ['sidebar', 'remember filter', '记住侧栏状态筛选']
     });
     add({
+      id: 'cvSession.sidebarRecentEnabled',
+      label: extra.sidebarRecentEnabledTitle,
+      description: extra.sidebarRecentEnabledDesc,
+      subpage: 'session',
+      targetId: 'ag-ns-row-sidebar-recent-enabled',
+      keywords: ['sidebar', 'recent sessions', 'sliding window', 'auto pin', '最近会话', '滑窗', '自动淘汰', '自动置顶']
+    });
+    add({
+      id: 'cvSession.sidebarRecentLimit',
+      label: extra.sidebarRecentLimitTitle,
+      description: extra.sidebarRecentLimitDesc,
+      subpage: 'session',
+      targetId: 'ag-ns-row-sidebar-recent-limit',
+      keywords: ['sidebar', 'recent limit', 'top n', 'count', '最近会话数量', '显示条数', '最多显示']
+    });
+    add({
+      id: 'cvSession.sidebarRecentSortBy',
+      label: extra.sidebarRecentSortByTitle,
+      description: extra.sidebarRecentSortByDesc,
+      subpage: 'session',
+      targetId: 'ag-ns-row-sidebar-recent-sort-by',
+      keywords: ['sidebar', 'recent sort', 'last active', 'created', 'status priority', '最近活跃', '最新创建', '状态优先']
+    });
+    add({
+      id: 'cvSession.sidebarRecentScope',
+      label: extra.sidebarRecentScopeTitle,
+      description: extra.sidebarRecentScopeDesc,
+      subpage: 'session',
+      targetId: 'ag-ns-row-sidebar-recent-scope',
+      keywords: ['sidebar', 'recent scope', 'current project', 'all projects', '全部项目', '当前项目']
+    });
+    add({
+      id: 'cvSession.sidebarRecentSyncFilterLimit',
+      label: extra.sidebarRecentSyncFilterTitle,
+      description: extra.sidebarRecentSyncFilterDesc,
+      subpage: 'session',
+      targetId: 'ag-ns-row-sidebar-recent-sync-filter-limit',
+      keywords: ['sidebar', 'recent filter sync', 'status filter', '状态筛选联动', '同步截断']
+    });
+    add({
       id: 'cvSession.fileLinkContextMenuEnabled',
       label: extra.fileLinkContextMenuTitle,
       description: extra.fileLinkContextMenuDesc,
@@ -18300,6 +19415,14 @@ svg[hidden] {
       subpage: 'session',
       targetId: 'ag-ns-row-code-collapse-threshold',
       keywords: ['code block', 'threshold', 'lines', '12', '折叠行数', '代码块行数']
+    });
+    add({
+      id: 'cvSession.codeBlockQuickActionsEnabled',
+      label: tx('settings.codeBlockActions.title', 'Code block quick actions'),
+      description: tx('settings.codeBlockActions.desc', ''),
+      subpage: 'session',
+      targetId: 'ag-ns-row-code-block-quick-actions-enabled',
+      keywords: ['code block', 'save as', 'open editor', 'quick actions', '代码块', '另存为', '默认编辑器', '快捷操作']
     });
     add({
       id: 'cvSession.sidebarContextMenuMode',
@@ -19414,7 +20537,7 @@ svg[hidden] {
     return scored.map(function (s) { return s.entry; });
   }
 
-  return {
+  var exportedApi = {
     buildNativeSettingsPageCss,
     buildNativeSettingsPageHtml,
     doesPredictionTouchGoogleDirectApi,
@@ -19445,8 +20568,21 @@ svg[hidden] {
     buildPluginSettingsSearchIndex,
     getPluginSettingsSearchIndexCacheStats,
     clearPluginSettingsSearchIndexCacheForTest,
-    matchPluginSettingsSearch
+    matchPluginSettingsSearch,
+    SETTING_SINCE_VERSIONS,
+    normalizeSettingVersion,
+    isSettingNewInCurrentVersion,
+    resolveSettingSinceVersion,
+    syncSettingVersionBadges
   };
+  exportedApi.AGContextSettingsUI = exportedApi;
+  if (typeof globalThis !== 'undefined') {
+    globalThis.AGContextSettingsUI = exportedApi;
+  }
+  if (typeof window !== 'undefined') {
+    window.AGContextSettingsUI = exportedApi;
+  }
+  return exportedApi;
 })();
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -19480,6 +20616,12 @@ if (typeof module !== 'undefined' && module.exports) {
     buildPluginSettingsSearchIndex,
     getPluginSettingsSearchIndexCacheStats,
     clearPluginSettingsSearchIndexCacheForTest,
-    matchPluginSettingsSearch
+    matchPluginSettingsSearch,
+    SETTING_SINCE_VERSIONS,
+    normalizeSettingVersion,
+    isSettingNewInCurrentVersion,
+    resolveSettingSinceVersion,
+    syncSettingVersionBadges,
+    AGContextSettingsUI
   };
 }

@@ -1,48 +1,104 @@
-# v1.1.34
+# v1.1.38
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.34_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.34_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.34_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.34.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.38_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.38_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.38_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.38.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **应用内更新网页回退通道兼容新旧官方仓库别名 (#535)**. 在 `parseExpandedAssetsHtml`、`parseLatestReleaseHtml` 与 `parseReleasesAtom` 中统一采用 `OFFICIAL_REPO_ALIASES` 校验下载与标签路径, 修复当 GitHub REST API 限流回退至网页通道且旧仓库路径 301 重定向至 `elvisc06/antigravity-context-viewer` 时资产列表被误过滤为空的问题, 同时严格拒绝非受信任仓库与跨标签链接.
-- **CLI 伴侣进程 ACP/MCP 非交互管道零轮询省内存透传与 Antigravity 2.43.1 兼容验证**. 为 `meter-cli-companion` 新增非交互机器协议识别机制, 在 `acp`、`mcp`、`--version` 及无 TTY 管道调用下自动进入零轮询纯透传模式并停止无控制台 `cmd.exe /c title` 派生, 消除多并发 ACP 会话后台重复全盘扫描导致的内存膨胀; 同步完成针对最新 Antigravity `2.43.1` 客户端包的挂载与还原全链路兼容性核验, 继续优化整体流畅性与稳定性.
+- **会话批量管理原子回滚、跨进程文件锁与 120Hz Ctrl 扫动单帧合流**. 在批量删除与归档清理遇到 Windows 文件占用异常时自动从备份目录回滚已处理项并持久化撤销事务记录, 为批量元数据与会话状态读写接入跨进程文件锁合并; 将批量操作坞安全定位合流至单帧 `requestAnimationFrame` 以避免连续扫动时的同步布局回流, 并补齐最近会话行扫动兼容与剪贴板写入状态诚实反馈.
+- **存储清理中心受管路径安全护栏与 Antigravity 2.43.1 双窗格状态同步**. 恢复回收空间前校验受管 `brain` 目录归属并逐级拦截软链接与目录联接点, 支持跨进程 `mtimeMs` 缓存自动热重载与已移除会话残留键修剪; 对齐 `2.43.1` 双分屏焦点会话解析, 避免新建空白对话时误绑定首个大体积历史会话, 并补齐后台切回补偿刷新.
+- **左侧栏同帧共享 Fiber/Redux 提取缓存、子菜单键盘无障碍与超长会话代码块折叠加固**. 为侧栏状态与最近会话模块建立同帧共享上下文缓存以降低会话切换时的重复树遍历开销, 补齐最近会话配置菜单方向键导航、`Escape` 焦点归还与快捷置顶悬空菜单自动收起; 修复超长会话代码块容量淘汰时保留截断属性的问题, 支持 `2.43.1` 双分屏流式文本增长监测并完善工作步骤正体中文词表与切语言重译状态清理.
+- **额度自启动容错自愈、上下文解锁分桶缓存与原生安装器及 Swarm 看板 I/O 减负**. 为额度自启动状态存储增加坏文件备份隔离与熔断锁保留自愈, 补齐 `2.43.1` `shared_gemini_helium` 轻量探测权重映射, 将二进制解锁进程探测缓存按归一化目标路径独立分桶并补齐 PE32+ 边界守卫; 将原生延迟恢复轮询改为轻量写锁探测并扩展子目录核心资产完整性校验, 同时为大体积 Swarm `board.jsonl` 引入尾部窗口流式读取与协作拓扑唯一节点 ID 选型, 继续优化整体流畅性与稳定性.
 
 ### 致谢
 
-- 感谢社区贡献者 NekomiyaRinko 提交 PR #535.
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1134-en">
+<details id="v1138-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.34_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.34_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.34_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.34.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.38_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.38_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.38_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.38.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Web Fallback Release Parsers Aligned with `OFFICIAL_REPO_ALIASES` (#535)**. Updated `parseExpandedAssetsHtml`, `parseLatestReleaseHtml`, and `parseReleasesAtom` to validate against `OFFICIAL_REPO_ALIASES`, ensuring in-app web-channel fallback updates resolve all 10 release assets cleanly across 301 redirects to `elvisc06/antigravity-context-viewer` while rejecting untrusted repositories.
-- **Zero-Poll Headless CLI Companion Passthrough & Antigravity 2.43.1 Verification**. Switched `meter-cli-companion` into zero-poll passive passthrough for `acp`, `mcp`, and non-TTY pipe invocations without spawning headless `cmd.exe /c title` processes, eliminating multi-session memory bloat alongside full compatibility verification on Antigravity `2.43.1` and continued performance and stability optimizations.
+- **Atomic Session Batch Rollback, Cross-Process File Locking & 120Hz Sweep Coalescing**. Added automatic backup rollback and durable rescue transaction records when Windows file locks interrupt batch deletion or archival cleanup, wrapped batch metadata commits in cross-process file locks, coalesced dock positioning into a single `requestAnimationFrame` during high-refresh `Ctrl` sweep selection, and aligned recent-session row sweeping and clipboard feedback.
+- **Storage Cleanup Center Managed-Path Guards & Antigravity 2.43.1 Split-Pane Sync**. Enforced managed `brain` root validation, ancestor symlink/junction rejection, and idempotent restore markers in storage vault recovery alongside `mtimeMs` cache hot-reloading, while aligning `2.43.1` focused split-pane conversation resolution so blank chats stay unbound instead of falling back to the largest historical session.
+- **Shared Sidebar Fiber/Redux Extraction Cache, Submenu Keyboard A11y & Long-Session Code Collapse Hardening**. Added a single-frame shared host sidebar context cache across status and recent-session controllers, added arrow-key cycling and `Escape` focus restoration to the recent-sessions submenu plus dangling menu cleanup in quick-pin, restored full code visibility when LRU capacity prunes older blocks beyond 600 items, and expanded Traditional Chinese work-step localization.
+- **Self-Healing Quota Autostart State, Bucketed Context-Unlock Cache & Installer/Swarm I/O Reduction**. Added corrupt-state quarantine recovery and `2.43.1` `shared_gemini_helium` minimal-model ranking in Quota Autostart, bucketed language-server process caches by normalized binary path with PE32+ bounds guards, switched deferred ASAR recovery polling to lightweight write-handle lock probes, and added tail-window streaming for large Swarm `board.jsonl` boards with unique collaboration node IDs and continued performance and stability optimizations.
 
 ### Credits
 
-- Thanks to community contributor NekomiyaRinko for PR #535.
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.38 - 2026-12-25
+
+### 简体中文
+- 加固会话批量管理 `EBUSY` 原子回滚、跨进程文件锁合并及 120Hz `Ctrl` 扫动单帧布局合流与最近会话行兼容.
+- 增强存储清理中心受管 `brain` 目录与软链安全校验、跨进程 `mtimeMs` 缓存热重载及 2.43.1 双分屏焦点会话同步.
+- 建立左侧栏多模块同帧共享 Fiber/Redux 提取缓存, 补齐最近会话子菜单键盘无障碍, 修复超长会话代码块容量淘汰截断残留并完善工作步骤正体中文词库.
+- 升级额度自启动损坏状态自愈与 2.43.1 `Helium` 轻量探测选型、上下文解锁按路径分桶缓存、原生安装器轻量文件锁探测及大体积 Swarm 看板尾部流式读取并继续优化.
+
+### English
+- Hardened atomic backup rollback, cross-process file locking, and single-frame 120Hz `Ctrl` sweep positioning in Session Batch Manager.
+- Enforced managed `brain` path and symlink guards, `mtimeMs` cache hot-reloading, and Antigravity 2.43.1 focused split-pane session resolution in Storage Cleanup Center.
+- Added single-frame shared Fiber/Redux sidebar extraction caching, recent-sessions submenu keyboard navigation, LRU code-block collapse cleanup, and Traditional Chinese work-step localization.
+- Improved Quota Autostart state self-healing and `Helium` pool probing, bucketed Context Unlock process caching, lightweight deferred ASAR lock probing, and tail-window Swarm `board.jsonl` streaming with continued optimizations.
+
+## v1.1.37 - 2026-12-25
+
+### 简体中文
+- 加固多账号自动切号单飞锁与切号提交纪元防回滚, 支持 Antigravity 2.43.1 `helium`/`carbon` 独立池规则持久化, 并支持 `hostGuard` 双模共存健康状态对齐与文件锁释放后自动追新升级.
+- 修复外部模型 SSE 流式输入计费覆盖与中断归账、Keepalive 断流错误帧闭合、多档分组思考模型快切 `Off` 及 2.43.1 `Gemini Helium` 子代理槽位推断.
+- 优化热力图、账单中心与模型测速擂台的跨年/夏令时日期分桶准确性及 120Hz 悬停单帧合流防同步回流.
+- 完善双分屏会话导出与 2.43.1 `CORTEX_STEP_TYPE_*` 结构化消息及压缩摘要导出、轮次分支观察器短路、项目记忆双分屏与 `Esc` 草稿保护及继续优化.
+
+### English
+- Hardened multi-account auto-switch single-flight locking, switch-commit epoch guards, Antigravity 2.43.1 independent pool rule persistence, and lock-safe `hostGuard` version catch-up upgrades.
+- Fixed external model SSE input-usage preservation and abort accounting, keepalive error-frame closure, grouped thinking `Off` quick-switching, and `Gemini Helium` subagent slot inference.
+- Improved cross-year/DST calendar accuracy and 120Hz hover frame coalescing across Heatmap, Usage Billing Center, and Model Speed Arena.
+- Enhanced split-pane session export and 2.43.1 `CORTEX_STEP_TYPE_*` structured step/compaction export, Turn Branch observer filtering, and Project Memory split-pane and `Esc` draft protection with continued optimizations.
+
+## v1.1.36 - 2026-12-25
+
+### 简体中文
+- 精简顶栏为「对话 | 时间线 | 完整工作台 | Swarm | ...」一体化胶囊（移除上下文解剖与请求流谱页签并将右侧更多按钮收进同一胶囊）, 修复 Antigravity 2.43.1 更新重启（`--updated`）后原生 `sidecar` 与 `hostGuard` 守护共存自动装回.
+- 新增社区讨论编辑器 `Ctrl+V` 粘贴剪贴板图片、文件拖放与本地选图自动上传并即时渲染预览与跟帖图片, 保留 HTTPS 链接输入兜底.
+- 优化 macOS 120Hz 思考流期间悬浮层毛玻璃合成降载与光效 30fps 节流稳帧以降低 GPU 占用; 为应用内更新新增 GitHub API 限流提示与按版本标签直拼下载兜底, 修复 Linux `relaunchDesktopHost` 代理脚本换行拼接并强化 `custom-models.js` 等 sidecar 依赖清单门禁.
+- 补齐 Antigravity 2.43.1 `Gemini Helium` (`m556`-`m559`) 计价与精简主力池识别、跨周期额度重置分段归因、账本单条损坏记录容错与 SQLite 账号分区同步、Windows 实体滚轮 3D 国旗语言步进及继续优化.
+
+### English
+- Streamlined the session topbar into a unified `Chat | Timeline | Full Studio | Swarm | ...` capsule and fixed native `sidecar` + `hostGuard` post-update (`--updated`) auto-recovery coexistence on Antigravity 2.43.1.
+- Added direct `Ctrl+V` clipboard paste, drag-and-drop, and file-picker image uploads with live preview and thread rendering in Community discussions.
+- Reduced macOS 120Hz thinking-state GPU usage via streaming `backdrop-filter` calming and 30fps glow throttling, added rate-limit guidance and deterministic tag asset URL fallbacks for in-app updates, fixed Linux `relaunchDesktopHost` POSIX newline joining, and enforced mandatory sidecar dependency manifest checks.
+- Completed Antigravity 2.43.1 `Gemini Helium` (`m556`-`m559`) pricing and compact pool matching, two-segment quota reset attribution, single-record ledger fault isolation with SQLite partition syncing, and Windows line-mode mouse wheel stepping on the 3D flag roller with continued optimizations.
+
+## v1.1.35 - 2026-12-25
+
+### 简体中文
+- 新增左侧栏「最近会话」Top-N 动态滑窗与原生自定义菜单融合 (#538 / PR #539), 升级批量管理 3 模式 `Ctrl`/左键扫动连续多选与键帽微动画引导, 重构存储清理中心圆角主题复选框并消除统计卡单字孤行折行.
+- 严格隔离提问导航浮条与最大化底部 `Ask anything` 浮动框防跨页穿透, 落地窄留白 `16x40px` 贴边拉耳自动折叠与无滞留归位 (#540 / PR #541)、书签星标动态会话绑定 (#536 / PR #537)、收藏星一次性永久引导及代码块原生头部快捷操作与安全打开门禁 (#542 / PR #543).
+- 修复全景看板框选详情抽屉紧贴当前视口右侧消除下方黑洞, 为全部设置项标注真实引入版本号与动态 `New` 角标, 统一全局缓存命中率公式并在 Antigravity 2.43.1 下加固 `acv-native` `FILE_SHARE_DELETE`、16 MiB 有界流式读取、macOS 启动器与继续优化.
+
+### English
+- Added the sidebar Recent Sessions top-N sliding window (#538 / PR #539), 3-mode `Ctrl`/drag sweep multi-select with compact keycap hint in Batch Manage, and theme-aligned custom checkboxes in Storage Cleanup.
+- Isolated chat-only floating nav and maximized composer from standalone pages, added `16x40px` edge-ear prose-gutter auto-collapse (#540 / PR #541), dynamic bookmark star session binding (#536 / PR #537), one-time persistent star guidance, and native `.md-code-surface` header code-block quick actions with safe snippet opening (#542 / PR #543).
+- Anchored range-selection inspector drawers to the active viewport right edge, added per-setting introduced version tags and auto-expiring `New` badges, unified cache hit-rate formulas, and hardened `acv-native` `FILE_SHARE_DELETE` and 16 MiB bounded JSONL streaming on Antigravity 2.43.1 with continued optimizations.
 
 ## v1.1.34 - 2026-12-24
 
