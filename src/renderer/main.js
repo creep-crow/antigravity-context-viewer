@@ -48397,6 +48397,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return nextActive;
   }
 
+  function setStarBadgeHideCornerProgressFromUi(nextHide) {
+    const hide = Boolean(nextHide);
+    applyStarBadgeState({ hideCornerProgress: hide }, { isPatch: true, persist: true });
+    return hide;
+  }
+
+  function toggleStarBadgeHeaderPromptFromUi() {
+    return setStarBadgeHideCornerProgressFromUi(!starBadgeState.hideCornerProgress);
+  }
+
   function jumpToStarBadgeClaimFromUi(opts = {}) {
     const from = String(opts?.from || 'appearance-theme');
     starBadgeReturnSource = { from };
@@ -48466,7 +48476,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       onOpenRepo: () => openGithubRepo(),
       onVerify: (p) => void verifyStarBadgeFromUi(p),
       onOneClickStar: () => void verifyStarBadgeFromUi({ oneClick: true }),
-      onToggleTheme: () => toggleFounderGoldThemeFromUi()
+      onToggleTheme: () => toggleFounderGoldThemeFromUi(),
+      onDismiss: () => setStarBadgeHideCornerProgressFromUi(true)
     });
     starBadgePanelCtrl.render(starBadgeState, {
       oneClickStarAvailable: starBadgeOneClickAvailable,
@@ -49734,7 +49745,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (res?.ok && !res.canceled && !res.empty && typeof res.content === 'string') {
           const fallbackName = res.format === 'json' ? 'request-ledger.json' : 'request-ledger.csv';
           const mimeType = res.mimeType || (res.format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8');
-          triggerExportBlobDownload(res.content, res.suggestedFilename || fallbackName, mimeType);
+          const ok = triggerExportBlobDownload(res.content, res.suggestedFilename || fallbackName, mimeType);
+          if (!ok) {
+            return { ok: false, error: 'blob_download_failed' };
+          }
         }
         return res;
       }
@@ -55126,6 +55140,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           toggleFounderGoldThemeFromUi();
           return;
         }
+        if (actionName === 'starBadgeToggleHeaderPrompt') {
+          toggleStarBadgeHeaderPromptFromUi();
+          return;
+        }
         if (actionName === 'starBadgeOpenRepo') {
           openGithubRepo();
           return;
@@ -58016,6 +58034,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         onOpenQuickIssue: () => openQuickSubmitComposer('issue'),
         onOpenQuickPr: () => openQuickSubmitComposer('pr'),
         onOneClickStar: () => void verifyStarBadgeFromUi({ oneClick: true }),
+        onDismissStarBadge: () => setStarBadgeHideCornerProgressFromUi(true),
         onOpenStarSettings: () => {
           hostSettingsCtrl?.openHostSettingsPage?.({
             page: 'settings',
@@ -76370,7 +76389,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const isSilent = Boolean(meta.silent) && !isManual;
     const myGen = ++quotaRequestGeneration;
     const myAccountEpoch = quotaAccountEpoch;
-    const expectedAccountScopeKey = quotaState.accountScopeKey || null;
+    const explicitTargetScopeSources = new Set(['post_switch_sync', 'account_scope_switch', 'post_switch_verify']);
+    const expectedAccountScopeKey = (typeof meta.expectedAccountScopeKey === 'string' && meta.expectedAccountScopeKey.trim())
+      ? meta.expectedAccountScopeKey.trim()
+      : (explicitTargetScopeSources.has(reqSource) ? (quotaState.accountScopeKey || null) : null);
 
     if (quotaScanFloorTimer) {
       clearTimeout(quotaScanFloorTimer);
@@ -76523,12 +76545,28 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           (p.forceRefreshSent === true && p.forceRefreshApplied === false && !p.errorKind)
         )
       );
+      const isNonLiveCachePayload = (p) => Boolean(
+        p && (
+          p.fromCacheOnly === true ||
+          p.cacheHit === true ||
+          p.dataFreshness === 'auto_quota_gated_cache' ||
+          p.dataFreshness === 'collector_ttl_cache' ||
+          p.dataFreshness === 'backoff_cached'
+        )
+      );
       const isIdentityRejectedPayload = (p) => Boolean(
         p && (
           p.accountIdentityMismatch === true ||
           p.identityVerified === false ||
           p.errorKind === 'account_mismatch' ||
-          p.errorKind === 'unverified_account'
+          p.errorKind === 'unverified_account' ||
+          (
+            isNonLiveCachePayload(p) &&
+            quotaState.accountScopeKey &&
+            quotaState.accountScopeKey !== 'anonymous' &&
+            p.accountScopeKey &&
+            p.accountScopeKey !== quotaState.accountScopeKey
+          )
         )
       );
       const isHostCacheFallback = isHostCacheFallbackPayload(payload);
@@ -80284,6 +80322,10 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       requestGeneration: quotaRequestGeneration,
       committedGeneration: quotaCommittedGeneration,
       accountEpoch: quotaAccountEpoch,
+      accountScopeKey: quotaState.accountScopeKey,
+      error: quotaState.error,
+      errorKind: quotaState.errorKind,
+      dataFreshness: quotaState.dataFreshness,
       snapshot: quotaState.snapshot
     }),
     openTopLayerDirectApiModalForTest: (opts = {}) => openTopLayerDirectApiModal(opts),
