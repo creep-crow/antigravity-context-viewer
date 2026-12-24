@@ -222,6 +222,7 @@
               <svg class="fsp-mu" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
               <input id="fsp-q" class="fsp-q" type="search" autocomplete="off"
                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fsp-qpop"
+                aria-label="搜文件/提示词/Skill/命令 (/)" data-i18n-aria="fsp.search.placeholder"
                 placeholder="搜文件/提示词/Skill/命令 (/)" data-i18n-placeholder="fsp.search.placeholder" />
               <button id="fsp-qclear" class="fsp-qclear" type="button" title="清除" data-i18n-title="fsp.reset" aria-label="清除" data-i18n-aria="fsp.reset">×</button>
             </div>
@@ -1428,7 +1429,7 @@
                   <input id="color-panelBg" class="color-picker" type="color" value="#181818"
                     data-i18n-aria="settings.colors.panelBg" aria-label="面板背景色" />
                   <button id="swatch-panelBg" class="color-swatch-btn" type="button" data-color-slot="panelBg"
-                    data-color-label="面板与菜单背景色" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
+                    data-color-label="面板与菜单背景色" data-i18n-color-label="settings.colors.panelBg" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
                   <button id="reset-panelBg" class="color-reset-btn" type="button" data-mode="auto"
                     data-i18n="colors.followTheme">跟随主题</button>
                 </div>
@@ -1439,7 +1440,7 @@
                   <input id="color-ringUsed" class="color-picker" type="color" value="#e6e6eb"
                     data-i18n-aria="settings.colors.ringUsed" aria-label="上下文圆环已用部分颜色" />
                   <button id="swatch-ringUsed" class="color-swatch-btn" type="button" data-color-slot="ringUsed"
-                    data-color-label="圆环已用部分" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
+                    data-color-label="圆环已用部分" data-i18n-color-label="settings.colors.ringUsed" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
                   <button id="reset-ringUsed" class="color-reset-btn" type="button" data-mode="auto"
                     data-i18n="colors.followTheme">跟随主题</button>
                 </div>
@@ -1450,7 +1451,7 @@
                   <input id="color-ringTrack" class="color-picker" type="color" value="#52525b"
                     data-i18n-aria="settings.colors.ringTrack" aria-label="圆环轨道颜色" />
                   <button id="swatch-ringTrack" class="color-swatch-btn" type="button" data-color-slot="ringTrack"
-                    data-color-label="圆环轨道" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
+                    data-color-label="圆环轨道" data-i18n-color-label="settings.colors.ringTrack" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
                   <button id="reset-ringTrack" class="color-reset-btn" type="button" data-mode="auto"
                     data-i18n="colors.followTheme">跟随主题</button>
                 </div>
@@ -1461,7 +1462,7 @@
                   <input id="color-contextText" class="color-picker" type="color" value="#ececef"
                     data-i18n-aria="settings.colors.contextText" aria-label="上下文用量文字颜色" />
                   <button id="swatch-contextText" class="color-swatch-btn" type="button" data-color-slot="contextText"
-                    data-color-label="上下文用量文字" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
+                    data-color-label="上下文用量文字" data-i18n-color-label="settings.colors.contextText" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
                   <button id="reset-contextText" class="color-reset-btn" type="button" data-mode="auto"
                     data-i18n="colors.followTheme">跟随主题</button>
                 </div>
@@ -1472,7 +1473,7 @@
                   <input id="color-speedText" class="color-picker" type="color" value="#38bdf8"
                     data-i18n-aria="settings.colors.speedText" aria-label="输出速度颜色" />
                   <button id="swatch-speedText" class="color-swatch-btn" type="button" data-color-slot="speedText"
-                    data-color-label="输出速度" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
+                    data-color-label="输出速度" data-i18n-color-label="settings.colors.speedText" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
                   <button id="reset-speedText" class="color-reset-btn" type="button" data-mode="auto"
                     data-i18n="colors.followTheme">跟随主题</button>
                 </div>
@@ -1483,7 +1484,7 @@
                   <input id="color-tokenTotal" class="color-picker" type="color" value="#3274f6"
                     data-i18n-aria="settings.colors.tokenTotal" aria-label="累计 token 用量颜色" />
                   <button id="swatch-tokenTotal" class="color-swatch-btn" type="button" data-color-slot="tokenTotal"
-                    data-color-label="累计 token 用量" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
+                    data-color-label="累计 token 用量" data-i18n-color-label="settings.colors.tokenTotal" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
                   <button id="reset-tokenTotal" class="color-reset-btn" type="button" data-mode="auto"
                     data-i18n="colors.followTheme">跟随主题</button>
                 </div>
@@ -1494,7 +1495,7 @@
                   <input id="color-tokenAccent" class="color-picker" type="color" value="#38bdf8"
                     data-i18n-aria="settings.colors.tokenAccent" aria-label="其他 token 指标颜色" />
                   <button id="swatch-tokenAccent" class="color-swatch-btn" type="button" data-color-slot="tokenAccent"
-                    data-color-label="其他 token 指标" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
+                    data-color-label="其他 token 指标" data-i18n-color-label="settings.colors.tokenAccent" data-i18n-title="colors.swatchTitle" title="点击打开颜色选取器"></button>
                   <button id="reset-tokenAccent" class="color-reset-btn" type="button" data-mode="auto"
                     data-i18n="colors.followTheme">跟随主题</button>
                 </div>
@@ -1928,7 +1929,7 @@
             </div>
           </div>
           <div style="min-width:0">
-            <label style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
+            <label for="input-custom-acq-name" style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
               data-i18n="plan.form.acqCustomLabel">自定义活动 / 合作方名称</label>
             <input id="input-custom-acq-name" class="ag-sub-input" type="text" placeholder="选填，如 Pixel 11 Pro 赠送"
               data-i18n-placeholder="plan.form.acqCustomPh"
@@ -1988,7 +1989,7 @@
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px">
           <div style="min-width:0">
-            <label style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
+            <label for="input-custom-country" style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
               data-i18n="plan.form.countryLabel">账号所在地区 · 仅本地记录</label>
             <input id="input-custom-country" class="ag-sub-input" type="text" placeholder="例如 US 美国"
               data-i18n-placeholder="plan.form.countryPh" title="仅作为本地显示记录，不修改实际 Google 账号"
@@ -1996,14 +1997,14 @@
               style="width:100%;font-size:11px;padding:4px 6px;box-sizing:border-box;background:var(--ag-bg-input);border:1px solid var(--ag-border-subcard);border-radius:4px;color:var(--ag-text-primary)">
           </div>
           <div style="min-width:0">
-            <label style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
+            <label for="input-custom-region" style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
               data-i18n="plan.form.regionLabel">订阅国家 · 购买与结算地区</label>
             <input id="input-custom-region" class="ag-sub-input" type="text" placeholder="例如 KR 韩国 或 AU 澳大利亚"
               data-i18n-placeholder="plan.form.regionPh" title="实际购买或支付订阅所在的国家或地区" data-i18n-title="plan.region.title"
               style="width:100%;font-size:11px;padding:4px 6px;box-sizing:border-box;background:var(--ag-bg-input);border:1px solid var(--ag-border-subcard);border-radius:4px;color:var(--ag-text-primary)">
           </div>
           <div style="min-width:0">
-            <label style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
+            <label for="input-custom-paid" style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
               data-i18n="plan.form.currencyLabel">订阅币种与实付金额</label>
             <div style="display:flex;gap:4px;align-items:center">
               <select id="select-custom-currency" title="订阅计价与结算币种" data-i18n-title="plan.currency.title"
@@ -2094,7 +2095,7 @@
           </div>
         </div>
         <div style="margin-bottom:6px">
-          <label style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
+          <label for="input-custom-note" style="font-size:10px;color:var(--ag-text-muted);display:block;margin-bottom:2px"
             data-i18n="plan.form.noteLabel">补充说明备注</label>
           <input id="input-custom-note" class="ag-sub-input" type="text" placeholder="例如：Pixel 11 Pro 赠送 6 个月 / 家庭拼车"
             data-i18n-placeholder="plan.form.notePh"
@@ -2330,9 +2331,9 @@
         </div>
         <div class="model-usage-nav-btns">
           <button id="btn-model-win-prev" class="heat-nav-btn" type="button" title="查看更早区间"
-            data-i18n-title="modelsUsage.prevTitle">‹</button>
+            data-i18n-title="modelsUsage.prevTitle" aria-label="查看更早区间" data-i18n-aria="modelsUsage.prevTitle">‹</button>
           <button id="btn-model-win-next" class="heat-nav-btn" type="button" title="查看更新区间"
-            data-i18n-title="modelsUsage.nextTitle" disabled>›</button>
+            data-i18n-title="modelsUsage.nextTitle" aria-label="查看更新区间" data-i18n-aria="modelsUsage.nextTitle" disabled>›</button>
         </div>
       </div>
 
@@ -2479,10 +2480,10 @@
               data-i18n="tokens.heat.firstUsePlaceholder">首次使用：--</span>
             <div class="heat-win-nav">
               <button id="h-page-prev" class="heat-nav-btn" type="button" title="查看更早的 12 个月窗口"
-                data-i18n-title="tokens.heat.prevTitle" disabled>‹</button>
+                data-i18n-title="tokens.heat.prevTitle" aria-label="查看更早的 12 个月窗口" data-i18n-aria="tokens.heat.prevTitle" disabled>‹</button>
               <span id="h-win-range">--</span>
               <button id="h-page-next" class="heat-nav-btn" type="button" title="查看更新的 12 个月窗口"
-                data-i18n-title="tokens.heat.nextTitle" disabled>›</button>
+                data-i18n-title="tokens.heat.nextTitle" aria-label="查看更新的 12 个月窗口" data-i18n-aria="tokens.heat.nextTitle" disabled>›</button>
             </div>
           </div>
           <div class="heat-tabs" id="heat-tabs-bar" role="tablist" aria-label="热力图统计周期"
@@ -2545,19 +2546,19 @@
               title="点击任一色块单独修改该档位颜色，或点击文字展开设置" data-i18n-title="tokens.heat.legendTitle">
               <span data-i18n="tokens.heat.less">少</span>
               <button id="heat-leg-0" class="heat-leg-swatch" type="button" data-color-slot="heatLvl0"
-                data-color-label="色阶第 1 档（少/无用量）" title="第 1 档（少/无用量）：点击单独修改此格颜色"
+                data-color-label="色阶第 1 档（少/无用量）" data-i18n-color-label="colors.lvl0" title="第 1 档（少/无用量）：点击单独修改此格颜色"
                 data-i18n-title="colors.lvl0Title"></button>
               <button id="heat-leg-1" class="heat-leg-swatch" type="button" data-color-slot="heatLvl1"
-                data-color-label="色阶第 2 档（低用量）" title="第 2 档（低用量）：点击单独修改此格颜色"
+                data-color-label="色阶第 2 档（低用量）" data-i18n-color-label="colors.lvl1" title="第 2 档（低用量）：点击单独修改此格颜色"
                 data-i18n-title="colors.lvl1Title"></button>
               <button id="heat-leg-2" class="heat-leg-swatch" type="button" data-color-slot="heatLvl2"
-                data-color-label="色阶第 3 档（中等用量）" title="第 3 档（中等用量）：点击单独修改此格颜色"
+                data-color-label="色阶第 3 档（中等用量）" data-i18n-color-label="colors.lvl2" title="第 3 档（中等用量）：点击单独修改此格颜色"
                 data-i18n-title="colors.lvl2Title"></button>
               <button id="heat-leg-3" class="heat-leg-swatch" type="button" data-color-slot="heatLvl3"
-                data-color-label="色阶第 4 档（高用量）" title="第 4 档（高用量）：点击单独修改此格颜色"
+                data-color-label="色阶第 4 档（高用量）" data-i18n-color-label="colors.lvl3" title="第 4 档（高用量）：点击单独修改此格颜色"
                 data-i18n-title="colors.lvl3Title"></button>
               <button id="heat-leg-4" class="heat-leg-swatch" type="button" data-color-slot="heatLvl4"
-                data-color-label="色阶第 5 档（多/峰值用量）" title="第 5 档（多/峰值用量）：点击单独修改此格颜色"
+                data-color-label="色阶第 5 档（多/峰值用量）" data-i18n-color-label="colors.lvl4" title="第 5 档（多/峰值用量）：点击单独修改此格颜色"
                 data-i18n-title="colors.lvl4Title"></button>
               <span data-i18n="tokens.heat.more">多</span>
             </div>
@@ -2760,6 +2761,7 @@
           <div class="csi-archives-toolbar">
             <span class="csi-subhdr" data-i18n="tokens.insights.archivesTitle">会话档案卡片流</span>
             <input id="csi-archive-search" class="tl-filter-input" type="text" placeholder="搜索会话标题或工作区…"
+              aria-label="搜索会话标题或工作区…" data-i18n-aria="tokens.insights.searchPh"
               data-i18n-placeholder="tokens.insights.searchPh">
             <div id="csi-workspace-filters" class="csi-workspace-filters"></div>
             <div id="csi-archive-sorts" class="ctx-segmented" role="group">
@@ -2792,19 +2794,19 @@
       data-i18n-title="cp.eyedropperTitle"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.8 2.8 2.4 2.4a1.2 1.2 0 0 1 0 1.7l-1.3 1.3-2.4-2.4 1.3-1.3a1.2 1.2 0 0 1 1.7 0Z"></path><path d="M8.6 4.9 3.2 10.3l-.7 3.2 3.2-.7 5.4-5.4"></path></svg><span data-i18n="cp.eyedropper">取色</span></button>
     <div class="cp-presets" id="cp-presets">
       <button class="cp-preset-dot" type="button" data-cp-hex="#ef4444" style="background:#ef4444"
-        title="#EF4444"></button>
+        title="#EF4444" aria-label="Red (#EF4444)"></button>
       <button class="cp-preset-dot" type="button" data-cp-hex="#f97316" style="background:#f97316"
-        title="#F97316"></button>
+        title="#F97316" aria-label="Orange (#F97316)"></button>
       <button class="cp-preset-dot" type="button" data-cp-hex="#eab308" style="background:#eab308"
-        title="#EAB308"></button>
+        title="#EAB308" aria-label="Yellow (#EAB308)"></button>
       <button class="cp-preset-dot" type="button" data-cp-hex="#22c55e" style="background:#22c55e"
-        title="#22C55E"></button>
+        title="#22C55E" aria-label="Green (#22C55E)"></button>
       <button class="cp-preset-dot" type="button" data-cp-hex="#06b6d4" style="background:#06b6d4"
-        title="#06B6D4"></button>
+        title="#06B6D4" aria-label="Cyan (#06B6D4)"></button>
       <button class="cp-preset-dot" type="button" data-cp-hex="#3b82f6" style="background:#3b82f6"
-        title="#3B82F6"></button>
+        title="#3B82F6" aria-label="Blue (#3B82F6)"></button>
       <button class="cp-preset-dot" type="button" data-cp-hex="#38bdf8" style="background:#38bdf8"
-        title="#38BDF8"></button>
+        title="#38BDF8" aria-label="Sky Blue (#38BDF8)"></button>
     </div>
   </div>
   <div class="cp-stage">

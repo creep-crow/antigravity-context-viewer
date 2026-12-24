@@ -86,6 +86,45 @@
     return true;
   }
 
+  function syncToggleButtonState(btn, state) {
+    if (!btn) return;
+    const normalized = state === 'on' || state === 'warn' ? state : 'off';
+    setAttrIfChanged(btn, 'data-state', normalized);
+    setAttrIfChanged(btn, 'aria-pressed', normalized === 'on' ? 'true' : (normalized === 'warn' ? 'mixed' : 'false'));
+  }
+
+  function bindTablistKeyboard(tablistEl, getTabs, onActivate) {
+    if (!tablistEl || typeof tablistEl.addEventListener !== 'function') return;
+    if (tablistEl.dataset && tablistEl.dataset.a11yTablistBound === '1') return;
+    if (tablistEl.dataset) tablistEl.dataset.a11yTablistBound = '1';
+    tablistEl.addEventListener('keydown', (e) => {
+      const tabs = typeof getTabs === 'function' ? getTabs() : [];
+      if (!tabs.length) return;
+      const targetTab = e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[role="tab"]')
+        : e.target;
+      const curIdx = tabs.indexOf(targetTab);
+      if (curIdx < 0) return;
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') {
+        nextIdx = (curIdx + 1) % tabs.length;
+      } else if (e.key === 'ArrowLeft') {
+        nextIdx = (curIdx - 1 + tabs.length) % tabs.length;
+      } else if (e.key === 'Home') {
+        nextIdx = 0;
+      } else if (e.key === 'End') {
+        nextIdx = tabs.length - 1;
+      } else {
+        return;
+      }
+      e.preventDefault();
+      const nextTab = tabs[nextIdx];
+      if (!nextTab) return;
+      if (typeof onActivate === 'function') onActivate(nextTab);
+      if (typeof nextTab.focus === 'function') nextTab.focus();
+    });
+  }
+
   function setStyleIfChanged(el, prop, nextVal) {
     if (!el || !el.style) return false;
     const str = String(nextVal ?? '');
@@ -399,6 +438,14 @@
       return pane.querySelectorAll('.cv-models > details [name="enabled"]:checked').length;
     }
 
+    function getProviderTabIds(key) {
+      const safe = String(key || 'tab').replace(/[^a-zA-Z0-9_-]/g, '-');
+      return {
+        tabId: `cv-provider-tab-${safe}`,
+        paneId: `cv-provider-pane-${safe}`
+      };
+    }
+
     function switchProviderTab(nextKey) {
       if (!list) return;
       const panes = Array.from(list.querySelectorAll(':scope > .cv-tab-pane'));
@@ -417,6 +464,7 @@
           const active = btn.dataset.tabTarget === targetKey;
           btn.classList.toggle('is-active', active);
           btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.setAttribute('tabindex', active ? '0' : '-1');
         }
       }
     }
@@ -441,10 +489,17 @@
       const panes = Array.from(list.querySelectorAll(':scope > .cv-tab-pane'));
       for (const pane of panes) {
         const key = pane.dataset.tabKey;
+        const { tabId, paneId } = getProviderTabIds(key);
+        pane.id = paneId;
+        pane.setAttribute('role', 'tabpanel');
+        pane.setAttribute('aria-labelledby', tabId);
         const btn = document.createElement('button');
         btn.type = 'button';
+        btn.id = tabId;
         btn.className = 'cv-tab-pill';
         btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-controls', paneId);
+        btn.setAttribute('tabindex', '-1');
         btn.dataset.tabTarget = key;
         const iconHolder = node(btn, 'span');
         const brandKey = ['openai', 'deepseek', 'claude'].includes(key) ? key : 'custom';
@@ -460,6 +515,13 @@
         btn.onclick = () => switchProviderTab(key);
         tabsBar.append(btn);
       }
+      bindTablistKeyboard(
+        tabsBar,
+        () => Array.from(tabsBar.querySelectorAll('.cv-tab-pill[role="tab"]')),
+        (tabBtn) => {
+          if (tabBtn?.dataset?.tabTarget) switchProviderTab(tabBtn.dataset.tabTarget);
+        }
+      );
       updateProviderTabCounts();
       if (!activeProviderTab || !panes.some((p) => p.dataset.tabKey === activeProviderTab)) {
         const withActiveModels = panes.find((p) => p.dataset.tabKey !== 'custom' && countPaneItems(p.dataset.tabKey) > 0)
@@ -484,6 +546,7 @@
       if (preset) {
         card.dataset.preset = preset.preset;
         card.dataset.tabKey = preset.preset;
+        card.setAttribute('role', 'tabpanel');
       }
       if (p.deepseek) card.dataset.deepseek = '1';
       if (p.id) card.dataset.saved = '1';
@@ -1017,6 +1080,7 @@
       }
       custom = node(list, 'div', '', 'cv-provider cv-custom-group cv-tab-pane');
       custom.dataset.tabKey = 'custom';
+      custom.setAttribute('role', 'tabpanel');
       customEmptyHint = i18nNode(custom, 'div', 'sidecar.cm.emptyCustomHint', 'No custom providers yet. Add a compatible endpoint below.', 'cv-empty-hint');
       for (const p of config.providers.filter((x) => !x.preset)) {
         addProvider(p);
@@ -1634,7 +1698,7 @@
     setTextIfChanged(els.subtitle, st('sidecar.subtitle', null, 'Context & quota monitor'));
 
     setTextIfChanged(els.toggleDualBtn, isDual ? st('sidecar.switchSidebarOnly', null, 'Sidebar only') : st('sidecar.enableHostUi', null, 'Enable main window UI'));
-    setAttrIfChanged(els.toggleDualBtn, 'data-state', isDual ? (cdpOk ? 'on' : 'warn') : 'off');
+    syncToggleButtonState(els.toggleDualBtn, isDual ? (cdpOk ? 'on' : 'warn') : 'off');
     setTextIfChanged(els.dualDesc, isDual
       ? (cdpOk
         ? st('sidecar.hostMountedDesc', { n: winCnt })
@@ -1697,7 +1761,7 @@
 
     const proxyMod = snap?.modules?.data?.modules?.proxy || {};
     setTextIfChanged(els.toggleProxyBtn, proxyMod.enabled ? st('sidecar.on') : st('sidecar.off'));
-    setAttrIfChanged(els.toggleProxyBtn, 'data-state', proxyMod.enabled ? 'on' : 'off');
+    syncToggleButtonState(els.toggleProxyBtn, proxyMod.enabled ? 'on' : 'off');
     if (document.activeElement !== els.proxyUrlInput && proxyMod.proxyUrl && els.proxyUrlInput.value !== proxyMod.proxyUrl) {
       els.proxyUrlInput.value = proxyMod.proxyUrl;
     }
@@ -1750,10 +1814,10 @@
     setTextIfChanged(els.toggleCcBtn, ccRunning
       ? st('sidecar.on')
       : (ccTempPaused ? st('sidecar.ctxProxyPaused', null, 'Paused') : st('sidecar.off')));
-    setAttrIfChanged(els.toggleCcBtn, 'data-state', ccRunning ? 'on' : (ccTempPaused ? 'warn' : 'off'));
+    syncToggleButtonState(els.toggleCcBtn, ccRunning ? 'on' : (ccTempPaused ? 'warn' : 'off'));
     const ccAutoRebind = Boolean(cc.savedAutoRebind ?? cc.autoRebind);
     setTextIfChanged(els.toggleCcRebindBtn, ccAutoRebind ? st('sidecar.on') : st('sidecar.off'));
-    setAttrIfChanged(els.toggleCcRebindBtn, 'data-state', ccAutoRebind ? 'on' : 'off');
+    syncToggleButtonState(els.toggleCcRebindBtn, ccAutoRebind ? 'on' : 'off');
     const savedStar = cc.savedOverrides?.['*'] ?? cc.overrides?.['*'] ?? '';
     if (document.activeElement !== els.ccLimitInput) {
       if (savedStar !== '' && els.ccLimitInput.value !== String(savedStar)) {

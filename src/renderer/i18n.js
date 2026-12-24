@@ -6952,7 +6952,13 @@ function applyStaticPanelTranslations(rootNode = shadow) {
       if (item.titleKey) setAttrIfDiff(node, 'title', t(item.titleKey));
       if (item.ariaKey) setAttrIfDiff(node, 'aria-label', t(item.ariaKey));
       if (item.ariaLabelKey) setAttrIfDiff(node, 'aria-label', t(item.ariaLabelKey));
-      if (item.colorLabelKey) setAttrIfDiff(node, 'data-color-label', t(item.colorLabelKey));
+      if (item.colorLabelKey) {
+        const colorLabel = t(item.colorLabelKey);
+        setAttrIfDiff(node, 'data-color-label', colorLabel);
+        if (!item.ariaKey && !item.ariaLabelKey && !(typeof node.getAttribute === 'function' && node.getAttribute('aria-labelledby'))) {
+          setAttrIfDiff(node, 'aria-label', colorLabel);
+        }
+      }
       if (item.placeholderKey) setAttrIfDiff(node, 'placeholder', t(item.placeholderKey));
       if (item.labelKey) setAttrIfDiff(node, 'label', t(item.labelKey));
       if (item.tooltipKey) setAttrIfDiff(node, 'data-tooltip', t(item.tooltipKey));
@@ -6989,7 +6995,13 @@ function applyStaticPanelTranslations(rootNode = shadow) {
   }
   for (const node of rootNode.querySelectorAll('[data-i18n-color-label]')) {
     const key = node.getAttribute('data-i18n-color-label');
-    if (key) setAttrIfDiff(node, 'data-color-label', t(key));
+    if (key) {
+      const colorLabel = t(key);
+      setAttrIfDiff(node, 'data-color-label', colorLabel);
+      if (!node.getAttribute('data-i18n-aria') && !node.getAttribute('data-i18n-aria-label') && !node.getAttribute('aria-labelledby')) {
+        setAttrIfDiff(node, 'aria-label', colorLabel);
+      }
+    }
   }
   for (const node of rootNode.querySelectorAll('[data-i18n-placeholder]')) {
     const key = node.getAttribute('data-i18n-placeholder');
