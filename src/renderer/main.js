@@ -48397,6 +48397,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return nextActive;
   }
 
+  function setStarBadgeHideCornerProgressFromUi(nextHide) {
+    const hide = Boolean(nextHide);
+    applyStarBadgeState({ hideCornerProgress: hide }, { isPatch: true, persist: true });
+    return hide;
+  }
+
+  function toggleStarBadgeHeaderPromptFromUi() {
+    return setStarBadgeHideCornerProgressFromUi(!starBadgeState.hideCornerProgress);
+  }
+
   function jumpToStarBadgeClaimFromUi(opts = {}) {
     const from = String(opts?.from || 'appearance-theme');
     starBadgeReturnSource = { from };
@@ -48466,7 +48476,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       onOpenRepo: () => openGithubRepo(),
       onVerify: (p) => void verifyStarBadgeFromUi(p),
       onOneClickStar: () => void verifyStarBadgeFromUi({ oneClick: true }),
-      onToggleTheme: () => toggleFounderGoldThemeFromUi()
+      onToggleTheme: () => toggleFounderGoldThemeFromUi(),
+      onDismiss: () => setStarBadgeHideCornerProgressFromUi(true)
     });
     starBadgePanelCtrl.render(starBadgeState, {
       oneClickStarAvailable: starBadgeOneClickAvailable,
@@ -55129,6 +55140,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           toggleFounderGoldThemeFromUi();
           return;
         }
+        if (actionName === 'starBadgeToggleHeaderPrompt') {
+          toggleStarBadgeHeaderPromptFromUi();
+          return;
+        }
         if (actionName === 'starBadgeOpenRepo') {
           openGithubRepo();
           return;
@@ -58019,6 +58034,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         onOpenQuickIssue: () => openQuickSubmitComposer('issue'),
         onOpenQuickPr: () => openQuickSubmitComposer('pr'),
         onOneClickStar: () => void verifyStarBadgeFromUi({ oneClick: true }),
+        onDismissStarBadge: () => setStarBadgeHideCornerProgressFromUi(true),
         onOpenStarSettings: () => {
           hostSettingsCtrl?.openHostSettingsPage?.({
             page: 'settings',
