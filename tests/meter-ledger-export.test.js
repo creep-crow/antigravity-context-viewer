@@ -569,3 +569,434 @@ test('5. Usage & Billing Center buildUsageHistoryExport generates valid CSV and 
   assert.equal(parsed.days.length, 7);
   assert.ok(Array.isArray(parsed.rows) && parsed.rows.length > 0);
 });
+
+function extractFunctionSource(source, signature) {
+  const start = source.indexOf(signature);
+  assert.ok(start >= 0, `Could not find "${signature}" in src/renderer/main.js`);
+  const parenStart = source.indexOf('(', start);
+  assert.ok(parenStart >= 0, `Could not find parameter list for "${signature}"`);
+  let parenDepth = 0;
+  let paramEnd = -1;
+  for (let i = parenStart; i < source.length; i++) {
+    if (source[i] === '(') parenDepth += 1;
+    else if (source[i] === ')') {
+      parenDepth -= 1;
+      if (parenDepth === 0) {
+        paramEnd = i;
+        break;
+      }
+    }
+  }
+  assert.ok(paramEnd >= 0, `Could not find end of parameter list for "${signature}"`);
+  const braceStart = source.indexOf('{', paramEnd);
+  assert.ok(braceStart >= 0, `Could not find opening brace for "${signature}"`);
+  let depth = 0;
+  let inSingle = false;
+  let inDouble = false;
+  let inTemplate = false;
+  let escaped = false;
+  for (let i = braceStart; i < source.length; i++) {
+    const ch = source[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (inSingle) {
+      if (ch === '\\') escaped = true;
+      else if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === '\\') escaped = true;
+      else if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inTemplate) {
+      if (ch === '\\') escaped = true;
+      else if (ch === '`') inTemplate = false;
+      continue;
+    }
+    if (ch === "'") inSingle = true;
+    else if (ch === '"') inDouble = true;
+    else if (ch === '`') inTemplate = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  assert.fail(`Unbalanced braces while extracting "${signature}"`);
+}
+
+function createLightweightMockDom() {
+  class MockClassList {
+    constructor(el) { this.el = el; this.set = new Set(); }
+    add(...cls) { cls.forEach((c) => c && this.set.add(c)); this.sync(); }
+    remove(...cls) { cls.forEach((c) => this.set.delete(c)); this.sync(); }
+    toggle(c, force) {
+      if (force === true) this.set.add(c);
+      else if (force === false) this.set.delete(c);
+      else if (this.set.has(c)) this.set.delete(c);
+      else this.set.add(c);
+      this.sync();
+      return this.set.has(c);
+    }
+    contains(c) { return this.set.has(c); }
+    sync() { this.el._className = Array.from(this.set).join(' '); }
+    setFromString(s) {
+      this.set = new Set(String(s || '').split(/\s+/).filter(Boolean));
+      this.el._className = Array.from(this.set).join(' ');
+    }
+  }
+  function matchSimple(el, sel) {
+    let rem = sel;
+    const attrRe = /\[([^\]=]+)(?:="([^"]*)")?\]/g;
+    let m;
+    while ((m = attrRe.exec(sel)) !== null) {
+      const [, attr, expected] = m;
+      const actual = el.getAttribute(attr);
+      if (actual == null) return false;
+      if (expected !== undefined && actual !== expected) return false;
+      rem = rem.replace(m[0], '');
+    }
+    const idM = rem.match(/#([\w-]+)/);
+    if (idM) {
+      if (el.id !== idM[1]) return false;
+      rem = rem.replace(idM[0], '');
+    }
+    for (const cm of rem.matchAll(/\.([\w-]+)/g)) {
+      if (!el.classList.contains(cm[1])) return false;
+      rem = rem.replace(cm[0], '');
+    }
+    const tag = rem.trim();
+    if (tag && tag !== '*' && el.tagName.toLowerCase() !== tag.toLowerCase()) return false;
+    return true;
+  }
+  function matchSingle(el, sel) {
+    if (!sel) return false;
+    const parts = sel.split(/\s+/).filter(Boolean);
+    if (parts.length > 1) {
+      if (!matchSimple(el, parts[parts.length - 1])) return false;
+      let cur = el.parentNode;
+      for (let i = parts.length - 2; i >= 0; i--) {
+        while (cur && !matchSimple(cur, parts[i])) cur = cur.parentNode;
+        if (!cur) return false;
+        cur = cur.parentNode;
+      }
+      return true;
+    }
+    return matchSimple(el, sel);
+  }
+  class MockNode {
+    constructor(tag, doc, nodeType = 1) {
+      this.tagName = String(tag || '').toUpperCase();
+      this.nodeType = nodeType;
+      this.ownerDocument = doc;
+      this.parentElement = null;
+      this.parentNode = null;
+      this.children = [];
+      this.attrs = new Map();
+      this.listeners = new Map();
+      this.style = {};
+      this._className = '';
+      this.classList = new MockClassList(this);
+      this._textContent = '';
+      this.hidden = false;
+      this.disabled = false;
+      this.title = '';
+      this.scrollTop = 0;
+      this.scrollHeight = 1000;
+      this.clientHeight = 500;
+      this.clientWidth = 1200;
+      this.shadowRoot = null;
+      this.host = null;
+      this.clicked = false;
+    }
+    get id() { return this.attrs.get('id') || ''; }
+    set id(v) { this.attrs.set('id', String(v || '')); }
+    get className() { return this._className; }
+    set className(v) { this.classList.setFromString(v); }
+    get textContent() {
+      if (this.children.length === 0) return this._textContent;
+      return this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this.children = [];
+      this._textContent = v == null ? '' : String(v);
+    }
+    get firstChild() { return this.children[0] || null; }
+    get lastElementChild() { return this.children[this.children.length - 1] || null; }
+    setAttribute(k, v) { this.attrs.set(k, String(v)); }
+    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+    removeAttribute(k) { this.attrs.delete(k); }
+    attachShadow() {
+      const sh = new MockNode('#shadow-root', this.ownerDocument, 11);
+      sh.host = this;
+      this.shadowRoot = sh;
+      return sh;
+    }
+    getRootNode() {
+      let cur = this;
+      while (cur.parentNode) cur = cur.parentNode;
+      return cur;
+    }
+    getBoundingClientRect() { return { width: this.clientWidth, height: this.clientHeight, top: 0, left: 0 }; }
+    appendChild(child) {
+      if (!child) return child;
+      if (child.nodeType === 11 && !child.host) {
+        for (const ch of child.children.slice()) this.appendChild(ch);
+        child.children = [];
+        return child;
+      }
+      if (child.parentNode && child.parentNode !== this) {
+        const idx = child.parentNode.children.indexOf(child);
+        if (idx >= 0) child.parentNode.children.splice(idx, 1);
+      }
+      child.parentNode = this;
+      child.parentElement = this.nodeType === 1 ? this : null;
+      this.children.push(child);
+      return child;
+    }
+    insertBefore(newNode, refNode) {
+      if (!refNode) return this.appendChild(newNode);
+      const idx = this.children.indexOf(refNode);
+      if (idx < 0) return this.appendChild(newNode);
+      newNode.parentNode = this;
+      newNode.parentElement = this.nodeType === 1 ? this : null;
+      this.children.splice(idx, 0, newNode);
+      return newNode;
+    }
+    replaceChildren(...nodes) {
+      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
+      this.children = [];
+      for (const n of nodes) this.appendChild(n);
+    }
+    remove() {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      this.parentNode = null;
+      this.parentElement = null;
+    }
+    contains(node) {
+      let cur = node;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+    focus() { this.ownerDocument.activeElement = this; }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+      this.listeners.get(type).add(fn);
+    }
+    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    dispatchEvent(ev) {
+      const event = {
+        type: ev.type,
+        key: ev.key,
+        target: ev.target || this,
+        stopped: false,
+        defaultPrevented: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.stopped = true; },
+        composedPath() {
+          const p = [];
+          let cur = this.target;
+          while (cur) { p.push(cur); cur = cur.parentNode || cur.host || null; }
+          return p;
+        }
+      };
+      let cur = this;
+      while (cur && !event.stopped) {
+        for (const fn of Array.from(cur.listeners.get(event.type) || [])) fn(event);
+        cur = cur.parentNode;
+      }
+      return !event.defaultPrevented;
+    }
+    click() {
+      if (this.disabled) return;
+      this.clicked = true;
+      this.dispatchEvent({ type: 'click', target: this });
+    }
+    matches(selector) {
+      return String(selector).split(',').map((s) => s.trim()).some((sel) => matchSingle(this, sel));
+    }
+    querySelectorAll(selector) {
+      const out = [];
+      const walk = (n) => {
+        for (const ch of n.children) {
+          if (ch.matches(selector)) out.push(ch);
+          walk(ch);
+        }
+      };
+      walk(this);
+      return out;
+    }
+    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  }
+  const docListeners = new Map();
+  const createdAnchors = [];
+  const doc = {
+    nodeType: 9,
+    activeElement: null,
+    head: null,
+    body: null,
+    createElement(tag) {
+      const node = new MockNode(tag, doc, 1);
+      if (String(tag || '').toLowerCase() === 'a') createdAnchors.push(node);
+      return node;
+    },
+    createElementNS(_ns, tag) { return new MockNode(tag, doc, 1); },
+    createDocumentFragment() { return new MockNode('#fragment', doc, 11); },
+    getElementById(id) { return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`); },
+    addEventListener(t, fn) {
+      if (!docListeners.has(t)) docListeners.set(t, new Set());
+      docListeners.get(t).add(fn);
+    },
+    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    dispatchEvent(ev) {
+      for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev);
+    }
+  };
+  doc.head = new MockNode('head', doc, 1);
+  doc.body = new MockNode('body', doc, 1);
+  return { doc, win: { navigator: { clipboard: { writeText: async () => {} } } }, createdAnchors };
+}
+
+test('6. browser request-ledger export returns blob_download_failed when URL.createObjectURL throws and prevents success toast', async () => {
+  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
+  const triggerSrc = extractFunctionSource(mainSrc, 'function triggerExportBlobDownload(');
+  const bridgeSrc = extractFunctionSource(mainSrc, 'async function invokeLedgerExportBridge(');
+  const requestsTable = require('../src/renderer/requests-table.js');
+  const reqSortDropdown = require('../src/renderer/req-sort-dropdown.js');
+
+  const { doc, win, createdAnchors } = createLightweightMockDom();
+  let shouldThrowBlobUrl = true;
+  const revokedUrls = [];
+  const serverResponse = {
+    ok: true,
+    canceled: false,
+    empty: false,
+    count: 1,
+    format: 'csv',
+    content: '\uFEFFtimestamp,callId\n1760000000000,call-browser-1\n',
+    suggestedFilename: 'request-ledger.csv',
+    mimeType: 'text/csv;charset=utf-8'
+  };
+
+  const sandbox = {
+    window: {},
+    document: doc,
+    Blob,
+    URL: {
+      createObjectURL() {
+        if (shouldThrowBlobUrl) throw new Error('createObjectURL_blocked');
+        return 'blob:mock-ledger-csv';
+      },
+      revokeObjectURL(url) {
+        revokedUrls.push(url);
+      }
+    },
+    setTimeout(fn) {
+      fn();
+      return 0;
+    },
+    hasLiveHttpBridge: () => true,
+    hasLiveRouteCapability: (route) => route === '/export-ledger',
+    postLiveHttpEndpoint: async (route) => {
+      assert.equal(route, '/export-ledger');
+      return { ...serverResponse };
+    },
+    String,
+    Number
+  };
+  vm.runInNewContext(`${triggerSrc}\n${bridgeSrc}\nthis.invokeLedgerExportBridge = invokeLedgerExportBridge;`, sandbox);
+
+  const box = doc.createElement('div');
+  doc.body.appendChild(box);
+  let lastExportResult = null;
+  let exportSettled = null;
+
+  const table = requestsTable.createRequestsTable(box, {
+    document: doc,
+    window: win,
+    sortDropdownMod: reqSortDropdown,
+    initialWidth: 1200,
+    getRecords: () => [
+      {
+        callId: 'call-browser-1',
+        cascadeId: 'sess-browser-1',
+        sessionTitle: 'Browser export test',
+        timestamp: Date.UTC(2026, 9, 10, 12, 0, 0),
+        source: 'desktop',
+        model: 'claude-sonnet-4-5',
+        accountScopeKey: 'browser@example.com',
+        inputTokens: 500,
+        cacheReadTokens: 200,
+        outputTokens: 100,
+        totalTokens: 800,
+        durationSec: 1.5,
+        status: 'final',
+        outcomeStatus: 'success'
+      }
+    ],
+    calculateCost: () => ({ isPriced: true, costUSD: 0.01 }),
+    onExport: async (exportOpts) => {
+      const res = await sandbox.invokeLedgerExportBridge({
+        mode: 'ledger',
+        format: exportOpts?.format === 'json' ? 'json' : 'csv',
+        status: exportOpts?.status || 'all',
+        source: exportOpts?.source || 'all',
+        accountScopeKey: exportOpts?.accountScopeKey || 'all',
+        sortBy: exportOpts?.sortBy || 'time_desc'
+      });
+      lastExportResult = res;
+      if (exportSettled) exportSettled(res);
+      return res;
+    }
+  });
+
+  try {
+    const exportBtn = table.shadow.querySelector('[data-rt-action="export"]');
+    const csvOption = table.shadow.querySelector('[data-rt-export="csv"]');
+    const toastEl = table.shadow.querySelector('.rt-toast-bar');
+    assert.ok(exportBtn && csvOption && toastEl, 'export controls and toast bar must exist');
+
+    // Case 1: URL.createObjectURL throws -> must return blob_download_failed and show error toast (not success toast)
+    shouldThrowBlobUrl = true;
+    const failDone = new Promise((resolve) => { exportSettled = resolve; });
+    exportBtn.click();
+    csvOption.click();
+    await failDone;
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.deepEqual({ ...lastExportResult }, { ok: false, error: 'blob_download_failed' });
+    assert.equal(createdAnchors.length, 0, 'no download anchor should be created when createObjectURL throws');
+    assert.equal(toastEl.classList.contains('is-visible'), true, 'toast must be visible');
+    assert.equal(toastEl.classList.contains('is-err'), true, 'failure must show error toast');
+    assert.equal(toastEl.classList.contains('is-ok'), false, 'failure must NOT show success toast');
+    assert.ok(toastEl.textContent.includes('blob_download_failed'), `error toast should include blob_download_failed, got: ${toastEl.textContent}`);
+
+    // Case 2: URL.createObjectURL succeeds -> returns server ok response, clicks download link, shows success toast
+    shouldThrowBlobUrl = false;
+    const okDone = new Promise((resolve) => { exportSettled = resolve; });
+    exportBtn.click();
+    csvOption.click();
+    await okDone;
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(lastExportResult.ok, true);
+    assert.equal(lastExportResult.count, 1);
+    assert.equal(createdAnchors.length, 1);
+    assert.equal(createdAnchors[0].clicked, true);
+    assert.equal(createdAnchors[0].download, 'request-ledger.csv');
+    assert.deepEqual(revokedUrls, ['blob:mock-ledger-csv']);
+    assert.equal(toastEl.classList.contains('is-visible'), true);
+    assert.equal(toastEl.classList.contains('is-ok'), true, 'successful blob download should show success toast');
+    assert.equal(toastEl.classList.contains('is-err'), false);
+  } finally {
+    table.destroy();
+  }
+});
