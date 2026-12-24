@@ -2091,6 +2091,20 @@ ${sharedTierBadgeCss}
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
 }
+.sa-pop-count.is-partial-history {
+  border-color: color-mix(in srgb, #f59e0b 55%, var(--sa-border));
+  color: var(--sa-text);
+}
+.sa-pop-partial-warn {
+  margin: 0 10px 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, #f59e0b 45%, var(--sa-border));
+  background: color-mix(in srgb, #f59e0b 12%, var(--sa-surface));
+  color: var(--sa-text);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
 
 /* 列表独立滑动高亮胶囊：约束在可滚动列表容器内，避免遮挡顶部标题或底部操作区 */
 .sa-menu-surface {
@@ -3018,6 +3032,7 @@ ${sharedTierBadgeCss}
       <span id="ag-sa-pop-count" class="sa-pop-count">0</span>
     </span>
   </div>
+  <div id="ag-sa-pop-partial-warn" class="sa-pop-partial-warn" data-partial-history="false" role="status" hidden></div>
   <div id="ag-sa-surface" class="sa-menu-surface">
     <div id="ag-sa-top-actions" class="sa-top-actions" style="padding:4px 6px 2px;">
       <button id="ag-sa-act-profile" class="sa-action" type="button" role="menuitem" data-om-profile-entry="sidebar-menu">
@@ -4032,7 +4047,7 @@ ${sharedTierBadgeCss}
       hasFeedbackAction: Boolean(lastActionFeedbackAction),
       lang: t('sidebarAccount.quickSwitch'),
       uiLang: lastLang,
-      activeUsageUsd: activeUsage ? [Number(activeUsage.rolling7dApiCostUsd || 0).toFixed(2), Number(activeUsage.totalApiCostUsd || 0).toFixed(2)] : null,
+      activeUsageUsd: activeUsage ? [Number(activeUsage.rolling7dApiCostUsd || 0).toFixed(2), Number(activeUsage.totalApiCostUsd || 0).toFixed(2), Boolean(activeUsage.partialHistory), String(activeUsage.coldArchiveError || '')] : null,
       planBadge: [planInfo.text, planInfo.visualTier, planInfo.specKey, Boolean(planInfo.isPaid), matPrefs.platinumPreset, matPrefs.goldPreset],
       dualQuota: [
         dualQuota.hasAny,
@@ -4255,6 +4270,15 @@ ${sharedTierBadgeCss}
     const actAdd = getPopEl('ag-sa-act-add');
     if (actAdd && actAdd.disabled !== busy) actAdd.disabled = busy;
     const popApiValEl = getPopEl('ag-sa-pop-api-val');
+    const popPartialWarnEl = getPopEl('ag-sa-pop-partial-warn');
+    const activePartialHistory = Boolean(activeAcc && activeUsage?.partialHistory);
+    const activeColdErr = activePartialHistory ? String(activeUsage?.coldArchiveError || '') : '';
+    const popPartialWarnText = activePartialHistory
+      ? t('accountsPage.partialHistoryWarning', { file: 'pricing_ledger_v1.cold-archive.sqlite' })
+      : '';
+    const popPartialWarnTip = (activePartialHistory && activeColdErr)
+      ? t('accountsPage.partialHistoryTooltip', { file: 'pricing_ledger_v1.cold-archive.sqlite', error: activeColdErr })
+      : popPartialWarnText;
     if (popApiValEl) {
       const d7 = Number(activeUsage?.rolling7dApiCostUsd || 0);
       const tot = Number(activeUsage?.totalApiCostUsd || 0);
@@ -4262,13 +4286,24 @@ ${sharedTierBadgeCss}
       const saveUsd = Number(activeUsage?.cacheSavingsUsd || 0);
       if (activeAcc && (d7 > 0 || tot > 0)) {
         const fmtUsd = (v) => (v >= 100 ? `$${Math.round(v)}` : `$${v.toFixed(1).replace(/\.0$/, '')}`);
-        popApiValEl.textContent = `7D ≈${fmtUsd(d7)} · ${fmtUsd(tot)}`;
-        popApiValEl.title = `Cycle ≈${fmtUsd(cyc)} · 7D ≈${fmtUsd(d7)} · Total ≈${fmtUsd(tot)}${saveUsd > 0.01 ? ` · Cache saved ≈${fmtUsd(saveUsd)}` : ''}`;
+        const partialBadgeTxt = activePartialHistory ? ` · ${t('accountsPage.partialHistoryBadge')}` : '';
+        popApiValEl.textContent = `7D ≈${fmtUsd(d7)} · ${fmtUsd(tot)}${partialBadgeTxt}`;
+        popApiValEl.title = `Cycle ≈${fmtUsd(cyc)} · 7D ≈${fmtUsd(d7)} · Total ≈${fmtUsd(tot)}${saveUsd > 0.01 ? ` · Cache saved ≈${fmtUsd(saveUsd)}` : ''}${popPartialWarnTip ? ` · ${popPartialWarnTip}` : ''}`;
+        popApiValEl.classList?.toggle?.('is-partial-history', activePartialHistory);
+        popApiValEl.setAttribute?.('data-partial-history', activePartialHistory ? 'true' : 'false');
         popApiValEl.hidden = false;
       } else {
         popApiValEl.title = '';
+        popApiValEl.classList?.toggle?.('is-partial-history', false);
+        popApiValEl.setAttribute?.('data-partial-history', 'false');
         popApiValEl.hidden = true;
       }
+    }
+    if (popPartialWarnEl) {
+      popPartialWarnEl.hidden = !activePartialHistory;
+      popPartialWarnEl.textContent = popPartialWarnText;
+      popPartialWarnEl.title = popPartialWarnTip;
+      popPartialWarnEl.setAttribute?.('data-partial-history', activePartialHistory ? 'true' : 'false');
     }
 
     const listEl = getPopEl('ag-sa-list');

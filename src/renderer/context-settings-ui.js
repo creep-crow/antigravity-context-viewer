@@ -4379,6 +4379,34 @@ svg[hidden] {
 .ag-ac-api-value-line.is-zero {
   color: var(--ag-ns-text-muted);
 }
+.ag-ac-partial-history-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #f59e0b 45%, var(--ag-ns-border-card));
+  background: color-mix(in srgb, #f59e0b 12%, var(--ag-ns-bg-inset));
+  color: var(--ag-ns-text-primary);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.ag-ac-partial-history-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #f59e0b 50%, var(--ag-ns-border-card));
+  background: color-mix(in srgb, #f59e0b 14%, var(--ag-ns-bg-inset));
+  color: var(--ag-ns-text-primary);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  vertical-align: middle;
+}
 .ag-ns-group[hidden],
 .ag-ns-hub[hidden],
 #ag-ns-header-hub[hidden] {
@@ -10361,6 +10389,9 @@ svg[hidden] {
         onToggleTheme: function () {
           if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeToggleTheme', null);
         },
+        onToggleHeaderPrompt: function () {
+          if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeToggleHeaderPrompt', null);
+        },
         onOpenRepo: function () {
           if (typeof cbs.onAction === 'function') cbs.onAction('starBadgeOpenRepo', null);
         },
@@ -12190,6 +12221,7 @@ svg[hidden] {
         </div>
         <div id="ag-ac-hero-email" class="ag-ac-hero-email">--</div>
         <div id="ag-ac-hero-api-value" class="ag-ac-hero-api-value" hidden></div>
+        <div id="ag-ac-hero-partial-history-warn" class="ag-ac-partial-history-banner" data-partial-history="false" role="status" hidden></div>
       </div>
     </div>
     <div id="ag-ac-hero-plan-pill" class="ag-ac-plan-pill">—</div>
@@ -15380,6 +15412,7 @@ svg[hidden] {
     var heroName = byId(root, 'ag-ac-hero-name');
     var heroEmail = byId(root, 'ag-ac-hero-email');
     var heroApiValEl = byId(root, 'ag-ac-hero-api-value');
+    var heroPartialWarnEl = byId(root, 'ag-ac-hero-partial-history-warn');
     var heroActiveTag = byId(root, 'ag-ac-hero-active-tag');
     var heroStatusTag = byId(root, 'ag-ac-hero-status-tag');
     var heroPlan = byId(root, 'ag-ac-hero-plan-pill');
@@ -15390,6 +15423,14 @@ svg[hidden] {
     var heroUsageObj = resolveUsageEntryForAccount(activeAcc, data.accountUsageByScope);
     var hero7dUsd = Number(heroUsageObj?.rolling7dApiCostUsd || 0);
     var heroTotUsd = Number(heroUsageObj?.totalApiCostUsd || 0);
+    var heroPartialHistory = Boolean(heroUsageObj?.partialHistory);
+    var heroColdArchiveErr = heroPartialHistory ? String(heroUsageObj?.coldArchiveError || '') : '';
+    var heroPartialWarnText = (activeAcc && heroPartialHistory)
+      ? nsT('accountsPage.partialHistoryWarning', { file: 'pricing_ledger_v1.cold-archive.sqlite' }, 'Archived history (pricing_ledger_v1.cold-archive.sqlite) could not be read; totals reflect hot-ledger data only')
+      : '';
+    var heroPartialWarnTip = (activeAcc && heroPartialHistory && heroColdArchiveErr)
+      ? nsT('accountsPage.partialHistoryTooltip', { file: 'pricing_ledger_v1.cold-archive.sqlite', error: heroColdArchiveErr }, 'Archived history (pricing_ledger_v1.cold-archive.sqlite) could not be read and is omitted: ' + heroColdArchiveErr)
+      : heroPartialWarnText;
     var heroApiText = activeAcc
       ? ((heroTotUsd > 0 || hero7dUsd > 0)
         ? (nsT('accountsPage.heroApiValue', { d7: formatExactApiUsd(hero7dUsd), total: formatExactApiUsd(heroTotUsd) }, '7D API Value ~' + formatExactApiUsd(hero7dUsd) + ' · Total ~' + formatExactApiUsd(heroTotUsd)))
@@ -15400,6 +15441,9 @@ svg[hidden] {
       activeAcc?.name || '',
       heroEmailText,
       heroApiText,
+      heroPartialHistory,
+      heroColdArchiveErr,
+      heroPartialWarnText,
       activeAcc?.profilePictureUrl ? String(activeAcc.profilePictureUrl).slice(0, 64) : '',
       Boolean(activeAcc?.suspended),
       Boolean(activeAcc?.authInvalid),
@@ -15426,6 +15470,13 @@ svg[hidden] {
       if (heroApiValEl) {
         heroApiValEl.hidden = !heroApiText;
         heroApiValEl.textContent = heroApiText;
+        heroApiValEl.setAttribute?.('data-partial-history', heroPartialHistory ? 'true' : 'false');
+      }
+      if (heroPartialWarnEl) {
+        heroPartialWarnEl.hidden = !heroPartialWarnText;
+        heroPartialWarnEl.textContent = heroPartialWarnText;
+        heroPartialWarnEl.title = heroPartialWarnTip;
+        heroPartialWarnEl.setAttribute?.('data-partial-history', heroPartialHistory ? 'true' : 'false');
       }
       if (heroActiveTag) {
         heroActiveTag.hidden = !activeAcc;
@@ -15662,7 +15713,7 @@ svg[hidden] {
           acc.lastQuotaUpdatedAtMs || 0,
           acc.lastQuotaError || '',
           (vmMeta.verified ? 'v:' : 'u:') + vmMeta.families.join(','),
-          uItem ? (uItem.rolling7dApiCostUsd + ':' + uItem.totalApiCostUsd) : '',
+          uItem ? (uItem.rolling7dApiCostUsd + ':' + uItem.totalApiCostUsd + ':' + (uItem.partialHistory ? '1' : '0') + ':' + (uItem.coldArchiveError || '')) : '',
           bars.map(function (b) { return b.barKey + ':' + (b.assumedReset ? 'reset' : (b.hasVal ? b.pct : 'u')) + ':' + b.countdownText + ':' + (b.tokenEst ? (b.tokenEst.text + '|' + b.tokenEst.tag) : '') + ':' + (b.pacingWarnText || ''); }).join('|')
         ];
       })
@@ -15901,6 +15952,18 @@ svg[hidden] {
             apiLine.textContent = hasApiVal
               ? nsT('accountsPage.rowApiValue', { d7: formatExactApiUsd(acc7dUsd), total: formatExactApiUsd(accTotUsd) }, 'API Value 7D ~' + formatExactApiUsd(acc7dUsd) + ' · Total ~' + formatExactApiUsd(accTotUsd))
               : nsT('accountsPage.apiValueZero', null, 'API Value $0.00');
+            if (accUsageObj?.partialHistory) {
+              var accColdErr = String(accUsageObj.coldArchiveError || '');
+              var partialBadge = doc.createElement('span');
+              partialBadge.className = 'ag-ac-partial-history-badge';
+              partialBadge.setAttribute('data-partial-history', 'true');
+              partialBadge.textContent = nsT('accountsPage.partialHistoryBadge', null, 'Partial history');
+              partialBadge.title = accColdErr
+                ? nsT('accountsPage.partialHistoryTooltip', { file: 'pricing_ledger_v1.cold-archive.sqlite', error: accColdErr }, 'Archived history (pricing_ledger_v1.cold-archive.sqlite) could not be read and is omitted: ' + accColdErr)
+                : nsT('accountsPage.partialHistoryWarning', { file: 'pricing_ledger_v1.cold-archive.sqlite' }, 'Archived history (pricing_ledger_v1.cold-archive.sqlite) could not be read; totals reflect hot-ledger data only');
+              apiLine.setAttribute('data-partial-history', 'true');
+              apiLine.appendChild(partialBadge);
+            }
             idInfo.appendChild(apiLine);
 
             idCell.appendChild(idInfo);
@@ -17856,6 +17919,14 @@ svg[hidden] {
       subpage: 'appearance',
       targetId: 'ag-ns-row-founder-gold-theme',
       keywords: ['gold', 'founder', 'star', 'badge', 'nameplate', '黑金', '流光金', '铭牌', '限定外观', '主题']
+    });
+    add({
+      id: 'appearance.starHeaderPrompt',
+      label: tx('starBadge.card.showHeaderPromptTitle', '顶栏显示 GitHub 点赞提示'),
+      description: tx('starBadge.card.showHeaderPromptDesc', ''),
+      subpage: 'appearance',
+      targetId: 'ag-star-row-header-prompt',
+      keywords: ['star', 'github', 'badge', 'prompt', 'header', 'hide', 'dismiss', '顶栏', '点赞', '星标', '提示', '隐藏', '胶囊']
     });
     add({
       id: 'appearance.cliIconColorMode',

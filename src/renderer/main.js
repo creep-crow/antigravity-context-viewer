@@ -15028,14 +15028,14 @@
     const effectiveW = rev > 0 ? Math.max(0, measuredW - rev) : measuredW;
     const starBtn = bar.querySelector?.('[data-testid="ag-star-corner-badge-btn"], [data-testid="ag-star-corner-stars-btn"]');
     const qpGroup = bar.querySelector?.('#acv-quick-portal-topbar, [data-testid="acv-quick-portal-topbar"]');
-    const applyAuxBarDensity = (nextDensity) => {
-      if (bar.getAttribute('data-aux-bar-density') !== nextDensity) {
-        bar.setAttribute('data-aux-bar-density', nextDensity);
+    const applyAuxBarDensity = (density) => {
+      if (bar.getAttribute('data-aux-bar-density') !== density) {
+        bar.setAttribute('data-aux-bar-density', density);
       }
       if (starBtn) {
-        const labelAttr = nextDensity === 'tight'
+        const labelAttr = density === 'tight'
           ? 'data-tight-label'
-          : (nextDensity === 'compact' ? 'data-compact-label' : 'data-full-label');
+          : (density === 'compact' ? 'data-compact-label' : 'data-full-label');
         const nextStarTxt = starBtn.getAttribute?.(labelAttr);
         const textNode = starBtn.querySelector?.('.ag-star-badge-text, .ag-star-corner-rem-full');
         if (textNode && nextStarTxt && textNode.textContent !== nextStarTxt) {
@@ -15043,7 +15043,7 @@
         }
       }
       if (qpGroup) {
-        if (nextDensity !== 'wide') qpGroup.setAttribute('data-qp-narrow', 'true');
+        if (density !== 'wide') qpGroup.setAttribute('data-qp-narrow', 'true');
         else qpGroup.removeAttribute('data-qp-narrow');
       }
     };
@@ -15069,15 +15069,15 @@
       }
       return false;
     };
-    let density = effectiveW >= 560 ? 'wide' : (effectiveW >= 420 ? 'compact' : 'tight');
-    applyAuxBarDensity(density);
-    if (density === 'wide' && isAuxBarOverflowing()) {
-      density = 'compact';
-      applyAuxBarDensity(density);
+    let currentDensity = effectiveW >= 560 ? 'wide' : (effectiveW >= 420 ? 'compact' : 'tight');
+    applyAuxBarDensity(currentDensity);
+    if (currentDensity === 'wide' && isAuxBarOverflowing()) {
+      currentDensity = 'compact';
+      applyAuxBarDensity(currentDensity);
     }
-    if (density === 'compact' && isAuxBarOverflowing()) {
-      density = 'tight';
-      applyAuxBarDensity(density);
+    if (currentDensity === 'compact' && isAuxBarOverflowing()) {
+      currentDensity = 'tight';
+      applyAuxBarDensity(currentDensity);
     }
     if ((rev > 0 && effectiveW < 280) || isAuxBarOverflowing()) {
       if (bar.getAttribute('data-aux-tr-tight') !== 'true') bar.setAttribute('data-aux-tr-tight', 'true');
@@ -48434,6 +48434,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return nextActive;
   }
 
+  function setStarBadgeHideCornerProgressFromUi(nextHide) {
+    const hide = Boolean(nextHide);
+    applyStarBadgeState({ hideCornerProgress: hide }, { isPatch: true, persist: true });
+    return hide;
+  }
+
+  function toggleStarBadgeHeaderPromptFromUi() {
+    return setStarBadgeHideCornerProgressFromUi(!starBadgeState.hideCornerProgress);
+  }
+
   function jumpToStarBadgeClaimFromUi(opts = {}) {
     const from = String(opts?.from || 'appearance-theme');
     starBadgeReturnSource = { from };
@@ -48503,7 +48513,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       onOpenRepo: () => openGithubRepo(),
       onVerify: (p) => void verifyStarBadgeFromUi(p),
       onOneClickStar: () => void verifyStarBadgeFromUi({ oneClick: true }),
-      onToggleTheme: () => toggleFounderGoldThemeFromUi()
+      onToggleTheme: () => toggleFounderGoldThemeFromUi(),
+      onDismiss: () => setStarBadgeHideCornerProgressFromUi(true)
     });
     starBadgePanelCtrl.render(starBadgeState, {
       oneClickStarAvailable: starBadgeOneClickAvailable,
@@ -55166,6 +55177,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           toggleFounderGoldThemeFromUi();
           return;
         }
+        if (actionName === 'starBadgeToggleHeaderPrompt') {
+          toggleStarBadgeHeaderPromptFromUi();
+          return;
+        }
         if (actionName === 'starBadgeOpenRepo') {
           openGithubRepo();
           return;
@@ -58056,6 +58071,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         onOpenQuickIssue: () => openQuickSubmitComposer('issue'),
         onOpenQuickPr: () => openQuickSubmitComposer('pr'),
         onOneClickStar: () => void verifyStarBadgeFromUi({ oneClick: true }),
+        onDismissStarBadge: () => setStarBadgeHideCornerProgressFromUi(true),
         onOpenStarSettings: () => {
           hostSettingsCtrl?.openHostSettingsPage?.({
             page: 'settings',
@@ -76410,7 +76426,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const isSilent = Boolean(meta.silent) && !isManual;
     const myGen = ++quotaRequestGeneration;
     const myAccountEpoch = quotaAccountEpoch;
-    const expectedAccountScopeKey = quotaState.accountScopeKey || null;
+    const explicitTargetScopeSources = new Set(['post_switch_sync', 'account_scope_switch', 'post_switch_verify']);
+    const expectedAccountScopeKey = (typeof meta.expectedAccountScopeKey === 'string' && meta.expectedAccountScopeKey.trim())
+      ? meta.expectedAccountScopeKey.trim()
+      : (explicitTargetScopeSources.has(reqSource) ? (quotaState.accountScopeKey || null) : null);
 
     if (quotaScanFloorTimer) {
       clearTimeout(quotaScanFloorTimer);
@@ -76563,12 +76582,28 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           (p.forceRefreshSent === true && p.forceRefreshApplied === false && !p.errorKind)
         )
       );
+      const isNonLiveCachePayload = (p) => Boolean(
+        p && (
+          p.fromCacheOnly === true ||
+          p.cacheHit === true ||
+          p.dataFreshness === 'auto_quota_gated_cache' ||
+          p.dataFreshness === 'collector_ttl_cache' ||
+          p.dataFreshness === 'backoff_cached'
+        )
+      );
       const isIdentityRejectedPayload = (p) => Boolean(
         p && (
           p.accountIdentityMismatch === true ||
           p.identityVerified === false ||
           p.errorKind === 'account_mismatch' ||
-          p.errorKind === 'unverified_account'
+          p.errorKind === 'unverified_account' ||
+          (
+            isNonLiveCachePayload(p) &&
+            quotaState.accountScopeKey &&
+            quotaState.accountScopeKey !== 'anonymous' &&
+            p.accountScopeKey &&
+            p.accountScopeKey !== quotaState.accountScopeKey
+          )
         )
       );
       const isHostCacheFallback = isHostCacheFallbackPayload(payload);
@@ -80324,6 +80359,10 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       requestGeneration: quotaRequestGeneration,
       committedGeneration: quotaCommittedGeneration,
       accountEpoch: quotaAccountEpoch,
+      accountScopeKey: quotaState.accountScopeKey,
+      error: quotaState.error,
+      errorKind: quotaState.errorKind,
+      dataFreshness: quotaState.dataFreshness,
       snapshot: quotaState.snapshot
     }),
     openTopLayerDirectApiModalForTest: (opts = {}) => openTopLayerDirectApiModal(opts),

@@ -285,7 +285,11 @@ const TEST_FILES = [
   'tests/rsi-w4-pro6-vscode-ext-and-ide-bridge.test.js',
   'tests/meter-star-verify-resilience.test.js',
   'tests/meter-orb-ttft-slash-guard.test.js',
-  'tests/meter-github-http.test.js'
+  'tests/meter-github-http.test.js',
+  'tests/meter-account-refresh-worker-pool.test.js',
+  'tests/meter-context-inspector-spec-math.test.js',
+  'tests/meter-compact-unified-context-gate.test.js',
+  'tests/meter-speed-compare-weighted-cold-buckets.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
