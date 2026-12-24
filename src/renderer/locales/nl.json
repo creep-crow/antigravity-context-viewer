@@ -8029,5 +8029,14 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Ongeldige update-proxymodus. Ondersteunde waarden: auto, custom of direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "De aangepaste update-proxy-URL mag niet leeg zijn. Voer een geldige proxy-URL in of schakel over naar Auto/Direct"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Geanonimiseerd tijdrapport van sessiewissel kopiëren"
+  "cmdPalette.cmd_copy_switch_profile": "Geanonimiseerd tijdrapport van sessiewissel kopiëren",
+  "ns.webhook.provider.slack": "Slack Webhook",
+  "ns.webhook.evCostWarning": "Kostenwaarschuwing",
+  "ns.webhook.evCostExceeded": "Kostenlimiet bereikt",
+  "ns.webhook.dailyCapLabel": "Daglimiet (USD)",
+  "ns.webhook.monthlyCapLabel": "Maandlimiet (USD)",
+  "ns.webhook.warningPctLabel": "Waarschuwingsdrempel (%)",
+  "ns.webhook.costBudgetHint": "Vul 0 in of laat leeg om meldingen voor die periode uit te schakelen; alleen meldingen, nooit blokkeren",
+  "ns.webhook.err.invalid_cost_budget": "De kostenlimiet moet een geldig getal groter dan of gelijk aan 0 zijn",
+  "ns.webhook.err.invalid_warning_pct": "Het waarschuwingspercentage moet tussen 1 en 99 liggen"
 }
