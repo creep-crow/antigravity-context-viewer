@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -107,6 +109,7 @@ const TEST_FILES = [
   'tests/meter-ledger-export.test.js',
   'tests/meter-file-reveal-and-context-menu.test.js',
   'tests/meter-sidebar-status.test.js',
+  'tests/meter-sidebar-recent.test.js',
   'tests/meter-round3-e-accounts-plugins.test.js',
   'tests/meter-appearance-settings-browser.test.js',
   'tests/meter-v102-mac-acceptance-fixes.test.js',
@@ -251,6 +254,7 @@ const TEST_FILES = [
   'tests/meter-session-storage-stats.test.js',
   'tests/rsi-session-health-advisor.test.js',
   'tests/meter-search-tags-cmdk-nav.test.js',
+  'tests/meter-code-block-quick-actions-fix.test.js',
   'tests/rsi-ultra-perf-and-mode-switch.test.js',
   'tests/rsi-r6-visual-overlap-and-popover-escape.test.js',
   'tests/meter-issue510-manual-overlay-marker-reconcile.test.js',
@@ -289,18 +293,82 @@ const TEST_FILES = [
   'tests/meter-account-refresh-worker-pool.test.js',
   'tests/meter-context-inspector-spec-math.test.js',
   'tests/meter-compact-unified-context-gate.test.js',
-  'tests/meter-speed-compare-weighted-cold-buckets.test.js'
+  'tests/meter-speed-compare-weighted-cold-buckets.test.js',
+  'tests/rsi-w12-pro6-installer-io-and-swarm-collab.test.js',
+  'tests/rsi-w12-pro5-unlock-cache-and-autostart-heal.test.js',
+  'tests/rsi-w12-pro4-code-collapse-and-translator-zhtw.test.js',
+  'tests/rsi-w12-pro3-sidebar-fiber-cache-and-a11y.test.js',
+  'tests/rsi-w12-pro2-storage-vault-auth-and-ui.test.js',
+  'tests/rsi-w12-pro1-session-batch-atomic-and-perf.test.js',
+  'tests/rsi-w11-pro6-export-branch-and-memory-ux.test.js',
+  'tests/rsi-w11-pro5-custom-sse-usage-and-2431-models.test.js',
+  'tests/rsi-w11-pro4-accounts-switch-race-2431-and-hostguard.test.js',
+  'tests/rsi-w11-pro3-speed-arena-race-and-thrash.test.js',
+  'tests/rsi-w11-pro2-billing-year-dst-and-hover.test.js',
+  'tests/rsi-w11-pro1-heatmap-dst-year-and-perf.test.js',
+  'tests/rsi-w10-pro6-compact-quotaboard-sidebar-and-ide.test.js',
+  'tests/rsi-w10-pro5-2431-helium-ledger-storage-i18n.test.js',
+  'tests/rsi-w10-pro4-xiao11wa-updater-launcher-manifest.test.js',
+  'tests/rsi-w10-pro3-macos-120hz-thinking-gpu-throttle.test.js',
+  'tests/rsi-w10-pro2-unified-topbar-pill.test.js',
+  'tests/rsi-w10-pro1-community-upload-and-2431-autoguard.test.js',
+  'tests/rsi-w9-pro6-cli-install-and-rust-sharelock.test.js',
+  'tests/rsi-w9-pro5-main-cache-metrics-and-cleanup.test.js',
+  'tests/rsi-w9-pro4-settings-version-and-dynamic-new.test.js',
+  'tests/rsi-w9-pro3-fsp-drawer-viewport-follow.test.js',
+  'tests/rsi-w9-pro2-nav-isolation-anim-and-star-guide.test.js',
+  'tests/rsi-w9-pro1-batch-sweep-and-storage-checkbox.test.js',
+  'tests/meter-message-bookmarks-star-fix.test.js',
+  'tests/meter-snapshot-retention-and-temp-cleanup.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
-const result = spawnSync(
-  process.execPath,
-  ['--test', '--test-concurrency=1', ...TEST_FILES, ...extraArgs],
-  {
-    cwd: ROOT_DIR,
-    stdio: 'inherit'
+const baseTempRoot = path.resolve(os.tmpdir());
+const testTempRoot = fs.mkdtempSync(path.join(baseTempRoot, 'acv-test-run-'));
+
+function buildTestChildEnv(baseEnv, tempRoot) {
+  const nextEnv = {};
+  for (const [k, v] of Object.entries(baseEnv || {})) {
+    const lower = k.toLowerCase();
+    if (lower === 'temp' || lower === 'tmp' || lower === 'tmpdir') continue;
+    nextEnv[k] = v;
   }
-);
+  nextEnv.TEMP = tempRoot;
+  nextEnv.TMP = tempRoot;
+  nextEnv.TMPDIR = tempRoot;
+  return nextEnv;
+}
+
+let tempCleaned = false;
+function cleanupTestTempRoot() {
+  if (tempCleaned) return;
+  tempCleaned = true;
+  try {
+    const resolved = path.resolve(testTempRoot);
+    if (path.dirname(resolved).toLowerCase() !== baseTempRoot.toLowerCase()) return;
+    if (!path.basename(resolved).startsWith('acv-test-run-')) return;
+    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  } catch {  }
+}
+
+process.once('exit', cleanupTestTempRoot);
+process.once('SIGINT', () => { cleanupTestTempRoot(); process.exit(130); });
+process.once('SIGTERM', () => { cleanupTestTempRoot(); process.exit(143); });
+
+let result;
+try {
+  result = spawnSync(
+    process.execPath,
+    ['--test', '--test-concurrency=1', ...TEST_FILES, ...extraArgs],
+    {
+      cwd: ROOT_DIR,
+      stdio: 'inherit',
+      env: buildTestChildEnv(process.env, testTempRoot)
+    }
+  );
+} finally {
+  cleanupTestTempRoot();
+}
 
 if (result.error) {
   console.error(result.error);

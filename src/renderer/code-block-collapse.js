@@ -32,6 +32,8 @@
   const EXCLUDED_CONTAINER_SELECTOR = [
     `[${CODE_COLLAPSE_IGNORE_ATTR}="true"]`,
     `[${CODE_COLLAPSE_BAR_ATTR}="true"]`,
+    '[data-ag-cb-bar="true"]',
+    '[data-ag-command-palette-ignore="true"]',
     '[data-ag-meter-ui="true"]',
     '[data-ag-plugin-i18n="true"]',
     '[data-ag-plugin-i18n]',
@@ -42,6 +44,7 @@
     '[class*="ag-cbc-"]',
     '#ag-context-meter',
     '#ag-meter-root',
+    '#ag-cmdk-nav-root',
     '#ag-context-meter-panel',
     '#ag-community-lounge-page',
     '#ag-compact-right-pane-root',
@@ -75,6 +78,7 @@
   const FAST_PLUGIN_OWN_ROOT_IDS = new Set([
     'ag-context-meter',
     'ag-meter-root',
+    'ag-cmdk-nav-root',
     'ag-context-meter-panel',
     'ag-community-lounge-page',
     'ag-compact-right-pane-root',
@@ -591,15 +595,86 @@
     return false;
   }
 
-  function resolveChatObserveRoot(doc) {
-    if (!doc || typeof doc.querySelector !== 'function') return null;
+  function hasPreAncestorOrSelf(node) {
+    let cur = isElementLike(node) ? node : (node && node.parentNode);
+    let guard = 0;
+    while (cur && guard < 64) {
+      if (isElementLike(cur) && isPreTag(cur)) return true;
+      cur = cur.parentNode;
+      guard += 1;
+    }
+    return false;
+  }
+
+  function resolveChatObserveRoots(doc) {
+    if (!doc) return [];
     for (let i = 0; i < CHAT_CONTAINER_SELECTORS.length; i += 1) {
-      const candidate = doc.querySelector(CHAT_CONTAINER_SELECTORS[i]);
-      if (candidate && !isExcludedNode(candidate)) {
-        return narrowToMessageContainerWithoutComposer(candidate);
+      const sel = CHAT_CONTAINER_SELECTORS[i];
+      let rawList = [];
+      if (typeof doc.querySelectorAll === 'function') {
+        try {
+          rawList = Array.from(doc.querySelectorAll(sel) || []);
+        } catch {
+          rawList = [];
+        }
+      }
+      if (rawList.length === 0 && typeof doc.querySelector === 'function') {
+        try {
+          const single = doc.querySelector(sel);
+          if (single) rawList = [single];
+        } catch { }
+      }
+      const narrowed = [];
+      for (let j = 0; j < rawList.length; j += 1) {
+        const candidate = rawList[j];
+        if (!candidate || isExcludedNode(candidate)) continue;
+        const root = narrowToMessageContainerWithoutComposer(candidate);
+        if (!root || isExcludedNode(root)) continue;
+        if (!narrowed.includes(root)) {
+          narrowed.push(root);
+        }
+      }
+      if (narrowed.length > 0) {
+        return narrowed.filter((node) => !narrowed.some((other) => other !== node && typeof other.contains === 'function' && other.contains(node)));
       }
     }
-    return null;
+    return [];
+  }
+
+  function resolveChatObserveRoot(doc) {
+    const roots = resolveChatObserveRoots(doc);
+    return roots.length > 0 ? roots[0] : null;
+  }
+
+  function collectPreElementsFromRoots(doc) {
+    if (!doc) return [];
+    const roots = resolveChatObserveRoots(doc);
+    if (roots.length === 0) {
+      const fallbackRoot = doc.body || doc;
+      return typeof fallbackRoot.querySelectorAll === 'function'
+        ? Array.from(fallbackRoot.querySelectorAll('pre') || [])
+        : [];
+    }
+    if (roots.length === 1) {
+      return typeof roots[0].querySelectorAll === 'function'
+        ? Array.from(roots[0].querySelectorAll('pre') || [])
+        : [];
+    }
+    const seen = new Set();
+    const collected = [];
+    for (let i = 0; i < roots.length; i += 1) {
+      const root = roots[i];
+      if (!root || typeof root.querySelectorAll !== 'function') continue;
+      const pres = root.querySelectorAll('pre') || [];
+      for (let j = 0; j < pres.length; j += 1) {
+        const pre = pres[j];
+        if (pre && !seen.has(pre)) {
+          seen.add(pre);
+          collected.push(pre);
+        }
+      }
+    }
+    return collected;
   }
 
   function ensureStyles(doc, previewLines) {
@@ -839,8 +914,9 @@
     let currentLang = deps.lang || 'zh-CN';
     let prefs = deps.prefs ? normalizePrefs(deps.prefs) : readStoredPrefs(win);
     let observer = null;
-    let observedTarget = null;
+    let observedTargets = [];
     let observingChatRoot = false;
+    let lastObservedRootsCheckAt = 0;
     let scanTimer = null;
     let scanRafId = null;
     let sliceTimerId = null;
@@ -848,7 +924,7 @@
     let routeRecheckTimers = [];
     let started = false;
     let pendingWhileHidden = false;
-    let isMutatingOwnDom = false;
+    let ownDomMutationDepth = 0;
     let lastScanFinishedAt = 0;
     let visibilityListener = null;
     let routeEpoch = 0;
@@ -1017,13 +1093,44 @@
       return formatTemplate(dict[shortKey] || CODE_COLLAPSE_I18N.en[shortKey] || shortKey, vars);
     }
 
+    function isWhitespaceText(node) {
+      if (!node || node.nodeType !== 3) return false;
+      const raw = node.nodeValue != null ? node.nodeValue : (node.textContent || '');
+      return !String(raw).trim();
+    }
+
+    function findImmediateExternalCbBar(preEl) {
+      let cur = preEl ? preEl.nextSibling : null;
+      let guard = 0;
+      while (cur && isWhitespaceText(cur) && guard < 16) {
+        cur = cur.nextSibling;
+        guard += 1;
+      }
+      if (isElementLike(cur) && typeof cur.getAttribute === 'function' && cur.getAttribute('data-ag-cb-bar') === 'true') {
+        return cur;
+      }
+      return null;
+    }
+
     function findExistingBar(preEl) {
       const mapped = barMap.get(preEl);
       if (mapped && mapped.parentNode) return mapped;
-      const next = preEl.nextElementSibling;
-      if (next && typeof next.getAttribute === 'function' && next.getAttribute(CODE_COLLAPSE_BAR_ATTR) === 'true') {
-        barMap.set(preEl, next);
-        return next;
+      let cur = preEl ? preEl.nextSibling : null;
+      let guard = 0;
+      while (cur && isWhitespaceText(cur) && guard < 16) {
+        cur = cur.nextSibling;
+        guard += 1;
+      }
+      if (isElementLike(cur) && typeof cur.getAttribute === 'function' && cur.getAttribute('data-ag-cb-bar') === 'true') {
+        cur = cur.nextSibling;
+        while (cur && isWhitespaceText(cur) && guard < 16) {
+          cur = cur.nextSibling;
+          guard += 1;
+        }
+      }
+      if (isElementLike(cur) && typeof cur.getAttribute === 'function' && cur.getAttribute(CODE_COLLAPSE_BAR_ATTR) === 'true') {
+        barMap.set(preEl, cur);
+        return cur;
       }
       return null;
     }
@@ -1057,9 +1164,25 @@
       clearCopyFeedbackTimer(preEl);
       try { copyActionSeqMap.delete(preEl); } catch { }
       const bar = knownBar !== undefined ? knownBar : findExistingBar(preEl);
-      isMutatingOwnDom = true;
+      ownDomMutationDepth += 1;
       try {
         if (bar && bar.parentNode) {
+          const absorbedCbBar = typeof bar.querySelector === 'function'
+            ? bar.querySelector('[data-ag-cb-bar="true"]')
+            : null;
+          if (absorbedCbBar && preEl && preEl.parentNode && typeof preEl.parentNode.insertBefore === 'function') {
+            absorbedCbBar.className = 'ag-cb-bar';
+            if (typeof absorbedCbBar.setAttribute === 'function') {
+              absorbedCbBar.setAttribute('data-ag-cb-placement', 'fallback-bar');
+            }
+            if (bar.parentNode === preEl.parentNode) {
+              preEl.parentNode.insertBefore(absorbedCbBar, bar);
+            } else if (preEl.nextSibling) {
+              preEl.parentNode.insertBefore(absorbedCbBar, preEl.nextSibling);
+            } else {
+              preEl.parentNode.appendChild(absorbedCbBar);
+            }
+          }
           bar.parentNode.removeChild(bar);
         }
         barMap.delete(preEl);
@@ -1073,13 +1196,13 @@
         syncOwnCodeBlockTargets(preEl, null);
         try { preFingerprintMap.delete(preEl); } catch { }
       } finally {
-        isMutatingOwnDom = false;
+        ownDomMutationDepth = Math.max(0, ownDomMutationDepth - 1);
       }
     }
 
     function attachOrUpdateBar(preEl, totalLines, preRead) {
       if (!doc || !preEl.parentNode) return;
-      isMutatingOwnDom = true;
+      ownDomMutationDepth += 1;
       try {
         let bar = preRead ? preRead.bar : findExistingBar(preEl);
         if (!bar) {
@@ -1104,7 +1227,7 @@
             const curCollapsed = preEl.getAttribute(CODE_COLLAPSE_STATE_ATTR) === 'true';
             const nextCollapsed = !curCollapsed;
             const applyToggle = () => {
-              isMutatingOwnDom = true;
+              ownDomMutationDepth += 1;
               try {
                 const nextStateStr = nextCollapsed ? 'true' : 'false';
                 preEl.setAttribute(CODE_COLLAPSE_STATE_ATTR, nextStateStr);
@@ -1112,7 +1235,7 @@
                 syncOwnCodeBlockTargets(preEl, nextStateStr);
                 updateBarView(preEl, bar, countCodeLines(preEl));
               } finally {
-                isMutatingOwnDom = false;
+                ownDomMutationDepth = Math.max(0, ownDomMutationDepth - 1);
               }
             };
             if (nextCollapsed) {
@@ -1161,12 +1284,43 @@
           bar.appendChild(meta);
           bar.appendChild(actions);
 
+          const existingExternalCbBar = findImmediateExternalCbBar(preEl);
+          if (existingExternalCbBar && existingExternalCbBar.parentNode === preEl.parentNode) {
+            existingExternalCbBar.className = 'ag-cb-bar is-inline';
+            if (typeof existingExternalCbBar.setAttribute === 'function') {
+              existingExternalCbBar.setAttribute('data-ag-cb-placement', 'collapse-bar');
+            }
+            if (typeof actions.insertBefore === 'function' && toggleBtn.parentNode === actions) {
+              actions.insertBefore(existingExternalCbBar, toggleBtn);
+            } else {
+              actions.appendChild(existingExternalCbBar);
+            }
+          }
+
           if (preEl.nextSibling) {
             preEl.parentNode.insertBefore(bar, preEl.nextSibling);
           } else {
             preEl.parentNode.appendChild(bar);
           }
           barMap.set(preEl, bar);
+        } else {
+          const strayExternalCbBar = findImmediateExternalCbBar(preEl);
+          if (strayExternalCbBar && strayExternalCbBar !== bar && strayExternalCbBar.parentNode === preEl.parentNode) {
+            const actionsEl = typeof bar.querySelector === 'function' ? bar.querySelector('.ag-cc-actions') : null;
+            const alreadyInBar = typeof bar.querySelector === 'function' && bar.querySelector('[data-ag-cb-bar="true"]');
+            if (!alreadyInBar && actionsEl) {
+              strayExternalCbBar.className = 'ag-cb-bar is-inline';
+              if (typeof strayExternalCbBar.setAttribute === 'function') {
+                strayExternalCbBar.setAttribute('data-ag-cb-placement', 'collapse-bar');
+              }
+              const firstAct = actionsEl.firstChild || (actionsEl.children && actionsEl.children[0]) || null;
+              if (firstAct && typeof actionsEl.insertBefore === 'function') {
+                actionsEl.insertBefore(strayExternalCbBar, firstAct);
+              } else {
+                actionsEl.appendChild(strayExternalCbBar);
+              }
+            }
+          }
         }
 
         const userState = preRead ? preRead.userState : preEl.getAttribute(CODE_COLLAPSE_USER_ATTR);
@@ -1182,7 +1336,7 @@
         preEl.setAttribute(CODE_COLLAPSE_LINES_ATTR, String(totalLines));
         updateBarView(preEl, bar, totalLines);
       } finally {
-        isMutatingOwnDom = false;
+        ownDomMutationDepth = Math.max(0, ownDomMutationDepth - 1);
       }
     }
 
@@ -1243,7 +1397,7 @@
     }
 
     function pruneDetachedBars() {
-      isMutatingOwnDom = true;
+      ownDomMutationDepth += 1;
       try {
         for (const [preEl, barEl] of Array.from(barMap.entries())) {
           if (!preEl || !preEl.parentNode || preEl.isConnected === false) {
@@ -1259,15 +1413,22 @@
           const oldestEntry = barMap.entries().next().value;
           if (!oldestEntry) break;
           const [oldPre, oldBar] = oldestEntry;
-          clearCopyFeedbackTimer(oldPre);
-          try { copyActionSeqMap.delete(oldPre); } catch { }
-          barMap.delete(oldPre);
-          if (oldBar && oldBar.parentNode) {
-            try { oldBar.parentNode.removeChild(oldBar); } catch { }
+          try {
+            if (oldPre && oldPre.parentNode && oldPre.isConnected !== false) {
+              detachBar(oldPre, oldBar);
+            } else {
+              clearCopyFeedbackTimer(oldPre);
+              try { copyActionSeqMap.delete(oldPre); } catch { }
+              if (oldBar && oldBar.parentNode) {
+                try { oldBar.parentNode.removeChild(oldBar); } catch { }
+              }
+            }
+          } finally {
+            barMap.delete(oldPre);
           }
         }
       } finally {
-        isMutatingOwnDom = false;
+        ownDomMutationDepth = Math.max(0, ownDomMutationDepth - 1);
       }
     }
 
@@ -1283,8 +1444,8 @@
       if (Array.isArray(opts.onlyPres) && opts.onlyPres.length > 0 && !forceUpdate) {
         targetPres = opts.onlyPres;
       } else {
-        const scanRoot = resolveChatObserveRoot(doc) || doc.body || doc;
-        targetPres = typeof scanRoot.querySelectorAll === 'function' ? scanRoot.querySelectorAll('pre') : [];
+        if (started) bindObserverToBestRoot();
+        targetPres = collectPreElementsFromRoots(doc);
       }
 
       const writeOps = [];
@@ -1297,11 +1458,11 @@
         }
       }
 
-      isMutatingOwnDom = true;
+      ownDomMutationDepth += 1;
       try {
         ensureStyles(doc, prefs.previewLines);
       } finally {
-        isMutatingOwnDom = false;
+        ownDomMutationDepth = Math.max(0, ownDomMutationDepth - 1);
       }
       pruneDetachedBars();
 
@@ -1318,6 +1479,9 @@
           detachBar(plan.preEl, plan.bar);
           if (plan.nextFp) preFingerprintMap.set(plan.preEl, plan.nextFp);
         }
+      }
+      if (barMap.size > MAX_BAR_MAP_ENTRIES) {
+        pruneDetachedBars();
       }
       lastScanFinishedAt = Date.now();
       return enhancedCount;
@@ -1369,8 +1533,7 @@
         pendingAddedNodes.clear();
         pendingCharTargets.clear();
         dirtyPres.clear();
-        const scanRoot = resolveChatObserveRoot(doc) || doc.body || doc;
-        const allPres = typeof scanRoot?.querySelectorAll === 'function' ? scanRoot.querySelectorAll('pre') : [];
+        const allPres = collectPreElementsFromRoots(doc);
         for (let i = 0; i < allPres.length; i += 1) {
           enqueuePreForSlice(allPres[i]);
         }
@@ -1503,9 +1666,19 @@
         if (scanRafId !== null) return;
         scanRafId = rafFn(() => {
           scanRafId = null;
+          if (started && prefs.enabled && (Date.now() - lastObservedRootsCheckAt >= 1000 || observedTargets.some((t) => !isNodeInDocument(t, doc)))) {
+            if (bindObserverToBestRoot()) {
+              needsFullScan = true;
+            }
+          }
           executeQueuedScanBatch();
         });
         return;
+      }
+      if (started && prefs.enabled && (Date.now() - lastObservedRootsCheckAt >= 1000 || observedTargets.some((t) => !isNodeInDocument(t, doc)))) {
+        if (bindObserverToBestRoot()) {
+          needsFullScan = true;
+        }
       }
       executeQueuedScanBatch();
     }
@@ -1533,39 +1706,49 @@
       scanTimer?.unref?.();
     }
 
-    function bindObserverToBestRoot() {
-      if (!doc || !started) return;
-      const MutationObserverCtor = (win && win.MutationObserver) || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
-      if (!MutationObserverCtor) return;
+    function areTargetListsEqual(prevList, nextList) {
+      if (prevList.length !== nextList.length) return false;
+      for (let i = 0; i < prevList.length; i += 1) {
+        if (prevList[i] !== nextList[i]) return false;
+      }
+      return true;
+    }
 
-      const chatRoot = resolveChatObserveRoot(doc);
-      const nextTarget = chatRoot || doc.body;
-      if (!nextTarget) return;
+    function bindObserverToBestRoot() {
+      if (!doc || !started) return false;
+      const MutationObserverCtor = (win && win.MutationObserver) || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
+      if (!MutationObserverCtor) return false;
+
+      const chatRoots = resolveChatObserveRoots(doc);
+      const nextTargets = chatRoots.length > 0 ? chatRoots : (doc.body ? [doc.body] : []);
+      if (nextTargets.length === 0) return false;
+      const hasChatRoots = chatRoots.length > 0;
+      lastObservedRootsCheckAt = Date.now();
       if (
         observer
-        && observedTarget === nextTarget
-        && observingChatRoot === Boolean(chatRoot)
-        && isNodeInDocument(observedTarget, doc)
-      ) return;
+        && observingChatRoot === hasChatRoots
+        && areTargetListsEqual(observedTargets, nextTargets)
+        && observedTargets.every((target) => isNodeInDocument(target, doc))
+      ) return false;
 
       if (observer) {
         try { observer.disconnect(); } catch { }
         observer = null;
       }
 
-      observedTarget = nextTarget;
-      observingChatRoot = Boolean(chatRoot);
+      observedTargets = nextTargets.slice();
+      observingChatRoot = hasChatRoots;
 
       observer = new MutationObserverCtor((mutations) => {
-        if (!started || !prefs.enabled || isMutatingOwnDom) return;
+        if (!started || !prefs.enabled || ownDomMutationDepth > 0) return;
         if (checkRouteChangedAndDiscard()) {
           needsFullScan = true;
           scheduleScan(false);
           return;
         }
         if (!observingChatRoot) {
-          const appearedChat = resolveChatObserveRoot(doc);
-          if (appearedChat) {
+          const appearedChats = resolveChatObserveRoots(doc);
+          if (appearedChats.length > 0) {
             bindObserverToBestRoot();
             needsFullScan = true;
             scheduleScan(false);
@@ -1581,6 +1764,7 @@
           if (!target || isFastPluginOwnNode(target)) continue;
 
           if (m.type === 'characterData') {
+            if (!hasPreAncestorOrSelf(target)) continue;
             if (pendingCharTargets.size < MAX_PENDING_ADDED_NODES) {
               pendingCharTargets.add(target);
             } else {
@@ -1638,7 +1822,10 @@
         }
       });
 
-      observer.observe(nextTarget, { childList: true, subtree: true });
+      for (let i = 0; i < observedTargets.length; i += 1) {
+        observer.observe(observedTargets[i], { childList: true, subtree: true, characterData: true });
+      }
+      return true;
     }
 
     function start() {
@@ -1647,10 +1834,9 @@
       lastKnownHref = readCurrentHref();
       if (prefs.enabled && !isPageHidden()) {
         ensureStyles(doc, prefs.previewLines);
-        const scanRoot = resolveChatObserveRoot(doc) || doc.body || doc;
-        const initialPres = typeof scanRoot?.querySelectorAll === 'function' ? scanRoot.querySelectorAll('pre') : [];
+        const initialPres = collectPreElementsFromRoots(doc);
         if (initialPres.length <= MAX_PRES_PER_SLICE_BATCH) {
-          scanOnce({ onlyPres: Array.from(initialPres), force: true });
+          scanOnce({ onlyPres: initialPres, force: true });
         } else {
           for (let i = 0; i < initialPres.length; i += 1) enqueuePreForSlice(initialPres[i]);
           processQueuedTimeSlice();
@@ -1670,7 +1856,8 @@
             cancelPendingScanRaf();
             return;
           }
-          if (pendingWhileHidden || hasPendingSliceWork()) {
+          const rootsChanged = bindObserverToBestRoot();
+          if (rootsChanged || pendingWhileHidden || hasPendingSliceWork()) {
             pendingWhileHidden = false;
             needsFullScan = true;
             scheduleScan(false);
@@ -1703,9 +1890,9 @@
           pendingWhileHidden = true;
           return;
         }
-        const prevTarget = observedTarget;
-        bindObserverToBestRoot();
-        if (observedTarget !== prevTarget || !isNodeInDocument(prevTarget, doc)) {
+        const prevTargets = observedTargets.slice();
+        const rebound = bindObserverToBestRoot();
+        if (rebound || !areTargetListsEqual(prevTargets, observedTargets) || prevTargets.some((t) => !isNodeInDocument(t, doc))) {
           needsFullScan = true;
           scheduleScan(false);
         }
@@ -1769,7 +1956,7 @@
         try { observer.disconnect(); } catch { }
         observer = null;
       }
-      observedTarget = null;
+      observedTargets = [];
       observingChatRoot = false;
       if (doc && visibilityListener && typeof doc.removeEventListener === 'function') {
         try { doc.removeEventListener('visibilitychange', visibilityListener); } catch { }
@@ -1798,6 +1985,7 @@
       getStats: () => ({
         started,
         observerActive: Boolean(observer),
+        observedTargetCount: observedTargets.length,
         barMapSize: barMap.size,
         copyFeedbackTimerCount: copyFeedbackTimers.size,
         pendingAddedCount: pendingAddedNodes.size,
@@ -1818,6 +2006,7 @@
     CODE_COLLAPSE_STORAGE_KEY,
     DEFAULT_THRESHOLD_LINES,
     DEFAULT_PREVIEW_LINES,
+    MAX_BAR_MAP_ENTRIES,
     normalizePrefs,
     readStoredPrefs,
     writeStoredPrefs,
@@ -1826,6 +2015,7 @@
     extractCodeText,
     hasNestedPre,
     shouldSkipPre,
+    resolveChatObserveRoots,
     findScrollContainer,
     anchorViewportOnCollapse,
     createCodeBlockCollapseController

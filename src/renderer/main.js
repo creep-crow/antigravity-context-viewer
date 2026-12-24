@@ -556,6 +556,56 @@
       return saved === 'true';
     } catch { return false; }
   })();
+  const normalizeSidebarRecentLimitLocal = (raw) => {
+    if (raw === null || raw === undefined || raw === '') return 5;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return 5;
+    return Math.max(1, Math.min(30, Math.round(n)));
+  };
+  const normalizeSidebarRecentSortByLocal = (raw) => {
+    const s = String(raw || '').trim().toLowerCase();
+    return (s === 'created_at' || s === 'status_priority') ? s : 'last_active';
+  };
+  const normalizeSidebarRecentScopeLocal = (raw) => {
+    const s = String(raw || '').trim().toLowerCase();
+    return s === 'current_project' ? 'current_project' : 'all';
+  };
+  let sidebarRecentEnabled = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_sidebar_recent_enabled') : null;
+      return saved === 'true';
+    } catch { return false; }
+  })();
+  let sidebarRecentLimit = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_sidebar_recent_limit') : null;
+      return normalizeSidebarRecentLimitLocal(saved);
+    } catch { return 5; }
+  })();
+  let sidebarRecentSortBy = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_sidebar_recent_sort_by') : null;
+      return normalizeSidebarRecentSortByLocal(saved);
+    } catch { return 'last_active'; }
+  })();
+  let sidebarRecentScope = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_sidebar_recent_scope') : null;
+      return normalizeSidebarRecentScopeLocal(saved);
+    } catch { return 'all'; }
+  })();
+  let sidebarRecentSyncFilterLimit = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_sidebar_recent_sync_filter_limit') : null;
+      return saved === 'true';
+    } catch { return false; }
+  })();
+  let sidebarRecentCollapsed = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_sidebar_recent_collapsed') : null;
+      return saved === 'true';
+    } catch { return false; }
+  })();
   let inlineMediaMode = 'collapsed';
   let savingInlineMediaMode = false;
   let fileLightboxEnabled = (() => {
@@ -2352,6 +2402,9 @@
       if (typeof sidebarStatusCtrl !== 'undefined' && sidebarStatusCtrl) {
         sidebarStatusCtrl.refresh();
       }
+      if (typeof sidebarRecentCtrl !== 'undefined' && sidebarRecentCtrl) {
+        sidebarRecentCtrl.refresh();
+      }
     } catch { }
     try {
       if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
@@ -2497,6 +2550,9 @@
     try {
       if (typeof sidebarStatusCtrl !== 'undefined' && sidebarStatusCtrl) {
         sidebarStatusCtrl.refresh();
+      }
+      if (typeof sidebarRecentCtrl !== 'undefined' && sidebarRecentCtrl) {
+        sidebarRecentCtrl.refresh();
       }
     } catch { }
     try {
@@ -3296,9 +3352,9 @@
   let sessionViewsActiveRouteKey = '';
   let sessionTabsHostEl = null;
   let sessionViewsStageEl = null;
-  const sessionViewContainers = { trace: null, context: null, stream: null, collab: null };
-  const sessionViewHandles = { trace: null, context: null, stream: null, collab: null };
-  const sessionViewRenderedDataSig = { trace: '', context: '', stream: '', collab: '' };
+  const sessionViewContainers = { trace: null, collab: null };
+  const sessionViewHandles = { trace: null, collab: null };
+  const sessionViewRenderedDataSig = { trace: '', collab: '' };
   const sessionViewSavedScrolls = new Map();
   let sessionViewHiddenConvEl = null;
   let sessionTabsMoreOpen = false;
@@ -8347,7 +8403,8 @@
         '[class*="@container/titlebar"] [data-testid="pane-titlebar-toolbar"] button,[class*="@container/titlebar"] [data-testid="pane-titlebar-toolbar"] [role="button"]{flex-shrink:0 !important;white-space:nowrap !important;}',
         '[data-ag-aux-split-single="true"] > [data-side-panel-strip]{display:none !important;height:0 !important;min-height:0 !important;border:0 !important;padding:0 !important;margin:0 !important;overflow:hidden !important;}',
         '.surface-composer [data-lexical-editor="true"],.surface-composer-card [data-lexical-editor="true"],[data-testid="agent-input-box"] [data-lexical-editor="true"]{min-height:2.5rem;min-height:calc(var(--tw-leading,1.5rem) + var(--spacing,0.25rem) * 4);min-height:calc(1lh + var(--spacing,0.25rem) * 4);}',
-        '.surface-composer [data-lexical-editor="true"] > p:only-child:empty::before,.surface-composer-card [data-lexical-editor="true"] > p:only-child:empty::before,[data-testid="agent-input-box"] [data-lexical-editor="true"] > p:only-child:empty::before{content:"\\200B";display:inline-block;}'
+        '.surface-composer [data-lexical-editor="true"] > p:only-child:empty::before,.surface-composer-card [data-lexical-editor="true"] > p:only-child:empty::before,[data-testid="agent-input-box"] [data-lexical-editor="true"] > p:only-child:empty::before{content:"\\200B";display:inline-block;}',
+        'html:has(#ag-context-meter[data-dock="page"]) [data-testid="aux-pane-floating-composer-host"],html:has(#ag-context-meter[data-dock="page"]) .agy-floating-composer-host,html:has(#ag-context-meter[data-dock="page"]) [data-testid="aux-pane-floating-composer"],html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"],html[data-ag-cm-aux-tab-active="true"] .agy-floating-composer-host,html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"]{display:none !important;visibility:hidden !important;pointer-events:none !important;}'
       ].join('\n');
       document.head.appendChild(st);
       try { markHostTopRightControlWrappers({ skipEnsureStyles: true }); } catch { }
@@ -9750,35 +9807,9 @@
         if (next && !fspRoot.hidden) {
           fspRoot.classList?.add?.('fsp-no-card-anim');
           lastDragFspLightSyncW = null;
-          const curFspW = Math.round(Number(fspRoot.clientWidth) || 0);
-          if (curFspW > 0 && fspRoot.style) {
-            fspRoot.style.width = `${curFspW}px`;
-            fspRoot.setAttribute?.('data-ag-drag-locked-w', 'true');
-          }
-          if (shadow && typeof shadow.getElementById === 'function' && !shadow.getElementById('ag-fsp-drag-freeze-style')) {
-            try {
-              const freezeSt = document.createElement('style');
-              freezeSt.id = 'ag-fsp-drag-freeze-style';
-              freezeSt.textContent = '#fsp-root.fsp-no-card-anim [data-ag-drag-offscreen="true"] { content-visibility: hidden !important; contain-intrinsic-size: auto 220px !important; pointer-events: none !important; }';
-              shadow.appendChild(freezeSt);
-            } catch { }
-          }
-          if (pEl && !pEl.hidden && typeof fspRoot.querySelectorAll === 'function') {
-            const viewTop = Number(pEl.scrollTop) || 0;
-            const viewH = Number(pEl.clientHeight) || 700;
-            const minY = viewTop - 160;
-            const maxY = viewTop + viewH + 160;
-            const fspCards = Array.from(fspRoot.querySelectorAll('.fsp-card, [data-fsp-card]') || []);
-            for (const c of fspCards) {
-              if (!c || c.hidden) continue;
-              const topPx = Number(c.offsetTop) || 0;
-              const hPx = Number(c.offsetHeight) || 200;
-              if (hPx > 0 && (topPx + hPx < minY || topPx > maxY)) {
-                c.setAttribute?.('data-ag-drag-offscreen', 'true');
-              } else {
-                c.removeAttribute?.('data-ag-drag-offscreen');
-              }
-            }
+          if (fspRoot.getAttribute?.('data-ag-drag-locked-w') === 'true' && fspRoot.style) {
+            fspRoot.style.width = '';
+            fspRoot.removeAttribute?.('data-ag-drag-locked-w');
           }
         } else {
           fspRoot.classList?.remove?.('fsp-no-card-anim');
@@ -9847,7 +9878,6 @@
     const fspRoot = el('fsp-root');
     if (fspRoot && !fspRoot.hidden) {
       fspRoot.classList?.add?.('fsp-no-card-anim');
-      if (wsActiveDragging) return;
       const nextW = Number(knownPluginW) || 0;
       if (nextW > 0) lastDragFspLightSyncW = nextW;
       try { getFullSessionPanelCtrl()?.scheduleLightLayout?.(knownPluginW, { source: 'panel', immediate: false }); } catch { }
@@ -15316,6 +15346,7 @@
     layoutMeasurementDirty = true;
     ensureHostDocked();
     syncDockPositionUi();
+    try { cmdPaletteNavUiCtrl?.syncNavCapsuleGeometry?.(); } catch { }
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
       void saveSettingsPayloadBridge({
         topbarMode,
@@ -15352,6 +15383,7 @@
       syncDockPositionUi();
     }
     syncDockedPanelsAttribute();
+    try { cmdPaletteNavUiCtrl?.syncNavCapsuleGeometry?.(); } catch { }
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
       void saveSettingsPayloadBridge({
         panelDockMode,
@@ -17150,7 +17182,14 @@
                   if (parsed.length > 0) {
                     calls = parsed;
                     const lastC = parsed[parsed.length - 1];
-                    const used = Number(lastC?.totalInput ?? lastC?.inputTokens ?? 0) + Number(lastC?.cacheReadTokens ?? lastC?.cacheTokens ?? 0);
+                    const rawTotalInput = Number(lastC?.totalInput);
+                    const used = Number.isFinite(rawTotalInput) && rawTotalInput > 0
+                      ? rawTotalInput
+                      : (
+                        Math.max(0, Number(lastC?.inputTokens ?? 0) || 0)
+                        + Math.max(0, Number(lastC?.cacheCreationInputTokens ?? lastC?.cache_creation_input_tokens ?? 0) || 0)
+                        + Math.max(0, Number(lastC?.cacheReadTokens ?? lastC?.cacheTokens ?? 0) || 0)
+                      );
                     latest = {
                       ...(latest || {}),
                       model: lastC?.attributedModelLabel || lastC?.model || latest?.model || '',
@@ -17304,12 +17343,37 @@
     const sep2 = document.createElement('span');
     sep2.className = 'csb-sep';
 
+    const tokensBtn = makeBtn('tokens', 'csb-tokens-pill');
+    tokensBtn.setAttribute('aria-label', t('composer.tokensAria'));
+    const tokensTxt = document.createElement('span');
+    tokensTxt.className = 'csb-text csb-tokens-text';
+    tokensTxt.setAttribute('data-csb-role', 'tokens-text');
+    tokensTxt.textContent = '—';
+    tokensBtn.appendChild(tokensTxt);
+
+    const sep3 = document.createElement('span');
+    sep3.className = 'csb-sep';
+
     const ctxBtn = makeBtn('context', '');
     const ctxTxt = document.createElement('span');
     ctxTxt.className = 'csb-text csb-context-text';
     ctxTxt.setAttribute('data-csb-role', 'context-text');
     ctxTxt.textContent = '--%';
     ctxBtn.appendChild(ctxTxt);
+
+    const sep4 = document.createElement('span');
+    sep4.className = 'csb-sep';
+    sep4.setAttribute('data-csb-role', 'quota-sep');
+    sep4.hidden = true;
+
+    const quotaBtn = makeBtn('quota', 'csb-quota-pill');
+    quotaBtn.setAttribute('aria-label', t('composer.quotaAria'));
+    quotaBtn.hidden = true;
+    const quotaTxt = document.createElement('span');
+    quotaTxt.className = 'csb-text csb-quota-text';
+    quotaTxt.setAttribute('data-csb-role', 'quota-text');
+    quotaTxt.textContent = '—';
+    quotaBtn.appendChild(quotaTxt);
 
     const dailyBtn = makeBtn('daily', 'csb-daily-pill');
     dailyBtn.setAttribute('aria-haspopup', 'dialog');
@@ -17359,7 +17423,11 @@
     bar.appendChild(sep1);
     bar.appendChild(speedBtn);
     bar.appendChild(sep2);
+    bar.appendChild(tokensBtn);
+    bar.appendChild(sep3);
     bar.appendChild(ctxBtn);
+    bar.appendChild(sep4);
+    bar.appendChild(quotaBtn);
     bar.appendChild(dailyBtn);
     return bar;
   }
@@ -20064,6 +20132,7 @@
             try { restoreAllHostInlineLayoutStyles(findAuxSidebarContainer(), { sidePanelMaximized: true, preserveNativeOcclusion: host.getAttribute?.('data-aux-native-tab-active') === 'true' }); } catch { }
           }
           try { if (typeof syncSessionFourViewsHost === 'function') syncSessionFourViewsHost(); } catch { }
+          try { cmdPaletteNavUiCtrl?.syncNavCapsuleGeometry?.(); } catch { }
         }
         if (sidebarTouched) {
           try {
@@ -25831,15 +25900,12 @@
   }
 
   function formatReqCacheHit(rec) {
-    const inp = Math.max(0, parseReqStrictNum(rec?.inputTokens) || 0);
-    const cw = extractReqCacheWriteTokens(rec);
-    const cache = Math.max(0, parseReqStrictNum(rec?.cacheReadTokens ?? rec?.cacheTokens) || 0);
-    const totalIn = inp + cw + cache;
-    if (totalIn <= 0) return '—';
-    const pctNum = parseReqStrictNum(rec?.cacheReadPct);
-    const rawPct = (cw > 0)
-      ? ((cache / totalIn) * 100)
-      : (pctNum !== null ? pctNum : ((cache / totalIn) * 100));
+    if (!rec || typeof rec !== 'object') return '—';
+    const summary = computeSessionCacheHitSummarySafe([rec]);
+    if (!summary || summary.totalInput <= 0 || summary.hitRatio === null || summary.hitRatio === undefined || !Number.isFinite(Number(summary.hitRatio))) {
+      return '—';
+    }
+    const rawPct = Math.max(0, Math.min(100, Number(summary.hitRatio) * 100));
     if (rawPct <= 0) return '0%';
     const rounded1 = Math.round(rawPct * 10) / 10;
     if (rounded1 >= 100) return '100%';
@@ -26767,13 +26833,46 @@
     }
   }
 
+  function resolveActivePaneSessionCalls() {
+    try {
+      const visiblePanes = typeof discoverVisibleSessionPanes === 'function' ? discoverVisibleSessionPanes() : [];
+      const focusedPane = Array.isArray(visiblePanes) ? (visiblePanes.find(p => p && p.isFocused) || null) : null;
+      const targetSid = focusedPane?.sessionId || state.route || '';
+      if (targetSid && typeof resolveSessionDataForPane === 'function') {
+        const paneData = resolveSessionDataForPane(targetSid, true);
+        if (Array.isArray(paneData?.sessionCalls)) return paneData.sessionCalls;
+      }
+    } catch { }
+    return Array.isArray(state.sessionCalls) ? state.sessionCalls : [];
+  }
+
   function computeSessionCacheHitSummarySafe(calls) {
+    const list = Array.isArray(calls) ? calls : (calls && typeof calls === 'object' ? [calls] : []);
     const cacheFn = typeof computeCacheHitSummary === 'function' ? computeCacheHitSummary : core?.computeCacheHitSummary;
-    if (cacheFn) return cacheFn(calls);
+    if (cacheFn) {
+      const computed = cacheFn(list);
+      if (computed && typeof computed === 'object') {
+        if (computed.cacheHitPct === undefined && computed.hitPct !== undefined) {
+          return { ...computed, cacheHitPct: computed.hitPct };
+        }
+        return computed;
+      }
+    }
     let u = 0, cr = 0, outp = 0, hasData = false, hasDenom = false;
-    for (const c of (Array.isArray(calls) ? calls : [])) {
+    for (const c of list) {
       if (!c || typeof c !== 'object') continue;
-      const cc = Math.max(0, Number(c.cacheCreationInputTokens ?? c.cache_creation_input_tokens ?? 0) || 0);
+      const cc = Math.max(
+        0,
+        Number(
+          c.cacheCreationInputTokens
+          ?? c.cache_creation_input_tokens
+          ?? c.cache_creation_tokens
+          ?? c.cacheWriteTokens
+          ?? c.cacheCreationTokens
+          ?? c.cacheWrite
+          ?? 0
+        ) || 0
+      );
       const inp = Math.max(0, Number(c.inputTokens ?? c.input_tokens ?? c.input ?? 0) || 0) + cc;
       const crv = Math.max(0, Number(c.cacheReadTokens ?? c.cacheTokens ?? c.cache_read_tokens ?? c.cached ?? 0) || 0);
       const ov = Math.max(0, Number(c.outputTokens ?? c.output_tokens ?? c.output ?? 0) || 0);
@@ -26800,7 +26899,7 @@
     };
   }
 
-  function resolveSessionCacheHitDisplay(calls = state.sessionCalls) {
+  function resolveSessionCacheHitDisplay(calls = resolveActivePaneSessionCalls()) {
     const summary = computeSessionCacheHitSummarySafe(calls);
     if (summary?.hitRatio === null || summary?.hitRatio === undefined || !Number.isFinite(Number(summary.hitRatio))) {
       return '--';
@@ -27055,6 +27154,7 @@
 
     const quotaBtn = bar.querySelector?.('[data-csb-group="quota"]');
     const quotaTxt = bar.querySelector?.('[data-csb-role="quota-text"]');
+    const quotaSep = bar.querySelector?.('[data-csb-role="quota-sep"]');
     if (quotaBtn && quotaTxt) {
       const q5 = el('csb-quota-text-5h')?.textContent || '';
       const q7 = el('csb-quota-text-7d')?.textContent || '';
@@ -27066,8 +27166,10 @@
       if (showComposerQuotaSummary && parts.length > 0 && el('csb-group-quota') && !el('csb-group-quota').hidden) {
         quotaBtn.hidden = false;
         quotaTxt.textContent = parts.join(' · ');
+        if (quotaSep) quotaSep.hidden = false;
       } else {
         quotaBtn.hidden = true;
+        if (quotaSep) quotaSep.hidden = true;
       }
     }
 
@@ -27242,7 +27344,7 @@
     }
     const oCacheInline = el('overflow-cache-val');
     if (oCacheInline) {
-      oCacheInline.textContent = resolveSessionCacheHitDisplay();
+      oCacheInline.textContent = resolveSessionCacheHitDisplay(primaryData.sessionCalls);
     }
 
     for (const pane of mountedPanes) {
@@ -27271,7 +27373,7 @@
       }
       const oCache = el('overflow-cache-val');
       if (oCache) {
-        oCache.textContent = resolveSessionCacheHitDisplay();
+        oCache.textContent = resolveSessionCacheHitDisplay(resolveActivePaneSessionCalls());
       }
       const oReq = el('overflow-requests-val');
       if (oReq) {
@@ -29518,22 +29620,7 @@
         }
         const isTurnAggregate = requestedScope === 'turn';
         const activeCalls = isTurnAggregate ? turnCalls : [lastCall];
-        const cs = cacheFn
-          ? cacheFn(activeCalls)
-          : (() => {
-            const inp = activeCalls.reduce((a, c) => a + Math.max(0, Number(c?.inputTokens || 0)) + Math.max(0, Number(c?.cacheCreationInputTokens ?? 0)), 0);
-            const cr = activeCalls.reduce((a, c) => a + Math.max(0, Number(c?.cacheReadTokens ?? c?.cacheTokens ?? 0)), 0);
-            const outp = activeCalls.reduce((a, c) => a + Math.max(0, Number(c?.outputTokens || 0)), 0);
-            const ti = inp + cr;
-            return {
-              hasRealUsageData: ti > 0 || outp > 0,
-              uncachedInput: inp,
-              cacheRead: cr,
-              totalInput: ti,
-              output: outp,
-              cacheHitPct: ti > 0 ? Math.round((cr / ti) * 100) : null
-            };
-          })();
+        const cs = computeSessionCacheHitSummarySafe(activeCalls);
 
         const hasCalcUsage = Boolean(cs.hasConfirmedUsage || cs.hasRealUsageData);
         const rawHitPct = cs.hitPct ?? cs.cacheHitPct ?? null;
@@ -31111,7 +31198,12 @@
     } else if (type === 'tokens') {
       const card = miniCardTokens;
       if (!card) return;
-      const csSummary = computeSessionCacheHitSummarySafe(state.sessionCalls);
+      const cloneBarEl = anchor?.closest?.('.ag-csb-pane-clone') || null;
+      const cloneSid = cloneBarEl?.getAttribute?.('data-ag-csb-session-id') || '';
+      const targetCalls = cloneSid && typeof resolveSessionDataForPane === 'function'
+        ? resolveSessionDataForPane(cloneSid, false).sessionCalls
+        : resolveActivePaneSessionCalls();
+      const csSummary = computeSessionCacheHitSummarySafe(targetCalls);
       const tokensTotalEl = el('csb-card-tokens-total');
       const tokensHitEl = el('csb-card-tokens-hit');
       const tokensRwEl = el('csb-card-tokens-rw');
@@ -35188,6 +35280,16 @@
     return t('msg.writeFail', { err: translateBackendText(msg) || t('msg.unknownErr') });
   }
 
+  function syncEmbeddedSettingsVersionBadges() {
+    if (!paneSettings) return;
+    try {
+      const syncFn = globalThis.AGContextSettingsUI?.syncSettingVersionBadges;
+      if (typeof syncFn === 'function') {
+        syncFn(paneSettings, currentPanelLanguage);
+      }
+    } catch { }
+  }
+
   function applyContextViewVisibility(opts = {}) {
     if (ctxTabsBar) ctxTabsBar.hidden = true;
     const setPaneVis = (pane, active) => {
@@ -35196,6 +35298,9 @@
       if (pane.style) pane.style.display = active ? '' : 'none';
     };
     setPaneVis(paneSettings, activeContextTab === 'settings');
+    if (activeContextTab === 'settings') {
+      syncEmbeddedSettingsVersionBadges();
+    }
     setPaneVis(paneSession, activeContextTab !== 'settings');
     const fspRootEl = el('fsp-root');
     if (fspRootEl && activeContextTab !== 'settings') {
@@ -35631,6 +35736,7 @@
           wsNode.classList?.remove?.('is-host-mounted');
         } catch { }
       }
+      syncEmbeddedSettingsVersionBadges();
       renderSettingsFallbackBanner(true, settingsRouteState.reason);
 
       if (el('panel')?.hidden) {
@@ -40618,7 +40724,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const loadedBundle = await window.__AGContextMeterHostTransport.loadPanelLocale(nextLang);
         if (loadedBundle && typeof loadedBundle === 'object') {
           PANEL_LOCALE_BUNDLES[nextLang] = loadedBundle;
-          PANEL_LOCALIZED_DICT_CACHE.delete(nextLang);
+          const nextLangCachePrefix = `${nextLang}::`;
+          for (const dictCacheKey of Array.from(PANEL_LOCALIZED_DICT_CACHE.keys())) {
+            if (dictCacheKey === nextLang || String(dictCacheKey).startsWith(nextLangCachePrefix)) {
+              PANEL_LOCALIZED_DICT_CACHE.delete(dictCacheKey);
+            }
+          }
         }
       } catch { }
     }
@@ -40659,6 +40770,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     try { sidebarAccountCtrl?.render?.(true); } catch { }
     if (isSyncSandbox) {
       try { sidebarStatusCtrl?.setLang?.(nextLang); } catch { }
+      try { sidebarRecentCtrl?.setLang?.(nextLang); } catch { }
       try { sidebarQuickPinCtrl?.setLang?.(nextLang); } catch { }
       try { insightsHostCtrl?.syncMount?.(nextLang); } catch { }
       if (profileHomeVisible) {
@@ -40767,6 +40879,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       } catch { }
       if (isContextSettingsView) {
         try { if (paneSettings) applyStaticPanelTranslations(paneSettings); } catch { }
+        syncEmbeddedSettingsVersionBadges();
         syncDrawerAndThemeToggleLangLabels();
         try { if (typeof renderEnhanceSectionUI === 'function') renderEnhanceSectionUI(); } catch { }
         try { if (typeof rerenderSettingsFeedbacks === 'function') rerenderSettingsFeedbacks(); } catch { }
@@ -40844,6 +40957,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           } catch { }
         }
         try { sidebarStatusCtrl?.setLang?.(nextLang); } catch { }
+        try { sidebarRecentCtrl?.setLang?.(nextLang); } catch { }
         try { sidebarQuickPinCtrl?.setLang?.(nextLang); } catch { }
         try { workStepsTranslatorCtrl?.notifyLanguageChange?.(nextLang); } catch { }
         try { syncTopbarWorkspaceControls(); } catch { }
@@ -41047,6 +41161,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     currentPanelLanguage = normalizePanelLanguage(lang);
     try { sidebarQuickPinCtrl?.setLang?.(currentPanelLanguage); } catch { }
     try { sidebarStatusCtrl?.setLang?.(currentPanelLanguage); } catch { }
+    try { sidebarRecentCtrl?.setLang?.(currentPanelLanguage); } catch { }
     try { sessionExportCtrl?.setLang?.(currentPanelLanguage); } catch { }
     try { contextMenuHubCtrl?.setLang?.(currentPanelLanguage); } catch { }
     try { composerDraftsCtrl?.setLang?.(currentPanelLanguage); } catch { }
@@ -45487,6 +45602,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       try { if (miniCardDaily && !miniCardDaily.hidden) fillDailyUsageCard(); } catch { }
     }
     try { sidebarStatusCtrl?.refresh?.(); } catch { }
+    try { sidebarRecentCtrl?.refresh?.(); } catch { }
     syncTokenAccountFilterOptions(payload);
 
     const isScopedAccountFilter = activeTokenAccountFilter !== 'all';
@@ -46638,6 +46754,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (savedCodeCollapse !== undefined) {
           applyCodeCollapsePrefs({ enabled: savedCodeCollapse === true }, { persist: false, syncUi: false });
         }
+        const savedCodeBlockQuickActions = settingsRes.codeBlockQuickActionsEnabled ?? settingsRes.uiPreferences?.codeBlockQuickActionsEnabled;
+        if (savedCodeBlockQuickActions !== undefined && typeof setCodeBlockQuickActionsEnabled === 'function') {
+          setCodeBlockQuickActionsEnabled(savedCodeBlockQuickActions !== false, { persist: true, syncUi: false });
+        }
         const savedWorkStepsTranslate = settingsRes.workStepsTranslateEnabled ?? settingsRes.uiPreferences?.workStepsTranslateEnabled;
         if (savedWorkStepsTranslate !== undefined && typeof setWorkStepsTranslateEnabled === 'function') {
           setWorkStepsTranslateEnabled(savedWorkStepsTranslate !== false, { persist: false, syncRule: false, syncUi: false });
@@ -46768,6 +46888,36 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (savedSbRemember !== undefined) {
           sidebarStatusRememberFilter = savedSbRemember === true;
           try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_status_remember_filter', sidebarStatusRememberFilter ? 'true' : 'false'); } catch { }
+        }
+        const savedSbRecentEn = settingsRes.sidebarRecentEnabled ?? settingsRes.uiPreferences?.sidebarRecentEnabled;
+        if (savedSbRecentEn !== undefined) {
+          sidebarRecentEnabled = savedSbRecentEn === true;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_enabled', sidebarRecentEnabled ? 'true' : 'false'); } catch { }
+        }
+        const savedSbRecentLim = settingsRes.sidebarRecentLimit ?? settingsRes.uiPreferences?.sidebarRecentLimit;
+        if (savedSbRecentLim !== undefined) {
+          sidebarRecentLimit = normalizeSidebarRecentLimitLocal(savedSbRecentLim);
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_limit', String(sidebarRecentLimit)); } catch { }
+        }
+        const savedSbRecentSort = settingsRes.sidebarRecentSortBy ?? settingsRes.uiPreferences?.sidebarRecentSortBy;
+        if (savedSbRecentSort !== undefined) {
+          sidebarRecentSortBy = normalizeSidebarRecentSortByLocal(savedSbRecentSort);
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_sort_by', sidebarRecentSortBy); } catch { }
+        }
+        const savedSbRecentScope = settingsRes.sidebarRecentScope ?? settingsRes.uiPreferences?.sidebarRecentScope;
+        if (savedSbRecentScope !== undefined) {
+          sidebarRecentScope = normalizeSidebarRecentScopeLocal(savedSbRecentScope);
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_scope', sidebarRecentScope); } catch { }
+        }
+        const savedSbRecentSyncFlt = settingsRes.sidebarRecentSyncFilterLimit ?? settingsRes.uiPreferences?.sidebarRecentSyncFilterLimit;
+        if (savedSbRecentSyncFlt !== undefined) {
+          sidebarRecentSyncFilterLimit = savedSbRecentSyncFlt === true;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_sync_filter_limit', sidebarRecentSyncFilterLimit ? 'true' : 'false'); } catch { }
+        }
+        const savedSbRecentCol = settingsRes.sidebarRecentCollapsed ?? settingsRes.uiPreferences?.sidebarRecentCollapsed;
+        if (savedSbRecentCol !== undefined) {
+          sidebarRecentCollapsed = savedSbRecentCol === true;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_collapsed', sidebarRecentCollapsed ? 'true' : 'false'); } catch { }
         }
         const diskMigrationPatch = {};
         if (!autoSessionStatusUserMutated) {
@@ -46960,7 +47110,21 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             iconEnabled: sidebarStatusIconEnabled,
             reserveEmptySpace: sidebarStatusReserveSpace,
             filterBarEnabled: sidebarStatusFilterBarEnabled,
-            rememberFilter: sidebarStatusRememberFilter
+            rememberFilter: sidebarStatusRememberFilter,
+            recentEnabled: sidebarRecentEnabled,
+            recentLimit: sidebarRecentLimit,
+            recentSyncFilterLimit: sidebarRecentSyncFilterLimit,
+            recentSortBy: sidebarRecentSortBy
+          });
+          sidebarRecentCtrl?.setConfig?.({
+            enabled: sidebarRecentEnabled,
+            limit: sidebarRecentLimit,
+            sortBy: sidebarRecentSortBy,
+            scope: sidebarRecentScope,
+            syncFilterLimit: sidebarRecentSyncFilterLimit,
+            collapsed: sidebarRecentCollapsed,
+            statusIconEnabled: sidebarStatusIconEnabled,
+            statusReserveSpace: sidebarStatusReserveSpace
           });
           if (!sidebarStatusFilterUserMutated && sidebarStatusRememberFilter && persistedSidebarStatusFilter.length > 0) {
             sidebarStatusCtrl?.setSelectedStatuses?.(persistedSidebarStatusFilter, { persist: false });
@@ -48861,6 +49025,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   /* @INSERT_CONTEXT_MENU_HUB_MODULE */
   /* @INSERT_MEDIA_LIGHTBOX_MODULE */
   /* @INSERT_SIDEBAR_STATUS_MODULE */
+  /* @INSERT_SIDEBAR_RECENT_MODULE */
   /* @INSERT_CODE_BLOCK_COLLAPSE_MODULE */
   /* @INSERT_WORK_STEPS_TRANSLATOR_MODULE */
   const COMPOSER_GLOW_MOD = (typeof globalThis !== 'undefined' && globalThis.AGComposerGlow)
@@ -48887,10 +49052,14 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const SIDEBAR_STATUS_MOD = (typeof globalThis !== 'undefined' && globalThis.AGSidebarStatus)
     || (typeof window !== 'undefined' && window.AGSidebarStatus)
     || null;
+  const SIDEBAR_RECENT_MOD = (typeof globalThis !== 'undefined' && globalThis.AGSidebarRecent)
+    || (typeof window !== 'undefined' && window.AGSidebarRecent)
+    || null;
   let sidebarQuickPinCtrl = null;
   let sessionExportCtrl = null;
   let contextMenuHubCtrl = null;
   let sidebarStatusCtrl = null;
+  let sidebarRecentCtrl = null;
   let codeBlockCollapseCtrl = null;
   let composerDraftsCtrl = null;
   let composerDraftPolicy = COMPOSER_DRAFTS_MOD?.normalizeDraftPolicy?.() || {};
@@ -49219,7 +49388,25 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       document: typeof document !== 'undefined' ? document : null,
       window: typeof window !== 'undefined' ? window : null,
       lang: currentPanelLanguage || 'zh-CN',
-      getT: () => (typeof t === 'function' ? t : null)
+      getT: () => (typeof t === 'function' ? t : null),
+      onFallbackTogglePinById: (cascadeId, nextPinned) => {
+        const cid = String(cascadeId || '').trim();
+        if (!cid) return false;
+        try {
+          const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+          if (typeof api?.sessionBatchAction === 'function') {
+            void Promise.resolve(api.sessionBatchAction({
+              action: 'set_pinned',
+              sessionIds: [cid],
+              pinned: Boolean(nextPinned)
+            })).then(() => {
+              try { sidebarRecentCtrl?.refresh?.(); } catch { }
+            }).catch(() => { });
+            return true;
+          }
+        } catch { }
+        return false;
+      }
     });
     try { sidebarQuickPinCtrl.start(); } catch { }
     return sidebarQuickPinCtrl;
@@ -49585,6 +49772,37 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     activeDisposers.add(disposeCodeBlockCollapseHook);
     earlyDisposeHooks.push(disposeCodeBlockCollapseHook);
   }
+  const CODE_BLOCK_QUICK_ACTIONS_STORAGE_KEY = 'ag_code_block_quick_actions_enabled';
+  let codeBlockQuickActionsEnabled = (() => {
+    try {
+      const boot = getBootSettingsSnapshot();
+      const bootVal = boot?.codeBlockQuickActionsEnabled ?? boot?.uiPreferences?.codeBlockQuickActionsEnabled;
+      if (typeof bootVal === 'boolean') return bootVal;
+      if (typeof localStorage !== 'undefined') {
+        const stored = localStorage.getItem(CODE_BLOCK_QUICK_ACTIONS_STORAGE_KEY);
+        if (stored === 'false' || stored === '0') return false;
+        if (stored === 'true' || stored === '1') return true;
+      }
+    } catch { }
+    return true;
+  })();
+  const setCodeBlockQuickActionsEnabled = (nextEnabled, opts = {}) => {
+    codeBlockQuickActionsEnabled = nextEnabled !== false;
+    if (opts.persist !== false) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(CODE_BLOCK_QUICK_ACTIONS_STORAGE_KEY, codeBlockQuickActionsEnabled ? 'true' : 'false');
+        }
+      } catch { }
+    }
+    try {
+      window.__agRsiProductivityCtrls?.cmd?.setCodeBlockActionsEnabled?.(codeBlockQuickActionsEnabled);
+    } catch { }
+    if (opts.syncUi !== false) {
+      try { syncHostSettingsUi(); } catch { }
+    }
+    return codeBlockQuickActionsEnabled;
+  };
   const WORK_STEPS_TRANSLATE_STORAGE_KEY = 'ag_work_steps_translate_enabled';
   let workStepsTranslatorCtrl = null;
   let workStepsTranslateEnabled = (() => {
@@ -50030,6 +50248,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     return Array.from(out);
   }
+  function resolveCollectorSessionMetaMap() {
+    const out = new Map();
+    const archives = state.tokenHistory?.crossSessionInsights?.sessionArchives
+      || ANTIGRAVITY_TOKEN_DATA?.crossSessionInsights?.sessionArchives
+      || [];
+    if (Array.isArray(archives)) {
+      for (const s of archives) {
+        if (!s) continue;
+        const cid = String(s.cascadeId || s.id || '').trim();
+        const norm = SIDEBAR_STATUS_MOD?.normalizeSessionIdKey ? SIDEBAR_STATUS_MOD.normalizeSessionIdKey(cid) : cid.toLowerCase();
+        if (!norm) continue;
+        out.set(norm, s);
+      }
+    }
+    return out;
+  }
   const mountSidebarStatusCtrl = () => {
     if (!SIDEBAR_STATUS_MOD || typeof SIDEBAR_STATUS_MOD.createSidebarStatusController !== 'function') return null;
     try { sidebarStatusCtrl?.dispose?.(); } catch { }
@@ -50042,6 +50276,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       reserveEmptySpace: sidebarStatusReserveSpace,
       filterBarEnabled: sidebarStatusFilterBarEnabled,
       rememberFilter: sidebarStatusRememberFilter,
+      recentEnabled: sidebarRecentEnabled,
+      recentLimit: sidebarRecentLimit,
+      recentSyncFilterLimit: sidebarRecentSyncFilterLimit,
+      recentSortBy: sidebarRecentSortBy,
       initialSelectedStatuses: sidebarStatusRememberFilter ? persistedSidebarStatusFilter : [],
       onFilterChange: (nextList) => {
         sidebarStatusFilterUserMutated = true;
@@ -50057,6 +50295,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       },
       readStatusMap: () => readSessionStatusMap(),
       getArchivedSessionIds: () => resolveKnownArchivedSessionIds(),
+      getCollectorSessionMeta: () => resolveCollectorSessionMetaMap(),
       getQuickPinController: () => sidebarQuickPinCtrl,
       onFilterResultsUpdated: () => {
         try { window.__agRsiProductivityCtrls?.batch?.sync?.(); } catch { }
@@ -50073,6 +50312,93 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
     activeDisposers.add(disposeSidebarStatusHook);
     earlyDisposeHooks.push(disposeSidebarStatusHook);
+  }
+  const mountSidebarRecentCtrl = () => {
+    if (!SIDEBAR_RECENT_MOD || typeof SIDEBAR_RECENT_MOD.createSidebarRecentController !== 'function') return null;
+    try { sidebarRecentCtrl?.dispose?.(); } catch { }
+    sidebarRecentCtrl = SIDEBAR_RECENT_MOD.createSidebarRecentController({
+      document: typeof document !== 'undefined' ? document : null,
+      window: typeof window !== 'undefined' ? window : null,
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: typeof resolveTheme === 'function' ? resolveTheme() : 'dark',
+      enabled: sidebarRecentEnabled,
+      limit: sidebarRecentLimit,
+      sortBy: sidebarRecentSortBy,
+      scope: sidebarRecentScope,
+      syncFilterLimit: sidebarRecentSyncFilterLimit,
+      collapsed: sidebarRecentCollapsed,
+      statusIconEnabled: sidebarStatusIconEnabled,
+      statusReserveSpace: sidebarStatusReserveSpace,
+      readStatusMap: () => readSessionStatusMap(),
+      getArchivedSessionIds: () => resolveKnownArchivedSessionIds(),
+      getCollectorSessionMeta: () => resolveCollectorSessionMetaMap(),
+      getActiveWorkspace: () => (state.scan?.workspacePath || ''),
+      getQuickPinController: () => sidebarQuickPinCtrl,
+      isStatusFilterActive: () => Boolean(sidebarStatusCtrl?.isFilterActive?.()),
+      onConfigChange: (patch = {}) => {
+        const uiPatch = {};
+        if (typeof patch.sidebarRecentEnabled === 'boolean') {
+          sidebarRecentEnabled = patch.sidebarRecentEnabled;
+          uiPatch.sidebarRecentEnabled = sidebarRecentEnabled;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_enabled', sidebarRecentEnabled ? 'true' : 'false'); } catch { }
+        }
+        if (patch.sidebarRecentLimit !== undefined) {
+          sidebarRecentLimit = normalizeSidebarRecentLimitLocal(patch.sidebarRecentLimit);
+          uiPatch.sidebarRecentLimit = sidebarRecentLimit;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_limit', String(sidebarRecentLimit)); } catch { }
+        }
+        if (typeof patch.sidebarRecentSortBy === 'string') {
+          sidebarRecentSortBy = normalizeSidebarRecentSortByLocal(patch.sidebarRecentSortBy);
+          uiPatch.sidebarRecentSortBy = sidebarRecentSortBy;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_sort_by', sidebarRecentSortBy); } catch { }
+        }
+        if (typeof patch.sidebarRecentScope === 'string') {
+          sidebarRecentScope = normalizeSidebarRecentScopeLocal(patch.sidebarRecentScope);
+          uiPatch.sidebarRecentScope = sidebarRecentScope;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_scope', sidebarRecentScope); } catch { }
+        }
+        if (typeof patch.sidebarRecentSyncFilterLimit === 'boolean') {
+          sidebarRecentSyncFilterLimit = patch.sidebarRecentSyncFilterLimit;
+          uiPatch.sidebarRecentSyncFilterLimit = sidebarRecentSyncFilterLimit;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_sync_filter_limit', sidebarRecentSyncFilterLimit ? 'true' : 'false'); } catch { }
+        }
+        if (typeof patch.sidebarRecentCollapsed === 'boolean') {
+          sidebarRecentCollapsed = patch.sidebarRecentCollapsed;
+          uiPatch.sidebarRecentCollapsed = sidebarRecentCollapsed;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_collapsed', sidebarRecentCollapsed ? 'true' : 'false'); } catch { }
+        }
+        try {
+          sidebarStatusCtrl?.setConfig?.({
+            recentEnabled: sidebarRecentEnabled,
+            recentLimit: sidebarRecentLimit,
+            recentSyncFilterLimit: sidebarRecentSyncFilterLimit,
+            recentSortBy: sidebarRecentSortBy
+          });
+        } catch { }
+        if (Object.keys(uiPatch).length > 0 && typeof saveSettingsPayloadBridge === 'function') {
+          void saveSettingsPayloadBridge({ ...uiPatch, uiPreferences: uiPatch });
+        }
+        try { syncHostSettingsUi(); } catch { }
+      },
+      onRecentRendered: () => {
+        try {
+          if (typeof window !== 'undefined' && window.__agRsiProductivityCtrls?.batch?.sync) {
+            window.__agRsiProductivityCtrls.batch.sync();
+          }
+        } catch { }
+      }
+    });
+    try { sidebarRecentCtrl.start(); } catch { }
+    return sidebarRecentCtrl;
+  };
+  if (SIDEBAR_RECENT_MOD && typeof SIDEBAR_RECENT_MOD.createSidebarRecentController === 'function') {
+    mountSidebarRecentCtrl();
+    const disposeSidebarRecentHook = () => {
+      try { sidebarRecentCtrl?.dispose?.(); } catch { }
+      sidebarRecentCtrl = null;
+    };
+    activeDisposers.add(disposeSidebarRecentHook);
+    earlyDisposeHooks.push(disposeSidebarRecentHook);
   }
   const mountContextMenuHubCtrl = () => {
     if (!CONTEXT_MENU_HUB_MOD || typeof CONTEXT_MENU_HUB_MOD.createContextMenuHub !== 'function') return null;
@@ -53782,6 +54108,12 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             sidebarStatusReserveSpace: Boolean(sidebarStatusReserveSpace),
             sidebarStatusFilterBarEnabled: Boolean(sidebarStatusFilterBarEnabled),
             sidebarStatusRememberFilter: Boolean(sidebarStatusRememberFilter),
+            sidebarRecentEnabled: Boolean(sidebarRecentEnabled),
+            sidebarRecentLimit: normalizeSidebarRecentLimitLocal(sidebarRecentLimit),
+            sidebarRecentSortBy: normalizeSidebarRecentSortByLocal(sidebarRecentSortBy),
+            sidebarRecentScope: normalizeSidebarRecentScopeLocal(sidebarRecentScope),
+            sidebarRecentSyncFilterLimit: Boolean(sidebarRecentSyncFilterLimit),
+            sidebarRecentCollapsed: Boolean(sidebarRecentCollapsed),
             fileLinkContextMenuEnabled: Boolean(fileLinkContextMenuEnabled),
             localHtmlGuardEnabled: Boolean(localHtmlGuardEnabled),
             panelRescueButtonPosition: normalizePanelRescuePos(panelRescueButtonPosition),
@@ -53799,6 +54131,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             inlineMediaAvailable: Boolean(mediaLightboxCtrl && hasMediaReader()),
             codeCollapseEnabled: codeCollapsePrefs.enabled === true,
             codeCollapseThresholdLines: Number(codeCollapsePrefs.thresholdLines || 12),
+            codeBlockQuickActionsEnabled: codeBlockQuickActionsEnabled !== false,
             sidebarContextMenuMode: resolveEffectiveSidebarContextMenuMode(sidebarContextMenuMode),
             shareButtonPosition: normalizeShareButtonPosition(shareButtonPosition),
             shareButtonShowLabel: Boolean(shareButtonShowLabel),
@@ -53935,6 +54268,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
               sidebarStatusReserveSpace: buildSwFb('sidebarStatusReserveSpace', sidebarStatusReserveSpace),
               sidebarStatusFilterBarEnabled: buildSwFb('sidebarStatusFilterBarEnabled', sidebarStatusFilterBarEnabled),
               sidebarStatusRememberFilter: buildSwFb('sidebarStatusRememberFilter', sidebarStatusRememberFilter),
+              sidebarRecentEnabled: buildSwFb('sidebarRecentEnabled', sidebarRecentEnabled),
+              sidebarRecentSyncFilterLimit: buildSwFb('sidebarRecentSyncFilterLimit', sidebarRecentSyncFilterLimit),
               fileLinkContextMenuEnabled: buildSwFb('fileLinkContextMenuEnabled', fileLinkContextMenuEnabled),
               localHtmlGuardEnabled: buildSwFb('localHtmlGuardEnabled', localHtmlGuardEnabled),
               workspaceFileTreeContextMenuEnabled: buildSwFb('workspaceFileTreeContextMenuEnabled', workspaceFileTreeContextMenuEnabled),
@@ -53943,6 +54278,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
               composerDraftPersistenceEnabled: buildSwFb('composerDraftPersistenceEnabled', composerDraftPersistenceEnabled),
               fileLightboxEnabled: buildSwFb('fileLightboxEnabled', fileLightboxEnabled),
               codeCollapseEnabled: { busy: false, tone: 'idle', text: '', disabled: false },
+              codeBlockQuickActionsEnabled: buildSwFb('codeBlockQuickActionsEnabled', codeBlockQuickActionsEnabled),
               shareButtonShowLabel: buildSwFb('shareButtonShowLabel', shareButtonShowLabel),
               turnBranchEnabled: buildSwFb('turnBranchEnabled', turnBranchEnabled),
               sidebarQuickPinEnabled: buildSwFb('sidebarQuickPinEnabled', sidebarQuickPinEnabled),
@@ -54444,6 +54780,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             onApplyState: (val) => {
               sidebarStatusIconEnabled = val;
               sidebarStatusCtrl?.setConfig?.({ iconEnabled: val });
+              sidebarRecentCtrl?.setConfig?.({ statusIconEnabled: val });
             },
             onUiSync: () => { syncHostSettingsUi(); }
           });
@@ -54461,6 +54798,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             onApplyState: (val) => {
               sidebarStatusReserveSpace = val;
               sidebarStatusCtrl?.setConfig?.({ reserveEmptySpace: val });
+              sidebarRecentCtrl?.setConfig?.({ statusReserveSpace: val });
             },
             onUiSync: () => { syncHostSettingsUi(); }
           });
@@ -54495,6 +54833,71 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             onApplyState: (val) => {
               sidebarStatusRememberFilter = val;
               sidebarStatusCtrl?.setConfig?.({ rememberFilter: val });
+            },
+            onUiSync: () => { syncHostSettingsUi(); }
+          });
+          return;
+        }
+        if (key === 'sidebarRecentEnabled') {
+          const prev = sidebarRecentEnabled;
+          void persistBooleanPreferenceToggle({
+            payloadKey: 'sidebarRecentEnabled',
+            next: Boolean(value),
+            prev,
+            checkboxEl: null,
+            statusId: '',
+            localStorageKey: 'ag_sidebar_recent_enabled',
+            onApplyState: (val) => {
+              sidebarRecentEnabled = val;
+              sidebarRecentCtrl?.setConfig?.({ enabled: val });
+              sidebarStatusCtrl?.setConfig?.({ recentEnabled: val });
+            },
+            onUiSync: () => { syncHostSettingsUi(); }
+          });
+          return;
+        }
+        if (key === 'sidebarRecentLimit') {
+          const nextLim = normalizeSidebarRecentLimitLocal(value);
+          sidebarRecentLimit = nextLim;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_limit', String(nextLim)); } catch { }
+          sidebarRecentCtrl?.setConfig?.({ limit: nextLim });
+          sidebarStatusCtrl?.setConfig?.({ recentLimit: nextLim });
+          void saveSettingsPayloadBridge({ sidebarRecentLimit: nextLim, uiPreferences: { sidebarRecentLimit: nextLim } });
+          syncHostSettingsUi();
+          return;
+        }
+        if (key === 'sidebarRecentSortBy') {
+          const nextSort = normalizeSidebarRecentSortByLocal(value);
+          sidebarRecentSortBy = nextSort;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_sort_by', nextSort); } catch { }
+          sidebarRecentCtrl?.setConfig?.({ sortBy: nextSort });
+          sidebarStatusCtrl?.setConfig?.({ recentSortBy: nextSort });
+          void saveSettingsPayloadBridge({ sidebarRecentSortBy: nextSort, uiPreferences: { sidebarRecentSortBy: nextSort } });
+          syncHostSettingsUi();
+          return;
+        }
+        if (key === 'sidebarRecentScope') {
+          const nextScope = normalizeSidebarRecentScopeLocal(value);
+          sidebarRecentScope = nextScope;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_sidebar_recent_scope', nextScope); } catch { }
+          sidebarRecentCtrl?.setConfig?.({ scope: nextScope });
+          void saveSettingsPayloadBridge({ sidebarRecentScope: nextScope, uiPreferences: { sidebarRecentScope: nextScope } });
+          syncHostSettingsUi();
+          return;
+        }
+        if (key === 'sidebarRecentSyncFilterLimit') {
+          const prev = sidebarRecentSyncFilterLimit;
+          void persistBooleanPreferenceToggle({
+            payloadKey: 'sidebarRecentSyncFilterLimit',
+            next: Boolean(value),
+            prev,
+            checkboxEl: null,
+            statusId: '',
+            localStorageKey: 'ag_sidebar_recent_sync_filter_limit',
+            onApplyState: (val) => {
+              sidebarRecentSyncFilterLimit = val;
+              sidebarRecentCtrl?.setConfig?.({ syncFilterLimit: val });
+              sidebarStatusCtrl?.setConfig?.({ recentSyncFilterLimit: val });
             },
             onUiSync: () => { syncHostSettingsUi(); }
           });
@@ -54627,6 +55030,20 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         }
         if (key === 'codeCollapseEnabled') {
           applyCodeCollapsePrefs({ enabled: Boolean(value) }, { persist: true });
+          return;
+        }
+        if (key === 'codeBlockQuickActionsEnabled') {
+          const prev = codeBlockQuickActionsEnabled;
+          void persistBooleanPreferenceToggle({
+            payloadKey: 'codeBlockQuickActionsEnabled',
+            next: Boolean(value),
+            prev,
+            checkboxEl: null,
+            statusId: '',
+            localStorageKey: CODE_BLOCK_QUICK_ACTIONS_STORAGE_KEY,
+            onApplyState: (val) => { setCodeBlockQuickActionsEnabled(val, { persist: false, syncUi: false }); },
+            onUiSync: () => { syncHostSettingsUi(); }
+          });
           return;
         }
         if (key === 'workStepsTranslateEnabled') {
@@ -56164,6 +56581,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           sessionStatusPillCtrl.sync({ theme: effTheme });
         }
         sidebarStatusCtrl?.setTheme?.(effTheme);
+        sidebarRecentCtrl?.setTheme?.(effTheme);
         sessionExportCtrl?.setTheme?.(effTheme);
         contextMenuHubCtrl?.setTheme?.(effTheme);
         auxFileTabsCtrl?.syncTheme?.();
@@ -57500,6 +57918,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (compactFullOverlayOpen) {
       closeCompactFullPanelOverlay();
     }
+    cleanupPageDockHostInlineStyles();
     const modeRes = setDisplayMode('compact', {
       persist: true,
       asyncPersist: true,
@@ -58502,6 +58921,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
     let closedAuxInfo = null;
     if (next === 'compact') {
+      if (compactFullOverlayOpen) closeCompactFullPanelOverlay();
+      cleanupPageDockHostInlineStyles();
       try { fullSessionPanelCtrl?.stopLiveMotionLoop?.(); } catch { }
       cancelPendingFullModeNativeAuxAttach();
       cancelPendingFullModeAuxMount();
@@ -58587,6 +59008,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (!opts.deferFullRender) {
         try { syncDockPositionUi?.(); } catch { }
       }
+      try { cmdPaletteNavUiCtrl?.syncNavCapsuleGeometry?.(); } catch { }
       const isPluginSettingsVisibleNow = Boolean(isContextSettingsView || activeContextTab === 'settings');
       if (isPluginSettingsVisibleNow) {
         cancelDeferredDisplayModeSettingsSync();
@@ -58747,6 +59169,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     try { syncAuxContextBar({ skipCoexistenceRewrite: true }); } catch { }
     try { pluginsSubmenuBridgeCtrl?.syncNow?.(); } catch { }
     try { syncPanelSwitchCompactButton(); } catch { }
+    try { cmdPaletteNavUiCtrl?.syncNavCapsuleGeometry?.(); } catch { }
   }
 
   function toggleCompactFullPanelOverlay(forceNext, opts = {}) {
@@ -58842,6 +59265,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     } catch { }
     try { pluginsSubmenuBridgeCtrl?.syncNow?.(); } catch { }
     try { syncPanelSwitchCompactButton(); } catch { }
+    try { cmdPaletteNavUiCtrl?.syncNavCapsuleGeometry?.(); } catch { }
     return true;
   }
 
@@ -60025,6 +60449,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const scopeKeyNow = `${(typeof quotaState !== 'undefined' && quotaState?.accountScopeKey) || 'default'}::${state.route || 'none'}`;
         const effectiveCliHex = (typeof customColors === 'object' && customColors?.cliIcon) || cliIconCustomColor || '#3274f6';
         const isSessionLockedNow = Boolean(el('btn-dock-aux-lock')?.getAttribute?.('data-locked') === 'true');
+        const topbarCacheSummary = computeSessionCacheHitSummarySafe(resolveActivePaneSessionCalls());
         const sharedSnapshot = {
           lang: langTag,
           scopeKey: scopeKeyNow,
@@ -60034,7 +60459,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           quota7d: b7 ? { remainingFraction: b7.remainingFraction, status: quotaStatus7d } : (quotaStatus7d ? { status: quotaStatus7d } : null),
           contextUsed: state.latest?.actual ?? state.latest?.postCompactEstimate ?? null,
           contextBudget: state.latest?.budget ?? state.latest?.serviceLimit ?? null,
-          cacheHitPct: state.latest?.cacheHitPct ?? null,
+          cacheHitPct: topbarCacheSummary?.cacheHitPct ?? null,
           ...getMainCapsuleSpeedSnapshot(),
           cliColorMode: cliIconColorMode,
           cliCustomColor: effectiveCliHex,
@@ -62387,8 +62812,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   function normalizeSessionViewTabKey(raw) {
     const k = String(raw || 'chat').trim().toLowerCase();
-    if (k === 'trace' || k === 'stream' || k === 'studio') return k;
-    if (k === 'context') return 'context';
+    if (k === 'trace' || k === 'studio') return k;
     if (k === 'collab' || k === 'squad') return 'collab';
     return 'chat';
   }
@@ -62445,6 +62869,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         top: 0;
         left: 0;
         right: auto;
+        overflow: visible;
         pointer-events: auto;
         z-index: 8;
         user-select: none;
@@ -62639,45 +63064,49 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         display: inline-flex;
         align-items: center;
       }
-      .om-st-more-wrap {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        flex: 0 0 auto;
-        margin-left: 0;
-      }
-      .om-st-more-btn {
+      .om-st-more-btn,
+      .om-st-tablist > .om-st-more-btn {
         appearance: none;
+        position: relative;
+        z-index: 2;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 30px;
-        height: 30px;
-        border: 1px solid var(--om-st-border);
+        flex: 0 0 auto !important;
+        width: auto;
+        min-width: 28px;
+        height: 25px;
+        padding: 0 8px;
+        border: 0;
         border-radius: 999px;
-        background: var(--om-st-bg);
-        box-shadow: var(--om-st-shadow, 0 6px 18px rgba(0, 0, 0, 0.32));
+        background: transparent;
+        box-shadow: none;
         color: var(--om-st-muted);
         font-size: 14px;
         font-weight: 500;
         line-height: 1;
         cursor: pointer;
         outline: none;
-        transition: color 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+        white-space: nowrap;
+        transition: color 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
       }
-      .om-st-more-btn:active {
+      .om-st-more-btn:active,
+      .om-st-tablist > .om-st-more-btn:active {
         transform: scale(0.96);
       }
       .om-st-more-btn:hover,
-      .om-st-more-btn[aria-expanded="true"] {
+      .om-st-more-btn[aria-expanded="true"],
+      .om-st-tablist > .om-st-more-btn:hover,
+      .om-st-tablist > .om-st-more-btn[aria-expanded="true"] {
         color: var(--om-st-text);
-        background: var(--om-st-more-hover-bg);
-        border-color: color-mix(in srgb, var(--om-st-text) 20%, var(--om-st-border));
+        background: var(--om-st-hover);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--om-st-text) 16%, transparent);
       }
       .om-st-more-menu {
         position: absolute;
         top: calc(100% + 4px);
-        left: 0;
+        right: 6px;
+        left: auto;
         min-width: 164px;
         padding: 4px;
         border-radius: 9px;
@@ -63000,13 +63429,15 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (tablist.scrollLeft !== 0) tablist.scrollLeft = 0;
       return false;
     }
-    const naturalTablistW = naturalBtnsW + Math.max(0, btns.length - 1) * 2 + 10;
+    const moreBtn = tablist.querySelector?.('.om-st-more-btn') || null;
+    const hasInlineMore = Boolean(moreBtn && !moreBtn.hidden);
+    const moreBtnW = hasInlineMore ? (Number(moreBtn.offsetWidth) || 28) : 0;
+    const itemCount = btns.length + (hasInlineMore ? 1 : 0);
+    const naturalTablistW = naturalBtnsW + moreBtnW + Math.max(0, itemCount - 1) * 2 + 10;
     const parsedMaxBarW = Number.isFinite(Number(maxBarWidthHint)) && Number(maxBarWidthHint) > 0
       ? Number(maxBarWidthHint)
       : (parseFloat(sessionTabsHostEl.style?.maxWidth || '0') || Number(sessionTabsHostEl.clientWidth) || 0);
-    const moreWrap = sessionTabsHostEl.querySelector?.('.om-st-more-wrap');
-    const moreW = moreWrap ? ((Number(moreWrap.offsetWidth) || 30) + 6) : 36;
-    const availTablistW = parsedMaxBarW > 0 ? Math.max(60, parsedMaxBarW - 12 - moreW) : naturalTablistW;
+    const availTablistW = parsedMaxBarW > 0 ? Math.max(60, parsedMaxBarW - 12) : naturalTablistW;
     const isOverflowing = naturalTablistW > availTablistW + 2;
     const nextAttr = isOverflowing ? 'true' : 'false';
     if (tablist.getAttribute('data-om-overflow') !== nextAttr) {
@@ -64334,10 +64765,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (typeof renderExecutionTraceInto === 'function') return renderExecutionTraceInto;
       if (typeof win.renderExecutionTraceInto === 'function') return win.renderExecutionTraceInto;
       if (typeof win.AGExecutionTrace?.renderExecutionTraceInto === 'function') return win.AGExecutionTrace.renderExecutionTraceInto;
-    } else if (tabKey === 'context' || tabKey === 'stream') {
-      if (typeof renderContextInspectorInto === 'function') return renderContextInspectorInto;
-      if (typeof win.renderContextInspectorInto === 'function') return win.renderContextInspectorInto;
-      if (typeof win.AGContextInspector?.renderContextInspectorInto === 'function') return win.AGContextInspector.renderContextInspectorInto;
     } else if (tabKey === 'collab') {
       if (typeof renderAgentCollabInto === 'function') return renderAgentCollabInto;
       if (typeof win.renderAgentCollabInto === 'function') return win.renderAgentCollabInto;
@@ -64347,12 +64774,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function renderSessionViewPane(tabKey, { force = false } = {}) {
-    if (!['trace', 'context', 'stream', 'collab'].includes(tabKey)) return null;
+    if (!['trace', 'collab'].includes(tabKey)) return null;
     if (tabKey === 'collab') return null;
     const container = sessionViewContainers[tabKey];
     if (!container) return null;
     const { data, opts, dataSig } = buildSessionFourViewsPayload();
-    opts.stream = tabKey === 'stream';
     if (!force && sessionViewRenderedDataSig[tabKey] === dataSig && sessionViewHandles[tabKey]) {
       try { sessionViewHandles[tabKey]?.setActive?.(true); } catch { }
       return sessionViewHandles[tabKey];
@@ -64397,8 +64823,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function sessionRailLabels() {
-    return { ...resolveSessionFourViewsCopy(currentPanelLanguage), context: t('deck.anatomy'),
-      stream: t('deck.stream'), studio: t('deck.studio') };
+    return { ...resolveSessionFourViewsCopy(currentPanelLanguage), studio: t('deck.studio') };
   }
 
   function syncSessionTabsUiSelection() {
@@ -65382,7 +65807,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return true;
   }
 
-  const SESSION_FOUR_VIEWS_TAB_ORDER = ['chat', 'context', 'stream', 'studio', 'trace', 'collab'];
+  const SESSION_FOUR_VIEWS_TAB_ORDER = ['chat', 'trace', 'studio', 'collab'];
 
   function switchSessionViewTab(nextTabRaw, opts = {}) {
     const nextTab = normalizeSessionViewTabKey(nextTabRaw);
@@ -65417,7 +65842,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       activeSessionViewTab = 'studio';
       studioSessionActive = true;
       if (sessionViewsStageEl) sessionViewsStageEl.hidden = true;
-      for (const k of ['trace', 'context', 'stream', 'collab']) {
+      for (const k of ['trace', 'collab']) {
         if (sessionViewContainers[k]) sessionViewContainers[k].hidden = true;
       }
       if (anchor?.convView) {
@@ -65468,7 +65893,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       cancelNativeSwarmMountAttempts();
       try { restoreNativeSwarmView(); } catch { }
       if (sessionViewsStageEl) sessionViewsStageEl.hidden = true;
-      for (const k of ['trace', 'context', 'stream', 'collab']) {
+      for (const k of ['trace', 'collab']) {
         if (sessionViewContainers[k]) sessionViewContainers[k].hidden = true;
       }
       clearSessionViewsChatOverlayState(anchor?.convView || sessionViewHiddenConvEl || pageDockHiddenConvEl);
@@ -65490,7 +65915,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         sessionViewsStageEl.setAttribute('data-active-view', nextTab);
         try { positionSessionViewsOverlay(); } catch { }
       }
-      for (const k of ['trace', 'context', 'stream', 'collab']) {
+      for (const k of ['trace', 'collab']) {
         const paneEl = sessionViewContainers[k];
         if (!paneEl) continue;
         const shouldHide = k !== nextTab;
@@ -65521,7 +65946,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       exitSessionStudioMode();
     }
     const anchor = findSessionFourViewsAnchor();
-    for (const k of ['trace', 'context', 'stream', 'collab']) {
+    for (const k of ['trace', 'collab']) {
       try { sessionViewHandles[k]?.setActive?.(false); } catch { }
       try { sessionViewHandles[k]?.cleanup?.(); } catch { }
       sessionViewHandles[k] = null;
@@ -65550,6 +65975,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     syncSessionTabsUiSelection();
     scheduleSessionViewsPosition();
+    try { cmdPaletteNavUiCtrl?.syncSessionScope?.(nextRouteKey); } catch { }
   }
 
   function unmountSessionFourViews() {
@@ -65559,7 +65985,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       exitSessionStudioMode();
     }
     const anchor = findSessionFourViewsAnchor();
-    for (const k of ['trace', 'context', 'stream', 'collab']) {
+    for (const k of ['trace', 'collab']) {
       try { sessionViewHandles[k]?.setActive?.(false); } catch { }
       try { sessionViewHandles[k]?.cleanup?.(); } catch { }
       sessionViewHandles[k] = null;
@@ -65793,9 +66219,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (archivingSid && archivingSid !== 'default') {
         locallyArchivedSessionIds.add(archivingSid);
         try { sidebarStatusCtrl?.refresh?.(); } catch { }
+        try { sidebarRecentCtrl?.markSessionArchivedOrDeleted?.(archivingSid); } catch { }
         try {
-          const t1 = setTimeout(() => { if (!state.disposed) sidebarStatusCtrl?.refresh?.(); }, 260);
-          const t2 = setTimeout(() => { if (!state.disposed) sidebarStatusCtrl?.refresh?.(); }, 800);
+          const t1 = setTimeout(() => { if (!state.disposed) { sidebarStatusCtrl?.refresh?.(); sidebarRecentCtrl?.refresh?.(); } }, 260);
+          const t2 = setTimeout(() => { if (!state.disposed) { sidebarStatusCtrl?.refresh?.(); sidebarRecentCtrl?.refresh?.(); } }, 800);
           activeDisposers.add(() => { try { clearTimeout(t1); clearTimeout(t2); } catch { } });
         } catch { }
       }
@@ -66014,7 +66441,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       tablist.setAttribute('data-om-overflow', 'false');
       tablist.setAttribute('aria-label', copy.tabsAria);
 
-      const tabDefs = ['chat', 'context', 'stream', 'studio', 'trace', 'collab'];
+      const tabDefs = ['chat', 'trace', 'studio', 'collab'];
       for (const k of tabDefs) {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -66175,8 +66602,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         revealSessionTabIfOverflowing(tablist, nextBtn);
       });
 
-      const moreWrap = document.createElement('div');
-      moreWrap.className = 'om-st-more-wrap';
       const moreBtn = document.createElement('button');
       moreBtn.type = 'button';
       moreBtn.className = 'om-st-more-btn';
@@ -66212,16 +66637,34 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         });
         moreMenu.appendChild(item);
       }
+      const positionSessionTabsMoreMenu = () => {
+        const barRect = typeof bar.getBoundingClientRect === 'function' ? bar.getBoundingClientRect() : null;
+        const btnRect = typeof moreBtn.getBoundingClientRect === 'function' ? moreBtn.getBoundingClientRect() : null;
+        let rightPx = 0;
+        if (barRect && btnRect && barRect.width > 0 && btnRect.width > 0) {
+          rightPx = Math.max(0, Math.round(barRect.right - btnRect.right));
+        } else {
+          const btnRightInBar = (Number(tablist.offsetLeft) || 0) + (Number(moreBtn.offsetLeft) || 0) - (Number(tablist.scrollLeft) || 0) + (Number(moreBtn.offsetWidth) || 0);
+          rightPx = Math.max(0, Math.round((Number(bar.clientWidth) || 0) - btnRightInBar));
+        }
+        if (btnRect && barRect && btnRect.right < 172 && barRect.left < 16) {
+          moreMenu.style.left = '6px';
+          moreMenu.style.right = 'auto';
+        } else {
+          moreMenu.style.right = `${rightPx}px`;
+          moreMenu.style.left = 'auto';
+        }
+      };
       moreBtn.addEventListener('click', (ev) => {
         ev.stopPropagation?.();
         sessionTabsMoreOpen = !sessionTabsMoreOpen;
         moreMenu.hidden = !sessionTabsMoreOpen;
         moreBtn.setAttribute('aria-expanded', sessionTabsMoreOpen ? 'true' : 'false');
+        if (sessionTabsMoreOpen) positionSessionTabsMoreMenu();
       });
-      moreWrap.appendChild(moreBtn);
-      moreWrap.appendChild(moreMenu);
+      tablist.appendChild(moreBtn);
       bar.appendChild(tablist);
-      bar.appendChild(moreWrap);
+      bar.appendChild(moreMenu);
       tabsRoot.appendChild(bar);
       sessionTabsHostEl = bar;
       if (typeof attachMagneticSegmentedGlider === 'function') {
@@ -66233,7 +66676,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       stage.setAttribute('data-om-session-views-stage', 'true');
       stage.setAttribute('data-ag-ws-owned', 'true');
       stage.hidden = true;
-      for (const k of ['trace', 'context', 'stream', 'collab']) {
+      for (const k of ['trace', 'collab']) {
         const pane = document.createElement('div');
         pane.id = `ag-om-session-view-${k}`;
         pane.setAttribute('data-om-session-view', k);
@@ -66272,7 +66715,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
                 if (studioSessionActive) exitSessionStudioMode();
                 activeSessionViewTab = 'chat';
                 if (sessionViewsStageEl) sessionViewsStageEl.hidden = true;
-                for (const k of ['trace', 'context', 'stream', 'collab']) {
+                for (const k of ['trace', 'collab']) {
                   if (sessionViewContainers[k]) sessionViewContainers[k].hidden = true;
                 }
                 clearSessionViewsChatOverlayState(findSessionFourViewsAnchor()?.convView || sessionViewHiddenConvEl || pageDockHiddenConvEl);
@@ -69786,7 +70229,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
     }
 
-    const cacheTotalCheck = activeCall ? ((Number(activeCall.inputTokens) || 0) + (Number(activeCall.cacheReadTokens) || 0)) : 0;
+    const bentoCacheSummary = activeCall ? computeSessionCacheHitSummarySafe([activeCall]) : null;
+    const cacheTotalCheck = bentoCacheSummary ? bentoCacheSummary.totalInput : 0;
     const effSubMode = state.ctxSubtrackMode || ((usedPctForBar !== null && usedPctForBar < 25) ? 'comp' : (cacheTotalCheck > 0 ? 'cache' : 'comp'));
     setPillActive(el('ctx-subtrack-mode-comp'), effSubMode === 'comp');
     setPillActive(el('ctx-subtrack-mode-cache'), effSubMode === 'cache');
@@ -79250,6 +79694,9 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
         try { (turnBranchCtrl?.scheduleSyncToolbars || turnBranchCtrl?.syncToolbars)?.(); } catch { }
         try { auxFileTabsCtrl?.syncConversationScope?.(id || resolveActiveConversationIdForStatusPill?.() || '__draft__'); } catch { }
         try { composerDraftsCtrl?.syncScope?.(); } catch { }
+        if (id !== prevRoute) {
+          try { cmdPaletteNavUiCtrl?.syncSessionScope?.(id || resolveActiveConversationIdForStatusPill?.() || ''); } catch { }
+        }
         if (nextLayout && Array.isArray(nextLayout.panes) && nextLayout.panes.length > 1) {
           syncBackgroundSplitPaneSessions(nextLayout);
         }
@@ -81284,6 +81731,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     syncSessionStatusPillForTest: () => syncSessionStatusPill(),
     triggerSessionStatusPillArchiveForTest: () => triggerNativeArchiveCurrentConversation(),
     getSidebarStatusController: () => sidebarStatusCtrl,
+    getSidebarRecentController: () => sidebarRecentCtrl,
     getSessionExportController: () => sessionExportCtrl,
     getContextMenuHub: () => contextMenuHubCtrl,
     openSessionExportModal: (info) => sessionExportCtrl?.openExportModal?.(info || {}),
@@ -81375,6 +81823,10 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
         activeDirectApiGuardModalCleanup({ restoreFocus: false });
       }
       removeAllPaneCloneStatusBars();
+      try { closeCompactFullPanelOverlay(); } catch { }
+      try { compactFullOverlayCloseBar?.remove?.(); } catch { }
+      compactFullOverlayCloseBar = null;
+      try { document.getElementById(COMPACT_FULL_OVERLAY_STYLE_ID)?.remove?.(); } catch { }
       try { document.getElementById('ag-pbar-ghost-portal')?.remove?.(); } catch { }
       state.lastRequestedModelByCascade?.clear?.();
       clearLivePendingRequestWait();
@@ -82036,6 +82488,8 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
         contextMenuHubCtrl = null;
         try { sidebarStatusCtrl?.dispose?.(); } catch { }
         sidebarStatusCtrl = null;
+        try { sidebarRecentCtrl?.dispose?.(); } catch { }
+        sidebarRecentCtrl = null;
         try { sessionExportCtrl?.dispose?.(); } catch { }
         sessionExportCtrl = null;
         try { sidebarAccountCtrl?.dispose?.(); } catch { }
@@ -82062,6 +82516,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
         try { mountSidebarQuickPinCtrl(); } catch { }
         try { mountSessionExportCtrl(); } catch { }
         try { mountSidebarStatusCtrl(); } catch { }
+        try { mountSidebarRecentCtrl(); } catch { }
         try { mountContextMenuHubCtrl(); } catch { }
         try { mountCodeBlockCollapseCtrl(); } catch { }
         try { syncTurnBranchLifecycle(); } catch { }
@@ -82208,7 +82663,10 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
         return { ok: false, error: err?.message || 'invoke_failed' };
       }
     };
+    let disposeRsiNavSuiteResources = null;
     const disposeRsiProductivitySuite = () => {
+      try { disposeRsiNavSuiteResources?.(); } catch { }
+      disposeRsiNavSuiteResources = null;
       try { sessionBatchUiCtrl?.dispose?.(); } catch { }
       try { sessionStorageUiCtrl?.dispose?.(); } catch { }
       try { cmdPaletteNavUiCtrl?.dispose?.(); } catch { }
@@ -82267,13 +82725,18 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       } catch { }
       try {
         if (!cmdPaletteNavUiCtrl && typeof globalThis.__AGCommandPaletteAndNav?.createCommandPaletteAndNavController === 'function') {
+          try { disposeRsiNavSuiteResources?.(); } catch { }
+          disposeRsiNavSuiteResources = null;
           const USER_MSG_SEL = '[data-testid="user-message"], [data-testid="user-input-step"], [data-message-author-role="user"]';
           let lastNavTurnIdx = null;
           let navAnchor = null;
           let navLoadingOlder = false;
           let navFlashTimer = null;
+          let navLoadOlderTimer = null;
+          let navCrossSessionScrollTimer = null;
           let navFlashEl = null;
           let activeScrollCancel = null;
+          let navResourcesCleaned = false;
 
           const cancelActiveNavScroll = () => {
             if (typeof activeScrollCancel === 'function') {
@@ -82294,6 +82757,35 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
             cancelActiveNavScroll();
             navAnchor = null;
           };
+
+          const cleanupNavSuiteResources = () => {
+            if (navResourcesCleaned) return;
+            navResourcesCleaned = true;
+            navLoadingOlder = false;
+            navAnchor = null;
+            try { cancelActiveNavScroll(); } catch { }
+            try {
+              if (typeof document?.removeEventListener === 'function') {
+                document.removeEventListener('wheel', clearNavAnchorOnManualInput);
+                document.removeEventListener('touchmove', clearNavAnchorOnManualInput);
+                document.removeEventListener('pointerdown', clearNavAnchorOnManualInput);
+                document.removeEventListener('keydown', clearNavAnchorOnManualInput);
+              }
+            } catch { }
+            if (navFlashTimer) { clearTimeout(navFlashTimer); navFlashTimer = null; }
+            if (navLoadOlderTimer) { clearTimeout(navLoadOlderTimer); navLoadOlderTimer = null; }
+            if (navCrossSessionScrollTimer) { clearTimeout(navCrossSessionScrollTimer); navCrossSessionScrollTimer = null; }
+            if (navFlashEl) {
+              try {
+                navFlashEl.style.removeProperty('outline');
+                navFlashEl.style.removeProperty('outline-offset');
+                navFlashEl.style.removeProperty('border-radius');
+              } catch { }
+              navFlashEl = null;
+            }
+          };
+          disposeRsiNavSuiteResources = cleanupNavSuiteResources;
+
           try {
             if (typeof document?.addEventListener === 'function') {
               document.addEventListener('wheel', clearNavAnchorOnManualInput, { passive: true });
@@ -82314,6 +82806,25 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
             return visible || views[0] || document;
           };
 
+          const resolveCmdPaletteSessionId = () => {
+            try {
+              if (typeof resolveActiveConversationIdForStatusPill === 'function') {
+                const activeId = String(resolveActiveConversationIdForStatusPill() || '').trim();
+                if (activeId && activeId !== 'default') return activeId;
+              }
+            } catch { }
+            const routeId = String(state.route || '').trim();
+            if (routeId && routeId !== 'default') return routeId;
+            try {
+              const m = String(window?.location?.pathname || '').match(/\/c\/([^/?#]+)/);
+              if (m && m[1]) {
+                const decoded = decodeURIComponent(m[1]).trim();
+                if (decoded && decoded !== 'default') return decoded;
+              }
+            } catch { }
+            return '';
+          };
+
           const collectNativeDomUserMessages = () => {
             const root = getActiveConvRoot();
             if (!root || typeof root.querySelectorAll !== 'function') return [];
@@ -82330,13 +82841,52 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
               }
               topLevel.push(elNode);
             }
-            return topLevel.map((elNode, idx) => ({
-              role: 'user',
-              stepIndex: idx,
-              turnIndex: idx + 1,
-              text: String(elNode.textContent || '').trim().slice(0, 240),
-              _domEl: elNode
-            }));
+            return topLevel.map((elNode, idx) => {
+              const attrStep = elNode.getAttribute?.('data-ag-step-index') ?? elNode.getAttribute?.('data-step-index');
+              const parsedStep = attrStep != null && attrStep !== '' && Number.isFinite(Number(attrStep)) ? Math.trunc(Number(attrStep)) : idx;
+              return {
+                role: 'user',
+                stepIndex: parsedStep,
+                turnIndex: idx + 1,
+                text: String(elNode.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 240),
+                _domEl: elNode
+              };
+            });
+          };
+
+          const resolveViewportCurrentStepIndex = () => {
+            if (lastNavTurnIdx != null && Number.isFinite(Number(lastNavTurnIdx))) {
+              return Math.trunc(Number(lastNavTurnIdx));
+            }
+            const domTurns = collectNativeDomUserMessages();
+            if (domTurns.length > 0) {
+              const winH = Number(window?.innerHeight || document?.documentElement?.clientHeight || 0) || 0;
+              if (winH > 0) {
+                const centerY = winH * 0.45;
+                let best = null;
+                let bestDist = Infinity;
+                for (const item of domTurns) {
+                  const r = item._domEl?.getBoundingClientRect?.();
+                  if (!r || r.height <= 0) continue;
+                  const mid = (r.top + r.bottom) / 2;
+                  const inView = r.bottom >= 0 && r.top <= winH;
+                  const dist = Math.abs(mid - centerY) + (inView ? 0 : 10000);
+                  if (dist < bestDist) {
+                    bestDist = dist;
+                    best = item;
+                  }
+                }
+                if (best) return best.stepIndex;
+              }
+              return domTurns[domTurns.length - 1].stepIndex;
+            }
+            const tlTurns = Array.isArray(state.sessionTimeline?.turns) ? state.sessionTimeline.turns : [];
+            if (tlTurns.length > 0) {
+              const last = tlTurns[tlTurns.length - 1];
+              const idx = Number(last?.userStepIndex ?? last?.startStepIndex ?? (tlTurns.length - 1));
+              if (Number.isFinite(idx)) return Math.trunc(idx);
+            }
+            return null;
           };
 
           const findScrollContainer = (sampleEl) => {
@@ -82482,8 +83032,8 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
                 source: meta?.source || 'nav-capsule'
               });
             },
-            getCurrentSessionId: () => state.route || '',
-            getCurrentStepIndex: () => lastNavTurnIdx,
+            getCurrentSessionId: resolveCmdPaletteSessionId,
+            getCurrentStepIndex: resolveViewportCurrentStepIndex,
             getCurrentSessionMessages: () => {
               const domTurns = collectNativeDomUserMessages();
               if (domTurns.length > 0) return domTurns;
@@ -82494,6 +83044,12 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
                 turnIndex: idx + 1,
                 text: String(tItem?.preview || tItem?.userPreview || '').slice(0, 240)
               }));
+            },
+            onBookmarkToggle: (res = {}) => {
+              if (!res || !res.ok) return;
+              if (res.bookmark && res.bookmark.stepIndex != null && Number.isFinite(Number(res.bookmark.stepIndex))) {
+                lastNavTurnIdx = Math.trunc(Number(res.bookmark.stepIndex));
+              }
             },
             resolveNavigationTarget: (direction, turns, session, helpers = {}) => {
               const cid = String(session?.cascadeId || state.route || '').trim();
@@ -82560,6 +83116,11 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
                   if (navLoadingOlder) {
                     const startMs = Date.now();
                     const pollOlder = () => {
+                      navLoadOlderTimer = null;
+                      if (navResourcesCleaned || state.disposed) {
+                        navLoadingOlder = false;
+                        return;
+                      }
                       const refreshed = collectNativeDomUserMessages();
                       const newPos = refreshed.findIndex((t) => t._domEl === prevFirstEl);
                       if (newPos > 0) {
@@ -82568,13 +83129,14 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
                         return;
                       }
                       if (Date.now() - startMs < 1500) {
-                        setTimeout(pollOlder, 90);
+                        navLoadOlderTimer = setTimeout(pollOlder, 90);
                       } else {
                         navLoadingOlder = false;
                         try { helpers?.showNavToast?.(helpers?.copy?.atFirstQuestion || ''); } catch { }
                       }
                     };
-                    setTimeout(pollOlder, 140);
+                    if (navLoadOlderTimer) { clearTimeout(navLoadOlderTimer); navLoadOlderTimer = null; }
+                    navLoadOlderTimer = setTimeout(pollOlder, 140);
                     return { handled: true, loadingOlder: true };
                   }
                 }
@@ -82587,22 +83149,41 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
               return { handled: true, target: domTurns[targetIdx] };
             },
             onJumpToMessage: (targetInfo = {}) => {
-              const targetCid = String(targetInfo?.cascadeId || state.route || '').trim();
-              const stepIdx = Number(targetInfo?.stepIndex ?? 0);
-              lastNavTurnIdx = Number.isFinite(stepIdx) ? stepIdx : null;
+              const activeCid = resolveCmdPaletteSessionId();
+              const targetCid = String(targetInfo?.cascadeId || activeCid || '').trim();
+              const rawStep = targetInfo?.stepIndex;
+              const stepIdx = rawStep != null && rawStep !== '' && Number.isFinite(Number(rawStep)) ? Math.trunc(Number(rawStep)) : null;
+              const rawTurn = targetInfo?.turnIndex;
+              const turnIdx = rawTurn != null && rawTurn !== '' && Number.isFinite(Number(rawTurn)) ? Math.trunc(Number(rawTurn)) : null;
+              if (stepIdx != null) lastNavTurnIdx = stepIdx;
               const performLocalScroll = () => {
                 if (targetInfo?._domEl && targetInfo._domEl.isConnected !== false) {
-                  return scrollElementIntoViewport(targetInfo._domEl, targetCid, Number.isFinite(stepIdx) ? stepIdx : 0);
+                  return scrollElementIntoViewport(targetInfo._domEl, targetCid, stepIdx != null ? stepIdx : 0);
+                }
+                if (stepIdx != null && typeof document?.querySelectorAll === 'function') {
+                  try {
+                    const convRoot = getActiveConvRoot() || document;
+                    const directMatches = Array.from(convRoot.querySelectorAll(`[data-ag-step-index="${stepIdx}"], [data-step-index="${stepIdx}"]`));
+                    const directMsg = directMatches.find((n) => n && !n.classList?.contains?.('ag-msg-star') && n.getAttribute?.('data-ag-star-action') == null);
+                    if (directMsg) {
+                      return scrollElementIntoViewport(directMsg, targetCid, stepIdx);
+                    }
+                    const starMatch = directMatches.find((n) => n && (n.classList?.contains?.('ag-msg-star') || n.getAttribute?.('data-ag-star-action') != null));
+                    if (starMatch?.parentElement) {
+                      return scrollElementIntoViewport(starMatch.parentElement, targetCid, stepIdx);
+                    }
+                  } catch { }
                 }
                 const domTurns = collectNativeDomUserMessages();
-                const hit = domTurns.find(x => x.stepIndex === stepIdx)
-                  || (Number.isFinite(stepIdx) && domTurns[Math.max(0, Math.min(domTurns.length - 1, stepIdx))]);
+                const hit = (stepIdx != null ? domTurns.find(x => x.stepIndex === stepIdx) : null)
+                  || (turnIdx != null ? domTurns.find(x => x.turnIndex === turnIdx) : null)
+                  || (stepIdx != null && stepIdx >= 0 && stepIdx < domTurns.length ? domTurns[stepIdx] : null);
                 if (hit?._domEl) {
                   return scrollElementIntoViewport(hit._domEl, targetCid, hit.stepIndex);
                 }
                 try {
                   const rpJump = globalThis.__AGRightPaneSession?.locateAndJumpToNativeMessage;
-                  if (typeof rpJump === 'function') {
+                  if (typeof rpJump === 'function' && stepIdx != null) {
                     void Promise.resolve(rpJump(
                       { cascadeId: targetCid, stepIndex: stepIdx },
                       { document, activeSessionId: targetCid }
@@ -82612,13 +83193,18 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
                 } catch { }
                 return false;
               };
-              if (targetCid && state.route && !sameRouteId(targetCid, state.route)) {
-                const rowLink = document.querySelector?.(`[data-testid="conversation-row-sidebar"][data-cascade-id="${targetCid}"] a, a[href*="/c/${targetCid}"]`);
+              if (targetCid && activeCid && !sameRouteId(targetCid, activeCid)) {
+                const rowLink = document.querySelector?.(`[data-testid="conversation-row-sidebar"][data-cascade-id="${targetCid}"] a, [data-testid="conversation-row-sidebar"][data-cascade-id="${targetCid}"], a[href*="/c/${targetCid}"]`);
                 if (rowLink && typeof rowLink.click === 'function') {
                   cancelActiveNavScroll();
                   navAnchor = null;
                   rowLink.click();
-                  setTimeout(performLocalScroll, 240);
+                  if (navCrossSessionScrollTimer) { clearTimeout(navCrossSessionScrollTimer); navCrossSessionScrollTimer = null; }
+                  navCrossSessionScrollTimer = setTimeout(() => {
+                    navCrossSessionScrollTimer = null;
+                    if (navResourcesCleaned || state.disposed) return;
+                    performLocalScroll();
+                  }, 240);
                   return { ok: true, switchedSession: true };
                 }
               }
@@ -82688,34 +83274,40 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
             onOpenContextInsights: () => { try { window.__agContextMeterViews?.openContextInsights?.(); } catch { } },
             searchBackend: (payload) => invokePluginBackendRoute('/session-search-query', payload),
             tagsBackend: (payload) => invokePluginBackendRoute('/session-tags-action', payload),
-            openSnippetInEditor: (payload) => invokePluginBackendRoute('/code-snippet-open-editor', payload)
+            openSnippetInEditor: (payload) => invokePluginBackendRoute('/code-snippet-open-editor', payload),
+            codeBlockActionsEnabled: codeBlockQuickActionsEnabled !== false
           });
+          if (cmdPaletteNavUiCtrl && typeof cmdPaletteNavUiCtrl.syncSessionScope === 'function') {
+            const origSyncScope = cmdPaletteNavUiCtrl.syncSessionScope;
+            cmdPaletteNavUiCtrl.syncSessionScope = (nextRouteKey) => {
+              lastNavTurnIdx = null;
+              navAnchor = null;
+              cancelActiveNavScroll();
+              return origSyncScope(nextRouteKey);
+            };
+          }
           if (cmdPaletteNavUiCtrl && typeof cmdPaletteNavUiCtrl.dispose === 'function') {
             const origNavDispose = cmdPaletteNavUiCtrl.dispose;
             cmdPaletteNavUiCtrl.dispose = () => {
-              try {
-                cancelActiveNavScroll();
-                if (typeof document?.removeEventListener === 'function') {
-                  document.removeEventListener('wheel', clearNavAnchorOnManualInput);
-                  document.removeEventListener('touchmove', clearNavAnchorOnManualInput);
-                  document.removeEventListener('pointerdown', clearNavAnchorOnManualInput);
-                  document.removeEventListener('keydown', clearNavAnchorOnManualInput);
-                }
-                if (navFlashTimer) { clearTimeout(navFlashTimer); navFlashTimer = null; }
-                if (navFlashEl) {
-                  navFlashEl.style.removeProperty('outline');
-                  navFlashEl.style.removeProperty('outline-offset');
-                  navFlashEl.style.removeProperty('border-radius');
-                  navFlashEl = null;
-                }
-              } catch { }
+              try { cleanupNavSuiteResources(); } catch { }
+              if (disposeRsiNavSuiteResources === cleanupNavSuiteResources) {
+                disposeRsiNavSuiteResources = null;
+              }
               return origNavDispose();
             };
+          } else if (!cmdPaletteNavUiCtrl) {
+            cleanupNavSuiteResources();
+            if (disposeRsiNavSuiteResources === cleanupNavSuiteResources) {
+              disposeRsiNavSuiteResources = null;
+            }
           }
           if (typeof cmdPaletteNavUiCtrl?.mount === 'function') cmdPaletteNavUiCtrl.mount();
           else if (typeof cmdPaletteNavUiCtrl?.start === 'function') cmdPaletteNavUiCtrl.start();
         }
-      } catch { }
+      } catch {
+        try { disposeRsiNavSuiteResources?.(); } catch { }
+        disposeRsiNavSuiteResources = null;
+      }
       try {
         if (typeof window !== 'undefined') {
           window.__agRsiProductivityCtrls = {

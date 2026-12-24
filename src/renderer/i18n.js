@@ -175,14 +175,99 @@ function getPanelLanguage() {
   return currentPanelLanguage;
 }
 
-const PANEL_LOCALE_BUNDLES = Object.assign(
-  {},
-  /* @INSERT_PANEL_LOCALES */ {},
-  (typeof globalThis !== 'undefined' && globalThis.__AG_IDE_PANEL_LOCALES__ && typeof globalThis.__AG_IDE_PANEL_LOCALES__ === 'object')
-    ? globalThis.__AG_IDE_PANEL_LOCALES__
-    : null
-);
+const _BUILTIN_PANEL_LOCALE_BUNDLES = Object.assign({}, /* @INSERT_PANEL_LOCALES */ {});
+const PANEL_LOCALE_BUNDLES = Object.assign({}, _BUILTIN_PANEL_LOCALE_BUNDLES);
 const PANEL_LOCALIZED_DICT_CACHE = new Map();
+let _localeBundleGeneration = 0;
+let _lastGlobalLocaleRegistryRef = null;
+const _mergedGlobalLocaleMeta = new Map();
+
+function _readGlobalLocaleRegistry() {
+  if (typeof globalThis !== 'undefined' && globalThis.__AG_IDE_PANEL_LOCALES__ && typeof globalThis.__AG_IDE_PANEL_LOCALES__ === 'object') {
+    return globalThis.__AG_IDE_PANEL_LOCALES__;
+  }
+  if (typeof window !== 'undefined' && window.__AG_IDE_PANEL_LOCALES__ && typeof window.__AG_IDE_PANEL_LOCALES__ === 'object') {
+    return window.__AG_IDE_PANEL_LOCALES__;
+  }
+  return null;
+}
+
+function _computeLocalePackFingerprint(pack) {
+  if (!pack || typeof pack !== 'object') return 'none';
+  const keys = Object.keys(pack);
+  const phrases = pack.__phrases__ && typeof pack.__phrases__ === 'object' ? pack.__phrases__ : null;
+  const phraseCount = phrases ? Object.keys(phrases).length : 0;
+  const ver = pack.__version__ !== undefined ? String(pack.__version__) : '';
+  return `${keys.length}:${phraseCount}:${ver}`;
+}
+
+function _syncGlobalLocaleBundles(forceReset = false) {
+  const globalReg = _readGlobalLocaleRegistry();
+  if (!forceReset && globalReg === null && _lastGlobalLocaleRegistryRef === null) {
+    return false;
+  }
+  let changed = forceReset || globalReg !== _lastGlobalLocaleRegistryRef;
+  const currentKeys = globalReg ? Object.keys(globalReg) : [];
+  if (!changed) {
+    if (currentKeys.length !== _mergedGlobalLocaleMeta.size) {
+      changed = true;
+    } else {
+      for (let i = 0; i < currentKeys.length; i++) {
+        const code = currentKeys[i];
+        const pack = globalReg[code];
+        const prev = _mergedGlobalLocaleMeta.get(code);
+        if (!prev || prev.ref !== pack || prev.fp !== _computeLocalePackFingerprint(pack)) {
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  if (!changed) return false;
+
+  for (const prevCode of _mergedGlobalLocaleMeta.keys()) {
+    if (Object.prototype.hasOwnProperty.call(_BUILTIN_PANEL_LOCALE_BUNDLES, prevCode)) {
+      PANEL_LOCALE_BUNDLES[prevCode] = _BUILTIN_PANEL_LOCALE_BUNDLES[prevCode];
+    } else {
+      delete PANEL_LOCALE_BUNDLES[prevCode];
+    }
+  }
+  _mergedGlobalLocaleMeta.clear();
+
+  if (globalReg) {
+    for (let i = 0; i < currentKeys.length; i++) {
+      const code = currentKeys[i];
+      if (code === '__proto__' || code === 'constructor' || code === 'prototype') continue;
+      const pack = globalReg[code];
+      _mergedGlobalLocaleMeta.set(code, { ref: pack, fp: _computeLocalePackFingerprint(pack) });
+      if (!pack || typeof pack !== 'object' || Array.isArray(pack)) continue;
+      const basePack = Object.prototype.hasOwnProperty.call(_BUILTIN_PANEL_LOCALE_BUNDLES, code)
+        ? _BUILTIN_PANEL_LOCALE_BUNDLES[code]
+        : null;
+      if (basePack && typeof basePack === 'object') {
+        const merged = Object.assign({}, basePack, pack);
+        if (basePack.__phrases__ || pack.__phrases__) {
+          merged.__phrases__ = Object.assign(
+            {},
+            basePack.__phrases__ && typeof basePack.__phrases__ === 'object' ? basePack.__phrases__ : null,
+            pack.__phrases__ && typeof pack.__phrases__ === 'object' ? pack.__phrases__ : null
+          );
+        }
+        PANEL_LOCALE_BUNDLES[code] = merged;
+      } else {
+        PANEL_LOCALE_BUNDLES[code] = pack;
+      }
+    }
+  }
+
+  _lastGlobalLocaleRegistryRef = globalReg;
+  _localeBundleGeneration += 1;
+  PANEL_LOCALIZED_DICT_CACHE.clear();
+  if (typeof _i18nRtlLru !== 'undefined' && _i18nRtlLru && typeof _i18nRtlLru.clear === 'function') {
+    _i18nRtlLru.clear();
+  }
+  return true;
+}
 
 const _I18N_LRU_MISS = Symbol('i18n_lru_miss');
 function _createI18nLru(maxSize = 1024) {
@@ -216,6 +301,7 @@ function _createI18nLru(maxSize = 1024) {
 
 const _i18nTemplateLru = _createI18nLru(2048);
 const _i18nRtlLru = _createI18nLru(1024);
+_syncGlobalLocaleBundles(true);
 
 function _compileI18nTemplate(templateStr) {
   if (templateStr.indexOf('{') === -1) return null;
@@ -271,6 +357,25 @@ function _isolateRtlCached(text, normLang) {
 
 function lookupLocaleBundleValue(lang, key, enFallback = null) {
   const norm = VALID_PANEL_LANGUAGES.has(lang) ? lang : normalizePanelLanguage(lang);
+  const globalReg = _readGlobalLocaleRegistry();
+  let needsForceSync = false;
+  if (globalReg && Object.prototype.hasOwnProperty.call(globalReg, norm)) {
+    const gPack = globalReg[norm];
+    const curPack = PANEL_LOCALE_BUNDLES && PANEL_LOCALE_BUNDLES[norm];
+    if (gPack && typeof gPack === 'object' && !Array.isArray(gPack)) {
+      if (key && Object.prototype.hasOwnProperty.call(gPack, key) && (!curPack || curPack[key] !== gPack[key])) {
+        needsForceSync = true;
+      } else if (
+        enFallback
+        && gPack.__phrases__
+        && Object.prototype.hasOwnProperty.call(gPack.__phrases__, enFallback)
+        && (!curPack || !curPack.__phrases__ || curPack.__phrases__[enFallback] !== gPack.__phrases__[enFallback])
+      ) {
+        needsForceSync = true;
+      }
+    }
+  }
+  _syncGlobalLocaleBundles(needsForceSync);
   const bundle = PANEL_LOCALE_BUNDLES && PANEL_LOCALE_BUNDLES[norm];
   if (!bundle || typeof bundle !== 'object') return null;
   if (key && Object.prototype.hasOwnProperty.call(bundle, key)) {
@@ -309,6 +414,7 @@ function localizeDictObjectRecursive(lang, baseObj, nsPrefix, bundle) {
 }
 
 function localizeDictForLang(lang, triDict, namespace = '') {
+  _syncGlobalLocaleBundles();
   const norm = normalizePanelLanguage(lang);
   if (!triDict || typeof triDict !== 'object') return {};
   if (norm === 'zh-CN' || norm === 'zh-TW' || norm === 'en') {
@@ -1364,6 +1470,8 @@ const PANEL_I18N = {
   'settings.codeCollapse.thresholdTitle': { 'zh-CN': '代码块自动折叠行数', 'zh-TW': '程式碼區塊自動摺疊行數', en: 'Code block collapse threshold' },
   'settings.codeCollapse.thresholdDesc': { 'zh-CN': '超过此行数时自动折叠代码块，默认 12 行（范围 3 至 200 行）', 'zh-TW': '超過此行數時自動摺疊程式碼區塊，預設 12 行（範圍 3 至 200 行）', en: 'Collapse chat code blocks exceeding this line count (default 12, range 3 to 200)' },
   'settings.codeCollapse.thresholdUnit': { 'zh-CN': '行', 'zh-TW': '行', en: 'lines' },
+  'settings.codeBlockActions.title': { 'zh-CN': '代码块快捷操作按钮', 'zh-TW': '程式碼區塊快捷操作按鈕', en: 'Code block quick actions' },
+  'settings.codeBlockActions.desc': { 'zh-CN': '在聊天代码块头部集成另存为与用默认编辑器打开图标，关闭后立即隐藏', 'zh-TW': '在聊天程式碼區塊標頭整合另存為與用預設編輯器開啟圖示，關閉後立即隱藏', en: 'Integrate compact save-as and open-in-editor icons into chat code block headers; disabling hides them immediately' },
   'settings.statusPill.label': { 'zh-CN': '会话状态胶囊', 'zh-TW': '工作階段狀態膠囊', en: 'Session status pill' },
   'settings.statusPill.desc': { 'zh-CN': '在会话标题右侧显示可切换状态与归档的状态胶囊，仅限会话页展示.', 'zh-TW': '在工作階段標題右側顯示可切換狀態與封存的狀態膠囊，僅限工作階段頁面顯示.', en: 'Show an interactive status & archive pill next to the session title on conversation pages.' },
   'settings.statusPill.langLabel': { 'zh-CN': '状态胶囊语言', 'zh-TW': '狀態膠囊語言', en: 'Status pill language' },
@@ -6933,6 +7041,7 @@ function _armStaticI18nOneShotInvalidator(rootNode, cacheEntry) {
 
 function applyStaticPanelTranslations(rootNode = shadow) {
   if (!rootNode || typeof rootNode.querySelectorAll !== 'function') return;
+  _syncGlobalLocaleBundles();
   const setAttrIfDiff = (node, attr, val) => {
     if (typeof node.getAttribute === 'function' && node.getAttribute(attr) === val) return;
     node.setAttribute(attr, val);
@@ -6952,6 +7061,10 @@ function applyStaticPanelTranslations(rootNode = shadow) {
       || cached.childCount !== childCount
       || cached.childNodesLen !== childNodesLen
     );
+    if (cached && cached.observer) {
+      try { cached.observer.disconnect(); } catch { }
+      cached.observer = null;
+    }
     if (needsScan) {
       cached = cached || { entries: [], dirty: false, childCount: -1, childNodesLen: -1, observer: null };
       cached.entries = _collectStaticI18nEntriesForRealDom(rootNode);
@@ -6959,7 +7072,6 @@ function applyStaticPanelTranslations(rootNode = shadow) {
       cached.childNodesLen = childNodesLen;
       cached.dirty = false;
       _staticI18nRootCache.set(rootNode, cached);
-      _armStaticI18nOneShotInvalidator(rootNode, cached);
     }
     const entries = cached.entries;
     let staleDetected = false;
@@ -6987,7 +7099,14 @@ function applyStaticPanelTranslations(rootNode = shadow) {
       if (item.labelKey) setAttrIfDiff(node, 'label', t(item.labelKey));
       if (item.tooltipKey) setAttrIfDiff(node, 'data-tooltip', t(item.tooltipKey));
     }
-    if (staleDetected) cached.dirty = true;
+    cached.childCount = rootNode.childElementCount;
+    cached.childNodesLen = rootNode.childNodes ? rootNode.childNodes.length : -1;
+    if (staleDetected) {
+      cached.dirty = true;
+    } else {
+      cached.dirty = false;
+      _armStaticI18nOneShotInvalidator(rootNode, cached);
+    }
     return;
   }
 

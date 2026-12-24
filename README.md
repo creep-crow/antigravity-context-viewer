@@ -29,7 +29,7 @@
 <p align="center">Inspect individual requests in Antigravity. Track token usage, quota and model speed in a local ledger.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>Latest v1.1.34 (2026-12-24)</b> · Matches OFFICIAL_REPO_ALIASES across all web fallback release parsers (#535), eliminates background session-scan &amp; title-spawn overhead in headless ACP/MCP CLI companion invocations, verifies full Antigravity 2.43.1 client compatibility, and delivers continued performance and stability optimizations · <a href="docs/RELEASE_NOTES.md">Release Notes</a></p>
+<p align="center"><b>Latest v1.1.38 (2026-12-25)</b> · Hardens atomic rollback &amp; cross-process file locking in Session Batch Manager alongside single-frame 120Hz <code>Ctrl</code> sweep selection, enforces managed-directory &amp; symlink guards in Storage Cleanup Center, shares single-frame <code>O(1)</code> Fiber/Redux sidebar context across status &amp; recent-session modules, prevents LRU code-block collapse lock-ins &amp; upgrades Traditional Chinese work-step localization, adds self-healing state recovery &amp; Antigravity 2.43.1 Helium pool probing to Quota Autostart, and optimizes deferred ASAR lock probing &amp; large Swarm board tail-streaming · <a href="docs/RELEASE_NOTES.md">Release Notes</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">Install</a> &nbsp; · &nbsp; <a href="#tour">Explore</a> &nbsp; · &nbsp; <a href="#configure">Configure</a> &nbsp; · &nbsp; <a href="#agents">Agent setup</a> &nbsp; · &nbsp; <a href="#contributing">Contributing</a> &nbsp; · &nbsp; <a href="https://github.com/elviscjn-cjn/antigravity-context-viewer/releases">Releases</a></b></p>
