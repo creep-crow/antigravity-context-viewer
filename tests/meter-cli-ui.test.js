@@ -15,7 +15,7 @@ const {
   getCliUiMessages,
   normalizeCliUiLanguage
 } = require('../lib/meter-cli-ui');
-const { scanCliSessions, formatCliStatusLine, getSessionDetail, queryCliUsage } = require('../lib/meter-cli-monitor');
+const { scanCliSessions, formatCliStatusLine, getSessionDetail, queryCliUsage, computeCacheHitRate } = require('../lib/meter-cli-monitor');
 const { collectSessionTimelineAsync } = require('../lib/meter-collector');
 
 function makeTempDir(prefix = 'acm-cli-ui-test-') {
@@ -1111,5 +1111,122 @@ test('CLI dashboard modals, tabs, toast, and CSS satisfy ARIA, keyboard focus, a
   assert.equal(sb.tabBtns[0].getAttribute('aria-selected'), 'false');
   assert.equal(sb.tabBtns[1].getAttribute('aria-selected'), 'true');
   assert.equal(sb.getActiveElement(), sb.tabBtns[1]);
+});
+
+test('CLI dashboard copy-share awaits clipboard result and shows localized failure feedback for both failure branches', async () => {
+  const fetchMock = async (url) => {
+    if (String(url).startsWith('/api/sessions')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, activeCount: 0, totalCount: 0, sessions: [] }) };
+    }
+    if (String(url).startsWith('/api/usage')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, totals: { totalTokens: 0, inputTokens: 0, cacheCreationTokens: 0, cacheTokens: 0 } }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  };
+
+  const makeShareClickEvent = (url = 'http://127.0.0.1:19836/?sessionId=abc') => ({
+    target: {
+      closest: (sel) => (sel === '[data-action]' ? { dataset: { action: 'copy-share', shareUrl: url } } : null)
+    }
+  });
+
+  // 1) English mode: verify deferred clipboard.writeText does not show success toast before settling,
+  //    and shows localized error toast when clipboard.writeText rejects.
+  const enHtml = renderDashboardHtml({ csrfToken: 'csrf-copy-en', lang: 'en' });
+  const sbEn = createDashboardSandbox(enHtml, fetchMock);
+  await sbEn.flushMicrotasks();
+
+  let rejectClipboard = null;
+  sbEn.ctx.navigator.clipboard = {
+    writeText: () => new Promise((_, reject) => { rejectClipboard = reject; })
+  };
+
+  const pendingCopyPromise = sbEn.ctx.handleDelegatedActionClick(makeShareClickEvent());
+  assert.equal(sbEn.elements.get('toast-region').innerHTML, '', 'must not show toast before clipboard promise settles');
+
+  rejectClipboard(new Error('Clipboard permission denied'));
+  const rejectedResult = await pendingCopyPromise;
+  assert.equal(rejectedResult, false);
+  assert.match(sbEn.elements.get('toast-region').innerHTML, /data-toast-tone="error"/);
+  assert.match(sbEn.elements.get('toast-region').innerHTML, /Failed to copy session link to clipboard\./);
+  assert.doesNotMatch(sbEn.elements.get('toast-region').innerHTML, /Session link copied to clipboard\./);
+
+  // When clipboard.writeText resolves, success toast is displayed
+  sbEn.ctx.navigator.clipboard = {
+    writeText: async () => {}
+  };
+  const resolvedResult = await sbEn.ctx.handleDelegatedActionClick(makeShareClickEvent());
+  assert.equal(resolvedResult, true);
+  assert.match(sbEn.elements.get('toast-region').innerHTML, /data-toast-tone="success"/);
+  assert.match(sbEn.elements.get('toast-region').innerHTML, /Session link copied to clipboard\./);
+
+  // 2) Fallback execCommand('copy') returning false shows localized error toast (also tested in zh-CN)
+  const zhHtml = renderDashboardHtml({ csrfToken: 'csrf-copy-zh', lang: 'zh-CN' });
+  const sbZh = createDashboardSandbox(zhHtml, fetchMock);
+  await sbZh.flushMicrotasks();
+
+  sbZh.ctx.navigator.clipboard = null;
+  sbZh.ctx.document.execCommand = () => false;
+  const execFalseResult = await sbZh.ctx.handleDelegatedActionClick(makeShareClickEvent());
+  assert.equal(execFalseResult, false);
+  assert.match(sbZh.elements.get('toast-region').innerHTML, /data-toast-tone="error"/);
+  assert.match(sbZh.elements.get('toast-region').innerHTML, /复制会话定位链接失败/);
+  assert.doesNotMatch(sbZh.elements.get('toast-region').innerHTML, /已复制会话定位链接/);
+
+  // Fallback execCommand('copy') returning true shows localized success toast
+  sbZh.ctx.document.execCommand = () => true;
+  const execTrueResult = await sbZh.ctx.handleDelegatedActionClick(makeShareClickEvent());
+  assert.equal(execTrueResult, true);
+  assert.match(sbZh.elements.get('toast-region').innerHTML, /data-toast-tone="success"/);
+  assert.match(sbZh.elements.get('toast-region').innerHTML, /已复制会话定位链接/);
+});
+
+test('CLI dashboard cache hit rate reuses monitor definition (includes cacheCreationTokens) for mixed and zero usage', async () => {
+  let usageTotals = {
+    totalTokens: 300,
+    inputTokens: 100,
+    cacheCreationTokens: 100,
+    cacheTokens: 100
+  };
+
+  assert.equal(computeCacheHitRate(usageTotals), 33.3);
+  assert.equal(computeCacheHitRate({ inputTokens: 0, cacheCreationTokens: 0, cacheTokens: 0 }), 0);
+
+  const fetchMock = async (url) => {
+    if (String(url).startsWith('/api/sessions')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, activeCount: 0, totalCount: 0, sessions: [] }) };
+    }
+    if (String(url).startsWith('/api/usage')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          totals: usageTotals
+        })
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  };
+
+  const html = renderDashboardHtml({ csrfToken: 'csrf-cache-rate', lang: 'en' });
+  const sb = createDashboardSandbox(html, fetchMock);
+  await sb.flushMicrotasks();
+
+  // Mixed usage: 100 input + 100 cache creation + 100 cache read => 33.3% (not 50%)
+  assert.equal(sb.elements.get('kpi-cache-rate').innerText, '33.3%');
+  assert.match(sb.elements.get('kpi-cache-tokens').innerText, /100/);
+
+  // Zero usage: 0 input + 0 cache creation + 0 cache read => 0%
+  usageTotals = {
+    totalTokens: 0,
+    inputTokens: 0,
+    cacheCreationTokens: 0,
+    cacheTokens: 0
+  };
+  await sb.ctx.runLoadCycle();
+  await sb.flushMicrotasks();
+
+  assert.equal(sb.elements.get('kpi-cache-rate').innerText, '0%');
 });
 
