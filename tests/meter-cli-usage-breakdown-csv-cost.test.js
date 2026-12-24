@@ -536,3 +536,165 @@ test('parseCliArgs accepts usage daily/monthly, --since, --until, --csv and reje
   assert.equal(missingSince.reason, 'missing_value');
   assert.equal(missingSince.exitCode, 1);
 });
+
+test('summary, daily, and monthly CSV exports include all models beyond top 10 and match token/cost totals', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-usage-many-models-'));
+  const agDir = path.join(tmpDir, 'ag');
+  const cliDir = path.join(tmpDir, 'cli');
+  const stateDir = path.join(tmpDir, 'state');
+  fs.mkdirSync(agDir, { recursive: true });
+  fs.mkdirSync(cliDir, { recursive: true });
+  fs.mkdirSync(stateDir, { recursive: true });
+
+  try {
+    // 12 distinct models (all priced) spanning 2 months / 3 days so summary, daily, and monthly
+    // exports each aggregate differently while summing to the exact same token and USD cost totals.
+    const modelSpecs = [
+      { model: 'claude-opus-5-5', label: 'Claude Opus 5.5', date: '2026-12-24', input: 12000, cw: 1000, cr: 20000, out: 2000 },
+      { model: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', date: '2026-12-24', input: 11000, cw: 500, cr: 18000, out: 1800 },
+      { model: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', date: '2026-12-24', input: 10000, cw: 0, cr: 15000, out: 1500 },
+      { model: 'gemini-4-hydrogen-tiered-high', label: 'Gemini 4 Hydrogen (High)', date: '2026-12-24', input: 9500, cw: 0, cr: 14000, out: 1400 },
+      { model: 'gemini-4-hydrogen-tiered-xhigh', label: 'Gemini 4 Hydrogen (XHigh)', date: '2026-12-20', input: 9000, cw: 0, cr: 13000, out: 1300 },
+      { model: 'gemini-4-neon', label: 'Gemini 4 Neon', date: '2026-12-20', input: 8500, cw: 0, cr: 12000, out: 1200 },
+      { model: 'gemini-4-carbon', label: 'Gemini 4 Carbon', date: '2026-12-20', input: 8000, cw: 0, cr: 11000, out: 1100 },
+      { model: 'gemini-4-argon', label: 'Gemini 4 Argon', date: '2026-12-20', input: 7500, cw: 0, cr: 10000, out: 1000 },
+      { model: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', date: '2026-11-15', input: 7000, cw: 0, cr: 9000, out: 900 },
+      { model: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro', date: '2026-11-15', input: 6500, cw: 0, cr: 8000, out: 800 },
+      { model: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', date: '2026-11-15', input: 6000, cw: 0, cr: 7000, out: 700 },
+      { model: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', date: '2026-11-15', input: 5500, cw: 0, cr: 6000, out: 600 }
+    ];
+
+    const calls = {};
+    let expectedTotalTokens = 0;
+    let expectedCostUSD = 0;
+    let expectedCacheSavingsUSD = 0;
+
+    modelSpecs.forEach((spec, idx) => {
+      const total = spec.input + spec.cw + spec.cr + spec.out;
+      const call = {
+        callId: `c_many_${idx + 1}`,
+        cascadeId: `10000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+        stepIndex: 1,
+        source: idx % 2 === 0 ? 'desktop' : 'cli',
+        model: spec.model,
+        modelLabel: spec.label,
+        inputTokens: spec.input,
+        cacheCreationInputTokens: spec.cw,
+        cacheReadTokens: spec.cr,
+        outputTokens: spec.out,
+        totalTokens: total,
+        date: spec.date,
+        created_at: `${spec.date}T10:00:00Z`
+      };
+      calls[call.callId] = call;
+      expectedTotalTokens += total;
+      const reqCost = core.calculateRequestApiCost(call);
+      assert.ok(Number.isFinite(reqCost?.costUSD) && reqCost.costUSD > 0, `model ${spec.model} must be priced`);
+      expectedCostUSD += reqCost.costUSD;
+      expectedCacheSavingsUSD += reqCost.cacheSavingsUSD;
+    });
+
+    fs.writeFileSync(
+      path.join(agDir, 'pricing_ledger_v1.json'),
+      JSON.stringify({ version: 1, calls }, null, 2)
+    );
+
+    const commonOpts = {
+      period: 'all',
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      wslRoots: [],
+      now: new Date('2026-12-24T12:00:00Z')
+    };
+
+    const summaryRes = await cliMonitor.queryCliUsage({ ...commonOpts, mode: 'summary' });
+    const dailyRes = await cliMonitor.queryCliUsage({ ...commonOpts, mode: 'daily' });
+    const monthlyRes = await cliMonitor.queryCliUsage({ ...commonOpts, mode: 'monthly' });
+
+    assert.equal(summaryRes.ok, true);
+    assert.equal(summaryRes.models.length, 12, 'queryCliUsage must retain all 12 filtered models');
+    assert.equal(summaryRes.topModels.length, 10, 'topModels remains capped at 10 for backward compatibility');
+    assert.equal(summaryRes.totals.totalTokens, expectedTotalTokens);
+
+    // Screen display stays capped at top 6 models
+    const screenText = cliMonitor.formatCliUsageText(summaryRes);
+    const renderedModelLines = screenText.split('\n').filter((line) => line.startsWith('    - '));
+    assert.equal(renderedModelLines.length, 6, 'screen display must remain capped at 6 models');
+
+    const sumCsvTotals = (csvText) => {
+      const lines = csvText.trim().split('\n').slice(1);
+      const out = {
+        rows: lines.length,
+        inputTokens: 0,
+        cacheWriteTokens: 0,
+        cacheReadTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0,
+        steps: 0,
+        costUSD: 0,
+        cacheSavingsUSD: 0
+      };
+      for (const line of lines) {
+        const cols = parseCsvLine(line);
+        out.inputTokens += Number(cols[3]);
+        out.cacheWriteTokens += Number(cols[4]);
+        out.cacheReadTokens += Number(cols[5]);
+        out.outputTokens += Number(cols[6]);
+        out.totalTokens += Number(cols[7]);
+        out.steps += Number(cols[8]);
+        out.costUSD += Number(cols[9]);
+        out.cacheSavingsUSD += Number(cols[10]);
+      }
+      return out;
+    };
+
+    // Verify both direct formatCliUsageCsv and end-to-end CLI --csv
+    const summaryCsv = cliMonitor.formatCliUsageCsv(summaryRes);
+    const dailyCsv = cliMonitor.formatCliUsageCsv(dailyRes);
+    const monthlyCsv = cliMonitor.formatCliUsageCsv(monthlyRes);
+
+    const procSummary = spawnSync(process.execPath, [
+      CLI_PATH, 'usage', '--csv',
+      '--ag-dir', agDir, '--cli-dir', cliDir, '--state-dir', stateDir
+    ], { encoding: 'utf8', env: { ...process.env, AG_METER_TEST_MODE: '1' } });
+    assert.equal(procSummary.status, 0, procSummary.stderr);
+
+    const summaryTotals = sumCsvTotals(summaryCsv);
+    const cliSummaryTotals = sumCsvTotals(procSummary.stdout);
+    const dailyTotals = sumCsvTotals(dailyCsv);
+    const monthlyTotals = sumCsvTotals(monthlyCsv);
+
+    assert.equal(summaryTotals.rows, 12, 'summary CSV must emit all 12 model rows');
+    assert.equal(cliSummaryTotals.rows, 12, 'CLI usage --csv must emit all 12 model rows');
+    assert.equal(dailyTotals.rows, 12, 'daily CSV must emit all 12 model rows');
+    assert.equal(monthlyTotals.rows, 12, 'monthly CSV must emit all 12 model rows');
+
+    for (const [label, totals] of [
+      ['summary CSV', summaryTotals],
+      ['CLI summary CSV', cliSummaryTotals],
+      ['daily CSV', dailyTotals],
+      ['monthly CSV', monthlyTotals]
+    ]) {
+      assert.equal(totals.totalTokens, expectedTotalTokens, `${label} total_tokens must match`);
+      assert.equal(totals.inputTokens, summaryRes.totals.inputTokens, `${label} input_tokens must match`);
+      assert.equal(totals.cacheWriteTokens, summaryRes.totals.cacheCreationTokens, `${label} cache_write_tokens must match`);
+      assert.equal(totals.cacheReadTokens, summaryRes.totals.cacheTokens, `${label} cache_read_tokens must match`);
+      assert.equal(totals.outputTokens, summaryRes.totals.outputTokens, `${label} output_tokens must match`);
+      assert.equal(totals.steps, 12, `${label} steps must match`);
+      assert.ok(Math.abs(totals.costUSD - summaryRes.referenceCostUSD) < 1e-5, `${label} cost_usd (${totals.costUSD}) must match queryCliUsage referenceCostUSD (${summaryRes.referenceCostUSD})`);
+      assert.ok(Math.abs(totals.cacheSavingsUSD - summaryRes.cacheSavingsUSD) < 1e-5, `${label} cache_savings_usd (${totals.cacheSavingsUSD}) must match queryCliUsage cacheSavingsUSD (${summaryRes.cacheSavingsUSD})`);
+      assert.ok(Math.abs(totals.costUSD - expectedCostUSD) < 1e-3, `${label} cost_usd (${totals.costUSD}) must match expected (${expectedCostUSD})`);
+      assert.ok(Math.abs(totals.cacheSavingsUSD - expectedCacheSavingsUSD) < 1e-3, `${label} cache_savings_usd (${totals.cacheSavingsUSD}) must match expected (${expectedCacheSavingsUSD})`);
+    }
+
+    assert.equal(summaryTotals.totalTokens, dailyTotals.totalTokens);
+    assert.equal(summaryTotals.totalTokens, monthlyTotals.totalTokens);
+    assert.ok(Math.abs(summaryTotals.costUSD - dailyTotals.costUSD) < 1e-5);
+    assert.ok(Math.abs(summaryTotals.costUSD - monthlyTotals.costUSD) < 1e-5);
+    assert.ok(Math.abs(summaryTotals.cacheSavingsUSD - dailyTotals.cacheSavingsUSD) < 1e-5);
+    assert.ok(Math.abs(summaryTotals.cacheSavingsUSD - monthlyTotals.cacheSavingsUSD) < 1e-5);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
