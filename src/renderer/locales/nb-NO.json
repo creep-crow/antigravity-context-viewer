@@ -8029,5 +8029,14 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Ugyldig proxy-modus for oppdatering. Støttede verdier: auto, custom eller direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "Tilpasset oppdateringsproxy-URL kan ikke være tom. Skriv inn en gyldig proxy-URL eller bytt til Auto/Direkte"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Kopier anonymisert tidsrapport for øktbytte"
+  "cmdPalette.cmd_copy_switch_profile": "Kopier anonymisert tidsrapport for øktbytte",
+  "ns.webhook.provider.slack": "Slack Webhook",
+  "ns.webhook.evCostWarning": "Forbruksvarsel",
+  "ns.webhook.evCostExceeded": "Forbruksgrense nådd",
+  "ns.webhook.dailyCapLabel": "Daglig grense (USD)",
+  "ns.webhook.monthlyCapLabel": "Månedlig grense (USD)",
+  "ns.webhook.warningPctLabel": "Varselterskel (%)",
+  "ns.webhook.costBudgetHint": "Sett 0 eller la stå tomt for å deaktivere varsler for perioden; varsler kun og blokkerer aldri forespørsler",
+  "ns.webhook.err.invalid_cost_budget": "Forbruksgrensen må være et gyldig tall større enn eller lik 0",
+  "ns.webhook.err.invalid_warning_pct": "Varselprosenten må være mellom 1 og 99"
 }
