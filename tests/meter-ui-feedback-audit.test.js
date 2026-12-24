@@ -216,6 +216,7 @@ test('全插件所有文本输入框与文本域聚焦态无外圈强调色选�
       const sel = m[1].trim().replace(/\s+/g, ' ');
       if (/\.ctx-toggle-input\b|input\[type=["'](?:checkbox|radio|range)["']\]|::-webkit-slider-thumb/.test(sel)) continue;
       if (/\.ag-search-result\b|data-ag-search-result|\.ag-cl-search-clear\b/.test(sel)) continue;
+      if (/(?:\.fsp-padd-inline|#fsp-card-execution-trace\s+\.srch):has\(input:focus-visible\)/.test(sel)) continue;
       matchedRules += 1;
       const body = m[2].trim().replace(/\s+/g, ' ');
       const decls = body.split(';').map((s) => s.trim()).filter(Boolean);

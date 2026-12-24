@@ -233,12 +233,10 @@
   outline: 2px solid var(--fsp-ink);
   outline-offset: 1px;
 }
-#fsp-root input:not([type="checkbox"]):focus,
-#fsp-root input:not([type="checkbox"]):focus-visible,
-#fsp-pbar input:focus,
-#fsp-pbar input:focus-visible,
-#fsp-custpop input:focus,
-#fsp-cpop input:focus {
+#fsp-root input:not([type="checkbox"]):focus:not(:focus-visible),
+#fsp-pbar input:focus:not(:focus-visible),
+#fsp-custpop input:focus:not(:focus-visible),
+#fsp-cpop input:focus:not(:focus-visible) {
   outline: none;
   box-shadow: none;
 }
@@ -390,6 +388,27 @@
   font-size: 11px;
   line-height: 20px;
   padding: 0;
+}
+#fsp-pbar .fsp-padd-input:focus-visible,
+.fsp-pbar .fsp-padd-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+#fsp-pbar .fsp-padd-inline:focus-within,
+.fsp-pbar .fsp-padd-inline:focus-within {
+  outline: 2px solid var(--fsp-ink);
+  outline-offset: -1px;
+}
+@supports selector(:has(*)) {
+  #fsp-pbar .fsp-padd-inline:focus-within,
+  .fsp-pbar .fsp-padd-inline:focus-within {
+    outline: none;
+  }
+  #fsp-pbar .fsp-padd-inline:has(input:focus-visible),
+  .fsp-pbar .fsp-padd-inline:has(input:focus-visible) {
+    outline: 2px solid var(--fsp-ink);
+    outline-offset: -1px;
+  }
 }
 #fsp-pbar .fsp-padd-input::placeholder,
 .fsp-pbar .fsp-padd-input::placeholder {
