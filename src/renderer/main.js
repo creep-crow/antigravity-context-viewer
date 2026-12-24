@@ -49734,7 +49734,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         if (res?.ok && !res.canceled && !res.empty && typeof res.content === 'string') {
           const fallbackName = res.format === 'json' ? 'request-ledger.json' : 'request-ledger.csv';
           const mimeType = res.mimeType || (res.format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8');
-          triggerExportBlobDownload(res.content, res.suggestedFilename || fallbackName, mimeType);
+          const ok = triggerExportBlobDownload(res.content, res.suggestedFilename || fallbackName, mimeType);
+          if (!ok) {
+            return { ok: false, error: 'blob_download_failed' };
+          }
         }
         return res;
       }
