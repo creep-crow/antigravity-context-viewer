@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "0 / 全 0 件を表示",
   "reqTable.pagerRange": "1-{shown} / 全 {total} 件を表示",
+  "reqTable.pagerRangeCapped": "1-{shown} / 全 {total} 件を表示（先頭 {cap} 件を読み込み済み）",
   "reqTable.pricingFoot": "価格更新 {updated} · ソース {sources}",
   "reqTable.provisionalTimeTip": "{time} · 元のリクエスト時刻を取得できなかったため、ローカル記録時刻を表示しています",
   "reqTable.shortDurTip": "所要時間が短すぎるため、速度は信頼できません",

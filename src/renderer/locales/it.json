@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "Visualizzati 0 di 0",
   "reqTable.pagerRange": "Visualizzati 1-{shown} di {total}",
+  "reqTable.pagerRangeCapped": "Visualizzati 1-{shown} di {total} (prime {cap} righe caricate)",
   "reqTable.pricingFoot": "Prezzi aggiornati il {updated} · Fonte: {sources}",
   "reqTable.provisionalTimeTip": "{time} · Ora originale non disponibile; mostrata l'ora locale registrata",
   "reqTable.shortDurTip": "Durata troppo breve per una velocità affidabile",
