@@ -5768,11 +5768,18 @@ const PANEL_I18N = {
   'ns.webhook.provider.feishu': { 'zh-CN': "飞书机器人", 'zh-TW': "飛書機器人", en: "Feishu / Lark" },
   'ns.webhook.provider.wecom': { 'zh-CN': "企业微信机器人", 'zh-TW': "企業微信機器人", en: "WeCom Bot" },
   'ns.webhook.provider.discord': { 'zh-CN': "Discord Webhook", 'zh-TW': "Discord Webhook", en: "Discord Webhook" },
+  'ns.webhook.provider.slack': { 'zh-CN': "Slack Webhook", 'zh-TW': "Slack Webhook", en: "Slack Webhook" },
   'ns.webhook.urlPlaceholder': { 'zh-CN': "https://... (密钥保存后自动掩码防窥)", 'zh-TW': "https://... (金鑰儲存後自動遮罩防窺)", en: "https://... (secrets auto-masked after save)" },
   'ns.webhook.chatIdPlaceholder': { 'zh-CN': "Telegram Chat ID (URL 未含 chat_id 时选填)", 'zh-TW': "Telegram Chat ID (URL 未含 chat_id 時選填)", en: "Telegram Chat ID (optional if in URL)" },
   'ns.webhook.evSuccess': { 'zh-CN': "切号成功", 'zh-TW': "切號成功", en: "Switch Succeeded" },
   'ns.webhook.evFailed': { 'zh-CN': "切号失败", 'zh-TW': "切號失敗", en: "Switch Failed" },
   'ns.webhook.evQuotaLow': { 'zh-CN': "低额度预警", 'zh-TW': "低額度預警", en: "Low Quota Alert" },
+  'ns.webhook.evCostWarning': { 'zh-CN': "费用预警", 'zh-TW': "費用預警", en: "Spend Warning" },
+  'ns.webhook.evCostExceeded': { 'zh-CN': "费用超限", 'zh-TW': "費用超限", en: "Spend Cap Exceeded" },
+  'ns.webhook.dailyCapLabel': { 'zh-CN': "每日上限 (USD)", 'zh-TW': "每日上限 (USD)", en: "Daily Cap (USD)" },
+  'ns.webhook.monthlyCapLabel': { 'zh-CN': "每月上限 (USD)", 'zh-TW': "每月上限 (USD)", en: "Monthly Cap (USD)" },
+  'ns.webhook.warningPctLabel': { 'zh-CN': "预警阈值 (%)", 'zh-TW': "預警閾值 (%)", en: "Warning (%)" },
+  'ns.webhook.costBudgetHint': { 'zh-CN': "填 0 或留空表示不启用对应周期费用告警，仅发送通知不拦截请求", 'zh-TW': "填 0 或留空表示不啟用對應週期費用告警，僅發送通知不攔截請求", en: "Set 0 or leave blank to disable alerts for that period; alerts notify only and never block requests" },
   'ns.webhook.saveBtn': { 'zh-CN': "保存通知设置", 'zh-TW': "儲存通知設定", en: "Save Webhook" },
   'ns.webhook.testBtn': { 'zh-CN': "发送测试通知", 'zh-TW': "傳送測試通知", en: "Send Test" },
   'ns.webhook.testing': { 'zh-CN': "正在发送测试通知...", 'zh-TW': "正在傳送測試通知...", en: "Sending test notification..." },
@@ -5787,6 +5794,8 @@ const PANEL_I18N = {
   'ns.webhook.err.timeout': { 'zh-CN': "请求超时 (5s)", 'zh-TW': "請求逾時 (5s)", en: "Request timed out (5s)" },
   'ns.webhook.err.http_status': { 'zh-CN': "远端返回 HTTP {code}", 'zh-TW': "遠端傳回 HTTP {code}", en: "Remote returned HTTP {code}" },
   'ns.webhook.err.network_error': { 'zh-CN': "网络连接失败，请检查地址与网络连通性", 'zh-TW': "網路連線失敗，請檢查位址與網路連通性", en: "Network connection failed; please check the URL and connectivity" },
+  'ns.webhook.err.invalid_cost_budget': { 'zh-CN': "费用上限必须为大于等于 0 的有效数字", 'zh-TW': "費用上限必須為大於等於 0 的有效數字", en: "Spend cap must be a valid number greater than or equal to 0" },
+  'ns.webhook.err.invalid_warning_pct': { 'zh-CN': "预警百分比必须在 1 到 99 之间", 'zh-TW': "預警百分比必須在 1 到 99 之間", en: "Warning percentage must be between 1 and 99" },
   'quota.weeklyPacingWarn': { 'zh-CN': "{pace}x · 预计提前 {hours}h 耗尽", 'zh-TW': "{pace}x · 預計提前 {hours}h 耗盡", en: "{pace}x · est. {hours}h early" },
   'fsp.handoff.btn': { 'zh-CN': "复制交接词", 'zh-TW': "複製交接詞", en: "Copy Handoff" },
   'fsp.handoff.tip': { 'zh-CN': "本地提取当前会话目标、核心文件、待办清单与最近报错，生成高信噪比新会话交接提示词", 'zh-TW': "本機擷取目前工作階段目標、核心檔案、待辦清單與最近報錯，產生高訊噪比新工作階段交接提示詞", en: "Locally extract session goal, top files, pending tasks, and latest errors into a compact handoff prompt for a new session" },
@@ -7855,7 +7864,9 @@ const WEBHOOK_ERROR_CODE_KEY_MAP = Object.freeze({
   masked_without_existing: 'ns.webhook.err.masked_without_existing',
   timeout: 'ns.webhook.err.timeout',
   http_status: 'ns.webhook.err.http_status',
-  network_error: 'ns.webhook.err.network_error'
+  network_error: 'ns.webhook.err.network_error',
+  invalid_cost_budget: 'ns.webhook.err.invalid_cost_budget',
+  invalid_warning_pct: 'ns.webhook.err.invalid_warning_pct'
 });
 
 function resolveWebhookErrorText(out, langOpt = null) {
