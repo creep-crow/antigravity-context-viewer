@@ -286,7 +286,8 @@ const TEST_FILES = [
   'tests/meter-star-verify-resilience.test.js',
   'tests/meter-orb-ttft-slash-guard.test.js',
   'tests/meter-github-http.test.js',
-  'tests/meter-account-refresh-worker-pool.test.js'
+  'tests/meter-account-refresh-worker-pool.test.js',
+  'tests/meter-context-inspector-spec-math.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
