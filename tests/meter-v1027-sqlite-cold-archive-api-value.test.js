@@ -421,3 +421,192 @@ test('Round 3-5: 健康冷归档下 partialHistory 为 false 且不含 coldArchi
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与存储层均上报 partialHistory 且不缓存为空读取', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v1027-cold-preopen-'));
+  let lockedDir = null;
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const coldSqlPath = storage.getPricingLedgerColdArchivePath(ledgerJsonPath);
+    const coldBackupPath = path.join(tmpDir, 'cold-archive-backup.sqlite');
+    const nowMs = Date.UTC(2026, 11, 14, 12, 0, 0);
+    const oldMs = nowMs - 45 * 86400 * 1000;
+    const recentMs = nowMs - 3600 * 1000;
+
+    storage.writeSqliteLedgerAllSync(ledgerJsonPath, {
+      version: '1.0.0',
+      updatedAt: new Date(nowMs).toISOString(),
+      calls: {
+        old_call: {
+          callId: 'old_call',
+          cascadeId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          stepIndex: 1,
+          source: 'desktop',
+          accountScopeKey: 'preopen@example.com',
+          model: 'gemini-4-neon',
+          inputTokens: 5000,
+          outputTokens: 1000,
+          totalTokens: 6000,
+          costUSD: 0.5,
+          isPriced: true,
+          date: '2026-10-30',
+          created_at: new Date(oldMs).toISOString(),
+          timestampMs: oldMs
+        },
+        new_call: {
+          callId: 'new_call',
+          cascadeId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          stepIndex: 1,
+          source: 'desktop',
+          accountScopeKey: 'preopen@example.com',
+          model: 'gemini-4-neon',
+          inputTokens: 1000,
+          outputTokens: 500,
+          totalTokens: 1500,
+          costUSD: 0.1,
+          isPriced: true,
+          date: '2026-12-14',
+          created_at: new Date(recentMs).toISOString(),
+          timestampMs: recentMs
+        }
+      }
+    });
+
+    const archRes = collector.archiveColdPricingLedger(tmpDir, { retentionDays: 30, nowMs });
+    assert.equal(archRes.ok, true);
+    assert.equal(archRes.archivedCount, 1);
+
+    // 1. Baseline healthy read (populates coldArchiveCacheByPath)
+    const baseOpts = {
+      period: 'all',
+      agDir: tmpDir,
+      agCliDir: path.join(tmpDir, 'no-cli'),
+      stateDir: tmpDir,
+      readOnly: true
+    };
+    const healthyCli = await cliMonitor.queryCliUsage(baseOpts);
+    assert.equal(healthyCli.ok, true);
+    assert.equal(healthyCli.partialHistory, false);
+    assert.equal(Object.prototype.hasOwnProperty.call(healthyCli, 'coldArchiveError'), false);
+    assert.equal(healthyCli.totals.totalTokens, 7500);
+
+    // 2. Replace cold archive file with a directory (non-file path type)
+    fs.renameSync(coldSqlPath, coldBackupPath);
+    fs.mkdirSync(coldSqlPath);
+
+    const dirCli1 = await cliMonitor.queryCliUsage(baseOpts);
+    assert.equal(dirCli1.ok, true);
+    assert.equal(dirCli1.partialHistory, true);
+    assert.equal(dirCli1.coldArchiveFile, 'pricing_ledger_v1.cold-archive.sqlite');
+    assert.match(dirCli1.coldArchiveError || '', /EISDIR|directory/i);
+    assert.equal(dirCli1.totals.totalTokens, 1500, '目录占位时不应复用过期冷归档缓存');
+    const dirCliText = cliMonitor.formatCliUsageText(dirCli1);
+    assert.ok(dirCliText.includes('Partial History'));
+    assert.ok(dirCliText.includes('pricing_ledger_v1.cold-archive.sqlite'));
+
+    // Repeat query while directory is still in place: must still report partialHistory (not cached as empty)
+    const dirCli2 = await cliMonitor.queryCliUsage(baseOpts);
+    assert.equal(dirCli2.partialHistory, true);
+    assert.match(dirCli2.coldArchiveError || '', /EISDIR|directory/i);
+
+    // Storage & collector account/window summaries also report directory path as partial history
+    const dirStreamRes = storage.forEachSqliteLedgerCallSync(ledgerJsonPath, () => {});
+    assert.equal(dirStreamRes.ok, true);
+    assert.equal(dirStreamRes.hasColdArchive, true);
+    assert.equal(dirStreamRes.coldArchiveFailed, true);
+    assert.match(dirStreamRes.coldError || '', /EISDIR|directory/i);
+
+    // Restore valid cold archive file and verify immediate recovery (not cached as empty)
+    fs.rmSync(coldSqlPath, { recursive: true, force: true });
+    fs.renameSync(coldBackupPath, coldSqlPath);
+    const recoveredFromDirCli = await cliMonitor.queryCliUsage(baseOpts);
+    assert.equal(recoveredFromDirCli.ok, true);
+    assert.equal(recoveredFromDirCli.partialHistory, false);
+    assert.equal(Object.prototype.hasOwnProperty.call(recoveredFromDirCli, 'coldArchiveError'), false);
+    assert.equal(recoveredFromDirCli.totals.totalTokens, 7500);
+
+    // 3. Inject EACCES on statSync for the archive path (cross-platform deterministic check)
+    const eaccesStatSync = (p) => {
+      if (path.resolve(String(p || '')) === path.resolve(coldSqlPath)) {
+        const err = new Error(`EACCES: permission denied, stat '${p}'`);
+        err.code = 'EACCES';
+        throw err;
+      }
+      return fs.statSync(p);
+    };
+    const eaccesCli1 = await cliMonitor.queryCliUsage({ ...baseOpts, _coldArchiveStatSync: eaccesStatSync });
+    assert.equal(eaccesCli1.ok, true);
+    assert.equal(eaccesCli1.partialHistory, true);
+    assert.equal(eaccesCli1.coldArchiveFile, 'pricing_ledger_v1.cold-archive.sqlite');
+    assert.match(eaccesCli1.coldArchiveError || '', /EACCES/i);
+    assert.equal(eaccesCli1.totals.totalTokens, 1500, 'EACCES 时不应复用过期冷归档缓存');
+    const eaccesCliText = cliMonitor.formatCliUsageText(eaccesCli1);
+    assert.ok(eaccesCliText.includes('Partial History'));
+    assert.ok(eaccesCliText.includes('pricing_ledger_v1.cold-archive.sqlite'));
+
+    // Repeat query under EACCES: must still report partialHistory
+    const eaccesCli2 = await cliMonitor.queryCliUsage({ ...baseOpts, _coldArchiveStatSync: eaccesStatSync });
+    assert.equal(eaccesCli2.partialHistory, true);
+    assert.match(eaccesCli2.coldArchiveError || '', /EACCES/i);
+
+    // Without EACCES: immediate recovery proves EACCES was never cached as an empty read
+    const recoveredFromEaccesCli = await cliMonitor.queryCliUsage(baseOpts);
+    assert.equal(recoveredFromEaccesCli.ok, true);
+    assert.equal(recoveredFromEaccesCli.partialHistory, false);
+    assert.equal(Object.prototype.hasOwnProperty.call(recoveredFromEaccesCli, 'coldArchiveError'), false);
+    assert.equal(recoveredFromEaccesCli.totals.totalTokens, 7500);
+
+    // 4. On non-root POSIX, also verify real OS EACCES via chmod 0o000 symlink target (zero mocking)
+    if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+      lockedDir = path.join(tmpDir, 'locked-cold-dir');
+      fs.mkdirSync(lockedDir);
+      const targetColdPath = path.join(lockedDir, 'real-cold.sqlite');
+      fs.renameSync(coldSqlPath, targetColdPath);
+      fs.symlinkSync(targetColdPath, coldSqlPath);
+      fs.chmodSync(lockedDir, 0o000);
+
+      const osEaccesCli = await cliMonitor.queryCliUsage(baseOpts);
+      assert.equal(osEaccesCli.ok, true);
+      assert.equal(osEaccesCli.partialHistory, true);
+      assert.equal(osEaccesCli.coldArchiveFile, 'pricing_ledger_v1.cold-archive.sqlite');
+      assert.match(osEaccesCli.coldArchiveError || '', /EACCES/i);
+      assert.equal(osEaccesCli.totals.totalTokens, 1500);
+      const osEaccesText = cliMonitor.formatCliUsageText(osEaccesCli);
+      assert.ok(osEaccesText.includes('Partial History'));
+      assert.ok(osEaccesText.includes('pricing_ledger_v1.cold-archive.sqlite'));
+
+      const osEaccesStream = storage.forEachSqliteLedgerCallSync(ledgerJsonPath, () => {});
+      assert.equal(osEaccesStream.ok, true);
+      assert.equal(osEaccesStream.hasColdArchive, true);
+      assert.equal(osEaccesStream.coldArchiveFailed, true);
+      assert.match(osEaccesStream.coldError || '', /EACCES/i);
+
+      const accounts = [{ accountScopeKey: 'preopen@example.com', email: 'preopen@example.com', quotaSnapshot: { pools: [] } }];
+      const osEaccesAccSum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs: nowMs + 60000 });
+      assert.equal(osEaccesAccSum['preopen@example.com'].partialHistory, true);
+      assert.match(osEaccesAccSum['preopen@example.com'].coldArchiveError || '', /EACCES/i);
+
+      const osEaccesWinSum = collector.summarizeAccountWindowUsage({
+        agDir: tmpDir,
+        accountScopeKey: 'preopen@example.com',
+        startMs: nowMs - 60 * 86400 * 1000,
+        endMs: nowMs
+      });
+      assert.equal(osEaccesWinSum.partialHistory, true);
+      assert.match(osEaccesWinSum.coldArchiveError || '', /EACCES/i);
+
+      // Restore permissions and confirm immediate recovery
+      fs.chmodSync(lockedDir, 0o700);
+      const osRecoveredCli = await cliMonitor.queryCliUsage(baseOpts);
+      assert.equal(osRecoveredCli.ok, true);
+      assert.equal(osRecoveredCli.partialHistory, false);
+      assert.equal(Object.prototype.hasOwnProperty.call(osRecoveredCli, 'coldArchiveError'), false);
+      assert.equal(osRecoveredCli.totals.totalTokens, 7500);
+    }
+  } finally {
+    if (lockedDir) {
+      try { fs.chmodSync(lockedDir, 0o700); } catch { }
+    }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
