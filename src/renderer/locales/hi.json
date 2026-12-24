@@ -2966,7 +2966,7 @@
   "usageBilling.rankHint": "डेस्कटॉप ऐप और CLI की स्थानीय चैट, पिछले 30 दिनों के इस्तेमाल के क्रम में",
   "usageBilling.untitled": "बिना शीर्षक की चैट",
   "usageBilling.empty": "कोई रिकॉर्ड उपलब्ध नहीं है",
-  "usageBilling.export": "मौजूदा चैट को Markdown / HTML / PDF में एक्सपोर्ट करें",
+  "usageBilling.export": "निर्यात",
   "usageBilling.error": "रीफ़्रेश नहीं हो सका. फिर से कोशिश करें",
   "usageBilling.dayShare": "दिन का हिस्सा",
   "usageBilling.periodShare": "अवधि का हिस्सा",
@@ -8038,5 +8038,17 @@
   "ns.webhook.warningPctLabel": "चेतावनी सीमा (%)",
   "ns.webhook.costBudgetHint": "उस अवधि के अलर्ट बंद करने के लिए 0 या खाली छोड़ें; यह केवल सूचना भेजता है और अनुरोध नहीं रोकता",
   "ns.webhook.err.invalid_cost_budget": "खर्च सीमा 0 या उससे अधिक की वैध संख्या होनी चाहिए",
-  "ns.webhook.err.invalid_warning_pct": "चेतावनी प्रतिशत 1 से 99 के बीच होना चाहिए"
+  "ns.webhook.err.invalid_warning_pct": "चेतावनी प्रतिशत 1 से 99 के बीच होना चाहिए",
+  "usageBilling.exportCsv": "CSV निर्यात करें",
+  "usageBilling.exportJson": "JSON निर्यात करें",
+  "usageBilling.exportOk": "{n} पंक्तियाँ निर्यात की गईं ({format})",
+  "usageBilling.exportEmpty": "सक्रिय अवधि में कोई उपयोग डेटा नहीं है",
+  "usageBilling.exportFail": "निर्यात विफल: {err}",
+  "reqTable.export": "निर्यात",
+  "reqTable.exporting": "निर्यात हो रहा है…",
+  "reqTable.exportCsv": "CSV निर्यात करें",
+  "reqTable.exportJson": "JSON निर्यात करें",
+  "reqTable.exportOk": "{n} अनुरोध निर्यात किए गए ({format})",
+  "reqTable.exportEmpty": "सक्रिय फ़िल्टर से कोई रिकॉर्ड मेल नहीं खाता",
+  "reqTable.exportFail": "निर्यात विफल: {err}"
 }

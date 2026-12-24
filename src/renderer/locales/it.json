@@ -2966,7 +2966,7 @@
   "usageBilling.rankHint": "Chat locali dell’app desktop e della CLI ordinate per utilizzo totale negli ultimi 30 giorni",
   "usageBilling.untitled": "Chat senza titolo",
   "usageBilling.empty": "Nessun dato disponibile",
-  "usageBilling.export": "Esporta la chat attuale in Markdown / HTML / PDF",
+  "usageBilling.export": "Esporta",
   "usageBilling.error": "Aggiornamento non riuscito. Riprova.",
   "usageBilling.dayShare": "Quota del totale giornaliero",
   "usageBilling.periodShare": "Quota del totale del periodo",
@@ -8038,5 +8038,17 @@
   "ns.webhook.warningPctLabel": "Soglia avviso (%)",
   "ns.webhook.costBudgetHint": "Imposta 0 o lascia vuoto per disattivare gli avvisi del periodo; invia solo notifiche senza bloccare le richieste",
   "ns.webhook.err.invalid_cost_budget": "Il limite di spesa deve essere un numero valido maggiore o uguale a 0",
-  "ns.webhook.err.invalid_warning_pct": "La percentuale di avviso deve essere compresa tra 1 e 99"
+  "ns.webhook.err.invalid_warning_pct": "La percentuale di avviso deve essere compresa tra 1 e 99",
+  "usageBilling.exportCsv": "Esporta CSV",
+  "usageBilling.exportJson": "Esporta JSON",
+  "usageBilling.exportOk": "Esportate {n} righe ({format})",
+  "usageBilling.exportEmpty": "Nessun dato di utilizzo nell'intervallo attivo",
+  "usageBilling.exportFail": "Esportazione non riuscita: {err}",
+  "reqTable.export": "Esporta",
+  "reqTable.exporting": "Esportazione…",
+  "reqTable.exportCsv": "Esporta CSV",
+  "reqTable.exportJson": "Esporta JSON",
+  "reqTable.exportOk": "Esportate {n} richieste ({format})",
+  "reqTable.exportEmpty": "Nessun record corrisponde al filtro attivo",
+  "reqTable.exportFail": "Esportazione non riuscita: {err}"
 }
