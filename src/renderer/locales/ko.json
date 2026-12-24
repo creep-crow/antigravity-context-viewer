@@ -3904,6 +3904,7 @@
   "reqTable.durSub": "TTFT {ttft} · {speed}",
   "reqTable.pagerEmpty": "0 / 총 0건 표시",
   "reqTable.pagerRange": "1-{shown} / 총 {total}건 표시",
+  "reqTable.pagerRangeCapped": "1-{shown} / 총 {total}건 표시 (상위 {cap}행 로드됨)",
   "reqTable.pricingFoot": "가격 갱신 {updated} · 출처 {sources}",
   "reqTable.provisionalTimeTip": "{time} · 원본 요청 시각을 가져오지 못해 로컬 기록 시각을 표시합니다",
   "reqTable.shortDurTip": "소요 시간이 너무 짧아 속도를 신뢰할 수 없습니다",

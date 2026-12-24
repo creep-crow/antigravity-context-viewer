@@ -4479,6 +4479,7 @@ const PANEL_I18N = {
   'reqTable.durSub': { 'zh-CN': "首字 {ttft} · {speed}", 'zh-TW': "首字 {ttft} · {speed}", en: "TTFT {ttft} · {speed}" },
   'reqTable.pagerEmpty': { 'zh-CN': "显示 0 / 共 0 条", 'zh-TW': "顯示 0 / 共 0 條", en: "Showing 0 of 0" },
   'reqTable.pagerRange': { 'zh-CN': "显示 1-{shown} / 共 {total} 条", 'zh-TW': "顯示 1-{shown} / 共 {total} 條", en: "Showing 1-{shown} of {total}" },
+  'reqTable.pagerRangeCapped': { 'zh-CN': "显示 1-{shown} / 共 {total} 条（最多加载前 {cap} 条）", 'zh-TW': "顯示 1-{shown} / 共 {total} 條（最多載入前 {cap} 條）", en: "Showing 1-{shown} of {total} (top {cap} rows loaded)" },
   'reqTable.pricingFoot': { 'zh-CN': "价格更新于 {updated} · 来源 {sources}", 'zh-TW': "價格更新於 {updated} · 來源 {sources}", en: "Prices updated {updated} · Source {sources}" },
   'reqTable.provisionalTimeTip': { 'zh-CN': "{time} · 未获取到原始请求时间，显示为本地记录时间", 'zh-TW': "{time} · 未取得原始請求時間，顯示為本機記錄時間", en: "{time} · Original timestamp unavailable; showing local record time" },
   'reqTable.shortDurTip': { 'zh-CN': "耗时过短，速度不可靠", 'zh-TW': "耗時過短，速度不可靠", en: "Duration too short for reliable speed" },
