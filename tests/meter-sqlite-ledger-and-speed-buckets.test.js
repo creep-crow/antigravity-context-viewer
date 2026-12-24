@@ -650,6 +650,167 @@ test('mergeExternalJsonCallRecord accepts monotonic numeric increases for newer 
   assert.equal(staleStreaming.merged.totalTokens, 1600);
 });
 
+test('streaming-to-final external JSON import reconciles cacheTokens and cacheReadTokens consistently and preserves component totals', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sqlite-cache-alias-'));
+  const tmpCliDir = path.join(tmpDir, 'cli');
+  fs.mkdirSync(tmpCliDir, { recursive: true });
+  try {
+    const jsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const cid = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const t0 = Date.UTC(2026, 11, 10, 14, 0, 0);
+    const t1 = t0 + 10000;
+
+    // Seed SQLite with streaming rows using cacheTokens only, both spellings, and cross-spelling
+    const streamingCalls = {
+      c_cache_only: {
+        callId: 'c_cache_only',
+        responseId: 'c_cache_only',
+        cascadeId: cid,
+        stepIndex: 1,
+        source: 'desktop',
+        model: 'gemini-3-pro',
+        modelExactId: 'MODEL_PLACEHOLDER_M26',
+        inputTokens: 100,
+        cacheTokens: 10,
+        outputTokens: 5,
+        totalTokens: 115,
+        status: 'streaming',
+        date: '2026-12-10',
+        timestamp: t0
+      },
+      c_both_aliases: {
+        callId: 'c_both_aliases',
+        responseId: 'c_both_aliases',
+        cascadeId: cid,
+        stepIndex: 2,
+        source: 'desktop',
+        model: 'gemini-3-pro',
+        modelExactId: 'MODEL_PLACEHOLDER_M26',
+        inputTokens: 100,
+        cacheTokens: 10,
+        cacheReadTokens: 10,
+        outputTokens: 5,
+        totalTokens: 115,
+        status: 'streaming',
+        date: '2026-12-10',
+        timestamp: t0
+      },
+      c_cross_alias: {
+        callId: 'c_cross_alias',
+        responseId: 'c_cross_alias',
+        cascadeId: cid,
+        stepIndex: 3,
+        source: 'desktop',
+        model: 'gemini-3-pro',
+        modelExactId: 'MODEL_PLACEHOLDER_M26',
+        inputTokens: 100,
+        cacheTokens: 10,
+        outputTokens: 5,
+        totalTokens: 115,
+        status: 'streaming',
+        date: '2026-12-10',
+        timestamp: t0
+      }
+    };
+    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t0).toISOString() }, 'calls', streamingCalls);
+    const migInit = storage.ensureSqliteLedgerMigratedSync(jsonPath, { force: true });
+    assert.equal(migInit.ok, true);
+    assert.equal(migInit.migrated, true);
+
+    // Second import: update pricing_ledger_v1.json with final observations (input 100, cache 90, output 20, total 210)
+    const finalCalls = {
+      c_cache_only: {
+        ...streamingCalls.c_cache_only,
+        inputTokens: 100,
+        cacheTokens: 90,
+        outputTokens: 20,
+        totalTokens: 210,
+        status: 'final',
+        timestamp: t1
+      },
+      c_both_aliases: {
+        ...streamingCalls.c_both_aliases,
+        inputTokens: 100,
+        cacheTokens: 90,
+        cacheReadTokens: 90,
+        outputTokens: 20,
+        totalTokens: 210,
+        status: 'final',
+        timestamp: t1
+      },
+      c_cross_alias: {
+        callId: 'c_cross_alias',
+        responseId: 'c_cross_alias',
+        cascadeId: cid,
+        stepIndex: 3,
+        source: 'desktop',
+        model: 'gemini-3-pro',
+        modelExactId: 'MODEL_PLACEHOLDER_M26',
+        inputTokens: 100,
+        cacheReadTokens: 90,
+        outputTokens: 20,
+        totalTokens: 210,
+        status: 'final',
+        date: '2026-12-10',
+        timestamp: t1
+      }
+    };
+    storage.writeMapJsonStreamingSync(jsonPath, { version: '1.0.0', updatedAt: new Date(t1).toISOString() }, 'calls', finalCalls);
+    const futureTime1 = new Date(Date.now() + 2000);
+    fs.utimesSync(jsonPath, futureTime1, futureTime1);
+
+    const migFinal = storage.ensureSqliteLedgerMigratedSync(jsonPath);
+    assert.equal(migFinal.ok, true);
+    assert.equal(migFinal.syncedExternalJson, true);
+    assert.equal(migFinal.mergedCalls, 3);
+
+    const loadedAfterFinal = collector.loadPricingLedger(tmpDir, { readOnly: true });
+    for (const callKey of ['c_cache_only', 'c_both_aliases', 'c_cross_alias']) {
+      const rec = loadedAfterFinal.calls[callKey];
+      assert.equal(rec.status, 'final', `${callKey} must be upgraded to final`);
+      assert.equal(rec.inputTokens, 100, `${callKey} inputTokens`);
+      assert.equal(rec.cacheTokens, 90, `${callKey} cacheTokens must be reconciled to 90`);
+      assert.equal(rec.outputTokens, 20, `${callKey} outputTokens`);
+      assert.equal(rec.totalTokens, 210, `${callKey} totalTokens`);
+      assert.equal(rec.inputTokens + rec.cacheTokens + rec.outputTokens, rec.totalTokens, `${callKey} component sum must equal totalTokens`);
+    }
+    assert.equal(loadedAfterFinal.calls.c_both_aliases.cacheReadTokens, 90);
+    assert.equal(loadedAfterFinal.calls.c_cross_alias.cacheReadTokens, 90);
+
+    // Verify collector token history aggregation reads the reconciled 90 cache tokens per call (3 * 210 = 630)
+    collector.resetTokenHistoryMemoryCacheForTest();
+    const history = await collector.collectTokenHistoryAsync({
+      agDir: tmpDir,
+      cliAgDir: tmpCliDir,
+      force: true,
+      useWorker: false,
+      useSubprocess: false
+    });
+    assert.equal(history.summary.grandTotalTokens, 630);
+    assert.equal(history.dailyMap['2026-12-10']?.input, 300);
+    assert.equal(history.dailyMap['2026-12-10']?.cache, 270);
+    assert.equal(history.dailyMap['2026-12-10']?.output, 60);
+    assert.equal(history.dailyMap['2026-12-10']?.total, 630);
+
+    // Re-importing the same final JSON (simulating another external sync pass) must be idempotent
+    const futureTime2 = new Date(Date.now() + 4000);
+    fs.utimesSync(jsonPath, futureTime2, futureTime2);
+    const migReimport = storage.ensureSqliteLedgerMigratedSync(jsonPath);
+    assert.equal(migReimport.ok, true);
+    assert.equal(migReimport.syncedExternalJson, true);
+    assert.equal(migReimport.mergedCalls, 0);
+
+    const loadedAfterReimport = collector.loadPricingLedger(tmpDir, { readOnly: true });
+    assert.equal(loadedAfterReimport.calls.c_cache_only.cacheTokens, 90);
+    assert.equal(loadedAfterReimport.calls.c_both_aliases.cacheTokens, 90);
+    assert.equal(loadedAfterReimport.calls.c_both_aliases.cacheReadTokens, 90);
+    assert.equal(loadedAfterReimport.calls.c_cross_alias.cacheTokens, 90);
+    assert.equal(loadedAfterReimport.calls.c_cross_alias.cacheReadTokens, 90);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('savePricingLedger surfaces explicit warning and structured fallback metadata on SQLite write failure', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sqlite-save-fallback-'));
   const origWarn = console.warn;
