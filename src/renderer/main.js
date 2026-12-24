@@ -76373,7 +76373,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const isSilent = Boolean(meta.silent) && !isManual;
     const myGen = ++quotaRequestGeneration;
     const myAccountEpoch = quotaAccountEpoch;
-    const expectedAccountScopeKey = quotaState.accountScopeKey || null;
+    const explicitTargetScopeSources = new Set(['post_switch_sync', 'account_scope_switch', 'post_switch_verify']);
+    const expectedAccountScopeKey = (typeof meta.expectedAccountScopeKey === 'string' && meta.expectedAccountScopeKey.trim())
+      ? meta.expectedAccountScopeKey.trim()
+      : (explicitTargetScopeSources.has(reqSource) ? (quotaState.accountScopeKey || null) : null);
 
     if (quotaScanFloorTimer) {
       clearTimeout(quotaScanFloorTimer);
@@ -76526,12 +76529,28 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           (p.forceRefreshSent === true && p.forceRefreshApplied === false && !p.errorKind)
         )
       );
+      const isNonLiveCachePayload = (p) => Boolean(
+        p && (
+          p.fromCacheOnly === true ||
+          p.cacheHit === true ||
+          p.dataFreshness === 'auto_quota_gated_cache' ||
+          p.dataFreshness === 'collector_ttl_cache' ||
+          p.dataFreshness === 'backoff_cached'
+        )
+      );
       const isIdentityRejectedPayload = (p) => Boolean(
         p && (
           p.accountIdentityMismatch === true ||
           p.identityVerified === false ||
           p.errorKind === 'account_mismatch' ||
-          p.errorKind === 'unverified_account'
+          p.errorKind === 'unverified_account' ||
+          (
+            isNonLiveCachePayload(p) &&
+            quotaState.accountScopeKey &&
+            quotaState.accountScopeKey !== 'anonymous' &&
+            p.accountScopeKey &&
+            p.accountScopeKey !== quotaState.accountScopeKey
+          )
         )
       );
       const isHostCacheFallback = isHostCacheFallbackPayload(payload);
@@ -80287,6 +80306,10 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       requestGeneration: quotaRequestGeneration,
       committedGeneration: quotaCommittedGeneration,
       accountEpoch: quotaAccountEpoch,
+      accountScopeKey: quotaState.accountScopeKey,
+      error: quotaState.error,
+      errorKind: quotaState.errorKind,
+      dataFreshness: quotaState.dataFreshness,
       snapshot: quotaState.snapshot
     }),
     openTopLayerDirectApiModalForTest: (opts = {}) => openTopLayerDirectApiModal(opts),
