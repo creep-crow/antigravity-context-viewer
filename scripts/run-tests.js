@@ -284,6 +284,7 @@ const TEST_FILES = [
   'tests/rsi-w4-pro6-vscode-ext-and-ide-bridge.test.js',
   'tests/meter-star-verify-resilience.test.js',
   'tests/meter-orb-ttft-slash-guard.test.js',
+  'tests/meter-github-http.test.js',
   'tests/meter-context-inspector-spec-math.test.js'
 ];
 
