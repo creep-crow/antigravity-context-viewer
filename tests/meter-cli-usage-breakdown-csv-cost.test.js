@@ -515,7 +515,7 @@ test('request-level prompt-length pricing tiers are preserved in daily cost tota
 });
 
 test('parseCliArgs accepts usage daily/monthly, --since, --until, --csv and rejects invalid submodes', () => {
-  const { parseCliArgs } = cliModule;
+  const { parseCliArgs, formatUsage } = cliModule;
   for (const argv of [
     ['usage', 'daily'],
     ['usage', 'monthly', '--csv'],
@@ -526,6 +526,19 @@ test('parseCliArgs accepts usage daily/monthly, --since, --until, --csv and reje
     assert.equal(r.cmd, 'usage', `expected usage for ${JSON.stringify(argv)}`);
     assert.equal(r.exitCode, 0);
   }
+
+  for (const helpArgv of [
+    ['usage', '--help'],
+    ['usage', 'daily', '-h'],
+    ['usage', '--since', '--help']
+  ]) {
+    const r = parseCliArgs(helpArgv);
+    assert.equal(r.cmd, 'help', `expected help for ${JSON.stringify(helpArgv)}`);
+    assert.equal(r.showHelp, true);
+    assert.equal(r.exitCode, 0);
+    assert.equal(r.reason, 'help');
+  }
+
   const badSub = parseCliArgs(['usage', 'weekly']);
   assert.equal(badSub.cmd, 'unknown');
   assert.equal(badSub.reason, 'unexpected_arg');
@@ -535,6 +548,22 @@ test('parseCliArgs accepts usage daily/monthly, --since, --until, --csv and reje
   assert.equal(missingSince.cmd, 'unknown');
   assert.equal(missingSince.reason, 'missing_value');
   assert.equal(missingSince.exitCode, 1);
+
+  const missingSinceBeforeFlag = parseCliArgs(['usage', '--since', '--csv']);
+  assert.equal(missingSinceBeforeFlag.cmd, 'unknown');
+  assert.equal(missingSinceBeforeFlag.reason, 'missing_value');
+  assert.equal(missingSinceBeforeFlag.unknownArg, '--since');
+  assert.equal(missingSinceBeforeFlag.exitCode, 1);
+
+  const flagOnlyCsv = parseCliArgs(['--csv']);
+  assert.equal(flagOnlyCsv.cmd, 'unknown');
+  assert.equal(flagOnlyCsv.reason, 'missing_command');
+  assert.equal(flagOnlyCsv.exitCode, 1);
+
+  for (const locale of ['en', 'zh-CN']) {
+    const helpText = formatUsage({ locale });
+    assert.match(helpText, /node cli\.js usage \[daily\|monthly\].*--since YYYY-MM-DD.*--until YYYY-MM-DD.*--json\|--csv/);
+  }
 });
 
 test('summary, daily, and monthly CSV exports include all models beyond top 10 and match token/cost totals', async () => {
