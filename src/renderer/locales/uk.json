@@ -8033,5 +8033,14 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Неприпустимий режим проксі оновлень. Підтримуються: auto, custom або direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "URL власного проксі не може бути порожнім. Введіть коректний URL або перемкніть на Авто/Напряму"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Скопіювати знеособлений звіт про час перемикання сесій"
+  "cmdPalette.cmd_copy_switch_profile": "Скопіювати знеособлений звіт про час перемикання сесій",
+  "ns.webhook.provider.slack": "Slack Webhook",
+  "ns.webhook.evCostWarning": "Попередження про витрати",
+  "ns.webhook.evCostExceeded": "Перевищено ліміт витрат",
+  "ns.webhook.dailyCapLabel": "Денний ліміт (USD)",
+  "ns.webhook.monthlyCapLabel": "Місячний ліміт (USD)",
+  "ns.webhook.warningPctLabel": "Поріг попередження (%)",
+  "ns.webhook.costBudgetHint": "Вкажіть 0 або залиште порожнім, щоб вимкнути сповіщення за період; запити не блокуються",
+  "ns.webhook.err.invalid_cost_budget": "Ліміт витрат має бути коректним числом більшим або рівним 0",
+  "ns.webhook.err.invalid_warning_pct": "Відсоток попередження має бути від 1 до 99"
 }

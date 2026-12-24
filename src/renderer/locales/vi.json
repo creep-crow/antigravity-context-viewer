@@ -8033,5 +8033,14 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Chế độ proxy cập nhật không hợp lệ. Giá trị hỗ trợ: auto, custom hoặc direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "URL proxy cập nhật tùy chỉnh không được để trống. Hãy nhập URL hợp lệ hoặc chuyển sang Tự động/Trực tiếp"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Sao chép báo cáo thời gian chuyển phiên đã ẩn danh"
+  "cmdPalette.cmd_copy_switch_profile": "Sao chép báo cáo thời gian chuyển phiên đã ẩn danh",
+  "ns.webhook.provider.slack": "Slack Webhook",
+  "ns.webhook.evCostWarning": "Cảnh báo chi phí",
+  "ns.webhook.evCostExceeded": "Vượt hạn mức chi phí",
+  "ns.webhook.dailyCapLabel": "Hạn mức ngày (USD)",
+  "ns.webhook.monthlyCapLabel": "Hạn mức tháng (USD)",
+  "ns.webhook.warningPctLabel": "Ngưỡng cảnh báo (%)",
+  "ns.webhook.costBudgetHint": "Nhập 0 hoặc để trống để tắt cảnh báo kỳ đó; chỉ gửi thông báo và không chặn yêu cầu",
+  "ns.webhook.err.invalid_cost_budget": "Hạn mức chi phí phải là số hợp lệ lớn hơn hoặc bằng 0",
+  "ns.webhook.err.invalid_warning_pct": "Phần trăm cảnh báo phải nằm trong khoảng từ 1 đến 99"
 }

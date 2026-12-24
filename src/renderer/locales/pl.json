@@ -8033,5 +8033,14 @@
     "Invalid update proxy mode. Supported values: auto, custom, or direct": "Nieprawidłowy tryb proxy aktualizacji. Obsługiwane wartości: auto, custom lub direct",
     "Custom update proxy URL cannot be empty. Enter a valid proxy URL or switch to Auto/Direct": "Własny adres URL proxy aktualizacji nie może być pusty. Wpisz prawidłowy adres lub przełącz na Auto/Bezpośrednio"
   },
-  "cmdPalette.cmd_copy_switch_profile": "Kopiuj zanonimizowany raport czasów przełączania sesji"
+  "cmdPalette.cmd_copy_switch_profile": "Kopiuj zanonimizowany raport czasów przełączania sesji",
+  "ns.webhook.provider.slack": "Slack Webhook",
+  "ns.webhook.evCostWarning": "Ostrzeżenie o kosztach",
+  "ns.webhook.evCostExceeded": "Przekroczony limit kosztów",
+  "ns.webhook.dailyCapLabel": "Limit dzienny (USD)",
+  "ns.webhook.monthlyCapLabel": "Limit miesięczny (USD)",
+  "ns.webhook.warningPctLabel": "Próg ostrzeżenia (%)",
+  "ns.webhook.costBudgetHint": "Wpisz 0 lub pozostaw puste, aby wyłączyć alerty dla okresu; tylko powiadamia i nie blokuje żądań",
+  "ns.webhook.err.invalid_cost_budget": "Limit wydatków musi być prawidłową liczbą większą lub równą 0",
+  "ns.webhook.err.invalid_warning_pct": "Procent ostrzeżenia musi mieścić się w zakresie od 1 do 99"
 }
