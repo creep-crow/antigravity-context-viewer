@@ -319,7 +319,8 @@ const TEST_FILES = [
   'tests/rsi-w9-pro2-nav-isolation-anim-and-star-guide.test.js',
   'tests/rsi-w9-pro1-batch-sweep-and-storage-checkbox.test.js',
   'tests/meter-message-bookmarks-star-fix.test.js',
-  'tests/meter-snapshot-retention-and-temp-cleanup.test.js'
+  'tests/meter-snapshot-retention-and-temp-cleanup.test.js',
+  'tests/meter-composer-dom-heuristics.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
