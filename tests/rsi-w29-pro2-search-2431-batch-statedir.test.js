@@ -54,7 +54,7 @@ function makeIsolatedSandbox(t, prefix = 'acv-w29-pro2-') {
   t.after(() => {
     try {
       fs.rmSync(rootDir, { recursive: true, force: true });
-    } catch { }
+    } catch {}
   });
 
   const isolatedEnv = {
@@ -81,15 +81,14 @@ function makeIsolatedSandbox(t, prefix = 'acv-w29-pro2-') {
 }
 
 function writeSessionTranscript(baseRoot, cascadeId, steps, options = {}) {
-  const brainBase = options.directBrainRoot
-    ? baseRoot
-    : path.join(baseRoot, 'brain');
+  const brainBase = options.directBrainRoot ? baseRoot : path.join(baseRoot, 'brain');
   const dir = options.flat
     ? path.join(brainBase, cascadeId)
     : path.join(brainBase, cascadeId, '.system_generated', 'logs');
   fs.mkdirSync(dir, { recursive: true });
   const transcriptPath = path.join(dir, 'transcript.jsonl');
-  const payload = steps.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join('\n') + '\n';
+  const payload =
+    steps.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join('\n') + '\n';
   fs.writeFileSync(transcriptPath, payload, 'utf8');
   return transcriptPath;
 }
@@ -113,7 +112,8 @@ test('R29-03.1: Antigravity 2.43.1 CORTEX_STEP_TYPE_*、简写别名与嵌套结
         ]
       },
       userInput: {
-        userResponse: '<ADDITIONAL_METADATA>ignored</ADDITIONAL_METADATA><USER_REQUEST>请排查 Antigravity 2.43.1 量子索引引擎 与 cortexNestedAlpha 检索失效原因</USER_REQUEST>',
+        userResponse:
+          '<ADDITIONAL_METADATA>ignored</ADDITIONAL_METADATA><USER_REQUEST>请排查 Antigravity 2.43.1 量子索引引擎 与 cortexNestedAlpha 检索失效原因</USER_REQUEST>',
         items: [
           {
             text: '请排查 Antigravity 2.43.1 量子索引引擎 与 cortexNestedAlpha 检索失效原因'
@@ -138,7 +138,8 @@ test('R29-03.1: Antigravity 2.43.1 CORTEX_STEP_TYPE_*、简写别名与嵌套结
       plannerResponse: {
         thinking: '正在审视 plannerThinkingToken 与中文推理链路双层回退逻辑',
         response: '初版响应包含 rawPlannerResponseKey 诊断结论',
-        modifiedResponse: '最终确认：已完整支持 2.43.1 量子索引引擎 的嵌套字段解析与 modifiedResponseToken 片段高亮。'
+        modifiedResponse:
+          '最终确认：已完整支持 2.43.1 量子索引引擎 的嵌套字段解析与 modifiedResponseToken 片段高亮。'
       }
     },
     {
@@ -147,9 +148,7 @@ test('R29-03.1: Antigravity 2.43.1 CORTEX_STEP_TYPE_*、简写别名与嵌套结
       createdAt: '2026-12-25T02:01:00.000Z',
       userInput: {
         query: '继续验证 userInputQueryKey 与结构化条目提取',
-        items: [
-          { item: { case: 'text', value: '以及 protobufOneofItemKey 子节点文字' } }
-        ]
+        items: [{ item: { case: 'text', value: '以及 protobufOneofItemKey 子节点文字' } }]
       }
     },
     {
@@ -206,13 +205,18 @@ test('R29-03.1: Antigravity 2.43.1 CORTEX_STEP_TYPE_*、简写别名与嵌套结
   ]);
 
   assert.equal(normalizeSearchStepType({ type: 'CORTEX_STEP_TYPE_USER_INPUT' }), 'USER_INPUT');
-  assert.equal(normalizeSearchStepType({ type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE' }), 'PLANNER_RESPONSE');
+  assert.equal(
+    normalizeSearchStepType({ type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE' }),
+    'PLANNER_RESPONSE'
+  );
   assert.equal(normalizeSearchStepType({ type: 'STEP_TYPE_USER_INPUT' }), 'USER_INPUT');
   assert.equal(normalizeSearchStepType({ type: 'MODEL_RESPONSE' }), 'PLANNER_RESPONSE');
   assert.equal(normalizeSearchStepType({ type: 'CORTEX_STEP_TYPE_VIEW_FILE' }), '');
   assert.equal(extractUserMessageText({ userInput: { query: 'hello query' } }), 'hello query');
   assert.equal(
-    extractAssistantMessageText({ plannerResponse: { modifiedResponse: 'mod text', thinking: 'think text' } }),
+    extractAssistantMessageText({
+      plannerResponse: { modifiedResponse: 'mod text', thinking: 'think text' }
+    }),
     'mod text\nthink text'
   );
 
@@ -296,10 +300,31 @@ test('R29-03.1: Antigravity 2.43.1 CORTEX_STEP_TYPE_*、简写别名与嵌套结
 test('R29-03.1b: 默认根目录只读探测可用 WSL 会话目录，且显式 conversationsRoot/brainRoot 与内存/测试沙盒严格隔离', async (t) => {
   const sandbox = makeIsolatedSandbox(t, 'acv-w29-wsl-roots-');
   const fakeWslUnc = path.join(sandbox.rootDir, 'fake-wsl-unc');
-  const ubuntuUserAg = path.join(fakeWslUnc, 'Ubuntu-24.04', 'home', 'alice', '.gemini', 'antigravity');
-  const ubuntuUserCli = path.join(fakeWslUnc, 'Ubuntu-24.04', 'home', 'alice', '.gemini', 'antigravity-cli');
+  const ubuntuUserAg = path.join(
+    fakeWslUnc,
+    'Ubuntu-24.04',
+    'home',
+    'alice',
+    '.gemini',
+    'antigravity'
+  );
+  const ubuntuUserCli = path.join(
+    fakeWslUnc,
+    'Ubuntu-24.04',
+    'home',
+    'alice',
+    '.gemini',
+    'antigravity-cli'
+  );
   const debianRootCli = path.join(fakeWslUnc, 'Debian', 'root', '.gemini', 'antigravity-cli');
-  const ignoredDockerAg = path.join(fakeWslUnc, 'docker-desktop', 'home', 'bob', '.gemini', 'antigravity');
+  const ignoredDockerAg = path.join(
+    fakeWslUnc,
+    'docker-desktop',
+    'home',
+    'bob',
+    '.gemini',
+    'antigravity'
+  );
 
   const cidLocal = 'local001-1111-4111-8111-111111111111';
   const cidWslUbuntu = 'wslub002-2222-4222-8222-222222222222';
@@ -310,11 +335,17 @@ test('R29-03.1b: 默认根目录只读探测可用 WSL 会话目录，且显式 
     { type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { query: 'Windows 本地会话 localHostToken' } }
   ]);
   writeSessionTranscript(ubuntuUserAg, cidWslUbuntu, [
-    { type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { items: [{ text: 'WSL Ubuntu 跨发行版会话 wslUbuntuToken' }] } }
+    {
+      type: 'CORTEX_STEP_TYPE_USER_INPUT',
+      userInput: { items: [{ text: 'WSL Ubuntu 跨发行版会话 wslUbuntuToken' }] }
+    }
   ]);
   fs.mkdirSync(ubuntuUserCli, { recursive: true });
   writeSessionTranscript(debianRootCli, cidWslCli, [
-    { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', plannerResponse: { response: 'WSL Debian CLI 会话 wslDebianRootToken' } }
+    {
+      type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE',
+      plannerResponse: { response: 'WSL Debian CLI 会话 wslDebianRootToken' }
+    }
   ]);
   writeSessionTranscript(ignoredDockerAg, cidDockerIgnored, [
     { type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { query: 'dockerIgnoredToken' } }
@@ -328,7 +359,10 @@ test('R29-03.1b: 默认根目录只读探测可用 WSL 会话目录，且显式 
   });
   assert.ok(discoveredRoots.some((r) => r.includes('Ubuntu-24.04')));
   assert.ok(discoveredRoots.some((r) => r.includes('Debian')));
-  assert.equal(discoveredRoots.some((r) => r.includes('docker-desktop')), false);
+  assert.equal(
+    discoveredRoots.some((r) => r.includes('docker-desktop')),
+    false
+  );
 
   const wslAwareIndex = createSessionSearchIndex({
     homeDir: sandbox.homeDir,
@@ -339,15 +373,24 @@ test('R29-03.1b: 默认根目录只读探测可用 WSL 会话目录，且显式 
   await wslAwareIndex.indexAll();
 
   assert.equal(wslAwareIndex.searchSessions({ keyword: 'localHostToken' }).total, 1);
-  assert.equal(wslAwareIndex.searchSessions({ keyword: 'wslUbuntuToken' }).results[0].cascadeId, cidWslUbuntu);
-  assert.equal(wslAwareIndex.searchSessions({ keyword: 'wslDebianRootToken' }).results[0].cascadeId, cidWslCli);
+  assert.equal(
+    wslAwareIndex.searchSessions({ keyword: 'wslUbuntuToken' }).results[0].cascadeId,
+    cidWslUbuntu
+  );
+  assert.equal(
+    wslAwareIndex.searchSessions({ keyword: 'wslDebianRootToken' }).results[0].cascadeId,
+    cidWslCli
+  );
   assert.equal(wslAwareIndex.searchSessions({ keyword: 'dockerIgnoredToken' }).total, 0);
 
   const isolatedBrainRoot = path.join(sandbox.rootDir, 'isolated-only-brain');
   const cidBrainOnly = 'brain999-1111-4111-8111-111111111111';
-  writeSessionTranscript(isolatedBrainRoot, cidBrainOnly, [
-    { type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { query: 'isolatedBrainOnlyKeyword' } }
-  ], { directBrainRoot: true });
+  writeSessionTranscript(
+    isolatedBrainRoot,
+    cidBrainOnly,
+    [{ type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { query: 'isolatedBrainOnlyKeyword' } }],
+    { directBrainRoot: true }
+  );
 
   const brainIsolatedIndex = createSessionSearchIndex({
     brainRoot: isolatedBrainRoot,
@@ -366,7 +409,10 @@ test('R29-03.1b: 默认根目录只读探测可用 WSL 会话目录，且显式 
   fs.mkdirSync(isolatedConversationsRoot, { recursive: true });
   const cidConvOnly = 'convs888-2222-4222-8222-222222222222';
   writeSessionTranscript(isolatedAppBase, cidConvOnly, [
-    { type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', plannerResponse: { response: 'isolatedConversationsSiblingBrainKeyword' } }
+    {
+      type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE',
+      plannerResponse: { response: 'isolatedConversationsSiblingBrainKeyword' }
+    }
   ]);
 
   const convJobs = discoverTranscriptJobs({
@@ -377,11 +423,32 @@ test('R29-03.1b: 默认根目录只读探测可用 WSL 会话目录，且显式 
   assert.equal(convJobs.size, 1);
   assert.equal(convJobs.has(cidConvOnly), true);
 
-  assert.equal(shouldProbeWslSessionRoots({ homeDir: 'memfs:///pure-memory-home', env: { AG_METER_TEST_MODE: '0' } }, false), false);
-  assert.equal(shouldProbeWslSessionRoots({ stateDir: ':memory:', env: { AG_METER_TEST_MODE: '0' } }, false), false);
+  assert.equal(
+    shouldProbeWslSessionRoots(
+      { homeDir: 'memfs:///pure-memory-home', env: { AG_METER_TEST_MODE: '0' } },
+      false
+    ),
+    false
+  );
+  assert.equal(
+    shouldProbeWslSessionRoots({ stateDir: ':memory:', env: { AG_METER_TEST_MODE: '0' } }, false),
+    false
+  );
   assert.equal(shouldProbeWslSessionRoots({ env: { AG_METER_TEST_MODE: '1' } }, false), false);
-  assert.equal(shouldProbeWslSessionRoots({ brainRoot: isolatedBrainRoot, env: { AG_METER_TEST_MODE: '0' } }, true), false);
-  assert.equal(shouldProbeWslSessionRoots({ conversationsRoot: isolatedConversationsRoot, env: { AG_METER_TEST_MODE: '0' } }, true), false);
+  assert.equal(
+    shouldProbeWslSessionRoots(
+      { brainRoot: isolatedBrainRoot, env: { AG_METER_TEST_MODE: '0' } },
+      true
+    ),
+    false
+  );
+  assert.equal(
+    shouldProbeWslSessionRoots(
+      { conversationsRoot: isolatedConversationsRoot, env: { AG_METER_TEST_MODE: '0' } },
+      true
+    ),
+    false
+  );
 
   const virtualDirs = new Set([
     '/home/wsluser/.gemini',
@@ -396,11 +463,15 @@ test('R29-03.1b: 默认根目录只读探测可用 WSL 会话目录，且显式 
   ]);
   const mockLinuxWslFs = {
     existsSync(p) {
-      const norm = String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
+      const norm = String(p || '')
+        .replace(/\\/g, '/')
+        .replace(/\/+$/, '');
       return norm === '/proc/version' || virtualDirs.has(norm);
     },
     statSync(p) {
-      const norm = String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
+      const norm = String(p || '')
+        .replace(/\\/g, '/')
+        .replace(/\/+$/, '');
       if (norm === '/proc/version') {
         return { isFile: () => true, isDirectory: () => false, mtimeMs: 1, size: 64 };
       }
@@ -421,7 +492,9 @@ test('R29-03.1b: 默认根目录只读探测可用 WSL 会话目录，且显式 
       throw err;
     },
     readdirSync(p) {
-      const norm = String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
+      const norm = String(p || '')
+        .replace(/\\/g, '/')
+        .replace(/\/+$/, '');
       if (norm === '/mnt/c/Users') return ['Elvis', 'Public'];
       return [];
     }
@@ -518,13 +591,19 @@ test('R29-03.2: 统一 meter-session-batch 与 meter-session-search-index 默认
     tags: ['release2431']
   });
   assert.equal(filteredByBatchTag.ok, true);
-  assert.deepEqual(filteredByBatchTag.results.map((r) => r.cascadeId), [sid1]);
+  assert.deepEqual(
+    filteredByBatchTag.results.map((r) => r.cascadeId),
+    [sid1]
+  );
   assert.deepEqual(filteredByBatchTag.results[0].tags, ['release2431', '搜索互通']);
 
   const filteredByInlineChineseTag = await searchDispatcher.searchSessions({
     keyword: '#搜索互通'
   });
-  assert.deepEqual(filteredByInlineChineseTag.results.map((r) => r.cascadeId), [sid1]);
+  assert.deepEqual(
+    filteredByInlineChineseTag.results.map((r) => r.cascadeId),
+    [sid1]
+  );
 
   const tagCloudFromSearch = await searchDispatcher.dispatchSessionTagsAction({ action: 'cloud' });
   assert.equal(tagCloudFromSearch.ok, true);
@@ -560,55 +639,80 @@ test('R29-03.2b: 旧路径 ~/.gemini/antigravity-context-viewer 透明历史兼�
   const sidNew = 'c3333333-3333-4333-8333-333333333333';
 
   writeSessionTranscript(sandbox.appDataDir, sidLegacyOnly, [
-    { type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { query: '历史遗留标签会话 legacyHistoryPrompt' } }
+    {
+      type: 'CORTEX_STEP_TYPE_USER_INPUT',
+      userInput: { query: '历史遗留标签会话 legacyHistoryPrompt' }
+    }
   ]);
   writeSessionTranscript(sandbox.appDataDir, sidBoth, [
-    { type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { query: '双端曾分别打标会话 dualSideHistoryPrompt' } }
+    {
+      type: 'CORTEX_STEP_TYPE_USER_INPUT',
+      userInput: { query: '双端曾分别打标会话 dualSideHistoryPrompt' }
+    }
   ]);
   writeSessionTranscript(sandbox.appDataDir, sidNew, [
-    { type: 'CORTEX_STEP_TYPE_USER_INPUT', userInput: { query: '升级后新增标签会话 postUpgradePrompt' } }
+    {
+      type: 'CORTEX_STEP_TYPE_USER_INPUT',
+      userInput: { query: '升级后新增标签会话 postUpgradePrompt' }
+    }
   ]);
 
   fs.mkdirSync(sandbox.legacyViewerDir, { recursive: true });
   const legacyTagsFile = path.join(sandbox.legacyViewerDir, USER_TAGS_FILENAME);
   const legacyMetaFile = path.join(sandbox.legacyViewerDir, BATCH_META_FILENAME);
 
-  fs.writeFileSync(legacyTagsFile, JSON.stringify({
-    schemaVersion: 1,
-    version: 1,
-    updatedAt: '2026-12-20T10:00:00.000Z',
-    sessions: {
-      [sidLegacyOnly]: ['legacy-alpha', '历史重要'],
-      [sidBoth]: ['from-legacy-batch']
-    },
-    tagsBySession: {
-      [sidLegacyOnly]: ['legacy-alpha', '历史重要'],
-      [sidBoth]: ['from-legacy-batch']
-    }
-  }, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(
+    legacyTagsFile,
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        version: 1,
+        updatedAt: '2026-12-20T10:00:00.000Z',
+        sessions: {
+          [sidLegacyOnly]: ['legacy-alpha', '历史重要'],
+          [sidBoth]: ['from-legacy-batch']
+        },
+        tagsBySession: {
+          [sidLegacyOnly]: ['legacy-alpha', '历史重要'],
+          [sidBoth]: ['from-legacy-batch']
+        }
+      },
+      null,
+      2
+    ) + '\n',
+    'utf8'
+  );
 
-  fs.writeFileSync(legacyMetaFile, JSON.stringify({
-    schemaVersion: 1,
-    updatedAt: '2026-12-20T10:00:00.000Z',
-    sessions: {
-      [sidLegacyOnly]: {
-        sessionId: sidLegacyOnly,
-        pinned: true,
-        pinnedAt: '2026-12-20T10:00:00.000Z',
-        archived: false,
-        archivedAt: null,
-        status: 'in_progress',
-        statusUpdatedAt: 1700000000000,
-        statusSource: 'manual',
-        tags: ['legacy-alpha', '历史重要'],
-        projectUri: '',
-        projectName: '',
-        updatedAt: '2026-12-20T10:00:00.000Z'
-      }
-    },
-    workspaceMap: {},
-    transactions: []
-  }, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(
+    legacyMetaFile,
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        updatedAt: '2026-12-20T10:00:00.000Z',
+        sessions: {
+          [sidLegacyOnly]: {
+            sessionId: sidLegacyOnly,
+            pinned: true,
+            pinnedAt: '2026-12-20T10:00:00.000Z',
+            archived: false,
+            archivedAt: null,
+            status: 'in_progress',
+            statusUpdatedAt: 1700000000000,
+            statusSource: 'manual',
+            tags: ['legacy-alpha', '历史重要'],
+            projectUri: '',
+            projectName: '',
+            updatedAt: '2026-12-20T10:00:00.000Z'
+          }
+        },
+        workspaceMap: {},
+        transactions: []
+      },
+      null,
+      2
+    ) + '\n',
+    'utf8'
+  );
 
   assert.equal(fs.existsSync(path.join(standardStateDir, USER_TAGS_FILENAME)), false);
   assert.equal(fs.existsSync(path.join(standardStateDir, BATCH_META_FILENAME)), false);
@@ -633,33 +737,47 @@ test('R29-03.2b: 旧路径 ~/.gemini/antigravity-context-viewer 透明历史兼�
 
   assert.deepEqual(searchIndex.listTags(sidLegacyOnly), ['legacy-alpha', '历史重要']);
   const legacyTagSearch = searchIndex.searchSessions({ tags: ['历史重要'] });
-  assert.deepEqual(legacyTagSearch.results.map((r) => r.cascadeId), [sidLegacyOnly]);
+  assert.deepEqual(
+    legacyTagSearch.results.map((r) => r.cascadeId),
+    [sidLegacyOnly]
+  );
 
   fs.mkdirSync(standardStateDir, { recursive: true });
-  fs.writeFileSync(path.join(standardStateDir, USER_TAGS_FILENAME), JSON.stringify({
-    schemaVersion: 1,
-    version: 1,
-    updatedAt: 1700000500000,
-    sessions: {
-      [sidBoth]: ['from-standard-search']
-    },
-    tagsBySession: {
-      [sidBoth]: ['from-standard-search']
-    }
-  }, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(
+    path.join(standardStateDir, USER_TAGS_FILENAME),
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        version: 1,
+        updatedAt: 1700000500000,
+        sessions: {
+          [sidBoth]: ['from-standard-search']
+        },
+        tagsBySession: {
+          [sidBoth]: ['from-standard-search']
+        }
+      },
+      null,
+      2
+    ) + '\n',
+    'utf8'
+  );
 
   searchIndex.tagStore.reload();
   assert.deepEqual(searchIndex.listTags(sidLegacyOnly), ['legacy-alpha', '历史重要']);
-  assert.deepEqual(
-    searchIndex.listTags(sidBoth).slice().sort(),
-    ['from-legacy-batch', 'from-standard-search']
-  );
+  assert.deepEqual(searchIndex.listTags(sidBoth).slice().sort(), [
+    'from-legacy-batch',
+    'from-standard-search'
+  ]);
 
-  const addNewRes = batchUpdateTags({
-    sessionIds: [sidNew],
-    mode: 'add',
-    tags: ['#NewUnified']
-  }, defaultOpts);
+  const addNewRes = batchUpdateTags(
+    {
+      sessionIds: [sidNew],
+      mode: 'add',
+      tags: ['#NewUnified']
+    },
+    defaultOpts
+  );
   assert.equal(addNewRes.ok, true);
 
   const persistedStandardTags = JSON.parse(
@@ -667,16 +785,19 @@ test('R29-03.2b: 旧路径 ~/.gemini/antigravity-context-viewer 透明历史兼�
   );
   assert.equal(persistedStandardTags.legacyMerged, true);
   assert.deepEqual(persistedStandardTags.sessions[sidLegacyOnly], ['legacy-alpha', '历史重要']);
-  assert.deepEqual(
-    persistedStandardTags.sessions[sidBoth].slice().sort(),
-    ['from-legacy-batch', 'from-standard-search']
-  );
+  assert.deepEqual(persistedStandardTags.sessions[sidBoth].slice().sort(), [
+    'from-legacy-batch',
+    'from-standard-search'
+  ]);
   assert.deepEqual(persistedStandardTags.sessions[sidNew], ['newunified']);
 
-  const pinNewRes = batchSetPinned({
-    sessionIds: [sidNew],
-    pinned: true
-  }, defaultOpts);
+  const pinNewRes = batchSetPinned(
+    {
+      sessionIds: [sidNew],
+      pinned: true
+    },
+    defaultOpts
+  );
   assert.equal(pinNewRes.ok, true);
   const persistedStandardMeta = JSON.parse(
     fs.readFileSync(path.join(standardStateDir, BATCH_META_FILENAME), 'utf8')
@@ -699,57 +820,81 @@ test('R29-03.2b: 旧路径 ~/.gemini/antigravity-context-viewer 透明历史兼�
   const legacyTxId = 'tx_tags_1700000000000_abcd1234';
   const legacyBackupDir = path.join(sandboxUndo.legacyViewerDir, BACKUPS_DIRNAME, legacyTxId);
   fs.mkdirSync(legacyBackupDir, { recursive: true });
-  fs.writeFileSync(path.join(sandboxUndo.legacyViewerDir, USER_TAGS_FILENAME), JSON.stringify({
-    schemaVersion: 1,
-    version: 1,
-    updatedAt: '2026-12-20T11:00:00.000Z',
-    sessions: {
-      [sidLegacyOnly]: ['after-legacy-tx']
-    },
-    tagsBySession: {
-      [sidLegacyOnly]: ['after-legacy-tx']
-    }
-  }, null, 2) + '\n', 'utf8');
-  fs.writeFileSync(path.join(sandboxUndo.legacyViewerDir, BATCH_META_FILENAME), JSON.stringify({
-    schemaVersion: 1,
-    updatedAt: '2026-12-20T11:00:00.000Z',
-    sessions: {},
-    workspaceMap: {},
-    transactions: [
+  fs.writeFileSync(
+    path.join(sandboxUndo.legacyViewerDir, USER_TAGS_FILENAME),
+    JSON.stringify(
       {
+        schemaVersion: 1,
+        version: 1,
+        updatedAt: '2026-12-20T11:00:00.000Z',
+        sessions: {
+          [sidLegacyOnly]: ['after-legacy-tx']
+        },
+        tagsBySession: {
+          [sidLegacyOnly]: ['after-legacy-tx']
+        }
+      },
+      null,
+      2
+    ) + '\n',
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(sandboxUndo.legacyViewerDir, BATCH_META_FILENAME),
+    JSON.stringify(
+      {
+        schemaVersion: 1,
+        updatedAt: '2026-12-20T11:00:00.000Z',
+        sessions: {},
+        workspaceMap: {},
+        transactions: [
+          {
+            txId: legacyTxId,
+            action: 'update_tags',
+            sessionIds: [sidLegacyOnly],
+            sessionCount: 1,
+            totalBytes: 0,
+            backupDir: legacyBackupDir,
+            createdAt: '2026-12-20T11:00:00.000Z',
+            undoneAt: null,
+            summary: 'legacy tag update'
+          }
+        ]
+      },
+      null,
+      2
+    ) + '\n',
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(legacyBackupDir, MANIFEST_FILENAME),
+    JSON.stringify(
+      {
+        schemaVersion: 1,
         txId: legacyTxId,
         action: 'update_tags',
-        sessionIds: [sidLegacyOnly],
-        sessionCount: 1,
-        totalBytes: 0,
-        backupDir: legacyBackupDir,
         createdAt: '2026-12-20T11:00:00.000Z',
         undoneAt: null,
-        summary: 'legacy tag update'
-      }
-    ]
-  }, null, 2) + '\n', 'utf8');
-  fs.writeFileSync(path.join(legacyBackupDir, MANIFEST_FILENAME), JSON.stringify({
-    schemaVersion: 1,
-    txId: legacyTxId,
-    action: 'update_tags',
-    createdAt: '2026-12-20T11:00:00.000Z',
-    undoneAt: null,
-    rolledBackAt: null,
-    includeDiskFiles: false,
-    sessionIds: [sidLegacyOnly],
-    sessionCount: 1,
-    totalFiles: 0,
-    totalBytes: 0,
-    extraMeta: {},
-    prevMetaSnapshot: {
-      metaEntries: { [sidLegacyOnly]: { existed: false, value: null } },
-      workspaceEntries: { [sidLegacyOnly]: { existed: false, value: null } },
-      tagEntries: { [sidLegacyOnly]: { existed: true, value: ['before-legacy-tx'] } }
-    },
-    transcriptBrainIndex: {},
-    sessions: []
-  }, null, 2) + '\n', 'utf8');
+        rolledBackAt: null,
+        includeDiskFiles: false,
+        sessionIds: [sidLegacyOnly],
+        sessionCount: 1,
+        totalFiles: 0,
+        totalBytes: 0,
+        extraMeta: {},
+        prevMetaSnapshot: {
+          metaEntries: { [sidLegacyOnly]: { existed: false, value: null } },
+          workspaceEntries: { [sidLegacyOnly]: { existed: false, value: null } },
+          tagEntries: { [sidLegacyOnly]: { existed: true, value: ['before-legacy-tx'] } }
+        },
+        transcriptBrainIndex: {},
+        sessions: []
+      },
+      null,
+      2
+    ) + '\n',
+    'utf8'
+  );
 
   const undoOpts = {
     homeDir: sandboxUndo.homeDir,
