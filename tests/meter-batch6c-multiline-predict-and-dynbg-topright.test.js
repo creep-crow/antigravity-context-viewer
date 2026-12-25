@@ -10,6 +10,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/composer-dom-heuristics.js'), 'utf8');
 const TFX_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/typing-prediction-fx.js'), 'utf8');
 const NP_ALIGN_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/next-prompt-alignment.js'), 'utf8');
 const DYNBG_SRC = fs.readFileSync(path.join(ROOT, 'src/renderer/dynamic-bg.js'), 'utf8');
@@ -208,6 +209,9 @@ test('2. 真实 Chromium: 回复预测/下一句预测折行自动撑高防截�
     </div>
   </main>
 </div>
+<script>
+${COMPOSER_DOM_HEURISTICS_SRC}
+</script>
 <script>
 ${TFX_SRC}
 </script>

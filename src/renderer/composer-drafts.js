@@ -145,8 +145,6 @@
   const SIDEBAR_UTILITY_CONTROL_RE = /\b(?:filter|search|menu|more|sort|collapse|expand|toggle|pin|unpin|rename|delete|archive|settings?|options?|actions?|close)\b|\u641c\u7d22|\u641c\u5c0b|\u7b5b\u9009|\u7be9\u9078|\u8fc7\u6ee4|\u904e\u6ffe|\u83dc\u5355|\u9078\u55ae|\u66f4\u591a|\u6392\u5e8f|\u6298\u53e0|\u5c55\u5f00|\u5c55\u958b|\u6536\u8d77|\u8bbe\u7f6e|\u8a2d\u5b9a/i;
   const SEND_BTN_EXCLUDE_RE = /\b(?:stop|cancel|abort|attach|upload|add\s+file|mic|voice|dictat|record|audio|close|remove|delete|clear|discard|edit|copy|retry|regenerate)\b|\u505c\u6b62|\u53d6\u6d88|\u9644\u4ef6|\u4e0a\u4f20|\u4e0a\u50b3|\u8bed\u97f3|\u8a9e\u97f3|\u9ea6\u514b\u98ce|\u9ea5\u514b\u98a8|\u5f55\u97f3|\u9304\u97f3|\u5220\u9664|\u522a\u9664|\u6e05\u7a7a|\u4e22\u5f03|\u6368\u68c4|\u5173\u95ed|\u95dc\u9589/i;
   const SEND_BTN_LABEL_RE = /^(?:send(?:\s+(?:message|prompt|chat|now))?(?:\s*\([^)]{0,24}\))?|submit(?:\s+(?:message|prompt))?(?:\s*\([^)]{0,24}\))?|\u53d1\u9001(?:\u6d88\u606f|\u63d0\u793a\u8bcd)?(?:\s*[\(\uff08][^\)\uff09]{0,24}[\)\uff09])?|\u767c\u9001(?:\u8a0a\u606f|\u6d88\u606f)?(?:\s*[\(\uff08][^\)\uff09]{0,24}[\)\uff09])?|\u63d0\u4ea4(?:\s*[\(\uff08][^\)\uff09]{0,24}[\)\uff09])?)$/i;
-  const TOOL_CARD_TESTID_RE = /(?:ask[-_]?question|question[-_]?card|multi[-_]?choice|choice[-_]?card|poll|quiz|approval|permission|tool[-_]?card|tool[-_]?call|tool[-_]?use|mcp[-_]?tool)/i;
-  const MAIN_COMPOSER_CHROME_RE = /\b(?:claude|gemini|gpt|opus|sonnet|haiku|flash|planning|fast|auto)\b/i;
   const COMPOSER_OVERLAP_BAR_SELECTOR = '#ag-cm-turn-footer, .ag-cm-turn-footer, [data-ag-np-bar], #ag-composer-status-bar, #composer-status-bar, .ag-csb-pane-clone, [data-ag-composer-overlay]';
   const VOICE_BUTTON_SELECTOR = 'button, [role="button"]';
   const VOICE_ATTRS = ['aria-label', 'title', 'data-testid'];
@@ -719,71 +717,37 @@
     return raw.replace(/\u200B/g, '').replace(/\r\n?/g, '\n');
   }
 
-  function hasMainComposerToolbarChrome(container) {
-    if (!container || typeof container.querySelectorAll !== 'function') return false;
+  const COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS = Object.freeze({
+    buttonSelector: 'button, [role="button"]',
+    checkTestIdAndAria: false,
+    mainComposerChromeRe: /\b(?:claude|gemini|gpt|opus|sonnet|haiku|flash|planning|fast|auto)\b/i
+  });
+
+  const COMPOSER_DRAFTS_TOOL_CARD_OPTIONS = Object.freeze({
+    excludeSideQuestionTab: true,
+    toolCardTestIdRe: /(?:ask[-_]?question|question[-_]?card|multi[-_]?choice|choice[-_]?card|poll|quiz|approval|permission|tool[-_]?card|tool[-_]?call|tool[-_]?use|mcp[-_]?tool)/i,
+    extraStopTestIds: Object.freeze(['agent-input-box']),
+    extraStopClasses: Object.freeze(['surface-composer']),
+    requireParentElement: true,
+    checkActionButtons: false,
+    toolbarChromeOptions: COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS
+  });
+
+  function getComposerDomHeuristics() {
     try {
-      let hits = 0;
-      const btns = container.querySelectorAll('button, [role="button"]');
-      for (const b of btns) {
-        const txt = String(b?.textContent || '').trim();
-        if (txt && MAIN_COMPOSER_CHROME_RE.test(txt)) {
-          hits += 1;
-          if (hits >= 2) return true;
-        }
-      }
+      if (rootScope && rootScope.__AGComposerDomHeuristics) return rootScope.__AGComposerDomHeuristics;
+      if (typeof globalThis !== 'undefined' && globalThis.__AGComposerDomHeuristics) return globalThis.__AGComposerDomHeuristics;
+      if (typeof require === 'function') return require('./composer-dom-heuristics.js');
     } catch { }
-    return false;
+    return null;
+  }
+
+  function hasMainComposerToolbarChrome(container) {
+    return Boolean(getComposerDomHeuristics()?.hasMainComposerToolbarChrome?.(container, COMPOSER_DRAFTS_TOOLBAR_CHROME_OPTIONS));
   }
 
   function isInlineToolCardInput(node) {
-    if (!node || node.nodeType !== 1) return false;
-    try {
-      const ownerDoc = node.ownerDocument || (typeof document !== 'undefined' ? document : null);
-      let scan = node;
-      let depth = 0;
-      while (scan && scan.nodeType === 1 && depth < 14) {
-        const tid = String(scan.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (tid === 'conversation-view' || scan === ownerDoc?.body || scan === ownerDoc?.documentElement) break;
-        if (
-          tid === 'agent-response'
-          || tid === 'assistant-message'
-          || tid === 'user-message'
-          || tid === 'user-input-step'
-          || (tid && tid !== 'side-question-tab-conversation' && TOOL_CARD_TESTID_RE.test(tid))
-          || scan.getAttribute?.('data-turn-index') !== null
-          || scan.getAttribute?.('data-message-id') !== null
-          || scan.getAttribute?.('data-bubble-side') !== null
-          || scan.getAttribute?.('data-message-author-role') !== null
-        ) {
-          return true;
-        }
-        scan = scan.parentElement;
-        depth += 1;
-      }
-
-      let cur = node;
-      let hops = 0;
-      while (cur && cur.nodeType === 1 && hops < 8) {
-        const curTag = String(cur.tagName || '').toUpperCase();
-        if (curTag === 'BODY' || curTag === 'HTML' || cur === ownerDoc?.body || cur === ownerDoc?.documentElement || !cur.parentElement) break;
-        const curTid = String(cur.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        const curCls = String(cur.className || '');
-        if (
-          curTid === 'conversation-view'
-          || curTid === 'autoscroll-viewport'
-          || curTid === 'side-question-tab-conversation'
-          || curTid === 'agent-input-box'
-          || curCls.split(/\s+/).includes('surface-composer')
-        ) break;
-        if (!hasMainComposerToolbarChrome(cur) && typeof cur.querySelectorAll === 'function') {
-          const choices = cur.querySelectorAll('[role="radio"], [role="checkbox"], input[type="radio"], input[type="checkbox"]');
-          if (choices && choices.length >= 2) return true;
-        }
-        cur = cur.parentElement;
-        hops += 1;
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.isInlineConversationToolCardInput?.(node, COMPOSER_DRAFTS_TOOL_CARD_OPTIONS));
   }
 
   function isVisibleComposerNode(el) {
