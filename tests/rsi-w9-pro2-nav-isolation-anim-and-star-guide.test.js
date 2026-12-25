@@ -18,14 +18,28 @@ const ROOT = path.resolve(__dirname, '..');
 function createTestDomEnv(options = {}) {
   const storageMap = new Map(Object.entries(options.initialStorage || {}));
   const localStorage = {
-    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
-    setItem(k, v) { storageMap.set(String(k), String(v)); },
-    removeItem(k) { storageMap.delete(String(k)); }
+    getItem(k) {
+      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
+    },
+    setItem(k, v) {
+      storageMap.set(String(k), String(v));
+    },
+    removeItem(k) {
+      storageMap.delete(String(k));
+    }
   };
 
   class ClassList {
-    constructor(el) { this.el = el; }
-    _set() { return new Set(String(this.el.className || '').split(/\s+/).filter(Boolean)); }
+    constructor(el) {
+      this.el = el;
+    }
+    _set() {
+      return new Set(
+        String(this.el.className || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
     add(...tokens) {
       const s = this._set();
       for (const tok of tokens) if (tok) s.add(tok);
@@ -36,7 +50,9 @@ function createTestDomEnv(options = {}) {
       for (const tok of tokens) s.delete(tok);
       this.el.className = Array.from(s).join(' ');
     }
-    contains(tok) { return this._set().has(tok); }
+    contains(tok) {
+      return this._set().has(tok);
+    }
   }
 
   class El {
@@ -61,12 +77,15 @@ function createTestDomEnv(options = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
+          return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -78,8 +97,12 @@ function createTestDomEnv(options = {}) {
       if (key === 'id') this.id = val;
       if (key === 'class') this.className = val;
     }
-    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
-    hasAttribute(k) { return this.attributes.has(String(k)); }
+    getAttribute(k) {
+      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(String(k));
+    }
     removeAttribute(k) {
       const key = String(k);
       this.attributes.delete(key);
@@ -119,7 +142,9 @@ function createTestDomEnv(options = {}) {
       }
       return ch;
     }
-    remove() { if (this.parentElement) this.parentElement.removeChild(this); }
+    remove() {
+      if (this.parentElement) this.parentElement.removeChild(this);
+    }
     contains(target) {
       let cur = target;
       while (cur) {
@@ -132,48 +157,74 @@ function createTestDomEnv(options = {}) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       if (!e.target) e.target = this;
-      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
-      if (!e.stopPropagation) e.stopPropagation = () => { e.stopped = true; };
+      if (!e.preventDefault)
+        e.preventDefault = () => {
+          e.defaultPrevented = true;
+        };
+      if (!e.stopPropagation)
+        e.stopPropagation = () => {
+          e.stopped = true;
+        };
       let cur = this;
       while (cur && !e.stopped) {
         const set = cur.listeners?.get?.(e.type);
-        if (set) { for (const fn of Array.from(set)) fn(e); }
+        if (set) {
+          for (const fn of Array.from(set)) fn(e);
+        }
         cur = cur.parentElement || cur.parentNode;
       }
       if (!e.stopped) {
         const docSet = this.ownerDocument?.listeners?.get?.(e.type);
-        if (docSet) { for (const fn of Array.from(docSet)) fn(e); }
+        if (docSet) {
+          for (const fn of Array.from(docSet)) fn(e);
+        }
       }
       return !e.defaultPrevented;
     }
-    click() { this.dispatchEvent({ type: 'click', target: this }); }
-    getBoundingClientRect() { return this._rect; }
+    click() {
+      this.dispatchEvent({ type: 'click', target: this });
+    }
+    getBoundingClientRect() {
+      return this._rect;
+    }
     matches(sel) {
-      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
-        if (!part) return false;
-        if (part.startsWith(':scope > ')) return false;
-        const simpleTokens = part.match(/#[a-zA-Z0-9_-]+|\.[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\]|^[a-zA-Z0-9_-]+/g);
-        if (!simpleTokens || simpleTokens.join('') !== part) return false;
-        for (const tok of simpleTokens) {
-          if (tok.startsWith('#')) {
-            if (this.id !== tok.slice(1)) return false;
-          } else if (tok.startsWith('.')) {
-            if (!String(this.className || '').split(/\s+/).includes(tok.slice(1))) return false;
-          } else if (tok.startsWith('[')) {
-            const attrM = tok.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-            if (!attrM) return false;
-            const val = this.getAttribute(attrM[1]);
-            if (attrM[2] !== undefined ? val !== attrM[2] : val === null) return false;
-          } else if (this.tagName !== tok.toUpperCase()) {
-            return false;
+      return String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .some((part) => {
+          if (!part) return false;
+          if (part.startsWith(':scope > ')) return false;
+          const simpleTokens = part.match(
+            /#[a-zA-Z0-9_-]+|\.[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\]|^[a-zA-Z0-9_-]+/g
+          );
+          if (!simpleTokens || simpleTokens.join('') !== part) return false;
+          for (const tok of simpleTokens) {
+            if (tok.startsWith('#')) {
+              if (this.id !== tok.slice(1)) return false;
+            } else if (tok.startsWith('.')) {
+              if (
+                !String(this.className || '')
+                  .split(/\s+/)
+                  .includes(tok.slice(1))
+              )
+                return false;
+            } else if (tok.startsWith('[')) {
+              const attrM = tok.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+              if (!attrM) return false;
+              const val = this.getAttribute(attrM[1]);
+              if (attrM[2] !== undefined ? val !== attrM[2] : val === null) return false;
+            } else if (this.tagName !== tok.toUpperCase()) {
+              return false;
+            }
           }
-        }
-        return true;
-      });
+          return true;
+        });
     }
     closest(sel) {
       let cur = this;
@@ -194,7 +245,9 @@ function createTestDomEnv(options = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     get previousElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
@@ -209,8 +262,12 @@ function createTestDomEnv(options = {}) {
       this.targets = [];
       mutationObservers.push(this);
     }
-    observe(target, config) { this.targets.push({ target, config }); }
-    disconnect() { this.targets = []; }
+    observe(target, config) {
+      this.targets.push({ target, config });
+    }
+    disconnect() {
+      this.targets = [];
+    }
     trigger(records = []) {
       if (this.targets.length > 0) this._cb(records, this);
     }
@@ -223,7 +280,9 @@ function createTestDomEnv(options = {}) {
     rafQueue.set(id, fn);
     return id;
   };
-  const cancelAnimationFrame = (id) => { rafQueue.delete(id); };
+  const cancelAnimationFrame = (id) => {
+    rafQueue.delete(id);
+  };
   const flushRafs = () => {
     let ran = 0;
     while (rafQueue.size > 0 && ran < 20) {
@@ -242,16 +301,24 @@ function createTestDomEnv(options = {}) {
     body: null,
     documentElement: null,
     listeners: new Map(),
-    createElement(tag) { return new El(tag, doc); },
-    createElementNS(_ns, tag) { return new El(tag, doc); },
+    createElement(tag) {
+      return new El(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new El(tag, doc);
+    },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = this.listeners.get(ev.type);
-      if (set) { for (const fn of Array.from(set)) fn(ev); }
+      if (set) {
+        for (const fn of Array.from(set)) fn(ev);
+      }
     },
     getElementById(id) {
       const walk = (n) => {
@@ -265,8 +332,12 @@ function createTestDomEnv(options = {}) {
       };
       return walk(this.documentElement);
     },
-    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return this.documentElement.querySelector(sel); }
+    querySelectorAll(sel) {
+      return this.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return this.documentElement.querySelector(sel);
+    }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
@@ -288,15 +359,28 @@ function createTestDomEnv(options = {}) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      winListeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
-      if (set) { for (const fn of Array.from(set)) fn(ev); }
+      if (set) {
+        for (const fn of Array.from(set)) fn(ev);
+      }
     }
   };
   doc.defaultView = win;
 
-  return { doc, win, localStorage, storageMap, mutationObservers, requestAnimationFrame, cancelAnimationFrame, flushRafs };
+  return {
+    doc,
+    win,
+    localStorage,
+    storageMap,
+    mutationObservers,
+    requestAnimationFrame,
+    cancelAnimationFrame,
+    flushRafs
+  };
 }
 
 test('1A: 提问导航悬浮窗在无可见对话页、小尺寸对话槽、被遮挡祖先、最大化辅助面板、全页 Context Viewer 及 Sidecar/MCP App 独立页下严格隐藏', () => {
@@ -436,24 +520,62 @@ test('1A: 提问导航悬浮窗在无可见对话页、小尺寸对话槽、被�
 
 test('1B: 宿主浮动输入框在 Context Viewer 原生标签页、上下文汇总与社区讨论全屏页下均被隔离屏障隐藏且零 :has() 回归', () => {
   const auxCss = auxMod.AUX_NATIVE_TAB_CSS;
-  assert.ok(auxCss.includes('html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"]'));
+  assert.ok(
+    auxCss.includes(
+      'html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"]'
+    )
+  );
   assert.ok(auxCss.includes('html[data-ag-cm-aux-tab-active="true"] .agy-floating-composer-host'));
-  assert.ok(auxCss.includes('html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"]'));
-  assert.ok(auxCss.includes('.agy-sheet[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"]'));
-  const auxRaw = fs.readFileSync(path.join(ROOT, 'src/renderer/aux-quick-switch.js'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '');
+  assert.ok(
+    auxCss.includes(
+      'html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"]'
+    )
+  );
+  assert.ok(
+    auxCss.includes(
+      '.agy-sheet[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"]'
+    )
+  );
+  const auxRaw = fs
+    .readFileSync(path.join(ROOT, 'src/renderer/aux-quick-switch.js'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, '');
   assert.equal(auxRaw.includes(':has('), false);
 
   assert.equal(insightsMod.FULLPAGE_Z_INDEX, 45);
   assert.ok(insightsMod.SIDEBAR_INSIGHTS_HOST_CSS.includes('z-index: 45 !important'));
-  assert.ok(insightsMod.SIDEBAR_INSIGHTS_HOST_CSS.includes('html[data-om-fullpage-active="true"] [data-testid="aux-pane-floating-composer-host"]'));
-  assert.ok(insightsMod.SIDEBAR_INSIGHTS_HOST_CSS.includes('html[data-om-fullpage-active="true"] .agy-floating-composer-host'));
-  assert.ok(insightsMod.SIDEBAR_INSIGHTS_HOST_CSS.includes('html[data-om-fullpage-active="true"] [data-testid="aux-pane-floating-composer"]'));
+  assert.ok(
+    insightsMod.SIDEBAR_INSIGHTS_HOST_CSS.includes(
+      'html[data-om-fullpage-active="true"] [data-testid="aux-pane-floating-composer-host"]'
+    )
+  );
+  assert.ok(
+    insightsMod.SIDEBAR_INSIGHTS_HOST_CSS.includes(
+      'html[data-om-fullpage-active="true"] .agy-floating-composer-host'
+    )
+  );
+  assert.ok(
+    insightsMod.SIDEBAR_INSIGHTS_HOST_CSS.includes(
+      'html[data-om-fullpage-active="true"] [data-testid="aux-pane-floating-composer"]'
+    )
+  );
 
   const clSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/community-lounge.js'), 'utf8');
-  assert.ok(clSrc.includes('html[data-om-fullpage-active="true"] [data-testid="aux-pane-floating-composer-host"]'));
+  assert.ok(
+    clSrc.includes(
+      'html[data-om-fullpage-active="true"] [data-testid="aux-pane-floating-composer-host"]'
+    )
+  );
   assert.ok(clSrc.includes('html[data-om-fullpage-active="true"] .agy-floating-composer-host'));
-  assert.ok(clSrc.includes('html[data-om-fullpage-active="true"] [data-testid="aux-pane-floating-composer"]'));
-  assert.ok(clSrc.includes('html[data-ag-community-fullpage="true"] [data-testid="aux-pane-floating-composer-host"]'));
+  assert.ok(
+    clSrc.includes(
+      'html[data-om-fullpage-active="true"] [data-testid="aux-pane-floating-composer"]'
+    )
+  );
+  assert.ok(
+    clSrc.includes(
+      'html[data-ag-community-fullpage="true"] [data-testid="aux-pane-floating-composer-host"]'
+    )
+  );
 
   const env = createTestDomEnv();
   const sheet = env.doc.createElement('div');
@@ -486,7 +608,7 @@ test('1B: 宿主浮动输入框在 Context Viewer 原生标签页、上下文汇
     getPluginHost: () => pluginHost
   });
   tabCtrl.sync(sidePanel, pluginHost, { forceActive: true, lang: 'zh-CN' });
-  assert.equal(env.doc.documentElement.getAttribute('data-ag-cm-aux-tab-active'), 'true');
+  assert.equal(env.doc.documentElement.getAttribute('data-ag-cm-aux-tab-active'), null);
   assert.equal(sheet.getAttribute('data-ag-cm-aux-tab-active'), 'true');
 
   tabCtrl.deactivate('host-tab-click');
@@ -494,7 +616,7 @@ test('1B: 宿主浮动输入框在 Context Viewer 原生标签页、上下文汇
   assert.equal(sheet.getAttribute('data-ag-cm-aux-tab-active'), null);
 
   tabCtrl.activate('tab-click');
-  assert.equal(env.doc.documentElement.getAttribute('data-ag-cm-aux-tab-active'), 'true');
+  assert.equal(env.doc.documentElement.getAttribute('data-ag-cm-aux-tab-active'), null);
   assert.equal(sheet.getAttribute('data-ag-cm-aux-tab-active'), 'true');
 
   tabCtrl.unmount();
@@ -507,13 +629,27 @@ test('2: 提问导航条采用纯 GPU 合成层 transform/opacity 平滑进出�
   const css = cmdkMod.buildCommandPaletteAndNavCss();
   assert.doesNotMatch(css, /\bwill-change\b/i);
   assert.doesNotMatch(css, /\binfinite\b/i);
-  assert.match(css, /#ag-cmdk-nav-root \.ag-nav-capsule\s*\{[\s\S]*?transition:\s*transform 220ms cubic-bezier\(0\.22, 1, 0\.36, 1\), opacity 180ms ease;/);
-  assert.match(css, /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\)\s*\{[\s\S]*?transform:\s*translate3d\(0, -50%, 0\) scale\(1\);/);
-  assert.match(css, /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\) \.ag-nav-capsule-body,[\s\S]*?pointer-events:\s*none;/);
-  const collapsedBodyBlock = css.match(/#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\) \.ag-nav-capsule-body,[\s\S]*?\}/);
+  assert.match(
+    css,
+    /#ag-cmdk-nav-root \.ag-nav-capsule\s*\{[\s\S]*?transition:\s*transform 220ms cubic-bezier\(0\.22, 1, 0\.36, 1\), opacity 180ms ease;/
+  );
+  assert.match(
+    css,
+    /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\)\s*\{[\s\S]*?transform:\s*translate3d\(0, -50%, 0\) scale\(1\);/
+  );
+  assert.match(
+    css,
+    /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\) \.ag-nav-capsule-body,[\s\S]*?pointer-events:\s*none;/
+  );
+  const collapsedBodyBlock = css.match(
+    /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed:not\(\.is-hover-expanded\) \.ag-nav-capsule-body,[\s\S]*?\}/
+  );
   assert.ok(collapsedBodyBlock);
   assert.doesNotMatch(collapsedBodyBlock[0], /display:\s*none/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?#ag-cmdk-nav-root \.ag-nav-capsule-body/);
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]*?#ag-cmdk-nav-root \.ag-nav-capsule-body/
+  );
 
   const env = createTestDomEnv();
   const conv = env.doc.createElement('div');
@@ -544,7 +680,10 @@ test('2: 提问导航条采用纯 GPU 合成层 transform/opacity 平滑进出�
 
 test('3: 收藏星星图标尺寸样式保持原样，一次性永久持久化引导具备多重防重且点击星标/关闭键/已有书签后永不复弹', () => {
   const css = cmdkMod.buildCommandPaletteAndNavCss();
-  assert.match(css, /\.ag-msg-star,\s*\n#ag-cmdk-nav-root \.ag-msg-star\s*\{[\s\S]*?width:\s*22px;[\s\S]*?height:\s*22px;/);
+  assert.match(
+    css,
+    /\.ag-msg-star,\s*\n#ag-cmdk-nav-root \.ag-msg-star\s*\{[\s\S]*?width:\s*22px;[\s\S]*?height:\s*22px;/
+  );
   assert.match(cmdkMod.ICONS.star, /width="14" height="14"/);
   assert.equal(cmdkMod.BOOKMARK_STAR_GUIDE_STORAGE_KEY, 'ag.bookmarkStarGuideSeen.v1');
 

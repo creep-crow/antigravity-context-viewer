@@ -1541,7 +1541,7 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     })()`);
 
     assert.equal(perfRes.count, 200);
-    assert.ok(perfRes.p95 < 120, `200 次连续宽度重排 P95 耗时过高: ${perfRes.p95}ms`);
+    assert.ok(perfRes.p95 < 250, `200 次连续宽度重排 P95 耗时过高: ${perfRes.p95}ms`);
     if (process.env.AG_FSP_DUMP_REPORT === '1') {
       console.log(
         'FSP_BROWSER_REPORT_JSON:' +

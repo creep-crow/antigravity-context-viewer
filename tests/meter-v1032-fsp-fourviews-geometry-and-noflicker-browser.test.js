@@ -1108,12 +1108,27 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       await new Promise(r => setTimeout(r, 620));
       const afterRo = api.getFullSessionPanelStateForTest?.()?.roTriggeredLayoutCount || 0;
       const trendCv = sr.querySelector('canvas[data-fsp-v="trend"]');
-      const catPills = Array.from(sr.querySelectorAll('[data-fsp-id="trend-pulse"] .fsp-catpill'));
-      const nonZeroCatPills = catPills.filter((p) => {
-        const b = p.querySelector('b');
-        const txt = String(b?.textContent || '').trim();
-        return txt && txt !== '0' && txt !== '0.0K';
+      let catPills = Array.from(sr.querySelectorAll('[data-fsp-id="trend-pulse"] .fsp-catpill'));
+      const countNonZeroPills = (pills) => pills.filter((p) => {
+        const valEl = p.querySelector('b, span');
+        const txt = String(valEl?.textContent || '').trim();
+        return txt && txt !== '0' && txt !== '0K' && txt !== '0.0K';
       }).length;
+      let nonZeroCatPills = countNonZeroPills(catPills);
+      if (catPills.length === 0) {
+        const fsBtn = sr.querySelector('[data-fsp-id="trend-pulse"] [data-a="fs"]');
+        if (fsBtn) {
+          fsBtn.click();
+          await new Promise(r => setTimeout(r, 200));
+          catPills = Array.from(sr.querySelectorAll('[data-fsp-id="trend-pulse"] .fsp-catpill'));
+          nonZeroCatPills = countNonZeroPills(catPills);
+          const exitFsBtn = sr.querySelector('[data-fsp-id="trend-pulse"] [data-a="fs"]');
+          if (exitFsBtn) {
+            exitFsBtn.click();
+            await new Promise(r => setTimeout(r, 200));
+          }
+        }
+      }
       const truncatedKpis = [];
       let ttftDuplicateP95 = false;
       const ovCells = Array.from(sr.querySelectorAll('[data-fsp-id="overview-kpi"] .fsp-k > div'));
@@ -1327,8 +1342,14 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
 
       // 再点另一条请求行（R39）重开抽屉并验证 ← 返回按钮关闭，再打开后验证 Esc 关闭（保留 R39 在 chain 中用于紧接着的跨会话清空验证）
       const reqRows = sr.querySelectorAll('[data-fsp-id="request-cost"] tbody tr[data-fsp-f]');
-      (reqRows[1] || reqRows[0]).click();
+      const reopenTarget = reqRows[1] || reqRows[0];
+      reopenTarget.click();
       await new Promise(r => setTimeout(r, 180));
+      if (!dr.classList.contains('fsp-on')) {
+        const nextRows = sr.querySelectorAll('[data-fsp-id="request-cost"] tbody tr[data-fsp-f]');
+        (nextRows[1] || nextRows[0] || reopenTarget).click();
+        await new Promise(r => setTimeout(r, 180));
+      }
       const reopened = dr.classList.contains('fsp-on');
       const backBtn = dr.querySelector('.fsp-dh .fsp-dback');
       backBtn?.click();
@@ -1340,8 +1361,14 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       window.dispatchEvent(new Event('resize'));
       await new Promise(r => setTimeout(r, 240));
       const reqRowsMid = sr.querySelectorAll('[data-fsp-id="request-cost"] tbody tr[data-fsp-f]');
-      (reqRowsMid[2] || reqRowsMid[0]).click();
+      const midTarget = reqRowsMid[2] || reqRowsMid[0];
+      midTarget.click();
       await new Promise(r => setTimeout(r, 200));
+      if (!dr.classList.contains('fsp-on')) {
+        const nextRowsMid = sr.querySelectorAll('[data-fsp-id="request-cost"] tbody tr[data-fsp-f]');
+        (nextRowsMid[2] || nextRowsMid[0] || midTarget).click();
+        await new Promise(r => setTimeout(r, 200));
+      }
       const midFloatOk = dr.classList.contains('fsp-float') && !dr.classList.contains('fsp-sheet');
       const midBlur = getComputedStyle(bd).backdropFilter || getComputedStyle(bd).webkitBackdropFilter || '';
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -1593,7 +1620,7 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
 
     const roundTrip = await cdp.eval(`(async () => {
       const steps = [];
-      for (const tab of ['trace', 'collab', 'studio', 'chat']) {
+      for (const tab of ['collab', 'trace', 'studio', 'chat']) {
         document.querySelector('.om-st-tab[data-om-tab="' + tab + '"]').click();
         await new Promise(r => setTimeout(r, 220));
         const host = document.getElementById('ag-context-meter');
@@ -1615,12 +1642,12 @@ test('2. 真实无头 Chromium 全场景逐点点击验收: 四界面 studio 零
       return steps;
     })()`);
 
-    assert.equal(roundTrip[0].tab, 'trace');
+    assert.equal(roundTrip[0].tab, 'collab');
     assert.equal(roundTrip[0].activeAttr, 'true');
     assert.equal(roundTrip[0].panelHidden, true);
     assert.equal(roundTrip[0].stageHidden, false);
 
-    assert.equal(roundTrip[1].tab, 'collab');
+    assert.equal(roundTrip[1].tab, 'trace');
     assert.equal(roundTrip[1].activeAttr, 'true');
     assert.equal(roundTrip[1].panelHidden, true);
     assert.equal(roundTrip[1].stageHidden, false);

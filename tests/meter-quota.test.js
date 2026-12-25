@@ -11,13 +11,24 @@ const { connect: connectLocalApi } = require('../lib/local-api');
 test('本地额度连接支持无 APPDATA 的 macOS、Windows 和 Linux 配置路径', () => {
   const homeDir = '/temporary-home';
   const { execFileSync } = require('child_process');
-  const result = execFileSync(process.execPath, ['-e', `
+  const result = execFileSync(
+    process.execPath,
+    [
+      '-e',
+      `
     const { getAppDataDir } = require('./lib/asar-engine');
     const homeDir = ${JSON.stringify(homeDir)};
     process.stdout.write(JSON.stringify(
       ['darwin', 'win32', 'linux'].map(platform => getAppDataDir({ platform, homeDir }))
     ));
-  `], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, APPDATA: '', XDG_CONFIG_HOME: '' }, encoding: 'utf8' });
+  `
+    ],
+    {
+      cwd: path.resolve(__dirname, '..'),
+      env: { ...process.env, APPDATA: '', XDG_CONFIG_HOME: '' },
+      encoding: 'utf8'
+    }
+  );
   assert.deepEqual(JSON.parse(result), [
     path.join(homeDir, 'Library', 'Application Support'),
     path.join(homeDir, 'AppData', 'Roaming'),
@@ -34,21 +45,24 @@ test('macOS 本地连接发现 HTTP 窗口并使用宿主 CSRF 信息调用额�
   let receivedRpc = false;
   const server = http.createServer((req, res) => {
     if (req.url === '/json/list') {
-      res.end(JSON.stringify([
-        { type: 'page', url: 'https://example.com/' },
-        { type: 'page', url: origin + '/c/test-conversation' }
-      ]));
+      res.end(
+        JSON.stringify([
+          { type: 'page', url: 'https://example.com/' },
+          { type: 'page', url: origin + '/c/test-conversation' }
+        ])
+      );
     } else if (req.url === '/') {
       res.end('<script>window.__APP_CONFIG__ = {"csrfToken":"fixture-token"};</script>');
     } else {
-      receivedRpc = req.method === 'POST'
-        && req.headers['x-codeium-csrf-token'] === 'fixture-token'
-        && req.url.endsWith('/GetUserStatus');
+      receivedRpc =
+        req.method === 'POST' &&
+        req.headers['x-codeium-csrf-token'] === 'fixture-token' &&
+        req.url.endsWith('/GetUserStatus');
       res.end(JSON.stringify({ userStatus: { ready: true } }));
     }
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
   origin = `http://127.0.0.1:${server.address().port}`;
   const options = { appDataDir: path.join(homeDir, 'Library', 'Application Support') };
   const portFile = path.join(options.appDataDir, 'Antigravity', 'DevToolsActivePort');
@@ -63,10 +77,15 @@ test('macOS 本地连接发现 HTTP 窗口并使用宿主 CSRF 信息调用额�
 test('缺少本地连接文件时显示可读提示，不泄露文件路径或误报额度耗尽', async (t) => {
   const homeDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ag-quota-missing-'));
   t.after(() => fs.rmSync(homeDir, { recursive: true, force: true }));
-  await assert.rejects(connectLocalApi({ appDataDir: homeDir }),
-    error => /尚未就绪/.test(error.message) && !/ENOENT|DevToolsActivePort|undefined/.test(error.message));
+  await assert.rejects(
+    connectLocalApi({ appDataDir: homeDir }),
+    (error) =>
+      /尚未就绪/.test(error.message) && !/ENOENT|DevToolsActivePort|undefined/.test(error.message)
+  );
   const result = await collector.fetchQuotaSnapshotFromHost({
-    error: new Error("ENOENT: no such file or directory, open 'undefined/Antigravity/DevToolsActivePort'")
+    error: new Error(
+      "ENOENT: no such file or directory, open 'undefined/Antigravity/DevToolsActivePort'"
+    )
   });
   assert.equal(result.ok, false);
   assert.match(result.error, /尚未就绪/);
@@ -76,7 +95,12 @@ test('缺少本地连接文件时显示可读提示，不泄露文件路径或�
 
 const RENDERER_PATH = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
 
-function buildRealistic2321Fixtures(nowIso = '2026-11-15T00:44:00Z', future5hIso = '2026-11-15T05:00:00Z', futureWeekIso = '2026-11-18T22:00:00Z', argonResetIso = '2026-11-21T11:48:00Z') {
+function buildRealistic2321Fixtures(
+  nowIso = '2026-11-15T00:44:00Z',
+  future5hIso = '2026-11-15T05:00:00Z',
+  futureWeekIso = '2026-11-18T22:00:00Z',
+  argonResetIso = '2026-11-21T11:48:00Z'
+) {
   const userStatusRes = {
     userStatus: {
       email: 'alice.test@example.com',
@@ -84,16 +108,56 @@ function buildRealistic2321Fixtures(nowIso = '2026-11-15T00:44:00Z', future5hIso
       planStatus: { planInfo: { teamsTier: 'TEAMS_TIER_PRO', planName: 'Pro' } },
       cascadeModelConfigData: {
         clientModelConfigs: [
-          { label: 'Gemini 4 Hydrogen (Low)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M26' }, quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso } },
-          { label: 'Gemini 4 Hydrogen (Medium)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M27' }, quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso } },
-          { label: 'Gemini 4 Hydrogen (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' }, quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso } },
-          { label: 'Gemini 4 Hydrogen (XHigh)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M29' }, quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso } },
-          { label: 'Gemini 3.8 Flash (Low)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M37' }, quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso } },
-          { label: 'Gemini 3.8 Flash (Medium)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M38' }, quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso } },
-          { label: 'Gemini 3.8 Flash (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M39' }, quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso } },
-          { label: 'Claude Opus 5.5 (Low)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M40' }, quotaInfo: { remainingFraction: 0.0013412, resetTime: futureWeekIso } },
-          { label: 'Claude Opus 5.5 (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M41' }, quotaInfo: { remainingFraction: 0.0013412, resetTime: futureWeekIso } },
-          { label: 'Claude Sonnet 5.5 (Medium)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M42' }, quotaInfo: { remainingFraction: 0.0013412, resetTime: futureWeekIso } },
+          {
+            label: 'Gemini 4 Hydrogen (Low)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M26' },
+            quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso }
+          },
+          {
+            label: 'Gemini 4 Hydrogen (Medium)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M27' },
+            quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso }
+          },
+          {
+            label: 'Gemini 4 Hydrogen (High)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' },
+            quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso }
+          },
+          {
+            label: 'Gemini 4 Hydrogen (XHigh)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M29' },
+            quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso }
+          },
+          {
+            label: 'Gemini 3.8 Flash (Low)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M37' },
+            quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso }
+          },
+          {
+            label: 'Gemini 3.8 Flash (Medium)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M38' },
+            quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso }
+          },
+          {
+            label: 'Gemini 3.8 Flash (High)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M39' },
+            quotaInfo: { remainingFraction: 0.4858, resetTime: future5hIso }
+          },
+          {
+            label: 'Claude Opus 5.5 (Low)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M40' },
+            quotaInfo: { remainingFraction: 0.0013412, resetTime: futureWeekIso }
+          },
+          {
+            label: 'Claude Opus 5.5 (High)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M41' },
+            quotaInfo: { remainingFraction: 0.0013412, resetTime: futureWeekIso }
+          },
+          {
+            label: 'Claude Sonnet 5.5 (Medium)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M42' },
+            quotaInfo: { remainingFraction: 0.0013412, resetTime: futureWeekIso }
+          },
           {
             label: 'GPT-OSS 120B (Medium)',
             modelOrAlias: { model: 'MODEL_OPENAI_GPT_OSS_120B_MEDIUM' },
@@ -101,8 +165,17 @@ function buildRealistic2321Fixtures(nowIso = '2026-11-15T00:44:00Z', future5hIso
             tagDescription: 'GPT-OSS will be removed from Antigravity on November 18, 2026.',
             quotaInfo: { remainingFraction: 0.0013412, resetTime: futureWeekIso }
           },
-          { label: 'Gemini 4 Argon (Medium)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M66' }, quotaInfo: { remainingFraction: 0.8679991, resetTime: argonResetIso } },
-          { label: 'Orchestrator (Argon)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M668' }, modelId: 'gemini-pro-orchestrator-g1-pro', quotaInfo: { remainingFraction: 0.8679991, resetTime: argonResetIso } },
+          {
+            label: 'Gemini 4 Argon (Medium)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M66' },
+            quotaInfo: { remainingFraction: 0.8679991, resetTime: argonResetIso }
+          },
+          {
+            label: 'Orchestrator (Argon)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M668' },
+            modelId: 'gemini-pro-orchestrator-g1-pro',
+            quotaInfo: { remainingFraction: 0.8679991, resetTime: argonResetIso }
+          },
           {
             label: 'Gemini 4 Carbon',
             modelId: 'gemini-4-carbon-disabled',
@@ -125,8 +198,18 @@ function buildRealistic2321Fixtures(nowIso = '2026-11-15T00:44:00Z', future5hIso
           displayName: 'Gemini Pro & Flash',
           description: 'Models within this group: Gemini 4 Hydrogen, Gemini 3.8 Flash',
           buckets: [
-            { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.45065, resetTime: future5hIso },
-            { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.92, resetTime: futureWeekIso }
+            {
+              bucketId: 'gemini-5h',
+              window: '5h',
+              remainingFraction: 0.45065,
+              resetTime: future5hIso
+            },
+            {
+              bucketId: 'gemini-weekly',
+              window: 'weekly',
+              remainingFraction: 0.92,
+              resetTime: futureWeekIso
+            }
           ]
         },
         {
@@ -134,8 +217,18 @@ function buildRealistic2321Fixtures(nowIso = '2026-11-15T00:44:00Z', future5hIso
           displayName: 'Claude / GPT-OSS',
           description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5, GPT-OSS 120B',
           buckets: [
-            { bucketId: '3p-weekly', window: 'weekly', remainingFraction: 0.0013412, resetTime: futureWeekIso },
-            { bucketId: '3p-5h', window: '5h', remainingFraction: 0.0416416, resetTime: future5hIso }
+            {
+              bucketId: '3p-weekly',
+              window: 'weekly',
+              remainingFraction: 0.0013412,
+              resetTime: futureWeekIso
+            },
+            {
+              bucketId: '3p-5h',
+              window: '5h',
+              remainingFraction: 0.0416416,
+              resetTime: future5hIso
+            }
           ]
         },
         {
@@ -143,7 +236,12 @@ function buildRealistic2321Fixtures(nowIso = '2026-11-15T00:44:00Z', future5hIso
           displayName: 'Gemini 4 Argon',
           description: 'For paid Pro plans, Argon quota is separate from your Gemini weekly pool.',
           buckets: [
-            { bucketId: 'gemini-argon-wtu-weekly', window: 'weekly', remainingFraction: 0.8679991, resetTime: argonResetIso }
+            {
+              bucketId: 'gemini-argon-wtu-weekly',
+              window: 'weekly',
+              remainingFraction: 0.8679991,
+              resetTime: argonResetIso
+            }
           ]
         }
       ]
@@ -160,7 +258,9 @@ function createQuotaRendererHarness(opts = {}) {
   const scheduledTimeouts = [];
   const clearedTimeouts = [];
   const intervals = [];
-  const storageMap = new Map(opts.autoQuotaRefreshEnabled === false ? [] : [['ag_auto_quota_refresh_enabled', 'true']]);
+  const storageMap = new Map(
+    opts.autoQuotaRefreshEnabled === false ? [] : [['ag_auto_quota_refresh_enabled', 'true']]
+  );
   const rafQueue = [];
   const canceledRafs = new Set();
   let nextTimeoutId = 1;
@@ -177,19 +277,33 @@ function createQuotaRendererHarness(opts = {}) {
       style: {
         display: '',
         width: '',
-        setProperty(k, v) { props.set(k, String(v)); },
-        removeProperty(k) { props.delete(k); },
-        getPropertyValue(k) { return props.get(k) || ''; }
+        setProperty(k, v) {
+          props.set(k, String(v));
+        },
+        removeProperty(k) {
+          props.delete(k);
+        },
+        getPropertyValue(k) {
+          return props.get(k) || '';
+        }
       },
       children: [],
       hidden: false,
       disabled: false,
       textContent: '',
       title: '',
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v)); },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v));
+      },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(c) {
           const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -197,16 +311,22 @@ function createQuotaRendererHarness(opts = {}) {
           attrs.set('class', cur.join(' '));
         },
         remove(c) {
-          const cur = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
+          const cur = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
           attrs.set('class', cur.join(' '));
         },
         contains(c) {
           return (attrs.get('class') || '').split(/\s+/).includes(c);
         }
       },
-      setAttribute(k, v) { attrs.set(k, String(v)); },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       addEventListener(type, fn) {
         if (!listeners.has(el)) listeners.set(el, new Map());
         listeners.get(el).set(type, fn);
@@ -237,12 +357,20 @@ function createQuotaRendererHarness(opts = {}) {
         if (idx >= 0) this.children.splice(idx, 1);
         return child;
       },
-      replaceChildren(...nodes) { this.children = [...nodes]; },
-      querySelectorAll() { return []; },
-      remove() { },
-      focus() { },
-      click() { listeners.get(el)?.get('click')?.(); },
-      dispatchEvent(ev) { listeners.get(el)?.get(ev?.type)?.(ev); },
+      replaceChildren(...nodes) {
+        this.children = [...nodes];
+      },
+      querySelectorAll() {
+        return [];
+      },
+      remove() {},
+      focus() {},
+      click() {
+        listeners.get(el)?.get('click')?.();
+      },
+      dispatchEvent(ev) {
+        listeners.get(el)?.get(ev?.type)?.(ev);
+      },
       getBoundingClientRect() {
         const myId = attrs.get('id') || '';
         if (myId && rectsById[myId]) return rectsById[myId];
@@ -253,9 +381,10 @@ function createQuotaRendererHarness(opts = {}) {
   };
 
   const host = makeEl();
-  host.getBoundingClientRect = () => rectsById.host || { left: 700, top: 6, width: 320, height: 28, right: 1020, bottom: 34 };
+  host.getBoundingClientRect = () =>
+    rectsById.host || { left: 700, top: 6, width: 320, height: 28, right: 1020, bottom: 34 };
   host.attachShadow = () => ({
-    set innerHTML(_v) { },
+    set innerHTML(_v) {},
     getElementById(id) {
       if (!elements.has(id)) {
         const created = makeEl();
@@ -264,51 +393,70 @@ function createQuotaRendererHarness(opts = {}) {
       }
       return elements.get(id);
     },
-    querySelectorAll() { return []; }
+    querySelectorAll() {
+      return [];
+    }
   });
 
   const quotaRequests = [];
   let first = true;
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+    },
     document: {
-      body: opts.hostBgColor ? { style: {}, classList: { contains: () => false }, appendChild() { } } : undefined,
+      body: opts.hostBgColor
+        ? { style: {}, classList: { contains: () => false }, appendChild() {} }
+        : undefined,
       createElement: () => {
-        if (first) { first = false; return host; }
+        if (first) {
+          first = false;
+          return host;
+        }
         return makeEl();
       },
       getElementById: () => null,
-      documentElement: { appendChild() { } },
-      addEventListener() { },
-      removeEventListener() { },
+      documentElement: { appendChild() {} },
+      addEventListener() {},
+      removeEventListener() {},
       hidden: false
     },
     window: {
       __APP_CONFIG__: { csrfToken: 'test' },
       innerWidth: Number.isFinite(Number(opts.innerWidth)) ? Number(opts.innerWidth) : 1280,
       innerHeight: Number.isFinite(Number(opts.innerHeight)) ? Number(opts.innerHeight) : 800,
-      getComputedStyle: opts.hostBgColor ? () => ({
-        backgroundColor: opts.hostBgColor,
-        getPropertyValue: k => (k === '--background' ? opts.hostBgColor : '')
-      }) : undefined,
-      matchMedia: q => ({ matches: Boolean(opts.reducedMotion && String(q).includes('prefers-reduced-motion')) }),
+      getComputedStyle: opts.hostBgColor
+        ? () => ({
+            backgroundColor: opts.hostBgColor,
+            getPropertyValue: (k) => (k === '--background' ? opts.hostBgColor : '')
+          })
+        : undefined,
+      matchMedia: (q) => ({
+        matches: Boolean(opts.reducedMotion && String(q).includes('prefers-reduced-motion'))
+      }),
       contextMeterAPI: {
-        scan: () => new Promise(() => { }),
-        getQuota: opts => new Promise(resolve => quotaRequests.push({ opts, resolve }))
+        scan: () => new Promise(() => {}),
+        getQuota: (opts) => new Promise((resolve) => quotaRequests.push({ opts, resolve }))
       }
     },
     localStorage: {
-      getItem: k => storageMap.get(String(k)) ?? null,
-      setItem: (k, v) => { storageMap.set(String(k), String(v)); },
-      removeItem: k => { storageMap.delete(String(k)); }
+      getItem: (k) => storageMap.get(String(k)) ?? null,
+      setItem: (k, v) => {
+        storageMap.set(String(k), String(v));
+      },
+      removeItem: (k) => {
+        storageMap.delete(String(k));
+      }
     },
     performance: { now: () => fakeNowMs },
-    requestAnimationFrame: fn => {
+    requestAnimationFrame: (fn) => {
       const id = nextRafId++;
       rafQueue.push({ id, fn });
       return id;
     },
-    cancelAnimationFrame: id => {
+    cancelAnimationFrame: (id) => {
       canceledRafs.add(id);
     },
     __AGContextMeterCore: core,
@@ -316,13 +464,19 @@ function createQuotaRendererHarness(opts = {}) {
     Date,
     setTimeout(fn, ms) {
       const id = nextTimeoutId++;
-      const callerFrame = ((new Error().stack || '').split('\n')[2]) || '';
-      scheduledTimeouts.push({ id, fn, ms, cleared: false, isQuota: /scheduleQuota/i.test(callerFrame) });
+      const callerFrame = (new Error().stack || '').split('\n')[2] || '';
+      scheduledTimeouts.push({
+        id,
+        fn,
+        ms,
+        cleared: false,
+        isQuota: /scheduleQuota/i.test(callerFrame)
+      });
       return id;
     },
     clearTimeout(id) {
       clearedTimeouts.push(id);
-      const item = scheduledTimeouts.find(t => t.id === id);
+      const item = scheduledTimeouts.find((t) => t.id === id);
       if (item) item.cleared = true;
     },
     setInterval(fn) {
@@ -331,10 +485,10 @@ function createQuotaRendererHarness(opts = {}) {
       return id;
     },
     clearInterval(id) {
-      const item = intervals.find(t => t.id === id);
+      const item = intervals.find((t) => t.id === id);
       if (item) item.cleared = true;
     },
-    fetch: () => new Promise(() => { })
+    fetch: () => new Promise(() => {})
   };
 
   vm.createContext(sandbox);
@@ -349,7 +503,7 @@ function createQuotaRendererHarness(opts = {}) {
     intervals,
     storageMap,
     canceledRafs,
-    getActiveRafCount: () => rafQueue.filter(r => !canceledRafs.has(r.id)).length,
+    getActiveRafCount: () => rafQueue.filter((r) => !canceledRafs.has(r.id)).length,
     stepRaf(advanceMs) {
       fakeNowMs += advanceMs;
       const cur = rafQueue.splice(0, rafQueue.length);
@@ -357,7 +511,7 @@ function createQuotaRendererHarness(opts = {}) {
         if (!canceledRafs.has(item.id)) item.fn(fakeNowMs);
       }
     },
-    flush: () => new Promise(resolve => setImmediate(resolve))
+    flush: () => new Promise((resolve) => setImmediate(resolve))
   };
 }
 
@@ -373,10 +527,10 @@ test('2.32.1 真实载荷：共享池归组、多档位折叠、极小非零精�
 
   assert.equal(snap.pools.length, 4);
 
-  const mainPool = snap.pools.find(p => p.poolKey === 'shared_gemini_main');
+  const mainPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_main');
   assert.ok(mainPool);
   assert.equal(mainPool.models.length, 2);
-  const hydrogen = mainPool.models.find(m => m.productLabel.includes('Hydrogen'));
+  const hydrogen = mainPool.models.find((m) => m.productLabel.includes('Hydrogen'));
   assert.deepEqual(hydrogen.efforts, ['Low', 'Medium', 'High', 'XHigh']);
   assert.equal(mainPool.buckets.length, 2);
   assert.equal(mainPool.percentText, '45%');
@@ -384,22 +538,22 @@ test('2.32.1 真实载荷：共享池归组、多档位折叠、极小非零精�
   assert.equal(snap.badge.text, '45%');
   assert.equal(snap.badge.tag, '5h');
 
-  const pool3p = snap.pools.find(p => p.poolKey === 'shared_3p_pool');
+  const pool3p = snap.pools.find((p) => p.poolKey === 'shared_3p_pool');
   assert.ok(pool3p);
   assert.equal(pool3p.isExhausted, false);
   assert.equal(pool3p.percentText, '0.1%');
   assert.equal(pool3p.status, 'low');
-  const gptOss = pool3p.models.find(m => m.productLabel.includes('GPT-OSS'));
+  const gptOss = pool3p.models.find((m) => m.productLabel.includes('GPT-OSS'));
   assert.ok(gptOss);
   assert.equal(gptOss.noPermission, false);
   assert.match(gptOss.noticeText, /removed from Antigravity/i);
 
-  const argonPool = snap.pools.find(p => p.poolKey === 'shared_gemini_argon');
+  const argonPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_argon');
   assert.ok(argonPool);
-  assert.ok(argonPool.models.some(m => m.productLabel.includes('Orchestrator')));
+  assert.ok(argonPool.models.some((m) => m.productLabel.includes('Orchestrator')));
   assert.equal(argonPool.percentText, '87%');
 
-  const carbonPool = snap.pools.find(p => p.poolKey === 'shared_gemini_carbon');
+  const carbonPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_carbon');
   assert.ok(carbonPool);
   assert.equal(carbonPool.status, 'no_permission');
   assert.equal(carbonPool.isExhausted, false);
@@ -460,13 +614,15 @@ test('Protobuf3 零余额、极小非零精度、未知字段及缺失/过期重
           {
             groupId: '3p',
             displayName: 'Claude and GPT models',
-            buckets: [{ bucketId: '3p-weekly', window: 'weekly', resetTime: '2026-11-16T00:00:00Z' }]
+            buckets: [
+              { bucketId: '3p-weekly', window: 'weekly', resetTime: '2026-11-16T00:00:00Z' }
+            ]
           }
         ]
       }
     }
   });
-  const unknownPool = unknownBucketSnap.pools.find(p => p.poolKey === 'shared_3p_pool');
+  const unknownPool = unknownBucketSnap.pools.find((p) => p.poolKey === 'shared_3p_pool');
   assert.ok(unknownPool);
   assert.equal(unknownPool.status, 'unknown');
   assert.equal(unknownPool.percentText, '未知');
@@ -482,7 +638,10 @@ test('Protobuf3 零余额、极小非零精度、未知字段及缺失/过期重
   assert.equal(noReset.countdownText, null);
   assert.equal(noReset.resetTimeText, null);
 
-  const passed = core.formatQuotaResetMeta('2026-11-15T00:00:00Z', Date.parse('2026-11-15T00:05:00Z'));
+  const passed = core.formatQuotaResetMeta(
+    '2026-11-15T00:00:00Z',
+    Date.parse('2026-11-15T00:05:00Z')
+  );
   assert.equal(passed.isResetPassed, true);
   assert.match(passed.countdownText, /待确认/);
 });
@@ -516,7 +675,9 @@ test('网络失败与过期状态严格区分，不将网络报错标成额度�
   assert.equal(callCount, 2);
 
   const cachedRes = await collector.fetchQuotaSnapshotFromHost({
-    connect: async () => { throw new Error('should use cache'); },
+    connect: async () => {
+      throw new Error('should use cache');
+    },
     nowMs: nowMs + 2000
   });
   assert.equal(cachedRes.ok, true);
@@ -525,7 +686,9 @@ test('网络失败与过期状态严格区分，不将网络报错标成额度�
   const failAfterCache = await collector.fetchQuotaSnapshotFromHost({
     force: true,
     connect: async () => ({
-      call: async () => { throw new Error('ECONNREFUSED'); }
+      call: async () => {
+        throw new Error('ECONNREFUSED');
+      }
     }),
     nowMs: nowMs + 20000
   });
@@ -559,22 +722,36 @@ test('渲染器与全链路集成：顶栏入口、三时间分列、切换/浏�
   const { nowMs, userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures();
 
   api.setContextLatestForTest(
-    { model: 'Gemini 3.8 Flash (Medium)', modelId: 'MODEL_PLACEHOLDER_M38', actual: 12000, budget: 256000 },
+    {
+      model: 'Gemini 3.8 Flash (Medium)',
+      modelId: 'MODEL_PLACEHOLDER_M38',
+      actual: 12000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_alice',
-    userStatusRes,
-    quotaSummaryRes,
-    fetchedAtMs: nowMs,
-    nextRefreshAtMs: nowMs + 60000
-  }, nowMs);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_alice',
+      userStatusRes,
+      quotaSummaryRes,
+      fetchedAtMs: nowMs,
+      nextRefreshAtMs: nowMs + 60000
+    },
+    nowMs
+  );
 
   assert.equal(h.elements.get('badge-quota').getAttribute('data-quota-state'), 'available');
   assert.equal(h.elements.get('quota-badge-val').textContent, '45%');
   assert.equal(h.elements.get('quota-badge-tag').textContent, '5h');
-  assert.notEqual(h.elements.get('quota-time-updated').textContent, h.elements.get('quota-time-next').textContent);
-  assert.notEqual(h.elements.get('quota-time-updated').textContent, h.elements.get('quota-time-reset').textContent);
+  assert.notEqual(
+    h.elements.get('quota-time-updated').textContent,
+    h.elements.get('quota-time-next').textContent
+  );
+  assert.notEqual(
+    h.elements.get('quota-time-updated').textContent,
+    h.elements.get('quota-time-reset').textContent
+  );
 
   const beforeSess = api.getContextPreferencesState().activeSessionModelKey;
   api.selectQuotaPoolBrowseForTest('shared_3p_pool');
@@ -582,16 +759,22 @@ test('渲染器与全链路集成：顶栏入口、三时间分列、切换/浏�
   assert.equal(afterBrowseSess, beforeSess);
   assert.equal(h.elements.get('quota-badge-val').textContent, '45%');
 
-  api.setContextLatestForTest(
-    { model: 'Claude Opus 5.5 (Low)', modelId: 'MODEL_PLACEHOLDER_M40', actual: 15000, budget: 200000 }
-  );
+  api.setContextLatestForTest({
+    model: 'Claude Opus 5.5 (Low)',
+    modelId: 'MODEL_PLACEHOLDER_M40',
+    actual: 15000,
+    budget: 200000
+  });
   const claudeView = api.getModelQuotaStateForTest(nowMs).view;
   assert.equal(claudeView.badge.text, '0.1%');
   assert.equal(claudeView.activeStatus, 'low');
 
-  api.setContextLatestForTest(
-    { model: 'Gemini 4 Carbon', modelId: 'MODEL_PLACEHOLDER_M670', actual: 1000, budget: 256000 }
-  );
+  api.setContextLatestForTest({
+    model: 'Gemini 4 Carbon',
+    modelId: 'MODEL_PLACEHOLDER_M670',
+    actual: 1000,
+    budget: 256000
+  });
   const carbonView = api.getModelQuotaStateForTest(nowMs).view;
   assert.equal(carbonView.activeStatus, 'no_permission');
   assert.equal(h.elements.get('quota-badge-val').textContent, '无权限');
@@ -654,28 +837,105 @@ test('渲染器与全链路集成：顶栏入口、三时间分列、切换/浏�
   assert.equal(api.getModelQuotaStateForTest(nowMs).state.accountScopeKey, 'acct_bob_new');
   assert.ok(h.quotaRequests.length > preSwitchReqCount);
 
-  const quotaTimersBeforeDispose = h.scheduledTimeouts.filter(t => t.isQuota);
+  const quotaTimersBeforeDispose = h.scheduledTimeouts.filter((t) => t.isQuota);
   assert.ok(quotaTimersBeforeDispose.length >= 1);
   api.dispose();
-  assert.ok(h.intervals.every(iv => iv.cleared));
-  const remainingQuotaTimeouts = h.scheduledTimeouts.filter(t => t.isQuota && !t.cleared);
+  assert.ok(h.intervals.every((iv) => iv.cleared));
+  const remainingQuotaTimeouts = h.scheduledTimeouts.filter((t) => t.isQuota && !t.cleared);
   assert.equal(remainingQuotaTimeouts.length, 0);
   const countAtDispose = h.quotaRequests.length;
   await api.refreshQuotaForTest(true);
   assert.equal(h.quotaRequests.length, countAtDispose);
 });
 
-test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来源，live-host 支持 /quota', () => {
+test('桥接通道与安全边界：preload 暴露 getQuota，main IPC 校验来源，live-host 支持 /quota', async (t) => {
   const preloadCode = generateMeterPreloadCode();
-  assert.match(preloadCode, /getQuota:\s*\(opts\)\s*=>\s*electron_1\.ipcRenderer\.invoke\("context-meter:get-quota",\s*opts\)/);
+  assert.match(
+    preloadCode,
+    /getQuota:\s*\(opts\)\s*=>\s*electron_1\.ipcRenderer\.invoke\("context-meter:get-quota",\s*opts\)/
+  );
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-main.js'), 'utf8');
   assert.match(mainSrc, /ipcMain\.handle\('context-meter:get-quota'/);
   assert.match(mainSrc, /context-meter:get-quota[\s\S]{0,160}isLocalMainFrameSender\(event\)/);
 
-  const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
-  assert.match(liveHostSrc, /'\/quota'/);
-  assert.match(liveHostSrc, /req\.url === '\/quota'/);
+  const { registerMeterIpcHandlers } = require('../lib/meter-main');
+  const handlers = new Map();
+  registerMeterIpcHandlers({ handle: (channel, handler) => handlers.set(channel, handler) });
+  const getQuotaIpc = handlers.get('context-meter:get-quota');
+  assert.equal(typeof getQuotaIpc, 'function');
+  await assert.rejects(
+    () =>
+      getQuotaIpc(
+        {
+          senderFrame: { url: 'https://evil.example/' },
+          sender: { mainFrame: { url: 'https://evil.example/' } }
+        },
+        { force: true }
+      ),
+    /仅允许本机主聊天窗口/
+  );
+
+  const http = require('node:http');
+  const { createLiveRequestHandler } = require('../lib/live-host');
+  const origin = 'http://127.0.0.1:41978';
+  const token = 'quota-route-boundary-token';
+  const observedOrigins = [];
+  const handler = createLiveRequestHandler({
+    api: { origin, origins: [origin] },
+    secret: token,
+    getRendererRpcFetcher: (targetOrigin) => {
+      observedOrigins.push(targetOrigin);
+      return async () => ({ ok: false, error: 'stub_rpc' });
+    }
+  });
+  const server = http.createServer(handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    handler.dispose?.();
+    await new Promise((resolve) => server.close(resolve));
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const postQuota = (routePath, reqToken = token) =>
+    new Promise((resolve, reject) => {
+      const payload = JSON.stringify({ force: true, origin });
+      const req = http.request(
+        `${baseUrl}${routePath}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(payload),
+            Origin: origin,
+            'X-AG-Context-Token': reqToken
+          }
+        },
+        (res) => {
+          const chunks = [];
+          res.on('data', (c) => chunks.push(c));
+          res.on('end', () => {
+            const text = Buffer.concat(chunks).toString('utf8');
+            resolve({ status: res.statusCode, json: text ? JSON.parse(text) : null });
+          });
+        }
+      );
+      req.on('error', reject);
+      req.end(payload);
+    });
+
+  const denied = await postQuota('/quota', 'wrong-token');
+  assert.equal(denied.status, 403);
+
+  const exactRes = await postQuota('/quota');
+  assert.equal(exactRes.status, 200);
+  assert.equal(exactRes.json.ok, true);
+  assert.equal(typeof exactRes.json.data, 'object');
+
+  const queryRes = await postQuota('/quota?ts=123');
+  assert.equal(queryRes.status, 200);
+  assert.equal(queryRes.json.ok, true);
+  assert.equal(typeof queryRes.json.data, 'object');
+  assert.deepEqual(observedOrigins, [origin, origin]);
 });
 
 test('PR #66 加固：额度 IPC 拒绝渲染进程伪造 origin/userStatus 且 401 失败不覆盖有效账号快照', async (t) => {
@@ -696,14 +956,24 @@ test('PR #66 加固：额度 IPC 拒绝渲染进程伪造 origin/userStatus 且 
   t.mock.method(collector, 'fetchQuotaSnapshotFromHost', async (opts) => {
     observedOrigins.push({ origin: opts.origin, hasFakeUserStatus: 'userStatus' in opts });
     if (forceUnauthorized) {
-      return { ok: false, error: 'HTTP 401', errorKind: 'auth', snapshot: { syncState: 'stale', pools: [] } };
+      return {
+        ok: false,
+        error: 'HTTP 401',
+        errorKind: 'auth',
+        snapshot: { syncState: 'stale', pools: [] }
+      };
     }
     const nowTs = Date.now();
     return {
       ok: true,
       error: null,
       fetchedAtMs: nowTs,
-      snapshot: core.buildModelQuotaSnapshot({ userStatusRes, quotaSummaryRes, fetchMeta: { fetchedAtMs: nowTs }, nowMs: nowTs }),
+      snapshot: core.buildModelQuotaSnapshot({
+        userStatusRes,
+        quotaSummaryRes,
+        fetchMeta: { fetchedAtMs: nowTs },
+        nowMs: nowTs
+      }),
       _raw: { planStatus: { email: 'real-quota@example.com' } }
     };
   });
@@ -711,7 +981,11 @@ test('PR #66 加固：额度 IPC 拒绝渲染进程伪造 origin/userStatus 且 
   const frame = { url: `${origin}/chat` };
   const event = { senderFrame: frame, sender: { mainFrame: frame } };
 
-  const okRes = await getQuota(event, { force: true, origin: 'http://127.0.0.1:59999', userStatus: { fake: true } });
+  const okRes = await getQuota(event, {
+    force: true,
+    origin: 'http://127.0.0.1:59999',
+    userStatus: { fake: true }
+  });
   assert.equal(okRes.ok, true);
   assert.equal(okRes.data.ok, true);
   assert.deepEqual(observedOrigins, [{ origin, hasFakeUserStatus: false }]);
@@ -723,15 +997,33 @@ test('PR #66 加固：额度 IPC 拒绝渲染进程伪造 origin/userStatus 且 
   assert.equal(failRes.ok, true);
   assert.equal(failRes.data.ok, false);
   assert.equal(syncActiveHostQuotaSnapshot.mock.callCount(), 1, '刷新失败时不得覆盖已有账号快照');
-  await assert.rejects(getQuota({ ...event, senderFrame: { url: frame.url } }), /仅允许本机主聊天窗口/);
+  await assert.rejects(
+    getQuota({ ...event, senderFrame: { url: frame.url } }),
+    /仅允许本机主聊天窗口/
+  );
 });
 
 test('顶栏入口顺序、独立弹窗锚点、防底裁切 maxHeight 与 Notice: New 过滤', () => {
   const tpl = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/template.html'), 'utf8');
-  const mtbSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/morph-indicator-toolbar.js'), 'utf8');
-  assert.match(mtbSrc, /quota[\s\S]{0,200}context[\s\S]{0,200}speed|SLOT_ORDER/, 'v3 五槽位胶囊中额度入口必须位于工具组最左侧且上下文紧邻速度');
-  assert.equal(tpl.includes('id="quota-usage-tip"'), false, 'v0.8.9 精简应移除冗余 quota-usage-tip 占位');
-  assert.equal(tpl.includes('id="quota-basis-note"'), false, 'v0.8.9 精简应移除大段 quota-basis-note');
+  const mtbSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src/renderer/morph-indicator-toolbar.js'),
+    'utf8'
+  );
+  assert.match(
+    mtbSrc,
+    /quota[\s\S]{0,200}context[\s\S]{0,200}speed|SLOT_ORDER/,
+    'v3 五槽位胶囊中额度入口必须位于工具组最左侧且上下文紧邻速度'
+  );
+  assert.equal(
+    tpl.includes('id="quota-usage-tip"'),
+    false,
+    'v0.8.9 精简应移除冗余 quota-usage-tip 占位'
+  );
+  assert.equal(
+    tpl.includes('id="quota-basis-note"'),
+    false,
+    'v0.8.9 精简应移除大段 quota-basis-note'
+  );
   assert.ok(tpl.includes('id="quota-basis-help"'), '应保留 (?) 悬浮提示按钮替代静态大段说明');
 
   const availNew = core.classifyModelQuotaAvailability({
@@ -766,14 +1058,21 @@ test('顶栏入口顺序、独立弹窗锚点、防底裁切 maxHeight 与 Notic
   const pQuota = h.elements.get('panel-quota');
   const pTop = parseInt(pQuota.style.top, 10);
   const pMaxH = parseInt(pQuota.style.maxHeight, 10);
-  assert.ok(Number.isFinite(pMaxH) && pTop + pMaxH <= 540 - 14, `面板顶+最大高(${pTop}+${pMaxH})绝不可超出视口`);
+  assert.ok(
+    Number.isFinite(pMaxH) && pTop + pMaxH <= 540 - 14,
+    `面板顶+最大高(${pTop}+${pMaxH})绝不可超出视口`
+  );
 
   h.elements.get('badge-speed').click();
   const panelLeftFromSpeed = parseInt(h.elements.get('panel').style.left, 10);
   h.elements.get('badge').click();
   const panelLeftFromBadge = parseInt(h.elements.get('panel').style.left, 10);
   assert.notEqual(panelLeftFromSpeed, panelLeftFromBadge, '速度与上下文入口应各自锚定自身按钮右缘');
-  assert.notEqual(pQuota.style.left, h.elements.get('panel').style.left, '额度与上下文弹窗锚点必须独立');
+  assert.notEqual(
+    pQuota.style.left,
+    h.elements.get('panel').style.left,
+    '额度与上下文弹窗锚点必须独立'
+  );
   api.dispose();
 });
 
@@ -783,16 +1082,24 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
   const api = h.sandbox.__AGContextMeter;
 
   api.setContextLatestForTest(
-    { model: 'Gemini 3.8 Flash (Medium)', modelId: 'MODEL_PLACEHOLDER_M38', actual: 10000, budget: 256000 },
+    {
+      model: 'Gemini 3.8 Flash (Medium)',
+      modelId: 'MODEL_PLACEHOLDER_M38',
+      actual: 10000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_anim',
-    userStatusRes,
-    quotaSummaryRes,
-    fetchedAtMs: nowMs,
-    nextRefreshAtMs: nowMs + 60000
-  }, nowMs);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_anim',
+      userStatusRes,
+      quotaSummaryRes,
+      fetchedAtMs: nowMs,
+      nextRefreshAtMs: nowMs + 60000
+    },
+    nowMs
+  );
   api.showQuotaPanelForTest(true);
   if (h.quotaRequests.length > 0) {
     h.quotaRequests.shift().resolve({
@@ -802,17 +1109,24 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
         accountScopeKey: 'acct_anim',
         fetchedAtMs: nowMs,
         lastSuccessAtMs: nowMs,
-        snapshot: core.buildModelQuotaSnapshot({ userStatusRes, quotaSummaryRes, currentModel: 'MODEL_PLACEHOLDER_M38', fetchMeta: { fetchedAtMs: nowMs }, nowMs })
+        snapshot: core.buildModelQuotaSnapshot({
+          userStatusRes,
+          quotaSummaryRes,
+          currentModel: 'MODEL_PLACEHOLDER_M38',
+          fetchMeta: { fetchedAtMs: nowMs },
+          nowMs
+        })
       }
     });
     await h.flush();
   }
 
   const mainBoard = h.elements.get('quota-main-board');
-  const getBoardRows = () => mainBoard.children.filter(ch => String(ch.className || '').includes('quota-row'));
+  const getBoardRows = () =>
+    mainBoard.children.filter((ch) => String(ch.className || '').includes('quota-row'));
   const rowsBefore = getBoardRows();
   assert.ok(rowsBefore.length >= 4, '10.html 主看板应渲染至少两池四行');
-  const gem5hRowBefore = rowsBefore.find(r => r.getAttribute('data-row-id') === 'gemini-5h');
+  const gem5hRowBefore = rowsBefore.find((r) => r.getAttribute('data-row-id') === 'gemini-5h');
   assert.ok(gem5hRowBefore);
   assert.equal(h.elements.get('quota-badge-val').textContent, '45%');
 
@@ -820,7 +1134,7 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
     for (let step = 0; step < 30; step++) {
       h.stepRaf(120);
       await h.flush();
-      for (const t of h.scheduledTimeouts.filter(t => !t.cleared && t.ms > 0 && t.ms < 900)) {
+      for (const t of h.scheduledTimeouts.filter((t) => !t.cleared && t.ms > 0 && t.ms < 900)) {
         t.cleared = true;
         t.fn();
       }
@@ -833,7 +1147,10 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
   const rp2 = api.refreshQuotaForTest(true, { manual: true });
   assert.equal(h.quotaRequests.length, reqBefore + 1);
   assert.equal(h.elements.get('quota-badge-val').textContent, '45%');
-  assert.equal(getBoardRows().find(r => r.getAttribute('data-row-id') === 'gemini-5h'), gem5hRowBefore);
+  assert.equal(
+    getBoardRows().find((r) => r.getAttribute('data-row-id') === 'gemini-5h'),
+    gem5hRowBefore
+  );
 
   const nextSummary = JSON.parse(JSON.stringify(quotaSummaryRes));
   nextSummary.response.groups[0].buckets[0].remainingFraction = 0.85;
@@ -854,7 +1171,11 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
     }
   });
   await Promise.all([rp1, rp2]);
-  assert.equal(getBoardRows().find(r => r.getAttribute('data-row-id') === 'gemini-5h'), gem5hRowBefore, '刷新后必须复用同一个主看板行 DOM 节点');
+  assert.equal(
+    getBoardRows().find((r) => r.getAttribute('data-row-id') === 'gemini-5h'),
+    gem5hRowBefore,
+    '刷新后必须复用同一个主看板行 DOM 节点'
+  );
 
   h.stepRaf(110);
   const midPct = parseInt(h.elements.get('quota-badge-val').textContent, 10);
@@ -883,7 +1204,7 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
   await drainBoardTimersAndRafs();
   assert.equal(h.elements.get('quota-badge-val').textContent, '60%');
 
-  for (const t of h.scheduledTimeouts.filter(t => !t.cleared && t.ms === 900)) {
+  for (const t of h.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 900)) {
     t.cleared = true;
     t.fn();
   }
@@ -916,7 +1237,11 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
   });
   await rpErr;
   await drainBoardTimersAndRafs();
-  assert.equal(api.getQuotaBoardStateForTest().rows.find(r => r.id === 'gemini-5h').visualLitCount, 12, '失败回滚后必须恢复原 60% 对应 12 格');
+  assert.equal(
+    api.getQuotaBoardStateForTest().rows.find((r) => r.id === 'gemini-5h').visualLitCount,
+    12,
+    '失败回滚后必须恢复原 60% 对应 12 格'
+  );
   assert.equal(h.elements.get('quota-banner').hidden, false);
 
   api.dispose();
@@ -925,16 +1250,24 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
   const hReduced = createQuotaRendererHarness({ reducedMotion: true });
   const apiR = hReduced.sandbox.__AGContextMeter;
   apiR.setContextLatestForTest(
-    { model: 'Gemini 3.8 Flash (Medium)', modelId: 'MODEL_PLACEHOLDER_M38', actual: 10000, budget: 256000 },
+    {
+      model: 'Gemini 3.8 Flash (Medium)',
+      modelId: 'MODEL_PLACEHOLDER_M38',
+      actual: 10000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  apiR.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_rm',
-    userStatusRes,
-    quotaSummaryRes,
-    fetchedAtMs: nowMs,
-    nextRefreshAtMs: nowMs + 60000
-  }, nowMs);
+  apiR.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_rm',
+      userStatusRes,
+      quotaSummaryRes,
+      fetchedAtMs: nowMs,
+      nextRefreshAtMs: nowMs + 60000
+    },
+    nowMs
+  );
   while (hReduced.quotaRequests.length > 0) {
     hReduced.quotaRequests.shift().resolve({
       ok: true,
@@ -943,7 +1276,13 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
         accountScopeKey: 'acct_rm',
         fetchedAtMs: nowMs,
         lastSuccessAtMs: nowMs,
-        snapshot: core.buildModelQuotaSnapshot({ userStatusRes, quotaSummaryRes, currentModel: 'MODEL_PLACEHOLDER_M38', fetchMeta: { fetchedAtMs: nowMs }, nowMs })
+        snapshot: core.buildModelQuotaSnapshot({
+          userStatusRes,
+          quotaSummaryRes,
+          currentModel: 'MODEL_PLACEHOLDER_M38',
+          fetchMeta: { fetchedAtMs: nowMs },
+          nowMs
+        })
       }
     });
     await hReduced.flush();
@@ -956,7 +1295,13 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
       accountScopeKey: 'acct_rm',
       fetchedAtMs: nowMs + 2000,
       lastSuccessAtMs: nowMs + 2000,
-      snapshot: core.buildModelQuotaSnapshot({ userStatusRes, quotaSummaryRes: nextSummary, currentModel: 'MODEL_PLACEHOLDER_M38', fetchMeta: { fetchedAtMs: nowMs + 2000 }, nowMs: nowMs + 2000 })
+      snapshot: core.buildModelQuotaSnapshot({
+        userStatusRes,
+        quotaSummaryRes: nextSummary,
+        currentModel: 'MODEL_PLACEHOLDER_M38',
+        fetchMeta: { fetchedAtMs: nowMs + 2000 },
+        nowMs: nowMs + 2000
+      })
     }
   });
   await rmReq;
@@ -981,22 +1326,44 @@ test('约剩余 Token 估算：5h/weekly 独立校准、相邻差值收敛、多
     calibrationMap: {},
     nowMs
   });
-  const poolGeminiNoUsage = noUsageOut.snapshot.pools.find(p => p.poolKey === 'shared_gemini_main');
+  const poolGeminiNoUsage = noUsageOut.snapshot.pools.find(
+    (p) => p.poolKey === 'shared_gemini_main'
+  );
   assert.equal(poolGeminiNoUsage.buckets[0].tokenEstimate.estRemainingTokens, null);
   assert.equal(poolGeminiNoUsage.buckets[1].tokenEstimate.estRemainingTokens, null);
 
   const s1Summary = JSON.parse(JSON.stringify(quotaSummaryRes));
-  s1Summary.response.groups[0].buckets[0].remainingFraction = 0.80;
-  s1Summary.response.groups[0].buckets[1].remainingFraction = 0.90;
-  const snap1 = core.buildModelQuotaSnapshot({ userStatusRes, quotaSummaryRes: s1Summary, fetchMeta: { fetchedAtMs: nowMs + 1000 }, nowMs: nowMs + 1000 });
-  const r1 = core.applyQuotaTokenEstimates(snap1, { accountScopeKey: 'acct_est_1', usageEvents: [], calibrationMap: {}, nowMs: nowMs + 1000 });
+  s1Summary.response.groups[0].buckets[0].remainingFraction = 0.8;
+  s1Summary.response.groups[0].buckets[1].remainingFraction = 0.9;
+  const snap1 = core.buildModelQuotaSnapshot({
+    userStatusRes,
+    quotaSummaryRes: s1Summary,
+    fetchMeta: { fetchedAtMs: nowMs + 1000 },
+    nowMs: nowMs + 1000
+  });
+  const r1 = core.applyQuotaTokenEstimates(snap1, {
+    accountScopeKey: 'acct_est_1',
+    usageEvents: [],
+    calibrationMap: {},
+    nowMs: nowMs + 1000
+  });
 
   const s2Summary = JSON.parse(JSON.stringify(quotaSummaryRes));
-  s2Summary.response.groups[0].buckets[0].remainingFraction = 0.60;
+  s2Summary.response.groups[0].buckets[0].remainingFraction = 0.6;
   s2Summary.response.groups[0].buckets[1].remainingFraction = 0.85;
-  const snap2 = core.buildModelQuotaSnapshot({ userStatusRes, quotaSummaryRes: s2Summary, fetchMeta: { fetchedAtMs: nowMs + 60000 }, nowMs: nowMs + 60000 });
+  const snap2 = core.buildModelQuotaSnapshot({
+    userStatusRes,
+    quotaSummaryRes: s2Summary,
+    fetchMeta: { fetchedAtMs: nowMs + 60000 },
+    nowMs: nowMs + 60000
+  });
   const events2 = [
-    { poolKey: 'gemini-4-hydrogen', sharedGroupKey: 'shared_gemini_main', ts: nowMs + 30000, totalTokens: 200000 }
+    {
+      poolKey: 'gemini-4-hydrogen',
+      sharedGroupKey: 'shared_gemini_main',
+      ts: nowMs + 30000,
+      totalTokens: 200000
+    }
   ];
   const r2 = core.applyQuotaTokenEstimates(snap2, {
     accountScopeKey: 'acct_est_1',
@@ -1004,9 +1371,9 @@ test('约剩余 Token 估算：5h/weekly 独立校准、相邻差值收敛、多
     calibrationMap: r1.nextCalibrationMap,
     nowMs: nowMs + 60000
   });
-  const gemPool2 = r2.snapshot.pools.find(p => p.poolKey === 'shared_gemini_main');
-  const b5h = gemPool2.buckets.find(b => b.windowKey === '5h');
-  const bWeek = gemPool2.buckets.find(b => b.windowKey === 'weekly');
+  const gemPool2 = r2.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_main');
+  const b5h = gemPool2.buckets.find((b) => b.windowKey === '5h');
+  const bWeek = gemPool2.buckets.find((b) => b.windowKey === 'weekly');
   assert.equal(b5h.tokenEstimate.estSource, 'delta');
   assert.equal(b5h.tokenEstimate.estTotalTokens, 1000000);
   assert.equal(b5h.tokenEstimate.estRemainingTokens, 600000);
@@ -1018,11 +1385,20 @@ test('约剩余 Token 估算：5h/weekly 独立校准、相邻差值收敛、多
     userStatusRes,
     quotaSummaryRes: {
       response: {
-        groups: [{
-          groupId: '3p',
-          displayName: 'Claude / GPT-OSS',
-          buckets: [{ bucketId: '3p-5h', window: '5h', remainingFraction: 0.40, resetTime: '2026-11-15T05:00:00Z' }]
-        }]
+        groups: [
+          {
+            groupId: '3p',
+            displayName: 'Claude / GPT-OSS',
+            buckets: [
+              {
+                bucketId: '3p-5h',
+                window: '5h',
+                remainingFraction: 0.4,
+                resetTime: '2026-11-15T05:00:00Z'
+              }
+            ]
+          }
+        ]
       }
     },
     fetchMeta: { fetchedAtMs: nowMs + 65000 },
@@ -1030,11 +1406,18 @@ test('约剩余 Token 估算：5h/weekly 独立校准、相邻差值收敛、多
   });
   const rMulti = core.applyQuotaTokenEstimates(multiDevSnap, {
     accountScopeKey: 'acct_est_2',
-    usageEvents: [{ poolKey: 'claude-opus-5-5', sharedGroupKey: 'shared_3p_pool', ts: nowMs + 62000, totalTokens: 50 }],
+    usageEvents: [
+      {
+        poolKey: 'claude-opus-5-5',
+        sharedGroupKey: 'shared_3p_pool',
+        ts: nowMs + 62000,
+        totalTokens: 50
+      }
+    ],
     calibrationMap: {},
     nowMs: nowMs + 65000
   });
-  const pool3pM = rMulti.snapshot.pools.find(p => p.poolKey === 'shared_3p_pool');
+  const pool3pM = rMulti.snapshot.pools.find((p) => p.poolKey === 'shared_3p_pool');
   assert.equal(pool3pM.buckets[0].tokenEstimate.estRemainingTokens, null);
   assert.equal(pool3pM.buckets[0].tokenEstimate.externalDivergence, true);
   assert.equal(pool3pM.buckets[0].tokenEstimate.estBasis, 'incomplete_samples');
@@ -1043,14 +1426,18 @@ test('约剩余 Token 估算：5h/weekly 独立校准、相邻差值收敛、多
   try {
     const convDir = path.join(tmpAgDir, 'brain', 'test-conv', '.system_generated', 'logs');
     fs.mkdirSync(convDir, { recursive: true });
-    fs.writeFileSync(path.join(convDir, 'transcript.jsonl'), JSON.stringify({
-      callId: 'call-usage-1',
-      created_at: new Date().toISOString(),
-      model: 'Claude Opus 5.5 (High)',
-      input_tokens: 1500,
-      cache_read_tokens: 8500,
-      output_tokens: 2000
-    }) + '\n', 'utf8');
+    fs.writeFileSync(
+      path.join(convDir, 'transcript.jsonl'),
+      JSON.stringify({
+        callId: 'call-usage-1',
+        created_at: new Date().toISOString(),
+        model: 'Claude Opus 5.5 (High)',
+        input_tokens: 1500,
+        cache_read_tokens: 8500,
+        output_tokens: 2000
+      }) + '\n',
+      'utf8'
+    );
     const hist = await collector.collectTokenHistoryAsync({ agDir: tmpAgDir, force: true });
     assert.ok(Array.isArray(hist.recentModelUsage) && hist.recentModelUsage.length === 1);
     assert.equal(hist.recentModelUsage[0].sharedGroupKey, 'shared_3p_pool');
@@ -1073,11 +1460,21 @@ test('估算有效性边界：覆盖证明门禁、外部消耗降级防覆写�
     fetchMeta: { fetchedAtMs: nowMs },
     nowMs
   });
-  const gemBucket5h = base5h.pools.find(p => p.poolKey === 'shared_gemini_main').buckets.find(b => b.windowKey === '5h');
-  const gemPool = base5h.pools.find(p => p.poolKey === 'shared_gemini_main');
+  const gemBucket5h = base5h.pools
+    .find((p) => p.poolKey === 'shared_gemini_main')
+    .buckets.find((b) => b.windowKey === '5h');
+  const gemPool = base5h.pools.find((p) => p.poolKey === 'shared_gemini_main');
 
   const halfStartEvents = [
-    { poolKey: 'gemini-4-hydrogen', sharedGroupKey: 'shared_gemini_main', ts: nowMs - 1800000, inputTokens: 10000, cacheTokens: 80000, outputTokens: 10000, totalTokens: 100000 }
+    {
+      poolKey: 'gemini-4-hydrogen',
+      sharedGroupKey: 'shared_gemini_main',
+      ts: nowMs - 1800000,
+      inputTokens: 10000,
+      cacheTokens: 80000,
+      outputTokens: 10000,
+      totalTokens: 100000
+    }
   ];
   const noCov = core.computeBucketTokenEstimate(gemPool, gemBucket5h, {
     nowMs,
@@ -1091,8 +1488,24 @@ test('估算有效性边界：覆盖证明门禁、外部消耗降级防覆写�
   assert.equal(noCov.isReliable, false);
 
   const fullCovEvents = [
-    { poolKey: 'gemini-4-hydrogen', sharedGroupKey: 'shared_gemini_main', ts: nowMs - 30 * 60000, inputTokens: 20000, cacheTokens: 70000, outputTokens: 10000, totalTokens: 100000 },
-    { poolKey: 'gemini-3.8-flash', sharedGroupKey: 'shared_gemini_main', ts: nowMs - 10 * 60000, inputTokens: 10000, cacheTokens: 35000, outputTokens: 5000, totalTokens: 50000 }
+    {
+      poolKey: 'gemini-4-hydrogen',
+      sharedGroupKey: 'shared_gemini_main',
+      ts: nowMs - 30 * 60000,
+      inputTokens: 20000,
+      cacheTokens: 70000,
+      outputTokens: 10000,
+      totalTokens: 100000
+    },
+    {
+      poolKey: 'gemini-3.8-flash',
+      sharedGroupKey: 'shared_gemini_main',
+      ts: nowMs - 10 * 60000,
+      inputTokens: 10000,
+      cacheTokens: 35000,
+      outputTokens: 5000,
+      totalTokens: 50000
+    }
   ];
   const withCov = core.computeBucketTokenEstimate(gemPool, gemBucket5h, {
     nowMs,
@@ -1109,36 +1522,70 @@ test('估算有效性边界：覆盖证明门禁、外部消耗降级防覆写�
   assert.equal(withCov.cycleCacheTokens, 105000);
   assert.equal(withCov.cycleOutputTokens, 15000);
 
-  const cal1 = core.computeBucketTokenEstimate(gemPool, { ...gemBucket5h, remainingFraction: 0.90 }, {
-    nowMs: nowMs + 1000,
-    usageEvents: [],
-    calibrationEntry: null
-  });
-  const cal2 = core.computeBucketTokenEstimate(gemPool, { ...gemBucket5h, remainingFraction: 0.70 }, {
-    nowMs: nowMs + 60000,
-    usageEvents: [{ poolKey: 'gemini-4-hydrogen', sharedGroupKey: 'shared_gemini_main', ts: nowMs + 30000, totalTokens: 200000 }],
-    calibrationEntry: cal1.nextCalibrationEntry
-  });
+  const cal1 = core.computeBucketTokenEstimate(
+    gemPool,
+    { ...gemBucket5h, remainingFraction: 0.9 },
+    {
+      nowMs: nowMs + 1000,
+      usageEvents: [],
+      calibrationEntry: null
+    }
+  );
+  const cal2 = core.computeBucketTokenEstimate(
+    gemPool,
+    { ...gemBucket5h, remainingFraction: 0.7 },
+    {
+      nowMs: nowMs + 60000,
+      usageEvents: [
+        {
+          poolKey: 'gemini-4-hydrogen',
+          sharedGroupKey: 'shared_gemini_main',
+          ts: nowMs + 30000,
+          totalTokens: 200000
+        }
+      ],
+      calibrationEntry: cal1.nextCalibrationEntry
+    }
+  );
   assert.equal(cal2.estBasis, 'delta_calibrated');
   assert.equal(cal2.estTotalTokens, 1000000);
 
-  const extAfterDelta = core.computeBucketTokenEstimate(gemPool, { ...gemBucket5h, remainingFraction: 0.60 }, {
-    nowMs: nowMs + 120000,
-    usageEvents: [{ poolKey: 'gemini-4-hydrogen', sharedGroupKey: 'shared_gemini_main', ts: nowMs + 30000, totalTokens: 200000 }],
-    calibrationEntry: cal2.nextCalibrationEntry
-  });
+  const extAfterDelta = core.computeBucketTokenEstimate(
+    gemPool,
+    { ...gemBucket5h, remainingFraction: 0.6 },
+    {
+      nowMs: nowMs + 120000,
+      usageEvents: [
+        {
+          poolKey: 'gemini-4-hydrogen',
+          sharedGroupKey: 'shared_gemini_main',
+          ts: nowMs + 30000,
+          totalTokens: 200000
+        }
+      ],
+      calibrationEntry: cal2.nextCalibrationEntry
+    }
+  );
   assert.equal(extAfterDelta.externalDivergence, true);
-  assert.equal(extAfterDelta.estBasis, 'stale_with_divergence', '异常状态绝不能被后续赋值给覆盖回正常校准');
+  assert.equal(
+    extAfterDelta.estBasis,
+    'stale_with_divergence',
+    '异常状态绝不能被后续赋值给覆盖回正常校准'
+  );
   assert.equal(extAfterDelta.isReliable, false);
   assert.equal(extAfterDelta.isStaleCalibration, true);
   assert.equal(extAfterDelta.estRemainingTokens, 600000);
 
-  const extAfterCycle = core.computeBucketTokenEstimate(gemPool, { ...gemBucket5h, remainingFraction: 0.25 }, {
-    nowMs: nowMs + 120000,
-    usageEvents: fullCovEvents,
-    historyCoverageStartMs: gemBucket5h.resetAtMs - 6 * 3600000,
-    calibrationEntry: withCov.nextCalibrationEntry
-  });
+  const extAfterCycle = core.computeBucketTokenEstimate(
+    gemPool,
+    { ...gemBucket5h, remainingFraction: 0.25 },
+    {
+      nowMs: nowMs + 120000,
+      usageEvents: fullCovEvents,
+      historyCoverageStartMs: gemBucket5h.resetAtMs - 6 * 3600000,
+      calibrationEntry: withCov.nextCalibrationEntry
+    }
+  );
   assert.equal(extAfterCycle.externalDivergence, true);
   assert.equal(extAfterCycle.estRemainingTokens, null);
   assert.equal(extAfterCycle.estBasis, 'incomplete_samples');
@@ -1182,67 +1629,107 @@ test('实机回归保护：暗黑宿主切浅色不继承黑背景且过滤纯�
   assert.equal(h.host.style.getPropertyValue('--ag-host-bg'), '#181818');
 
   const { nowMs, userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures();
-  const hydrogenEntry = userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs.find(m => m.label === 'Gemini 4 Hydrogen (High)');
+  const hydrogenEntry = userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs.find(
+    (m) => m.label === 'Gemini 4 Hydrogen (High)'
+  );
   hydrogenEntry.tagTitle = 'New';
   hydrogenEntry.tagDescription = '';
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+    {
+      model: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M28',
+      actual: 1000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_notice_test',
-    fetchedAtMs: nowMs,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_notice_test',
+      fetchedAtMs: nowMs,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
   assert.equal(h.elements.get('quota-cur-alert').hidden, true);
 
-  api.setContextLatestForTest({ model: 'GPT-OSS 120B (Medium)', modelId: 'MODEL_OPENAI_GPT_OSS_120B_MEDIUM', actual: 1000, budget: 128000 });
+  api.setContextLatestForTest({
+    model: 'GPT-OSS 120B (Medium)',
+    modelId: 'MODEL_OPENAI_GPT_OSS_120B_MEDIUM',
+    actual: 1000,
+    budget: 128000
+  });
   assert.equal(h.elements.get('quota-cur-alert').hidden, false);
-  assert.equal(h.elements.get('quota-cur-alert').textContent, '模型提示：GPT-OSS will be removed from Antigravity on November 18, 2026.');
+  assert.equal(
+    h.elements.get('quota-cur-alert').textContent,
+    '模型提示：GPT-OSS will be removed from Antigravity on November 18, 2026.'
+  );
 
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+    {
+      model: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M28',
+      actual: 1000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_ui_guard',
-    fetchedAtMs: nowMs,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
-  const gem5hGuardRow = h.elements.get('quota-main-board').children.find(c => c.getAttribute('data-row-id') === 'gemini-5h');
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_ui_guard',
+      fetchedAtMs: nowMs,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
+  const gem5hGuardRow = h.elements
+    .get('quota-main-board')
+    .children.find((c) => c.getAttribute('data-row-id') === 'gemini-5h');
   const gem5hGuardCaption = gem5hGuardRow.children[0].children[4];
   assert.match(gem5hGuardCaption.textContent, /检测到未采集消耗或采样失真/);
   assert.doesNotMatch(gem5hGuardCaption.textContent, /实耗差值校准/);
   assert.equal(/[()（）]/.test(gem5hGuardCaption.textContent), false, '估算提示应零中英文括号');
 
-  h.sandbox.localStorage.setItem('ag_quota_token_cal_v2_acct_ui_guard2', JSON.stringify({
-    'acct_ui_guard2::shared_gemini_main::5h': {
-      schemaVersion: 2,
-      calibratedTotalTokens: 1000000,
-      calibratedAt: nowMs - 60000,
-      calibratedResetAtMs: Date.parse('2026-11-15T05:00:00Z'),
-      sampleCount: 1,
-      source: 'delta',
-      lastFraction: 0.90,
-      lastResetAtMs: Date.parse('2026-11-15T05:00:00Z'),
-      anchorFraction: 0.90,
-      anchorCycleTokens: 0,
-      updatedAt: nowMs - 60000
-    }
-  }));
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_ui_guard2',
-    fetchedAtMs: nowMs,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
-  const gem5hGuardRow2 = h.elements.get('quota-main-board').children.find(c => c.getAttribute('data-row-id') === 'gemini-5h');
+  h.sandbox.localStorage.setItem(
+    'ag_quota_token_cal_v2_acct_ui_guard2',
+    JSON.stringify({
+      'acct_ui_guard2::shared_gemini_main::5h': {
+        schemaVersion: 2,
+        calibratedTotalTokens: 1000000,
+        calibratedAt: nowMs - 60000,
+        calibratedResetAtMs: Date.parse('2026-11-15T05:00:00Z'),
+        sampleCount: 1,
+        source: 'delta',
+        lastFraction: 0.9,
+        lastResetAtMs: Date.parse('2026-11-15T05:00:00Z'),
+        anchorFraction: 0.9,
+        anchorCycleTokens: 0,
+        updatedAt: nowMs - 60000
+      }
+    })
+  );
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_ui_guard2',
+      fetchedAtMs: nowMs,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
+  const gem5hGuardRow2 = h.elements
+    .get('quota-main-board')
+    .children.find((c) => c.getAttribute('data-row-id') === 'gemini-5h');
   const gem5hGuardCaption2 = gem5hGuardRow2.children[0].children[4];
   assert.match(gem5hGuardCaption2.textContent, /历史校准不可靠.*检测到未采集消耗/);
   assert.doesNotMatch(gem5hGuardCaption2.textContent, /实耗差值校准/);
-  assert.equal(/[()（）]/.test(gem5hGuardCaption2.textContent), false, '异常告警估算提示应零中英文括号');
+  assert.equal(
+    /[()（）]/.test(gem5hGuardCaption2.textContent),
+    false,
+    '异常告警估算提示应零中英文括号'
+  );
 
   api.dispose();
 });
@@ -1253,81 +1740,113 @@ test('核心估算回归：有效 cycle_estimated / delta_calibrated 不残留�
   const nowMs = resetAtMs - 3600000;
   const bucket = {
     windowKey: '5h',
-    remainingFraction: 0.80,
+    remainingFraction: 0.8,
     resetAtMs,
     resetTimeIso: new Date(resetAtMs).toISOString(),
     isResetPassed: false
   };
-    const pool = {
-      poolKey: 'shared_gemini_main',
-      models: [{ modelIds: ['gemini-4-hydrogen'], aliases: [], productLabel: 'Gemini 4 Hydrogen' }]
-    };
-    const stepWarn = computeBucketTokenEstimate(pool, bucket, {
-      accountScopeKey: 'acct_reason_clear',
-      nowMs,
-      usageEvents: [],
-      historyCoverageStartMs: nowMs - 60000,
-      calibrationEntry: null
-    });
-    assert.equal(stepWarn.invalidationReason, 'external_divergence');
-
-      const stepCalibrated = computeBucketTokenEstimate(pool, { ...bucket, remainingFraction: 0.72 }, {
-        accountScopeKey: 'acct_reason_clear',
-        nowMs: nowMs + 120000,
-        usageEvents: [
-          { ts: nowMs + 60000, poolKey: 'gemini-4-hydrogen', inputTokens: 60000, cacheTokens: 20000, outputTokens: 20000, totalTokens: 100000 }
-        ],
-        historyCoverageStartMs: resetAtMs - 5 * 3600000 - 60000,
-        calibrationEntry: stepWarn.nextCalibrationEntry
-      });
-      assert.equal(stepCalibrated.estBasis, 'delta_calibrated');
-      assert.equal(stepCalibrated.isReliable, true);
-      assert.equal(stepCalibrated.invalidationReason, null);
-      assert.equal(stepCalibrated.nextCalibrationEntry.cycleInvalidationReason, null);
-    });
-
-    test('UI 首页无路由隔离与宿主无括号模型选择器实时跟踪回归', () => {
-    const { nowMs, userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures();
-    const hNoDom = createQuotaRendererHarness();
-    const apiNoDom = hNoDom.sandbox.__AGContextMeter;
-    apiNoDom.setQuotaSnapshotForTest({ accountScopeKey: 'acct_nodom', fetchedAtMs: nowMs, userStatusRes, quotaSummaryRes }, nowMs);
-    assert.equal(apiNoDom.getModelQuotaStateForTest(nowMs).view.activeStatus, 'unknown');
-    assert.equal(hNoDom.elements.get('quota-cur-model').textContent, '暂未识别当前模型');
-    apiNoDom.dispose();
-
-    const hWithDom = createQuotaRendererHarness();
-    let triggerText = 'Gemini 4 Hydrogen Medium';
-    const origQuerySelectorAll = hWithDom.sandbox.document.querySelectorAll;
-    const origQuerySelector = hWithDom.sandbox.document.querySelector;
-    const mockTrigger = {
-      tagName: 'BUTTON',
-      getAttribute: (n) => (n === 'data-testid' ? 'model-selector-trigger' : n === 'aria-label' ? `Select model, current: ${triggerText}` : null),
-      closest: () => null,
-      getBoundingClientRect: () => ({ left: 490, top: 795, width: 180, height: 28 }),
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      cloneNode: () => ({ querySelectorAll: () => [], textContent: triggerText }),
-      get textContent() { return triggerText; }
-    };
-    hWithDom.sandbox.document.querySelectorAll = (sel) => (sel === '[data-testid="model-selector-trigger"]' ? [mockTrigger] : origQuerySelectorAll(sel));
-    hWithDom.sandbox.document.querySelector = (sel) => (sel === '[data-testid="model-selector-trigger"]' ? mockTrigger : origQuerySelector(sel));
-
-    const apiWithDom = hWithDom.sandbox.__AGContextMeter;
-    apiWithDom.setQuotaSnapshotForTest({ accountScopeKey: 'acct_withdom', fetchedAtMs: nowMs, userStatusRes, quotaSummaryRes }, nowMs);
-    apiWithDom.setContextLatestForTest(null, userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs);
-    const v1 = apiWithDom.getModelQuotaStateForTest(nowMs).view;
-    assert.equal(v1.currentModel?.productKey, 'product:google:gemini-4-hydrogen');
-    assert.equal(hWithDom.elements.get('quota-cur-model').textContent, 'Gemini 4 Hydrogen');
-    assert.notEqual(v1.activeStatus, 'unknown');
-
-    triggerText = 'Gemini 3.8 Flash Medium';
-    apiWithDom.setContextLatestForTest(null, userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs);
-    const v2 = apiWithDom.getModelQuotaStateForTest(nowMs).view;
-    assert.equal(v2.currentModel?.productKey, 'product:google:gemini-3.8-flash');
-    assert.equal(hWithDom.elements.get('quota-cur-model').textContent, 'Gemini 3.8 Flash');
-
-    apiWithDom.dispose();
+  const pool = {
+    poolKey: 'shared_gemini_main',
+    models: [{ modelIds: ['gemini-4-hydrogen'], aliases: [], productLabel: 'Gemini 4 Hydrogen' }]
+  };
+  const stepWarn = computeBucketTokenEstimate(pool, bucket, {
+    accountScopeKey: 'acct_reason_clear',
+    nowMs,
+    usageEvents: [],
+    historyCoverageStartMs: nowMs - 60000,
+    calibrationEntry: null
   });
+  assert.equal(stepWarn.invalidationReason, 'external_divergence');
+
+  const stepCalibrated = computeBucketTokenEstimate(
+    pool,
+    { ...bucket, remainingFraction: 0.72 },
+    {
+      accountScopeKey: 'acct_reason_clear',
+      nowMs: nowMs + 120000,
+      usageEvents: [
+        {
+          ts: nowMs + 60000,
+          poolKey: 'gemini-4-hydrogen',
+          inputTokens: 60000,
+          cacheTokens: 20000,
+          outputTokens: 20000,
+          totalTokens: 100000
+        }
+      ],
+      historyCoverageStartMs: resetAtMs - 5 * 3600000 - 60000,
+      calibrationEntry: stepWarn.nextCalibrationEntry
+    }
+  );
+  assert.equal(stepCalibrated.estBasis, 'delta_calibrated');
+  assert.equal(stepCalibrated.isReliable, true);
+  assert.equal(stepCalibrated.invalidationReason, null);
+  assert.equal(stepCalibrated.nextCalibrationEntry.cycleInvalidationReason, null);
+});
+
+test('UI 首页无路由隔离与宿主无括号模型选择器实时跟踪回归', () => {
+  const { nowMs, userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures();
+  const hNoDom = createQuotaRendererHarness();
+  const apiNoDom = hNoDom.sandbox.__AGContextMeter;
+  apiNoDom.setQuotaSnapshotForTest(
+    { accountScopeKey: 'acct_nodom', fetchedAtMs: nowMs, userStatusRes, quotaSummaryRes },
+    nowMs
+  );
+  assert.equal(apiNoDom.getModelQuotaStateForTest(nowMs).view.activeStatus, 'unknown');
+  assert.equal(hNoDom.elements.get('quota-cur-model').textContent, '暂未识别当前模型');
+  apiNoDom.dispose();
+
+  const hWithDom = createQuotaRendererHarness();
+  let triggerText = 'Gemini 4 Hydrogen Medium';
+  const origQuerySelectorAll = hWithDom.sandbox.document.querySelectorAll;
+  const origQuerySelector = hWithDom.sandbox.document.querySelector;
+  const mockTrigger = {
+    tagName: 'BUTTON',
+    getAttribute: (n) =>
+      n === 'data-testid'
+        ? 'model-selector-trigger'
+        : n === 'aria-label'
+          ? `Select model, current: ${triggerText}`
+          : null,
+    closest: () => null,
+    getBoundingClientRect: () => ({ left: 490, top: 795, width: 180, height: 28 }),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    cloneNode: () => ({ querySelectorAll: () => [], textContent: triggerText }),
+    get textContent() {
+      return triggerText;
+    }
+  };
+  hWithDom.sandbox.document.querySelectorAll = (sel) =>
+    sel === '[data-testid="model-selector-trigger"]' ? [mockTrigger] : origQuerySelectorAll(sel);
+  hWithDom.sandbox.document.querySelector = (sel) =>
+    sel === '[data-testid="model-selector-trigger"]' ? mockTrigger : origQuerySelector(sel);
+
+  const apiWithDom = hWithDom.sandbox.__AGContextMeter;
+  apiWithDom.setQuotaSnapshotForTest(
+    { accountScopeKey: 'acct_withdom', fetchedAtMs: nowMs, userStatusRes, quotaSummaryRes },
+    nowMs
+  );
+  apiWithDom.setContextLatestForTest(
+    null,
+    userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
+  );
+  const v1 = apiWithDom.getModelQuotaStateForTest(nowMs).view;
+  assert.equal(v1.currentModel?.productKey, 'product:google:gemini-4-hydrogen');
+  assert.equal(hWithDom.elements.get('quota-cur-model').textContent, 'Gemini 4 Hydrogen');
+  assert.notEqual(v1.activeStatus, 'unknown');
+
+  triggerText = 'Gemini 3.8 Flash Medium';
+  apiWithDom.setContextLatestForTest(
+    null,
+    userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
+  );
+  const v2 = apiWithDom.getModelQuotaStateForTest(nowMs).view;
+  assert.equal(v2.currentModel?.productKey, 'product:google:gemini-3.8-flash');
+  assert.equal(hWithDom.elements.get('quota-cur-model').textContent, 'Gemini 3.8 Flash');
+
+  apiWithDom.dispose();
+});
 
 test('手动刷新动效与防闪烁回归：按钮/时间文字不抽动、无变化不重设条形、连击防重与失败保旧值', async () => {
   const { nowMs, userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures();
@@ -1343,24 +1862,32 @@ test('手动刷新动效与防闪烁回归：按钮/时间文字不抽动、无�
   win.contextMeterAPI = {
     getQuota: async () => {
       getQuotaCallCount += 1;
-      return await new Promise(resolve => {
+      return await new Promise((resolve) => {
         resolveNextRpc = resolve;
       });
     }
   };
   const api = h.sandbox.__AGContextMeter;
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+    {
+      model: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M28',
+      actual: 1000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
 
-  const initialSnap = api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_anim_stable',
-    fetchedAtMs: nowMs,
-    nextRefreshAtMs: nowMs + 180000,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
+  const initialSnap = api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_anim_stable',
+      fetchedAtMs: nowMs,
+      nextRefreshAtMs: nowMs + 180000,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
   assert.ok(initialSnap.pools.length >= 1);
 
   const btnRefreshText = h.elements.get('quota-refresh-text');
@@ -1382,7 +1909,9 @@ test('手动刷新动效与防闪烁回归：按钮/时间文字不抽动、无�
 
   const sameViewSnap = api.getModelQuotaStateForTest(nowMs).view;
   const mainBoard = h.elements.get('quota-main-board');
-  const firstRowRef = mainBoard.children.find(c => String(c.className || '').includes('quota-row'));
+  const firstRowRef = mainBoard.children.find((c) =>
+    String(c.className || '').includes('quota-row')
+  );
   assert.ok(firstRowRef, '主看板必须渲染 10.html 配额行');
   const unchangedBuiltSnap = core.buildModelQuotaSnapshot({
     userStatusRes,
@@ -1407,8 +1936,14 @@ test('手动刷新动效与防闪烁回归：按钮/时间文字不抽动、无�
   assert.equal(btnRefresh.getAttribute('data-busy'), 'false');
   assert.equal(fbEl.hidden, false);
   assert.equal(fbEl.textContent, '已更新');
-  assert.equal(mainBoard.children.find(c => String(c.className || '').includes('quota-row')), firstRowRef);
-  assert.equal(sameViewSnap.pools.length, api.getModelQuotaStateForTest(nowMs + 1000).view.pools.length);
+  assert.equal(
+    mainBoard.children.find((c) => String(c.className || '').includes('quota-row')),
+    firstRowRef
+  );
+  assert.equal(
+    sameViewSnap.pools.length,
+    api.getModelQuotaStateForTest(nowMs + 1000).view.pools.length
+  );
 
   api.showQuotaPanelForTest(true);
   const viewQuotaEl = h.elements.get('view-quota');
@@ -1419,7 +1954,10 @@ test('手动刷新动效与防闪烁回归：按钮/时间文字不抽动、无�
   Object.defineProperty(curModelNode, 'textContent', {
     configurable: true,
     get: () => curModelRawText,
-    set: v => { curModelTextWrites += 1; curModelRawText = String(v); }
+    set: (v) => {
+      curModelTextWrites += 1;
+      curModelRawText = String(v);
+    }
   });
 
   const beforeErrBadge = h.elements.get('quota-badge-val').textContent;
@@ -1439,8 +1977,8 @@ test('手动刷新动效与防闪烁回归：按钮/时间文字不抽动、无�
 
   const changedSummary = JSON.parse(JSON.stringify(quotaSummaryRes));
   const changedUserStatus = JSON.parse(JSON.stringify(userStatusRes));
-  for (const grp of (changedSummary.response?.groups || [])) {
-    for (const b of (grp.buckets || [])) {
+  for (const grp of changedSummary.response?.groups || []) {
+    for (const b of grp.buckets || []) {
       if (typeof b.remainingFraction === 'number') b.remainingFraction = 0.88;
     }
   }
@@ -1449,12 +1987,15 @@ test('手动刷新动效与防闪烁回归：按钮/时间文字不抽动、无�
       m.quotaInfo.remainingFraction = 0.88;
     }
   }
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_anim_stable',
-    fetchedAtMs: nowMs + 5000,
-    userStatusRes: changedUserStatus,
-    quotaSummaryRes: changedSummary
-  }, nowMs + 5000);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_anim_stable',
+      fetchedAtMs: nowMs + 5000,
+      userStatusRes: changedUserStatus,
+      quotaSummaryRes: changedSummary
+    },
+    nowMs + 5000
+  );
   assert.ok(h.getActiveRafCount() > 0, '数值变化时应启用 rAF 平滑数字插值而非硬切');
   h.stepRaf(250);
   assert.equal(h.elements.get('quota-badge-val').textContent, '88%');
@@ -1485,20 +2026,31 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
 
   let resolveNextRpc = null;
   h.sandbox.window.contextMeterAPI = {
-    scan: () => new Promise(() => { }),
-    getQuota: () => new Promise(resolve => { resolveNextRpc = resolve; })
+    scan: () => new Promise(() => {}),
+    getQuota: () =>
+      new Promise((resolve) => {
+        resolveNextRpc = resolve;
+      })
   };
   const api = h.sandbox.__AGContextMeter;
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+    {
+      model: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M28',
+      actual: 1000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_charge_test',
-    fetchedAtMs: nowMs,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_charge_test',
+      fetchedAtMs: nowMs,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
   api.showQuotaPanelForTest(true);
   if (resolveNextRpc) {
     resolveNextRpc({
@@ -1522,7 +2074,7 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
   }
 
   const mainBoard = h.elements.get('quota-main-board');
-  const getRow = (rowId) => mainBoard.children.find(c => c.getAttribute('data-row-id') === rowId);
+  const getRow = (rowId) => mainBoard.children.find((c) => c.getAttribute('data-row-id') === rowId);
   const getCells = (row) => row.children[0].children[1].children[0].children;
   const getRail = (row) => row.children[0].children[2];
   const getDial = (row) => row.children[1].children[0];
@@ -1530,9 +2082,16 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
   const gem5hRow = getRow('gemini-5h');
   const p3p7dRow = getRow('shared-7d');
   const p3p5hRow = getRow('shared-5h');
-  const argonRow = mainBoard.children.find(c => String(c.getAttribute('data-row-id') || '').includes('argon'));
+  const argonRow = mainBoard.children.find((c) =>
+    String(c.getAttribute('data-row-id') || '').includes('argon')
+  );
   assert.ok(gem5hRow && p3p7dRow && p3p5hRow && argonRow, '主看板应包含双池四行及额外独立池行');
-  assert.equal(getCells(p3p7dRow).filter(c => c.children[0].getAttribute('data-cell-active') === 'true').length, 0, '0% 耗尽行 20 格全空');
+  assert.equal(
+    getCells(p3p7dRow).filter((c) => c.children[0].getAttribute('data-cell-active') === 'true')
+      .length,
+    0,
+    '0% 耗尽行 20 格全空'
+  );
   assert.equal(p3p7dRow.getAttribute('data-red-alert'), 'true', '0% 耗尽保持红警');
   assert.equal(argonRow.getAttribute('data-quota-state'), 'unknown', '未知池保持独立未知状态');
   assert.equal(argonRow.getAttribute('data-red-alert'), 'false', '未知池绝不得误标为红警');
@@ -1542,25 +2101,55 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
   const pManual1 = api.refreshQuotaForTest(true, { manual: true });
   assert.equal(btnRefresh.getAttribute('data-refresh-state'), 'loading');
   assert.equal(txtRefresh.textContent, '刷新');
-  assert.equal(api.getQuotaBoardStateForTest().phase, 'drain', '手动刷新启动应立即进入 Stage 1 退潮');
+  assert.equal(
+    api.getQuotaBoardStateForTest().phase,
+    'drain',
+    '手动刷新启动应立即进入 Stage 1 退潮'
+  );
 
   for (let i = 0; i < 10; i++) {
     h.stepRaf(100);
     await h.flush();
   }
-  assert.equal(api.getQuotaBoardStateForTest().phase, 'scan', 'RPC 尚未返回时退潮完成后必须自动进入中性灰单格扫描');
-  assert.equal(getCells(gem5hRow).filter(c => c.children[0].style.opacity === '1').length, 0, '全空扫描帧 20 格绝无彩色残留');
-  assert.equal(getRail(gem5hRow).children[0].children[0].style.width, '0%', '全空扫描帧 4px 基准轨 base 必须 0% 清空');
-  assert.equal(getRail(gem5hRow).children[0].children[1].style.width, '0%', '全空扫描帧 4px 基准轨 delta 必须 0% 清空');
+  assert.equal(
+    api.getQuotaBoardStateForTest().phase,
+    'scan',
+    'RPC 尚未返回时退潮完成后必须自动进入中性灰单格扫描'
+  );
+  assert.equal(
+    getCells(gem5hRow).filter((c) => c.children[0].style.opacity === '1').length,
+    0,
+    '全空扫描帧 20 格绝无彩色残留'
+  );
+  assert.equal(
+    getRail(gem5hRow).children[0].children[0].style.width,
+    '0%',
+    '全空扫描帧 4px 基准轨 base 必须 0% 清空'
+  );
+  assert.equal(
+    getRail(gem5hRow).children[0].children[1].style.width,
+    '0%',
+    '全空扫描帧 4px 基准轨 delta 必须 0% 清空'
+  );
   assert.equal(getRail(gem5hRow).children[1].style.opacity, '0', '全空扫描帧白色游标必须隐去');
   const gem5hSummaryNodes = gem5hRow.children[0].children[0].children[1].children;
-  const gem5hPctNode = gem5hSummaryNodes.find(n => String(n.className || '').includes('row-pct'));
+  const gem5hPctNode = gem5hSummaryNodes.find((n) => String(n.className || '').includes('row-pct'));
   assert.equal(gem5hPctNode?.textContent, '--%', '扫描等待期间百分比应显示 --%');
-  assert.equal(getDial(gem5hRow).classList.contains('is-fetching'), true, '扫描等待期间 70px 圆盘应进入 is-fetching 轨道旋转');
-  assert.equal(h.elements.get('quota-badge-val').textContent, '45%', '展示层退潮扫描绝不能清空顶栏或真实可信快照');
+  assert.equal(
+    getDial(gem5hRow).classList.contains('is-fetching'),
+    true,
+    '扫描等待期间 70px 圆盘应进入 is-fetching 轨道旋转'
+  );
+  assert.equal(
+    h.elements.get('quota-badge-val').textContent,
+    '45%',
+    '展示层退潮扫描绝不能清空顶栏或真实可信快照'
+  );
   h.stepRaf(180);
   await h.flush();
-  const scanHighlightCount = getCells(gem5hRow).filter(c => c.classList.contains('scan-peak') || c.classList.contains('scan-mid')).length;
+  const scanHighlightCount = getCells(gem5hRow).filter(
+    (c) => c.classList.contains('scan-peak') || c.classList.contains('scan-mid')
+  ).length;
   assert.ok(scanHighlightCount >= 1, '慢回包扫描阶段必须存在纯中性灰 scan-peak / scan-mid 单元格');
 
   const sameSnap = core.buildModelQuotaSnapshot({
@@ -1572,33 +2161,63 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
   });
   resolveNextRpc({
     ok: true,
-    data: { ok: true, accountScopeKey: 'acct_charge_test', fetchedAtMs: nowMs + 1500, lastSuccessAtMs: nowMs + 1500, snapshot: sameSnap }
+    data: {
+      ok: true,
+      accountScopeKey: 'acct_charge_test',
+      fetchedAtMs: nowMs + 1500,
+      lastSuccessAtMs: nowMs + 1500,
+      snapshot: sameSnap
+    }
   });
   await pManual1;
   await h.flush();
 
   assert.equal(api.getQuotaBoardStateForTest().phase, 'pause', '真实回包到达后先走全空换气停顿');
-  assert.equal(btnRefresh.getAttribute('data-refresh-state'), 'loading', '停顿与回充未落稳前绝不报成功');
-  const pauseTimers = h.scheduledTimeouts.filter(t => !t.cleared && t.ms === 200);
+  assert.equal(
+    btnRefresh.getAttribute('data-refresh-state'),
+    'loading',
+    '停顿与回充未落稳前绝不报成功'
+  );
+  const pauseTimers = h.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 200);
   assert.ok(pauseTimers.length >= 1, '0.3x 节奏全空换气停顿应为 200ms');
-  for (const t of pauseTimers) { t.cleared = true; t.fn(); }
+  for (const t of pauseTimers) {
+    t.cleared = true;
+    t.fn();
+  }
   await h.flush();
 
   assert.equal(api.getQuotaBoardStateForTest().phase, 'refill', '停顿结束后进入 Stage 2 逐格上电');
   h.stepRaf(200);
   await h.flush();
-  assert.equal(btnRefresh.getAttribute('data-refresh-state'), 'loading', '回充中途按钮仍为 loading 不提前报成功');
+  assert.equal(
+    btnRefresh.getAttribute('data-refresh-state'),
+    'loading',
+    '回充中途按钮仍为 loading 不提前报成功'
+  );
 
   for (let i = 0; i < 20; i++) {
     h.stepRaf(120);
     await h.flush();
   }
   assert.equal(api.getQuotaBoardStateForTest().phase, 'idle');
-  assert.equal(btnRefresh.getAttribute('data-refresh-state'), 'done', '仅在逐格上电与圆盘落稳后按钮才切为 done');
+  assert.equal(
+    btnRefresh.getAttribute('data-refresh-state'),
+    'done',
+    '仅在逐格上电与圆盘落稳后按钮才切为 done'
+  );
   assert.equal(txtRefresh.textContent, '✓ 已刷新');
-  assert.equal(getCells(gem5hRow).filter(c => c.children[0].getAttribute('data-cell-active') === 'true').length, 10, '45.06% 落稳后点亮 10 格');
-  assert.equal(getDial(gem5hRow).classList.contains('dial-settle-pulse'), true, '70px 圆盘落稳应触发 dial-settle-pulse');
-  const doneHoldTimers = h.scheduledTimeouts.filter(t => t.ms === 900 && !t.cleared);
+  assert.equal(
+    getCells(gem5hRow).filter((c) => c.children[0].getAttribute('data-cell-active') === 'true')
+      .length,
+    10,
+    '45.06% 落稳后点亮 10 格'
+  );
+  assert.equal(
+    getDial(gem5hRow).classList.contains('dial-settle-pulse'),
+    true,
+    '70px 圆盘落稳应触发 dial-settle-pulse'
+  );
+  const doneHoldTimers = h.scheduledTimeouts.filter((t) => t.ms === 900 && !t.cleared);
   assert.equal(doneHoldTimers.length, 1, '薄荷绿完成态应保持 900ms 后回 idle');
   doneHoldTimers[0].cleared = true;
   doneHoldTimers[0].fn();
@@ -1608,7 +2227,13 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
   const pAuto = api.refreshQuotaForTest(false, { silent: true });
   resolveNextRpc({
     ok: true,
-    data: { ok: true, accountScopeKey: 'acct_charge_test', fetchedAtMs: nowMs + 3000, lastSuccessAtMs: nowMs + 3000, snapshot: sameSnap }
+    data: {
+      ok: true,
+      accountScopeKey: 'acct_charge_test',
+      fetchedAtMs: nowMs + 3000,
+      lastSuccessAtMs: nowMs + 3000,
+      snapshot: sameSnap
+    }
   });
   await pAuto;
   assert.equal(api.getQuotaBoardStateForTest().phase, 'idle');
@@ -1621,7 +2246,12 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
     await h.flush();
   }
   assert.equal(btnRefresh.getAttribute('data-refresh-state'), 'error');
-  assert.equal(getCells(gem5hRow).filter(c => c.children[0].getAttribute('data-cell-active') === 'true').length, 10, '失败回滚后必须恢复原 10 格，绝不留在 0%');
+  assert.equal(
+    getCells(gem5hRow).filter((c) => c.children[0].getAttribute('data-cell-active') === 'true')
+      .length,
+    10,
+    '失败回滚后必须恢复原 10 格，绝不留在 0%'
+  );
 
   api.dispose();
 });
@@ -1641,20 +2271,31 @@ test('额度进度条充能动画：prefers-reduced-motion 降级为静态成功
 
   let resolveNextRpc = null;
   h.sandbox.window.contextMeterAPI = {
-    scan: () => new Promise(() => { }),
-    getQuota: () => new Promise(resolve => { resolveNextRpc = resolve; })
+    scan: () => new Promise(() => {}),
+    getQuota: () =>
+      new Promise((resolve) => {
+        resolveNextRpc = resolve;
+      })
   };
   const api = h.sandbox.__AGContextMeter;
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+    {
+      model: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M28',
+      actual: 1000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_reduced_charge',
-    fetchedAtMs: nowMs,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_reduced_charge',
+      fetchedAtMs: nowMs,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
   api.showQuotaPanelForTest(true);
   if (resolveNextRpc) {
     resolveNextRpc({
@@ -1690,7 +2331,13 @@ test('额度进度条充能动画：prefers-reduced-motion 降级为静态成功
   const pManual = api.refreshQuotaForTest(true, { manual: true });
   resolveNextRpc({
     ok: true,
-    data: { ok: true, accountScopeKey: 'acct_reduced_charge', fetchedAtMs: nowMs + 1000, lastSuccessAtMs: nowMs + 1000, snapshot: nextSnap }
+    data: {
+      ok: true,
+      accountScopeKey: 'acct_reduced_charge',
+      fetchedAtMs: nowMs + 1000,
+      lastSuccessAtMs: nowMs + 1000,
+      snapshot: nextSnap
+    }
   });
   await pManual;
   await h.flush();
@@ -1698,7 +2345,7 @@ test('额度进度条充能动画：prefers-reduced-motion 降级为静态成功
   const bState = api.getQuotaBoardStateForTest();
   assert.equal(bState.phase, 'idle', '减弱动效模式下不进入退潮/扫描/逐格动画，直接静态落稳');
   assert.equal(bState.activeRafCount, 0);
-  const gem5h = bState.rows.find(r => r.id === 'gemini-5h');
+  const gem5h = bState.rows.find((r) => r.id === 'gemini-5h');
   assert.equal(Math.round(gem5h.pct), 77);
   assert.equal(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'done');
 
@@ -1720,31 +2367,50 @@ test('模型列表与下拉小额度圆环联动：同池共享状态一致、�
 
   const api = h.sandbox.__AGContextMeter;
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+    {
+      model: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M28',
+      actual: 1000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  api.setSpeedRecordsForTest([{ model: 'Claude Opus 4.6 (Thinking)', modelId: 'claude-opus-4-6-thinking', tps: 50, duration: 2 }]);
+  api.setSpeedRecordsForTest([
+    {
+      model: 'Claude Opus 4.6 (Thinking)',
+      modelId: 'claude-opus-4-6-thinking',
+      tps: 50,
+      duration: 2
+    }
+  ]);
   api.setContextScopeModeForTest('per_model');
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_model_list_rings',
-    fetchedAtMs: nowMs,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_model_list_rings',
+      fetchedAtMs: nowMs,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
   api.switchContextTabForTest('models');
   await h.flush();
 
   const collectRowChips = () => {
     const out = [];
     const listEl = h.elements.get('ctx-model-list');
-    for (const grp of (listEl.children || [])) {
+    for (const grp of listEl.children || []) {
       for (const row of (grp.children || []).slice(1)) {
         const pKey = row.getAttribute('data-product-key');
-        const left = (row.children || []).find(c => c.className === 'ctx-product-row-left');
+        const left = (row.children || []).find((c) => c.className === 'ctx-product-row-left');
         const nameText = String((left?.children || [])[0]?.textContent || '');
-        const right = (row.children || []).find(c => c.className === 'ctx-product-row-right');
-        const chip = (right?.children || []).find(c => String(c.className || '').includes('ctx-model-quota-chip'));
-        const valSpan = (right?.children || []).find(c => String(c.className || '').includes('ctx-product-row-val'));
+        const right = (row.children || []).find((c) => c.className === 'ctx-product-row-right');
+        const chip = (right?.children || []).find((c) =>
+          String(c.className || '').includes('ctx-model-quota-chip')
+        );
+        const valSpan = (right?.children || []).find((c) =>
+          String(c.className || '').includes('ctx-product-row-val')
+        );
         const svg = (chip?.children || [])[0];
         const fill = (svg?.children || [])[1];
         out.push({ pKey, nameText, row, chip, valSpan, fill });
@@ -1756,7 +2422,8 @@ test('模型列表与下拉小额度圆环联动：同池共享状态一致、�
   const rows = collectRowChips();
   assert.ok(rows.length >= 5, '模型列表应渲染全部产品行');
 
-  const byLabel = namePart => rows.find(r => r.nameText.toLowerCase().includes(namePart.toLowerCase()));
+  const byLabel = (namePart) =>
+    rows.find((r) => r.nameText.toLowerCase().includes(namePart.toLowerCase()));
   const hydrogen = byLabel('hydrogen');
   const flash38 = byLabel('flash');
   const claudeOpus = byLabel('opus 5.5');
@@ -1767,13 +2434,21 @@ test('模型列表与下拉小额度圆环联动：同池共享状态一致、�
 
   assert.ok(hydrogen && flash38 && claudeOpus && claudeSonnet && gptOss && carbon && histOpus);
 
-  const chipText = chip => String((chip?.children || []).find(c => c.className === 'ctx-model-quota-val')?.textContent || chip?.textContent || '');
+  const chipText = (chip) =>
+    String(
+      (chip?.children || []).find((c) => c.className === 'ctx-model-quota-val')?.textContent ||
+        chip?.textContent ||
+        ''
+    );
 
   assert.equal(hydrogen.chip.getAttribute('data-quota-state'), 'available');
   assert.equal(flash38.chip.getAttribute('data-quota-state'), 'available');
   assert.equal(chipText(hydrogen.chip), '45%');
   assert.equal(chipText(flash38.chip), '45%');
-  assert.equal(hydrogen.chip.getAttribute('data-pool-key'), flash38.chip.getAttribute('data-pool-key'));
+  assert.equal(
+    hydrogen.chip.getAttribute('data-pool-key'),
+    flash38.chip.getAttribute('data-pool-key')
+  );
   assert.ok(hydrogen.row.title.includes('45%') && hydrogen.row.title.includes('重置'));
 
   for (const item of [claudeOpus, claudeSonnet, gptOss]) {
@@ -1793,19 +2468,28 @@ test('模型列表与下拉小额度圆环联动：同池共享状态一致、�
 
   const dropdownMenu = h.elements.get('ctx-model-dropdown-menu');
   const dropdownList = (dropdownMenu.children || [])[1];
-  const dropdownItems = (dropdownList?.children || []).filter(c => String(c.className || '').includes('ag-dropdown-item'));
+  const dropdownItems = (dropdownList?.children || []).filter((c) =>
+    String(c.className || '').includes('ag-dropdown-item')
+  );
   assert.ok(dropdownItems.length >= 5);
-  const ddCarbon = dropdownItems.find(it => it.getAttribute('data-value') === carbon.row.getAttribute('data-product-key'));
+  const ddCarbon = dropdownItems.find(
+    (it) => it.getAttribute('data-value') === carbon.row.getAttribute('data-product-key')
+  );
   assert.ok(ddCarbon && ddCarbon.title.includes('无权限'));
 
   claudeOpus.row.click();
   await h.flush();
-  assert.equal(api.getContextPreferencesState().selectedProductKey, claudeOpus.row.getAttribute('data-product-key'));
+  assert.equal(
+    api.getContextPreferencesState().selectedProductKey,
+    claudeOpus.row.getAttribute('data-product-key')
+  );
   const cardSlot = h.elements.get('ctx-card-quota-slot');
   assert.equal(cardSlot.hidden, false);
   assert.equal(cardSlot.children[0].getAttribute('data-quota-state'), 'low');
   assert.equal(chipText(cardSlot.children[0]), '0.1%');
-  assert.ok(['512K', '默认', '自定义', '1M'].some(k => claudeOpus.valSpan.textContent.length > 0));
+  assert.ok(
+    ['512K', '默认', '自定义', '1M'].some((k) => claudeOpus.valSpan.textContent.length > 0)
+  );
 
   api.dispose();
 });
@@ -1825,42 +2509,60 @@ test('模型列表小额度圆环同步与异常隔离：刷新变更/耗尽/错
 
   let resolveNextRpc = null;
   h.sandbox.window.contextMeterAPI = {
-    scan: () => new Promise(() => { }),
-    getQuota: () => new Promise(resolve => { resolveNextRpc = resolve; })
+    scan: () => new Promise(() => {}),
+    getQuota: () =>
+      new Promise((resolve) => {
+        resolveNextRpc = resolve;
+      })
   };
 
   const api = h.sandbox.__AGContextMeter;
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+    {
+      model: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M28',
+      actual: 1000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
   api.setContextScopeModeForTest('per_model');
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_model_sync_rings',
-    fetchedAtMs: nowMs,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_model_sync_rings',
+      fetchedAtMs: nowMs,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
   api.switchContextTabForTest('models');
   await h.flush();
 
   const timersBefore = h.scheduledTimeouts.length;
   const listEl = h.elements.get('ctx-model-list');
-  const findChipByPart = part => {
-    for (const grp of (listEl.children || [])) {
+  const findChipByPart = (part) => {
+    for (const grp of listEl.children || []) {
       for (const row of (grp.children || []).slice(1)) {
-        const left = (row.children || []).find(c => c.className === 'ctx-product-row-left');
+        const left = (row.children || []).find((c) => c.className === 'ctx-product-row-left');
         const nameText = String((left?.children || [])[0]?.textContent || '').toLowerCase();
         if (nameText.includes(part.toLowerCase())) {
-          const right = (row.children || []).find(c => c.className === 'ctx-product-row-right');
-          return (right?.children || []).find(c => String(c.className || '').includes('ctx-model-quota-chip'));
+          const right = (row.children || []).find((c) => c.className === 'ctx-product-row-right');
+          return (right?.children || []).find((c) =>
+            String(c.className || '').includes('ctx-model-quota-chip')
+          );
         }
       }
     }
     return null;
   };
 
-  const chipText = chip => String((chip?.children || []).find(c => c.className === 'ctx-model-quota-val')?.textContent || chip?.textContent || '');
+  const chipText = (chip) =>
+    String(
+      (chip?.children || []).find((c) => c.className === 'ctx-model-quota-val')?.textContent ||
+        chip?.textContent ||
+        ''
+    );
   const hydrogenChipBefore = findChipByPart('hydrogen');
   const flashChipBefore = findChipByPart('flash');
   const claudeChipBefore = findChipByPart('opus 5.5');
@@ -1904,25 +2606,31 @@ test('模型列表小额度圆环同步与异常隔离：刷新变更/耗尽/错
 
   const curPoolText = api.getModelQuotaStateForTest(nowMs + 5000).view.pools[0].percentText;
   assert.equal(chipText(hydrogenChipBefore), curPoolText);
-  const extraNonQuotaTimers = h.scheduledTimeouts.slice(timersBefore).filter(t => !t.isQuota);
+  const extraNonQuotaTimers = h.scheduledTimeouts.slice(timersBefore).filter((t) => !t.isQuota);
   assert.equal(extraNonQuotaTimers.length, 0);
 
   api.setQuotaSnapshotForTest(null, nowMs + 6000);
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_model_err',
-    error: 'network timeout',
-    errorKind: 'network'
-  }, nowMs + 6000);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_model_err',
+      error: 'network timeout',
+      errorKind: 'network'
+    },
+    nowMs + 6000
+  );
   assert.equal(hydrogenChipBefore.getAttribute('data-quota-state'), 'error');
   assert.equal(chipText(hydrogenChipBefore), '失败');
   assert.equal(findChipByPart('carbon').getAttribute('data-quota-state'), 'no_permission');
 
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_model_stale',
-    fetchedAtMs: nowMs - 600000,
-    lastSuccessAtMs: nowMs - 600000,
-    snapshot: nextSnap
-  }, nowMs);
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_model_stale',
+      fetchedAtMs: nowMs - 600000,
+      lastSuccessAtMs: nowMs - 600000,
+      snapshot: nextSnap
+    },
+    nowMs
+  );
   assert.equal(hydrogenChipBefore.getAttribute('data-quota-state'), 'stale');
 
   api.dispose();
@@ -1945,11 +2653,13 @@ test('上下文面板后台刷新与下拉展开不触发 scrollIntoView，scrol
     const scrollIntoViewCalls = [];
     const focusCalls = [];
     const matchClasses = (elNode, sel) => {
-      const classes = String(sel || '').split('.').filter(Boolean);
-      return classes.length > 0 && classes.every(cls => elNode.classList?.contains?.(cls));
+      const classes = String(sel || '')
+        .split('.')
+        .filter(Boolean);
+      return classes.length > 0 && classes.every((cls) => elNode.classList?.contains?.(cls));
     };
     const deepQuery = (root, sel) => {
-      for (const ch of (root.children || [])) {
+      for (const ch of root.children || []) {
         if (matchClasses(ch, sel)) return ch;
         const inner = deepQuery(ch, sel);
         if (inner) return inner;
@@ -1961,11 +2671,15 @@ test('上下文面板后台刷新与下拉展开不触发 scrollIntoView，scrol
     const origCreateElement = sandboxDoc.createElement.bind(sandboxDoc);
     sandboxDoc.createElement = (tag) => {
       const node = origCreateElement(tag);
-      node.scrollIntoView = (arg) => scrollIntoViewCalls.push({ tag: node.tagName, cls: node.className, arg });
+      node.scrollIntoView = (arg) =>
+        scrollIntoViewCalls.push({ tag: node.tagName, cls: node.className, arg });
       node.focus = (opts) => focusCalls.push({ tag: node.tagName, cls: node.className, opts });
       node.querySelector = (sel) => deepQuery(node, sel);
       node.getBoundingClientRect = () => {
-        if (String(node.className || '').includes('ag-dropdown-item') && String(node.className || '').includes('is-selected')) {
+        if (
+          String(node.className || '').includes('ag-dropdown-item') &&
+          String(node.className || '').includes('is-selected')
+        ) {
           return { top: 320, bottom: 348, height: 28, left: 0, right: 300, width: 300 };
         }
         if (String(node.className || '').includes('ag-dropdown-search-wrap')) {
@@ -1984,8 +2698,22 @@ test('上下文面板后台刷新与下拉展开不触发 scrollIntoView，scrol
     const modelList = h.elements.get('ctx-model-list');
     const viewQuota = h.elements.get('view-quota');
     trigger.focus = (opts) => focusCalls.push({ id: 'trigger', opts });
-    trigger.getBoundingClientRect = () => ({ top: 120, bottom: 148, height: 28, left: 10, right: 200, width: 190 });
-    menu.getBoundingClientRect = () => ({ top: 100, bottom: 260, height: 160, left: 0, right: 300, width: 300 });
+    trigger.getBoundingClientRect = () => ({
+      top: 120,
+      bottom: 148,
+      height: 28,
+      left: 10,
+      right: 200,
+      width: 190
+    });
+    menu.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 260,
+      height: 160,
+      left: 0,
+      right: 300,
+      width: 300
+    });
     menu.querySelector = (sel) => deepQuery(menu, sel);
     menu.scrollTop = 0;
 
@@ -1997,16 +2725,24 @@ test('上下文面板后台刷新与下拉展开不触发 scrollIntoView，scrol
     };
 
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen (High)',
+        modelId: 'MODEL_PLACEHOLDER_M28',
+        actual: 1000,
+        budget: 256000
+      },
       userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
     );
     api.setContextScopeModeForTest('per_model');
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_scroll_guard',
-      fetchedAtMs: nowMs,
-      userStatusRes,
-      quotaSummaryRes
-    }, nowMs);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_scroll_guard',
+        fetchedAtMs: nowMs,
+        userStatusRes,
+        quotaSummaryRes
+      },
+      nowMs
+    );
     api.switchContextTabForTest('models');
     panel.hidden = false;
     panel.scrollTop = 640;
@@ -2019,22 +2755,35 @@ test('上下文面板后台刷新与下拉展开不触发 scrollIntoView，scrol
     for (let i = 1; i <= 4; i++) {
       const nextSummary = JSON.parse(JSON.stringify(quotaSummaryRes));
       nextSummary.response.groups[0].buckets[0].remainingFraction = Math.max(0.1, 0.85 - i * 0.1);
-      api.setQuotaSnapshotForTest({
-        accountScopeKey: 'acct_scroll_guard',
-        fetchedAtMs: nowMs + i * 1000,
-        userStatusRes,
-        quotaSummaryRes: nextSummary
-      }, nowMs + i * 1000);
+      api.setQuotaSnapshotForTest(
+        {
+          accountScopeKey: 'acct_scroll_guard',
+          fetchedAtMs: nowMs + i * 1000,
+          userStatusRes,
+          quotaSummaryRes: nextSummary
+        },
+        nowMs + i * 1000
+      );
       api.ensureAlive?.();
       await h.flush();
     }
 
-    const bgDropdownTimers = h.scheduledTimeouts.slice(timersBeforeBg).filter(t => !t.cleared && (t.ms === 30 || t.ms === 50));
-    assert.equal(bgDropdownTimers.length, 0, '下拉菜单关闭时的后台刷新不得调度 30ms/50ms 滚动与聚焦定时器');
+    const bgDropdownTimers = h.scheduledTimeouts
+      .slice(timersBeforeBg)
+      .filter((t) => !t.cleared && (t.ms === 30 || t.ms === 50));
+    assert.equal(
+      bgDropdownTimers.length,
+      0,
+      '下拉菜单关闭时的后台刷新不得调度 30ms/50ms 滚动与聚焦定时器'
+    );
     assert.equal(scrollIntoViewCalls.length, 0, '后台数据与额度刷新绝不得调用 scrollIntoView');
     assert.equal(panel.scrollTop, 640, '后台刷新跨过定时器后外层 panel.scrollTop 必须保持在底部');
     assert.equal(modelList.scrollTop, 95, '后台刷新后模型列表 scrollTop 不应重置');
-    assert.equal(listReplaceCount, listReplacesAfterInit, '模型列表结构未变时不得重复 replaceChildren');
+    assert.equal(
+      listReplaceCount,
+      listReplacesAfterInit,
+      '模型列表结构未变时不得重复 replaceChildren'
+    );
     assert.equal(viewQuota.scrollTop, 320, '额度看板 view-quota scrollTop 必须保持不变');
 
     const timersBeforeOpen = h.scheduledTimeouts.length;
@@ -2048,14 +2797,20 @@ test('上下文面板后台刷新与下拉展开不触发 scrollIntoView，scrol
     assert.equal(panel.scrollTop, 640, '展开下拉菜单不得回弹或改写外层 panel.scrollTop');
     assert.ok(menu.scrollTop > 0, '选中项超出可视区时应仅滚动下拉菜单自身 scrollTop');
     assert.ok(
-      focusCalls.some(c => String(c.cls || '').includes('ag-dropdown-search-input') && c.opts && c.opts.preventScroll === true),
+      focusCalls.some(
+        (c) =>
+          String(c.cls || '').includes('ag-dropdown-search-input') &&
+          c.opts &&
+          c.opts.preventScroll === true
+      ),
       '展开后搜索框聚焦必须携带 { preventScroll: true }'
     );
   } finally {
-    try { h.sandbox.__AGContextMeter.dispose(); } catch { }
+    try {
+      h.sandbox.__AGContextMeter.dispose();
+    } catch {}
   }
 });
-
 
 test('g1-ultra-tier 搭配 TEAMS_TIER_PRO 与 allowedTiers/New 角标不得误判为无权限', () => {
   const nowIso = '2026-11-16T02:32:00Z';
@@ -2105,8 +2860,18 @@ test('g1-ultra-tier 搭配 TEAMS_TIER_PRO 与 allowedTiers/New 角标不得误�
           displayName: 'Gemini Models',
           description: 'Models within this group: Gemini 4 Hydrogen',
           buckets: [
-            { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.942896, resetTime: future5hIso },
-            { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.9264349, resetTime: futureWeekIso }
+            {
+              bucketId: 'gemini-5h',
+              window: '5h',
+              remainingFraction: 0.942896,
+              resetTime: future5hIso
+            },
+            {
+              bucketId: 'gemini-weekly',
+              window: 'weekly',
+              remainingFraction: 0.9264349,
+              resetTime: futureWeekIso
+            }
           ]
         },
         {
@@ -2134,8 +2899,8 @@ test('g1-ultra-tier 搭配 TEAMS_TIER_PRO 与 allowedTiers/New 角标不得误�
 
   assert.equal(snap.activeStatus, 'available');
   assert.equal(snap.badge.text, '93%');
-  const geminiPool = snap.pools.find(p => p.poolKey === 'shared_gemini_main');
-  const claudePool = snap.pools.find(p => p.poolKey === 'shared_3p_pool');
+  const geminiPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_main');
+  const claudePool = snap.pools.find((p) => p.poolKey === 'shared_3p_pool');
   assert.equal(geminiPool?.noPermission, false);
   assert.equal(claudePool?.noPermission, false);
   assert.equal(geminiPool?.models[0]?.noPermission, false);
@@ -2156,7 +2921,9 @@ test('g1-ultra-tier 搭配 TEAMS_TIER_PRO 与 allowedTiers/New 角标不得误�
 });
 
 test('全矩阵回归：Carbon/Hydrogen/Sonnet 权限校验、同账号缓存与切号隔离、三端一致性、首次桥接缺失与待重启边界', async () => {
-  const pkgVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+  const pkgVersion = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')
+  ).version;
   const nowMs = Date.now();
   const future5hIso = new Date(nowMs + 3 * 3600000).toISOString();
   const futureWeekIso = new Date(nowMs + 4 * 86400000).toISOString();
@@ -2177,7 +2944,11 @@ test('全矩阵回归：Carbon/Hydrogen/Sonnet 权限校验、同账号缓存与
     tierId: 'g1-ultra-tier',
     teamsTier: 'TEAMS_TIER_PRO'
   });
-  assert.equal(availFromSanitized.noPermission, true, '服务端 disabled=true 即使带 90% 额度与匹配套餐也不得放行');
+  assert.equal(
+    availFromSanitized.noPermission,
+    true,
+    '服务端 disabled=true 即使带 90% 额度与匹配套餐也不得放行'
+  );
   assert.equal(availFromSanitized.reason, '当前套餐无权访问该模型');
 
   collector.resetQuotaHostCacheForTest();
@@ -2256,19 +3027,25 @@ test('全矩阵回归：Carbon/Hydrogen/Sonnet 权限校验、同账号缓存与
           groupId: 'carbon',
           displayName: 'Gemini 4 Carbon',
           description: 'Models within this group: Gemini 4 Carbon',
-          buckets: [{ bucketId: 'carbon-5h', window: '5h', remainingFraction: 0.86, resetTime: future5hIso }]
+          buckets: [
+            { bucketId: 'carbon-5h', window: '5h', remainingFraction: 0.86, resetTime: future5hIso }
+          ]
         },
         {
           groupId: 'gemini',
           displayName: 'Gemini Models',
           description: 'Models within this group: Gemini 4 Hydrogen',
-          buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.94, resetTime: future5hIso }]
+          buckets: [
+            { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.94, resetTime: future5hIso }
+          ]
         },
         {
           groupId: '3p',
           displayName: 'Claude and GPT models',
           description: 'Models within this group: Claude Sonnet 5.5',
-          buckets: [{ bucketId: '3p-5h', window: '5h', remainingFraction: 0, resetTime: futureWeekIso }]
+          buckets: [
+            { bucketId: '3p-5h', window: '5h', remainingFraction: 0, resetTime: futureWeekIso }
+          ]
         }
       ]
     }
@@ -2289,37 +3066,62 @@ test('全矩阵回归：Carbon/Hydrogen/Sonnet 权限校验、同账号缓存与
     }
   });
 
-  const resUltra = await collector.fetchQuotaSnapshotFromHost({ connect: mockConnect, nowMs, currentModel: 'MODEL_PLACEHOLDER_M670' });
+  const resUltra = await collector.fetchQuotaSnapshotFromHost({
+    connect: mockConnect,
+    nowMs,
+    currentModel: 'MODEL_PLACEHOLDER_M670'
+  });
   assert.equal(resUltra.ok, true);
   assert.equal(resUltra.collectorVersion, pkgVersion);
   assert.equal(resUltra.planTierSummary.teamsTier, 'TEAMS_TIER_PRO');
   assert.equal(resUltra.snapshot.activeStatus, 'available');
   assert.equal(resUltra.snapshot.badge.text, '86%');
-  const carbonPool = resUltra.snapshot.pools.find(p => p.poolKey === 'shared_gemini_carbon');
-  const hydroPool = resUltra.snapshot.pools.find(p => p.poolKey === 'shared_gemini_main');
-  const sonnetPool = resUltra.snapshot.pools.find(p => p.poolKey === 'shared_3p_pool');
+  const carbonPool = resUltra.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_carbon');
+  const hydroPool = resUltra.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_main');
+  const sonnetPool = resUltra.snapshot.pools.find((p) => p.poolKey === 'shared_3p_pool');
   assert.equal(carbonPool?.noPermission, false);
   assert.equal(hydroPool?.noPermission, false);
   assert.equal(sonnetPool?.noPermission, false);
   assert.equal(sonnetPool?.status, 'exhausted');
 
   callIndex = 1;
-  const resCached = await collector.fetchQuotaSnapshotFromHost({ connect: mockConnect, nowMs: nowMs + 5000 });
+  const resCached = await collector.fetchQuotaSnapshotFromHost({
+    connect: mockConnect,
+    nowMs: nowMs + 5000
+  });
   assert.equal(resCached.ok, true);
-  assert.equal(resCached.snapshot.pools.find(p => p.poolKey === 'shared_gemini_carbon')?.noPermission, false);
+  assert.equal(
+    resCached.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_carbon')?.noPermission,
+    false
+  );
 
-  const resStale = await collector.fetchQuotaSnapshotFromHost({ connect: mockConnect, force: true, nowMs: nowMs + 20000 });
+  const resStale = await collector.fetchQuotaSnapshotFromHost({
+    connect: mockConnect,
+    force: true,
+    nowMs: nowMs + 20000
+  });
   assert.equal(resStale.ok, false);
   assert.equal(resStale.errorKind, 'timeout');
   assert.equal(resStale.snapshot.syncState, 'stale');
 
   callIndex = 2;
-  const resFree = await collector.fetchQuotaSnapshotFromHost({ connect: mockConnect, force: true, nowMs: nowMs + 30000, currentModel: 'MODEL_PLACEHOLDER_M670' });
+  const resFree = await collector.fetchQuotaSnapshotFromHost({
+    connect: mockConnect,
+    force: true,
+    nowMs: nowMs + 30000,
+    currentModel: 'MODEL_PLACEHOLDER_M670'
+  });
   assert.equal(resFree.ok, true);
   assert.equal(resFree.accountSwitched, true);
   assert.equal(resFree.snapshot.activeStatus, 'no_permission');
-  assert.equal(resFree.snapshot.pools.find(p => p.poolKey === 'shared_gemini_carbon')?.noPermission, true);
-  assert.equal(resFree.snapshot.pools.find(p => p.poolKey === 'shared_gemini_main')?.noPermission, true);
+  assert.equal(
+    resFree.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_carbon')?.noPermission,
+    true
+  );
+  assert.equal(
+    resFree.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_main')?.noPermission,
+    true
+  );
   collector.resetQuotaHostCacheForTest();
 
   const h = createQuotaRendererHarness();
@@ -2330,7 +3132,12 @@ test('全矩阵回归：Carbon/Hydrogen/Sonnet 权限校验、同账号缓存与
     await h.flush();
     const api = h.sandbox.__AGContextMeter;
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Carbon (XHigh)', modelId: 'MODEL_PLACEHOLDER_M670', actual: 1000, budget: 256000 },
+      {
+        model: 'Gemini 4 Carbon (XHigh)',
+        modelId: 'MODEL_PLACEHOLDER_M670',
+        actual: 1000,
+        budget: 256000
+      },
       resUltra.cascadeModelConfigs
     );
     api.switchContextTabForTest('models');
@@ -2338,24 +3145,32 @@ test('全矩阵回归：Carbon/Hydrogen/Sonnet 权限校验、同账号缓存与
     await h.flush();
 
     const listEl = h.elements.get('ctx-model-list');
-    const findChipByPart = part => {
-      for (const grp of (listEl.children || [])) {
+    const findChipByPart = (part) => {
+      for (const grp of listEl.children || []) {
         for (const row of (grp.children || []).slice(1)) {
-          const left = (row.children || []).find(c => c.className === 'ctx-product-row-left');
+          const left = (row.children || []).find((c) => c.className === 'ctx-product-row-left');
           const nameText = String((left?.children || [])[0]?.textContent || '').toLowerCase();
           if (nameText.includes(part.toLowerCase())) {
-            const right = (row.children || []).find(c => c.className === 'ctx-product-row-right');
-            return (right?.children || []).find(c => String(c.className || '').includes('ctx-model-quota-chip'));
+            const right = (row.children || []).find((c) => c.className === 'ctx-product-row-right');
+            return (right?.children || []).find((c) =>
+              String(c.className || '').includes('ctx-model-quota-chip')
+            );
           }
         }
       }
       return null;
     };
-    const chipVal = chip => String((chip?.children || []).find(c => c.className === 'ctx-model-quota-val')?.textContent || '');
+    const chipVal = (chip) =>
+      String(
+        (chip?.children || []).find((c) => c.className === 'ctx-model-quota-val')?.textContent || ''
+      );
 
     assert.equal(h.elements.get('quota-badge-val').textContent, '86%');
     assert.equal(h.elements.get('quota-cur-status').getAttribute('data-lamp'), 'available');
-    assert.match(String(h.elements.get('quota-cur-status').getAttribute('aria-label') || ''), /^正常可用/);
+    assert.match(
+      String(h.elements.get('quota-cur-status').getAttribute('aria-label') || ''),
+      /^正常可用/
+    );
     assert.equal(h.elements.get('quota-banner').hidden, true);
     assert.equal(h.elements.get('btn-quota-banner-restart').hidden, true);
     assert.equal(chipVal(findChipByPart('carbon')), '86%');
@@ -2367,10 +3182,17 @@ test('全矩阵回归：Carbon/Hydrogen/Sonnet 权限校验、同账号缓存与
     await h.flush();
     assert.equal(h.elements.get('quota-badge-val').textContent, '无权限');
     assert.equal(h.elements.get('quota-cur-status').getAttribute('data-lamp'), 'no_permission');
-    assert.match(String(h.elements.get('quota-cur-status').getAttribute('aria-label') || ''), /^权限不足/);
+    assert.match(
+      String(h.elements.get('quota-cur-status').getAttribute('aria-label') || ''),
+      /^权限不足/
+    );
     assert.equal(chipVal(findChipByPart('carbon')), '无权限');
     assert.equal(chipVal(findChipByPart('hydrogen')), '无权限');
-    assert.equal(h.elements.get('quota-banner').hidden, true, '版本已对齐且无待重启时，权限不足不得靠重启提示掩盖');
+    assert.equal(
+      h.elements.get('quota-banner').hidden,
+      true,
+      '版本已对齐且无待重启时，权限不足不得靠重启提示掩盖'
+    );
     assert.equal(h.elements.get('btn-quota-banner-restart').hidden, true);
 
     api.setPendingUpdateRestartForTest(true);
@@ -2395,10 +3217,11 @@ test('全矩阵回归：Carbon/Hydrogen/Sonnet 权限校验、同账号缓存与
     assert.equal(h.elements.get('btn-quota-banner-retry').hidden, true);
     assert.match(h.elements.get('quota-banner-text').textContent, /桥接尚未加载|重启/);
   } finally {
-    try { h.sandbox.__AGContextMeter.dispose(); } catch { }
+    try {
+      h.sandbox.__AGContextMeter.dispose();
+    } catch {}
   }
 });
-
 
 test('安装与热加载桥接核验：live-host 版本元数据、cli.js 不重复热注入且识别 getQuota 桥接', () => {
   const cliSrc = fs.readFileSync(path.join(__dirname, '..', 'cli.js'), 'utf8');
@@ -2407,11 +3230,20 @@ test('安装与热加载桥接核验：live-host 版本元数据、cli.js 不重
   assert.match(liveHostSrc, /version:\s*PROJECT_VERSION/);
   assert.match(liveHostSrc, /hasQuota:\s*true/);
   assert.match(cliSrc, /hasQuotaIpcBridge:\s*Boolean\(window\.contextMeterAPI\?\.getQuota\)/);
-  assert.match(cliSrc, /info\.hasQuota\s*&&\s*\(!currentPkgVersion\s*\|\|\s*info\.version\s*===\s*currentPkgVersion\)/);
+  assert.match(
+    cliSrc,
+    /info\.hasQuota\s*&&\s*\(!currentPkgVersion\s*\|\|\s*info\.version\s*===\s*currentPkgVersion\)/
+  );
 
-  const installSectionMatch = cliSrc.match(/if \(cmd === 'install'\) \{([\s\S]*?)\} else if \(cmd === 'live'\)/);
+  const installSectionMatch = cliSrc.match(
+    /if \(cmd === 'install'\) \{([\s\S]*?)\} else if \(cmd === 'live'\)/
+  );
   assert.ok(installSectionMatch);
-  assert.equal((installSectionMatch[1].match(/tryHotInject\(/g) || []).length, 0, 'cli.js install 分支不得重复触发第二次 tryHotInject');
+  assert.equal(
+    (installSectionMatch[1].match(/tryHotInject\(/g) || []).length,
+    0,
+    'cli.js install 分支不得重复触发第二次 tryHotInject'
+  );
 });
 
 test('跨平台 HTTP+HTTPS 多窗口 origin 隔离、系统代理免疫及非法端口/非回环拦截', async (t) => {
@@ -2424,7 +3256,12 @@ test('跨平台 HTTP+HTTPS 多窗口 origin 隔离、系统代理免疫及非法
   const spkiDer = publicKey.export({ type: 'spki', format: 'der' });
   const derLen = (n) => (n < 128 ? Buffer.from([n]) : Buffer.from([0x81, n]));
   const tlv = (tag, body) => {
-    const lb = body.length < 128 ? Buffer.from([body.length]) : (body.length < 256 ? Buffer.from([0x81, body.length]) : Buffer.from([0x82, body.length >> 8, body.length & 0xff]));
+    const lb =
+      body.length < 128
+        ? Buffer.from([body.length])
+        : body.length < 256
+          ? Buffer.from([0x81, body.length])
+          : Buffer.from([0x82, body.length >> 8, body.length & 0xff]);
     return Buffer.concat([Buffer.from([tag]), lb, body]);
   };
   const seq = (...xs) => tlv(0x30, Buffer.concat(xs));
@@ -2438,19 +3275,45 @@ test('跨平台 HTTP+HTTPS 多窗口 origin 隔离、系统代理免疫及非法
     }
     return tlv(0x06, Buffer.from(out));
   };
-  const utc = (d) => tlv(0x17, Buffer.from(
-    String(d.getUTCFullYear()).slice(-2) +
-    String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0') +
-    String(d.getUTCHours()).padStart(2, '0') + String(d.getUTCMinutes()).padStart(2, '0') + String(d.getUTCSeconds()).padStart(2, '0') + 'Z',
-    'ascii'
-  ));
+  const utc = (d) =>
+    tlv(
+      0x17,
+      Buffer.from(
+        String(d.getUTCFullYear()).slice(-2) +
+          String(d.getUTCMonth() + 1).padStart(2, '0') +
+          String(d.getUTCDate()).padStart(2, '0') +
+          String(d.getUTCHours()).padStart(2, '0') +
+          String(d.getUTCMinutes()).padStart(2, '0') +
+          String(d.getUTCSeconds()).padStart(2, '0') +
+          'Z',
+        'ascii'
+      )
+    );
   const shaAlg = seq(oid([1, 2, 840, 113549, 1, 1, 11]), Buffer.from([0x05, 0x00]));
   const name = seq(tlv(0x31, seq(oid([2, 5, 4, 3]), tlv(0x0c, Buffer.from('localhost', 'utf8')))));
-  const sanExt = seq(oid([2, 5, 29, 17]), tlv(0x04, seq(tlv(0x82, Buffer.from('localhost', 'ascii')), tlv(0x87, Buffer.from([127, 0, 0, 1])))));
-  const tbs = seq(tlv(0xa0, tlv(0x02, Buffer.from([2]))), tlv(0x02, Buffer.from([1])), shaAlg, name, seq(utc(new Date()), utc(new Date(Date.now() + 86400000))), name, spkiDer, tlv(0xa3, seq(sanExt)));
+  const sanExt = seq(
+    oid([2, 5, 29, 17]),
+    tlv(
+      0x04,
+      seq(tlv(0x82, Buffer.from('localhost', 'ascii')), tlv(0x87, Buffer.from([127, 0, 0, 1])))
+    )
+  );
+  const tbs = seq(
+    tlv(0xa0, tlv(0x02, Buffer.from([2]))),
+    tlv(0x02, Buffer.from([1])),
+    shaAlg,
+    name,
+    seq(utc(new Date()), utc(new Date(Date.now() + 86400000))),
+    name,
+    spkiDer,
+    tlv(0xa3, seq(sanExt))
+  );
   const sig = crypto.createSign('RSA-SHA256').update(tbs).sign(privateKey);
   const certDer = seq(tbs, shaAlg, tlv(0x03, Buffer.concat([Buffer.from([0]), sig])));
-  const certPem = `-----BEGIN CERTIFICATE-----\n${certDer.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`;
+  const certPem = `-----BEGIN CERTIFICATE-----\n${certDer
+    .toString('base64')
+    .match(/.{1,64}/g)
+    .join('\n')}\n-----END CERTIFICATE-----\n`;
   const keyPem = privateKey.export({ type: 'pkcs8', format: 'pem' });
 
   const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-quota-multiwin-'));
@@ -2462,11 +3325,13 @@ test('跨平台 HTTP+HTTPS 多窗口 origin 隔离、系统代理免疫及非法
   let originB = '';
   const srvA = http.createServer((req, res) => {
     if (req.url === '/json/list') {
-      res.end(JSON.stringify([
-        { type: 'page', url: originA + '/c/conv-a' },
-        { type: 'page', url: originB + '/c/conv-b' },
-        { type: 'page', url: 'https://evil.example.com/c/ignore' }
-      ]));
+      res.end(
+        JSON.stringify([
+          { type: 'page', url: originA + '/c/conv-a' },
+          { type: 'page', url: originB + '/c/conv-b' },
+          { type: 'page', url: 'https://evil.example.com/c/ignore' }
+        ])
+      );
     } else if (req.url === '/') {
       res.end('<script>window.__APP_CONFIG__ = {"csrfToken":"csrf-win-a"};</script>');
     } else if (req.url.endsWith('/GetUserStatus')) {
@@ -2476,8 +3341,8 @@ test('跨平台 HTTP+HTTPS 多窗口 origin 隔离、系统代理免疫及非法
       res.end(JSON.stringify({ response: { groups: [] } }));
     }
   });
-  await new Promise(r => srvA.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => srvA.close(r)));
+  await new Promise((r) => srvA.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => srvA.close(r)));
   originA = `http://127.0.0.1:${srvA.address().port}`;
 
   const srvB = https.createServer({ key: keyPem, cert: certPem }, (req, res) => {
@@ -2490,11 +3355,14 @@ test('跨平台 HTTP+HTTPS 多窗口 origin 隔离、系统代理免疫及非法
       res.end(JSON.stringify({ response: { groups: [] } }));
     }
   });
-  await new Promise(r => srvB.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => srvB.close(r)));
+  await new Promise((r) => srvB.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => srvB.close(r)));
   originB = `https://127.0.0.1:${srvB.address().port}`;
 
-  fs.writeFileSync(path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'), `${srvA.address().port}\n/devtools/browser/test\n`);
+  fs.writeFileSync(
+    path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'),
+    `${srvA.address().port}\n/devtools/browser/test\n`
+  );
 
   const prevHttpProxy = process.env.HTTP_PROXY;
   const prevHttpsProxy = process.env.HTTPS_PROXY;
@@ -2503,9 +3371,12 @@ test('跨平台 HTTP+HTTPS 多窗口 origin 隔离、系统代理免疫及非法
   process.env.HTTPS_PROXY = 'http://127.0.0.1:1';
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
   t.after(() => {
-    if (prevHttpProxy === undefined) delete process.env.HTTP_PROXY; else process.env.HTTP_PROXY = prevHttpProxy;
-    if (prevHttpsProxy === undefined) delete process.env.HTTPS_PROXY; else process.env.HTTPS_PROXY = prevHttpsProxy;
-    if (prevRejectTls === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED; else process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevRejectTls;
+    if (prevHttpProxy === undefined) delete process.env.HTTP_PROXY;
+    else process.env.HTTP_PROXY = prevHttpProxy;
+    if (prevHttpsProxy === undefined) delete process.env.HTTPS_PROXY;
+    else process.env.HTTPS_PROXY = prevHttpsProxy;
+    if (prevRejectTls === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+    else process.env.NODE_TLS_REJECT_UNAUTHORIZED = prevRejectTls;
   });
 
   const resA = await collector.fetchQuotaSnapshotFromHost({
@@ -2529,8 +3400,14 @@ test('跨平台 HTTP+HTTPS 多窗口 origin 隔离、系统代理免疫及非法
   const multiConn = await connectLocalApi({ appDataDir });
   assert.deepEqual(multiConn.origins, [originA, originB]);
 
-  await assert.rejects(() => connectLocalApi({ appDataDir, origin: 'https://evil.example.com:8443' }), /非法的本机回环页面地址/);
-  await assert.rejects(() => connectLocalApi({ appDataDir, origin: 'http://127.0.0.1:70000' }), /非法的本机回环页面地址/);
+  await assert.rejects(
+    () => connectLocalApi({ appDataDir, origin: 'https://evil.example.com:8443' }),
+    /非法的本机回环页面地址/
+  );
+  await assert.rejects(
+    () => connectLocalApi({ appDataDir, origin: 'http://127.0.0.1:70000' }),
+    /非法的本机回环页面地址/
+  );
 });
 
 test('隔离额度请求遇到窗口未就绪、CSRF 缺失及 401/403 鉴权失败时准确报错且不误报耗尽/无权限', async (t) => {
@@ -2549,10 +3426,13 @@ test('隔离额度请求遇到窗口未就绪、CSRF 缺失及 401/403 鉴权失
       res.end('<html><body>loading...</body></html>');
     }
   });
-  await new Promise(r => srvNotReady.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => srvNotReady.close(r)));
+  await new Promise((r) => srvNotReady.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => srvNotReady.close(r)));
   originNotReady = `http://127.0.0.1:${srvNotReady.address().port}`;
-  fs.writeFileSync(path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'), `${srvNotReady.address().port}\n/devtools/browser/1\n`);
+  fs.writeFileSync(
+    path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'),
+    `${srvNotReady.address().port}\n/devtools/browser/1\n`
+  );
 
   const notReadyRes = await collector.fetchQuotaSnapshotFromHost({
     force: true,
@@ -2573,8 +3453,8 @@ test('隔离额度请求遇到窗口未就绪、CSRF 缺失及 401/403 鉴权失
       res.end('<script>window.__APP_CONFIG__ = {};</script>');
     }
   });
-  await new Promise(r => srvNoCsrf.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => srvNoCsrf.close(r)));
+  await new Promise((r) => srvNoCsrf.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => srvNoCsrf.close(r)));
   originNoCsrf = `http://127.0.0.1:${srvNoCsrf.address().port}`;
 
   const noCsrfRes = await collector.fetchQuotaSnapshotFromHost({
@@ -2597,8 +3477,8 @@ test('隔离额度请求遇到窗口未就绪、CSRF 缺失及 401/403 鉴权失
       res.end('HTTP 403 Forbidden');
     }
   });
-  await new Promise(r => srv403.listen(0, '127.0.0.1', r));
-  t.after(() => new Promise(r => srv403.close(r)));
+  await new Promise((r) => srv403.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => srv403.close(r)));
   origin403 = `http://127.0.0.1:${srv403.address().port}`;
 
   const authFailRes = await collector.fetchQuotaSnapshotFromHost({
@@ -2628,13 +3508,42 @@ test('Antigravity v2.33 合并 Gemini 池与 Gemini 4 Neon / Orchestrator (Neon)
   const futureWeekIso = '2026-11-26T05:09:00Z';
 
   const v233Configs = [
-    { label: 'Gemini 4 Neon (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M701' }, quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso } },
-    { label: 'Gemini 4 Neon (Low)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M702' }, quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso } },
-    { label: 'Gemini 4 Hydrogen (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' }, quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso } },
-    { label: 'Orchestrator (Neon)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M705' }, quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso } },
-    { label: 'Orchestrator (Argon)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M668' }, modelId: 'gemini-pro-orchestrator-g1-pro', quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso } },
-    { label: 'Gemini 3.8 Flash (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M39' }, quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso } },
-    { label: 'Claude Opus 5.5 (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M41' }, quotaInfo: { remainingFraction: 1.0, resetTime: futureWeekIso } }
+    {
+      label: 'Gemini 4 Neon (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M701' },
+      quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso }
+    },
+    {
+      label: 'Gemini 4 Neon (Low)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M702' },
+      quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso }
+    },
+    {
+      label: 'Gemini 4 Hydrogen (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' },
+      quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso }
+    },
+    {
+      label: 'Orchestrator (Neon)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M705' },
+      quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso }
+    },
+    {
+      label: 'Orchestrator (Argon)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M668' },
+      modelId: 'gemini-pro-orchestrator-g1-pro',
+      quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso }
+    },
+    {
+      label: 'Gemini 3.8 Flash (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M39' },
+      quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso }
+    },
+    {
+      label: 'Claude Opus 5.5 (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M41' },
+      quotaInfo: { remainingFraction: 1.0, resetTime: futureWeekIso }
+    }
   ];
 
   const v233Summary = {
@@ -2643,9 +3552,15 @@ test('Antigravity v2.33 合并 Gemini 池与 Gemini 4 Neon / Orchestrator (Neon)
         {
           groupId: 'gemini',
           displayName: 'Gemini Models',
-          description: 'Models within this group: Gemini 4 Neon, Gemini 4 Hydrogen, Orchestrator (Neon), Orchestrator (Argon), Gemini 3.8 Flash',
+          description:
+            'Models within this group: Gemini 4 Neon, Gemini 4 Hydrogen, Orchestrator (Neon), Orchestrator (Argon), Gemini 3.8 Flash',
           buckets: [
-            { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.81, resetTime: futureWeekIso },
+            {
+              bucketId: 'gemini-weekly',
+              window: 'weekly',
+              remainingFraction: 0.81,
+              resetTime: futureWeekIso
+            },
             { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.95, resetTime: future5hIso }
           ]
         },
@@ -2654,7 +3569,12 @@ test('Antigravity v2.33 合并 Gemini 池与 Gemini 4 Neon / Orchestrator (Neon)
           displayName: 'Claude & GPT',
           description: 'Models within this group: Claude Opus 5.5',
           buckets: [
-            { bucketId: '3p-weekly', window: 'weekly', remainingFraction: 1.0, resetTime: futureWeekIso }
+            {
+              bucketId: '3p-weekly',
+              window: 'weekly',
+              remainingFraction: 1.0,
+              resetTime: futureWeekIso
+            }
           ]
         }
       ]
@@ -2668,7 +3588,7 @@ test('Antigravity v2.33 合并 Gemini 池与 Gemini 4 Neon / Orchestrator (Neon)
     fetchMeta: { fetchedAtMs: nowMs },
     nowMs
   });
-  const geminiPool = snap.pools.find(p => p.poolKey === 'shared_gemini_main');
+  const geminiPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_main');
   assert.ok(geminiPool, '合并后的 Gemini 池应保持 shared_gemini_main 键名');
   assert.equal(snap.activeStatus, 'available');
   assert.equal(snap.badge.text, '81%');
@@ -2677,7 +3597,11 @@ test('Antigravity v2.33 合并 Gemini 池与 Gemini 4 Neon / Orchestrator (Neon)
   const snapByLabel = core.buildModelQuotaSnapshot({
     cascadeModelConfigs: [
       ...v233Configs,
-      { label: 'Gemini 4 Krypton (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M990' }, quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso } }
+      {
+        label: 'Gemini 4 Krypton (High)',
+        modelOrAlias: { model: 'MODEL_PLACEHOLDER_M990' },
+        quotaInfo: { remainingFraction: 0.81, resetTime: futureWeekIso }
+      }
     ],
     quotaSummaryRes: {
       response: {
@@ -2721,16 +3645,22 @@ test('Antigravity v2.33 合并 Gemini 池与 Gemini 4 Neon / Orchestrator (Neon)
     await h.flush();
     const api = h.sandbox.__AGContextMeter;
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Neon (High)', modelId: 'gemini-4-neon-high', actual: 18000, budget: 256000 },
+      {
+        model: 'Gemini 4 Neon (High)',
+        modelId: 'gemini-4-neon-high',
+        actual: 18000,
+        budget: 256000
+      },
       v233Configs
     );
     await h.flush();
     assert.equal(h.elements.get('quota-badge-val').textContent, '81%');
   } finally {
-    try { h.sandbox.__AGContextMeter.dispose(); } catch { }
+    try {
+      h.sandbox.__AGContextMeter.dispose();
+    } catch {}
   }
 });
-
 
 test('共享额度池随 5h/weekly 窗口切换同步更新状态与手动刷新排队强制执行', async () => {
   const nowIso = '2026-11-15T00:44:00Z';
@@ -2738,11 +3668,16 @@ test('共享额度池随 5h/weekly 窗口切换同步更新状态与手动刷新
   const future5hIso = '2026-11-15T05:00:00Z';
   const futureWeekIso = '2026-11-18T22:00:00Z';
   const argonResetIso = '2026-11-21T11:48:00Z';
-  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(nowIso, future5hIso, futureWeekIso, argonResetIso);
+  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(
+    nowIso,
+    future5hIso,
+    futureWeekIso,
+    argonResetIso
+  );
 
   userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs[0].quotaInfo.remainingFraction = 0.05;
   quotaSummaryRes.response.groups[0].buckets[0].remainingFraction = 0.05;
-  quotaSummaryRes.response.groups[0].buckets[1].remainingFraction = 0.80;
+  quotaSummaryRes.response.groups[0].buckets[1].remainingFraction = 0.8;
 
   const h = createQuotaRendererHarness();
   try {
@@ -2758,7 +3693,13 @@ test('共享额度池随 5h/weekly 窗口切换同步更新状态与手动刷新
     while (h.quotaRequests.length > 0) {
       h.quotaRequests.shift().resolve({
         ok: true,
-        data: { ok: true, accountScopeKey: 'acct_alice', fetchedAtMs: nowMs, lastSuccessAtMs: nowMs, snapshot: snap }
+        data: {
+          ok: true,
+          accountScopeKey: 'acct_alice',
+          fetchedAtMs: nowMs,
+          lastSuccessAtMs: nowMs,
+          snapshot: snap
+        }
       });
     }
     await h.flush();
@@ -2766,12 +3707,16 @@ test('共享额度池随 5h/weekly 窗口切换同步更新状态与手动刷新
     const req0Count = h.quotaRequests.length;
     const silentPromise = api.refreshQuotaForTest(false, { manual: false, silent: true });
     const manualPromise = api.refreshQuotaForTest(true, { manual: true, skipScanFloor: true });
-    assert.equal(h.quotaRequests.length, req0Count + 2, '强刷必须跳过旧静默请求复用并立即发起独立请求');
+    assert.equal(
+      h.quotaRequests.length,
+      req0Count + 2,
+      '强刷必须跳过旧静默请求复用并立即发起独立请求'
+    );
     const queuedManualReq = h.quotaRequests[req0Count + 1];
     assert.equal(Boolean(queuedManualReq.opts?.force), true);
     const freshManualSummary = JSON.parse(JSON.stringify(quotaSummaryRes));
     freshManualSummary.response.groups[0].buckets[0].remainingFraction = 0.05;
-    freshManualSummary.response.groups[0].buckets[1].remainingFraction = 0.80;
+    freshManualSummary.response.groups[0].buckets[1].remainingFraction = 0.8;
     const freshSnap = core.buildModelQuotaSnapshot({
       userStatusRes,
       quotaSummaryRes: freshManualSummary,
@@ -2781,7 +3726,13 @@ test('共享额度池随 5h/weekly 窗口切换同步更新状态与手动刷新
     });
     queuedManualReq.resolve({
       ok: true,
-      data: { ok: true, accountScopeKey: 'acct_alice', fetchedAtMs: nowMs + 500, lastSuccessAtMs: nowMs + 500, snapshot: freshSnap }
+      data: {
+        ok: true,
+        accountScopeKey: 'acct_alice',
+        fetchedAtMs: nowMs + 500,
+        lastSuccessAtMs: nowMs + 500,
+        snapshot: freshSnap
+      }
     });
     await manualPromise;
     const staleSummary = JSON.parse(JSON.stringify(quotaSummaryRes));
@@ -2795,23 +3746,31 @@ test('共享额度池随 5h/weekly 窗口切换同步更新状态与手动刷新
     });
     h.quotaRequests[req0Count].resolve({
       ok: true,
-      data: { ok: true, accountScopeKey: 'acct_alice', fetchedAtMs: nowMs - 5000, lastSuccessAtMs: nowMs - 5000, snapshot: staleSnap }
+      data: {
+        ok: true,
+        accountScopeKey: 'acct_alice',
+        fetchedAtMs: nowMs - 5000,
+        lastSuccessAtMs: nowMs - 5000,
+        snapshot: staleSnap
+      }
     });
     await silentPromise;
 
     api.setQuotaBadgeWindowMode('5h', { persist: false });
     const view5h = api.getModelQuotaStateForTest(nowMs).view;
-    const pool5h = view5h.pools.find(p => p.poolKey === 'shared_gemini_main');
+    const pool5h = view5h.pools.find((p) => p.poolKey === 'shared_gemini_main');
     assert.equal(pool5h.status, 'low');
     assert.equal(pool5h.percentText, '5%');
 
     api.setQuotaBadgeWindowMode('weekly', { persist: false });
     const viewWeekly = api.getModelQuotaStateForTest(nowMs).view;
-    const poolWeekly = viewWeekly.pools.find(p => p.poolKey === 'shared_gemini_main');
+    const poolWeekly = viewWeekly.pools.find((p) => p.poolKey === 'shared_gemini_main');
     assert.equal(poolWeekly.percentText, '80%');
     assert.equal(poolWeekly.status, 'available');
   } finally {
-    try { h.sandbox.__AGContextMeter.dispose(); } catch { }
+    try {
+      h.sandbox.__AGContextMeter.dispose();
+    } catch {}
   }
 });
 
@@ -2828,101 +3787,111 @@ test('PR #64 回归：5h/weekly 用量统计防双倍重复、占位模型归池
   const recentIso1 = new Date(nowMs - 20 * 60000).toISOString();
   const recentIso2 = new Date(nowMs - 10 * 60000).toISOString();
   const olderIso = new Date(nowMs - 26 * 3600000).toISOString();
-  fs.writeFileSync(path.join(logsDir, 'transcript.jsonl'), [
-    JSON.stringify({
-      step_index: 2,
-      created_at: recentIso1,
-      input_tokens: 10000,
-      cache_read_tokens: 90000,
-      output_tokens: 2000
-    }),
-    JSON.stringify({
-      step_index: 4,
-      created_at: recentIso2,
-      input_tokens: 5000,
-      cache_read_tokens: 45000,
-      output_tokens: 1000
-    }),
-    JSON.stringify({
-      step_index: 1,
-      created_at: olderIso,
-      input_tokens: 20000,
-      cache_read_tokens: 80000,
-      output_tokens: 4000
-    })
-  ].join('\n') + '\n', 'utf8');
+  fs.writeFileSync(
+    path.join(logsDir, 'transcript.jsonl'),
+    [
+      JSON.stringify({
+        step_index: 2,
+        created_at: recentIso1,
+        input_tokens: 10000,
+        cache_read_tokens: 90000,
+        output_tokens: 2000
+      }),
+      JSON.stringify({
+        step_index: 4,
+        created_at: recentIso2,
+        input_tokens: 5000,
+        cache_read_tokens: 45000,
+        output_tokens: 1000
+      }),
+      JSON.stringify({
+        step_index: 1,
+        created_at: olderIso,
+        input_tokens: 20000,
+        cache_read_tokens: 80000,
+        output_tokens: 4000
+      })
+    ].join('\n') + '\n',
+    'utf8'
+  );
 
   const acctActiveKey = collector.buildAccountScopeKey('active@example.com');
 
-  collector.recordModelCalls([
-    {
-      callId: 'resp_live_h530_step2',
-      cascadeId: cid,
-      stepIndex: 2,
-      model: 'Gemini 4 Hydrogen (High)',
-      modelExactId: 'MODEL_PLACEHOLDER_M530',
-      modelLabel: 'Gemini 4 Hydrogen (High)',
-      inputTokens: 10000,
-      cacheReadTokens: 90000,
-      cacheTokens: 90000,
-      outputTokens: 2000,
-      totalTokens: 102000,
-      status: 'final',
-      created_at: recentIso1,
-      timestamp: Date.parse(recentIso1)
-    },
-    {
-      callId: 'resp_live_neon_step4',
-      cascadeId: cid,
-      stepIndex: 4,
-      model: 'Gemini 4 Neon (High)',
-      modelExactId: 'MODEL_PLACEHOLDER_M532',
-      modelLabel: 'Gemini 4 Neon (High)',
-      inputTokens: 5000,
-      cacheReadTokens: 45000,
-      cacheTokens: 45000,
-      outputTokens: 1000,
-      totalTokens: 51000,
-      status: 'final',
-      created_at: recentIso2,
-      timestamp: Date.parse(recentIso2)
-    },
-    {
-      callId: 'resp_live_orch_older',
-      cascadeId: cid,
-      stepIndex: 1,
-      model: 'Gemini 4 Hydrogen (Orchestrator)',
-      modelExactId: 'MODEL_PLACEHOLDER_M669',
-      modelLabel: 'Gemini 4 Hydrogen (Orchestrator)',
-      inputTokens: 20000,
-      cacheReadTokens: 80000,
-      cacheTokens: 80000,
-      outputTokens: 4000,
-      totalTokens: 104000,
-      status: 'final',
-      created_at: olderIso,
-      timestamp: Date.parse(olderIso)
-    }
-  ], { agDir: tmpAgDir, confirmedAccountEmail: 'active@example.com' });
+  collector.recordModelCalls(
+    [
+      {
+        callId: 'resp_live_h530_step2',
+        cascadeId: cid,
+        stepIndex: 2,
+        model: 'Gemini 4 Hydrogen (High)',
+        modelExactId: 'MODEL_PLACEHOLDER_M530',
+        modelLabel: 'Gemini 4 Hydrogen (High)',
+        inputTokens: 10000,
+        cacheReadTokens: 90000,
+        cacheTokens: 90000,
+        outputTokens: 2000,
+        totalTokens: 102000,
+        status: 'final',
+        created_at: recentIso1,
+        timestamp: Date.parse(recentIso1)
+      },
+      {
+        callId: 'resp_live_neon_step4',
+        cascadeId: cid,
+        stepIndex: 4,
+        model: 'Gemini 4 Neon (High)',
+        modelExactId: 'MODEL_PLACEHOLDER_M532',
+        modelLabel: 'Gemini 4 Neon (High)',
+        inputTokens: 5000,
+        cacheReadTokens: 45000,
+        cacheTokens: 45000,
+        outputTokens: 1000,
+        totalTokens: 51000,
+        status: 'final',
+        created_at: recentIso2,
+        timestamp: Date.parse(recentIso2)
+      },
+      {
+        callId: 'resp_live_orch_older',
+        cascadeId: cid,
+        stepIndex: 1,
+        model: 'Gemini 4 Hydrogen (Orchestrator)',
+        modelExactId: 'MODEL_PLACEHOLDER_M669',
+        modelLabel: 'Gemini 4 Hydrogen (Orchestrator)',
+        inputTokens: 20000,
+        cacheReadTokens: 80000,
+        cacheTokens: 80000,
+        outputTokens: 4000,
+        totalTokens: 104000,
+        status: 'final',
+        created_at: olderIso,
+        timestamp: Date.parse(olderIso)
+      }
+    ],
+    { agDir: tmpAgDir, confirmedAccountEmail: 'active@example.com' }
+  );
 
-  collector.recordModelCalls([
-    {
-      callId: 'resp_other_acct_isolated',
-      cascadeId: '22222222-3333-4444-8555-666666666666',
-      stepIndex: 1,
-      model: 'Orchestrator (Neon)',
-      modelExactId: 'MODEL_PLACEHOLDER_M537',
-      modelLabel: 'Orchestrator (Neon)',
-      inputTokens: 30000,
-      cacheReadTokens: 170000,
-      cacheTokens: 170000,
-      outputTokens: 5000,
-      totalTokens: 205000,
-      status: 'final',
-      created_at: recentIso2,
-      timestamp: Date.parse(recentIso2)
-    }
-  ], { agDir: tmpAgDir, confirmedAccountEmail: 'other@example.com' });
+  collector.recordModelCalls(
+    [
+      {
+        callId: 'resp_other_acct_isolated',
+        cascadeId: '22222222-3333-4444-8555-666666666666',
+        stepIndex: 1,
+        model: 'Orchestrator (Neon)',
+        modelExactId: 'MODEL_PLACEHOLDER_M537',
+        modelLabel: 'Orchestrator (Neon)',
+        inputTokens: 30000,
+        cacheReadTokens: 170000,
+        cacheTokens: 170000,
+        outputTokens: 5000,
+        totalTokens: 205000,
+        status: 'final',
+        created_at: recentIso2,
+        timestamp: Date.parse(recentIso2)
+      }
+    ],
+    { agDir: tmpAgDir, confirmedAccountEmail: 'other@example.com' }
+  );
 
   const hist = await collector.collectTokenHistoryAsync({
     agDir: tmpAgDir,
@@ -2937,7 +3906,10 @@ test('PR #64 回归：5h/weekly 用量统计防双倍重复、占位模型归池
   assert.equal(hist.recentModelUsage.length, 3, '3条已对齐记录只各计1次，且隔离其他账号');
   const sumRecentTokens = hist.recentModelUsage.reduce((s, e) => s + e.totalTokens, 0);
   assert.equal(sumRecentTokens, 102000 + 51000 + 104000);
-  assert.ok(hist.recentModelUsage.every(e => e.sharedGroupKey === 'shared_gemini_main'), 'M530/M532/M669 均应准确归入 shared_gemini_main');
+  assert.ok(
+    hist.recentModelUsage.every((e) => e.sharedGroupKey === 'shared_gemini_main'),
+    'M530/M532/M669 均应准确归入 shared_gemini_main'
+  );
 
   const winSummary = collector.summarizeAccountWindowUsage({
     agDir: tmpAgDir,
@@ -2955,40 +3927,57 @@ test('PR #64 回归：5h/weekly 用量统计防双倍重复、占位模型归池
     new Date(nowMs + 5 * 86400000).toISOString(),
     new Date(nowMs + 5 * 86400000).toISOString()
   );
-  quotaSummaryRes.response.groups[0].modelIds = ['Gemini 4 Hydrogen', 'Gemini 4 Neon', 'Orchestrator (Argon)', 'Gemini 3.8 Flash'];
+  quotaSummaryRes.response.groups[0].modelIds = [
+    'Gemini 4 Hydrogen',
+    'Gemini 4 Neon',
+    'Orchestrator (Argon)',
+    'Gemini 3.8 Flash'
+  ];
   const snap = core.buildModelQuotaSnapshot({
     userStatusRes,
     quotaSummaryRes,
     fetchMeta: { fetchedAtMs: nowMs },
     nowMs
   });
-  const gemPool = snap.pools.find(p => p.poolKey === 'shared_gemini_main');
-  const gem5h = gemPool.buckets.find(b => b.windowKey === '5h');
-  const gemWeek = gemPool.buckets.find(b => b.windowKey === 'weekly');
+  const gemPool = snap.pools.find((p) => p.poolKey === 'shared_gemini_main');
+  const gem5h = gemPool.buckets.find((b) => b.windowKey === '5h');
+  const gemWeek = gemPool.buckets.find((b) => b.windowKey === 'weekly');
 
-  const t0 = core.computeBucketTokenEstimate(gemPool, { ...gem5h, remainingFraction: 0.95 }, {
-    nowMs: nowMs - 60000,
-    accountScopeKey: acctActiveKey,
-    usageEvents: [],
-    historyLoaded: true,
-    calibrationEntry: null
-  });
-  const t1Lag = core.computeBucketTokenEstimate(gemPool, { ...gem5h, remainingFraction: 0.90 }, {
-    nowMs,
-    accountScopeKey: acctActiveKey,
-    usageEvents: [],
-    historyLoaded: true,
-    calibrationEntry: t0.nextCalibrationEntry
-  });
+  const t0 = core.computeBucketTokenEstimate(
+    gemPool,
+    { ...gem5h, remainingFraction: 0.95 },
+    {
+      nowMs: nowMs - 60000,
+      accountScopeKey: acctActiveKey,
+      usageEvents: [],
+      historyLoaded: true,
+      calibrationEntry: null
+    }
+  );
+  const t1Lag = core.computeBucketTokenEstimate(
+    gemPool,
+    { ...gem5h, remainingFraction: 0.9 },
+    {
+      nowMs,
+      accountScopeKey: acctActiveKey,
+      usageEvents: [],
+      historyLoaded: true,
+      calibrationEntry: t0.nextCalibrationEntry
+    }
+  );
   assert.equal(t1Lag.invalidationReason, 'external_divergence');
 
-  const t2Healed = core.computeBucketTokenEstimate(gemPool, { ...gem5h, remainingFraction: 0.90 }, {
-    nowMs: nowMs + 5000,
-    accountScopeKey: acctActiveKey,
-    usageEvents: hist.recentModelUsage.filter(e => e.ts >= nowMs - 3600000),
-    historyLoaded: true,
-    calibrationEntry: t1Lag.nextCalibrationEntry
-  });
+  const t2Healed = core.computeBucketTokenEstimate(
+    gemPool,
+    { ...gem5h, remainingFraction: 0.9 },
+    {
+      nowMs: nowMs + 5000,
+      accountScopeKey: acctActiveKey,
+      usageEvents: hist.recentModelUsage.filter((e) => e.ts >= nowMs - 3600000),
+      historyLoaded: true,
+      calibrationEntry: t1Lag.nextCalibrationEntry
+    }
+  );
   assert.equal(t2Healed.estBasis, 'delta_calibrated');
   assert.equal(t2Healed.invalidationReason, null);
   assert.equal(t2Healed.cycleTokensUsed, 153000);
@@ -3010,17 +3999,27 @@ test('PR #64 回归：5h/weekly 用量统计防双倍重复、占位模型归池
     anchorCycleTokens: 400000,
     updatedAt: nowMs - 3600000
   };
-  const weekHealed = core.computeBucketTokenEstimate(gemPool, { ...gemWeek, remainingFraction: 0.61 }, {
-    nowMs,
-    accountScopeKey: acctActiveKey,
-    usageEvents: [
-      ...hist.recentModelUsage,
-      { poolKey: 'gemini-4-argon', sharedGroupKey: 'shared_gemini_argon', modelExactId: 'MODEL_PLACEHOLDER_M417', ts: nowMs - 60000, totalTokens: 999999 }
-    ],
-    historyCoverageStartMs: nowMs - 8 * 86400000,
-    historyLoaded: true,
-    calibrationEntry: legacyPoisoned
-  });
+  const weekHealed = core.computeBucketTokenEstimate(
+    gemPool,
+    { ...gemWeek, remainingFraction: 0.61 },
+    {
+      nowMs,
+      accountScopeKey: acctActiveKey,
+      usageEvents: [
+        ...hist.recentModelUsage,
+        {
+          poolKey: 'gemini-4-argon',
+          sharedGroupKey: 'shared_gemini_argon',
+          modelExactId: 'MODEL_PLACEHOLDER_M417',
+          ts: nowMs - 60000,
+          totalTokens: 999999
+        }
+      ],
+      historyCoverageStartMs: nowMs - 8 * 86400000,
+      historyLoaded: true,
+      calibrationEntry: legacyPoisoned
+    }
+  );
   assert.equal(weekHealed.estBasis, 'cycle_estimated');
   assert.equal(weekHealed.invalidationReason, null);
   assert.equal(weekHealed.cycleTokensUsed, 257000);
@@ -3028,43 +4027,66 @@ test('PR #64 回归：5h/weekly 用量统计防双倍重复、占位模型归池
   const h = createQuotaRendererHarness();
   const api = h.sandbox.__AGContextMeter;
   const coldScope = 'acct_cold_guard';
-  h.sandbox.localStorage.setItem(`ag_quota_token_cal_v2_${coldScope}`, JSON.stringify({
-    [`${coldScope}::shared_gemini_main::weekly`]: {
-      schemaVersion: 2,
-      usageAccountingRev: 2,
-      calibratedTotalTokens: 2000000,
-      calibratedAt: nowMs - 3600000,
-      calibratedResetAtMs: gemWeek.resetAtMs,
-      sampleCount: 1,
-      source: 'delta',
-      lastFraction: 0.90,
-      lastResetAtMs: gemWeek.resetAtMs,
-      observedCycleFromStart: true,
-      fullStartCycleResetMs: gemWeek.resetAtMs,
-      anchorFraction: 0.90,
-      anchorCycleTokens: 200000,
-      updatedAt: nowMs - 3600000
-    }
-  }));
+  h.sandbox.localStorage.setItem(
+    `ag_quota_token_cal_v2_${coldScope}`,
+    JSON.stringify({
+      [`${coldScope}::shared_gemini_main::weekly`]: {
+        schemaVersion: 2,
+        usageAccountingRev: 2,
+        calibratedTotalTokens: 2000000,
+        calibratedAt: nowMs - 3600000,
+        calibratedResetAtMs: gemWeek.resetAtMs,
+        sampleCount: 1,
+        source: 'delta',
+        lastFraction: 0.9,
+        lastResetAtMs: gemWeek.resetAtMs,
+        observedCycleFromStart: true,
+        fullStartCycleResetMs: gemWeek.resetAtMs,
+        anchorFraction: 0.9,
+        anchorCycleTokens: 200000,
+        updatedAt: nowMs - 3600000
+      }
+    })
+  );
   const beforeRaw = h.sandbox.localStorage.getItem(`ag_quota_token_cal_v2_${coldScope}`);
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: coldScope,
-    fetchedAtMs: nowMs,
-    userStatusRes,
-    quotaSummaryRes
-  }, nowMs);
-  assert.equal(h.sandbox.localStorage.getItem(`ag_quota_token_cal_v2_${coldScope}`), beforeRaw, '历史未就绪时不得覆写 localStorage');
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: coldScope,
+      fetchedAtMs: nowMs,
+      userStatusRes,
+      quotaSummaryRes
+    },
+    nowMs
+  );
+  assert.equal(
+    h.sandbox.localStorage.getItem(`ag_quota_token_cal_v2_${coldScope}`),
+    beforeRaw,
+    '历史未就绪时不得覆写 localStorage'
+  );
 
   api.setTokenHistoryForTest({
     accountScopeKey: coldScope,
     quotaUsageCoverageStartMs: nowMs - 8 * 86400000,
     recentModelUsage: [
-      { poolKey: 'gemini-4-hydrogen', sharedGroupKey: 'shared_gemini_main', ts: nowMs - 60000, inputTokens: 100000, cacheTokens: 600000, outputTokens: 20000, totalTokens: 720000 }
+      {
+        poolKey: 'gemini-4-hydrogen',
+        sharedGroupKey: 'shared_gemini_main',
+        ts: nowMs - 60000,
+        inputTokens: 100000,
+        cacheTokens: 600000,
+        outputTokens: 20000,
+        totalTokens: 720000
+      }
     ],
     dailyMap: {}
   });
-  const savedAfter = JSON.parse(h.sandbox.localStorage.getItem(`ag_quota_token_cal_v2_${coldScope}`));
-  assert.equal(savedAfter[`${coldScope}::shared_gemini_main::weekly`].externalDivergenceInCycle, false);
+  const savedAfter = JSON.parse(
+    h.sandbox.localStorage.getItem(`ag_quota_token_cal_v2_${coldScope}`)
+  );
+  assert.equal(
+    savedAfter[`${coldScope}::shared_gemini_main::weekly`].externalDivergenceInCycle,
+    false
+  );
   api.dispose();
 });
 
@@ -3075,7 +4097,7 @@ test('额度消耗节奏数学模型：20格分段、极小非零保护、三色
   const makeBucket = (windowKey, frac, remainMs, extra = {}) => ({
     bucketId: `b-${windowKey}`,
     windowKey,
-    windowShort: windowKey === '5h' ? '5h' : (windowKey === 'weekly' ? '7d' : windowKey),
+    windowShort: windowKey === '5h' ? '5h' : windowKey === 'weekly' ? '7d' : windowKey,
     remainingFraction: frac,
     isExhausted: frac === 0,
     hasResetTime: remainMs !== null,
@@ -3085,14 +4107,46 @@ test('额度消耗节奏数学模型：20格分段、极小非零保护、三色
     ...extra
   });
 
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.60, 0.50 * fiveHMs), nowMs).tier, 1, '+10pp 边界应落入 1 档(宽裕)');
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.599, 0.50 * fiveHMs), nowMs).tier, 2, '+9.9pp 应落入 2 档(均衡)');
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.45, 0.50 * fiveHMs), nowMs).tier, 2, '-5pp 边界应落入 2 档(均衡)');
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.449, 0.50 * fiveHMs), nowMs).tier, 3, '-5.1pp 应落入 3 档(偏快)');
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.25, 0.65 * fiveHMs), nowMs).tier, 3, '-40pp 边界且 Rq=0.25 不满足 < -0.40 应落入 3 档(偏快橙)');
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.299, 0.70 * fiveHMs), nowMs).tier, 4, 'delta = -40.1pp (< -0.40) 应落入 4 档(透支红)');
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.24, 0.44 * fiveHMs), nowMs).tier, 3, 'Rq < 0.25 但 delta = -20pp 边界未满足 < -0.20 应保持 3 档(偏快橙)');
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.24, 0.45 * fiveHMs), nowMs).tier, 4, 'Rq < 0.25 且 delta = -21pp (< -0.20) 应落入 4 档(透支红)');
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.6, 0.5 * fiveHMs), nowMs).tier,
+    1,
+    '+10pp 边界应落入 1 档(宽裕)'
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.599, 0.5 * fiveHMs), nowMs).tier,
+    2,
+    '+9.9pp 应落入 2 档(均衡)'
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.45, 0.5 * fiveHMs), nowMs).tier,
+    2,
+    '-5pp 边界应落入 2 档(均衡)'
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.449, 0.5 * fiveHMs), nowMs).tier,
+    3,
+    '-5.1pp 应落入 3 档(偏快)'
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.25, 0.65 * fiveHMs), nowMs).tier,
+    3,
+    '-40pp 边界且 Rq=0.25 不满足 < -0.40 应落入 3 档(偏快橙)'
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.299, 0.7 * fiveHMs), nowMs).tier,
+    4,
+    'delta = -40.1pp (< -0.40) 应落入 4 档(透支红)'
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.24, 0.44 * fiveHMs), nowMs).tier,
+    3,
+    'Rq < 0.25 但 delta = -20pp 边界未满足 < -0.20 应保持 3 档(偏快橙)'
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.24, 0.45 * fiveHMs), nowMs).tier,
+    4,
+    'Rq < 0.25 且 delta = -21pp (< -0.20) 应落入 4 档(透支红)'
+  );
 
   const liveSample55 = core.evaluateQuotaPace(makeBucket('weekly', 0.55, 0.948 * weekMs), nowMs);
   assert.equal(liveSample55.tier, 3, '55% / 94.8% (delta=-39.8pp) 必须为橙色偏快(3档)');
@@ -3114,7 +4168,10 @@ test('额度消耗节奏数学模型：20格分段、极小非零保护、三色
   assert.equal(sampleFast.fullBlocks, 13);
   assert.equal(sampleFast.partialBlockFrac, 0);
 
-  const sampleModerateLag = core.evaluateQuotaPace(makeBucket('weekly', 0.59, 0.96 * weekMs), nowMs);
+  const sampleModerateLag = core.evaluateQuotaPace(
+    makeBucket('weekly', 0.59, 0.96 * weekMs),
+    nowMs
+  );
   assert.equal(sampleModerateLag.tier, 3, '59%/96% (-37pp) 在新阈值下为 3 档橙色而非红色');
   assert.equal(sampleModerateLag.tierKey, 'fast');
   assert.equal(sampleModerateLag.colorGroup, 'amber');
@@ -3123,23 +4180,26 @@ test('额度消耗节奏数学模型：20格分段、极小非零保护、三色
   assert.equal(sampleModerateLag.fullBlocks, 11);
   assert.ok(Math.abs(sampleModerateLag.partialBlockFrac - 0.8) < 1e-6);
 
-  const sampleOverburnStrict = core.evaluateQuotaPace(makeBucket('weekly', 0.49, 0.96 * weekMs), nowMs);
+  const sampleOverburnStrict = core.evaluateQuotaPace(
+    makeBucket('weekly', 0.49, 0.96 * weekMs),
+    nowMs
+  );
   assert.equal(sampleOverburnStrict.tier, 4, '49%/96% (delta=-47pp < -40pp) 必须为 4 档透支红');
   assert.equal(sampleOverburnStrict.tierKey, 'overburn');
   assert.equal(sampleOverburnStrict.colorGroup, 'red');
 
-  const pdfSurplus = core.evaluateQuotaPace(makeBucket('5h', 0.80, 0.50 * fiveHMs), nowMs);
+  const pdfSurplus = core.evaluateQuotaPace(makeBucket('5h', 0.8, 0.5 * fiveHMs), nowMs);
   assert.equal(pdfSurplus.tier, 1);
   assert.equal(pdfSurplus.fullBlocks, 16);
   assert.equal(pdfSurplus.partialBlockFrac, 0);
   assert.equal(pdfSurplus.hasGap, false);
 
-  const pdfBalanced = core.evaluateQuotaPace(makeBucket('5h', 0.52, 0.50 * fiveHMs), nowMs);
+  const pdfBalanced = core.evaluateQuotaPace(makeBucket('5h', 0.52, 0.5 * fiveHMs), nowMs);
   assert.equal(pdfBalanced.tier, 2);
   assert.equal(pdfBalanced.fullBlocks, 10);
   assert.ok(Math.abs(pdfBalanced.partialBlockFrac - 0.4) < 1e-6);
 
-  const tinyNonZero = core.evaluateQuotaPace(makeBucket('5h', 0.00134, 0.50 * fiveHMs), nowMs);
+  const tinyNonZero = core.evaluateQuotaPace(makeBucket('5h', 0.00134, 0.5 * fiveHMs), nowMs);
   assert.equal(tinyNonZero.available, true);
   assert.equal(tinyNonZero.fullBlocks, 0);
   assert.ok(tinyNonZero.partialBlockFrac > 0 && tinyNonZero.partialBlockFrac < 0.05);
@@ -3154,13 +4214,33 @@ test('额度消耗节奏数学模型：20格分段、极小非零保护、三色
   assert.equal(zeroNearReset.partialBlockFrac, 0);
 
   assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.65, null), nowMs).available, false);
-  assert.equal(core.evaluateQuotaPace(makeBucket('daily', 0.65, 12 * 3600000), nowMs).available, false);
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.65, -60000, { isResetPassed: true }), nowMs).available, false);
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('daily', 0.65, 12 * 3600000), nowMs).available,
+    false
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.65, -60000, { isResetPassed: true }), nowMs)
+      .available,
+    false
+  );
   assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.65, 0), nowMs).available, false);
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.65, 3600000), nowMs, { status: 'no_permission' }).available, false);
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.65, 3600000), nowMs, { status: 'error' }).available, false);
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.65, 3600000), nowMs, { status: 'stale' }).available, false);
-  assert.equal(core.evaluateQuotaPace(makeBucket('5h', 0.65, 3600000), nowMs, { status: 'unknown' }).available, false);
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.65, 3600000), nowMs, { status: 'no_permission' })
+      .available,
+    false
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.65, 3600000), nowMs, { status: 'error' }).available,
+    false
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.65, 3600000), nowMs, { status: 'stale' }).available,
+    false
+  );
+  assert.equal(
+    core.evaluateQuotaPace(makeBucket('5h', 0.65, 3600000), nowMs, { status: 'unknown' }).available,
+    false
+  );
   assert.equal(core.evaluateQuotaPace(makeBucket('5h', null, 3600000), nowMs).available, false);
 });
 
@@ -3169,7 +4249,7 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
   const nowIso = new Date(nowMs).toISOString();
   const f5h = new Date(nowMs + Math.round(0.75 * 5 * 3600000)).toISOString();
   const fWeek = new Date(nowMs + Math.round(0.96 * 7 * 86400000)).toISOString();
-  const fArgon = new Date(nowMs + Math.round(0.50 * 7 * 86400000)).toISOString();
+  const fArgon = new Date(nowMs + Math.round(0.5 * 7 * 86400000)).toISOString();
 
   const h = createQuotaRendererHarness({ innerWidth: 1280 });
   const savedSettingsPayloads = [];
@@ -3188,9 +4268,21 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
       planStatus: { planInfo: { planName: 'Google AI Pro', teamsTier: 'TEAMS_TIER_PRO' } },
       cascadeModelConfigData: {
         clientModelConfigs: [
-          { label: 'Gemini 4 Hydrogen (High)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' }, quotaInfo: { remainingFraction: 0.65, resetTime: f5h } },
-          { label: 'Claude Opus 5.5 (Low)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M40' }, quotaInfo: { remainingFraction: 0.52, resetTime: fWeek } },
-          { label: 'Gemini 4 Argon (Medium)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M66' }, quotaInfo: { remainingFraction: 0.80, resetTime: fArgon } }
+          {
+            label: 'Gemini 4 Hydrogen (High)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M28' },
+            quotaInfo: { remainingFraction: 0.65, resetTime: f5h }
+          },
+          {
+            label: 'Claude Opus 5.5 (Low)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M40' },
+            quotaInfo: { remainingFraction: 0.52, resetTime: fWeek }
+          },
+          {
+            label: 'Gemini 4 Argon (Medium)',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M66' },
+            quotaInfo: { remainingFraction: 0.8, resetTime: fArgon }
+          }
         ]
       }
     }
@@ -3212,8 +4304,13 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
           displayName: 'Claude & GPT',
           modelIds: ['Claude Opus 5.5'],
           buckets: [
-            { bucketId: '3p-5h', window: '5h', remainingFraction: 0.52, resetTime: new Date(nowMs + 0.50 * 5 * 3600000).toISOString() },
-            { bucketId: '3p-7d', window: 'weekly', remainingFraction: 0.80, resetTime: fArgon }
+            {
+              bucketId: '3p-5h',
+              window: '5h',
+              remainingFraction: 0.52,
+              resetTime: new Date(nowMs + 0.5 * 5 * 3600000).toISOString()
+            },
+            { bucketId: '3p-7d', window: 'weekly', remainingFraction: 0.8, resetTime: fArgon }
           ]
         },
         {
@@ -3221,7 +4318,7 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
           displayName: 'Gemini 4 Argon',
           modelIds: ['Gemini 4 Argon'],
           buckets: [
-            { bucketId: 'argon-7d', window: 'weekly', remainingFraction: 0.80, resetTime: fArgon }
+            { bucketId: 'argon-7d', window: 'weekly', remainingFraction: 0.8, resetTime: fArgon }
           ]
         }
       ]
@@ -3231,19 +4328,27 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
   const api = h.sandbox.__AGContextMeter;
   api.setComposerQuotaSummaryEnabledForTest(true);
   api.setContextLatestForTest(
-    { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 18000, budget: 256000 },
+    {
+      model: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M28',
+      actual: 18000,
+      budget: 256000
+    },
     userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
   );
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_pace_ui',
-    userStatusRes,
-    quotaSummaryRes,
-    fetchedAtMs: nowMs,
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_pace_ui',
+      userStatusRes,
+      quotaSummaryRes,
+      fetchedAtMs: nowMs,
+      nowMs
+    },
     nowMs
-  }, nowMs);
+  );
 
   const mainBoard = h.elements.get('quota-main-board');
-  const getBoardRow = (id) => mainBoard.children.find(c => c.getAttribute('data-row-id') === id);
+  const getBoardRow = (id) => mainBoard.children.find((c) => c.getAttribute('data-row-id') === id);
   const getRowCells = (row) => row.children[0].children[1].children[0].children;
   const getRowRail = (row) => row.children[0].children[2];
   const getRowPacePill = (row) => row.children[0].children[3].children[1];
@@ -3259,10 +4364,18 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
 
   const segs7d = getRowCells(row7d);
   assert.equal(segs7d[10].children[0].style.width, '100.00%');
-  assert.equal(segs7d[11].children[0].style.width, '80.00%', '59% 第 12 格应按 80.00% 左对齐宽度填充');
+  assert.equal(
+    segs7d[11].children[0].style.width,
+    '80.00%',
+    '59% 第 12 格应按 80.00% 左对齐宽度填充'
+  );
   assert.equal(segs7d[11].children[0].style.opacity, '1', '小数尾格不靠透明度染整格');
   assert.equal(segs7d[12].children[0].style.width, '0%');
-  assert.equal(getRowRail(row7d).children[1].style.left, '96.00%', '白色基准游标应按真实剩余时间精度定位');
+  assert.equal(
+    getRowRail(row7d).children[1].style.left,
+    '96.00%',
+    '白色基准游标应按真实剩余时间精度定位'
+  );
   assert.match(getRowPacePill(row7d).textContent, /透支\s*-37%/);
 
   const zeroCompactSummary = JSON.parse(JSON.stringify(quotaSummaryRes));
@@ -3272,33 +4385,50 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
     remainingFraction: 0,
     resetTime: f5h
   };
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_pace_ui',
-    userStatusRes,
-    quotaSummaryRes: zeroCompactSummary,
-    fetchedAtMs: nowMs + 200,
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_pace_ui',
+      userStatusRes,
+      quotaSummaryRes: zeroCompactSummary,
+      fetchedAtMs: nowMs + 200,
+      nowMs
+    },
     nowMs
-  }, nowMs);
+  );
   const shared5hZero = getBoardRow('shared-5h');
   assert.equal(shared5hZero.getAttribute('data-red-alert'), 'true', '0% 耗尽保留红警');
-  assert.equal(getRowCells(shared5hZero).filter(c => c.children[0].style.opacity === '1').length, 0, '0% 耗尽 20 格全空');
-  assert.notEqual(getRowRail(shared5hZero).children[0].children[1].style.width, '0%', '0% 耗尽静态时继续显示真实时间基线与差额');
+  assert.equal(
+    getRowCells(shared5hZero).filter((c) => c.children[0].style.opacity === '1').length,
+    0,
+    '0% 耗尽 20 格全空'
+  );
+  assert.notEqual(
+    getRowRail(shared5hZero).children[0].children[1].style.width,
+    '0%',
+    '0% 耗尽静态时继续显示真实时间基线与差额'
+  );
   assert.equal(getRowRail(shared5hZero).children[1].style.opacity, '1', '0% 耗尽静态时保留白标');
 
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_pace_ui',
-    userStatusRes,
-    quotaSummaryRes,
-    fetchedAtMs: nowMs + 250,
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_pace_ui',
+      userStatusRes,
+      quotaSummaryRes,
+      fetchedAtMs: nowMs + 250,
+      nowMs
+    },
     nowMs
-  }, nowMs);
+  );
   const paceState = api.getQuotaPaceStateForTest(nowMs);
   assert.equal(paceState.badgeTier, '3', '59%/96% (-37pp) 新规则下顶栏应为 3 档偏快橙');
   assert.equal(paceState.badgeDotHidden, false);
   const qFill = h.elements.get('quota-ring-fill');
   let attrWrites = 0;
   const origSetAttr = qFill.setAttribute.bind(qFill);
-  qFill.setAttribute = (k, v) => { attrWrites += 1; return origSetAttr(k, v); };
+  qFill.setAttribute = (k, v) => {
+    attrWrites += 1;
+    return origSetAttr(k, v);
+  };
   h.elements.get('btn-quota-refresh').click();
   if (h.quotaRequests.length > 0) {
     h.quotaRequests[h.quotaRequests.length - 1].resolve({
@@ -3341,7 +4471,11 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
 
   h.elements.get('panel-quota').hidden = true;
   h.elements.get('csb-group-quota').click();
-  assert.equal(h.elements.get('panel-quota').hidden, false, '补充任务 A: 点击底栏额度项直达模型额度看板');
+  assert.equal(
+    h.elements.get('panel-quota').hidden,
+    false,
+    '补充任务 A: 点击底栏额度项直达模型额度看板'
+  );
   h.elements.get('csb-group-quota').click();
   assert.equal(h.elements.get('panel-quota').hidden, true, '二次点击底栏额度项关闭模型额度看板');
   const quotaBadge = h.elements.get('badge-quota');
@@ -3352,13 +4486,13 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
   chkComposerQuota.dispatchEvent({ type: 'change', target: chkComposerQuota });
   assert.equal(api.getComposerQuotaSummaryStateForTest(nowMs).groupHidden, true);
   assert.equal(h.storageMap.get('ag_show_composer_quota'), 'false');
-  assert.ok(savedSettingsPayloads.some(p => p.showComposerQuotaSummary === false));
+  assert.ok(savedSettingsPayloads.some((p) => p.showComposerQuotaSummary === false));
 
   chkComposerQuota.checked = true;
   chkComposerQuota.dispatchEvent({ type: 'change', target: chkComposerQuota });
   assert.equal(api.getComposerQuotaSummaryStateForTest(nowMs).groupHidden, false);
   assert.equal(h.storageMap.get('ag_show_composer_quota'), 'true');
-  assert.ok(savedSettingsPayloads.some(p => p.showComposerQuotaSummary === true));
+  assert.ok(savedSettingsPayloads.some((p) => p.showComposerQuotaSummary === true));
 
   const tmpSettingsDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ag-pace-settings-'));
   try {
@@ -3378,21 +4512,34 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
           modelIds: ['Gemini 4 Hydrogen'],
           buckets: [
             { bucketId: 'edge-tiny', window: '5h', remainingFraction: 0.00134, resetTime: f5h },
-            { bucketId: 'edge-zero', window: 'weekly', remainingFraction: 0, resetTime: new Date(nowMs + 10 * 60000).toISOString() },
+            {
+              bucketId: 'edge-zero',
+              window: 'weekly',
+              remainingFraction: 0,
+              resetTime: new Date(nowMs + 10 * 60000).toISOString()
+            },
             { bucketId: 'edge-no-reset', window: '5h', remainingFraction: 0.72, resetTime: null },
-            { bucketId: 'edge-unknown-win', window: 'daily', remainingFraction: 0.50, resetTime: fWeek }
+            {
+              bucketId: 'edge-unknown-win',
+              window: 'daily',
+              remainingFraction: 0.5,
+              resetTime: fWeek
+            }
           ]
         }
       ]
     }
   };
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_pace_edges',
-    userStatusRes,
-    quotaSummaryRes: edgeSummary,
-    fetchedAtMs: nowMs,
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_pace_edges',
+      userStatusRes,
+      quotaSummaryRes: edgeSummary,
+      fetchedAtMs: nowMs,
+      nowMs
+    },
     nowMs
-  }, nowMs);
+  );
   const edgeGem5h = getBoardRow('gemini-5h');
   const edgeGem7d = getBoardRow('gemini-7d');
   assert.equal(edgeGem5h.getAttribute('data-red-alert'), 'true');
@@ -3402,16 +4549,27 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
   assert.equal(getRowCells(edgeGem7d)[0].children[0].style.width, '0%');
   assert.match(getRowPacePill(edgeGem7d).textContent, /已耗尽 0%/);
 
-  api.setQuotaSnapshotForTest({
-    accountScopeKey: 'acct_pace_ui',
-    error: 'stale timeout',
-    userStatusRes,
-    quotaSummaryRes,
-    fetchedAtMs: nowMs,
+  api.setQuotaSnapshotForTest(
+    {
+      accountScopeKey: 'acct_pace_ui',
+      error: 'stale timeout',
+      userStatusRes,
+      quotaSummaryRes,
+      fetchedAtMs: nowMs,
+      nowMs
+    },
     nowMs
-  }, nowMs);
-  assert.equal(h.elements.get('quota-ring-pace-dot').hidden, true, '数据过期/异常时应隐藏顶栏时间刻点');
-  assert.equal(getRowRail(getBoardRow('gemini-7d')).getAttribute('data-rail-empty'), 'true', '数据过期/异常时应隐藏/清空基准轨');
+  );
+  assert.equal(
+    h.elements.get('quota-ring-pace-dot').hidden,
+    true,
+    '数据过期/异常时应隐藏顶栏时间刻点'
+  );
+  assert.equal(
+    getRowRail(getBoardRow('gemini-7d')).getAttribute('data-rail-empty'),
+    'true',
+    '数据过期/异常时应隐藏/清空基准轨'
+  );
 
   api.dispose();
 });
@@ -3424,7 +4582,13 @@ test('v0.9.0-beta.1 同快照额度百分比在顶栏、双轨卡与输入框摘
     userStatus: {
       userTier: { id: 'g1-pro-tier', name: 'Google AI Pro' },
       cascadeModelConfigData: {
-        clientModelConfigs: [{ label: 'Gemini 4 Hydrogen', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M578' }, quotaInfo: { remainingFraction: 0.0614952, resetTime: f5h } }]
+        clientModelConfigs: [
+          {
+            label: 'Gemini 4 Hydrogen',
+            modelOrAlias: { model: 'MODEL_PLACEHOLDER_M578' },
+            quotaInfo: { remainingFraction: 0.0614952, resetTime: f5h }
+          }
+        ]
       }
     }
   };
@@ -3433,45 +4597,70 @@ test('v0.9.0-beta.1 同快照额度百分比在顶栏、双轨卡与输入框摘
   api.setComposerQuotaSummaryEnabledForTest(true);
   try {
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen', modelId: 'MODEL_PLACEHOLDER_M578', actual: 18000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen',
+        modelId: 'MODEL_PLACEHOLDER_M578',
+        actual: 18000,
+        budget: 256000
+      },
       userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
     );
     const snapReal = {
       response: {
-        groups: [{
-          groupId: 'gemini-main',
-          displayName: 'Gemini Models',
-          modelIds: ['Gemini 4 Hydrogen'],
-          buckets: [
-            { bucketId: 'g-5h', window: '5h', remainingFraction: 0.0614952, resetTime: f5h },
-            { bucketId: 'g-7d', window: 'weekly', remainingFraction: 0.7303, resetTime: fWeek }
-          ]
-        }]
+        groups: [
+          {
+            groupId: 'gemini-main',
+            displayName: 'Gemini Models',
+            modelIds: ['Gemini 4 Hydrogen'],
+            buckets: [
+              { bucketId: 'g-5h', window: '5h', remainingFraction: 0.0614952, resetTime: f5h },
+              { bucketId: 'g-7d', window: 'weekly', remainingFraction: 0.7303, resetTime: fWeek }
+            ]
+          }
+        ]
       }
     };
-    api.setQuotaSnapshotForTest({ accountScopeKey: 'acct_same_snap', userStatusRes, quotaSummaryRes: snapReal, fetchedAtMs: nowMs, nowMs }, nowMs);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_same_snap',
+        userStatusRes,
+        quotaSummaryRes: snapReal,
+        fetchedAtMs: nowMs,
+        nowMs
+      },
+      nowMs
+    );
     assert.equal(h.elements.get('quota-badge-val').textContent, '6%');
     assert.equal(api.getComposerQuotaSummaryStateForTest(nowMs).win5hText, '5H 6%');
-    const row5hSame = api.getQuotaBoardStateForTest().rows.find(r => r.id === 'gemini-5h');
+    const row5hSame = api.getQuotaBoardStateForTest().rows.find((r) => r.id === 'gemini-5h');
     assert.equal(row5hSame.pctText, '6%');
 
     assert.equal(core.formatQuotaPercentText(0.0005), '<0.1%');
     const snapMicro = {
       response: {
-        groups: [{
-          groupId: 'gemini-main',
-          displayName: 'Gemini Models',
-          modelIds: ['Gemini 4 Hydrogen'],
-          buckets: [
-            { bucketId: 'g-5h', window: '5h', remainingFraction: 0.0005, resetTime: f5h }
-          ]
-        }]
+        groups: [
+          {
+            groupId: 'gemini-main',
+            displayName: 'Gemini Models',
+            modelIds: ['Gemini 4 Hydrogen'],
+            buckets: [{ bucketId: 'g-5h', window: '5h', remainingFraction: 0.0005, resetTime: f5h }]
+          }
+        ]
       }
     };
-    api.setQuotaSnapshotForTest({ accountScopeKey: 'acct_micro_snap', userStatusRes, quotaSummaryRes: snapMicro, fetchedAtMs: nowMs, nowMs }, nowMs);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_micro_snap',
+        userStatusRes,
+        quotaSummaryRes: snapMicro,
+        fetchedAtMs: nowMs,
+        nowMs
+      },
+      nowMs
+    );
     assert.equal(h.elements.get('quota-badge-val').textContent, '<0.1%');
     assert.equal(api.getComposerQuotaSummaryStateForTest(nowMs).win5hText, '5H <0.1%');
-    const row5hMicro = api.getQuotaBoardStateForTest().rows.find(r => r.id === 'gemini-5h');
+    const row5hMicro = api.getQuotaBoardStateForTest().rows.find((r) => r.id === 'gemini-5h');
     assert.equal(row5hMicro.pctText, '<0.1%');
   } finally {
     api.dispose();
@@ -3483,16 +4672,62 @@ test('PR #74: 带前缀模型选择器、Orchestrator/Worker 身份、分屏聚�
   const f5h = new Date(nowMs + 180 * 60000).toISOString();
   const fWeek = new Date(nowMs + 4320 * 60000).toISOString();
   const clientModelConfigs = [
-    { label: 'Gemini 4 Hydrogen (Low)', modelId: 'MODEL_PLACEHOLDER_M527', modelOrAlias: { model: 'gemini-4-hydrogen' }, quotaInfo: { remainingFraction: 0.78, resetTime: f5h } },
-    { label: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M525', modelOrAlias: { model: 'gemini-4-hydrogen' }, quotaInfo: { remainingFraction: 0.78, resetTime: f5h } },
-    { label: 'Gemini 4 Neon (Low)', modelId: 'MODEL_PLACEHOLDER_M534', modelOrAlias: { model: 'gemini-4-neon' }, quotaInfo: { remainingFraction: 0.78, resetTime: f5h } },
-    { label: 'Gemini 4 Neon (Medium)', modelId: 'MODEL_PLACEHOLDER_M533', modelOrAlias: { model: 'gemini-4-neon' }, quotaInfo: { remainingFraction: 0.78, resetTime: f5h } },
-    { label: 'Gemini 4 Neon (High)', modelId: 'MODEL_PLACEHOLDER_M532', modelOrAlias: { model: 'gemini-4-neon' }, quotaInfo: { remainingFraction: 0.78, resetTime: f5h } },
-    { label: 'Gemini 4 Neon (XHigh)', modelId: 'MODEL_PLACEHOLDER_M535', modelOrAlias: { model: 'gemini-4-neon' }, quotaInfo: { remainingFraction: 0.78, resetTime: f5h } },
-    { label: 'Orchestrator (Neon)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M537' }, quotaInfo: { remainingFraction: 0.78, resetTime: f5h } },
-    { label: 'Orchestrator (Carbon)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M667' }, quotaInfo: { remainingFraction: 0.41, resetTime: fWeek } },
-    { label: 'Orchestrator (Argon)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M681' }, quotaInfo: { remainingFraction: 0.92, resetTime: fWeek } },
-    { label: 'Gemini 4 Hydrogen (Orchestrator)', modelOrAlias: { model: 'MODEL_PLACEHOLDER_M669' }, quotaInfo: { remainingFraction: 0.78, resetTime: f5h } }
+    {
+      label: 'Gemini 4 Hydrogen (Low)',
+      modelId: 'MODEL_PLACEHOLDER_M527',
+      modelOrAlias: { model: 'gemini-4-hydrogen' },
+      quotaInfo: { remainingFraction: 0.78, resetTime: f5h }
+    },
+    {
+      label: 'Gemini 4 Hydrogen (High)',
+      modelId: 'MODEL_PLACEHOLDER_M525',
+      modelOrAlias: { model: 'gemini-4-hydrogen' },
+      quotaInfo: { remainingFraction: 0.78, resetTime: f5h }
+    },
+    {
+      label: 'Gemini 4 Neon (Low)',
+      modelId: 'MODEL_PLACEHOLDER_M534',
+      modelOrAlias: { model: 'gemini-4-neon' },
+      quotaInfo: { remainingFraction: 0.78, resetTime: f5h }
+    },
+    {
+      label: 'Gemini 4 Neon (Medium)',
+      modelId: 'MODEL_PLACEHOLDER_M533',
+      modelOrAlias: { model: 'gemini-4-neon' },
+      quotaInfo: { remainingFraction: 0.78, resetTime: f5h }
+    },
+    {
+      label: 'Gemini 4 Neon (High)',
+      modelId: 'MODEL_PLACEHOLDER_M532',
+      modelOrAlias: { model: 'gemini-4-neon' },
+      quotaInfo: { remainingFraction: 0.78, resetTime: f5h }
+    },
+    {
+      label: 'Gemini 4 Neon (XHigh)',
+      modelId: 'MODEL_PLACEHOLDER_M535',
+      modelOrAlias: { model: 'gemini-4-neon' },
+      quotaInfo: { remainingFraction: 0.78, resetTime: f5h }
+    },
+    {
+      label: 'Orchestrator (Neon)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M537' },
+      quotaInfo: { remainingFraction: 0.78, resetTime: f5h }
+    },
+    {
+      label: 'Orchestrator (Carbon)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M667' },
+      quotaInfo: { remainingFraction: 0.41, resetTime: fWeek }
+    },
+    {
+      label: 'Orchestrator (Argon)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M681' },
+      quotaInfo: { remainingFraction: 0.92, resetTime: fWeek }
+    },
+    {
+      label: 'Gemini 4 Hydrogen (Orchestrator)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M669' },
+      quotaInfo: { remainingFraction: 0.78, resetTime: f5h }
+    }
   ];
   const userStatusRes = {
     userStatus: {
@@ -3516,13 +4751,17 @@ test('PR #74: 带前缀模型选择器、Orchestrator/Worker 身份、分屏聚�
           groupId: 'gemini-carbon',
           displayName: 'Gemini 4 Carbon Pool',
           modelIds: ['Orchestrator (Carbon)', 'Gemini 4 Carbon'],
-          buckets: [{ bucketId: 'c-7d', window: 'weekly', remainingFraction: 0.41, resetTime: fWeek }]
+          buckets: [
+            { bucketId: 'c-7d', window: 'weekly', remainingFraction: 0.41, resetTime: fWeek }
+          ]
         },
         {
           groupId: 'gemini-argon',
           displayName: 'Gemini 4 Argon Pool',
           modelIds: ['Orchestrator (Argon)', 'Gemini 4 Argon'],
-          buckets: [{ bucketId: 'a-7d', window: 'weekly', remainingFraction: 0.92, resetTime: fWeek }]
+          buckets: [
+            { bucketId: 'a-7d', window: 'weekly', remainingFraction: 0.92, resetTime: fWeek }
+          ]
         }
       ]
     }
@@ -3535,7 +4774,9 @@ test('PR #74: 带前缀模型选择器、Orchestrator/Worker 身份、分屏聚�
   const makeMockTrigger = (getText, parentPane) => {
     const node = {
       parentElement: parentPane,
-      get textContent() { return getText(); },
+      get textContent() {
+        return getText();
+      },
       closest: () => null,
       getBoundingClientRect: () => ({ width: 120, height: 24 }),
       querySelectorAll: () => [],
@@ -3556,7 +4797,8 @@ test('PR #74: 带前缀模型选择器、Orchestrator/Worker 身份、分屏聚�
   const rightTrig = makeMockTrigger(() => activeTriggerTextRight, rightPane);
 
   const h = createQuotaRendererHarness({ innerWidth: 1280 });
-  h.sandbox.document.querySelectorAll = (sel) => (sel === '[data-testid="model-selector-trigger"]' ? [leftTrig, rightTrig] : []);
+  h.sandbox.document.querySelectorAll = (sel) =>
+    sel === '[data-testid="model-selector-trigger"]' ? [leftTrig, rightTrig] : [];
   Object.defineProperty(h.sandbox.document, 'activeElement', {
     configurable: true,
     get: () => (focusedPane === 'right' ? rightEditor : leftEditor)
@@ -3566,10 +4808,18 @@ test('PR #74: 带前缀模型选择器、Orchestrator/Worker 身份、分屏聚�
   api.setComposerQuotaSummaryEnabledForTest(true);
   try {
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen (Low)', modelId: 'MODEL_PLACEHOLDER_M527', actual: 12000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen (Low)',
+        modelId: 'MODEL_PLACEHOLDER_M527',
+        actual: 12000,
+        budget: 256000
+      },
       clientModelConfigs
     );
-    api.setQuotaSnapshotForTest({ accountScopeKey: 'acct_pr74', userStatusRes, quotaSummaryRes, fetchedAtMs: nowMs, nowMs }, nowMs);
+    api.setQuotaSnapshotForTest(
+      { accountScopeKey: 'acct_pr74', userStatusRes, quotaSummaryRes, fetchedAtMs: nowMs, nowMs },
+      nowMs
+    );
 
     const syncedRight = api.syncContextModelSelectionForTest(nowMs);
     assert.equal(syncedRight.activeSessionModelRole, 'orchestrator');
@@ -3618,7 +4868,10 @@ test('PR #74: 带前缀模型选择器、Orchestrator/Worker 身份、分屏聚�
     assert.equal(vUnknown.currentModel.poolKey, null);
     assert.equal(h.elements.get('quota-badge-val').textContent, '未知');
     assert.equal(h.elements.get('quota-cur-status').getAttribute('data-lamp'), 'unknown');
-    assert.match(String(h.elements.get('quota-cur-status').getAttribute('aria-label') || ''), /^未知/);
+    assert.match(
+      String(h.elements.get('quota-cur-status').getAttribute('aria-label') || ''),
+      /^未知/
+    );
     assert.equal(api.getComposerQuotaSummaryStateForTest(nowMs).groupHidden, true);
     api.setQuotaBadgeWindowMode?.('both');
     const vUnknownBoth = api.getModelQuotaStateForTest(nowMs).view;
@@ -3679,12 +4932,17 @@ test('02 批强刷穿透 forceRefresh、单 RPC 失败拒绝成功、同源强�
     })
   });
   assert.equal(res1.ok, true);
-  assert.equal(rpcLog.find(r => r.method === 'RetrieveUserQuotaSummary').params.forceRefresh, undefined);
+  assert.equal(
+    rpcLog.find((r) => r.method === 'RetrieveUserQuotaSummary').params.forceRefresh,
+    undefined
+  );
 
   const resCached = await collector.fetchQuotaSnapshotFromHost({
     origin: 'https://127.0.0.1:59001',
     nowMs: nowMs + 3000,
-    connect: async () => { throw new Error('should hit 15s ttl cache'); }
+    connect: async () => {
+      throw new Error('should hit 15s ttl cache');
+    }
   });
   assert.equal(resCached.ok, true);
   assert.equal(resCached.cacheHit, true);
@@ -3708,9 +4966,13 @@ test('02 批强刷穿透 forceRefresh、单 RPC 失败拒绝成功、同源强�
   assert.equal(resForce.forceRefreshSent, true);
   assert.equal(resForce.forceRefreshApplied, true);
   assert.equal(resForce.dataFreshness, 'live_force_refresh');
-  const qReq = forceRpcLog.find(r => r.method === 'RetrieveUserQuotaSummary');
+  const qReq = forceRpcLog.find((r) => r.method === 'RetrieveUserQuotaSummary');
   assert.deepEqual(qReq.params, { forceRefresh: true });
-  assert.equal(resForce.snapshot.pools.find(p => p.poolKey === 'shared_gemini_main').buckets[0].remainingFraction, 0.72);
+  assert.equal(
+    resForce.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_main').buckets[0]
+      .remainingFraction,
+    0.72
+  );
 
   const singleFail = await collector.fetchQuotaSnapshotFromHost({
     origin: 'https://127.0.0.1:59001',
@@ -3725,7 +4987,12 @@ test('02 批强刷穿透 forceRefresh、单 RPC 失败拒绝成功、同源强�
   });
   assert.equal(singleFail.ok, false, '单 RPC 失败绝不可返回 ok: true');
   assert.equal(singleFail.snapshot.syncState, 'stale');
-  assert.equal(singleFail.snapshot.pools.find(p => p.poolKey === 'shared_gemini_main').buckets[0].remainingFraction, 0.72, '失败必须回退到同账号上次可信快照 72%');
+  assert.equal(
+    singleFail.snapshot.pools.find((p) => p.poolKey === 'shared_gemini_main').buckets[0]
+      .remainingFraction,
+    0.72,
+    '失败必须回退到同账号上次可信快照 72%'
+  );
 
   let resolveBgQuota = null;
   let forceCallCounter = 0;
@@ -3736,11 +5003,13 @@ test('02 批强刷穿透 forceRefresh、单 RPC 失败拒绝成功、同源强�
     connect: async () => ({
       call: async (method) => {
         if (method === 'GetUserStatus') return userStatusRes;
-        return new Promise(resolve => { resolveBgQuota = resolve; });
+        return new Promise((resolve) => {
+          resolveBgQuota = resolve;
+        });
       }
     })
   });
-  await new Promise(r => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
   const freshSummaryRace = JSON.parse(JSON.stringify(quotaSummaryRes));
   freshSummaryRace.response.groups[0].buckets[0].remainingFraction = 0.88;
   let resolveForceQuota = null;
@@ -3753,14 +5022,16 @@ test('02 批强刷穿透 forceRefresh、单 RPC 失败拒绝成功、同源强�
         if (method === 'GetUserStatus') return userStatusRes;
         forceCallCounter++;
         assert.deepEqual(params, { forceRefresh: true });
-        return new Promise(resolve => { resolveForceQuota = resolve; });
+        return new Promise((resolve) => {
+          resolveForceQuota = resolve;
+        });
       }
     })
   });
   const f1 = collector.fetchQuotaSnapshotFromHost(makeForceOpts());
   const f2 = collector.fetchQuotaSnapshotFromHost(makeForceOpts());
   const f3 = collector.fetchQuotaSnapshotFromHost(makeForceOpts());
-  await new Promise(r => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
   assert.equal(forceCallCounter, 1, '同源并发 3 次强刷必须共享同一在途 RPC');
   resolveForceQuota(freshSummaryRace);
   const [rf1, rf2, rf3] = await Promise.all([f1, f2, f3]);
@@ -3775,7 +5046,9 @@ test('02 批强刷穿透 forceRefresh、单 RPC 失败拒绝成功、同源强�
     origin: 'https://127.0.0.1:59002',
     force: false,
     nowMs: nowMs + 3000,
-    connect: async () => { throw new Error('should return fresh 88% cache'); }
+    connect: async () => {
+      throw new Error('should return fresh 88% cache');
+    }
   });
   assert.equal(afterBgCache.snapshot.pools[0].buckets[0].remainingFraction, 0.88);
   collector.resetQuotaHostCacheForTest();
@@ -3786,7 +5059,12 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
   const f5h = new Date(nowMs + 4 * 3600000).toISOString();
   const fWeek = new Date(nowMs + 5 * 86400000).toISOString();
   const fArgon = new Date(nowMs + 6 * 86400000).toISOString();
-  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(new Date(nowMs).toISOString(), f5h, fWeek, fArgon);
+  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(
+    new Date(nowMs).toISOString(),
+    f5h,
+    fWeek,
+    fArgon
+  );
   quotaSummaryRes.response.groups[0].buckets[0].remainingFraction = 0.88;
   quotaSummaryRes.response.groups[0].buckets[1].remainingFraction = 0.96;
 
@@ -3802,15 +5080,23 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
     assert.equal(h.elements.get('quota-plan-tier-pill').textContent, '待识别');
 
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen (High)',
+        modelId: 'MODEL_PLACEHOLDER_M28',
+        actual: 1000,
+        budget: 256000
+      },
       userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
     );
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_cycle3',
-      fetchedAtMs: nowMs,
-      userStatusRes,
-      quotaSummaryRes
-    }, nowMs);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_cycle3',
+        fetchedAtMs: nowMs,
+        userStatusRes,
+        quotaSummaryRes
+      },
+      nowMs
+    );
     assert.equal(h.elements.get('quota-badge-val').textContent, '88%');
     assert.equal(h.elements.get('quota-badge-tag').textContent, '5h');
 
@@ -3836,7 +5122,11 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
 
     const pMan1 = api.refreshQuotaForTest(true, { manual: true });
     const pMan2 = api.refreshQuotaForTest(true, { manual: true });
-    assert.equal(badgeQuota.getAttribute('data-quota-syncing'), 'true', '手动刷新等待期间给圆环克制同步脉冲属性');
+    assert.equal(
+      badgeQuota.getAttribute('data-quota-syncing'),
+      'true',
+      '手动刷新等待期间给圆环克制同步脉冲属性'
+    );
     assert.equal(h.quotaRequests.length, reqBefore + 1, '手动并发强刷合并为 1 条在途强刷 RPC');
     assert.equal(h.quotaRequests[reqBefore].opts.force, true);
     assert.equal(h.quotaRequests[reqBefore].opts.manual, true);
@@ -3844,7 +5134,9 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
     api.setComposerQuotaSummaryEnabledForTest(true);
     const ultraUserStatus = JSON.parse(JSON.stringify(userStatusRes));
     ultraUserStatus.userStatus.userTier = { id: 'g1-ultra-tier', name: 'Google AI Ultra' };
-    ultraUserStatus.userStatus.planStatus = { planInfo: { teamsTier: 'TEAMS_TIER_PRO_ULTIMATE', planName: 'Google AI Ultra' } };
+    ultraUserStatus.userStatus.planStatus = {
+      planInfo: { teamsTier: 'TEAMS_TIER_PRO_ULTIMATE', planName: 'Google AI Ultra' }
+    };
     const nextSummary = JSON.parse(JSON.stringify(quotaSummaryRes));
     nextSummary.response.groups[0].buckets[0].remainingFraction = 0.85;
     nextSummary.response.groups[0].buckets[1].remainingFraction = 0.94;
@@ -3862,7 +5154,12 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
         accountScopeKey: 'acct_cycle3',
         fetchedAtMs: nowMs + 600,
         lastSuccessAtMs: nowMs + 600,
-        planTierSummary: { status: 'identified', tierKey: 'ultra', tierName: 'Google AI Ultra', planName: 'Google AI Ultra' },
+        planTierSummary: {
+          status: 'identified',
+          tierKey: 'ultra',
+          tierName: 'Google AI Ultra',
+          planName: 'Google AI Ultra'
+        },
         snapshot: ultraSnap
       }
     });
@@ -3874,7 +5171,11 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
     assert.equal(h.elements.get('overflow-quota-val').textContent, '5h 85% / 7d 94%');
     assert.equal(h.elements.get('csb-quota-text-5h').textContent, '5H 85%');
     assert.equal(h.elements.get('csb-quota-text-7d').textContent, '7D 94%');
-    assert.equal(h.elements.get('quota-plan-tier-pill').textContent, 'Google AI Ultra', '同账号套餐随强刷原子提交，无需等待历史扫描');
+    assert.equal(
+      h.elements.get('quota-plan-tier-pill').textContent,
+      'Google AI Ultra',
+      '同账号套餐随强刷原子提交，无需等待历史扫描'
+    );
 
     for (const targetTheme of ['light', 'dark']) {
       let guard = 0;
@@ -3882,15 +5183,28 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
         h.elements.get('theme-toggle').click();
         guard++;
       }
-      assert.equal(h.storageMap.get('ag_theme_mode'), targetTheme, `应已进入 ${targetTheme} 主题态`);
+      assert.equal(
+        h.storageMap.get('ag_theme_mode'),
+        targetTheme,
+        `应已进入 ${targetTheme} 主题态`
+      );
       const reqCountBefore = h.quotaRequests.length;
       const panelQuotaHiddenBefore = h.elements.get('panel-quota').hidden;
       for (const bid of ['badge', 'badge-tokens', 'badge-speed']) {
         const node = h.elements.get(bid);
         let prevented = false;
-        node.dispatchEvent({ type: 'contextmenu', preventDefault() { prevented = true; } });
+        node.dispatchEvent({
+          type: 'contextmenu',
+          preventDefault() {
+            prevented = true;
+          }
+        });
         assert.equal(prevented, false, `${bid} 无独立右键动作，应交回宿主原生行为`);
-        assert.equal(h.storageMap.get('ag_theme_mode'), targetTheme, `${bid} 右键绝不能修改 ag_theme_mode`);
+        assert.equal(
+          h.storageMap.get('ag_theme_mode'),
+          targetTheme,
+          `${bid} 右键绝不能修改 ag_theme_mode`
+        );
         assert.equal(h.elements.get('panel-quota').hidden, panelQuotaHiddenBefore);
         assert.equal(h.quotaRequests.length, reqCountBefore);
       }
@@ -3898,12 +5212,20 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
 
     const modeBeforeCtx = api.getQuotaBadgeWindowMode();
     const themeBeforeCtx = h.storageMap.get('ag_theme_mode');
-    let qPrev = false; let qStop = false; let qStopImm = false;
+    let qPrev = false;
+    let qStop = false;
+    let qStopImm = false;
     badgeQuota.dispatchEvent({
       type: 'contextmenu',
-      preventDefault() { qPrev = true; },
-      stopPropagation() { qStop = true; },
-      stopImmediatePropagation() { qStopImm = true; }
+      preventDefault() {
+        qPrev = true;
+      },
+      stopPropagation() {
+        qStop = true;
+      },
+      stopImmediatePropagation() {
+        qStopImm = true;
+      }
     });
     assert.equal(qPrev && qStop && qStopImm, true);
     assert.equal(h.elements.get('panel-quota').hidden, false);
@@ -3912,7 +5234,11 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
 
     const themeBeforeBtn = h.storageMap.get('ag_theme_mode');
     h.elements.get('theme-toggle').click();
-    assert.notEqual(h.storageMap.get('ag_theme_mode'), themeBeforeBtn, '明确主题按钮必须正常切换主题');
+    assert.notEqual(
+      h.storageMap.get('ag_theme_mode'),
+      themeBeforeBtn,
+      '明确主题按钮必须正常切换主题'
+    );
 
     h.elements.get('close-quota').click();
     assert.equal(h.elements.get('panel-quota').hidden, true);
@@ -3924,11 +5250,14 @@ test('02 批& 3：顶栏 1 秒 3 次即时轮换合并强刷、额度直达无�
     viewQuota.clientHeight = 400;
     viewQuota.scrollTop = 450;
     viewQuota.scrollHeight = 520;
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_cycle3',
-      fetchedAtMs: nowMs + 1500,
-      snapshot: ultraSnap
-    }, nowMs + 1500);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_cycle3',
+        fetchedAtMs: nowMs + 1500,
+        snapshot: ultraSnap
+      },
+      nowMs + 1500
+    );
     assert.equal(viewQuota.scrollTop, 120, '内容缩短时必须按最大有效滚动锚点安全夹紧');
   } finally {
     h.sandbox.__AGContextMeter.dispose();
@@ -3940,8 +5269,13 @@ test('02 批两段式 20 格差分微反馈（下降暖红/上涨高亮）、圆
   const f5h = new Date(nowMs + 3 * 3600000 + 25 * 60000).toISOString();
   const fWeek = new Date(nowMs + 4 * 86400000 + 6 * 3600000).toISOString();
   const fArgon = new Date(nowMs + 5 * 86400000).toISOString();
-  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(new Date(nowMs).toISOString(), f5h, fWeek, fArgon);
-  quotaSummaryRes.response.groups[0].buckets[0].remainingFraction = 0.60;
+  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(
+    new Date(nowMs).toISOString(),
+    f5h,
+    fWeek,
+    fArgon
+  );
+  quotaSummaryRes.response.groups[0].buckets[0].remainingFraction = 0.6;
 
   const h = createQuotaRendererHarness();
   try {
@@ -3952,15 +5286,23 @@ test('02 批两段式 20 格差分微反馈（下降暖红/上涨高亮）、圆
 
     const api = h.sandbox.__AGContextMeter;
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen (High)',
+        modelId: 'MODEL_PLACEHOLDER_M28',
+        actual: 1000,
+        budget: 256000
+      },
       userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
     );
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_diff_anim',
-      fetchedAtMs: nowMs,
-      userStatusRes,
-      quotaSummaryRes
-    }, nowMs);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_diff_anim',
+        fetchedAtMs: nowMs,
+        userStatusRes,
+        quotaSummaryRes
+      },
+      nowMs
+    );
     api.showQuotaPanelForTest(true);
     while (h.quotaRequests.length > 0) {
       h.quotaRequests.shift().resolve({
@@ -3983,18 +5325,23 @@ test('02 批两段式 20 格差分微反馈（下降暖红/上涨高亮）、圆
     await h.flush();
 
     const mainBoard = h.elements.get('quota-main-board');
-    const gem5hRow = mainBoard.children.find(c => c.getAttribute('data-row-id') === 'gemini-5h');
+    const gem5hRow = mainBoard.children.find((c) => c.getAttribute('data-row-id') === 'gemini-5h');
     const getRowCells = (row) => row.children[0].children[1].children[0].children;
     const dialWrap = gem5hRow.children[1].children[0];
-    assert.equal(dialWrap.className, 'dial-wrapper', '每行必须渲染 10.html 右侧 70px 圆形倒计时表盘');
+    assert.equal(
+      dialWrap.className,
+      'dial-wrapper',
+      '每行必须渲染 10.html 右侧 70px 圆形倒计时表盘'
+    );
     assert.equal(dialWrap.getAttribute('data-dial-pending'), null);
 
     const runAnimToEnd = async () => {
       for (let i = 0; i < 30; i++) {
         h.stepRaf(120);
         await h.flush();
-        for (const t of h.scheduledTimeouts.filter(t => !t.cleared && t.ms === 200)) {
-          t.cleared = true; t.fn();
+        for (const t of h.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 200)) {
+          t.cleared = true;
+          t.fn();
         }
         await h.flush();
       }
@@ -4005,7 +5352,7 @@ test('02 批两段式 20 格差分微反馈（下降暖红/上涨高亮）、圆
     assert.equal(api.getQuotaBoardStateForTest().phase, 'drain');
 
     const dropSummary = JSON.parse(JSON.stringify(quotaSummaryRes));
-    dropSummary.response.groups[0].buckets[0].remainingFraction = 0.40;
+    dropSummary.response.groups[0].buckets[0].remainingFraction = 0.4;
     h.quotaRequests[dropReqIdx].resolve({
       ok: true,
       data: {
@@ -4025,11 +5372,16 @@ test('02 批两段式 20 格差分微反馈（下降暖红/上涨高亮）、圆
     await pDrop;
     await runAnimToEnd();
 
-    assert.equal(getRowCells(gem5hRow).filter(c => c.children[0].getAttribute('data-cell-active') === 'true').length, 8);
+    assert.equal(
+      getRowCells(gem5hRow).filter((c) => c.children[0].getAttribute('data-cell-active') === 'true')
+        .length,
+      8
+    );
     assert.equal(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'done');
     assert.equal(h.elements.get('quota-refresh-text').textContent, '✓ 已刷新');
-    for (const t of h.scheduledTimeouts.filter(t => !t.cleared && t.ms === 900)) {
-      t.cleared = true; t.fn();
+    for (const t of h.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 900)) {
+      t.cleared = true;
+      t.fn();
     }
     assert.equal(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'idle');
 
@@ -4057,14 +5409,19 @@ test('02 批两段式 20 格差分微反馈（下降暖红/上涨高亮）、圆
     await runAnimToEnd();
 
     const gainDetail = api.getQuotaChargeDetailForTest();
-    assert.equal(getRowCells(gem5hRow).filter(c => c.children[0].getAttribute('data-cell-active') === 'true').length, 15);
-    assert.ok(gainDetail.timeline.some(ev => ev.stage === 'drain_start'));
-    assert.ok(gainDetail.timeline.some(ev => ev.stage === 'rpc_resolved'));
-    assert.ok(gainDetail.timeline.some(ev => ev.stage === 'refill_start'));
-    assert.ok(gainDetail.timeline.some(ev => ev.stage === 'settled'));
+    assert.equal(
+      getRowCells(gem5hRow).filter((c) => c.children[0].getAttribute('data-cell-active') === 'true')
+        .length,
+      15
+    );
+    assert.ok(gainDetail.timeline.some((ev) => ev.stage === 'drain_start'));
+    assert.ok(gainDetail.timeline.some((ev) => ev.stage === 'rpc_resolved'));
+    assert.ok(gainDetail.timeline.some((ev) => ev.stage === 'refill_start'));
+    assert.ok(gainDetail.timeline.some((ev) => ev.stage === 'settled'));
 
-    for (const t of h.scheduledTimeouts.filter(t => !t.cleared && t.ms === 900)) {
-      t.cleared = true; t.fn();
+    for (const t of h.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 900)) {
+      t.cleared = true;
+      t.fn();
     }
     assert.equal(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'idle');
 
@@ -4087,11 +5444,19 @@ test('02 批两段式 20 格差分微反馈（下降暖红/上涨高亮）、圆
       }
     });
     await pFast;
-    for (let i = 0; i < 10; i++) { h.stepRaf(100); await h.flush(); }
-    assert.equal(api.getQuotaBoardStateForTest().phase, 'pause', '快响应退潮后必须保留 200ms 全空换气停顿');
+    for (let i = 0; i < 10; i++) {
+      h.stepRaf(100);
+      await h.flush();
+    }
+    assert.equal(
+      api.getQuotaBoardStateForTest().phase,
+      'pause',
+      '快响应退潮后必须保留 200ms 全空换气停顿'
+    );
     await runAnimToEnd();
-    for (const t of h.scheduledTimeouts.filter(t => !t.cleared && t.ms === 900)) {
-      t.cleared = true; t.fn();
+    for (const t of h.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 900)) {
+      t.cleared = true;
+      t.fn();
     }
 
     const failReqIdx = h.quotaRequests.length;
@@ -4100,8 +5465,17 @@ test('02 批两段式 20 格差分微反馈（下降暖红/上涨高亮）、圆
     await pFail;
     await runAnimToEnd();
     assert.notEqual(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'done');
-    assert.equal(h.elements.get('quota-badge-val').textContent, '75%', '失败/取消必须保留上次可信 75% 读数');
-    assert.equal(getRowCells(gem5hRow).filter(c => c.children[0].getAttribute('data-cell-active') === 'true').length, 15, '失败回滚后恢复原 15 格');
+    assert.equal(
+      h.elements.get('quota-badge-val').textContent,
+      '75%',
+      '失败/取消必须保留上次可信 75% 读数'
+    );
+    assert.equal(
+      getRowCells(gem5hRow).filter((c) => c.children[0].getAttribute('data-cell-active') === 'true')
+        .length,
+      15,
+      '失败回滚后恢复原 15 格'
+    );
   } finally {
     h.sandbox.__AGContextMeter.dispose();
   }
@@ -4111,7 +5485,8 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
   collector.resetQuotaHostCacheForTest();
   const { nowMs, userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures();
   const crypto = require('node:crypto');
-  const scopeOf = (email) => 'acct_' + crypto.createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 16);
+  const scopeOf = (email) =>
+    'acct_' + crypto.createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 16);
 
   const emailA = 'probe.alpha@example.com';
   const emailB = 'probe.beta@example.com';
@@ -4141,11 +5516,13 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     connect: async () => ({
       call: async (method) => {
         if (method === 'GetUserStatus') return makeUserStatus(emailA);
-        return new Promise(resolve => { releaseSlowA = resolve; });
+        return new Promise((resolve) => {
+          releaseSlowA = resolve;
+        });
       }
     })
   });
-  await new Promise(r => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
 
   const resBForce = await collector.fetchQuotaSnapshotFromHost({
     origin: origin1,
@@ -4154,7 +5531,8 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     nowMs: nowMs + 500,
     connect: async () => ({
       call: async (method) => {
-        if (method === 'GetUserStatus') return makeUserStatus(emailB, 'g1-ultra-tier', 'Google AI Ultra');
+        if (method === 'GetUserStatus')
+          return makeUserStatus(emailB, 'g1-ultra-tier', 'Google AI Ultra');
         return makeQuotaSummary(0.91, 0.95);
       }
     })
@@ -4175,7 +5553,9 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     force: false,
     expectedAccountScopeKey: scopeB,
     nowMs: nowMs + 1500,
-    connect: async () => { throw new Error('应命中 B 的 15s TTL 缓存，不得发起 RPC'); }
+    connect: async () => {
+      throw new Error('应命中 B 的 15s TTL 缓存，不得发起 RPC');
+    }
   });
   assert.equal(resBTtl.ok, true);
   assert.equal(resBTtl.cacheHit, true);
@@ -4193,11 +5573,13 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     connect: async () => ({
       call: async (method) => {
         if (method === 'GetUserStatus') return makeUserStatus(emailA);
-        return new Promise(resolve => { releaseForceA = resolve; });
+        return new Promise((resolve) => {
+          releaseForceA = resolve;
+        });
       }
     })
   });
-  await new Promise(r => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
   const pForceB = collector.fetchQuotaSnapshotFromHost({
     origin: origin2,
     force: true,
@@ -4206,11 +5588,13 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     connect: async () => ({
       call: async (method) => {
         if (method === 'GetUserStatus') return makeUserStatus(emailB);
-        return new Promise(resolve => { releaseForceB = resolve; });
+        return new Promise((resolve) => {
+          releaseForceB = resolve;
+        });
       }
     })
   });
-  await new Promise(r => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
 
   releaseForceA(makeQuotaSummary(0.18, 0.25));
   const rForceA = await pForceA;
@@ -4231,7 +5615,8 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     expectedAccountScopeKey: scopeA,
     nowMs,
     connect: async () => ({
-      call: async (method) => (method === 'GetUserStatus' ? makeUserStatus(emailA) : makeQuotaSummary(0.66, 0.77))
+      call: async (method) =>
+        method === 'GetUserStatus' ? makeUserStatus(emailA) : makeQuotaSummary(0.66, 0.77)
     })
   });
   assert.equal(rSeedA.ok, true);
@@ -4241,7 +5626,9 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     expectedAccountScopeKey: scopeB,
     nowMs: nowMs + 500,
     connect: async () => ({
-      call: async () => { throw new Error('ECONNREFUSED 127.0.0.1'); }
+      call: async () => {
+        throw new Error('ECONNREFUSED 127.0.0.1');
+      }
     })
   });
   assert.equal(rBFailNoSnap.ok, false);
@@ -4274,7 +5661,8 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     expectedAccountScopeKey: scopeB,
     nowMs: nowMs + 2000,
     connect: async () => ({
-      call: async (method) => (method === 'GetUserStatus' ? noEmailStatus : makeQuotaSummary(0.11, 0.12))
+      call: async (method) =>
+        method === 'GetUserStatus' ? noEmailStatus : makeQuotaSummary(0.11, 0.12)
     })
   });
   assert.equal(rUnknownId.ok, false);
@@ -4290,7 +5678,8 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     expectedAccountScopeKey: scopeC,
     nowMs: nowMs + 3000,
     connect: async () => ({
-      call: async (method) => (method === 'GetUserStatus' ? makeUserStatus(emailA) : makeQuotaSummary(0.15, 0.25))
+      call: async (method) =>
+        method === 'GetUserStatus' ? makeUserStatus(emailA) : makeQuotaSummary(0.15, 0.25)
     })
   });
   assert.equal(rMismatch.ok, false);
@@ -4306,7 +5695,8 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     expectedAccountScopeKey: scopeA,
     nowMs,
     connect: async () => ({
-      call: async (method) => (method === 'GetUserStatus' ? makeUserStatus(emailA) : makeQuotaSummary(0.55, 0.65))
+      call: async (method) =>
+        method === 'GetUserStatus' ? makeUserStatus(emailA) : makeQuotaSummary(0.55, 0.65)
     })
   });
   assert.equal(rStableA.ok, true);
@@ -4318,10 +5708,15 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     expectedAccountScopeKey: scopeA,
     nowMs: nowMs + 500,
     connect: async () => ({
-      call: async (method) => (method === 'GetUserStatus' ? makeUserStatus(emailB) : makeQuotaSummary(0.20, 0.30))
+      call: async (method) =>
+        method === 'GetUserStatus' ? makeUserStatus(emailB) : makeQuotaSummary(0.2, 0.3)
     })
   });
-  assert.equal(rMidRefreshSwitchMismatch.ok, false, '显式传入 expectedAccountScopeKey === prevAccountScopeKey 但宿主已切到 B 时必须拒绝');
+  assert.equal(
+    rMidRefreshSwitchMismatch.ok,
+    false,
+    '显式传入 expectedAccountScopeKey === prevAccountScopeKey 但宿主已切到 B 时必须拒绝'
+  );
   assert.equal(rMidRefreshSwitchMismatch.accountIdentityMismatch, true);
   assert.equal(rMidRefreshSwitchMismatch.accountSwitched, false);
   assert.equal(rMidRefreshSwitchMismatch.errorKind, 'account_mismatch');
@@ -4332,10 +5727,15 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     force: true,
     nowMs: nowMs + 1000,
     connect: async () => ({
-      call: async (method) => (method === 'GetUserStatus' ? makeUserStatus(emailB) : makeQuotaSummary(0.93, 0.97))
+      call: async (method) =>
+        method === 'GetUserStatus' ? makeUserStatus(emailB) : makeQuotaSummary(0.93, 0.97)
     })
   });
-  assert.equal(rLegitSwitchToB.ok, true, '无显式 expectedAccountScopeKey 的被动轮询切到 B 时必须接受可信新身份');
+  assert.equal(
+    rLegitSwitchToB.ok,
+    true,
+    '无显式 expectedAccountScopeKey 的被动轮询切到 B 时必须接受可信新身份'
+  );
   assert.equal(rLegitSwitchToB.accountSwitched, true);
   assert.equal(rLegitSwitchToB.accountIdentityMismatch, false);
   assert.equal(rLegitSwitchToB.accountScopeKey, scopeB);
@@ -4343,7 +5743,9 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     origin: origin4,
     force: false,
     nowMs: nowMs + 2000,
-    connect: async () => { throw new Error('合法切号后非强刷应命中新 B 缓存'); }
+    connect: async () => {
+      throw new Error('合法切号后非强刷应命中新 B 缓存');
+    }
   });
   assert.equal(rAfterSwitchCache.cacheHit, true);
   assert.equal(rAfterSwitchCache.accountScopeKey, scopeB);
@@ -4361,14 +5763,16 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
       call: async (method) => {
         if (method === 'GetUserStatus') return makeUserStatus(emailA);
         mergeRpcCount++;
-        return new Promise(resolve => { releaseMerged = resolve; });
+        return new Promise((resolve) => {
+          releaseMerged = resolve;
+        });
       }
     })
   });
   const m1 = collector.fetchQuotaSnapshotFromHost(makeSameAcctOpts());
   const m2 = collector.fetchQuotaSnapshotFromHost(makeSameAcctOpts());
   const m3 = collector.fetchQuotaSnapshotFromHost(makeSameAcctOpts());
-  await new Promise(r => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
   assert.equal(mergeRpcCount, 1, '同账号三次并发强刷必须合并为 1 条在途 RPC');
   releaseMerged(makeQuotaSummary(0.73, 0.81));
   const [rm1, rm2, rm3] = await Promise.all([m1, m2, m3]);
@@ -4379,7 +5783,10 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
   const { registerMeterIpcHandlers } = require('../lib/meter-main');
   const accountsMod = require('../lib/meter-accounts');
   const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
-  assert.match(liveHostSrc, /isDiscardedOrInvalidIdentity[\s\S]*staleDiscarded === true[\s\S]*shouldSkipAutoSwitchEval/);
+  assert.match(
+    liveHostSrc,
+    /isDiscardedOrInvalidIdentity[\s\S]*staleDiscarded === true[\s\S]*shouldSkipAutoSwitchEval/
+  );
   const handlers = new Map();
   registerMeterIpcHandlers({ handle: (ch, fn) => handlers.set(ch, fn) });
   const getQuotaIpc = handlers.get('context-meter:get-quota');
@@ -4392,7 +5799,14 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     evaluateAutoSwitch: evalSpy,
     getOverviewState: () => ({
       activeAccountEmail: emailB,
-      autoSwitch: { enabled: true, poolKey: 'shared_gemini_main', windowKey: '5h', metricMode: 'remaining_pct', thresholdPct: 30, candidates: [emailA] }
+      autoSwitch: {
+        enabled: true,
+        poolKey: 'shared_gemini_main',
+        windowKey: '5h',
+        metricMode: 'remaining_pct',
+        thresholdPct: 30,
+        candidates: [emailA]
+      }
     })
   }));
 
@@ -4403,7 +5817,12 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
       discardedReason: 'stale_fetch_seq',
       email: emailA,
       fetchedAtMs: nowMs,
-      snapshot: core.buildModelQuotaSnapshot({ userStatusRes: makeUserStatus(emailA), quotaSummaryRes: makeQuotaSummary(0.05), fetchMeta: { fetchedAtMs: nowMs }, nowMs })
+      snapshot: core.buildModelQuotaSnapshot({
+        userStatusRes: makeUserStatus(emailA),
+        quotaSummaryRes: makeQuotaSummary(0.05),
+        fetchMeta: { fetchedAtMs: nowMs },
+        nowMs
+      })
     },
     {
       ok: false,
@@ -4411,7 +5830,12 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
       errorKind: 'account_mismatch',
       email: emailA,
       fetchedAtMs: nowMs,
-      snapshot: core.buildModelQuotaSnapshot({ userStatusRes: makeUserStatus(emailA), quotaSummaryRes: makeQuotaSummary(0.05), fetchMeta: { fetchedAtMs: nowMs }, nowMs })
+      snapshot: core.buildModelQuotaSnapshot({
+        userStatusRes: makeUserStatus(emailA),
+        quotaSummaryRes: makeQuotaSummary(0.05),
+        fetchMeta: { fetchedAtMs: nowMs },
+        nowMs
+      })
     },
     {
       ok: true,
@@ -4419,13 +5843,22 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
       errorKind: 'unverified_account',
       email: null,
       fetchedAtMs: nowMs,
-      snapshot: core.buildModelQuotaSnapshot({ userStatusRes: noEmailStatus, quotaSummaryRes: makeQuotaSummary(0.05), fetchMeta: { fetchedAtMs: nowMs }, nowMs })
+      snapshot: core.buildModelQuotaSnapshot({
+        userStatusRes: noEmailStatus,
+        quotaSummaryRes: makeQuotaSummary(0.05),
+        fetchMeta: { fetchedAtMs: nowMs },
+        nowMs
+      })
     }
   ];
   const frame = { url: 'http://127.0.0.1:59199/chat' };
   const ipcEvent = { senderFrame: frame, sender: { mainFrame: frame } };
   for (const fakeRes of badResponses) {
-    const trustCheck = accountsMod.deriveTrustedAutoSwitchQuotaContext({ res: fakeRes, activeEmail: emailB, nowMs });
+    const trustCheck = accountsMod.deriveTrustedAutoSwitchQuotaContext({
+      res: fakeRes,
+      activeEmail: emailB,
+      nowMs
+    });
     assert.equal(trustCheck.trusted, false);
     const mockFetch = t.mock.method(collector, 'fetchQuotaSnapshotFromHost', async () => fakeRes);
     const ipcOut = await getQuotaIpc(ipcEvent, { force: true });
@@ -4433,7 +5866,11 @@ test('02 批续跑缺口 1：跨账号旧回包防清缓存倒灌、强刷未完
     assert.equal(ipcOut.ok, true);
     assert.equal(ipcOut.accountSyncResult, null, '过期/错账号/未验证回包不得触发自动切号评估');
   }
-  assert.equal(syncSpy.mock.callCount(), 0, '过期/错账号/未验证回包绝不得写入可信账号快照或刷新可信时间');
+  assert.equal(
+    syncSpy.mock.callCount(),
+    0,
+    '过期/错账号/未验证回包绝不得写入可信账号快照或刷新可信时间'
+  );
   assert.equal(evalSpy.mock.callCount(), 0, '过期/错账号/未验证回包绝不得触发旧自动切号规则');
 
   collector.resetQuotaHostCacheForTest();
@@ -4470,13 +5907,19 @@ test('02 批续跑缺口 2：区分强刷成功与旧宿主缓存回退、显式
         fbCalls.push({ method, params });
         if (method === 'GetUserStatus') return userStatusRes;
         if (params?.forceRefresh === true) {
-          throw new Error('HTTP 400 INVALID_ARGUMENT: unknown field "forceRefresh" in RetrieveUserQuotaSummaryRequest');
+          throw new Error(
+            'HTTP 400 INVALID_ARGUMENT: unknown field "forceRefresh" in RetrieveUserQuotaSummaryRequest'
+          );
         }
         return fbSummary;
       }
     })
   });
-  assert.equal(fbCalls.filter(c => c.method === 'RetrieveUserQuotaSummary').length, 2, '显式不支持 forceRefresh 时应先强刷再回退 {}');
+  assert.equal(
+    fbCalls.filter((c) => c.method === 'RetrieveUserQuotaSummary').length,
+    2,
+    '显式不支持 forceRefresh 时应先强刷再回退 {}'
+  );
   assert.equal(fbRes.ok, false, '旧宿主缓存回退绝不得当作强刷成功返回 ok=true');
   assert.equal(fbRes.dataFreshness, 'host_cache_fallback');
   assert.equal(fbRes.forceRefreshSent, true);
@@ -4500,7 +5943,11 @@ test('02 批续跑缺口 2：区分强刷成功与旧宿主缓存回退、显式
       }
     })
   });
-  assert.equal(netCalls.filter(c => c.method === 'RetrieveUserQuotaSummary').length, 1, '暂时网络超时不得静默重试 {} 冒充缓存回退');
+  assert.equal(
+    netCalls.filter((c) => c.method === 'RetrieveUserQuotaSummary').length,
+    1,
+    '暂时网络超时不得静默重试 {} 冒充缓存回退'
+  );
   assert.equal(netErrRes.ok, false);
   assert.equal(netErrRes.forceRefreshFallback, false);
   assert.equal(netErrRes.dataFreshness, 'error_fallback');
@@ -4522,7 +5969,12 @@ test('02 批续跑缺口 2：区分强刷成功与旧宿主缓存回退、显式
   assert.equal(statusFailRes.snapshot.syncState, 'stale');
 
   const originEmptyFb = 'https://127.0.0.1:59202';
-  const emptyUserStatus = { userStatus: { email: 'empty.fb@example.com', cascadeModelConfigData: { clientModelConfigs: [] } } };
+  const emptyUserStatus = {
+    userStatus: {
+      email: 'empty.fb@example.com',
+      cascadeModelConfigData: { clientModelConfigs: [] }
+    }
+  };
   const emptyFbRes = await collector.fetchQuotaSnapshotFromHost({
     origin: originEmptyFb,
     force: true,
@@ -4614,16 +6066,24 @@ test('02 批续跑缺口 2：区分强刷成功与旧宿主缓存回退、显式
     await h.flush();
     const api = h.sandbox.__AGContextMeter;
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen (High)',
+        modelId: 'MODEL_PLACEHOLDER_M28',
+        actual: 1000,
+        budget: 256000
+      },
       userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
     );
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: seedRes.accountScopeKey,
-      fetchedAtMs: nowMs,
-      lastSuccessAtMs: nowMs,
-      userStatusRes,
-      quotaSummaryRes
-    }, nowMs);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: seedRes.accountScopeKey,
+        fetchedAtMs: nowMs,
+        lastSuccessAtMs: nowMs,
+        userStatusRes,
+        quotaSummaryRes
+      },
+      nowMs
+    );
     api.showQuotaPanelForTest(true);
     while (h.quotaRequests.length > 0) {
       h.quotaRequests.shift().resolve({ ok: true, data: seedRes });
@@ -4664,7 +6124,11 @@ test('02 批续跑缺口 2：区分强刷成功与旧宿主缓存回退、显式
       }
     };
     const liveDetail = api.getQuotaChargeDetailForTest();
-    assert.equal(liveDetail.playing, true, '2.35.1 真正强刷成功且额度未变化时仍应正常播三段式零残留反馈');
+    assert.equal(
+      liveDetail.playing,
+      true,
+      '2.35.1 真正强刷成功且额度未变化时仍应正常播三段式零残留反馈'
+    );
     assert.equal(api.getModelQuotaStateForTest(nowMs + 4000).state.lastSuccessAtMs, nowMs + 4000);
     await stepAllBoard();
     assert.equal(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'done');
@@ -4672,8 +6136,9 @@ test('02 批续跑缺口 2：区分强刷成功与旧宿主缓存回退、显式
     assert.equal(h.elements.get('quota-refresh-feedback').hidden, false);
     assert.equal(h.elements.get('quota-refresh-feedback').getAttribute('data-tone'), null);
     assert.equal(h.elements.get('quota-refresh-feedback').textContent, '已更新');
-    for (const t of h.scheduledTimeouts.filter(t => !t.cleared && t.ms === 900)) {
-      t.cleared = true; t.fn();
+    for (const t of h.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 900)) {
+      t.cleared = true;
+      t.fn();
     }
     assert.equal(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'idle');
 
@@ -4692,19 +6157,34 @@ test('02 批续跑缺口 2：区分强刷成功与旧宿主缓存回退、显式
     });
     await pManualFb;
     await stepAllBoard();
-    assert.equal(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'fallback');
+    assert.equal(
+      h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'),
+      'fallback'
+    );
     assert.equal(h.elements.get('quota-refresh-text').textContent, '仅缓存');
     assert.notEqual(h.elements.get('quota-refresh-text').textContent, '✓ 已刷新');
     assert.equal(h.elements.get('quota-refresh-feedback').hidden, false);
     assert.equal(h.elements.get('quota-refresh-feedback').getAttribute('data-tone'), 'warn');
-    assert.equal(h.elements.get('quota-refresh-feedback').textContent, '实时刷新不可用，已保留缓存');
+    assert.equal(
+      h.elements.get('quota-refresh-feedback').textContent,
+      '实时刷新不可用，已保留缓存'
+    );
     assert.equal(h.elements.get('quota-banner').hidden, false);
     assert.equal(h.elements.get('quota-banner').getAttribute('data-tone'), 'warn');
     assert.match(h.elements.get('quota-banner-text').textContent, /不支持实时强制刷新/);
-    assert.equal(h.elements.get('quota-badge-val').textContent, '45%', '必须保留同账号 45% 缓存显示');
-    assert.equal(api.getModelQuotaStateForTest(nowMs + 9000).state.lastSuccessAtMs, beforeFbSuccessTs, '缓存回退不得刷新 lastSuccessAtMs');
-    for (const t of h.scheduledTimeouts.filter(t => !t.cleared && t.ms === 900)) {
-      t.cleared = true; t.fn();
+    assert.equal(
+      h.elements.get('quota-badge-val').textContent,
+      '45%',
+      '必须保留同账号 45% 缓存显示'
+    );
+    assert.equal(
+      api.getModelQuotaStateForTest(nowMs + 9000).state.lastSuccessAtMs,
+      beforeFbSuccessTs,
+      '缓存回退不得刷新 lastSuccessAtMs'
+    );
+    for (const t of h.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 900)) {
+      t.cleared = true;
+      t.fn();
     }
     assert.equal(h.elements.get('btn-quota-refresh').getAttribute('data-refresh-state'), 'idle');
 
@@ -4731,7 +6211,12 @@ test('02 批续稿终极验证10.html 原样双池四行映射、十阶边界(78
   const fWeek124 = new Date(nowMs + (5 * 24 + 4) * 3600000 + 42000).toISOString();
   const fWeek168 = new Date(nowMs + 7 * 86400000 + 10000).toISOString();
   const fArgon = new Date(nowMs + 5 * 86400000).toISOString();
-  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(new Date(nowMs).toISOString(), f5h, fWeek124, fArgon);
+  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(
+    new Date(nowMs).toISOString(),
+    f5h,
+    fWeek124,
+    fArgon
+  );
 
   quotaSummaryRes.response.groups[0].buckets = [
     { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.78, resetTime: fWeek124 },
@@ -4739,7 +6224,12 @@ test('02 批续稿终极验证10.html 原样双池四行映射、十阶边界(78
   ];
   quotaSummaryRes.response.groups[1].buckets = [
     { bucketId: '3p-weekly', window: 'weekly', remainingFraction: 0.46, resetTime: fWeek168 },
-    { bucketId: '3p-5h', window: '5h', remainingFraction: 0.10, resetTime: new Date(nowMs + 42 * 60000 + 25000).toISOString() }
+    {
+      bucketId: '3p-5h',
+      window: '5h',
+      remainingFraction: 0.1,
+      resetTime: new Date(nowMs + 42 * 60000 + 25000).toISOString()
+    }
   ];
   quotaSummaryRes.response.groups = quotaSummaryRes.response.groups.slice(0, 2);
 
@@ -4752,7 +6242,12 @@ test('02 批续稿终极验证10.html 原样双池四行映射、十阶边界(78
 
     const api = h.sandbox.__AGContextMeter;
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen (High)',
+        modelId: 'MODEL_PLACEHOLDER_M28',
+        actual: 1000,
+        budget: 256000
+      },
       userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
     );
     api.showQuotaPanelForTest(true);
@@ -4760,22 +6255,29 @@ test('02 批续稿终极验证10.html 原样双池四行映射、十阶边界(78
       h.quotaRequests.shift().resolve({ ok: false, error: 'noop' });
     }
 
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_10html_port',
-      fetchedAtMs: nowMs,
-      lastSuccessAtMs: nowMs,
-      userStatusRes,
-      quotaSummaryRes
-    }, nowMs);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_10html_port',
+        fetchedAtMs: nowMs,
+        lastSuccessAtMs: nowMs,
+        userStatusRes,
+        quotaSummaryRes
+      },
+      nowMs
+    );
 
     const mainBoard = h.elements.get('quota-main-board');
-    const getRow = (id) => mainBoard.children.find(c => c.getAttribute('data-row-id') === id);
+    const getRow = (id) => mainBoard.children.find((c) => c.getAttribute('data-row-id') === id);
     const getCells = (row) => row.children[0].children[1].children[0].children;
     const getDial = (row) => row.children[1].children[0];
 
-    const rowIds = mainBoard.children.filter(c => String(c.className || '').includes('quota-row')).map(c => c.getAttribute('data-row-id'));
+    const rowIds = mainBoard.children
+      .filter((c) => String(c.className || '').includes('quota-row'))
+      .map((c) => c.getAttribute('data-row-id'));
     assert.deepEqual(rowIds.slice(0, 4), ['gemini-7d', 'gemini-5h', 'shared-7d', 'shared-5h']);
-    const carbonNoPermState = api.getQuotaBoardStateForTest().rows.find(r => String(r.id).includes('carbon'));
+    const carbonNoPermState = api
+      .getQuotaBoardStateForTest()
+      .rows.find((r) => String(r.id).includes('carbon'));
     assert.ok(carbonNoPermState, '其他真实独立池继续在主看板下方可查看');
     assert.equal(carbonNoPermState.isNoPermission, true, '无权限池必须独立标示为 noPermission');
     assert.equal(carbonNoPermState.isRedAlert, false, '无权限池绝不得被当成红警');
@@ -4783,10 +6285,10 @@ test('02 批续稿终极验证10.html 原样双池四行映射、十阶边界(78
     const bState = api.getQuotaBoardStateForTest();
     assert.equal(bState.colorMode, 'uniform', '首开默认应为整条随档位变色');
 
-    const rGem7d = bState.rows.find(r => r.id === 'gemini-7d');
-    const rGem5h = bState.rows.find(r => r.id === 'gemini-5h');
-    const rSh7d = bState.rows.find(r => r.id === 'shared-7d');
-    const rSh5h = bState.rows.find(r => r.id === 'shared-5h');
+    const rGem7d = bState.rows.find((r) => r.id === 'gemini-7d');
+    const rGem5h = bState.rows.find((r) => r.id === 'gemini-5h');
+    const rSh7d = bState.rows.find((r) => r.id === 'shared-7d');
+    const rSh5h = bState.rows.find((r) => r.id === 'shared-5h');
 
     assert.equal(rGem7d.decileStep, 8);
     assert.equal(rGem7d.colorHex, '#3CC999', '78% -> 80% 档 #3CC999');
@@ -4802,17 +6304,33 @@ test('02 批续稿终极验证10.html 原样双池四行映射、十阶边界(78
 
     const gem7dCells = getCells(getRow('gemini-7d'));
     assert.equal(gem7dCells[14].children[0].style.width, '100.00%');
-    assert.equal(gem7dCells[15].children[0].style.width, '60.00%', '78% 第 16 格必须为 60.00% 宽度');
+    assert.equal(
+      gem7dCells[15].children[0].style.width,
+      '60.00%',
+      '78% 第 16 格必须为 60.00% 宽度'
+    );
     assert.equal(gem7dCells[15].children[0].style.opacity, '1');
     assert.equal(gem7dCells[16].children[0].style.width, '0%');
-    assert.equal(gem7dCells[0].children[0].style.backgroundColor, '#3CC999', 'uniform 模式首格取当前档位色');
+    assert.equal(
+      gem7dCells[0].children[0].style.backgroundColor,
+      '#3CC999',
+      'uniform 模式首格取当前档位色'
+    );
 
     h.elements.get('quota-color-mode-progressive').click();
     assert.equal(api.getQuotaBoardStateForTest().colorMode, 'progressive');
-    assert.equal(gem7dCells[0].children[0].style.backgroundColor, '#F2FDF9', 'progressive 健康行首对必须用 segment0Hex');
+    assert.equal(
+      gem7dCells[0].children[0].style.backgroundColor,
+      '#F2FDF9',
+      'progressive 健康行首对必须用 segment0Hex'
+    );
     assert.equal(gem7dCells[1].children[0].style.backgroundColor, '#F2FDF9');
     assert.equal(gem7dCells[2].children[0].style.backgroundColor, '#E6FAF3');
-    assert.equal(getCells(getRow('shared-5h'))[0].children[0].style.backgroundColor, '#EF4444', 'progressive 模式下 ≤10% 仍全行统一红警');
+    assert.equal(
+      getCells(getRow('shared-5h'))[0].children[0].style.backgroundColor,
+      '#EF4444',
+      'progressive 模式下 ≤10% 仍全行统一红警'
+    );
     h.elements.get('quota-color-mode-uniform').click();
     assert.equal(api.getQuotaBoardStateForTest().colorMode, 'uniform');
 
@@ -4828,16 +6346,19 @@ test('02 批续稿终极验证10.html 原样双池四行映射、十阶边界(78
     edgeSummary.response.groups[0].buckets[0].remainingFraction = 0;
     edgeSummary.response.groups[0].buckets[1].remainingFraction = null;
     edgeSummary.response.groups[0].buckets[1].resetTime = null;
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_10html_port',
-      fetchedAtMs: nowMs + 1000,
-      lastSuccessAtMs: nowMs + 1000,
-      userStatusRes,
-      quotaSummaryRes: edgeSummary
-    }, nowMs + 1000);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_10html_port',
+        fetchedAtMs: nowMs + 1000,
+        lastSuccessAtMs: nowMs + 1000,
+        userStatusRes,
+        quotaSummaryRes: edgeSummary
+      },
+      nowMs + 1000
+    );
     const edgeState = api.getQuotaBoardStateForTest();
-    const zeroRow = edgeState.rows.find(r => r.id === 'gemini-7d');
-    const unkRow = edgeState.rows.find(r => r.id === 'gemini-5h');
+    const zeroRow = edgeState.rows.find((r) => r.id === 'gemini-7d');
+    const unkRow = edgeState.rows.find((r) => r.id === 'gemini-5h');
     assert.equal(zeroRow.isRedAlert, true, '0% 保留红警');
     assert.equal(zeroRow.visualLitCount, 0, '0% 20 格全空');
     assert.equal(unkRow.isUnknown, true, '未知态独立显示');
@@ -4847,37 +6368,69 @@ test('02 批续稿终极验证10.html 原样双池四行映射、十阶边界(78
 
     for (const lang of ['zh-CN', 'zh-TW', 'en']) {
       await api.setPanelLanguage(lang, { persist: false });
-      api.setQuotaSnapshotForTest({
-        accountScopeKey: 'acct_10html_port',
-        fetchedAtMs: nowMs,
-        lastSuccessAtMs: nowMs,
-        userStatusRes,
-        quotaSummaryRes
-      }, nowMs);
+      api.setQuotaSnapshotForTest(
+        {
+          accountScopeKey: 'acct_10html_port',
+          fetchedAtMs: nowMs,
+          lastSuccessAtMs: nowMs,
+          userStatusRes,
+          quotaSummaryRes
+        },
+        nowMs
+      );
       const g7dDial = getDial(getRow('gemini-7d'));
       assert.equal(/[()（）]/.test(g7dDial.title), false, `${lang} 圆盘提示必须零中英文括号`);
-      assert.equal(/[()（）]/.test(g7dDial.getAttribute('aria-label')), false, `${lang} 无障碍文本必须零中英文括号`);
+      assert.equal(
+        /[()（）]/.test(g7dDial.getAttribute('aria-label')),
+        false,
+        `${lang} 无障碍文本必须零中英文括号`
+      );
       for (const r of api.getQuotaBoardStateForTest().rows) {
         assert.equal(/[()（）]/.test(r.pacePillText), false, `${lang} 节奏胶囊零括号`);
         assert.equal(/[()（）]/.test(r.timeSummary), false, `${lang} 顶行摘要零括号`);
         assert.equal(/[()（）]/.test(r.subtext), false, `${lang} 副文案零括号`);
-        assert.equal(r.badges.some(b => /同池共用|Shared Pool/i.test(b)), false, `${lang} 严禁出现行级同池共用徽标`);
+        assert.equal(
+          r.badges.some((b) => /同池共用|Shared Pool/i.test(b)),
+          false,
+          `${lang} 严禁出现行级同池共用徽标`
+        );
       }
-      const boardRows = mainBoard.children.filter(c => String(c.className || '').includes('quota-row'));
+      const boardRows = mainBoard.children.filter((c) =>
+        String(c.className || '').includes('quota-row')
+      );
       for (const br of boardRows) {
         const summaryChildren = br.children[0].children[0].children[1].children;
-        assert.equal(summaryChildren.some(n => String(n.className || '').includes('decile-status-badge')), false, `${lang} 严禁渲染档位开发标注胶囊`);
-        assert.equal(summaryChildren.some(n => /#[0-9A-Fa-f]{6}/.test(String(n.textContent || ''))), false, `${lang} 严禁暴露色号`);
+        assert.equal(
+          summaryChildren.some((n) => String(n.className || '').includes('decile-status-badge')),
+          false,
+          `${lang} 严禁渲染档位开发标注胶囊`
+        );
+        assert.equal(
+          summaryChildren.some((n) => /#[0-9A-Fa-f]{6}/.test(String(n.textContent || ''))),
+          false,
+          `${lang} 严禁暴露色号`
+        );
       }
     }
     await api.setPanelLanguage('zh-CN', { persist: false });
 
-    const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
+    const cssSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
+      'utf8'
+    );
     assert.match(cssSrc, /@container\s+quota-panel\s*\(max-width:\s*560px\)/);
     assert.match(cssSrc, /#panel-quota\s+\.dial-digits\.is-three-digits/);
     assert.match(cssSrc, /#panel-quota\s+\.seg-grid[\s\S]*gap:\s*3px/);
-    assert.equal(/\.decile-status-badge/.test(cssSrc), false, 'styles.css 必须移除档位开发胶囊样式');
-    assert.equal(/\.quota-color-mode-btn/.test(cssSrc), false, 'styles.css 必须移除橙色旧模式切换器样式');
+    assert.equal(
+      /\.decile-status-badge/.test(cssSrc),
+      false,
+      'styles.css 必须移除档位开发胶囊样式'
+    );
+    assert.equal(
+      /\.quota-color-mode-btn/.test(cssSrc),
+      false,
+      'styles.css 必须移除橙色旧模式切换器样式'
+    );
   } finally {
     h.sandbox.__AGContextMeter.dispose();
   }
@@ -4888,7 +6441,12 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
   const f5h = new Date(nowMs + 36 * 60000 + 20000).toISOString();
   const fWeek = new Date(nowMs + (5 * 24 + 2) * 3600000 + 16 * 60000).toISOString();
   const fArgon = new Date(nowMs + 5 * 86400000).toISOString();
-  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(new Date(nowMs).toISOString(), f5h, fWeek, fArgon);
+  const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(
+    new Date(nowMs).toISOString(),
+    f5h,
+    fWeek,
+    fArgon
+  );
 
   quotaSummaryRes.response.groups[0].buckets = [
     { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.36, resetTime: fWeek },
@@ -4915,33 +6473,46 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
     const r = ((n >> 16) & 255) / 255;
     const g = ((n >> 8) & 255) / 255;
     const b = (n & 255) / 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    const max = Math.max(r, g, b),
+      min = Math.min(r, g, b),
+      d = max - min;
     if (d === 0) return 0;
-    let h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : (max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    let h =
+      max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
     return h * 60;
   };
 
   const h = createQuotaRendererHarness();
   try {
-    while (h.quotaRequests.length > 0) h.quotaRequests.shift().resolve({ ok: false, error: 'init-noop' });
+    while (h.quotaRequests.length > 0)
+      h.quotaRequests.shift().resolve({ ok: false, error: 'init-noop' });
     await h.flush();
 
     const api = h.sandbox.__AGContextMeter;
     api.setContextLatestForTest(
-      { model: 'Gemini 4 Hydrogen (High)', modelId: 'MODEL_PLACEHOLDER_M28', actual: 1000, budget: 256000 },
+      {
+        model: 'Gemini 4 Hydrogen (High)',
+        modelId: 'MODEL_PLACEHOLDER_M28',
+        actual: 1000,
+        budget: 256000
+      },
       userStatusRes.userStatus.cascadeModelConfigData.clientModelConfigs
     );
     api.showQuotaPanelForTest(true);
-    while (h.quotaRequests.length > 0) h.quotaRequests.shift().resolve({ ok: false, error: 'noop' });
+    while (h.quotaRequests.length > 0)
+      h.quotaRequests.shift().resolve({ ok: false, error: 'noop' });
 
     api.setThemeModeForTest('dark');
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_light_polish',
-      fetchedAtMs: nowMs,
-      lastSuccessAtMs: nowMs,
-      userStatusRes,
-      quotaSummaryRes
-    }, nowMs);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_light_polish',
+        fetchedAtMs: nowMs,
+        lastSuccessAtMs: nowMs,
+        userStatusRes,
+        quotaSummaryRes
+      },
+      nowMs
+    );
 
     assert.equal(h.elements.get('quota-plan-tier-pill').hidden, false);
     assert.equal(h.elements.get('quota-plan-tier-pill').textContent, 'Google AI Pro');
@@ -4952,24 +6523,37 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
     assert.equal(/更新于/.test(updatedTimeVal), false, '不得出现「上次更新 更新于」重复文案');
 
     const darkState = api.getQuotaBoardStateForTest();
-    const g5hRow = darkState.rows.find(r => r.id === 'gemini-5h');
+    const g5hRow = darkState.rows.find((r) => r.id === 'gemini-5h');
     assert.equal(g5hRow.isRedAlert, false);
     assert.equal(g5hRow.pctText, '10.1%', '10.1% 必须与 10% 红警在文案上清晰区分');
 
     const palettes = ['gemini-7d', 'gemini-5h', 'shared-7d', 'shared-5h'];
     for (const pid of palettes) {
       let prevLightLum = 1.01;
-      const seg0Dark = api.resolveQuotaCellColorForTest(pid, 0, 40, 'progressive', { surface: 'dark' });
-      const seg0Light = api.resolveQuotaCellColorForTest(pid, 0, 40, 'progressive', { surface: 'light' });
-      assert.ok(hexToLum(seg0Light) < hexToLum(seg0Dark) - 0.10, `${pid} 逐段首对格浅色必须明显深于深色`);
+      const seg0Dark = api.resolveQuotaCellColorForTest(pid, 0, 40, 'progressive', {
+        surface: 'dark'
+      });
+      const seg0Light = api.resolveQuotaCellColorForTest(pid, 0, 40, 'progressive', {
+        surface: 'light'
+      });
+      assert.ok(
+        hexToLum(seg0Light) < hexToLum(seg0Dark) - 0.1,
+        `${pid} 逐段首对格浅色必须明显深于深色`
+      );
       for (const pct of [20, 30, 40, 60, 80, 100]) {
         const dSpec = api.resolveQuotaDecileSpecForTest(pid, pct, { surface: 'dark' });
         const lSpec = api.resolveQuotaDecileSpecForTest(pid, pct, { surface: 'light' });
         assert.ok(hexToLum(lSpec.hex) < hexToLum(dSpec.hex), `${pid} ${pct}% 浅色必须深于深色`);
         assert.ok(hexToLum(lSpec.hex) < prevLightLum, `${pid} ${pct}% 浅色十阶必须严格单调加深`);
         prevLightLum = hexToLum(lSpec.hex);
-        const hueDiff = Math.min(Math.abs(hexToHue(lSpec.hex) - hexToHue(dSpec.hex)), 360 - Math.abs(hexToHue(lSpec.hex) - hexToHue(dSpec.hex)));
-        assert.ok(hueDiff < 8, `${pid} ${pct}% 浅色派生必须保持色相一致 (diff=${hueDiff.toFixed(1)})`);
+        const hueDiff = Math.min(
+          Math.abs(hexToHue(lSpec.hex) - hexToHue(dSpec.hex)),
+          360 - Math.abs(hexToHue(lSpec.hex) - hexToHue(dSpec.hex))
+        );
+        assert.ok(
+          hueDiff < 8,
+          `${pid} ${pct}% 浅色派生必须保持色相一致 (diff=${hueDiff.toFixed(1)})`
+        );
       }
     }
     for (const pct of [20, 30, 40, 80, 100]) {
@@ -4982,7 +6566,7 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
     }
 
     const mainBoard = h.elements.get('quota-main-board');
-    const g7RowDom = mainBoard.children.find(c => c.getAttribute('data-row-id') === 'gemini-7d');
+    const g7RowDom = mainBoard.children.find((c) => c.getAttribute('data-row-id') === 'gemini-7d');
     const g7Cell0Fill = g7RowDom.children[0].children[1].children[0].children[0].children[0];
     const darkHexBefore = g7Cell0Fill.style.backgroundColor;
     assert.equal(darkHexBefore, '#B0EDD8');
@@ -5000,9 +6584,17 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
     api.setCustomPanelBgForTest('');
     assert.equal(api.getQuotaBoardStateForTest().surfaceTone, 'light');
 
-    const g7Summary = api.getQuotaBoardStateForTest().rows.find(r => r.id === 'gemini-7d').timeSummary;
+    const g7Summary = api
+      .getQuotaBoardStateForTest()
+      .rows.find((r) => r.id === 'gemini-7d').timeSummary;
     assert.equal(/122h|\d+h$/.test(g7Summary), false, '7d 顶行应压缩重复的总小时摘要');
-    assert.ok(api.getQuotaBoardStateForTest().rows.find(r => r.id === 'gemini-7d').subtext.includes('122'), '完整小时数保留在副文案');
+    assert.ok(
+      api
+        .getQuotaBoardStateForTest()
+        .rows.find((r) => r.id === 'gemini-7d')
+        .subtext.includes('122'),
+      '完整小时数保留在副文案'
+    );
 
     const snapMissingRt = core.buildModelQuotaSnapshot({
       userStatusRes,
@@ -5014,17 +6606,28 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
     snapMissingRt.pools[0].buckets[1].resetTimeText = '';
     snapMissingRt.pools[0].buckets[1].percentText = '10%';
     snapMissingRt.pools[0].buckets[1].remainingFraction = 0.101;
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_light_polish',
-      fetchedAtMs: nowMs,
-      lastSuccessAtMs: nowMs,
-      snapshot: snapMissingRt
-    }, nowMs);
-    const missingRtRow = api.getQuotaBoardStateForTest().rows.find(r => r.id === 'gemini-5h');
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_light_polish',
+        fetchedAtMs: nowMs,
+        lastSuccessAtMs: nowMs,
+        snapshot: snapMissingRt
+      },
+      nowMs
+    );
+    const missingRtRow = api.getQuotaBoardStateForTest().rows.find((r) => r.id === 'gemini-5h');
     const missingRtSummary = missingRtRow.timeSummary;
     assert.equal(missingRtRow.isRedAlert, false, '10.1% 即使上游 percentText="10%" 也绝不触发红警');
-    assert.equal(missingRtRow.pctText, '10.1%', '10.1% 即使上游 percentText="10%" 也必须显示 10.1%');
-    assert.equal(/未知|Unknown/.test(missingRtSummary), false, '有有效倒计时但缺绝对时间文案时不得拼出「未知」');
+    assert.equal(
+      missingRtRow.pctText,
+      '10.1%',
+      '10.1% 即使上游 percentText="10%" 也必须显示 10.1%'
+    );
+    assert.equal(
+      /未知|Unknown/.test(missingRtSummary),
+      false,
+      '有有效倒计时但缺绝对时间文案时不得拼出「未知」'
+    );
     assert.equal(/^·|·$/.test(missingRtSummary.trim()), false, '不得残留孤立分隔符');
     assert.ok(missingRtSummary.includes('36'), '仍保留有效倒计时读数');
 
@@ -5032,33 +6635,87 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
       accountScopeKey: 'acct_light_polish',
       quotaUsageCoverageStartMs: nowMs - 8 * 86400000,
       recentModelUsage: [
-        { accountScopeKey: 'acct_light_polish', poolKey: 'gemini-4-neon', sharedGroupKey: 'shared_gemini_main', ts: nowMs - 3600000, inputTokens: 80000000, cacheTokens: 60000000, outputTokens: 10000000, totalTokens: 150000000 },
-        { accountScopeKey: 'acct_light_polish', poolKey: 'gemini-4-hydrogen', sharedGroupKey: 'shared_gemini_main', ts: nowMs - 1800000, inputTokens: 50000000, cacheTokens: 45000000, outputTokens: 8800000, totalTokens: 103800000 },
-        { accountScopeKey: 'acct_light_polish', poolKey: 'claude-sonnet-5-5', sharedGroupKey: 'shared_3p_pool', ts: nowMs - 3600000, inputTokens: 15000000, cacheTokens: 10000000, outputTokens: 5000000, totalTokens: 30000000 },
-        { accountScopeKey: 'acct_light_polish', poolKey: 'gpt-oss-120b', sharedGroupKey: 'shared_3p_pool', ts: nowMs - 1800000, inputTokens: 5000000, cacheTokens: 3000000, outputTokens: 2000000, totalTokens: 10000000 }
+        {
+          accountScopeKey: 'acct_light_polish',
+          poolKey: 'gemini-4-neon',
+          sharedGroupKey: 'shared_gemini_main',
+          ts: nowMs - 3600000,
+          inputTokens: 80000000,
+          cacheTokens: 60000000,
+          outputTokens: 10000000,
+          totalTokens: 150000000
+        },
+        {
+          accountScopeKey: 'acct_light_polish',
+          poolKey: 'gemini-4-hydrogen',
+          sharedGroupKey: 'shared_gemini_main',
+          ts: nowMs - 1800000,
+          inputTokens: 50000000,
+          cacheTokens: 45000000,
+          outputTokens: 8800000,
+          totalTokens: 103800000
+        },
+        {
+          accountScopeKey: 'acct_light_polish',
+          poolKey: 'claude-sonnet-5-5',
+          sharedGroupKey: 'shared_3p_pool',
+          ts: nowMs - 3600000,
+          inputTokens: 15000000,
+          cacheTokens: 10000000,
+          outputTokens: 5000000,
+          totalTokens: 30000000
+        },
+        {
+          accountScopeKey: 'acct_light_polish',
+          poolKey: 'gpt-oss-120b',
+          sharedGroupKey: 'shared_3p_pool',
+          ts: nowMs - 1800000,
+          inputTokens: 5000000,
+          cacheTokens: 3000000,
+          outputTokens: 2000000,
+          totalTokens: 10000000
+        }
       ],
       dailyMap: {}
     });
-    api.setQuotaSnapshotForTest({
-      accountScopeKey: 'acct_light_polish',
-      fetchedAtMs: nowMs + 500,
-      lastSuccessAtMs: nowMs + 500,
-      userStatusRes,
-      quotaSummaryRes
-    }, nowMs + 500);
+    api.setQuotaSnapshotForTest(
+      {
+        accountScopeKey: 'acct_light_polish',
+        fetchedAtMs: nowMs + 500,
+        lastSuccessAtMs: nowMs + 500,
+        userStatusRes,
+        quotaSummaryRes
+      },
+      nowMs + 500
+    );
     const estState = api.getQuotaBoardStateForTest();
-    const gemCap = estState.rows.find(r => r.id === 'gemini-7d').tokenCaption;
-    const sharedCap = estState.rows.find(r => r.id === 'shared-7d').tokenCaption;
+    const gemCap = estState.rows.find((r) => r.id === 'gemini-7d').tokenCaption;
+    const sharedCap = estState.rows.find((r) => r.id === 'shared-7d').tokenCaption;
     assert.ok(gemCap.includes('约剩余'), `Gemini 7d 应产出真实估算副文案: ${gemCap}`);
-    assert.equal(/同池混用/.test(gemCap), false, `Gemini 同厂商多型号绝不得误标同池混用模型: ${gemCap}`);
+    assert.equal(
+      /同池混用/.test(gemCap),
+      false,
+      `Gemini 同厂商多型号绝不得误标同池混用模型: ${gemCap}`
+    );
     assert.equal(/[()（）]/.test(gemCap), false, '估算副文案零括号');
     assert.ok(sharedCap.includes('约剩余'), `Shared 7d 应产出真实估算副文案: ${sharedCap}`);
     assert.equal(/同池混用/.test(sharedCap), true, `Claude + GPT 跨厂商混用保留提示: ${sharedCap}`);
     assert.equal(/[()（）]/.test(sharedCap), false, '跨厂商混用副文案零括号');
 
-    const tplSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
-    assert.match(tplSrc, /id="quota-color-mode-segmented"\s+class="ctx-segmented ctx-seg-pill quota-color-mode-segmented"/, '模板必须复用 ctx-segmented ctx-seg-pill');
-    assert.match(tplSrc, /id="quota-color-mode-uniform"\s+class="ctx-seg-btn active"/, '按钮必须复用 ctx-seg-btn');
+    const tplSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+      'utf8'
+    );
+    assert.match(
+      tplSrc,
+      /id="quota-color-mode-segmented"\s+class="ctx-segmented ctx-seg-pill quota-color-mode-segmented"/,
+      '模板必须复用 ctx-segmented ctx-seg-pill'
+    );
+    assert.match(
+      tplSrc,
+      /id="quota-color-mode-uniform"\s+class="ctx-seg-btn active"/,
+      '按钮必须复用 ctx-seg-btn'
+    );
     const segGroup = h.elements.get('quota-color-mode-segmented');
     const btnUni = h.elements.get('quota-color-mode-uniform');
     const btnProg = h.elements.get('quota-color-mode-progressive');
@@ -5069,7 +6726,14 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
     assert.equal(btnProg.getAttribute('aria-pressed'), 'false');
 
     let prevented = false;
-    segGroup.dispatchEvent({ type: 'keydown', key: 'ArrowRight', target: btnUni, preventDefault: () => { prevented = true; } });
+    segGroup.dispatchEvent({
+      type: 'keydown',
+      key: 'ArrowRight',
+      target: btnUni,
+      preventDefault: () => {
+        prevented = true;
+      }
+    });
     assert.equal(prevented, true);
     assert.equal(api.getQuotaBoardStateForTest().colorMode, 'progressive');
     assert.equal(btnProg.classList.contains('active'), true);
@@ -5078,17 +6742,23 @@ test('02 批浅色可读性与看板细节收口：四行统一浅色加深、�
     assert.equal(h.sandbox.localStorage.getItem('ag_quota_color_mode'), 'progressive');
 
     const progLightCell0 = g7Cell0Fill.style.backgroundColor;
-    assert.equal(progLightCell0, api.resolveQuotaCellColorForTest('gemini-7d', 0, 36, 'progressive', { surface: 'light' }));
+    assert.equal(
+      progLightCell0,
+      api.resolveQuotaCellColorForTest('gemini-7d', 0, 36, 'progressive', { surface: 'light' })
+    );
 
-    segGroup.dispatchEvent({ type: 'keydown', key: 'Home', target: btnProg, preventDefault: () => { } });
+    segGroup.dispatchEvent({
+      type: 'keydown',
+      key: 'Home',
+      target: btnProg,
+      preventDefault: () => {}
+    });
     assert.equal(api.getQuotaBoardStateForTest().colorMode, 'uniform');
     assert.equal(h.sandbox.localStorage.getItem('ag_quota_color_mode'), 'uniform');
   } finally {
     h.sandbox.__AGContextMeter.dispose();
   }
 });
-
-
 
 test('额度看板自定义主色：四池色点、独立存储与主题色槽已恢复', () => {
   const board = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/quota-board.js'), 'utf8');
@@ -5110,24 +6780,38 @@ test('(Issue #164): 自动查询额度总开关、统一关卡限速、默认 15
     assert.deepEqual(core.VALID_AUTO_QUOTA_INTERVAL_MINUTES, [15, 30, 60]);
     assert.equal(core.normalizeAutoQuotaSettings({}).enabled, false);
     assert.equal(core.normalizeAutoQuotaSettings({}).intervalMin, 15);
-    assert.equal(core.normalizeAutoQuotaSettings({ intervalMin: 5 }).intervalMin, 15, '低于 15 分钟的值必须强制回退到 15');
+    assert.equal(
+      core.normalizeAutoQuotaSettings({ intervalMin: 5 }).intervalMin,
+      15,
+      '低于 15 分钟的值必须强制回退到 15'
+    );
     assert.equal(core.normalizeAutoQuotaSettings({ intervalMin: 30 }).intervalMin, 30);
     assert.equal(core.normalizeAutoQuotaSettings({ intervalMin: 60 }).intervalMin, 60);
     assert.equal(core.resolveAutoQuotaMinIntervalMs(15, false), 15 * 60 * 1000);
-    assert.equal(core.resolveAutoQuotaMinIntervalMs(15, true), 30 * 60 * 1000, '窗口在后台时至少 30 分钟');
+    assert.equal(
+      core.resolveAutoQuotaMinIntervalMs(15, true),
+      30 * 60 * 1000,
+      '窗口在后台时至少 30 分钟'
+    );
     assert.equal(core.resolveAutoQuotaMinIntervalMs(60, true), 60 * 60 * 1000);
 
-    const saveRes = collector.savePluginSettings({
-      autoQuotaRefreshEnabled: false,
-      autoQuotaRefreshIntervalMin: 30
-    }, tmpDir);
+    const saveRes = collector.savePluginSettings(
+      {
+        autoQuotaRefreshEnabled: false,
+        autoQuotaRefreshIntervalMin: 30
+      },
+      tmpDir
+    );
     assert.equal(saveRes.ok, true);
     const readBack = collector.getPluginSettings(tmpDir);
     assert.equal(readBack.autoQuotaRefreshEnabled, false);
     assert.equal(readBack.autoQuotaRefreshIntervalMin, 30);
 
     const baseT = Date.parse('2026-12-01T10:00:00Z');
-    const gateOff = core.createAutoQuotaGate({ autoQuotaRefreshEnabled: false, autoQuotaRefreshIntervalMin: 15 });
+    const gateOff = core.createAutoQuotaGate({
+      autoQuotaRefreshEnabled: false,
+      autoQuotaRefreshIntervalMin: 15
+    });
     let rpcCallsOff = 0;
     const fakeConnect = async () => ({
       call: async (method) => {
@@ -5136,19 +6820,39 @@ test('(Issue #164): 自动查询额度总开关、统一关卡限速、默认 15
           return {
             userStatus: {
               email: 'u7@example.com',
-              cascadeModelConfigData: { clientModelConfigs: [{ modelOrAlias: { model: 'gemini-4-neon-high' }, label: 'Gemini 4 Neon', quotaInfo: { remainingFraction: 0.72 } }] }
+              cascadeModelConfigData: {
+                clientModelConfigs: [
+                  {
+                    modelOrAlias: { model: 'gemini-4-neon-high' },
+                    label: 'Gemini 4 Neon',
+                    quotaInfo: { remainingFraction: 0.72 }
+                  }
+                ]
+              }
             }
           };
         }
         return {
           response: {
-            groups: [{
-              displayName: 'Gemini Models',
-              buckets: [
-                { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.72, resetTime: new Date(baseT + 4 * 3600000).toISOString() },
-                { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.85, resetTime: new Date(baseT + 5 * 86400000).toISOString() }
-              ]
-            }]
+            groups: [
+              {
+                displayName: 'Gemini Models',
+                buckets: [
+                  {
+                    bucketId: 'gemini-5h',
+                    window: '5h',
+                    remainingFraction: 0.72,
+                    resetTime: new Date(baseT + 4 * 3600000).toISOString()
+                  },
+                  {
+                    bucketId: 'gemini-weekly',
+                    window: 'weekly',
+                    remainingFraction: 0.85,
+                    resetTime: new Date(baseT + 5 * 86400000).toISOString()
+                  }
+                ]
+              }
+            ]
           }
         };
       }
@@ -5210,20 +6914,33 @@ test('(Issue #164): 自动查询额度总开关、统一关卡限速、默认 15
     assert.equal(manualRes.ok, true, '开关关闭时手动刷新必须正常成功');
     assert.equal(rpcCallsOff, 2, '手动刷新发 1 轮 GetUserStatus + RetrieveUserQuotaSummary');
 
-    const gateOn = core.createAutoQuotaGate({ autoQuotaRefreshEnabled: true, autoQuotaRefreshIntervalMin: 15, perTurnQuotaStatsEnabled: false });
+    const gateOn = core.createAutoQuotaGate({
+      autoQuotaRefreshEnabled: true,
+      autoQuotaRefreshIntervalMin: 15,
+      perTurnQuotaStatsEnabled: false
+    });
     const allowedAuto = [];
     for (let m = 0; m < 60; m++) {
       const tNow = baseT + m * 60000;
       if (m % 6 === 0) {
-        assert.equal(gateOn.checkAndConsume({ source: 'pre_turn_submit', nowMs: tNow }).allowed, false);
-        assert.equal(gateOn.checkAndConsume({ source: 'turn_end', nowMs: tNow + 15000 }).allowed, false);
+        assert.equal(
+          gateOn.checkAndConsume({ source: 'pre_turn_submit', nowMs: tNow }).allowed,
+          false
+        );
+        assert.equal(
+          gateOn.checkAndConsume({ source: 'turn_end', nowMs: tNow + 15000 }).allowed,
+          false
+        );
       }
       if (m % 6 === 1) {
         const wf = gateOn.checkAndConsume({ source: 'window_focus', nowMs: tNow });
         if (wf.allowed) allowedAuto.push({ atMs: tNow, source: 'window_focus' });
       }
       if (m % 10 === 2) {
-        assert.equal(gateOn.checkAndConsume({ source: 'topbar_badge_cycle', nowMs: tNow }).allowed, false);
+        assert.equal(
+          gateOn.checkAndConsume({ source: 'topbar_badge_cycle', nowMs: tNow }).allowed,
+          false
+        );
       }
       if (m % 5 === 0) {
         const ap = gateOn.checkAndConsume({ source: 'auto_poll', nowMs: tNow });
@@ -5234,70 +6951,168 @@ test('(Issue #164): 自动查询额度总开关、统一关卡限速、默认 15
         assert.equal(asd.allowed, false, '自动切号防抖在 15 分钟限速窗内绝不能绕过关卡');
       }
     }
-    assert.ok(allowedAuto.length >= 1 && allowedAuto.length <= 4, `60 分钟内自动请求数应 <= 4，实际=${allowedAuto.length}`);
+    assert.ok(
+      allowedAuto.length >= 1 && allowedAuto.length <= 4,
+      `60 分钟内自动请求数应 <= 4，实际=${allowedAuto.length}`
+    );
     for (let i = 1; i < allowedAuto.length; i++) {
       const gap = allowedAuto[i].atMs - allowedAuto[i - 1].atMs;
       assert.ok(gap >= 15 * 60 * 1000, `任意两次自动请求间隔必须 >= 15 分钟，实际=${gap}ms`);
     }
 
-    const resetGate = core.createAutoQuotaGate({ autoQuotaRefreshEnabled: true, autoQuotaRefreshIntervalMin: 15 });
-    assert.equal(resetGate.checkAndConsume({ source: 'reset_timer', resetKey: 'k1', nowMs: baseT }).allowed, true);
-    assert.equal(resetGate.checkAndConsume({ source: 'reset_timer', resetKey: 'k1', nowMs: baseT + 20 * 60000 }).allowed, false, '同一重置键最多补查 1 次');
+    const resetGate = core.createAutoQuotaGate({
+      autoQuotaRefreshEnabled: true,
+      autoQuotaRefreshIntervalMin: 15
+    });
+    assert.equal(
+      resetGate.checkAndConsume({ source: 'reset_timer', resetKey: 'k1', nowMs: baseT }).allowed,
+      true
+    );
+    assert.equal(
+      resetGate.checkAndConsume({
+        source: 'reset_timer',
+        resetKey: 'k1',
+        nowMs: baseT + 20 * 60000
+      }).allowed,
+      false,
+      '同一重置键最多补查 1 次'
+    );
 
     let candFetchCount = 0;
     const acctDir = path.join(tmpDir, 'accts');
     fs.mkdirSync(acctDir, { recursive: true });
     const futureIso = new Date(Date.now() + 3600000).toISOString();
-    fs.writeFileSync(path.join(acctDir, 'accounts_v1.json'), JSON.stringify({
-      version: 1,
-      activeAccountEmail: 'a@example.com',
-      accounts: {
-        'a@example.com': {
-          email: 'a@example.com',
-          credential: { accessToken: 't-a', refreshToken: 'r-a', expiresAt: futureIso },
-          quotaSnapshot: { schemaVersion: 1, syncState: 'fresh', fetchedAtMs: baseT, pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', fractionSource: 'fraction', remainingFraction: 0.1 }] }] },
-          lastQuotaUpdatedAtMs: baseT
+    fs.writeFileSync(
+      path.join(acctDir, 'accounts_v1.json'),
+      JSON.stringify({
+        version: 1,
+        activeAccountEmail: 'a@example.com',
+        accounts: {
+          'a@example.com': {
+            email: 'a@example.com',
+            credential: { accessToken: 't-a', refreshToken: 'r-a', expiresAt: futureIso },
+            quotaSnapshot: {
+              schemaVersion: 1,
+              syncState: 'fresh',
+              fetchedAtMs: baseT,
+              pools: [
+                {
+                  poolKey: 'shared_gemini_main',
+                  buckets: [{ windowKey: '5h', fractionSource: 'fraction', remainingFraction: 0.1 }]
+                }
+              ]
+            },
+            lastQuotaUpdatedAtMs: baseT
+          },
+          'b@example.com': {
+            email: 'b@example.com',
+            credential: { accessToken: 't-b', refreshToken: 'r-b', expiresAt: futureIso },
+            quotaSnapshot: {
+              schemaVersion: 1,
+              syncState: 'incomplete',
+              fetchedAtMs: null,
+              pools: [
+                {
+                  poolKey: 'shared_gemini_main',
+                  buckets: [
+                    { windowKey: 'quota', fractionSource: 'client_config', remainingFraction: 0.99 }
+                  ]
+                }
+              ]
+            },
+            lastQuotaUpdatedAtMs: baseT
+          }
         },
-        'b@example.com': {
-          email: 'b@example.com',
-          credential: { accessToken: 't-b', refreshToken: 'r-b', expiresAt: futureIso },
-          quotaSnapshot: { schemaVersion: 1, syncState: 'incomplete', fetchedAtMs: null, pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: 'quota', fractionSource: 'client_config', remainingFraction: 0.99 }] }] },
-          lastQuotaUpdatedAtMs: baseT
-        }
-      },
-      autoSwitch: { enabled: true, poolKey: 'shared_gemini_main', windowKey: '5h', metricMode: 'remaining_pct', thresholdPct: 20, debounceSec: 15, cooldownSec: 180, candidates: ['a@example.com', 'b@example.com'] },
-      autoSwitchStatus: { state: 'watching' }
-    }), 'utf8');
-    const sharedGateForSwitch = core.createAutoQuotaGate({ autoQuotaRefreshEnabled: true, autoQuotaRefreshIntervalMin: 15 });
-    assert.equal(sharedGateForSwitch.checkAndConsume({ source: 'auto_poll', nowMs: baseT }).allowed, true);
+        autoSwitch: {
+          enabled: true,
+          poolKey: 'shared_gemini_main',
+          windowKey: '5h',
+          metricMode: 'remaining_pct',
+          thresholdPct: 20,
+          debounceSec: 15,
+          cooldownSec: 180,
+          candidates: ['a@example.com', 'b@example.com']
+        },
+        autoSwitchStatus: { state: 'watching' }
+      }),
+      'utf8'
+    );
+    const sharedGateForSwitch = core.createAutoQuotaGate({
+      autoQuotaRefreshEnabled: true,
+      autoQuotaRefreshIntervalMin: 15
+    });
+    assert.equal(
+      sharedGateForSwitch.checkAndConsume({ source: 'auto_poll', nowMs: baseT }).allowed,
+      true
+    );
     const mgr = accountsMod.createAccountsManager({
       stateDir: acctDir,
-      autoQuotaGate: (req) => sharedGateForSwitch.checkAndConsume({ manual: false, source: req.source, nowMs: req.nowMs }),
-      fetch: async () => { candFetchCount += 1; return { ok: true, status: 200, text: async () => '{}' }; }
+      autoQuotaGate: (req) =>
+        sharedGateForSwitch.checkAndConsume({
+          manual: false,
+          source: req.source,
+          nowMs: req.nowMs
+        }),
+      fetch: async () => {
+        candFetchCount += 1;
+        return { ok: true, status: 200, text: async () => '{}' };
+      }
     });
-    const activeSnap = { schemaVersion: 1, syncState: 'fresh', fetchedAtMs: baseT, pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', fractionSource: 'fraction', remainingFraction: 0.1 }] }] };
-    await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: activeSnap, syncState: 'fresh', nowMs: baseT });
-    await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: activeSnap, syncState: 'fresh', nowMs: baseT + 16000 });
+    const activeSnap = {
+      schemaVersion: 1,
+      syncState: 'fresh',
+      fetchedAtMs: baseT,
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          buckets: [{ windowKey: '5h', fractionSource: 'fraction', remainingFraction: 0.1 }]
+        }
+      ]
+    };
+    await mgr.evaluateAutoSwitch({
+      activeEmail: 'a@example.com',
+      activeSnapshot: activeSnap,
+      syncState: 'fresh',
+      nowMs: baseT
+    });
+    await mgr.evaluateAutoSwitch({
+      activeEmail: 'a@example.com',
+      activeSnapshot: activeSnap,
+      syncState: 'fresh',
+      nowMs: baseT + 16000
+    });
     assert.equal(candFetchCount, 0, '限速期内自动切号候选补查绝不能绕过统一关卡发请求');
 
-    const blockedOff = await mgr.evaluateAutoSwitch({ activeEmail: 'a@example.com', activeSnapshot: activeSnap, syncState: 'fresh', autoQuotaEnabled: false, nowMs: baseT + 20 * 60000 });
+    const blockedOff = await mgr.evaluateAutoSwitch({
+      activeEmail: 'a@example.com',
+      activeSnapshot: activeSnap,
+      syncState: 'fresh',
+      autoQuotaEnabled: false,
+      nowMs: baseT + 20 * 60000
+    });
     assert.equal(blockedOff.action, 'blocked');
     assert.equal(blockedOff.reason, 'auto_quota_disabled');
 
     const h = createQuotaRendererHarness();
     try {
-      while (h.quotaRequests.length > 0) h.quotaRequests.shift().resolve({ ok: false, error: 'init-noop' });
+      while (h.quotaRequests.length > 0)
+        h.quotaRequests.shift().resolve({ ok: false, error: 'init-noop' });
       await h.flush();
       const api = h.sandbox.__AGContextMeter;
       const snapNow = Date.now();
-      const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(new Date(snapNow).toISOString());
-      api.setQuotaSnapshotForTest({
-        accountScopeKey: 'acct_t7',
-        fetchedAtMs: snapNow - 15 * 60000,
-        lastSuccessAtMs: snapNow - 15 * 60000,
-        userStatusRes,
-        quotaSummaryRes
-      }, snapNow);
+      const { userStatusRes, quotaSummaryRes } = buildRealistic2321Fixtures(
+        new Date(snapNow).toISOString()
+      );
+      api.setQuotaSnapshotForTest(
+        {
+          accountScopeKey: 'acct_t7',
+          fetchedAtMs: snapNow - 15 * 60000,
+          lastSuccessAtMs: snapNow - 15 * 60000,
+          userStatusRes,
+          quotaSummaryRes
+        },
+        snapNow
+      );
       assert.match(h.elements.get('quota-time-updated').textContent, /15 分钟前/);
       assert.match(h.elements.get('badge-quota').title, /15 分钟前/);
 
@@ -5311,15 +7126,26 @@ test('(Issue #164): 自动查询额度总开关、统一关卡限速、默认 15
       api.triggerTopbarQuotaCycleForTest();
       api.triggerQuotaWindowFocusForTest();
       await api.refreshQuotaForTest(false, { source: 'auto_poll', respectAutoQuotaGate: true });
-      await api.refreshQuotaForTest(false, { source: 'autoswitch_debounce', respectAutoQuotaGate: true });
-      assert.equal(h.quotaRequests.length, beforeReqs, '开关关闭后所有自动触发点发出的请求数必须为 0');
+      await api.refreshQuotaForTest(false, {
+        source: 'autoswitch_debounce',
+        respectAutoQuotaGate: true
+      });
+      assert.equal(
+        h.quotaRequests.length,
+        beforeReqs,
+        '开关关闭后所有自动触发点发出的请求数必须为 0'
+      );
 
       const asChk = h.elements.get('chk-auto-switch-enabled');
       if (asChk) {
         assert.equal(asChk.disabled, true, '关闭自动查询额度时面板自动切号总开关必须置灰');
       }
       const pManual = api.refreshQuotaForTest(true, { manual: true });
-      assert.equal(h.quotaRequests.length, beforeReqs + 1, '手动点击刷新必须不受自动查询关闭开关影响');
+      assert.equal(
+        h.quotaRequests.length,
+        beforeReqs + 1,
+        '手动点击刷新必须不受自动查询关闭开关影响'
+      );
       h.quotaRequests[beforeReqs].resolve({ ok: false, error: 'done' });
       await pManual;
     } finally {
@@ -5327,6 +7153,8 @@ test('(Issue #164): 自动查询额度总开关、统一关卡限速、默认 15
     }
   } finally {
     collector.resetQuotaHostCacheForTest();
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
   }
 });

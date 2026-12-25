@@ -817,12 +817,12 @@ test('proxy enable/modify/disable preserves CDP flag across standard, dual, and 
     const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
     assert.ok(!/configureDesktopLaunchEntries\(\s*\{\s*cdpEnabled:\s*true/.test(meterMainSrc));
     assert.ok(!/configureDesktopLaunchEntries\(\s*\{\s*cdpEnabled:\s*true/.test(cliSrc));
+    const proxyBranchStart = liveHostSrc.indexOf("if (mod === 'proxy')");
+    const runtimeInfoStart = liveHostSrc.indexOf("if (routePath === '/runtime-info')");
+    assert.ok(proxyBranchStart > 0 && runtimeInfoStart > proxyBranchStart);
     assert.ok(
       !/onConfigureLauncher\(\s*\{\s*cdpEnabled,\s*proxySpec\s*\}\s*\)/.test(
-        liveHostSrc.slice(
-          liveHostSrc.indexOf("if (mod === 'proxy')"),
-          liveHostSrc.indexOf("if (req.url === '/runtime-info')")
-        )
+        liveHostSrc.slice(proxyBranchStart, runtimeInfoStart)
       )
     );
   } finally {
