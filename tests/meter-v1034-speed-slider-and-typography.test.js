@@ -16,11 +16,24 @@ function createMockDom(viewportWidth = 1860) {
   const rafQueue = new Map();
 
   class MockClassList {
-    constructor(el) { this.el = el; }
-    _list() { return String(this.el._attrs.class || '').split(/\s+/).filter(Boolean); }
-    _save(arr) { this.el._attrs.class = Array.from(new Set(arr)).join(' '); }
-    add(...cls) { this._save([...this._list(), ...cls]); }
-    remove(...cls) { const rm = new Set(cls); this._save(this._list().filter((c) => !rm.has(c))); }
+    constructor(el) {
+      this.el = el;
+    }
+    _list() {
+      return String(this.el._attrs.class || '')
+        .split(/\s+/)
+        .filter(Boolean);
+    }
+    _save(arr) {
+      this.el._attrs.class = Array.from(new Set(arr)).join(' ');
+    }
+    add(...cls) {
+      this._save([...this._list(), ...cls]);
+    }
+    remove(...cls) {
+      const rm = new Set(cls);
+      this._save(this._list().filter((c) => !rm.has(c)));
+    }
     toggle(c, force) {
       const has = this._list().includes(c);
       const next = force !== undefined ? Boolean(force) : !has;
@@ -28,7 +41,9 @@ function createMockDom(viewportWidth = 1860) {
       else this.remove(c);
       return next;
     }
-    contains(c) { return this._list().includes(c); }
+    contains(c) {
+      return this._list().includes(c);
+    }
   }
 
   function decodeEntities(s) {
@@ -51,9 +66,15 @@ function createMockDom(viewportWidth = 1860) {
       this._innerHTML = '';
       this.style = {
         _props: {},
-        setProperty(k, v) { this._props[k] = String(v); },
-        getPropertyValue(k) { return this._props[k] || ''; },
-        removeProperty(k) { delete this._props[k]; }
+        setProperty(k, v) {
+          this._props[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this._props[k] || '';
+        },
+        removeProperty(k) {
+          delete this._props[k];
+        }
       };
       this.hidden = false;
       this.value = '';
@@ -64,13 +85,24 @@ function createMockDom(viewportWidth = 1860) {
       this._listeners = new Map();
       this.classList = new MockClassList(this);
     }
-    get id() { return this._attrs.id || ''; }
-    set id(v) { this._attrs.id = String(v || ''); }
-    get className() { return this._attrs.class || ''; }
-    set className(v) { this._attrs.class = String(v || ''); }
-    get firstChild() { return this.children[0] || null; }
+    get id() {
+      return this._attrs.id || '';
+    }
+    set id(v) {
+      this._attrs.id = String(v || '');
+    }
+    get className() {
+      return this._attrs.class || '';
+    }
+    set className(v) {
+      this._attrs.class = String(v || '');
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get textContent() {
-      if (this.children.length) return (this._text || '') + this.children.map((c) => c.textContent).join('');
+      if (this.children.length)
+        return (this._text || '') + this.children.map((c) => c.textContent).join('');
       return this._text;
     }
     set textContent(v) {
@@ -92,9 +124,15 @@ function createMockDom(viewportWidth = 1860) {
       if (k === 'value') this.value = String(v);
       if (k === 'checked') this.checked = true;
     }
-    getAttribute(k) { return Object.hasOwn(this._attrs, k) ? this._attrs[k] : null; }
-    hasAttribute(k) { return Object.hasOwn(this._attrs, k); }
-    removeAttribute(k) { delete this._attrs[k]; }
+    getAttribute(k) {
+      return Object.hasOwn(this._attrs, k) ? this._attrs[k] : null;
+    }
+    hasAttribute(k) {
+      return Object.hasOwn(this._attrs, k);
+    }
+    removeAttribute(k) {
+      delete this._attrs[k];
+    }
     appendChild(ch) {
       if (!ch) return ch;
       if (ch.parentElement) ch.parentElement.removeChild(ch);
@@ -113,19 +151,32 @@ function createMockDom(viewportWidth = 1860) {
     }
     removeChild(ch) {
       const i = this.children.indexOf(ch);
-      if (i >= 0) { this.children.splice(i, 1); ch.parentElement = null; }
+      if (i >= 0) {
+        this.children.splice(i, 1);
+        ch.parentElement = null;
+      }
       return ch;
     }
-    remove() { if (this.parentElement) this.parentElement.removeChild(this); }
+    remove() {
+      if (this.parentElement) this.parentElement.removeChild(this);
+    }
     contains(n) {
       let cur = n;
-      while (cur) { if (cur === this) return true; cur = cur.parentElement; }
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentElement;
+      }
       return false;
     }
-    matches(sel) { return matchSelector(this, sel); }
+    matches(sel) {
+      return matchSelector(this, sel);
+    }
     closest(sel) {
       let cur = this;
-      while (cur) { if (matchSelector(cur, sel)) return cur; cur = cur.parentElement; }
+      while (cur) {
+        if (matchSelector(cur, sel)) return cur;
+        cur = cur.parentElement;
+      }
       return null;
     }
     querySelectorAll(sel) {
@@ -139,12 +190,16 @@ function createMockDom(viewportWidth = 1860) {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(t, fn) {
       if (!this._listeners.has(t)) this._listeners.set(t, new Set());
       this._listeners.get(t).add(fn);
     }
-    removeEventListener(t, fn) { this._listeners.get(t)?.delete(fn); }
+    removeEventListener(t, fn) {
+      this._listeners.get(t)?.delete(fn);
+    }
     dispatchEvent(ev) {
       const event = {
         type: ev?.type || 'click',
@@ -153,8 +208,12 @@ function createMockDom(viewportWidth = 1860) {
         clientX: ev?.clientX ?? 0,
         clientY: ev?.clientY ?? 0,
         bubbles: ev?.bubbles !== false,
-        stopPropagation() { this._stopped = true; },
-        preventDefault() { this._prevented = true; },
+        stopPropagation() {
+          this._stopped = true;
+        },
+        preventDefault() {
+          this._prevented = true;
+        },
         ...ev
       };
       let cur = this;
@@ -167,16 +226,40 @@ function createMockDom(viewportWidth = 1860) {
       }
       return true;
     }
-    click() { this.dispatchEvent({ type: 'click', target: this }); }
+    click() {
+      this.dispatchEvent({ type: 'click', target: this });
+    }
     getBoundingClientRect() {
-      return { left: 0, top: 0, right: this.clientWidth || viewportWidth, bottom: 400, width: this.clientWidth || viewportWidth, height: 400 };
+      return {
+        left: 0,
+        top: 0,
+        right: this.clientWidth || viewportWidth,
+        bottom: 400,
+        width: this.clientWidth || viewportWidth,
+        height: 400
+      };
     }
     focus() {}
   }
 
   function parseHtml(root, html, doc) {
-    const re = /<!--[\s\S]*?-->|<\/([a-zA-Z0-9:-]+)\s*>|<([a-zA-Z0-9:-]+)((?:\s+[^<>'"=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>|([^<]+)/g;
-    const voids = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'line', 'circle', 'rect', 'polygon', 'polyline', 'path', 'stop']);
+    const re =
+      /<!--[\s\S]*?-->|<\/([a-zA-Z0-9:-]+)\s*>|<([a-zA-Z0-9:-]+)((?:\s+[^<>'"=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>|([^<]+)/g;
+    const voids = new Set([
+      'input',
+      'br',
+      'hr',
+      'img',
+      'meta',
+      'link',
+      'line',
+      'circle',
+      'rect',
+      'polygon',
+      'polyline',
+      'path',
+      'stop'
+    ]);
     const stack = [root];
     let m;
     while ((m = re.exec(html)) !== null) {
@@ -184,7 +267,10 @@ function createMockDom(viewportWidth = 1860) {
       if (m[1]) {
         const closeTag = m[1].toUpperCase();
         for (let i = stack.length - 1; i > 0; i--) {
-          if (stack[i].tagName === closeTag) { stack.length = i; break; }
+          if (stack[i].tagName === closeTag) {
+            stack.length = i;
+            break;
+          }
         }
       } else if (m[2]) {
         const tag = m[2];
@@ -194,7 +280,14 @@ function createMockDom(viewportWidth = 1860) {
         const attrRe = /([a-zA-Z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
         let am;
         while ((am = attrRe.exec(attrStr)) !== null) {
-          const av = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
+          const av =
+            am[2] !== undefined
+              ? am[2]
+              : am[3] !== undefined
+                ? am[3]
+                : am[4] !== undefined
+                  ? am[4]
+                  : '';
           node.setAttribute(am[1], decodeEntities(av));
         }
         top.appendChild(node);
@@ -227,7 +320,7 @@ function createMockDom(viewportWidth = 1860) {
         const m = /^\[([a-zA-Z0-9_:-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/.exec(p);
         if (!m) return false;
         const k = m[1];
-        const v = m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]);
+        const v = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
         if (!el.hasAttribute(k)) return false;
         if (v !== undefined && el.getAttribute(k) !== v) return false;
         p = p.slice(m[0].length);
@@ -247,7 +340,11 @@ function createMockDom(viewportWidth = 1860) {
     for (let i = parts.length - 2; i >= 0; i--) {
       let found = false;
       while (cur) {
-        if (matchPart(cur, parts[i])) { found = true; cur = cur.parentElement; break; }
+        if (matchPart(cur, parts[i])) {
+          found = true;
+          cur = cur.parentElement;
+          break;
+        }
         cur = cur.parentElement;
       }
       if (!found) return false;
@@ -256,14 +353,18 @@ function createMockDom(viewportWidth = 1860) {
   }
 
   function matchSelector(el, selector) {
-    return String(selector || '').split(',').some((s) => matchSingle(el, s));
+    return String(selector || '')
+      .split(',')
+      .some((s) => matchSingle(el, s));
   }
 
   const doc = {
     head: null,
     body: null,
     documentElement: null,
-    createElement(tag) { return new MockEl(tag, doc); },
+    createElement(tag) {
+      return new MockEl(tag, doc);
+    },
     getElementById(id) {
       return this.head.querySelector(`#${id}`) || this.body.querySelector(`#${id}`) || null;
     }
@@ -281,17 +382,22 @@ function createMockDom(viewportWidth = 1860) {
       if (!winListeners.has(t)) winListeners.set(t, new Set());
       winListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      winListeners.get(t)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
-      if (set) for (const fn of Array.from(set)) fn({ preventDefault() {}, stopPropagation() {}, ...ev });
+      if (set)
+        for (const fn of Array.from(set)) fn({ preventDefault() {}, stopPropagation() {}, ...ev });
     },
     requestAnimationFrame(cb) {
       const id = rafSeq++;
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) { rafQueue.delete(id); }
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+    }
   };
   doc.defaultView = win;
 
@@ -312,9 +418,16 @@ function buildMultiDaySamplesWithOutlier() {
     { name: 'GPT-5.3 Codex (Low)', effort: 'Low', baseTps: 118, baseTtft: 1.4 }
   ];
   const days = [
-    '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04',
-    '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08',
-    '2026-12-09', '2026-12-10'
+    '2026-12-01',
+    '2026-12-02',
+    '2026-12-03',
+    '2026-12-04',
+    '2026-12-05',
+    '2026-12-06',
+    '2026-12-07',
+    '2026-12-08',
+    '2026-12-09',
+    '2026-12-10'
   ];
   const records = [];
   let seq = 1;
@@ -330,7 +443,9 @@ function buildMultiDaySamplesWithOutlier() {
         const streamingSec = Number((outputTokens / streamingTps).toFixed(2));
         const durationSec = Number((ttftSec + streamingSec).toFixed(2));
         records.push({
-          callId: `v1034-${seq++}`, costUSD: .001*(mi+1), isPriced:true,
+          callId: `v1034-${seq++}`,
+          costUSD: 0.001 * (mi + 1),
+          isPriced: true,
           source: k === 0 ? 'desktop' : 'cli',
           accountScopeKey: 'acct_main',
           model: m.name,
@@ -382,9 +497,11 @@ test('1. 日期、模型与主卡片三层布局', () => {
   });
 
   const rootEl = host.querySelector('[data-ag-model-speed-compare="true"]');
-  assert.equal(rootEl.querySelectorAll('[data-stage-view]').length,8);
+  assert.equal(rootEl.querySelectorAll('[data-stage-view]').length, 8);
   const layers = Array.from(rootEl.children);
-  ['date-bar','dock','stage-card'].forEach((part,i)=>assert.equal(layers[i].getAttribute('data-spd-'+part),'true'));
+  ['date-bar', 'dock', 'stage-card'].forEach((part, i) =>
+    assert.equal(layers[i].getAttribute('data-spd-' + part), 'true')
+  );
   assert.equal(rootEl.querySelector('[data-spd-deep-shell]'), null);
   assert.ok(layers[2].querySelector('[data-spd-hero]'));
 
@@ -405,7 +522,9 @@ test('2. 滑块 0ms 连续亚像素浮点跟手（每 4px 平滑变化不跳格�
     records: buildMultiDaySamplesWithOutlier(),
     filters: { dateRange: 'all', todayStr: '2026-12-10' },
     onDatePreview: (p) => previewHistory.push(p),
-    onDateFilterChange: () => { commitCalls += 1; }
+    onDateFilterChange: () => {
+      commitCalls += 1;
+    }
   });
 
   const dateBarEl = host.querySelector('[data-spd-date-bar="true"]');
@@ -433,17 +552,40 @@ test('2. 滑块 0ms 连续亚像素浮点跟手（每 4px 平滑变化不跳格�
   win.dispatchEvent({ type: 'pointermove', clientX: 450, pointerId: 7 });
   flushRafs();
 
-  assert.equal(host.querySelector('[data-spd-date-bar="true"]'), dateBarEl, '拖动过程中严禁重建 dateBarEl');
-  assert.equal(host.querySelector('[data-spd-date-handle="end"]'), hEnd, '拖动过程中严禁销毁正在拖拽的手柄节点');
+  assert.equal(
+    host.querySelector('[data-spd-date-bar="true"]'),
+    dateBarEl,
+    '拖动过程中严禁重建 dateBarEl'
+  );
+  assert.equal(
+    host.querySelector('[data-spd-date-handle="end"]'),
+    hEnd,
+    '拖动过程中严禁销毁正在拖拽的手柄节点'
+  );
   assert.equal(commitCalls, 0, '拖动尚未松手前不得触发 onDateFilterChange 全量提交');
   assert.ok(previewHistory.length >= 1, '拖动跨越日期刻度时必须触发实时预览回调');
 
   const midCallsText = host.querySelector('[data-spd-kpi-calls="true"]').textContent;
   const midSpeedText = host.querySelector('[data-spd-kpi-speed="true"]').textContent;
-  assert.notEqual(midCallsText, initialCallsText, 'mid-drag 未松手时下方 KPI 调用总数必须已实时更新');
-  assert.notEqual(midSpeedText, initialSpeedText, 'mid-drag 未松手时下方 KPI 极速模型速率必须已实时更新');
-  assert.equal(cmp.getState().meta.effectiveEndDate, '2026-12-05', 'mid-drag 状态应已实时过滤至 2026-12-05');
-  assert.ok(host.querySelector('[data-spd-workspace="true"][data-spd-view="leaderboard"]'), 'mid-drag 期间下方对比图表必须保持展开并已实时刷新');
+  assert.notEqual(
+    midCallsText,
+    initialCallsText,
+    'mid-drag 未松手时下方 KPI 调用总数必须已实时更新'
+  );
+  assert.notEqual(
+    midSpeedText,
+    initialSpeedText,
+    'mid-drag 未松手时下方 KPI 极速模型速率必须已实时更新'
+  );
+  assert.equal(
+    cmp.getState().meta.effectiveEndDate,
+    '2026-12-05',
+    'mid-drag 状态应已实时过滤至 2026-12-05'
+  );
+  assert.ok(
+    host.querySelector('[data-spd-workspace="true"][data-spd-view="leaderboard"]'),
+    'mid-drag 期间下方对比图表必须保持展开并已实时刷新'
+  );
 
   win.dispatchEvent({ type: 'pointerup', clientX: 450, pointerId: 7 });
   assert.equal(commitCalls, 1, '松手后必须恰好触发一次 onDateFilterChange');
@@ -467,27 +609,53 @@ test('3. 字体统一无新宋体、1860px 八视图1:1 viewBox、30000 tok/s离
   });
 
   const cssText = doc.getElementById('ag-model-speed-compare-styles')?.textContent || '';
-  assert.match(cssText, /"PingFang SC",\s*"Hiragino Sans GB",\s*"Microsoft YaHei UI",\s*"Microsoft YaHei"/, '主字体栈必须包含现代中文无衬线回退');
+  assert.match(
+    cssText,
+    /"PingFang SC",\s*"Hiragino Sans GB",\s*"Microsoft YaHei UI",\s*"Microsoft YaHei"/,
+    '主字体栈必须包含现代中文无衬线回退'
+  );
   const monoCss = cssText.match(/\.ag-spd-mono\s*\{[\s\S]*?\}/)?.[0] || '';
-  assert.match(monoCss, /Microsoft YaHei UI/, '.ag-spd-mono 必须补齐现代中文字体回退以消灭 NSimSun');
+  assert.match(
+    monoCss,
+    /Microsoft YaHei UI/,
+    '.ag-spd-mono 必须补齐现代中文字体回退以消灭 NSimSun'
+  );
   const draggingCss = cssText.match(/\.ag-spd-root\.is-dragging\s+[^{]+\{[\s\S]*?\}/)?.[0] || '';
-  assert.doesNotMatch(draggingCss, /\.ag-spd-bar-fill/, '.is-dragging 严禁再禁用 .ag-spd-bar-fill 的平滑动画');
+  assert.doesNotMatch(
+    draggingCss,
+    /\.ag-spd-bar-fill/,
+    '.is-dragging 严禁再禁用 .ag-spd-bar-fill 的平滑动画'
+  );
   assert.doesNotMatch(cssText, /NSimSun|SimSun/i, '样式中严禁出现新宋体/宋体');
   for (const vid of speedCompareMod.ALL_VIEW_IDS) {
     cmp.setView(vid);
     const card = host.querySelector(`[data-spd-view="${vid}"]`);
     assert.ok(card, `视图 ${vid} 必须渲染`);
-    assert.doesNotMatch(card.innerHTML, /overflow-y:\s*auto/i, `视图 ${vid} 严禁保留内部 overflow-y: auto 嵌套双滚动条`);
+    assert.doesNotMatch(
+      card.innerHTML,
+      /overflow-y:\s*auto/i,
+      `视图 ${vid} 严禁保留内部 overflow-y: auto 嵌套双滚动条`
+    );
 
-    if (['quadrant','cost','crossover','matrix','ctxscale'].includes(vid)) {
+    if (['quadrant', 'cost', 'crossover', 'matrix', 'ctxscale'].includes(vid)) {
       const svg = card.querySelector('.ag-spd-chart');
-      assert.ok(svg,vid);
-      assert.equal(Number(svg.getAttribute('viewBox').split(' ')[2]), svg.parentElement.getBoundingClientRect().width);
-      if (vid === 'matrix') assert.ok(svg.querySelectorAll('path').some(p=>p.getAttribute('d').includes(' C ')));
+      assert.ok(svg, vid);
+      assert.equal(
+        Number(svg.getAttribute('viewBox').split(' ')[2]),
+        svg.parentElement.getBoundingClientRect().width
+      );
+      if (vid === 'matrix')
+        assert.ok(svg.querySelectorAll('path').some((p) => p.getAttribute('d').includes(' C ')));
     }
   }
-  const bounded = speedCompareMod.computeRobustUpperBound([80, 90, 100, 110, 120, 130, 140, 150, 160, 30000], 155);
-  assert.ok(bounded > 180 && bounded < 600, `computeRobustUpperBound 应拦截单点离群值，实测 ${bounded}`);
+  const bounded = speedCompareMod.computeRobustUpperBound(
+    [80, 90, 100, 110, 120, 130, 140, 150, 160, 30000],
+    155
+  );
+  assert.ok(
+    bounded > 180 && bounded < 600,
+    `computeRobustUpperBound 应拦截单点离群值，实测 ${bounded}`
+  );
 
   cmp.destroy();
 });
@@ -501,7 +669,13 @@ test('4. 真实无头 Chromium（1860px 宽屏）校验 八视图 SVG 渲染字�
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
   ].filter(Boolean);
-  const browserPath = candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } });
+  const browserPath = candidates.find((p) => {
+    try {
+      return fs.existsSync(p);
+    } catch {
+      return false;
+    }
+  });
   if (!browserPath) {
     t.skip('未检测到本机 Chrome/Edge，跳过真实渲染字号检查');
     return;
@@ -545,33 +719,40 @@ test('4. 真实无头 Chromium（1860px 宽屏）校验 八视图 SVG 渲染字�
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const pageUrl = `http://127.0.0.1:${server.address().port}/`;
 
-  const proc = spawn(browserPath, [
-    '--headless=new',
-    '--disable-gpu',
-    '--disable-extensions',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-port=0',
-    '--window-size=1920,1200',
-    `--user-data-dir=${userDataDir}`,
-    pageUrl
-  ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  const proc = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--disable-extensions',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=0',
+      '--window-size=1920,1200',
+      `--user-data-dir=${userDataDir}`,
+      pageUrl
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+  );
 
   let ws = null;
   const cleanup = async () => {
     try {
-      if (ws?.readyState === 1) ws.send(JSON.stringify({ id:99999, method:'Browser.close' }));
+      if (ws?.readyState === 1) ws.send(JSON.stringify({ id: 99999, method: 'Browser.close' }));
       if (proc.exitCode === null) {
-        await new Promise(resolve => {
+        await new Promise((resolve) => {
           const timer = setTimeout(() => proc.kill(), 3500);
-          proc.once('exit', () => { clearTimeout(timer); resolve(); });
+          proc.once('exit', () => {
+            clearTimeout(timer);
+            resolve();
+          });
         });
       }
     } finally {
       ws?.close();
       server.closeAllConnections();
       server.close();
-      fs.rmSync(userDataDir, { recursive:true, force:true, maxRetries:10, retryDelay:150 });
+      fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
     }
   };
 
@@ -582,18 +763,33 @@ test('4. 真实无头 Chromium（1860px 宽屏）校验 八视图 SVG 渲染字�
       proc.stderr.on('data', (d) => {
         buf += d.toString('utf8');
         const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) { clearTimeout(timer); resolve(m[1]); }
+        if (m) {
+          clearTimeout(timer);
+          resolve(m[1]);
+        }
       });
-      proc.on('exit', (code) => { clearTimeout(timer); reject(new Error(`Chrome exited ${code}`)); });
+      proc.on('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Chrome exited ${code}`));
+      });
     });
     const cdpPort = new URL(wsBrowserUrl).port;
     let targetWs = null;
     for (let i = 0; i < 40; i++) {
       try {
-        const list = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`, { signal: AbortSignal.timeout(2500) })).json();
-        const found = list.find((item) => item.type === 'page' && String(item.url || '').startsWith(pageUrl));
-        if (found?.webSocketDebuggerUrl) { targetWs = found.webSocketDebuggerUrl; break; }
-      } catch { }
+        const list = await (
+          await fetch(`http://127.0.0.1:${cdpPort}/json/list`, {
+            signal: AbortSignal.timeout(2500)
+          })
+        ).json();
+        const found = list.find(
+          (item) => item.type === 'page' && String(item.url || '').startsWith(pageUrl)
+        );
+        if (found?.webSocketDebuggerUrl) {
+          targetWs = found.webSocketDebuggerUrl;
+          break;
+        }
+      } catch {}
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.ok(targetWs, '必须连接页面 CDP');
@@ -614,11 +810,18 @@ test('4. 真实无头 Chromium（1860px 宽屏）校验 八视图 SVG 渲染字�
         else p.resolve(msg.result);
       }
     });
-    const evalJs = (expr) => new Promise((resolve, reject) => {
-      const id = ++seq;
-      pending.set(id, { resolve: (r) => resolve(r?.result?.value), reject });
-      ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } }));
-    });
+    const evalJs = (expr) =>
+      new Promise((resolve, reject) => {
+        const id = ++seq;
+        pending.set(id, { resolve: (r) => resolve(r?.result?.value), reject });
+        ws.send(
+          JSON.stringify({
+            id,
+            method: 'Runtime.evaluate',
+            params: { expression: expr, returnByValue: true, awaitPromise: true }
+          })
+        );
+      });
 
     for (let i = 0; i < 50; i++) {
       const ok = await evalJs('Boolean(window.__cmp)').catch(() => false);
@@ -656,9 +859,15 @@ test('4. 真实无头 Chromium（1860px 宽屏）校验 八视图 SVG 渲染字�
 
     assert.ok(Array.isArray(metrics) && metrics.length === 5, '必须实测所有 SVG 视图');
     for (const m of metrics) {
-      assert.ok(m.scale <= 1.08 && m.scale >= 0.92, `视图 ${m.vid} 发生缩放畸变: scale=${m.scale} (vbW=${m.vbW}, renderedW=${m.renderedW})`);
+      assert.ok(
+        m.scale <= 1.08 && m.scale >= 0.92,
+        `视图 ${m.vid} 发生缩放畸变: scale=${m.scale} (vbW=${m.vbW}, renderedW=${m.renderedW})`
+      );
       if (m.minFontPx !== null) {
-        assert.ok(m.minFontPx >= 10.5 && m.maxFontPx <= 12.5, `视图 ${m.vid} SVG 实际物理字号越界: [${m.minFontPx}px, ${m.maxFontPx}px]`);
+        assert.ok(
+          m.minFontPx >= 10.5 && m.maxFontPx <= 12.5,
+          `视图 ${m.vid} SVG 实际物理字号越界: [${m.minFontPx}px, ${m.maxFontPx}px]`
+        );
       }
     }
   } finally {

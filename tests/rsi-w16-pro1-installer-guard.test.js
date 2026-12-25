@@ -22,12 +22,11 @@ function sha256Buffer(buf) {
 
 function runPowerShellScript(script, timeoutMs = 15000) {
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  return execFileSync('powershell.exe', [
-    '-NoProfile',
-    '-NonInteractive',
-    '-WindowStyle', 'Hidden',
-    '-EncodedCommand', encoded
-  ], { encoding: 'utf8', windowsHide: true, timeout: timeoutMs });
+  return execFileSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded],
+    { encoding: 'utf8', windowsHide: true, timeout: timeoutMs }
+  );
 }
 
 test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占写锁并在释放前零临时文件空转', async (t) => {
@@ -44,28 +43,46 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
   const expectedSha = sha256Buffer(backupPayload);
   fs.writeFileSync(backupAsar, backupPayload);
   fs.writeFileSync(targetAsar, Buffer.from('patched-asar-bytes-w16-pro1', 'utf8'));
-  fs.writeFileSync(manifestPath, JSON.stringify({
-    installed: targetAsar,
-    uninstalled: false,
-    restoring: true,
-    targets: {
-      [targetKey]: { installed: targetAsar, uninstalled: false, restoring: true }
-    }
-  }, null, 2), 'utf8');
-  fs.writeFileSync(pendingPath, JSON.stringify({
-    targetAsar,
-    backupPath: backupAsar,
-    expectedSha256: expectedSha,
+  fs.writeFileSync(
     manifestPath,
-    targetKey,
-    scheduledAtMs: Date.now()
-  }, null, 2), 'utf8');
+    JSON.stringify(
+      {
+        installed: targetAsar,
+        uninstalled: false,
+        restoring: true,
+        targets: {
+          [targetKey]: { installed: targetAsar, uninstalled: false, restoring: true }
+        }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  fs.writeFileSync(
+    pendingPath,
+    JSON.stringify(
+      {
+        targetAsar,
+        backupPath: backupAsar,
+        expectedSha256: expectedSha,
+        manifestPath,
+        targetKey,
+        scheduledAtMs: Date.now()
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const psPath = nativeInstaller.writeWin32FallbackRestoreScript(tmp, pendingPath);
   const psBody = fs.readFileSync(psPath, 'utf8');
 
   const whileIdx = psBody.indexOf('while ([DateTime]::UtcNow -lt $deadline)');
-  const openProbeIdx = psBody.indexOf('[System.IO.File]::Open($target, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)');
+  const openProbeIdx = psBody.indexOf(
+    '[System.IO.File]::Open($target, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)'
+  );
   const continueIdx = psBody.indexOf('continue', openProbeIdx);
   const hashIdx = psBody.indexOf('Get-FileHash -LiteralPath $backup -Algorithm SHA256');
   const copyIdx = psBody.indexOf('Copy-Item -LiteralPath $backup -Destination $tmp -Force');
@@ -90,9 +107,11 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
   ].join('\n');
   const lockEncoded = Buffer.from(lockHolderScript, 'utf16le').toString('base64');
 
-  const lockChild = spawn('powershell.exe', [
-    '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', lockEncoded
-  ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const lockChild = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', lockEncoded],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+  );
 
   await new Promise((resolve, reject) => {
     let out = '';
@@ -110,9 +129,20 @@ test('R16-01A: writeWin32FallbackRestoreScript 顶部先探测 app.asar 独占�
     });
   });
 
-  const workerChild = spawn('powershell.exe', [
-    '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', psPath
-  ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const workerChild = spawn(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-WindowStyle',
+      'Hidden',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      psPath
+    ],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+  );
 
   let sawTempWhileLocked = false;
   const pollStopAt = Date.now() + 800;
@@ -149,22 +179,23 @@ test('R16-01B: migrateOfficialConfigPluginEntry 支持 JSONC 注释与尾逗号�
 
   const configPath = path.join(tmp, 'config.json');
   const backupDir = path.join(tmp, 'backup');
-  const rawJsonc = '\uFEFF{\n'
-    + '  // 用户自定义注释\n'
-    + '  "endpoint": "https://example.com/a//b/*not-comment*/",\n'
-    + '  "note": "escaped \\"quote\\" and trailing, }", /* 行尾块注释 */\n'
-    + '  "tags": [\n'
-    + '    "alpha",\n'
-    + '    "beta",\n'
-    + '  ],\n'
-    + '  /* 多行块注释\n'
-    + '     保留旧插件禁用态 */\n'
-    + '  "plugins": {\n'
-    + '    "context-meter": {\n'
-    + '      "enabled": false, // 明确禁用\n'
-    + '    },\n'
-    + '  },\n'
-    + '}\n';
+  const rawJsonc =
+    '\uFEFF{\n' +
+    '  // 用户自定义注释\n' +
+    '  "endpoint": "https://example.com/a//b/*not-comment*/",\n' +
+    '  "note": "escaped \\"quote\\" and trailing, }", /* 行尾块注释 */\n' +
+    '  "tags": [\n' +
+    '    "alpha",\n' +
+    '    "beta",\n' +
+    '  ],\n' +
+    '  /* 多行块注释\n' +
+    '     保留旧插件禁用态 */\n' +
+    '  "plugins": {\n' +
+    '    "context-meter": {\n' +
+    '      "enabled": false, // 明确禁用\n' +
+    '    },\n' +
+    '  },\n' +
+    '}\n';
   fs.writeFileSync(configPath, rawJsonc, 'utf8');
 
   const res = nativeInstaller.migrateOfficialConfigPluginEntry(configPath, backupDir);
@@ -192,14 +223,22 @@ test('R16-01C: markManifestRestoredAfterDeferred 通过 withFileLockSync 串行�
   const manifestPath = path.join(tmp, 'installation.json');
   const targetAsar = path.join(tmp, 'app.asar');
   const targetKey = computeAsarTargetKey(targetAsar);
-  fs.writeFileSync(manifestPath, JSON.stringify({
-    installed: targetAsar,
-    uninstalled: false,
-    restoring: true,
-    targets: {
-      [targetKey]: { installed: targetAsar, uninstalled: false, restoring: true }
-    }
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    manifestPath,
+    JSON.stringify(
+      {
+        installed: targetAsar,
+        uninstalled: false,
+        restoring: true,
+        targets: {
+          [targetKey]: { installed: targetAsar, uninstalled: false, restoring: true }
+        }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const lockCalls = [];
   nativeInstaller.markManifestRestoredAfterDeferred(manifestPath, targetAsar, targetKey, {
@@ -214,14 +253,22 @@ test('R16-01C: markManifestRestoredAfterDeferred 通过 withFileLockSync 串行�
   assert.equal(updatedFirst.restoring, false);
   assert.equal(updatedFirst.targets[targetKey].uninstalled, true);
 
-  fs.writeFileSync(manifestPath, JSON.stringify({
-    installed: targetAsar,
-    uninstalled: false,
-    restoring: true,
-    targets: {
-      [targetKey]: { installed: targetAsar, uninstalled: false, restoring: true }
-    }
-  }, null, 2), 'utf8');
+  fs.writeFileSync(
+    manifestPath,
+    JSON.stringify(
+      {
+        installed: targetAsar,
+        uninstalled: false,
+        restoring: true,
+        targets: {
+          [targetKey]: { installed: targetAsar, uninstalled: false, restoring: true }
+        }
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const storageModPath = path.resolve(__dirname, '..', 'lib', 'meter-storage.js');
   const holderScript = [
@@ -279,18 +326,25 @@ test('R16-02A: readOfficialPluginEnabledState 精准解析含 JSONC 注释与尾
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
   const cfgPath = path.join(tmp, 'config.json');
-  fs.writeFileSync(cfgPath, '\uFEFF{\n'
-    + '  // 顶部注释\n'
-    + '  "proxyUrl": "http://127.0.0.1:7890/*keep*/",\n'
-    + '  "plugins": {\n'
-    + '    /* 禁用上下文插件 */\n'
-    + '    "context-viewer": {\n'
-    + '      "enabled": false,\n'
-    + '    },\n'
-    + '  },\n'
-    + '}\n', 'utf8');
+  fs.writeFileSync(
+    cfgPath,
+    '\uFEFF{\n' +
+      '  // 顶部注释\n' +
+      '  "proxyUrl": "http://127.0.0.1:7890/*keep*/",\n' +
+      '  "plugins": {\n' +
+      '    /* 禁用上下文插件 */\n' +
+      '    "context-viewer": {\n' +
+      '      "enabled": false,\n' +
+      '    },\n' +
+      '  },\n' +
+      '}\n',
+    'utf8'
+  );
 
-  const state = hostGuard.readOfficialPluginEnabledState({ configPath: cfgPath, bypassCache: true });
+  const state = hostGuard.readOfficialPluginEnabledState({
+    configPath: cfgPath,
+    bypassCache: true
+  });
   assert.equal(state.ok, true);
   assert.equal(state.exists, true);
   assert.equal(state.explicit, true);
@@ -298,8 +352,15 @@ test('R16-02A: readOfficialPluginEnabledState 精准解析含 JSONC 注释与尾
   assert.equal(state.readError, undefined);
 
   const legacyCfgPath = path.join(tmp, 'legacy-config.json');
-  fs.writeFileSync(legacyCfgPath, '{\n  "plugins": {\n    // 旧名称兼容\n    "context-meter": { "enabled": false, },\n  },\n}', 'utf8');
-  const legacyState = hostGuard.readOfficialPluginEnabledState({ configPath: legacyCfgPath, bypassCache: true });
+  fs.writeFileSync(
+    legacyCfgPath,
+    '{\n  "plugins": {\n    // 旧名称兼容\n    "context-meter": { "enabled": false, },\n  },\n}',
+    'utf8'
+  );
+  const legacyState = hostGuard.readOfficialPluginEnabledState({
+    configPath: legacyCfgPath,
+    bypassCache: true
+  });
   assert.equal(legacyState.enabled, false);
   assert.equal(legacyState.explicit, true);
   assert.equal(legacyState.pluginName, 'context-meter');
@@ -307,7 +368,10 @@ test('R16-02A: readOfficialPluginEnabledState 精准解析含 JSONC 注释与尾
 
   const invalidCfgPath = path.join(tmp, 'invalid-config.json');
   fs.writeFileSync(invalidCfgPath, '{ "plugins": { "context-viewer": { "enabled": } } }', 'utf8');
-  const fallbackState = hostGuard.readOfficialPluginEnabledState({ configPath: invalidCfgPath, bypassCache: true });
+  const fallbackState = hostGuard.readOfficialPluginEnabledState({
+    configPath: invalidCfgPath,
+    bypassCache: true
+  });
   assert.equal(fallbackState.enabled, true);
   assert.equal(fallbackState.explicit, false);
   assert.ok(Boolean(fallbackState.readError));
@@ -320,7 +384,10 @@ test('R16-02B: quoteWin32Argv 与 spawnPersistentGuardDaemon 严格遵循 Comman
   assert.equal(hostGuard.quoteWin32Argv(''), '""');
   assert.equal(hostGuard.quoteWin32Argv('D:\\dir\\'), '"D:\\dir\\\\"');
   assert.equal(hostGuard.quoteWin32Argv('D:\\dir\\\\'), '"D:\\dir\\\\\\\\"');
-  assert.equal(hostGuard.quoteWin32Argv('C:\\Program Files\\My App\\'), '"C:\\Program Files\\My App\\\\"');
+  assert.equal(
+    hostGuard.quoteWin32Argv('C:\\Program Files\\My App\\'),
+    '"C:\\Program Files\\My App\\\\"'
+  );
   assert.equal(hostGuard.quoteWin32Argv('a"b'), '"a\\"b"');
   assert.equal(hostGuard.quoteWin32Argv('a\\"b'), '"a\\\\\\"b"');
   assert.equal(hostGuard.quoteWin32Argv('a\\\\"b'), '"a\\\\\\\\\\"b"');
@@ -399,24 +466,29 @@ test('R16-02B: quoteWin32Argv 与 spawnPersistentGuardDaemon 严格遵循 Comman
 
 test('R16-02C: sendSystemNotification 的 escXml 滤除 XML 1.0 非法控制字符且通过 WinRT LoadXml 校验', () => {
   const capturedCalls = [];
-  const res = hostGuard.sendSystemNotification({
-    kind: 'recovered',
-    title: 'Title\x00\x01\x07\x08\x0b\x0c\x0e\x1b[31m\x1f\x7f <A&B> "Q" \'S\'',
-    body: 'Line1\tTabbed\r\nLine2\x00\x02\x1b\x7f & <tag>'
-  }, {
-    platform: 'win32',
-    bypassTestShortCircuit: true,
-    _execFileSync: (exe, args) => {
-      capturedCalls.push({ exe, args });
-      if (String(exe).toLowerCase().includes('reg')) return '';
-      return 'TOAST_SENT_OK\n';
+  const res = hostGuard.sendSystemNotification(
+    {
+      kind: 'recovered',
+      title: 'Title\x00\x01\x07\x08\x0b\x0c\x0e\x1b[31m\x1f\x7f <A&B> "Q" \'S\'',
+      body: 'Line1\tTabbed\r\nLine2\x00\x02\x1b\x7f & <tag>'
+    },
+    {
+      platform: 'win32',
+      bypassTestShortCircuit: true,
+      _execFileSync: (exe, args) => {
+        capturedCalls.push({ exe, args });
+        if (String(exe).toLowerCase().includes('reg')) return '';
+        return 'TOAST_SENT_OK\n';
+      }
     }
-  });
+  );
 
   assert.equal(res.ok, true);
   assert.equal(res.method, 'win32_toast');
 
-  const psCall = capturedCalls.find((c) => Array.isArray(c.args) && c.args.includes('-EncodedCommand'));
+  const psCall = capturedCalls.find(
+    (c) => Array.isArray(c.args) && c.args.includes('-EncodedCommand')
+  );
   assert.ok(psCall);
   const encIdx = psCall.args.indexOf('-EncodedCommand');
   const psScript = Buffer.from(psCall.args[encIdx + 1], 'base64').toString('utf16le');

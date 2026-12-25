@@ -68,25 +68,35 @@ function createInteractiveMockDom(winOverrides = {}) {
       id: '',
       className: '',
       style: {
-        setProperty(k, v) { this[k] = String(v); },
-        removeProperty(k) { delete this[k]; }
+        setProperty(k, v) {
+          this[k] = String(v);
+        },
+        removeProperty(k) {
+          delete this[k];
+        }
       },
       textContent: '',
       value: '',
       disabled: false,
       hidden: false,
       parentNode: null,
-      get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; },
+      get parentElement() {
+        return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
+      },
       children,
       childNodes: children,
-      get childElementCount() { return children.length; },
+      get childElementCount() {
+        return children.length;
+      },
       get nextSibling() {
         if (!this.parentNode) return null;
         const sibs = this.parentNode.children;
         const idx = sibs.indexOf(this);
         return idx >= 0 && idx + 1 < sibs.length ? sibs[idx + 1] : null;
       },
-      get nextElementSibling() { return this.nextSibling; },
+      get nextElementSibling() {
+        return this.nextSibling;
+      },
       focusCount: 0,
       selectCount: 0,
       shadowRoot: null,
@@ -141,7 +151,9 @@ function createInteractiveMockDom(winOverrides = {}) {
           children.push(lbl);
         }
       },
-      get innerHTML() { return this._innerHTML || ''; },
+      get innerHTML() {
+        return this._innerHTML || '';
+      },
       setAttribute(k, v) {
         attrs[String(k)] = String(v);
         if (k === 'id') this.id = String(v);
@@ -218,8 +230,12 @@ function createInteractiveMockDom(winOverrides = {}) {
           isComposing: Boolean(ev.isComposing),
           keyCode: ev.keyCode || 0,
           defaultPrevented: false,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this.propagationStopped = true; },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this.propagationStopped = true;
+          },
           composedPath() {
             const pathArr = [];
             let cur = payload.target;
@@ -263,7 +279,7 @@ function createInteractiveMockDom(winOverrides = {}) {
       querySelectorAll(sel) {
         const out = [];
         const walk = (node) => {
-          for (const ch of (node.children || [])) {
+          for (const ch of node.children || []) {
             if (matchesSimpleSelector(ch, sel)) out.push(ch);
             walk(ch);
           }
@@ -291,14 +307,20 @@ function createInteractiveMockDom(winOverrides = {}) {
     body,
     hidden: false,
     visibilityState: 'visible',
-    get activeElement() { return docActiveElement; },
-    set activeElement(v) { docActiveElement = v; },
-    createElement(tag) { return makeEl(tag); },
+    get activeElement() {
+      return docActiveElement;
+    },
+    set activeElement(v) {
+      docActiveElement = v;
+    },
+    createElement(tag) {
+      return makeEl(tag);
+    },
     getElementById(id) {
       const walk = (node) => {
         if (!node) return null;
         if (node.id === id) return node;
-        for (const ch of (node.children || [])) {
+        for (const ch of node.children || []) {
           const hit = walk(ch);
           if (hit) return hit;
         }
@@ -306,8 +328,12 @@ function createInteractiveMockDom(winOverrides = {}) {
       };
       return walk(documentElement);
     },
-    querySelector(sel) { return documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return documentElement.querySelectorAll(sel); },
+    querySelector(sel) {
+      return documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return documentElement.querySelectorAll(sel);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -329,8 +355,12 @@ function createInteractiveMockDom(winOverrides = {}) {
         clientX: ev.clientX || 0,
         clientY: ev.clientY || 0,
         defaultPrevented: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
         composedPath() {
           const pathArr = [];
           let cur = payload.target;
@@ -405,7 +435,15 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 async function runInChromium(html, routes = {}) {
@@ -421,7 +459,9 @@ async function runInChromium(html, routes = {}) {
     }
     if (Object.hasOwn(routes, reqPath)) {
       const entry = routes[reqPath];
-      res.writeHead(200, { 'Content-Type': entry.contentType || 'application/javascript; charset=utf-8' });
+      res.writeHead(200, {
+        'Content-Type': entry.contentType || 'application/javascript; charset=utf-8'
+      });
       res.end(entry.body);
       return;
     }
@@ -481,13 +521,25 @@ async function runInChromium(html, routes = {}) {
     let pageTarget = null;
     for (let i = 0; i < 40; i += 1) {
       const list = await new Promise((resolve, reject) => {
-        http.get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
-          let buf = '';
-          r.on('data', (d) => { buf += d.toString('utf8'); });
-          r.on('end', () => { try { resolve(JSON.parse(buf)); } catch (e) { reject(e); } });
-        }).on('error', reject);
+        http
+          .get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
+            let buf = '';
+            r.on('data', (d) => {
+              buf += d.toString('utf8');
+            });
+            r.on('end', () => {
+              try {
+                resolve(JSON.parse(buf));
+              } catch (e) {
+                reject(e);
+              }
+            });
+          })
+          .on('error', reject);
       });
-      pageTarget = (Array.isArray(list) ? list : []).find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`));
+      pageTarget = (Array.isArray(list) ? list : []).find(
+        (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`)
+      );
       if (pageTarget?.webSocketDebuggerUrl) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -509,20 +561,27 @@ async function runInChromium(html, routes = {}) {
         else p.resolve(msg.result);
       }
     });
-    const cdpCall = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++rpcId;
-      pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
-    });
+    const cdpCall = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const id = ++rpcId;
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
     const evalVal = async (expression) => {
-      const r = await cdpCall('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      const r = await cdpCall('Runtime.evaluate', {
+        expression,
+        returnByValue: true,
+        awaitPromise: true
+      });
       if (r?.exceptionDetails) throw new Error(r.exceptionDetails.text || 'JS eval error');
       return r?.result?.value;
     };
     try {
       await cdpCall('Runtime.enable');
       for (let i = 0; i < 120; i += 1) {
-        const state = await evalVal('({ done: Boolean(window.__TEST_DONE__), err: window.__TEST_ERROR__ || null })');
+        const state = await evalVal(
+          '({ done: Boolean(window.__TEST_DONE__), err: window.__TEST_ERROR__ || null })'
+        );
         if (state?.err) throw new Error(`Page error: ${state.err}`);
         if (state?.done) break;
         await new Promise((r) => setTimeout(r, 100));
@@ -530,14 +589,20 @@ async function runInChromium(html, routes = {}) {
       const result = await evalVal('window.__TEST_RESULT__');
       return { skipped: false, result };
     } finally {
-      try { ws.close(); } catch { }
+      try {
+        ws.close();
+      } catch {}
     }
   } finally {
     if (cdpProc) {
-      try { cdpProc.kill('SIGKILL'); } catch { }
+      try {
+        cdpProc.kill('SIGKILL');
+      } catch {}
     }
     await new Promise((resolve) => server.close(resolve));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 }
 
@@ -552,7 +617,10 @@ test('R5-05.1: computeSubmenuPlacement aligns trigger row vertically and offsets
   );
   assert.equal(narrowBelow.narrowFallback, true);
   assert.equal(narrowBelow.flippedY, false);
-  assert.ok(narrowBelow.top >= 136, `Expected submenu below trigger row (bottom=132), got top=${narrowBelow.top}`);
+  assert.ok(
+    narrowBelow.top >= 136,
+    `Expected submenu below trigger row (bottom=132), got top=${narrowBelow.top}`
+  );
   assert.ok(narrowBelow.left >= 8 && narrowBelow.left + 196 <= 320 - 8);
   assert.ok(narrowBelow.top + 280 <= 700 - 8);
 
@@ -565,7 +633,10 @@ test('R5-05.1: computeSubmenuPlacement aligns trigger row vertically and offsets
   );
   assert.equal(narrowAbove.narrowFallback, true);
   assert.equal(narrowAbove.flippedY, true);
-  assert.ok(narrowAbove.top + 280 <= 546, `Expected submenu above trigger row (top=550), got bottom=${narrowAbove.top + 280}`);
+  assert.ok(
+    narrowAbove.top + 280 <= 546,
+    `Expected submenu above trigger row (top=550), got bottom=${narrowAbove.top + 280}`
+  );
   assert.ok(narrowAbove.top >= 8);
 
   const { doc, win } = createInteractiveMockDom({ innerWidth: 1280, innerHeight: 800 });
@@ -608,14 +679,19 @@ test('R5-05.1: computeSubmenuPlacement aligns trigger row vertically and offsets
   doc.dispatchEvent('contextmenu', { target: titleEl, clientX: 60, clientY: 100 });
   const narrowHost = hub.getMenuHost();
   const narrowMenu = narrowHost.shadowRoot.querySelector('.ag-cm-menu');
-  const narrowTrigger = narrowHost.shadowRoot.querySelector('[data-testid="ag-cm-set-status-trigger"]');
+  const narrowTrigger = narrowHost.shadowRoot.querySelector(
+    '[data-testid="ag-cm-set-status-trigger"]'
+  );
   narrowMenu._rect = { left: 60, right: 260, top: 100, bottom: 220, width: 200, height: 120 };
   narrowTrigger._rect = { left: 66, right: 254, top: 106, bottom: 136, width: 188, height: 30 };
   narrowTrigger.dispatchEvent('mouseenter', { target: narrowTrigger });
   const narrowSub = narrowHost.shadowRoot.querySelector('.ag-cm-submenu');
   assert.ok(narrowSub);
   const narrowSubTop = Number.parseInt(narrowSub.style.top, 10);
-  assert.ok(narrowSubTop >= 140, `Expected submenu to offset below narrow trigger row (bottom=136), got ${narrowSubTop}`);
+  assert.ok(
+    narrowSubTop >= 140,
+    `Expected submenu to offset below narrow trigger row (bottom=136), got ${narrowSubTop}`
+  );
 
   hub.dispose();
 });
@@ -679,7 +755,14 @@ test('R5-05.3: showShadowDialog provides focus rings, traps Tab/Shift+Tab inside
     workspaceFileTreeContextMenuEnabled: true,
     onWorkspaceFs: async (payload) => {
       if (payload.action === 'verifyPath') {
-        return { ok: true, realPath: payload.path, isDirectory: false, relativePath: 'app.js', workspaceRoot: 'D:/repo', protected: false };
+        return {
+          ok: true,
+          realPath: payload.path,
+          isDirectory: false,
+          relativePath: 'app.js',
+          workspaceRoot: 'D:/repo',
+          protected: false
+        };
       }
       fsOps.push(payload);
       return { ok: true };
@@ -689,7 +772,9 @@ test('R5-05.3: showShadowDialog provides focus rings, traps Tab/Shift+Tab inside
 
   doc.dispatchEvent('contextmenu', { target: treeRow, clientX: 120, clientY: 160 });
   await new Promise((r) => setTimeout(r, 20));
-  const renameMenuItem = hub.getMenuHost().shadowRoot.querySelector('[data-testid="ag-cm-tree-rename"]');
+  const renameMenuItem = hub
+    .getMenuHost()
+    .shadowRoot.querySelector('[data-testid="ag-cm-tree-rename"]');
   assert.ok(renameMenuItem);
   renameMenuItem.click();
 
@@ -730,7 +815,9 @@ test('R5-05.3: showShadowDialog provides focus rings, traps Tab/Shift+Tab inside
 
   doc.dispatchEvent('contextmenu', { target: treeRow, clientX: 120, clientY: 160 });
   await new Promise((r) => setTimeout(r, 20));
-  const trashMenuItem = hub.getMenuHost().shadowRoot.querySelector('[data-testid="ag-cm-tree-trash"]');
+  const trashMenuItem = hub
+    .getMenuHost()
+    .shadowRoot.querySelector('[data-testid="ag-cm-tree-trash"]');
   assert.ok(trashMenuItem);
   trashMenuItem.click();
 
@@ -821,7 +908,9 @@ test('R5-05.4: showHtmlGuardBanner focuses primary action button initially and r
 
   const guardHost2 = hubNoAux.getHtmlGuardHost();
   assert.ok(guardHost2 && guardHost2.shadowRoot);
-  const browserBtn = guardHost2.shadowRoot.querySelector('[data-testid="ag-html-guard-open-browser"]');
+  const browserBtn = guardHost2.shadowRoot.querySelector(
+    '[data-testid="ag-html-guard-open-browser"]'
+  );
   assert.ok(browserBtn);
   assert.equal(guardHost2.shadowRoot.activeElement, browserBtn);
 
@@ -837,7 +926,9 @@ test('R5-05.4: showHtmlGuardBanner focuses primary action button initially and r
 test('R5-06.1: streaming direct insertion of nested <pre> detaches collapsed ancestor <pre> without double-bar clipping', async () => {
   let mutationCb = null;
   class FakeMutationObserver {
-    constructor(cb) { mutationCb = cb; }
+    constructor(cb) {
+      mutationCb = cb;
+    }
     observe() {}
     disconnect() {}
   }
@@ -862,7 +953,10 @@ test('R5-06.1: streaming direct insertion of nested <pre> detaches collapsed anc
   ctrl.start();
 
   assert.equal(outerPre.getAttribute(AGCodeBlockCollapse.CODE_COLLAPSE_STATE_ATTR), 'true');
-  assert.equal(outerPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR), 'true');
+  assert.equal(
+    outerPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR),
+    'true'
+  );
   assert.equal(ctrl.getStats().barMapSize, 1);
 
   const innerWrap = doc.createElement('div');
@@ -874,9 +968,15 @@ test('R5-06.1: streaming direct insertion of nested <pre> detaches collapsed anc
 
   assert.equal(outerPre.getAttribute(AGCodeBlockCollapse.CODE_COLLAPSE_STATE_ATTR), null);
   assert.equal(outerPre.getAttribute('data-ag-code-collapse-enhanced'), null);
-  assert.notEqual(outerPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR), 'true');
+  assert.notEqual(
+    outerPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR),
+    'true'
+  );
   assert.equal(innerPre.getAttribute(AGCodeBlockCollapse.CODE_COLLAPSE_STATE_ATTR), 'true');
-  assert.equal(innerPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR), 'true');
+  assert.equal(
+    innerPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR),
+    'true'
+  );
   assert.equal(ctrl.getStats().barMapSize, 1);
 
   const { pre: deepestPre } = makeNativePre(doc, innerPre, 18, 'deepest');
@@ -886,9 +986,15 @@ test('R5-06.1: streaming direct insertion of nested <pre> detaches collapsed anc
 
   assert.equal(outerPre.getAttribute(AGCodeBlockCollapse.CODE_COLLAPSE_STATE_ATTR), null);
   assert.equal(innerPre.getAttribute(AGCodeBlockCollapse.CODE_COLLAPSE_STATE_ATTR), null);
-  assert.notEqual(innerPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR), 'true');
+  assert.notEqual(
+    innerPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR),
+    'true'
+  );
   assert.equal(deepestPre.getAttribute(AGCodeBlockCollapse.CODE_COLLAPSE_STATE_ATTR), 'true');
-  assert.equal(deepestPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR), 'true');
+  assert.equal(
+    deepestPre.nextElementSibling?.getAttribute?.(AGCodeBlockCollapse.CODE_COLLAPSE_BAR_ATTR),
+    'true'
+  );
   assert.equal(ctrl.getStats().barMapSize, 1);
 
   ctrl.dispose();
@@ -933,7 +1039,10 @@ test('R5-06.2: copy feedback uses managed timer Map to prevent rapid-click race,
       window: win,
       lang: 'zh-CN',
       prefs: { enabled: true, thresholdLines: 12, previewLines: 6 },
-      copyText: () => new Promise((resolve) => { pendingResolvers.push(resolve); })
+      copyText: () =>
+        new Promise((resolve) => {
+          pendingResolvers.push(resolve);
+        })
     });
     ctrl.start();
 
@@ -1019,7 +1128,10 @@ test('R5-06.2: copy feedback uses managed timer Map to prevent rapid-click race,
 
 test('R5-05 & R5-06 Chromium E2E: submenu vertical trigger alignment, Shadow dialog Tab trap + focus restore, HTML guard focus, and streaming nested pre detach', async (t) => {
   const cmSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'context-menu-hub.js'), 'utf8');
-  const ccSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'code-block-collapse.js'), 'utf8');
+  const ccSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'code-block-collapse.js'),
+    'utf8'
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -1202,5 +1314,8 @@ test('R5-05 & R5-06 Chromium E2E: submenu vertical trigger alignment, Shadow dia
   assert.equal(r.outerCollapsedAfter, null);
   assert.equal(r.outerHasBarAfter, false);
   assert.equal(r.innerCollapsedAfter, true);
-  assert.ok(r.innerExpandedHeight >= 500, `Expected expanded inner block >= 500px, got ${r.innerExpandedHeight}`);
+  assert.ok(
+    r.innerExpandedHeight >= 500,
+    `Expected expanded inner block >= 500px, got ${r.innerExpandedHeight}`
+  );
 });

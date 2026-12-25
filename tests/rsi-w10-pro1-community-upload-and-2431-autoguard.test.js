@@ -26,24 +26,25 @@ const { loadModulesConfig, saveModulesConfig } = require('../lib/modules-config'
 const ROOT = path.resolve(__dirname, '..');
 
 const PNG_BYTES = Buffer.from([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
   0x42, 0x60, 0x82
 ]);
-const JPEG_BYTES = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01]);
-const GIF_BYTES = Buffer.from('GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;', 'binary');
+const JPEG_BYTES = Buffer.from([
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01
+]);
+const GIF_BYTES = Buffer.from(
+  'GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;',
+  'binary'
+);
 const WEBP_BYTES = Buffer.concat([
   Buffer.from('RIFF', 'ascii'),
-  Buffer.from([0x1A, 0x00, 0x00, 0x00]),
+  Buffer.from([0x1a, 0x00, 0x00, 0x00]),
   Buffer.from('WEBP', 'ascii'),
   Buffer.from('VP8 ', 'ascii'),
-  Buffer.from([0x0E, 0x00, 0x00, 0x00, 0x30, 0x01, 0x00, 0x9D, 0x01, 0x2A])
+  Buffer.from([0x0e, 0x00, 0x00, 0x00, 0x30, 0x01, 0x00, 0x9d, 0x01, 0x2a])
 ]);
 
 const SAMPLE_HOST_UTILS = `"use strict";
@@ -76,9 +77,17 @@ async function createHostAsarFixture(dir, version) {
   fs.mkdirSync(dir, { recursive: true });
   const src = path.join(dir, `src-${version}-${crypto.randomBytes(3).toString('hex')}`);
   fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'package.json'),
+    JSON.stringify({ name: 'antigravity', version }),
+    'utf8'
+  );
   fs.writeFileSync(path.join(src, 'dist', 'utils.js'), SAMPLE_HOST_UTILS, 'utf8');
-  fs.writeFileSync(path.join(src, 'dist', 'preload.js'), '"use strict";\nconst electron_1 = require("electron");\n', 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'dist', 'preload.js'),
+    '"use strict";\nconst electron_1 = require("electron");\n',
+    'utf8'
+  );
   const out = path.join(dir, 'app.asar');
   await builtinAsar.createPackage(src, out);
   fs.rmSync(src, { recursive: true, force: true });
@@ -102,9 +111,18 @@ function createMockGithubUploadServer(state = {}) {
     req.on('end', () => {
       const rawBody = Buffer.concat(chunks).toString('utf8');
       let parsedBody = null;
-      try { parsedBody = rawBody ? JSON.parse(rawBody) : null; } catch { parsedBody = null; }
+      try {
+        parsedBody = rawBody ? JSON.parse(rawBody) : null;
+      } catch {
+        parsedBody = null;
+      }
       const urlPath = new URL(req.url || '/', 'http://127.0.0.1').pathname;
-      ctx.calls.push({ method: req.method, path: urlPath, auth: req.headers.authorization || '', body: parsedBody });
+      ctx.calls.push({
+        method: req.method,
+        path: urlPath,
+        auth: req.headers.authorization || '',
+        body: parsedBody
+      });
 
       if (req.method === 'GET' && urlPath === '/user') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -120,12 +138,14 @@ function createMockGithubUploadServer(state = {}) {
           return;
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          name: repoMatch[2],
-          full_name: `${repoMatch[1]}/${repoMatch[2]}`,
-          private: ctx.repoPrivate,
-          default_branch: ctx.defaultBranch
-        }));
+        res.end(
+          JSON.stringify({
+            name: repoMatch[2],
+            full_name: `${repoMatch[1]}/${repoMatch[2]}`,
+            private: ctx.repoPrivate,
+            default_branch: ctx.defaultBranch
+          })
+        );
         return;
       }
 
@@ -134,12 +154,14 @@ function createMockGithubUploadServer(state = {}) {
         ctx.repoPrivate = Boolean(parsedBody?.private);
         ctx.createdRepos.push(parsedBody);
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          name: parsedBody?.name || 'acv-community-assets',
-          full_name: `${ctx.login}/${parsedBody?.name || 'acv-community-assets'}`,
-          private: ctx.repoPrivate,
-          default_branch: ctx.defaultBranch
-        }));
+        res.end(
+          JSON.stringify({
+            name: parsedBody?.name || 'acv-community-assets',
+            full_name: `${ctx.login}/${parsedBody?.name || 'acv-community-assets'}`,
+            private: ctx.repoPrivate,
+            default_branch: ctx.defaultBranch
+          })
+        );
         return;
       }
 
@@ -155,13 +177,15 @@ function createMockGithubUploadServer(state = {}) {
         });
         const downloadUrl = `https://raw.githubusercontent.com/${putMatch[1]}/${putMatch[2]}/${ctx.defaultBranch}/${objectPath}`;
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          content: {
-            name: path.basename(objectPath),
-            path: objectPath,
-            download_url: downloadUrl
-          }
-        }));
+        res.end(
+          JSON.stringify({
+            content: {
+              name: path.basename(objectPath),
+              path: objectPath,
+              download_url: downloadUrl
+            }
+          })
+        );
         return;
       }
 
@@ -183,7 +207,12 @@ function createMockGithubUploadServer(state = {}) {
   };
 }
 
-function createMockReqRes({ method = 'POST', url = '/runtime-info', headers = {}, body = '{}' } = {}) {
+function createMockReqRes({
+  method = 'POST',
+  url = '/runtime-info',
+  headers = {},
+  body = '{}'
+} = {}) {
   const listeners = {};
   const req = {
     method,
@@ -199,10 +228,14 @@ function createMockReqRes({ method = 'POST', url = '/runtime-info', headers = {}
   const resHeaders = {};
   let bodyText = '';
   let resolveDone;
-  const done = new Promise((r) => { resolveDone = r; });
+  const done = new Promise((r) => {
+    resolveDone = r;
+  });
   const res = {
     headersSent: false,
-    setHeader(k, v) { resHeaders[String(k).toLowerCase()] = v; },
+    setHeader(k, v) {
+      resHeaders[String(k).toLowerCase()] = v;
+    },
     writeHead(code, hdrs) {
       statusCode = code;
       this.headersSent = true;
@@ -219,8 +252,8 @@ function createMockReqRes({ method = 'POST', url = '/runtime-info', headers = {}
     }
   };
   const emit = () => {
-    for (const cb of (listeners.data || [])) cb(Buffer.from(body, 'utf8'));
-    for (const cb of (listeners.end || [])) cb();
+    for (const cb of listeners.data || []) cb(Buffer.from(body, 'utf8'));
+    for (const cb of listeners.end || []) cb();
   };
   return { req, res, emit, done };
 }
@@ -232,7 +265,11 @@ function createMiniDomHarness() {
       this._set = new Set();
     }
     syncFromString(str) {
-      this._set = new Set(String(str || '').split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     toString() {
       return Array.from(this._set).join(' ');
@@ -268,9 +305,17 @@ function createMiniDomHarness() {
       this.attrs = {};
       this.style = {
         _props: new Map(),
-        setProperty(k, v) { this._props.set(String(k), String(v)); this[k] = String(v); },
-        removeProperty(k) { this._props.delete(String(k)); delete this[k]; },
-        getPropertyValue(k) { return this._props.get(String(k)) || this[k] || ''; }
+        setProperty(k, v) {
+          this._props.set(String(k), String(v));
+          this[k] = String(v);
+        },
+        removeProperty(k) {
+          this._props.delete(String(k));
+          delete this[k];
+        },
+        getPropertyValue(k) {
+          return this._props.get(String(k)) || this[k] || '';
+        }
       };
       this.hidden = false;
       this.disabled = false;
@@ -425,7 +470,10 @@ function createMiniDomHarness() {
     }
     querySelectorAll(sel) {
       const out = [];
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const walk = (node) => {
         for (const ch of node.children) {
           if (parts.some((p) => matchesSelectorChain(ch, p))) out.push(ch);
@@ -475,7 +523,10 @@ function createMiniDomHarness() {
   }
 
   function matchesSelectorChain(el, chain) {
-    const tokens = String(chain || '').trim().split(/\s+/).filter(Boolean);
+    const tokens = String(chain || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
     if (tokens.length === 0) return false;
     if (!matchesSimpleSelector(el, tokens[tokens.length - 1])) return false;
     let cur = el.parentElement;
@@ -500,7 +551,9 @@ function createMiniDomHarness() {
       bubbles: Boolean(extra.bubbles),
       cancelable: Boolean(extra.cancelable),
       defaultPrevented: false,
-      preventDefault() { this.defaultPrevented = true; },
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
       stopPropagation() {},
       ...extra
     };
@@ -554,8 +607,12 @@ function createMiniDomHarness() {
     navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', language: 'zh-CN' },
     localStorage: {
       getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
-      setItem: (k, v) => { storageMap.set(k, String(v)); },
-      removeItem: (k) => { storageMap.delete(k); }
+      setItem: (k, v) => {
+        storageMap.set(k, String(v));
+      },
+      removeItem: (k) => {
+        storageMap.delete(k);
+      }
     },
     getComputedStyle: () => ({
       backgroundColor: 'rgb(20, 21, 23)',
@@ -580,7 +637,11 @@ test('任务 A-1: 后端 uploadCommunityImage 合规直传、自动建公开仓�
   assert.equal(communitySubmit.COMMUNITY_IMAGE_MAX_BYTES, 8 * 1024 * 1024);
 
   communitySubmit.clearCommunityImageUploadCache();
-  const mockGh = createMockGithubUploadServer({ login: 'dev-alice', repoExists: false, defaultBranch: 'main' });
+  const mockGh = createMockGithubUploadServer({
+    login: 'dev-alice',
+    repoExists: false,
+    defaultBranch: 'main'
+  });
   const apiBaseUrl = await mockGh.start();
   t.after(async () => {
     communitySubmit.clearCommunityImageUploadCache();
@@ -607,7 +668,10 @@ test('任务 A-1: 后端 uploadCommunityImage 合规直传、自动建公开仓�
   assert.equal(pngRes.repo, 'dev-alice/acv-community-assets');
   assert.match(pngRes.path, /^uploads\/\d{6}\/\d{8}-\d+-[0-9a-f]{8}\.png$/);
   assert.equal(pngRes.path.includes('Desktop'), false);
-  assert.equal(pngRes.url, `https://raw.githubusercontent.com/dev-alice/acv-community-assets/main/${pngRes.path}`);
+  assert.equal(
+    pngRes.url,
+    `https://raw.githubusercontent.com/dev-alice/acv-community-assets/main/${pngRes.path}`
+  );
   assert.equal(pngRes.markdown, `![capture-1](${pngRes.url})`);
   assert.equal(JSON.stringify(pngRes).includes(secretToken), false);
   assert.equal(mockGh.ctx.createdRepos.length, 1);
@@ -652,7 +716,10 @@ test('任务 A-1: 后端 uploadCommunityImage 合规直传、自动建公开仓�
   assert.equal(svgAttack.errorCode, 'unsupported_image_format');
 
   const htmlAttack = await communitySubmit.uploadCommunityImage(
-    { dataBase64: Buffer.from('<!doctype html><html><body>xss</body></html>').toString('base64'), fileName: 'x.jpg' },
+    {
+      dataBase64: Buffer.from('<!doctype html><html><body>xss</body></html>').toString('base64'),
+      fileName: 'x.jpg'
+    },
     { apiBaseUrl, githubToken: secretToken, skipGhAuthLookup: true, disableOAuthFileStore: true }
   );
   assert.equal(htmlAttack.ok, false);
@@ -676,29 +743,51 @@ test('任务 A-1: 后端 uploadCommunityImage 合规直传、自动建公开仓�
   assert.equal(noAuthRes.requiresAuth, true);
 
   communitySubmit.clearCommunityImageUploadCache();
-  const privateGh = createMockGithubUploadServer({ login: 'bob-priv', repoExists: true, repoPrivate: true });
+  const privateGh = createMockGithubUploadServer({
+    login: 'bob-priv',
+    repoExists: true,
+    repoPrivate: true
+  });
   const privateBase = await privateGh.start();
-  t.after(async () => { await privateGh.stop(); });
+  t.after(async () => {
+    await privateGh.stop();
+  });
   const privateRes = await communitySubmit.uploadCommunityImage(
     { dataBase64: PNG_BYTES.toString('base64'), fileName: 'shot.png' },
-    { apiBaseUrl: privateBase, githubToken: secretToken, skipGhAuthLookup: true, disableOAuthFileStore: true }
+    {
+      apiBaseUrl: privateBase,
+      githubToken: secretToken,
+      skipGhAuthLookup: true,
+      disableOAuthFileStore: true
+    }
   );
   assert.equal(privateRes.ok, false);
   assert.equal(privateRes.errorCode, 'assets_repo_private');
 });
 
 test('任务 A-2: 三条宿主传输通道接线完整，仅 /community-upload-image 放宽至 14MB，其余路由严守 1MB 上限', async (t) => {
-  assert.equal(hostTransport.HOST_TRANSPORT_ROUTE_CAPABILITY_MAP['/community-upload-image'], 'communitySubmit');
+  assert.equal(
+    hostTransport.HOST_TRANSPORT_ROUTE_CAPABILITY_MAP['/community-upload-image'],
+    'communitySubmit'
+  );
   assert.equal(liveHost.ALLOWED_ROUTES.includes('/community-upload-image'), true);
 
   const preloadCode = modularInstaller.generateMeterPreloadCode();
-  assert.ok(preloadCode.includes('uploadCommunityImage: (payload) => electron_1.ipcRenderer.invoke("context-meter:community-upload-image", payload)'));
+  assert.ok(
+    preloadCode.includes(
+      'uploadCommunityImage: (payload) => electron_1.ipcRenderer.invoke("context-meter:community-upload-image", payload)'
+    )
+  );
 
   const meterMainSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-main.js'), 'utf8');
   assert.ok(meterMainSrc.includes("ipcMain.handle('context-meter:community-upload-image'"));
 
   communitySubmit.clearCommunityImageUploadCache();
-  const mockGh = createMockGithubUploadServer({ login: 'channel-tester', repoExists: true, defaultBranch: 'main' });
+  const mockGh = createMockGithubUploadServer({
+    login: 'channel-tester',
+    repoExists: true,
+    defaultBranch: 'main'
+  });
   const apiBaseUrl = await mockGh.start();
   t.after(async () => {
     communitySubmit.clearCommunityImageUploadCache();
@@ -748,7 +837,9 @@ test('任务 A-2: 三条宿主传输通道接线完整，仅 /community-upload-i
   const resOther = await reqOther.done;
   assert.equal(resOther.statusCode, 413);
 
-  const panelMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const panelMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
+  );
   assert.equal(panelMod.ALLOWED_SIDECAR_INVOKE_ROUTES.has('/community-upload-image'), true);
 
   const tmpState = makeTempDir('ag-w10-sidecar-upload-');
@@ -761,7 +852,8 @@ test('任务 A-2: 三条宿主传输通道接线完整，仅 /community-upload-i
       return {
         ok: true,
         url: 'https://raw.githubusercontent.com/channel-tester/acv-community-assets/main/uploads/202612/demo.png',
-        markdown: '![demo](https://raw.githubusercontent.com/channel-tester/acv-community-assets/main/uploads/202612/demo.png)'
+        markdown:
+          '![demo](https://raw.githubusercontent.com/channel-tester/acv-community-assets/main/uploads/202612/demo.png)'
       };
     }
   };
@@ -777,48 +869,67 @@ test('任务 A-2: 三条宿主传输通道接线完整，仅 /community-upload-i
     fs.rmSync(tmpState, { recursive: true, force: true });
   });
 
-  const postStandalone = (pathname, rawJson) => new Promise((resolve, reject) => {
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port: rt.webPort,
-      path: pathname,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(rawJson, 'utf8'),
-        'X-Sidecar-Token': rt.standaloneToken
-      }
-    }, (res) => {
-      const ch = [];
-      res.on('data', (c) => ch.push(c));
-      res.on('end', () => resolve({ statusCode: res.statusCode, text: Buffer.concat(ch).toString('utf8') }));
+  const postStandalone = (pathname, rawJson) =>
+    new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: rt.webPort,
+          path: pathname,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(rawJson, 'utf8'),
+            'X-Sidecar-Token': rt.standaloneToken
+          }
+        },
+        (res) => {
+          const ch = [];
+          res.on('data', (c) => ch.push(c));
+          res.on('end', () =>
+            resolve({ statusCode: res.statusCode, text: Buffer.concat(ch).toString('utf8') })
+          );
+        }
+      );
+      req.on('error', reject);
+      req.end(rawJson);
     });
-    req.on('error', reject);
-    req.end(rawJson);
-  });
 
-  const scUpload = await postStandalone('/api/community-upload-image', JSON.stringify({
-    dataBase64: 'A'.repeat(1.3 * 1024 * 1024)
-  }));
+  const scUpload = await postStandalone(
+    '/api/community-upload-image',
+    JSON.stringify({
+      dataBase64: 'A'.repeat(1.3 * 1024 * 1024)
+    })
+  );
   assert.equal(scUpload.statusCode, 200);
   assert.equal(JSON.parse(scUpload.text).ok, true);
   assert.equal(invokedRoutes[0].route, '/community-upload-image');
 
-  const scOtherBig = await postStandalone('/api/community-lounge-comment', JSON.stringify({
-    body: 'B'.repeat(1.2 * 1024 * 1024)
-  }));
+  const scOtherBig = await postStandalone(
+    '/api/community-lounge-comment',
+    JSON.stringify({
+      body: 'B'.repeat(1.2 * 1024 * 1024)
+    })
+  );
   assert.equal(scOtherBig.statusCode, 413);
 });
 
 test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放、选图即时占位、并发打字零丢失、预览渲染与未授权回退', async () => {
   const { doc, win, makeEvent } = createMiniDomHarness();
-  const loungeSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'community-lounge.js'), 'utf8');
+  const loungeSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'community-lounge.js'),
+    'utf8'
+  );
 
   const sandbox = {
     window: win,
     document: doc,
-    Event: function Event(type, opts = {}) { return makeEvent(type, opts); },
-    CustomEvent: function CustomEvent(type, opts = {}) { return makeEvent(type, opts); },
+    Event: function Event(type, opts = {}) {
+      return makeEvent(type, opts);
+    },
+    CustomEvent: function CustomEvent(type, opts = {}) {
+      return makeEvent(type, opts);
+    },
     URL,
     URLSearchParams,
     setTimeout,
@@ -858,7 +969,13 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
     invoke: async (route, payload) => {
       if (route === '/community-lounge-feed') {
         if (payload?.mode === 'thread') {
-          return { ok: true, thread: mockThread, comments: [], authReady: true, authLogin: 'tester' };
+          return {
+            ok: true,
+            thread: mockThread,
+            comments: [],
+            authReady: true,
+            authLogin: 'tester'
+          };
         }
         return {
           ok: true,
@@ -873,7 +990,12 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
       if (route === '/community-upload-image') {
         uploadedPayloads.push(payload);
         if (nextUploadBehavior === 'auth_required') {
-          return { ok: false, errorCode: 'auth_required', requiresAuth: true, error: 'Auth required' };
+          return {
+            ok: false,
+            errorCode: 'auth_required',
+            requiresAuth: true,
+            error: 'Auth required'
+          };
         }
         if (nextUploadBehavior === 'immediate') {
           const url = `https://raw.githubusercontent.com/tester/acv-community-assets/main/uploads/202612/${payload.fileName || 'img.png'}`;
@@ -907,16 +1029,18 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
 
   const pasteEv = makeEvent('paste', {
     clipboardData: {
-      items: [{
-        kind: 'file',
-        type: 'image/png',
-        getAsFile: () => ({
-          name: 'clip-1.png',
+      items: [
+        {
+          kind: 'file',
           type: 'image/png',
-          size: PNG_BYTES.length,
-          dataUrl: `data:image/png;base64,${PNG_BYTES.toString('base64')}`
-        })
-      }]
+          getAsFile: () => ({
+            name: 'clip-1.png',
+            type: 'image/png',
+            size: PNG_BYTES.length,
+            dataUrl: `data:image/png;base64,${PNG_BYTES.toString('base64')}`
+          })
+        }
+      ]
     }
   });
   textarea.dispatchEvent(pasteEv);
@@ -930,7 +1054,8 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
   const previewTabBtn = pageEl.querySelector('[data-composer-mode="preview"]');
   previewTabBtn.click();
 
-  const uploadedUrl = 'https://raw.githubusercontent.com/tester/acv-community-assets/main/uploads/202612/clip-1.png';
+  const uploadedUrl =
+    'https://raw.githubusercontent.com/tester/acv-community-assets/main/uploads/202612/clip-1.png';
   pendingUploads.shift().resolve({
     ok: true,
     url: uploadedUrl,
@@ -939,7 +1064,9 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
   await new Promise((r) => setTimeout(r, 20));
 
   assert.equal(textarea.value, `Prefix ![clip-1.png](${uploadedUrl}) typing-while-uploading`);
-  const previewImgs = pageEl.querySelectorAll('[data-ag-composer-preview="true"] img.ag-cl-md-media');
+  const previewImgs = pageEl.querySelectorAll(
+    '[data-ag-composer-preview="true"] img.ag-cl-md-media'
+  );
   assert.equal(previewImgs.length, 1);
   assert.equal(previewImgs[0].src, uploadedUrl);
 
@@ -948,20 +1075,26 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
   const dropEv = makeEvent('drop', {
     dataTransfer: {
       types: ['Files'],
-      files: [{
-        name: 'dropped.webp',
-        type: 'image/webp',
-        size: WEBP_BYTES.length,
-        dataBase64: WEBP_BYTES.toString('base64')
-      }]
+      files: [
+        {
+          name: 'dropped.webp',
+          type: 'image/webp',
+          size: WEBP_BYTES.length,
+          dataBase64: WEBP_BYTES.toString('base64')
+        }
+      ]
     }
   });
   composerForm.dispatchEvent(dropEv);
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(textarea.value.includes('dropped.webp'));
 
-  const pickBtn = pageEl.querySelector('[data-ag-insert-media-pop="true"] [data-action="pick-local-image"]');
-  const fileInput = pageEl.querySelector('[data-ag-insert-media-pop="true"] input[data-ag-image-file-input="true"]');
+  const pickBtn = pageEl.querySelector(
+    '[data-ag-insert-media-pop="true"] [data-action="pick-local-image"]'
+  );
+  const fileInput = pageEl.querySelector(
+    '[data-ag-insert-media-pop="true"] input[data-ag-image-file-input="true"]'
+  );
   assert.ok(pickBtn);
   assert.ok(fileInput);
   assert.equal(fileInput.accept, 'image/png,image/jpeg,image/gif,image/webp');
@@ -971,12 +1104,14 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
 
   nextUploadBehavior = 'auth_required';
   const beforeAuthFail = textarea.value;
-  fileInput.files = [{
-    name: 'need-auth.png',
-    type: 'image/png',
-    size: PNG_BYTES.length,
-    dataBase64: PNG_BYTES.toString('base64')
-  }];
+  fileInput.files = [
+    {
+      name: 'need-auth.png',
+      type: 'image/png',
+      size: PNG_BYTES.length,
+      dataBase64: PNG_BYTES.toString('base64')
+    }
+  ];
   fileInput.dispatchEvent(makeEvent('change'));
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(textarea.value, beforeAuthFail);
@@ -992,16 +1127,20 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
   const issueBodyArea = pageEl.querySelector('textarea[data-field="issue-body"]');
   assert.ok(issueBodyArea);
   nextUploadBehavior = 'immediate';
-  issueBodyArea.dispatchEvent(makeEvent('paste', {
-    clipboardData: {
-      files: [{
-        name: 'issue-shot.png',
-        type: 'image/png',
-        size: PNG_BYTES.length,
-        dataBase64: PNG_BYTES.toString('base64')
-      }]
-    }
-  }));
+  issueBodyArea.dispatchEvent(
+    makeEvent('paste', {
+      clipboardData: {
+        files: [
+          {
+            name: 'issue-shot.png',
+            type: 'image/png',
+            size: PNG_BYTES.length,
+            dataBase64: PNG_BYTES.toString('base64')
+          }
+        ]
+      }
+    })
+  );
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(issueBodyArea.value.includes('issue-shot.png'));
 
@@ -1011,16 +1150,20 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
   await new Promise((r) => setTimeout(r, 15));
   const prBodyArea = pageEl.querySelector('textarea[data-field="pr-body"]');
   assert.ok(prBodyArea);
-  prBodyArea.dispatchEvent(makeEvent('paste', {
-    clipboardData: {
-      files: [{
-        name: 'pr-shot.png',
-        type: 'image/png',
-        size: PNG_BYTES.length,
-        dataBase64: PNG_BYTES.toString('base64')
-      }]
-    }
-  }));
+  prBodyArea.dispatchEvent(
+    makeEvent('paste', {
+      clipboardData: {
+        files: [
+          {
+            name: 'pr-shot.png',
+            type: 'image/png',
+            size: PNG_BYTES.length,
+            dataBase64: PNG_BYTES.toString('base64')
+          }
+        ]
+      }
+    })
+  );
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(prBodyArea.value.includes('pr-shot.png'));
 
@@ -1029,16 +1172,20 @@ test('任务 A-3: 前端回帖框/话题框/PR框/紧凑框支持粘贴、拖放
   const fc = doc.getElementById('ag-community-floating-card');
   const compactInput = fc.querySelector('.ag-cl-composer input.ag-cl-input');
   assert.ok(compactInput);
-  compactInput.dispatchEvent(makeEvent('paste', {
-    clipboardData: {
-      files: [{
-        name: 'compact-shot.png',
-        type: 'image/png',
-        size: PNG_BYTES.length,
-        dataBase64: PNG_BYTES.toString('base64')
-      }]
-    }
-  }));
+  compactInput.dispatchEvent(
+    makeEvent('paste', {
+      clipboardData: {
+        files: [
+          {
+            name: 'compact-shot.png',
+            type: 'image/png',
+            size: PNG_BYTES.length,
+            dataBase64: PNG_BYTES.toString('base64')
+          }
+        ]
+      }
+    })
+  );
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(compactInput.value.includes('compact-shot.png'));
 
@@ -1057,13 +1204,21 @@ test('任务 B: Windows ASAR 安装自动武装 hostGuard + Sidecar 启动不仅
 
   const pluginDir = path.join(homeDir, '.gemini', 'config', 'plugins', 'context-viewer');
   fs.mkdirSync(path.join(pluginDir, 'sidecars', 'panel'), { recursive: true });
-  fs.writeFileSync(path.join(pluginDir, '.context-meter-native-plugin.json'), JSON.stringify({ installed: true }), 'utf8');
+  fs.writeFileSync(
+    path.join(pluginDir, '.context-meter-native-plugin.json'),
+    JSON.stringify({ installed: true }),
+    'utf8'
+  );
   fs.writeFileSync(path.join(pluginDir, 'sidecars', 'panel', 'main.mjs'), 'export {};', 'utf8');
-  fs.writeFileSync(path.join(stateDir, '.sidecar-lease.json'), JSON.stringify({
-    pid: process.pid,
-    version: '1.1.35',
-    role: 'sidecar'
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, '.sidecar-lease.json'),
+    JSON.stringify({
+      pid: process.pid,
+      version: '1.1.35',
+      role: 'sidecar'
+    }),
+    'utf8'
+  );
 
   const regStore = { value: '' };
   const execStub = (file, args) => {
@@ -1134,9 +1289,15 @@ test('任务 B: Windows ASAR 安装自动武装 hostGuard + Sidecar 启动不仅
   regStore.value = '';
 
   const staleLiveSessionPath = path.join(stateDir, '.live-session.json');
-  fs.writeFileSync(staleLiveSessionPath, JSON.stringify({ pid: 999999, port: 59991, token: 'stale-tok' }), 'utf8');
+  fs.writeFileSync(
+    staleLiveSessionPath,
+    JSON.stringify({ pid: 999999, port: 59991, token: 'stale-tok' }),
+    'utf8'
+  );
 
-  const panelMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const panelMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
+  );
   const healRes = await panelMod.reconcileConflictingExternalHostGuard({
     testMode: true,
     reconcileHostGuardInTest: true,

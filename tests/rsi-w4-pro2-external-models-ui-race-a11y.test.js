@@ -56,7 +56,9 @@ function createMockSvgDom() {
   }
 
   function matchesSelector(node, sel) {
-    return String(sel || '').split(',').some((part) => matchesSimple(node, part));
+    return String(sel || '')
+      .split(',')
+      .some((part) => matchesSimple(node, part));
   }
 
   function createNode(tagName, owner) {
@@ -82,13 +84,17 @@ function createMockSvgDom() {
       type: '',
       autocomplete: '',
       isConnected: true,
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const s = String(v || '');
         if (s) attrs.set('id', s);
         else attrs.delete('id');
       },
-      get className() { return attrs.get('class') || ''; },
+      get className() {
+        return attrs.get('class') || '';
+      },
       set className(v) {
         const s = String(v || '');
         attrs.set('class', s);
@@ -114,7 +120,9 @@ function createMockSvgDom() {
           attrs.set('class', Array.from(classSet).join(' '));
           return on;
         },
-        contains(item) { return classSet.has(item); }
+        contains(item) {
+          return classSet.has(item);
+        }
       },
       get textContent() {
         if (node.children.length > 0) return node.children.map((ch) => ch.textContent).join('');
@@ -141,8 +149,12 @@ function createMockSvgDom() {
           node.hidden = true;
         }
       },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
       removeAttribute(k) {
         attrs.delete(String(k));
         if (k === 'hidden') node.hidden = false;
@@ -177,7 +189,9 @@ function createMockSvgDom() {
         }
         return false;
       },
-      matches(sel) { return matchesSelector(node, sel); },
+      matches(sel) {
+        return matchesSelector(node, sel);
+      },
       closest(sel) {
         let cur = node;
         while (cur) {
@@ -197,7 +211,9 @@ function createMockSvgDom() {
         walk(node);
         return out;
       },
-      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return node.querySelectorAll(sel)[0] || null;
+      },
       getElementById(targetId) {
         return node.querySelector(`#${targetId}`);
       },
@@ -217,12 +233,19 @@ function createMockSvgDom() {
           target: node,
           currentTarget: node,
           defaultPrevented: false,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this._stopped = true; },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this._stopped = true;
+          },
           composedPath() {
             const p = [];
             let cur = node;
-            while (cur) { p.push(cur); cur = cur.parentNode; }
+            while (cur) {
+              p.push(cur);
+              cur = cur.parentNode;
+            }
             return p;
           },
           ...ev
@@ -236,14 +259,18 @@ function createMockSvgDom() {
         }
         return eventObj;
       },
-      _getListeners(type) { return listeners.get(type) || []; },
+      _getListeners(type) {
+        return listeners.get(type) || [];
+      },
       click() {
         if (!node.disabled) return node.dispatch('click');
       },
       focus() {
         if (node.ownerDocument) node.ownerDocument.activeElement = node;
       },
-      getRootNode() { return node.ownerDocument; },
+      getRootNode() {
+        return node.ownerDocument;
+      },
       cloneNode(deep = true, nextOwner = null) {
         const copy = createNode(node.tagName, nextOwner || node.ownerDocument);
         for (const [k, v] of attrs.entries()) copy.setAttribute(k, v);
@@ -284,16 +311,24 @@ function createMockSvgDom() {
       if (!selfClose) stack.push(el);
     }
     return {
-      getElementById(id) { return byId.get(id) || null; }
+      getElementById(id) {
+        return byId.get(id) || null;
+      }
     };
   }
 
   doc = {
     activeElement: null,
     defaultView: null,
-    createElement(tag) { return createNode(tag, doc); },
-    createElementNS(_ns, tag) { return createNode(tag, doc); },
-    importNode(srcNode, deep = true) { return srcNode.cloneNode(deep, doc); },
+    createElement(tag) {
+      return createNode(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return createNode(tag, doc);
+    },
+    importNode(srcNode, deep = true) {
+      return srcNode.cloneNode(deep, doc);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
@@ -325,7 +360,9 @@ function createMockSvgDom() {
 function loadExtModelsInVm({ withSprite = false, dict = null } = {}) {
   const dom = createMockSvgDom();
   const source = withSprite
-    ? extModelsRawSrc.replace("/* @INSERT_MODEL_ICON_SPRITE */ ''", () => JSON.stringify(MODEL_ICON_SPRITE))
+    ? extModelsRawSrc.replace("/* @INSERT_MODEL_ICON_SPRITE */ ''", () =>
+        JSON.stringify(MODEL_ICON_SPRITE)
+      )
     : extModelsRawSrc;
   const mod = { exports: {} };
   const ctx = {
@@ -385,7 +422,11 @@ test('R4-03.1: save() 完整保留模型的 thinking、budget 与 codex 字段�
         savedPayload = structuredClone(req.save);
         return {
           ok: true,
-          config: { enabled: req.save.enabled, subagentRouting: req.save.subagentRouting, providers: req.save.providers },
+          config: {
+            enabled: req.save.enabled,
+            subagentRouting: req.save.subagentRouting,
+            providers: req.save.providers
+          },
           presets: [],
           prices: {},
           lsAttached: true,
@@ -457,8 +498,20 @@ test('R4-03.1: save() 完整保留模型的 thinking、budget 与 codex 字段�
           ]
         },
         presets: [
-          { preset: 'claude', name: 'Claude', protocol: 'claude', baseUrl: 'https://api.anthropic.com/v1', models: [] },
-          { preset: 'openai', name: 'OpenAI', protocol: 'responses', baseUrl: 'https://api.openai.com/v1', models: [] }
+          {
+            preset: 'claude',
+            name: 'Claude',
+            protocol: 'claude',
+            baseUrl: 'https://api.anthropic.com/v1',
+            models: []
+          },
+          {
+            preset: 'openai',
+            name: 'OpenAI',
+            protocol: 'responses',
+            baseUrl: 'https://api.openai.com/v1',
+            models: []
+          }
         ],
         prices: {}
       };
@@ -512,8 +565,20 @@ test('R4-03.2: 清空四项自定义单价后 pricing 规范化为 undefined 且
         savedPayload = structuredClone(req.save);
         return {
           ok: true,
-          config: { enabled: req.save.enabled, subagentRouting: req.save.subagentRouting, providers: req.save.providers },
-          presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] }],
+          config: {
+            enabled: req.save.enabled,
+            subagentRouting: req.save.subagentRouting,
+            providers: req.save.providers
+          },
+          presets: [
+            {
+              preset: 'deepseek',
+              name: 'DeepSeek',
+              protocol: 'chat',
+              baseUrl: 'https://api.deepseek.com',
+              models: []
+            }
+          ],
           prices: { 'deepseek-chat': { input: 0.27, output: 1.1 } },
           lsAttached: true,
           needsLsRestart: false
@@ -550,7 +615,15 @@ test('R4-03.2: 清空四项自定义单价后 pricing 规范化为 undefined 且
             }
           ]
         },
-        presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] }],
+        presets: [
+          {
+            preset: 'deepseek',
+            name: 'DeepSeek',
+            protocol: 'chat',
+            baseUrl: 'https://api.deepseek.com',
+            models: []
+          }
+        ],
         prices: { 'deepseek-chat': { input: 0.27, output: 1.1 } }
       };
     }
@@ -571,7 +644,11 @@ test('R4-03.2: 清空四项自定义单价后 pricing 规范化为 undefined 且
     inp.value = '';
     inp.dispatch('input');
   }
-  assert.match(summary0.textContent, /Reference/, '清空全部四项单价后价格徽章必须立即回退至 Reference');
+  assert.match(
+    summary0.textContent,
+    /Reference/,
+    '清空全部四项单价后价格徽章必须立即回退至 Reference'
+  );
 
   headBtns[1].click();
   const card1 = container.querySelectorAll('.ctx-ext-model-card')[1];
@@ -584,7 +661,9 @@ test('R4-03.2: 清空四项自定义单价后 pricing 规范化为 undefined 且
 
   await ctrl.save();
   const savedDs = savedPayload.providers[0].models.find((m) => m.id === 'deepseek-chat');
-  const savedUnpriced = savedPayload.providers[0].models.find((m) => m.id === 'custom-unpriced-model');
+  const savedUnpriced = savedPayload.providers[0].models.find(
+    (m) => m.id === 'custom-unpriced-model'
+  );
   assert.equal(Object.hasOwn(savedDs, 'pricing'), false);
   assert.equal(savedDs.pricing, undefined);
   assert.equal(Object.hasOwn(savedUnpriced, 'pricing'), false);
@@ -607,8 +686,20 @@ test('R4-03.3: detectReqSeq 拦截跨提供方晚归、探测中可点击取消�
 
   const pendingDetects = [];
   const presets = [
-    { preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] },
-    { preset: 'openai', name: 'OpenAI', protocol: 'responses', baseUrl: 'https://api.openai.com/v1', models: [] }
+    {
+      preset: 'deepseek',
+      name: 'DeepSeek',
+      protocol: 'chat',
+      baseUrl: 'https://api.deepseek.com',
+      models: []
+    },
+    {
+      preset: 'openai',
+      name: 'OpenAI',
+      protocol: 'responses',
+      baseUrl: 'https://api.openai.com/v1',
+      models: []
+    }
   ];
 
   const ctrl = env.createExternalModelsController({
@@ -651,10 +742,18 @@ test('R4-03.3: detectReqSeq 拦截跨提供方晚归、探测中可点击取消�
     entries: [{ model: { id: 'deepseek-stale-late-model', label: 'Stale DeepSeek' } }]
   });
   await new Promise((r) => setTimeout(r, 15));
-  assert.equal(container.querySelector('.ctx-ext-detect-box'), null, '提供方 A 晚归列表绝不能冲掉提供方 B 面板');
+  assert.equal(
+    container.querySelector('.ctx-ext-detect-box'),
+    null,
+    '提供方 A 晚归列表绝不能冲掉提供方 B 面板'
+  );
 
   container.querySelector('[data-provider-tab="deepseek"]').click();
-  assert.equal(container.querySelector('.ctx-ext-detect-box'), null, '切回提供方 A 后旧探测结果依然已作废');
+  assert.equal(
+    container.querySelector('.ctx-ext-detect-box'),
+    null,
+    '切回提供方 A 后旧探测结果依然已作废'
+  );
 
   const seqBeforeCancel = ctrl.getState().detectReqSeq;
   getDetectBtn().click();
@@ -684,12 +783,19 @@ test('R4-03.3: detectReqSeq 拦截跨提供方晚归、探测中可点击取消�
     entries: [{ model: { id: 'deepseek-after-timeout', label: 'After Timeout' } }]
   });
   await new Promise((r) => setTimeout(r, 15));
-  assert.equal(container.querySelectorAll('.ctx-ext-detect-item').length, 0, '超时后晚归响应绝不能覆盖错误态');
+  assert.equal(
+    container.querySelectorAll('.ctx-ext-detect-item').length,
+    0,
+    '超时后晚归响应绝不能覆盖错误态'
+  );
 
   getDetectBtn().click();
   const seqBeforeDestroy = ctrl.getState().detectReqSeq;
   ctrl.destroy();
-  assert.ok(ctrl.getState().detectReqSeq > seqBeforeDestroy, 'destroy() 必须推进序号并清理在途探测');
+  assert.ok(
+    ctrl.getState().detectReqSeq > seqBeforeDestroy,
+    'destroy() 必须推进序号并清理在途探测'
+  );
   pendingDetects[3].deferred.resolve({
     ok: true,
     entries: [{ model: { id: 'after-destroy', label: 'After Destroy' } }]
@@ -729,7 +835,15 @@ test('R4-03.4: editEpoch 防止非强制或飞行中晚归 load() 重置覆盖�
             }
           ]
         },
-        presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] }],
+        presets: [
+          {
+            preset: 'deepseek',
+            name: 'DeepSeek',
+            protocol: 'chat',
+            baseUrl: 'https://api.deepseek.com',
+            models: []
+          }
+        ],
         prices: {},
         lsAttached: true,
         needsLsRestart: false
@@ -754,7 +868,15 @@ test('R4-03.4: editEpoch 防止非强制或飞行中晚归 load() 重置覆盖�
         }
       ]
     },
-    presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] }],
+    presets: [
+      {
+        preset: 'deepseek',
+        name: 'DeepSeek',
+        protocol: 'chat',
+        baseUrl: 'https://api.deepseek.com',
+        models: []
+      }
+    ],
     prices: {},
     lsAttached: false,
     needsLsRestart: true
@@ -789,7 +911,15 @@ test('R4-03.4: editEpoch 防止非强制或飞行中晚归 load() 重置覆盖�
         }
       ]
     },
-    presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] }],
+    presets: [
+      {
+        preset: 'deepseek',
+        name: 'DeepSeek',
+        protocol: 'chat',
+        baseUrl: 'https://api.deepseek.com',
+        models: []
+      }
+    ],
     prices: {},
     lsAttached: true,
     needsLsRestart: false
@@ -797,8 +927,16 @@ test('R4-03.4: editEpoch 防止非强制或飞行中晚归 load() 重置覆盖�
   await p2;
 
   assert.equal(ctrl.getState().isDirty, true, '晚归 load 返回不得清除脏状态');
-  assert.equal(container.querySelector('[data-ext-field="api-key"]').value, 'sk-user-typing-secret-123', '晚归 load 严禁清空用户正在输入的 API Key');
-  assert.equal(container.querySelector('[data-ext-field="provider-name"]').value, 'My Edited Provider', '晚归 load 严禁覆盖用户草稿名称');
+  assert.equal(
+    container.querySelector('[data-ext-field="api-key"]').value,
+    'sk-user-typing-secret-123',
+    '晚归 load 严禁清空用户正在输入的 API Key'
+  );
+  assert.equal(
+    container.querySelector('[data-ext-field="provider-name"]').value,
+    'My Edited Provider',
+    '晚归 load 严禁覆盖用户草稿名称'
+  );
   assert.equal(ctrl.getState().lsAttached, true, '非草稿的 LS 连通态仍可安全原地同步');
 
   await ctrl.load(false);
@@ -822,13 +960,25 @@ test('R4-03.4: editEpoch 防止非强制或飞行中晚归 load() 重置覆盖�
   firstSlowLoad.resolve({
     ok: true,
     config: { enabled: false, providers: [] },
-    presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] }],
+    presets: [
+      {
+        preset: 'deepseek',
+        name: 'DeepSeek',
+        protocol: 'chat',
+        baseUrl: 'https://api.deepseek.com',
+        models: []
+      }
+    ],
     prices: {},
     lsAttached: false,
     needsLsRestart: false
   });
   await pFirst;
-  assert.equal(container2.querySelector('[data-ext-field="api-key"]').value, 'sk-early-draft-key', '首次非强制 load 晚归同样不得覆盖用户已编辑的密钥');
+  assert.equal(
+    container2.querySelector('[data-ext-field="api-key"]').value,
+    'sk-early-draft-key',
+    '首次非强制 load 晚归同样不得覆盖用户已编辑的密钥'
+  );
 
   ctrl.destroy();
   ctrl2.destroy();
@@ -845,7 +995,11 @@ test('R4-04.1: 模型卡片头部解除 WAI-ARIA 嵌套交互违规，createFlat
       ok: true,
       config: {
         enabled: true,
-        subagentRouting: { mode: 'custom', targetModelId: 'official_deepseek::deepseek-chat', slotOverrides: {} },
+        subagentRouting: {
+          mode: 'custom',
+          targetModelId: 'official_deepseek::deepseek-chat',
+          slotOverrides: {}
+        },
         providers: [
           {
             id: 'official_deepseek',
@@ -861,7 +1015,15 @@ test('R4-04.1: 模型卡片头部解除 WAI-ARIA 嵌套交互违规，createFlat
           }
         ]
       },
-      presets: [{ preset: 'deepseek', name: 'DeepSeek', protocol: 'chat', baseUrl: 'https://api.deepseek.com', models: [] }],
+      presets: [
+        {
+          preset: 'deepseek',
+          name: 'DeepSeek',
+          protocol: 'chat',
+          baseUrl: 'https://api.deepseek.com',
+          models: []
+        }
+      ],
       prices: {}
     })
   });
@@ -896,7 +1058,11 @@ test('R4-04.1: 模型卡片头部解除 WAI-ARIA 嵌套交互违规，createFlat
     assert.equal(drawerIds.has(controlsId), false, '每张模型卡片的 drawer id 必须唯一');
     drawerIds.add(controlsId);
 
-    assert.equal(foldBtn.querySelector('button, [role="switch"], input'), null, '折叠按钮内部严禁嵌套任何交互控件');
+    assert.equal(
+      foldBtn.querySelector('button, [role="switch"], input'),
+      null,
+      '折叠按钮内部严禁嵌套任何交互控件'
+    );
     assert.ok(foldBtn.querySelector('.ctx-ext-model-chevron'), '折叠按钮内应包含展开箭头 SVG');
 
     assert.equal(rmBtn.tagName, 'BUTTON');
@@ -910,22 +1076,37 @@ test('R4-04.1: 模型卡片头部解除 WAI-ARIA 嵌套交互违规，createFlat
 
   const firstRowChildren = cards[0].querySelector('.ctx-ext-model-head-row').children;
   firstRowChildren[0].click();
-  assert.equal(firstRowChildren[1].getAttribute('aria-expanded'), 'false', '点击启用开关绝不能误触折叠展开');
+  assert.equal(
+    firstRowChildren[1].getAttribute('aria-expanded'),
+    'false',
+    '点击启用开关绝不能误触折叠展开'
+  );
 
   firstRowChildren[1].click();
   assert.equal(firstRowChildren[1].getAttribute('aria-expanded'), 'true');
   assert.equal(cards[0].querySelector('.ctx-ext-model-drawer').hidden, false);
 
   firstRowChildren[1].dispatch('keydown', { key: 'Escape' });
-  assert.equal(firstRowChildren[1].getAttribute('aria-expanded'), 'false', '在折叠按钮上按 Escape 应收起抽屉');
+  assert.equal(
+    firstRowChildren[1].getAttribute('aria-expanded'),
+    'false',
+    '在折叠按钮上按 Escape 应收起抽屉'
+  );
 
   const comboboxes = container.querySelectorAll('[role="combobox"]');
   assert.ok(comboboxes.length >= 5, '应覆盖协议选择与子代理自定义路由全部 combobox');
   const seenMenuIds = new Set();
   for (const combo of comboboxes) {
     const ariaControls = combo.getAttribute('aria-controls');
-    assert.ok(ariaControls && ariaControls.trim().length > 0, '每个 combobox 必须设置非空 aria-controls');
-    assert.equal(seenMenuIds.has(ariaControls), false, `combobox 菜单 id 不得重复: ${ariaControls}`);
+    assert.ok(
+      ariaControls && ariaControls.trim().length > 0,
+      '每个 combobox 必须设置非空 aria-controls'
+    );
+    assert.equal(
+      seenMenuIds.has(ariaControls),
+      false,
+      `combobox 菜单 id 不得重复: ${ariaControls}`
+    );
     seenMenuIds.add(ariaControls);
     const menuEl = container.querySelector(`#${ariaControls}`);
     assert.ok(menuEl, `必须存在与 aria-controls 匹配的 listbox 节点 #${ariaControls}`);
@@ -970,13 +1151,25 @@ test('R4-04.2: createBrandSvgElement 唯一递增渐变 ID 且 resolveBrandClien
     assert.ok(auditA.urlRefs.size > 0, `${brand} 图标应引用渐变 url(#...)`);
 
     for (const refId of auditA.urlRefs) {
-      assert.equal(auditA.defIds.has(refId), true, `${brand} 实例 A 的 url(#${refId}) 必须指向本实例重写后的渐变 id`);
+      assert.equal(
+        auditA.defIds.has(refId),
+        true,
+        `${brand} 实例 A 的 url(#${refId}) 必须指向本实例重写后的渐变 id`
+      );
     }
     for (const refId of auditB.urlRefs) {
-      assert.equal(auditB.defIds.has(refId), true, `${brand} 实例 B 的 url(#${refId}) 必须指向本实例重写后的渐变 id`);
+      assert.equal(
+        auditB.defIds.has(refId),
+        true,
+        `${brand} 实例 B 的 url(#${refId}) 必须指向本实例重写后的渐变 id`
+      );
     }
     for (const id of [...auditA.defIds, ...auditB.defIds]) {
-      assert.equal(allGradientIds.has(id), false, `面板内渐变 SVG id 必须全局唯一，发现重复: ${id}`);
+      assert.equal(
+        allGradientIds.has(id),
+        false,
+        `面板内渐变 SVG id 必须全局唯一，发现重复: ${id}`
+      );
       allGradientIds.add(id);
     }
   }
@@ -987,7 +1180,10 @@ test('R4-04.2: createBrandSvgElement 唯一递增渐变 ID 且 resolveBrandClien
   assert.equal(env.resolveBrandClient('gpt-5 - Extra High'), 'openai');
   assert.equal(env.resolveBrandClient('deepseek-r1 · Max'), 'deepseek');
   assert.equal(env.resolveBrandClient('o3(\u6700\u5927)'), 'openai');
-  assert.equal(env.resolveBrandClient({ baseUrl: 'https://api.meta.ai/v1', id: 'custom-slot-1' }), 'meta');
+  assert.equal(
+    env.resolveBrandClient({ baseUrl: 'https://api.meta.ai/v1', id: 'custom-slot-1' }),
+    'meta'
+  );
   assert.equal(env.resolveBrandClient({ providerName: 'Meta AI', id: 'custom-slot-2' }), 'meta');
   assert.equal(env.resolveBrandClient({ preset: 'meta', id: 'custom-slot-3' }), 'meta');
   assert.equal(env.resolveBrandClient({ brand: 'meta', id: 'custom-slot-4' }), 'meta');

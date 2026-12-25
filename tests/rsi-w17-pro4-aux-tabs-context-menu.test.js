@@ -15,7 +15,10 @@ function createAuxMockDom() {
     const s = String(sel || '').trim();
     if (!s || !el || el.nodeType !== 1) return false;
     if (s.includes(',')) return s.split(',').some((p) => matchesSel(el, p));
-    if (s.startsWith('.')) return String(el.className || '').split(/\s+/).includes(s.slice(1));
+    if (s.startsWith('.'))
+      return String(el.className || '')
+        .split(/\s+/)
+        .includes(s.slice(1));
     const combo = s.match(/^([a-z0-9_-]+)?((?:\[[^\]]+\])+)$/i);
     if (combo) {
       const [, tag, attrPart] = combo;
@@ -56,7 +59,9 @@ function createAuxMockDom() {
       srcdoc: '',
       isConnected: true,
       focusCount: 0,
-      get innerHTML() { return _innerHtml; },
+      get innerHTML() {
+        return _innerHtml;
+      },
       set innerHTML(v) {
         _innerHtml = String(v || '');
         if (!_innerHtml) el.children = [];
@@ -70,22 +75,35 @@ function createAuxMockDom() {
         if (k === 'id') el.id = String(v);
         if (k === 'class') el.className = String(v);
       },
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-      hasAttribute(k) { return attrs.has(k); },
-      removeAttribute(k) { attrs.delete(k); },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(fn);
       },
       removeEventListener(type, fn) {
         if (!listeners.has(type)) return;
-        listeners.set(type, listeners.get(type).filter((f) => f !== fn));
+        listeners.set(
+          type,
+          listeners.get(type).filter((f) => f !== fn)
+        );
       },
       dispatch(type, ev = {}) {
         const payload = {
           target: el,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this.propagationStopped = true; },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this.propagationStopped = true;
+          },
           ...ev
         };
         for (const fn of [...(listeners.get(type) || [])]) fn(payload);
@@ -127,7 +145,9 @@ function createAuxMockDom() {
         walk(el);
         return out;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
       closest(sel) {
         let cur = el;
         while (cur) {
@@ -148,10 +168,14 @@ function createAuxMockDom() {
 
   const doc = {
     head,
-    get activeElement() { return activeEl; },
+    get activeElement() {
+      return activeEl;
+    },
     createElement: makeEl,
     getElementById(id) {
-      return [...head.children, ...stripEl.children, ...bodyEl.children].find((n) => n.id === id) || null;
+      return (
+        [...head.children, ...stripEl.children, ...bodyEl.children].find((n) => n.id === id) || null
+      );
     },
     querySelector(sel) {
       if (sel.includes('data-side-panel-strip')) return stripEl;
@@ -179,7 +203,10 @@ function createMenuMockDom() {
     if (!s || !el || el.nodeType !== 1) return false;
     if (s.includes(',')) return s.split(',').some((part) => matchesSimpleSelector(el, part));
     if (s.startsWith('#')) return el.id === s.slice(1);
-    if (s.startsWith('.')) return String(el.className || '').split(/\s+/).includes(s.slice(1));
+    if (s.startsWith('.'))
+      return String(el.className || '')
+        .split(/\s+/)
+        .includes(s.slice(1));
     const attrOnly = s.match(/^\[([^=\]^$*]+)(?:([*^$]?=)"([^"]*)")?\]$/);
     if (attrOnly) {
       const val = el.getAttribute(attrOnly[1]);
@@ -217,18 +244,26 @@ function createMenuMockDom() {
       id: '',
       className: '',
       style: {
-        setProperty(k, v) { this[k] = String(v); },
-        removeProperty(k) { delete this[k]; }
+        setProperty(k, v) {
+          this[k] = String(v);
+        },
+        removeProperty(k) {
+          delete this[k];
+        }
       },
       textContent: '',
       value: '',
       disabled: false,
       hidden: false,
       parentNode: null,
-      get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; },
+      get parentElement() {
+        return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
+      },
       children,
       childNodes: children,
-      get childElementCount() { return children.filter((c) => c && c.nodeType === 1).length; },
+      get childElementCount() {
+        return children.filter((c) => c && c.nodeType === 1).length;
+      },
       shadowRoot: null,
       host: null,
       activeElement: null,
@@ -278,7 +313,9 @@ function createMenuMockDom() {
           children.push(lbl);
         }
       },
-      get innerHTML() { return this._innerHTML || ''; },
+      get innerHTML() {
+        return this._innerHTML || '';
+      },
       setAttribute(k, v) {
         attrs[String(k)] = String(v);
         if (k === 'id') this.id = String(v);
@@ -333,8 +370,12 @@ function createMenuMockDom() {
           target: ev.target || this,
           key: ev.key,
           defaultPrevented: false,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this.propagationStopped = true; },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this.propagationStopped = true;
+          },
           composedPath() {
             const pathArr = [];
             let cur = payload.target;
@@ -351,9 +392,15 @@ function createMenuMockDom() {
         for (const fn of [...(listeners.get(type) || [])]) fn(payload);
         return payload;
       },
-      click() { return this.dispatchEvent('click', { target: this }); },
-      getBoundingClientRect() { return { left: 100, right: 320, top: 80, bottom: 260, width: 220, height: 180 }; },
-      matches(sel) { return matchesSimpleSelector(this, sel); },
+      click() {
+        return this.dispatchEvent('click', { target: this });
+      },
+      getBoundingClientRect() {
+        return { left: 100, right: 320, top: 80, bottom: 260, width: 220, height: 180 };
+      },
+      matches(sel) {
+        return matchesSimpleSelector(this, sel);
+      },
       closest(sel) {
         let cur = this;
         let guard = 0;
@@ -364,11 +411,13 @@ function createMenuMockDom() {
         }
         return null;
       },
-      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      },
       querySelectorAll(sel) {
         const out = [];
         const walk = (node) => {
-          for (const ch of (node.children || [])) {
+          for (const ch of node.children || []) {
             if (matchesSimpleSelector(ch, sel)) out.push(ch);
             walk(ch);
           }
@@ -387,8 +436,12 @@ function createMenuMockDom() {
       this.active = false;
       observers.push(this);
     }
-    observe() { this.active = true; }
-    disconnect() { this.active = false; }
+    observe() {
+      this.active = true;
+    }
+    disconnect() {
+      this.active = false;
+    }
     trigger(records) {
       if (this.active) this.cb(records);
     }
@@ -406,13 +459,15 @@ function createMenuMockDom() {
     head,
     body,
     hidden: false,
-    get activeElement() { return docActiveElement; },
+    get activeElement() {
+      return docActiveElement;
+    },
     createElement: (tag) => makeEl(tag),
     getElementById(id) {
       const walk = (node) => {
         if (!node) return null;
         if (node.id === id) return node;
-        for (const ch of (node.children || [])) {
+        for (const ch of node.children || []) {
           const hit = walk(ch);
           if (hit) return hit;
         }
@@ -420,7 +475,9 @@ function createMenuMockDom() {
       };
       return walk(documentElement);
     },
-    querySelector(sel) { return documentElement.querySelector(sel); },
+    querySelector(sel) {
+      return documentElement.querySelector(sel);
+    },
     querySelectorAll(sel) {
       if (String(sel || '').includes('file-preview-header')) previewHeaderQueryCount += 1;
       return documentElement.querySelectorAll(sel);
@@ -443,8 +500,12 @@ function createMenuMockDom() {
         clientX: ev.clientX || 0,
         clientY: ev.clientY || 0,
         defaultPrevented: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
         composedPath() {
           const pathArr = [];
           let cur = payload.target;
@@ -471,7 +532,9 @@ function createMenuMockDom() {
     navigator: {
       platform: 'Win32',
       clipboard: {
-        async writeText(txt) { clipboardCopies.push(txt); }
+        async writeText(txt) {
+          clipboardCopies.push(txt);
+        }
       }
     },
     addEventListener(type, fn) {
@@ -493,7 +556,9 @@ function createMenuMockDom() {
     observers,
     clipboardCopies,
     getPreviewHeaderQueryCount: () => previewHeaderQueryCount,
-    resetPreviewHeaderQueryCount: () => { previewHeaderQueryCount = 0; }
+    resetPreviewHeaderQueryCount: () => {
+      previewHeaderQueryCount = 0;
+    }
   };
 }
 
@@ -502,15 +567,24 @@ test('R17-07.1: HTML preview ticket iframe strips allow-same-origin and safely a
   assert.equal(auxSrc.includes('allow-scripts allow-same-origin'), false);
 
   assert.equal(
-    auxFileTabs.appendPreviewTicketScriptsParam('http://127.0.0.1:19000/preview/abc/index.html', false),
+    auxFileTabs.appendPreviewTicketScriptsParam(
+      'http://127.0.0.1:19000/preview/abc/index.html',
+      false
+    ),
     'http://127.0.0.1:19000/preview/abc/index.html?scripts=0'
   );
   assert.equal(
-    auxFileTabs.appendPreviewTicketScriptsParam('http://127.0.0.1:19000/preview/abc/index.html?v=2', true),
+    auxFileTabs.appendPreviewTicketScriptsParam(
+      'http://127.0.0.1:19000/preview/abc/index.html?v=2',
+      true
+    ),
     'http://127.0.0.1:19000/preview/abc/index.html?v=2&scripts=1'
   );
   assert.equal(
-    auxFileTabs.appendPreviewTicketScriptsParam('http://127.0.0.1:19000/preview/abc/index.html?v=2&scripts=0#app', true),
+    auxFileTabs.appendPreviewTicketScriptsParam(
+      'http://127.0.0.1:19000/preview/abc/index.html?v=2&scripts=0#app',
+      true
+    ),
     'http://127.0.0.1:19000/preview/abc/index.html?v=2&scripts=1#app'
   );
 
@@ -526,7 +600,8 @@ test('R17-07.1: HTML preview ticket iframe strips allow-same-origin and safely a
       workspaceRoot: 'D:\\ws',
       name: 'demo.html',
       ext: '.html',
-      content: '<!doctype html><html><head><title>Demo</title></head><body><h1>OK</h1></body></html>',
+      content:
+        '<!doctype html><html><head><title>Demo</title></head><body><h1>OK</h1></body></html>',
       mtimeMs: 1000,
       sizeBytes: 82,
       editable: true,
@@ -548,27 +623,40 @@ test('R17-07.1: HTML preview ticket iframe strips allow-same-origin and safely a
 
   const opened = await ctrl.openFile('D:\\ws\\demo.html', { workspaceRoot: 'D:\\ws' });
   assert.equal(opened.ok, true);
-  const iframeStatic = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
+  const iframeStatic = ctrl
+    .getBodyHost()
+    .shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
   assert.ok(iframeStatic);
   assert.equal(iframeStatic.getAttribute('sandbox'), '');
-  assert.equal(iframeStatic.src, 'http://127.0.0.1:19000/preview/tok-1/demo.html?cache=1&scripts=0');
+  assert.equal(
+    iframeStatic.src,
+    'http://127.0.0.1:19000/preview/tok-1/demo.html?cache=1&scripts=0'
+  );
 
-  const toggleBtn = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
+  const toggleBtn = ctrl
+    .getBodyHost()
+    .shadowRoot.querySelector('[data-testid="ag-aux-html-toggle-scripts"]');
   toggleBtn.dispatch('click');
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));
 
-  const iframeScripts = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
+  const iframeScripts = ctrl
+    .getBodyHost()
+    .shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
   assert.ok(iframeScripts);
   assert.equal(iframeScripts.getAttribute('sandbox'), 'allow-scripts');
   assert.equal(iframeScripts.getAttribute('sandbox').includes('allow-same-origin'), false);
-  assert.equal(iframeScripts.src, 'http://127.0.0.1:19000/preview/tok-2/demo.html?cache=1&scripts=1');
+  assert.equal(
+    iframeScripts.src,
+    'http://127.0.0.1:19000/preview/tok-2/demo.html?cache=1&scripts=1'
+  );
 
   ctrl.dispose();
 });
 
 test('R17-07.2: buildSafeHtmlSandboxSrcdoc injects CSP meta inside head while blocking comment spoofing', () => {
-  const fullHtml = '<!doctype html>\n<html lang="en">\n  <head data-x="1">\n    <title>Test</title>\n  </head>\n  <body><p>Hi</p></body>\n</html>';
+  const fullHtml =
+    '<!doctype html>\n<html lang="en">\n  <head data-x="1">\n    <title>Test</title>\n  </head>\n  <body><p>Hi</p></body>\n</html>';
   const outFull = auxFileTabs.buildSafeHtmlSandboxSrcdoc(fullHtml, false);
   const headOpenEnd = outFull.indexOf('<head data-x="1">') + '<head data-x="1">'.length;
   const metaIdx = outFull.indexOf('<meta http-equiv="Content-Security-Policy"');
@@ -579,15 +667,24 @@ test('R17-07.2: buildSafeHtmlSandboxSrcdoc injects CSP meta inside head while bl
 
   const noHeadHtml = '<!doctype html><html><body><h1>BodyOnly</h1></body></html>';
   const outNoHead = auxFileTabs.buildSafeHtmlSandboxSrcdoc(noHeadHtml, true);
-  assert.match(outNoHead, /^<!doctype html><html><head><meta http-equiv="Content-Security-Policy"[^>]+><\/head><body><h1>BodyOnly<\/h1><\/body><\/html>$/i);
+  assert.match(
+    outNoHead,
+    /^<!doctype html><html><head><meta http-equiv="Content-Security-Policy"[^>]+><\/head><body><h1>BodyOnly<\/h1><\/body><\/html>$/i
+  );
 
   const spoofed = '<!doctype html><!-- <head> --><script>fetch("http://127.0.0.1:9022/")</script>';
   const outSpoofed = auxFileTabs.buildSafeHtmlSandboxSrcdoc(spoofed, true);
-  assert.match(outSpoofed, /^<!doctype html><head><meta http-equiv="Content-Security-Policy"[^>]+><\/head><!-- <head> -->/i);
+  assert.match(
+    outSpoofed,
+    /^<!doctype html><head><meta http-equiv="Content-Security-Policy"[^>]+><\/head><!-- <head> -->/i
+  );
 
   const fragment = '<div>fragment</div>';
   const outFrag = auxFileTabs.buildSafeHtmlSandboxSrcdoc(fragment, false);
-  assert.match(outFrag, /^<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy"[^>]+><\/head><body><div>fragment<\/div><\/body><\/html>$/i);
+  assert.match(
+    outFrag,
+    /^<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy"[^>]+><\/head><body><div>fragment<\/div><\/body><\/html>$/i
+  );
 });
 
 test('R17-07.3: applyPathRelocation and handleWorkspaceFileMutated automatically renew HTML preview tickets and rerender', async () => {
@@ -633,7 +730,10 @@ test('R17-07.3: applyPathRelocation and handleWorkspaceFileMutated automatically
 
   await ctrl.openFile('D:\\ws\\dir1\\page.html', { workspaceRoot: 'D:\\ws' });
   assert.equal(ticketReqs.length, 1);
-  assert.match(ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]').src, /tok-1\/page\.html\?scripts=0$/);
+  assert.match(
+    ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]').src,
+    /tok-1\/page\.html\?scripts=0$/
+  );
 
   ctrl.handleWorkspaceFileMutated({
     ok: true,
@@ -647,7 +747,9 @@ test('R17-07.3: applyPathRelocation and handleWorkspaceFileMutated automatically
   assert.ok(releasedTokens.includes('tok-1'));
   assert.equal(ticketReqs.length, 2);
   assert.equal(ticketReqs[1].path, 'D:\\ws\\dir1\\renamed.html');
-  const iframeAfterRename = ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
+  const iframeAfterRename = ctrl
+    .getBodyHost()
+    .shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]');
   assert.match(iframeAfterRename.src, /tok-2\/renamed\.html\?scripts=0$/);
   assert.equal(iframeAfterRename.getAttribute('sandbox'), '');
 
@@ -661,7 +763,10 @@ test('R17-07.3: applyPathRelocation and handleWorkspaceFileMutated automatically
   assert.ok(releasedTokens.includes('tok-2'));
   assert.equal(ticketReqs.length, 3);
   assert.equal(ticketReqs[2].path, 'D:\\ws\\dir2\\renamed.html');
-  assert.match(ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]').src, /tok-3\/renamed\.html\?scripts=0$/);
+  assert.match(
+    ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]').src,
+    /tok-3\/renamed\.html\?scripts=0$/
+  );
 
   ctrl.handleWorkspaceFileMutated({
     ok: true,
@@ -673,7 +778,10 @@ test('R17-07.3: applyPathRelocation and handleWorkspaceFileMutated automatically
   assert.ok(releasedTokens.includes('tok-3'));
   assert.equal(ticketReqs.length, 4);
   assert.equal(ticketReqs[3].path, 'D:\\ws\\dir2\\renamed.html');
-  assert.match(ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]').src, /tok-4\/renamed\.html\?scripts=0$/);
+  assert.match(
+    ctrl.getBodyHost().shadowRoot.querySelector('[data-testid="ag-aux-html-sandbox-iframe"]').src,
+    /tok-4\/renamed\.html\?scripts=0$/
+  );
 
   ctrl.dispose();
 });
@@ -705,36 +813,57 @@ test('R17-07.4: file tab strip implements roving tabIndex and ArrowLeft/ArrowRig
   const getTabButtons = () => stripEl.querySelectorAll('button[role="tab"]');
   let btns = getTabButtons();
   assert.equal(btns.length, 3);
-  assert.deepEqual(btns.map((b) => b.tabIndex), [-1, -1, 0]);
-  assert.deepEqual(btns.map((b) => b.getAttribute('aria-selected')), ['false', 'false', 'true']);
+  assert.deepEqual(
+    btns.map((b) => b.tabIndex),
+    [-1, -1, 0]
+  );
+  assert.deepEqual(
+    btns.map((b) => b.getAttribute('aria-selected')),
+    ['false', 'false', 'true']
+  );
 
   btns[2].dispatch('keydown', { key: 'ArrowRight' });
   btns = getTabButtons();
   assert.equal(ctrl.getActiveTabId(), btns[0].getAttribute('data-tab-id'));
-  assert.deepEqual(btns.map((b) => b.tabIndex), [0, -1, -1]);
+  assert.deepEqual(
+    btns.map((b) => b.tabIndex),
+    [0, -1, -1]
+  );
   assert.equal(doc.activeElement, btns[0]);
 
   btns[0].dispatch('keydown', { key: 'ArrowLeft' });
   btns = getTabButtons();
   assert.equal(ctrl.getActiveTabId(), btns[2].getAttribute('data-tab-id'));
-  assert.deepEqual(btns.map((b) => b.tabIndex), [-1, -1, 0]);
+  assert.deepEqual(
+    btns.map((b) => b.tabIndex),
+    [-1, -1, 0]
+  );
   assert.equal(doc.activeElement, btns[2]);
 
   btns[2].dispatch('keydown', { key: 'Home' });
   btns = getTabButtons();
   assert.equal(ctrl.getActiveTabId(), btns[0].getAttribute('data-tab-id'));
-  assert.deepEqual(btns.map((b) => b.tabIndex), [0, -1, -1]);
+  assert.deepEqual(
+    btns.map((b) => b.tabIndex),
+    [0, -1, -1]
+  );
   assert.equal(doc.activeElement, btns[0]);
 
   btns[0].dispatch('keydown', { key: 'End' });
   btns = getTabButtons();
   assert.equal(ctrl.getActiveTabId(), btns[2].getAttribute('data-tab-id'));
-  assert.deepEqual(btns.map((b) => b.tabIndex), [-1, -1, 0]);
+  assert.deepEqual(
+    btns.map((b) => b.tabIndex),
+    [-1, -1, 0]
+  );
   assert.equal(doc.activeElement, btns[2]);
 
   ctrl.deactivateFileTabs();
   btns = getTabButtons();
-  assert.deepEqual(btns.map((b) => b.tabIndex), [0, -1, -1]);
+  assert.deepEqual(
+    btns.map((b) => b.tabIndex),
+    [0, -1, -1]
+  );
 
   ctrl.dispose();
 });
@@ -758,7 +887,11 @@ test('R17-08.1: decodeLocalPathForCopy and client policy strip :L42/:L10-L20/#L1
   ];
 
   for (const [input, expectedPath, expectedExt, expectedIsHtml, expectedTier] of cases) {
-    assert.equal(AGContextMenuHub.decodeLocalPathForCopy(input, 'win32'), expectedPath, `decode failed for ${input}`);
+    assert.equal(
+      AGContextMenuHub.decodeLocalPathForCopy(input, 'win32'),
+      expectedPath,
+      `decode failed for ${input}`
+    );
     const policy = AGContextMenuHub.classifyLocalFilePathClient(input);
     assert.equal(policy.ext, expectedExt, `ext failed for ${input}`);
     assert.equal(policy.isHtml, expectedIsHtml, `isHtml failed for ${input}`);
@@ -797,13 +930,19 @@ test('R17-08.1: decodeLocalPathForCopy and client policy strip :L42/:L10-L20/#L1
   assert.equal(clickEv.defaultPrevented, true);
   await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(probedUris, ['D:\\ws\\huge.html:L12']);
-  assert.ok(hub.getHtmlGuardHost()?.shadowRoot?.querySelector('[data-testid="ag-html-guard-banner"]'));
+  assert.ok(
+    hub.getHtmlGuardHost()?.shadowRoot?.querySelector('[data-testid="ag-html-guard-banner"]')
+  );
   hub.closeHtmlGuardBanner({ restoreFocus: false });
 
   doc.dispatchEvent('contextmenu', { target: exeCode, clientX: 100, clientY: 100 });
   assert.equal(hub.isMenuOpen(), true);
-  const exeBlockedItem = hub.getMenuHost().shadowRoot.querySelector('[data-testid="ag-cm-open-blocked"]');
-  const exeDefaultItem = hub.getMenuHost().shadowRoot.querySelector('[data-testid="ag-cm-open-default"]');
+  const exeBlockedItem = hub
+    .getMenuHost()
+    .shadowRoot.querySelector('[data-testid="ag-cm-open-blocked"]');
+  const exeDefaultItem = hub
+    .getMenuHost()
+    .shadowRoot.querySelector('[data-testid="ag-cm-open-default"]');
   assert.ok(exeBlockedItem && exeBlockedItem.disabled === true);
   assert.equal(exeDefaultItem, null);
   hub.getMenuHost().shadowRoot.querySelector('[data-testid="ag-cm-copy-path"]').click();
@@ -811,7 +950,9 @@ test('R17-08.1: decodeLocalPathForCopy and client policy strip :L42/:L10-L20/#L1
   assert.equal(clipboardCopies[0], 'D:\\ws\\payload.exe');
 
   doc.dispatchEvent('contextmenu', { target: exeParenCode, clientX: 120, clientY: 120 });
-  const exeParenBlocked = hub.getMenuHost().shadowRoot.querySelector('[data-testid="ag-cm-open-blocked"]');
+  const exeParenBlocked = hub
+    .getMenuHost()
+    .shadowRoot.querySelector('[data-testid="ag-cm-open-blocked"]');
   assert.ok(exeParenBlocked && exeParenBlocked.disabled === true);
   hub.getMenuHost().shadowRoot.querySelector('[data-testid="ag-cm-copy-path"]').click();
   await new Promise((r) => setImmediate(r));
@@ -822,7 +963,10 @@ test('R17-08.1: decodeLocalPathForCopy and client policy strip :L42/:L10-L20/#L1
 
 test('R17-08.2: showWorkspaceTreeMenu invalidates stale verifyPath callbacks and syncs hover active index on mouseenter', async () => {
   const { doc, win, makeEl } = createMenuMockDom();
-  const sidebar = makeEl('div', { 'data-testid': 'tab-file-tree-sidebar', 'data-workspace-root': 'D:\\ws' });
+  const sidebar = makeEl('div', {
+    'data-testid': 'tab-file-tree-sidebar',
+    'data-workspace-root': 'D:\\ws'
+  });
   const rowA = makeEl('div', { role: 'treeitem', 'data-file-path': 'D:\\ws\\a.js' });
   rowA.textContent = 'a.js';
   const rowB = makeEl('div', { role: 'treeitem', 'data-file-path': 'D:\\ws\\b.html' });
@@ -885,7 +1029,10 @@ test('R17-08.2: showWorkspaceTreeMenu invalidates stale verifyPath callbacks and
 
   assert.ok(hub.getMenuHost().shadowRoot.querySelector('[data-testid="ag-cm-tree-open-browser"]'));
 
-  const menuItems = hub.getMenuHost().shadowRoot.querySelectorAll('.ag-cm-item').filter((it) => !it.disabled);
+  const menuItems = hub
+    .getMenuHost()
+    .shadowRoot.querySelectorAll('.ag-cm-item')
+    .filter((it) => !it.disabled);
   assert.ok(menuItems.length >= 3);
   menuItems[1].dispatchEvent('mouseenter', { target: menuItems[1] });
   assert.equal(String(menuItems[1].className).includes('is-active'), true);
@@ -917,7 +1064,8 @@ test('R17-08.2: showWorkspaceTreeMenu invalidates stale verifyPath callbacks and
 });
 
 test('R17-08.3: previewObserver short-circuits streaming mutations inside connected conversation-view while syncing external preview headers', async () => {
-  const { doc, win, makeEl, observers, getPreviewHeaderQueryCount, resetPreviewHeaderQueryCount } = createMenuMockDom();
+  const { doc, win, makeEl, observers, getPreviewHeaderQueryCount, resetPreviewHeaderQueryCount } =
+    createMenuMockDom();
   const convView = makeEl('div', { 'data-testid': 'conversation-view' });
   const agentResp = makeEl('div', { 'data-testid': 'agent-response' });
   const para = makeEl('p');

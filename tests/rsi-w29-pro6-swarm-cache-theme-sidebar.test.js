@@ -12,15 +12,25 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const swarmBridge = require(path.join(ROOT, 'lib', 'swarm-native-bridge.js'));
-const { createSidebarAccountController } = require(path.join(ROOT, 'src', 'renderer', 'sidebar-account.js'));
+const { createSidebarAccountController } = require(
+  path.join(ROOT, 'src', 'renderer', 'sidebar-account.js')
+);
 
-const AGENT_COLLAB_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'), 'utf8');
-const THEME_TRI_SWITCH_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'theme-tri-switch.js'), 'utf8');
+const AGENT_COLLAB_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'agent-collab-hub.js'),
+  'utf8'
+);
+const THEME_TRI_SWITCH_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'theme-tri-switch.js'),
+  'utf8'
+);
 
 function makeTempDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => {
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
   });
   return dir;
 }
@@ -32,7 +42,9 @@ function loadThemeTriSwitchModule() {
   return win.AGThemeTriSwitch;
 }
 
-function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibilityState: 'visible' }) {
+function createCollabMockEnv(
+  initialScreen = { screenX: 120, screenY: 80, visibilityState: 'visible' }
+) {
   const docListeners = new Map();
   const winListeners = new Map();
 
@@ -50,7 +62,10 @@ function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibi
       rest = rest.replace(idM[0], '');
     }
     const classes = [];
-    rest = rest.replace(/\.([a-zA-Z0-9_-]+)/g, (_, c) => { classes.push(c); return ''; });
+    rest = rest.replace(/\.([a-zA-Z0-9_-]+)/g, (_, c) => {
+      classes.push(c);
+      return '';
+    });
     for (const c of classes) {
       if (!node.classList.contains(c)) return false;
     }
@@ -70,7 +85,10 @@ function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibi
   }
 
   function matchSelector(node, selector) {
-    const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const parts = String(selector || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     for (const part of parts) {
       const tokens = part.split(/\s+/).filter(Boolean);
       if (tokens.length === 1) {
@@ -104,29 +122,50 @@ function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibi
       this.className = '';
       this.classList = {
         add: (...names) => {
-          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          const s = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           for (const n of names) if (n) s.add(n);
           this.className = Array.from(s).join(' ');
         },
         remove: (...names) => {
-          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          const s = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           for (const n of names) s.delete(n);
           this.className = Array.from(s).join(' ');
         },
         toggle: (n, force) => {
-          const s = new Set(String(this.className || '').split(/\s+/).filter(Boolean));
+          const s = new Set(
+            String(this.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           const next = force !== undefined ? Boolean(force) : !s.has(n);
           if (next) s.add(n);
           else s.delete(n);
           this.className = Array.from(s).join(' ');
           return next;
         },
-        contains: (n) => String(this.className || '').split(/\s+/).includes(n)
+        contains: (n) =>
+          String(this.className || '')
+            .split(/\s+/)
+            .includes(n)
       };
     }
-    get id() { return this.attributes.get('id') || ''; }
-    set id(v) { this.attributes.set('id', String(v || '')); }
-    get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; }
+    get id() {
+      return this.attributes.get('id') || '';
+    }
+    set id(v) {
+      this.attributes.set('id', String(v || ''));
+    }
+    get parentElement() {
+      return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
+    }
     get textContent() {
       if (!this.children.length) return this._text;
       return this._text + this.children.map((c) => c.textContent).join('');
@@ -146,7 +185,9 @@ function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibi
       if (key === 'class') return this.className;
       return this.attributes.has(key) ? this.attributes.get(key) : null;
     }
-    removeAttribute(k) { this.attributes.delete(String(k)); }
+    removeAttribute(k) {
+      this.attributes.delete(String(k));
+    }
     appendChild(ch) {
       if (!ch) return ch;
       if (ch.nodeType === 11) {
@@ -179,7 +220,10 @@ function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibi
     }
     removeEventListener(type, fn) {
       if (!this.listeners.has(type)) return;
-      this.listeners.set(type, this.listeners.get(type).filter((f) => f !== fn));
+      this.listeners.set(
+        type,
+        this.listeners.get(type).filter((f) => f !== fn)
+      );
     }
     querySelectorAll(sel) {
       const out = [];
@@ -208,7 +252,10 @@ function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibi
     },
     removeEventListener(type, fn) {
       if (!winListeners.has(type)) return;
-      winListeners.set(type, winListeners.get(type).filter((f) => f !== fn));
+      winListeners.set(
+        type,
+        winListeners.get(type).filter((f) => f !== fn)
+      );
     },
     dispatchEvent(ev) {
       const list = (winListeners.get(ev.type) || []).slice();
@@ -226,9 +273,22 @@ function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibi
     activeElement: null,
     head: null,
     body: null,
-    createElement(tag) { return new CollabEl(tag, doc); },
-    createElementNS(_ns, tag) { return new CollabEl(tag, doc); },
-    createDocumentFragment() { return { nodeType: 11, children: [], appendChild(c) { this.children.push(c); return c; } }; },
+    createElement(tag) {
+      return new CollabEl(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new CollabEl(tag, doc);
+    },
+    createDocumentFragment() {
+      return {
+        nodeType: 11,
+        children: [],
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
+      };
+    },
     getElementById(id) {
       return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`) || null;
     },
@@ -238,7 +298,10 @@ function createCollabMockEnv(initialScreen = { screenX: 120, screenY: 80, visibi
     },
     removeEventListener(type, fn) {
       if (!docListeners.has(type)) return;
-      docListeners.set(type, docListeners.get(type).filter((f) => f !== fn));
+      docListeners.set(
+        type,
+        docListeners.get(type).filter((f) => f !== fn)
+      );
     },
     dispatchEvent(ev) {
       const list = (docListeners.get(ev.type) || []).slice();
@@ -310,9 +373,17 @@ function createTriSwitchMockEnv(initialOpts = {}) {
       colorScheme: initial.colorScheme || '',
       transform: initial.transform || '',
       cssText: initial.cssText || '',
-      setProperty(k, v) { props[k] = String(v); this[k] = String(v); },
-      getPropertyValue(k) { return Object.hasOwn(props, k) ? props[k] : (this[k] || ''); },
-      removeProperty(k) { delete props[k]; delete this[k]; }
+      setProperty(k, v) {
+        props[k] = String(v);
+        this[k] = String(v);
+      },
+      getPropertyValue(k) {
+        return Object.hasOwn(props, k) ? props[k] : this[k] || '';
+      },
+      removeProperty(k) {
+        delete props[k];
+        delete this[k];
+      }
     };
   }
 
@@ -339,9 +410,17 @@ function createTriSwitchMockEnv(initialOpts = {}) {
       shadowRoot: null,
       style: makeStyleObj(),
       classList: {
-        add(...cs) { for (const c of cs) if (c) clsSet.add(c); el.className = Array.from(clsSet).join(' '); },
-        remove(...cs) { for (const c of cs) clsSet.delete(c); el.className = Array.from(clsSet).join(' '); },
-        contains(c) { return clsSet.has(c); }
+        add(...cs) {
+          for (const c of cs) if (c) clsSet.add(c);
+          el.className = Array.from(clsSet).join(' ');
+        },
+        remove(...cs) {
+          for (const c of cs) clsSet.delete(c);
+          el.className = Array.from(clsSet).join(' ');
+        },
+        contains(c) {
+          return clsSet.has(c);
+        }
       },
       setAttribute(k, v) {
         const key = String(k);
@@ -361,7 +440,9 @@ function createTriSwitchMockEnv(initialOpts = {}) {
         if (k === 'class') return el.className;
         return attrs.has(String(k)) ? attrs.get(String(k)) : null;
       },
-      hasAttribute(k) { return attrs.has(String(k)); },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
       removeAttribute(k) {
         const key = String(k);
         attrs.delete(key);
@@ -397,7 +478,9 @@ function createTriSwitchMockEnv(initialOpts = {}) {
         return {
           canvas: el,
           setTransform() {},
-          clearRect() { canvasDrawCalls += 1; },
+          clearRect() {
+            canvasDrawCalls += 1;
+          },
           save() {},
           restore() {},
           beginPath() {},
@@ -437,7 +520,10 @@ function createTriSwitchMockEnv(initialOpts = {}) {
       },
       removeEventListener(type, fn) {
         if (!listeners.has(type)) return;
-        listeners.set(type, listeners.get(type).filter((f) => f !== fn));
+        listeners.set(
+          type,
+          listeners.get(type).filter((f) => f !== fn)
+        );
       },
       focus() {}
     };
@@ -450,15 +536,22 @@ function createTriSwitchMockEnv(initialOpts = {}) {
     documentElement: null,
     body: null,
     defaultView: null,
-    createElement(tag) { return makeNode(tag, doc); },
-    querySelector(sel) { return doc.body.querySelector(sel); },
+    createElement(tag) {
+      return makeNode(tag, doc);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
     },
     removeEventListener(type, fn) {
       if (!docListeners.has(type)) return;
-      docListeners.set(type, docListeners.get(type).filter((f) => f !== fn));
+      docListeners.set(
+        type,
+        docListeners.get(type).filter((f) => f !== fn)
+      );
     },
     dispatchEvent(ev) {
       for (const fn of (docListeners.get(ev.type) || []).slice()) fn(ev);
@@ -479,26 +572,36 @@ function createTriSwitchMockEnv(initialOpts = {}) {
       timers.set(id, { fn, due: nowMs + Math.max(0, Number(delay) || 0) });
       return id;
     },
-    clearTimeout(id) { timers.delete(id); },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
     requestAnimationFrame(fn) {
       const id = nextRafId++;
       rafs.set(id, fn);
       return id;
     },
-    cancelAnimationFrame(id) { rafs.delete(id); },
+    cancelAnimationFrame(id) {
+      rafs.delete(id);
+    },
     getComputedStyle(el) {
       computedStyleCalls += 1;
       if (el === doc.__agTriColorProbe) {
         const raw = String(el.style.color || '').trim();
-        return makeStyleObj({ color: raw.startsWith('rgb') || raw.startsWith('#') ? raw : 'rgb(80, 120, 220)' });
+        return makeStyleObj({
+          color: raw.startsWith('rgb') || raw.startsWith('#') ? raw : 'rgb(80, 120, 220)'
+        });
       }
       return el?.style || makeStyleObj();
     },
     matchMedia(query) {
       if (String(query).includes('prefers-color-scheme')) {
         return {
-          get matches() { return schemeLight; },
-          addEventListener(type, fn) { if (type === 'change') schemeListeners.push(fn); },
+          get matches() {
+            return schemeLight;
+          },
+          addEventListener(type, fn) {
+            if (type === 'change') schemeListeners.push(fn);
+          },
           removeEventListener(type, fn) {
             const idx = schemeListeners.indexOf(fn);
             if (idx >= 0) schemeListeners.splice(idx, 1);
@@ -507,8 +610,12 @@ function createTriSwitchMockEnv(initialOpts = {}) {
       }
       if (String(query).includes('prefers-reduced-motion')) {
         return {
-          get matches() { return reducedMotion; },
-          addEventListener(type, fn) { if (type === 'change') reducedListeners.push(fn); },
+          get matches() {
+            return reducedMotion;
+          },
+          addEventListener(type, fn) {
+            if (type === 'change') reducedListeners.push(fn);
+          },
           removeEventListener(type, fn) {
             const idx = reducedListeners.indexOf(fn);
             if (idx >= 0) reducedListeners.splice(idx, 1);
@@ -523,7 +630,10 @@ function createTriSwitchMockEnv(initialOpts = {}) {
     },
     removeEventListener(type, fn) {
       if (!winListeners.has(type)) return;
-      winListeners.set(type, winListeners.get(type).filter((f) => f !== fn));
+      winListeners.set(
+        type,
+        winListeners.get(type).filter((f) => f !== fn)
+      );
     },
     dispatchEvent(ev) {
       for (const fn of (winListeners.get(ev.type) || []).slice()) fn(ev);
@@ -557,12 +667,17 @@ function createTriSwitchMockEnv(initialOpts = {}) {
     stepTime,
     setSchemeLight(val) {
       schemeLight = Boolean(val);
-      doc.documentElement.style.backgroundColor = schemeLight ? 'rgb(250, 250, 252)' : 'rgb(24, 24, 27)';
+      doc.documentElement.style.backgroundColor = schemeLight
+        ? 'rgb(250, 250, 252)'
+        : 'rgb(24, 24, 27)';
       doc.body.style.backgroundColor = schemeLight ? 'rgb(255, 255, 255)' : 'rgb(24, 24, 24)';
       for (const fn of schemeListeners.slice()) fn({ matches: schemeLight });
     },
     getMetrics: () => ({ canvasDrawCalls, computedStyleCalls }),
-    resetMetrics: () => { canvasDrawCalls = 0; computedStyleCalls = 0; }
+    resetMetrics: () => {
+      canvasDrawCalls = 0;
+      computedStyleCalls = 0;
+    }
   };
 }
 
@@ -576,7 +691,21 @@ function createSidebarMockEnv() {
     const src = String(html || '');
     const stack = [parent];
     const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*?)(\/?)>|([^<]+)/g;
-    const voidTags = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'path', 'circle', 'rect', 'ellipse', 'line', 'polygon', 'polyline']);
+    const voidTags = new Set([
+      'input',
+      'img',
+      'br',
+      'hr',
+      'meta',
+      'link',
+      'path',
+      'circle',
+      'rect',
+      'ellipse',
+      'line',
+      'polygon',
+      'polyline'
+    ]);
     let m;
     while ((m = tokenRe.exec(src)) !== null) {
       if (m[5] !== undefined) {
@@ -599,7 +728,8 @@ function createSidebarMockEnv() {
         continue;
       }
       const el = ownerDoc.createElement(tag);
-      const attrRe = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+      const attrRe =
+        /([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
       let am;
       while ((am = attrRe.exec(attrStr)) !== null) {
         el.setAttribute(am[1], am[2] ?? am[3] ?? am[4] ?? '');
@@ -705,10 +835,16 @@ function createSidebarMockEnv() {
           return true;
         },
         get(target, prop) {
-          if (prop === 'setProperty') return (k, v) => { target[k] = String(v ?? ''); };
+          if (prop === 'setProperty')
+            return (k, v) => {
+              target[k] = String(v ?? '');
+            };
           if (prop === 'getPropertyValue') return (k) => target[k] || '';
           if (prop === 'getPropertyPriority') return () => 'important';
-          if (prop === 'removeProperty') return (k) => { delete target[k]; };
+          if (prop === 'removeProperty')
+            return (k) => {
+              delete target[k];
+            };
           return target[prop] || '';
         }
       });
@@ -716,35 +852,61 @@ function createSidebarMockEnv() {
       this.classList = {
         _sync: (str) => {
           clsSet.clear();
-          for (const c of String(str || '').split(/\s+/).filter(Boolean)) clsSet.add(c);
+          for (const c of String(str || '')
+            .split(/\s+/)
+            .filter(Boolean))
+            clsSet.add(c);
           this._className = Array.from(clsSet).join(' ');
         },
-        add: (...ns) => { for (const n of ns) if (n) clsSet.add(n); this._className = Array.from(clsSet).join(' '); },
-        remove: (...ns) => { for (const n of ns) clsSet.delete(n); this._className = Array.from(clsSet).join(' '); },
+        add: (...ns) => {
+          for (const n of ns) if (n) clsSet.add(n);
+          this._className = Array.from(clsSet).join(' ');
+        },
+        remove: (...ns) => {
+          for (const n of ns) clsSet.delete(n);
+          this._className = Array.from(clsSet).join(' ');
+        },
         toggle: (n, f) => {
           const next = f === undefined ? !clsSet.has(n) : Boolean(f);
-          if (next) clsSet.add(n); else clsSet.delete(n);
+          if (next) clsSet.add(n);
+          else clsSet.delete(n);
           this._className = Array.from(clsSet).join(' ');
           return next;
         },
         contains: (n) => clsSet.has(n)
       };
     }
-    get id() { return this._attrs.get('id') || ''; }
+    get id() {
+      return this._attrs.get('id') || '';
+    }
     set id(v) {
       if (!v) this._attrs.delete('id');
       else this._attrs.set('id', String(v));
     }
-    get className() { return this._className; }
-    set className(v) { this.classList._sync(v); }
-    get children() { return this._children; }
-    get childElementCount() { return this._children.length; }
-    get firstChild() { return this._children[0] || null; }
-    get firstElementChild() { return this._children[0] || null; }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this.classList._sync(v);
+    }
+    get children() {
+      return this._children;
+    }
+    get childElementCount() {
+      return this._children.length;
+    }
+    get firstChild() {
+      return this._children[0] || null;
+    }
+    get firstElementChild() {
+      return this._children[0] || null;
+    }
     get nextElementSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement._children.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentElement._children.length ? this.parentElement._children[idx + 1] : null;
+      return idx >= 0 && idx + 1 < this.parentElement._children.length
+        ? this.parentElement._children[idx + 1]
+        : null;
     }
     get textContent() {
       if (!this._children.length) return this._textContent;
@@ -754,7 +916,9 @@ function createSidebarMockEnv() {
       this._children = [];
       this._textContent = String(v ?? '');
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v ?? '');
       this._children = [];
@@ -764,8 +928,13 @@ function createSidebarMockEnv() {
     setAttribute(name, val) {
       const k = String(name);
       const s = String(val ?? '');
-      if (k === 'class') { this.className = s; return; }
-      if (k === 'hidden') { this.hidden = true; }
+      if (k === 'class') {
+        this.className = s;
+        return;
+      }
+      if (k === 'hidden') {
+        this.hidden = true;
+      }
       this._attrs.set(k, s);
       if (k.startsWith('data-')) {
         const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
@@ -871,14 +1040,21 @@ function createSidebarMockEnv() {
     }
     removeEventListener(type, fn) {
       if (!this._listeners.has(type)) return;
-      this._listeners.set(type, this._listeners.get(type).filter((f) => f !== fn));
+      this._listeners.set(
+        type,
+        this._listeners.get(type).filter((f) => f !== fn)
+      );
     }
     dispatchEvent(rawEv) {
       const ev = rawEv || {};
       if (!ev.target) ev.target = this;
       let stopped = false;
-      ev.stopPropagation = () => { stopped = true; };
-      ev.preventDefault = () => { ev.defaultPrevented = true; };
+      ev.stopPropagation = () => {
+        stopped = true;
+      };
+      ev.preventDefault = () => {
+        ev.defaultPrevented = true;
+      };
       let cur = this;
       while (cur && !stopped) {
         const list = (cur._listeners.get(ev.type) || []).slice();
@@ -918,7 +1094,10 @@ function createSidebarMockEnv() {
     },
     removeEventListener(type, fn) {
       if (!winListeners.has(type)) return;
-      winListeners.set(type, winListeners.get(type).filter((f) => f !== fn));
+      winListeners.set(
+        type,
+        winListeners.get(type).filter((f) => f !== fn)
+      );
     },
     dispatchEvent(ev) {
       for (const fn of (winListeners.get(ev.type) || []).slice()) fn(ev);
@@ -932,18 +1111,31 @@ function createSidebarMockEnv() {
     activeElement: null,
     documentElement: null,
     body: null,
-    createElement(tag) { return new MockElement(tag, doc); },
-    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
-    getElementById(id) { return doc.documentElement.getElementById(id); },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag, doc);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
+    getElementById(id) {
+      return doc.documentElement.getElementById(id);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
     },
     removeEventListener(type, fn) {
       if (!docListeners.has(type)) return;
-      docListeners.set(type, docListeners.get(type).filter((f) => f !== fn));
+      docListeners.set(
+        type,
+        docListeners.get(type).filter((f) => f !== fn)
+      );
     },
     dispatchDocumentClick(target, extra = {}) {
       const path = [];
@@ -960,7 +1152,11 @@ function createSidebarMockEnv() {
       path.push(doc, win);
       let outerTarget = target;
       for (const node of path) {
-        if (node && node.nodeType === 1 && (node.parentElement === doc.body || doc.body.contains(node))) {
+        if (
+          node &&
+          node.nodeType === 1 &&
+          (node.parentElement === doc.body || doc.body.contains(node))
+        ) {
           outerTarget = node;
           break;
         }
@@ -970,7 +1166,9 @@ function createSidebarMockEnv() {
         type: 'click',
         target: outerTarget,
         composedPath: () => path,
-        stopPropagation: () => { stopped = true; },
+        stopPropagation: () => {
+          stopped = true;
+        },
         preventDefault: () => {},
         ...extra
       };
@@ -1029,24 +1227,34 @@ test('R29-11.1: swarm-native-bridge caches (mtimeMs, size) fingerprint with zero
   const swarmJsonFile = path.join(swarmDir, 'swarm.json');
   const boardFile = path.join(swarmDir, 'board.jsonl');
 
-  fs.writeFileSync(swarmJsonFile, JSON.stringify({ id: convId, title: 'Wave29 Swarm', coordinatorId: convId }), 'utf8');
-  fs.writeFileSync(membersFile, JSON.stringify({
-    members: [
-      { name: 'coordinator', role: 'coordinator', conversationId: convId, status: 'active' },
-      { name: 'worker-a', role: 'worker', conversationId: 'conv-w29-worker-a', status: 'working' }
-    ]
-  }), 'utf8');
+  fs.writeFileSync(
+    swarmJsonFile,
+    JSON.stringify({ id: convId, title: 'Wave29 Swarm', coordinatorId: convId }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    membersFile,
+    JSON.stringify({
+      members: [
+        { name: 'coordinator', role: 'coordinator', conversationId: convId, status: 'active' },
+        { name: 'worker-a', role: 'worker', conversationId: 'conv-w29-worker-a', status: 'working' }
+      ]
+    }),
+    'utf8'
+  );
 
   const initialLines = [];
   for (let i = 0; i < 1200; i += 1) {
-    initialLines.push(JSON.stringify({
-      id: `msg-${i}`,
-      swarmId: convId,
-      sender: i % 2 === 0 ? 'coordinator' : 'worker-a',
-      recipient: i % 2 === 0 ? 'worker-a' : 'coordinator',
-      timestampMs: 1700000000000 + i,
-      text: `payload-${i}-${'x'.repeat(110)}`
-    }));
+    initialLines.push(
+      JSON.stringify({
+        id: `msg-${i}`,
+        swarmId: convId,
+        sender: i % 2 === 0 ? 'coordinator' : 'worker-a',
+        recipient: i % 2 === 0 ? 'worker-a' : 'coordinator',
+        timestampMs: 1700000000000 + i,
+        text: `payload-${i}-${'x'.repeat(110)}`
+      })
+    );
   }
   fs.writeFileSync(boardFile, `${initialLines.join('\n')}\n`, 'utf8');
   const initialSize = fs.statSync(boardFile).size;
@@ -1082,7 +1290,10 @@ test('R29-11.1: swarm-native-bridge caches (mtimeMs, size) fingerprint with zero
     Date.now = origDateNow;
   });
 
-  const state1 = swarmBridge.inspectConversationSwarmDiskState({ conversationId: convId, appDataDir });
+  const state1 = swarmBridge.inspectConversationSwarmDiskState({
+    conversationId: convId,
+    appDataDir
+  });
   assert.equal(state1.hasSwarm, true);
   assert.equal(state1.boardSummary.messageCount, 1200);
   const topo1 = swarmBridge.loadSwarmTopologyFromDisk(swarmDir, { coordinatorId: convId });
@@ -1098,7 +1309,10 @@ test('R29-11.1: swarm-native-bridge caches (mtimeMs, size) fingerprint with zero
   readFileSyncCalls = 0;
   fakeNow += 5000;
 
-  const state2 = swarmBridge.inspectConversationSwarmDiskState({ conversationId: convId, appDataDir });
+  const state2 = swarmBridge.inspectConversationSwarmDiskState({
+    conversationId: convId,
+    appDataDir
+  });
   const lineCountCached = swarmBridge.countJsonlLines(boardFile);
   const topo2 = swarmBridge.loadSwarmTopologyFromDisk(swarmDir, { coordinatorId: convId });
 
@@ -1111,25 +1325,43 @@ test('R29-11.1: swarm-native-bridge caches (mtimeMs, size) fingerprint with zero
 
   const nextMembersTime = new Date(fs.statSync(membersFile).mtimeMs + 2000);
   origReadFileSync;
-  fs.writeFileSync(membersFile, JSON.stringify({
-    members: [
-      { name: 'coordinator', role: 'coordinator', conversationId: convId, status: 'active' },
-      { name: 'worker-a', role: 'worker', conversationId: 'conv-w29-worker-a', status: 'waiting' },
-      { name: 'worker-b', role: 'worker', conversationId: 'conv-w29-worker-b', status: 'working' }
-    ]
-  }), 'utf8');
+  fs.writeFileSync(
+    membersFile,
+    JSON.stringify({
+      members: [
+        { name: 'coordinator', role: 'coordinator', conversationId: convId, status: 'active' },
+        {
+          name: 'worker-a',
+          role: 'worker',
+          conversationId: 'conv-w29-worker-a',
+          status: 'waiting'
+        },
+        { name: 'worker-b', role: 'worker', conversationId: 'conv-w29-worker-b', status: 'working' }
+      ]
+    }),
+    'utf8'
+  );
   fs.utimesSync(membersFile, nextMembersTime, nextMembersTime);
 
   readSyncCalls = 0;
   readSyncBytes = 0;
   fakeNow += 5000;
-  const topoAfterMemberEdit = swarmBridge.loadSwarmTopologyFromDisk(swarmDir, { coordinatorId: convId });
+  const topoAfterMemberEdit = swarmBridge.loadSwarmTopologyFromDisk(swarmDir, {
+    coordinatorId: convId
+  });
   assert.equal(topoAfterMemberEdit.nodeCount, 3);
   assert.equal(readSyncCalls, 0);
 
   const appendedLines = [];
   for (let i = 1200; i < 1207; i += 1) {
-    appendedLines.push(JSON.stringify({ id: `msg-${i}`, sender: 'worker-a', recipient: 'coordinator', text: 'delta' }));
+    appendedLines.push(
+      JSON.stringify({
+        id: `msg-${i}`,
+        sender: 'worker-a',
+        recipient: 'coordinator',
+        text: 'delta'
+      })
+    );
   }
   const appendedPayload = `${appendedLines.join('\n')}`;
   fs.appendFileSync(boardFile, appendedPayload, 'utf8');
@@ -1156,7 +1388,9 @@ test('R29-11.1: swarm-native-bridge caches (mtimeMs, size) fingerprint with zero
   assert.equal(countFullForce, 1208);
   assert.ok(readSyncOffsets.includes(sizeBeforeContinuation));
 
-  const rewrittenLines = Array.from({ length: 15 }, (_, idx) => JSON.stringify({ rewritten: idx, pad: 'z'.repeat(200) }));
+  const rewrittenLines = Array.from({ length: 15 }, (_, idx) =>
+    JSON.stringify({ rewritten: idx, pad: 'z'.repeat(200) })
+  );
   const corruptedLargerContent = `${rewrittenLines.join('\n')}\n${' '.repeat(fs.statSync(boardFile).size)}`;
   fs.writeFileSync(boardFile, corruptedLargerContent, 'utf8');
   const bumpTime3 = new Date(fs.statSync(boardFile).mtimeMs + 6000);
@@ -1187,7 +1421,9 @@ test('R29-11.2: countJsonlLines enforces SWARM_LINE_SCAN_EXACT_MAX_BYTES safety 
     bytesRead += Math.max(0, Number(n) || 0);
     return n;
   };
-  t.after(() => { fs.readSync = origReadSync; });
+  t.after(() => {
+    fs.readSync = origReadSync;
+  });
 
   const exactMaxBytes = 8192;
   const estimated = swarmBridge.countJsonlLines(largeBoard, { hardExactMaxBytes: exactMaxBytes });
@@ -1196,7 +1432,9 @@ test('R29-11.2: countJsonlLines enforces SWARM_LINE_SCAN_EXACT_MAX_BYTES safety 
 
   readCalls = 0;
   bytesRead = 0;
-  const cachedEstimated = swarmBridge.countJsonlLines(largeBoard, { hardExactMaxBytes: exactMaxBytes });
+  const cachedEstimated = swarmBridge.countJsonlLines(largeBoard, {
+    hardExactMaxBytes: exactMaxBytes
+  });
   assert.equal(cachedEstimated, estimated);
   assert.equal(readCalls, 0);
 
@@ -1223,15 +1461,33 @@ test('R29-11.3: agent-collab-hub detects Windows -30000 offscreen minimization a
 
   const makeData = (turnCount) => ({
     agentCollabHub: {
-      mainAgent: { role: 'Main', status: 'running', totalTokens: turnCount * 1000, turnCount, stepCount: turnCount * 2 },
-      subagents: [{ id: 'sub-1', role: 'Worker', status: 'running', totalTokens: 500, turnCount: 1, stepCount: 2 }],
+      mainAgent: {
+        role: 'Main',
+        status: 'running',
+        totalTokens: turnCount * 1000,
+        turnCount,
+        stepCount: turnCount * 2
+      },
+      subagents: [
+        {
+          id: 'sub-1',
+          role: 'Worker',
+          status: 'running',
+          totalTokens: 500,
+          turnCount: 1,
+          stepCount: 2
+        }
+      ],
       delegatedTasks: [],
       interactionReceipts: [],
       collaborationTimeline: []
     }
   });
 
-  const ctrl = env.renderAgentCollabInto(container, makeData(1), { lang: 'zh-CN', window: env.win });
+  const ctrl = env.renderAgentCollabInto(container, makeData(1), {
+    lang: 'zh-CN',
+    window: env.win
+  });
   assert.equal(ctrl.getState().renderCount, 1);
   assert.equal(ctrl.getState().motionPaused, false);
 
@@ -1306,7 +1562,9 @@ test('R29-10.1: theme-tri-switch converges pendingSyncMode after transition, def
     window: env.win,
     labels: { group: 'Theme', dark: 'Dark', auto: 'Auto', light: 'Light' },
     getMode: () => selectedMode,
-    onSelect: (m) => { selectedMode = m; }
+    onSelect: (m) => {
+      selectedMode = m;
+    }
   });
   ancestorRoot.appendChild(sw.host);
   env.stepTime(16);
@@ -1403,7 +1661,14 @@ test('R29-10.2: sidebar-account short-circuits both hidden checks at -30000, cla
     rightTopAcctBtn.setAttribute('data-testid', 'sidebar-account-button');
     rightTopAcctBtn._rect = { left: 1180, top: 44, right: 1272, bottom: 72, width: 92, height: 28 };
     const rightEdgeLowBtn = env.doc.createElement('button');
-    rightEdgeLowBtn._rect = { left: 1210, top: 760, right: 1274, bottom: 790, width: 64, height: 30 };
+    rightEdgeLowBtn._rect = {
+      left: 1210,
+      top: 760,
+      right: 1274,
+      bottom: 790,
+      width: 64,
+      height: 30
+    };
     rightSheet.appendChild(rightTopAcctBtn);
     rightSheet.appendChild(rightEdgeLowBtn);
     env.doc.body.appendChild(rightSheet);
@@ -1417,23 +1682,34 @@ test('R29-10.2: sidebar-account short-circuits both hidden checks at -30000, cla
         theme: 'dark',
         account: { name: 'Elvis', email: 'elvis@example.com', planLabel: 'Google AI Ultra' },
         accounts: [
-          { name: 'Elvis', email: 'elvis@example.com', isActive: true, planLabel: 'Google AI Ultra' },
+          {
+            name: 'Elvis',
+            email: 'elvis@example.com',
+            isActive: true,
+            planLabel: 'Google AI Ultra'
+          },
           { name: 'Backup', email: 'backup@example.com', isActive: false, planLabel: 'Free' }
         ],
         quotaView: {
           currentModel: { productLabel: 'Gemini Carbon', poolKey: 'gemini_main' },
-          pools: [{
-            poolKey: 'gemini_main',
-            title: 'Gemini',
-            buckets: [
-              { windowKey: '5h', remainingFraction: 0.82, countdownText: '3h' },
-              { windowKey: 'weekly', remainingFraction: 0.64, countdownText: '4d' }
-            ]
-          }]
+          pools: [
+            {
+              poolKey: 'gemini_main',
+              title: 'Gemini',
+              buckets: [
+                { windowKey: '5h', remainingFraction: 0.82, countdownText: '3h' },
+                { windowKey: 'weekly', remainingFraction: 0.64, countdownText: '4d' }
+              ]
+            }
+          ]
         }
       }),
-      onSelectLanguage: (code) => { currentLang = code; },
-      onOpenProfileHome: () => { profileHomeCalls += 1; }
+      onSelectLanguage: (code) => {
+        currentLang = code;
+      },
+      onOpenProfileHome: () => {
+        profileHomeCalls += 1;
+      }
     });
 
     assert.equal(ctrl.start({ watchDom: false }), true);
@@ -1475,7 +1751,10 @@ test('R29-10.2: sidebar-account short-circuits both hidden checks at -30000, cla
     const lowTop = parseFloat(popHost.style.top);
     const lowHeight = parseFloat(popHost.style.height);
     assert.ok(lowLeft >= 688, `expected left(${lowLeft}) >= rightSheet.left + 8`);
-    assert.ok(lowLeft + lowWidth <= env.win.innerWidth - 8, `expected right(${lowLeft + lowWidth}) <= vw - 8`);
+    assert.ok(
+      lowLeft + lowWidth <= env.win.innerWidth - 8,
+      `expected right(${lowLeft + lowWidth}) <= vw - 8`
+    );
     assert.ok(lowTop >= 44 && lowTop + lowHeight <= env.win.innerHeight - 8);
     assert.ok(lowBottom >= 8);
     ctrl.closeMenu(false, true);

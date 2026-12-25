@@ -13,8 +13,12 @@ const PORTAL_MOD = require('../src/renderer/quick-issue-pr-portal.js');
 const METER_CORE = require('../lib/meter-core.js');
 
 function createCompactHeatmapScrollHarness(options = {}) {
-  const compactSliceEnd = HEATMAP_SRC.indexOf('  computeTimelineWindow();\n  void syncTokenHistoryFromHost();');
-  const compactSlice = HEATMAP_SRC.slice(0, compactSliceEnd) + '\nglobalThis.__compactGeomCacheRef = _compactGeomCache;\nglobalThis.__compactObservedScrollBoxesRef = _compactObservedScrollBoxes;\nglobalThis.__readCompactNodeRect = readCompactNodeRect;\nglobalThis.__readCompactScrollBoxWidth = readCompactScrollBoxWidth;\nglobalThis.__positionCompactHeatPop = positionCompactHeatPop;\n';
+  const compactSliceEnd = HEATMAP_SRC.indexOf(
+    '  computeTimelineWindow();\n  void syncTokenHistoryFromHost();'
+  );
+  const compactSlice =
+    HEATMAP_SRC.slice(0, compactSliceEnd) +
+    '\nglobalThis.__compactGeomCacheRef = _compactGeomCache;\nglobalThis.__compactObservedScrollBoxesRef = _compactObservedScrollBoxes;\nglobalThis.__readCompactNodeRect = readCompactNodeRect;\nglobalThis.__readCompactScrollBoxWidth = readCompactScrollBoxWidth;\nglobalThis.__positionCompactHeatPop = positionCompactHeatPop;\n';
 
   class TrackedNode {
     constructor(tag, id = '', opts = {}) {
@@ -36,7 +40,7 @@ function createCompactHeatmapScrollHarness(options = {}) {
       this._rect = {
         left: opts.left ?? 12,
         top: opts.top ?? 24,
-        width: opts.width ?? (options.initialWidth ?? 680),
+        width: opts.width ?? options.initialWidth ?? 680,
         height: opts.height ?? 120
       };
       this.rectMeasureCalls = 0;
@@ -74,9 +78,15 @@ function createCompactHeatmapScrollHarness(options = {}) {
       }
       return false;
     }
-    setAttribute(k, v) { this.attrs[String(k)] = String(v); }
-    getAttribute(k) { return Object.hasOwn(this.attrs, String(k)) ? this.attrs[String(k)] : null; }
-    removeAttribute(k) { delete this.attrs[String(k)]; }
+    setAttribute(k, v) {
+      this.attrs[String(k)] = String(v);
+    }
+    getAttribute(k) {
+      return Object.hasOwn(this.attrs, String(k)) ? this.attrs[String(k)] : null;
+    }
+    removeAttribute(k) {
+      delete this.attrs[String(k)];
+    }
     appendChild(c) {
       if (!c) return c;
       if (c.parentElement) {
@@ -93,7 +103,9 @@ function createCompactHeatmapScrollHarness(options = {}) {
       this.children = [];
       for (const c of cs) this.appendChild(c);
     }
-    addEventListener(k, fn) { (this.listeners[k] ||= []).push(fn); }
+    addEventListener(k, fn) {
+      (this.listeners[k] ||= []).push(fn);
+    }
     getBoundingClientRect() {
       this.rectMeasureCalls += 1;
       return { ...this._rect };
@@ -102,20 +114,33 @@ function createCompactHeatmapScrollHarness(options = {}) {
       const self = this;
       return {
         add(cls) {
-          const set = new Set(String(self.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(self.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           set.add(cls);
           self.className = Array.from(set).join(' ');
         },
         remove(cls) {
-          const set = new Set(String(self.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(self.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           set.delete(cls);
           self.className = Array.from(set).join(' ');
         },
         toggle(cls, force) {
-          const set = new Set(String(self.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(self.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           const has = set.has(cls);
           const next = force === undefined ? !has : Boolean(force);
-          if (next) set.add(cls); else set.delete(cls);
+          if (next) set.add(cls);
+          else set.delete(cls);
           self.className = Array.from(set).join(' ');
           return next;
         }
@@ -132,7 +157,10 @@ function createCompactHeatmapScrollHarness(options = {}) {
   const chatMessageRow = new TrackedNode('div', 'chat-message-row');
   chatStreamScroller.appendChild(chatMessageRow);
 
-  const scrollBox = new TrackedNode('div', 'h-scroll-box', { rootNode: shadowRootStub, width: options.initialWidth ?? 680 });
+  const scrollBox = new TrackedNode('div', 'h-scroll-box', {
+    rootNode: shadowRootStub,
+    width: options.initialWidth ?? 680
+  });
   const weeklyBox = new TrackedNode('div', 'h-weekly-box');
   const cumBox = new TrackedNode('div', 'h-cum-box');
   const monthlyBox = new TrackedNode('div', 'h-monthly-box');
@@ -178,12 +206,16 @@ function createCompactHeatmapScrollHarness(options = {}) {
       this.unobserved = [];
       resizeObservers.push(this);
     }
-    observe(target) { this.targets.add(target); }
+    observe(target) {
+      this.targets.add(target);
+    }
     unobserve(target) {
       this.targets.delete(target);
       this.unobserved.push(target);
     }
-    disconnect() { this.targets.clear(); }
+    disconnect() {
+      this.targets.clear();
+    }
     trigger(entries) {
       this.cb(entries);
     }
@@ -222,9 +254,19 @@ function createCompactHeatmapScrollHarness(options = {}) {
   };
 
   const ctx = {
-    console, Math, Date, Number, String, Array, Object,
+    console,
+    Math,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
     WeakMap: CountingWeakMap,
-    WeakSet, Map, Set, Intl, isFinite,
+    WeakSet,
+    Map,
+    Set,
+    Intl,
+    isFinite,
     ResizeObserver: FakeResizeObserver,
     window: winObj,
     document: docObj,
@@ -254,8 +296,10 @@ function createCompactHeatmapScrollHarness(options = {}) {
       totalDays: 356
     }),
     addDays: (dt, delta) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + delta),
-    formatLocalYmd: (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`,
-    formatDotYmd: (dt) => `${dt.getFullYear()}.${String(dt.getMonth() + 1).padStart(2, '0')}.${String(dt.getDate()).padStart(2, '0')}`,
+    formatLocalYmd: (dt) =>
+      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`,
+    formatDotYmd: (dt) =>
+      `${dt.getFullYear()}.${String(dt.getMonth() + 1).padStart(2, '0')}.${String(dt.getDate()).padStart(2, '0')}`,
     calculateIntervalCost: (_map, dates) => ({
       totalTokens: 105_000_000,
       totalCostUSD: 12.5,
@@ -271,7 +315,11 @@ function createCompactHeatmapScrollHarness(options = {}) {
     getLvl: (tokens) => (tokens > 0 ? 3 : 0),
     getContinuousHeatColor: () => '#4090e3',
     omHmLoadHeatThresholdConfig: () => ({ mode: 'auto', thresholdsM: [10, 30, 80, 180] }),
-    omHmBuildClassicScaleSpec: () => ({ fallbackToAbsolute: true, exactLabels: null, resolveLevel: () => 2 }),
+    omHmBuildClassicScaleSpec: () => ({
+      fallbackToAbsolute: true,
+      exactLabels: null,
+      resolveLevel: () => 2
+    }),
     resolveEffectivePlanStatus: () => ({ isZeroExtraCost: true }),
     hidePopover() {},
     switchHeatView() {},
@@ -357,23 +405,43 @@ function createConnectedMiniDom() {
           }
           return false;
         },
-        get id() { return attrs.get('id') || ''; },
-        set id(v) { attrs.set('id', String(v || '')); },
-        get className() { return Array.from(classes).join(' '); },
+        get id() {
+          return attrs.get('id') || '';
+        },
+        set id(v) {
+          attrs.set('id', String(v || ''));
+        },
+        get className() {
+          return Array.from(classes).join(' ');
+        },
         set className(v) {
           classes.clear();
-          String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+          String(v || '')
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach((c) => classes.add(c));
         },
         classList: {
-          add(...cs) { cs.forEach((c) => classes.add(c)); },
-          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-          contains(c) { return classes.has(c); },
+          add(...cs) {
+            cs.forEach((c) => classes.add(c));
+          },
+          remove(...cs) {
+            cs.forEach((c) => classes.delete(c));
+          },
+          contains(c) {
+            return classes.has(c);
+          },
           toggle(c, force) {
             if (force === undefined) {
-              if (classes.has(c)) { classes.delete(c); return false; }
-              classes.add(c); return true;
+              if (classes.has(c)) {
+                classes.delete(c);
+                return false;
+              }
+              classes.add(c);
+              return true;
             }
-            if (force) classes.add(c); else classes.delete(c);
+            if (force) classes.add(c);
+            else classes.delete(c);
             return Boolean(force);
           }
         },
@@ -385,7 +453,9 @@ function createConnectedMiniDom() {
           el._textContent = String(v ?? '');
           el.children = [];
         },
-        get innerHTML() { return el._innerHTML || ''; },
+        get innerHTML() {
+          return el._innerHTML || '';
+        },
         set innerHTML(v) {
           el._innerHTML = String(v ?? '');
           for (const c of el.children) c.parentElement = null;
@@ -395,7 +465,7 @@ function createConnectedMiniDom() {
         get nextSibling() {
           if (!el.parentElement) return null;
           const idx = el.parentElement.children.indexOf(el);
-          return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+          return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
         },
         setAttribute(k, v) {
           const ks = String(k);
@@ -403,9 +473,15 @@ function createConnectedMiniDom() {
           attrs.set(ks, vs);
           if (ks === 'tabindex') el.tabIndex = Number(vs);
         },
-        getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-        hasAttribute(k) { return attrs.has(String(k)); },
-        removeAttribute(k) { attrs.delete(String(k)); },
+        getAttribute(k) {
+          return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+        },
+        hasAttribute(k) {
+          return attrs.has(String(k));
+        },
+        removeAttribute(k) {
+          attrs.delete(String(k));
+        },
         appendChild(child) {
           if (!child) return child;
           if (child.parentElement) child.remove();
@@ -450,7 +526,9 @@ function createConnectedMiniDom() {
           }
           return false;
         },
-        focus() { doc.activeElement = el; },
+        focus() {
+          doc.activeElement = el;
+        },
         addEventListener(type, fn) {
           if (!listeners.has(type)) listeners.set(type, []);
           listeners.get(type).push(fn);
@@ -467,8 +545,12 @@ function createConnectedMiniDom() {
             type,
             target: extra.target || el,
             defaultPrevented: false,
-            stopPropagation() { stopped = true; },
-            preventDefault() { ev.defaultPrevented = true; },
+            stopPropagation() {
+              stopped = true;
+            },
+            preventDefault() {
+              ev.defaultPrevented = true;
+            },
             ...extra
           };
           for (const fn of (listeners.get(type) || []).slice()) fn(ev);
@@ -504,15 +586,22 @@ function createConnectedMiniDom() {
             if (!s) return false;
             if (s.startsWith('#')) return node.id === s.slice(1);
             if (s.startsWith('.')) {
-              return s.split('.').filter(Boolean).every((c) => node.classList.contains(c));
+              return s
+                .split('.')
+                .filter(Boolean)
+                .every((c) => node.classList.contains(c));
             }
             const attrMatch = s.match(/^\[([^=\]]+)="([^"]*)"\]$/);
             if (attrMatch) return node.getAttribute(attrMatch[1]) === attrMatch[2];
-            if (s === 'input.ag-star-input') return node.tagName === 'INPUT' && node.classList.contains('ag-star-input');
+            if (s === 'input.ag-star-input')
+              return node.tagName === 'INPUT' && node.classList.contains('ag-star-input');
             if (/^[a-zA-Z]+$/.test(s)) return node.tagName === s.toUpperCase();
             return false;
           };
-          const parts = String(sel || '').trim().split(/\s+/).filter(Boolean);
+          const parts = String(sel || '')
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean);
           if (!parts.length) return [];
           const leaf = parts[parts.length - 1];
           const ancestors = parts.slice(0, -1);
@@ -537,17 +626,27 @@ function createConnectedMiniDom() {
       };
       return el;
     },
-    createElementNS(_ns, tag) { return doc.createElement(tag); },
-    getElementById(id) { return doc.body ? doc.body.querySelector('#' + id) : null; },
-    querySelectorAll(sel) { return doc.body ? doc.body.querySelectorAll(sel) : []; },
-    querySelector(sel) { return doc.querySelectorAll(sel)[0] || null; },
+    createElementNS(_ns, tag) {
+      return doc.createElement(tag);
+    },
+    getElementById(id) {
+      return doc.body ? doc.body.querySelector('#' + id) : null;
+    },
+    querySelectorAll(sel) {
+      return doc.body ? doc.body.querySelectorAll(sel) : [];
+    },
+    querySelector(sel) {
+      return doc.querySelectorAll(sel)[0] || null;
+    },
     dispatchDocEvent(type, extra = {}) {
       const ev = {
         type,
         target: extra.target || doc,
         defaultPrevented: false,
         stopPropagation() {},
-        preventDefault() { ev.defaultPrevented = true; },
+        preventDefault() {
+          ev.defaultPrevented = true;
+        },
         ...extra
       };
       for (const fn of (docListeners.get(type) || []).slice()) fn(ev);
@@ -561,7 +660,12 @@ function createConnectedMiniDom() {
 
 test('R23-10: unrelated 120Hz chat stream scrolls ignore geometry invalidation with zero WeakMap allocations', () => {
   const h = createCompactHeatmapScrollHarness({ initialWidth: 680 });
-  const cellNode = new h.TrackedNode('div', 'sample-cell', { left: 40, top: 80, width: 12, height: 12 });
+  const cellNode = new h.TrackedNode('div', 'sample-cell', {
+    left: 40,
+    top: 80,
+    width: 12,
+    height: 12
+  });
   h.scrollBox.appendChild(cellNode);
 
   h.ctx.renderHeatmapMonthly();
@@ -600,11 +704,21 @@ test('R23-10: unrelated 120Hz chat stream scrolls ignore geometry invalidation w
 
 test('R23-10: relevant scroll bumps rectEpoch only while keeping scrollBoxW and tipSize cached; resize invalidates size', () => {
   const h = createCompactHeatmapScrollHarness({ initialWidth: 680 });
-  const cellNode = new h.TrackedNode('div', 'sample-cell', { left: 40, top: 80, width: 12, height: 12 });
+  const cellNode = new h.TrackedNode('div', 'sample-cell', {
+    left: 40,
+    top: 80,
+    width: 12,
+    height: 12
+  });
   h.scrollBox.appendChild(cellNode);
 
   h.ctx.renderHeatmapMonthly();
-  const firstRect = h.ctx.__readCompactNodeRect(cellNode, { left: 0, top: 0, width: 10, height: 10 });
+  const firstRect = h.ctx.__readCompactNodeRect(cellNode, {
+    left: 0,
+    top: 0,
+    width: 10,
+    height: 10
+  });
   h.ctx.__positionCompactHeatPop(firstRect);
   const allocsBefore = h.getWeakMapAllocCount();
   const tipMeasuresBefore = h.heatPop.offsetMeasureCalls;
@@ -616,7 +730,12 @@ test('R23-10: relevant scroll bumps rectEpoch only while keeping scrollBoxW and 
   assert.equal(h.ctx.__compactGeomCacheRef.tipSize?.height, 64);
   assert.equal(h.ctx.__compactGeomCacheRef.viewportDirty, false);
 
-  const refreshedAfterSelfScroll = h.ctx.__readCompactNodeRect(cellNode, { left: 0, top: 0, width: 10, height: 10 });
+  const refreshedAfterSelfScroll = h.ctx.__readCompactNodeRect(cellNode, {
+    left: 0,
+    top: 0,
+    width: 10,
+    height: 10
+  });
   assert.equal(refreshedAfterSelfScroll.top, 152);
   assert.equal(cellNode.rectMeasureCalls, 2);
 
@@ -627,14 +746,24 @@ test('R23-10: relevant scroll bumps rectEpoch only while keeping scrollBoxW and 
 
   cellNode._rect.top = 210;
   h.fireDocumentScroll(h.outerScroller);
-  const refreshedAfterHostAncestorScroll = h.ctx.__readCompactNodeRect(cellNode, { left: 0, top: 0, width: 10, height: 10 });
+  const refreshedAfterHostAncestorScroll = h.ctx.__readCompactNodeRect(cellNode, {
+    left: 0,
+    top: 0,
+    width: 10,
+    height: 10
+  });
   assert.equal(refreshedAfterHostAncestorScroll.top, 210);
   assert.equal(cellNode.rectMeasureCalls, 3);
   assert.equal(h.scrollBox.rectMeasureCalls, 1);
 
   cellNode._rect.top = 260;
   h.fireWindowScroll(h.winObj);
-  const refreshedAfterWindowScroll = h.ctx.__readCompactNodeRect(cellNode, { left: 0, top: 0, width: 10, height: 10 });
+  const refreshedAfterWindowScroll = h.ctx.__readCompactNodeRect(cellNode, {
+    left: 0,
+    top: 0,
+    width: 10,
+    height: 10
+  });
   assert.equal(refreshedAfterWindowScroll.top, 260);
   assert.equal(cellNode.rectMeasureCalls, 4);
   assert.equal(h.scrollBox.rectMeasureCalls, 1);
@@ -659,7 +788,10 @@ test('R23-10: singleton ResizeObserver unobserves disconnected scrollBox nodes o
   assert.equal(ro.targets.has(firstScrollBox), true);
 
   firstScrollBox.isConnected = false;
-  const secondScrollBox = new h.TrackedNode('div', 'h-scroll-box', { rootNode: h.shadowRootStub, width: 520 });
+  const secondScrollBox = new h.TrackedNode('div', 'h-scroll-box', {
+    rootNode: h.shadowRootStub,
+    width: 520
+  });
   h.elements['h-scroll-box'] = secondScrollBox;
 
   const measuredW = h.ctx.__readCompactScrollBoxWidth(secondScrollBox, 400);
@@ -807,15 +939,27 @@ test('R23-11: star-founder-badge guards all Enter and Escape handlers against IM
     onVerify: (p) => settingsVerified.push(p.username)
   });
 
-  const ev1 = settingsInput.dispatchEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 13 });
+  const ev1 = settingsInput.dispatchEvent('keydown', {
+    key: 'Enter',
+    isComposing: true,
+    keyCode: 13
+  });
   assert.equal(ev1.defaultPrevented, false);
   assert.equal(settingsVerified.length, 0);
 
-  const ev2 = settingsInput.dispatchEvent('keydown', { key: 'Enter', isComposing: false, keyCode: 229 });
+  const ev2 = settingsInput.dispatchEvent('keydown', {
+    key: 'Enter',
+    isComposing: false,
+    keyCode: 229
+  });
   assert.equal(ev2.defaultPrevented, false);
   assert.equal(settingsVerified.length, 0);
 
-  const ev3 = settingsInput.dispatchEvent('keydown', { key: 'Enter', isComposing: false, keyCode: 13 });
+  const ev3 = settingsInput.dispatchEvent('keydown', {
+    key: 'Enter',
+    isComposing: false,
+    keyCode: 13
+  });
   assert.equal(ev3.defaultPrevented, true);
   assert.deepEqual(settingsVerified, ['ime-user']);
 
@@ -846,31 +990,65 @@ test('R23-11: star-founder-badge guards all Enter and Escape handlers against IM
   const inlineInput = inlineBar.querySelector('[data-testid="ag-star-inline-username"]');
   inlineInput.value = 'inline-ime-user';
 
-  const ie1 = inlineInput.dispatchEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 13, bubbles: true });
+  const ie1 = inlineInput.dispatchEvent('keydown', {
+    key: 'Enter',
+    isComposing: true,
+    keyCode: 13,
+    bubbles: true
+  });
   assert.equal(ie1.defaultPrevented, false);
   assert.equal(inlineVerified.length, 0);
 
-  const ie2 = inlineInput.dispatchEvent('keydown', { key: 'Enter', isComposing: false, keyCode: 229, bubbles: true });
+  const ie2 = inlineInput.dispatchEvent('keydown', {
+    key: 'Enter',
+    isComposing: false,
+    keyCode: 229,
+    bubbles: true
+  });
   assert.equal(ie2.defaultPrevented, false);
   assert.equal(inlineVerified.length, 0);
 
-  const ie3 = inlineInput.dispatchEvent('keydown', { key: 'Escape', isComposing: true, keyCode: 27, bubbles: true });
+  const ie3 = inlineInput.dispatchEvent('keydown', {
+    key: 'Escape',
+    isComposing: true,
+    keyCode: 27,
+    bubbles: true
+  });
   assert.equal(ie3.defaultPrevented, false);
   assert.equal(ctrl.getState().inlineOpen, true);
 
-  const ie4 = inlineInput.dispatchEvent('keydown', { key: 'Escape', isComposing: false, keyCode: 229, bubbles: true });
+  const ie4 = inlineInput.dispatchEvent('keydown', {
+    key: 'Escape',
+    isComposing: false,
+    keyCode: 229,
+    bubbles: true
+  });
   assert.equal(ie4.defaultPrevented, false);
   assert.equal(ctrl.getState().inlineOpen, true);
 
-  const barEscIme = inlineBar.dispatchEvent('keydown', { key: 'Escape', keyCode: 229, bubbles: true });
+  const barEscIme = inlineBar.dispatchEvent('keydown', {
+    key: 'Escape',
+    keyCode: 229,
+    bubbles: true
+  });
   assert.equal(barEscIme.defaultPrevented, false);
   assert.equal(ctrl.getState().inlineOpen, true);
 
-  const ieEnterOk = inlineInput.dispatchEvent('keydown', { key: 'Enter', isComposing: false, keyCode: 13, bubbles: true });
+  const ieEnterOk = inlineInput.dispatchEvent('keydown', {
+    key: 'Enter',
+    isComposing: false,
+    keyCode: 13,
+    bubbles: true
+  });
   assert.equal(ieEnterOk.defaultPrevented, true);
   assert.deepEqual(inlineVerified, ['inline-ime-user']);
 
-  const ieEscOk = inlineInput.dispatchEvent('keydown', { key: 'Escape', isComposing: false, keyCode: 27, bubbles: true });
+  const ieEscOk = inlineInput.dispatchEvent('keydown', {
+    key: 'Escape',
+    isComposing: false,
+    keyCode: 27,
+    bubbles: true
+  });
   assert.equal(ieEscOk.defaultPrevented, true);
   assert.equal(ctrl.getState().inlineOpen, false);
   ctrl.dispose();
@@ -888,11 +1066,21 @@ test('R23-11: quick-issue-pr-portal modal ignores IME composition Escape and Tab
   assert.ok(titleInput);
   assert.ok(tabIssue);
 
-  const escIme1 = titleInput.dispatchEvent('keydown', { key: 'Escape', isComposing: true, keyCode: 27, bubbles: true });
+  const escIme1 = titleInput.dispatchEvent('keydown', {
+    key: 'Escape',
+    isComposing: true,
+    keyCode: 27,
+    bubbles: true
+  });
   assert.equal(escIme1.defaultPrevented, false);
   assert.equal(ctrl.isOpen(), true);
 
-  const escIme2 = titleInput.dispatchEvent('keydown', { key: 'Escape', isComposing: false, keyCode: 229, bubbles: true });
+  const escIme2 = titleInput.dispatchEvent('keydown', {
+    key: 'Escape',
+    isComposing: false,
+    keyCode: 229,
+    bubbles: true
+  });
   assert.equal(escIme2.defaultPrevented, false);
   assert.equal(ctrl.isOpen(), true);
 
@@ -900,15 +1088,30 @@ test('R23-11: quick-issue-pr-portal modal ignores IME composition Escape and Tab
   assert.equal(docEscIme.defaultPrevented, false);
   assert.equal(ctrl.isOpen(), true);
 
-  const tabIme1 = tabIssue.dispatchEvent('keydown', { key: 'ArrowRight', isComposing: true, keyCode: 39, bubbles: true });
+  const tabIme1 = tabIssue.dispatchEvent('keydown', {
+    key: 'ArrowRight',
+    isComposing: true,
+    keyCode: 39,
+    bubbles: true
+  });
   assert.equal(tabIme1.defaultPrevented, false);
   assert.equal(ctrl.getActiveTab(), 'issue');
 
-  const tabIme2 = tabIssue.dispatchEvent('keydown', { key: 'ArrowRight', isComposing: false, keyCode: 229, bubbles: true });
+  const tabIme2 = tabIssue.dispatchEvent('keydown', {
+    key: 'ArrowRight',
+    isComposing: false,
+    keyCode: 229,
+    bubbles: true
+  });
   assert.equal(tabIme2.defaultPrevented, false);
   assert.equal(ctrl.getActiveTab(), 'issue');
 
-  const escReal = titleInput.dispatchEvent('keydown', { key: 'Escape', isComposing: false, keyCode: 27, bubbles: true });
+  const escReal = titleInput.dispatchEvent('keydown', {
+    key: 'Escape',
+    isComposing: false,
+    keyCode: 27,
+    bubbles: true
+  });
   assert.equal(escReal.defaultPrevented, true);
   assert.equal(ctrl.isOpen(), false);
   ctrl.dispose();

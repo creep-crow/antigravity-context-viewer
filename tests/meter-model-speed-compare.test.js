@@ -15,11 +15,24 @@ function createRichMockDom(opts = {}) {
   let viewportWidth = Number(opts.width || 1280);
 
   class MockClassList {
-    constructor(el) { this.el = el; }
-    _list() { return String(this.el._attrs.class || '').split(/\s+/).filter(Boolean); }
-    _save(arr) { this.el._attrs.class = Array.from(new Set(arr)).join(' '); }
-    add(...cls) { this._save([...this._list(), ...cls]); }
-    remove(...cls) { const rm = new Set(cls); this._save(this._list().filter((c) => !rm.has(c))); }
+    constructor(el) {
+      this.el = el;
+    }
+    _list() {
+      return String(this.el._attrs.class || '')
+        .split(/\s+/)
+        .filter(Boolean);
+    }
+    _save(arr) {
+      this.el._attrs.class = Array.from(new Set(arr)).join(' ');
+    }
+    add(...cls) {
+      this._save([...this._list(), ...cls]);
+    }
+    remove(...cls) {
+      const rm = new Set(cls);
+      this._save(this._list().filter((c) => !rm.has(c)));
+    }
     toggle(c, force) {
       const has = this._list().includes(c);
       const next = force !== undefined ? Boolean(force) : !has;
@@ -27,7 +40,9 @@ function createRichMockDom(opts = {}) {
       else this.remove(c);
       return next;
     }
-    contains(c) { return this._list().includes(c); }
+    contains(c) {
+      return this._list().includes(c);
+    }
   }
 
   class MockElement {
@@ -41,9 +56,15 @@ function createRichMockDom(opts = {}) {
       this._innerHTML = '';
       this.style = {
         _props: {},
-        setProperty(k, v) { this._props[k] = String(v); },
-        getPropertyValue(k) { return this._props[k] || ''; },
-        removeProperty(k) { delete this._props[k]; }
+        setProperty(k, v) {
+          this._props[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this._props[k] || '';
+        },
+        removeProperty(k) {
+          delete this._props[k];
+        }
       };
       this.dataset = {};
       this.hidden = false;
@@ -58,15 +79,30 @@ function createRichMockDom(opts = {}) {
       this._listeners = new Map();
       this.classList = new MockClassList(this);
     }
-    get id() { return this._attrs.id || ''; }
-    set id(v) { this._attrs.id = String(v || ''); }
-    get className() { return this._attrs.class || ''; }
-    set className(v) { this._attrs.class = String(v || ''); }
-    get firstChild() { return this.children[0] || null; }
+    get id() {
+      return this._attrs.id || '';
+    }
+    set id(v) {
+      this._attrs.id = String(v || '');
+    }
+    get className() {
+      return this._attrs.class || '';
+    }
+    set className(v) {
+      this._attrs.class = String(v || '');
+    }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument.body || cur === this.ownerDocument.head || cur === this.ownerDocument.documentElement) return true;
+        if (
+          cur === this.ownerDocument.body ||
+          cur === this.ownerDocument.head ||
+          cur === this.ownerDocument.documentElement
+        )
+          return true;
         cur = cur.parentElement;
       }
       return false;
@@ -99,8 +135,12 @@ function createRichMockDom(opts = {}) {
     getAttribute(k) {
       return Object.hasOwn(this._attrs, k) ? this._attrs[k] : null;
     }
-    hasAttribute(k) { return Object.hasOwn(this._attrs, k); }
-    removeAttribute(k) { delete this._attrs[k]; }
+    hasAttribute(k) {
+      return Object.hasOwn(this._attrs, k);
+    }
+    removeAttribute(k) {
+      delete this._attrs[k];
+    }
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement) child.parentElement.removeChild(child);
@@ -177,8 +217,12 @@ function createRichMockDom(opts = {}) {
         clientY: ev?.clientY ?? 200,
         key: ev?.key || '',
         bubbles: ev?.bubbles !== false,
-        stopPropagation() { this._stopped = true; },
-        preventDefault() { this._prevented = true; },
+        stopPropagation() {
+          this._stopped = true;
+        },
+        preventDefault() {
+          this._prevented = true;
+        },
         ...ev
       };
       let cur = this;
@@ -202,17 +246,30 @@ function createRichMockDom(opts = {}) {
       this.dispatchEvent({ type: 'click', target: this });
     }
     getBoundingClientRect() {
-      return { left: 0, top: 0, right: this.clientWidth || viewportWidth, bottom: 500, width: this.clientWidth || viewportWidth, height: 500 };
+      return {
+        left: 0,
+        top: 0,
+        right: this.clientWidth || viewportWidth,
+        bottom: 500,
+        width: this.clientWidth || viewportWidth,
+        height: 500
+      };
     }
-    focus() { this.ownerDocument.activeElement = this; }
+    focus() {
+      this.ownerDocument.activeElement = this;
+    }
     select() {}
   }
 
   function serializeChildren(el) {
-    return el.children.map((c) => {
-      const attrs = Object.entries(c._attrs).map(([k, v]) => ` ${k}="${v}"`).join('');
-      return `<${c.tagName.toLowerCase()}${attrs}>${c.children.length ? serializeChildren(c) : c._textContent}</${c.tagName.toLowerCase()}>`;
-    }).join('');
+    return el.children
+      .map((c) => {
+        const attrs = Object.entries(c._attrs)
+          .map(([k, v]) => ` ${k}="${v}"`)
+          .join('');
+        return `<${c.tagName.toLowerCase()}${attrs}>${c.children.length ? serializeChildren(c) : c._textContent}</${c.tagName.toLowerCase()}>`;
+      })
+      .join('');
   }
 
   function decodeHtmlEntities(s) {
@@ -225,8 +282,21 @@ function createRichMockDom(opts = {}) {
   }
 
   function parseHtmlInto(root, html, ownerDocument) {
-    const tokenRe = /<!--[\s\S]*?-->|<\/([a-zA-Z0-9:-]+)\s*>|<([a-zA-Z0-9:-]+)((?:\s+[^<>'"=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>|([^<]+)/g;
-    const voidTags = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'line', 'circle', 'rect', 'polygon', 'polyline']);
+    const tokenRe =
+      /<!--[\s\S]*?-->|<\/([a-zA-Z0-9:-]+)\s*>|<([a-zA-Z0-9:-]+)((?:\s+[^<>'"=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*(\/?)>|([^<]+)/g;
+    const voidTags = new Set([
+      'input',
+      'br',
+      'hr',
+      'img',
+      'meta',
+      'link',
+      'line',
+      'circle',
+      'rect',
+      'polygon',
+      'polyline'
+    ]);
     const stack = [root];
     let m;
     while ((m = tokenRe.exec(html)) !== null) {
@@ -248,7 +318,14 @@ function createRichMockDom(opts = {}) {
         let am;
         while ((am = attrRe.exec(attrStr)) !== null) {
           const ak = am[1];
-          const av = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] !== undefined ? am[4] : ''));
+          const av =
+            am[2] !== undefined
+              ? am[2]
+              : am[3] !== undefined
+                ? am[3]
+                : am[4] !== undefined
+                  ? am[4]
+                  : '';
           node.setAttribute(ak, decodeHtmlEntities(av));
         }
         top.appendChild(node);
@@ -289,7 +366,8 @@ function createRichMockDom(opts = {}) {
       if (el.tagName !== tagMatch[0].toUpperCase()) return false;
       rest = rest.slice(tagMatch[0].length);
     }
-    const partRe = /#([a-zA-Z0-9_-]+)|\.([a-zA-Z0-9_-]+)|\[([a-zA-Z0-9_:-]+)(?:="([^"]*)"|='([^']*)'|=([^\]]+))?\]/g;
+    const partRe =
+      /#([a-zA-Z0-9_-]+)|\.([a-zA-Z0-9_-]+)|\[([a-zA-Z0-9_:-]+)(?:="([^"]*)"|='([^']*)'|=([^\]]+))?\]/g;
     let pm;
     while ((pm = partRe.exec(rest)) !== null) {
       if (pm[1]) {
@@ -299,7 +377,7 @@ function createRichMockDom(opts = {}) {
       } else if (pm[3]) {
         const attrKey = pm[3];
         if (!el.hasAttribute(attrKey)) return false;
-        const expected = pm[4] !== undefined ? pm[4] : (pm[5] !== undefined ? pm[5] : pm[6]);
+        const expected = pm[4] !== undefined ? pm[4] : pm[5] !== undefined ? pm[5] : pm[6];
         if (expected !== undefined && el.getAttribute(attrKey) !== expected) return false;
       }
     }
@@ -314,17 +392,31 @@ function createRichMockDom(opts = {}) {
 
   const doc = {
     activeElement: null,
-    createElement(tag) { return new MockElement(tag, doc); },
-    createElementNS(_ns, tag) { return new MockElement(tag, doc); },
-    getElementById(id) { return doc.documentElement.querySelector(`#${id}`); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    createElement(tag) {
+      return new MockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag, doc);
+    },
+    getElementById(id) {
+      return doc.documentElement.querySelector(`#${id}`);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     addEventListener(t, fn) {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
-    execCommand() { return true; }
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
+    execCommand() {
+      return true;
+    }
   };
   doc.documentElement = new MockElement('html', doc);
   doc.head = new MockElement('head', doc);
@@ -383,7 +475,9 @@ function createRichMockDom(opts = {}) {
       for (const s of winListeners.values()) total += s.size;
       return total;
     },
-    getActiveRafCount() { return activeRafs.size; },
+    getActiveRafCount() {
+      return activeRafs.size;
+    },
     stepRaf(nowMs) {
       const entries = Array.from(activeRafs.entries());
       activeRafs.clear();
@@ -563,9 +657,20 @@ test('1. 侧栏改名为「上下文汇总」且唯一入口，同页顶部双�
     window: win,
     lang: 'zh-CN',
     tokenData: {
-      dailyMap: { '2026-12-04': { total: 400000, input: 30000, cache: 350000, output: 20000, steps: 10 } },
+      dailyMap: {
+        '2026-12-04': { total: 400000, input: 30000, cache: 350000, output: 20000, steps: 10 }
+      },
       crossSessionInsights: {
-        sessionArchives: [{ sessionId: 'sess-1', title: '测试会话', date: '2026-12-04', totalTokens: 400000, callCount: 10, source: 'desktop' }]
+        sessionArchives: [
+          {
+            sessionId: 'sess-1',
+            title: '测试会话',
+            date: '2026-12-04',
+            totalTokens: 400000,
+            callCount: 10,
+            source: 'desktop'
+          }
+        ]
       },
       samples
     }
@@ -591,13 +696,19 @@ test('1. 侧栏改名为「上下文汇总」且唯一入口，同页顶部双�
 
   compareTab.click();
   assert.equal(ctrl.getState().activeTab, 'compare');
-  assert.ok(pageEl.querySelector('[data-ag-model-speed-compare="true"]'), '切至模型横向比较后应挂载比较模块');
+  assert.ok(
+    pageEl.querySelector('[data-ag-model-speed-compare="true"]'),
+    '切至模型横向比较后应挂载比较模块'
+  );
   assert.ok(ctrl.getModelSpeedCompareCtrl(), '控制器应持有活跃比较实例');
   const thumb = pageEl.querySelector('[data-spd-date-handle="end"]');
-  ctrl.getModelSpeedCompareCtrl().setDateRange('custom','2026-12-01','2026-12-04');
+  ctrl.getModelSpeedCompareCtrl().setDateRange('custom', '2026-12-01', '2026-12-04');
   assert.ok(pageEl.querySelector('[data-spd-date-handle="end"]') === thumb);
   assert.equal(ctrl.getState().dateRange, 'custom');
-  assert.equal(pageEl.querySelector('[data-om-date-range-chip]').textContent, '2026-12-01 → 2026-12-04');
+  assert.equal(
+    pageEl.querySelector('[data-om-date-range-chip]').textContent,
+    '2026-12-01 → 2026-12-04'
+  );
 
   pageEl.querySelector('[data-ag-ci-tab="overview"]').click();
   assert.equal(ctrl.getState().activeTab, 'overview');
@@ -611,7 +722,9 @@ test('1. 侧栏改名为「上下文汇总」且唯一入口，同页顶部双�
 });
 
 test('2. 同时兼容顶层速度字段与 speedArchive.* 归档字段、瞬时批吐保护与缺字段显示「数据不足」', () => {
-  const normalized = speedCompareMod.collectSpeedLedgerRecords({ samples: buildMixedLedgerSamples() });
+  const normalized = speedCompareMod.collectSpeedLedgerRecords({
+    samples: buildMixedLedgerSamples()
+  });
   assert.equal(normalized.length, 12);
 
   const topRec = normalized.find((r) => r.callId === 'c-top-1');
@@ -626,7 +739,11 @@ test('2. 同时兼容顶层速度字段与 speedArchive.* 归档字段、瞬时�
   assert.equal(topRec.thinkingTokens, 450);
   assert.equal(topRec.responseTokens, 750);
 
-  assert.equal(burstRec.isBurstStream, true, '极短流式 4582.8 tok/s 应被识别为瞬时批吐并排除纯流式离群');
+  assert.equal(
+    burstRec.isBurstStream,
+    true,
+    '极短流式 4582.8 tok/s 应被识别为瞬时批吐并排除纯流式离群'
+  );
   assert.equal(burstRec.streamingTps, null, '批吐离群在纯流式口径下置 null，严禁用端到端速率回填');
   assert.equal(burstRec.tps, 60.3, '端到端速率 60.3 应独立保留');
 
@@ -634,7 +751,11 @@ test('2. 同时兼容顶层速度字段与 speedArchive.* 归档字段、瞬时�
   assert.equal(archRec.ttftSec, 6.0);
   assert.equal(archRec.streamingSec, 8.0);
   assert.equal(archRec.streamingTps, 125.0);
-  assert.equal(archRec.id, topRec.id, '归档别名 gemini-4-neon-high 与顶层 Gemini 4 Neon (High) 必须归一化为同一模型');
+  assert.equal(
+    archRec.id,
+    topRec.id,
+    '归档别名 gemini-4-neon-high 与顶层 Gemini 4 Neon (High) 必须归一化为同一模型'
+  );
 
   assert.equal(cliRec.hasSpeedData, false);
   assert.equal(cliRec.speedFieldSource, 'none');
@@ -653,7 +774,10 @@ test('2. 同时兼容顶层速度字段与 speedArchive.* 归档字段、瞬时�
   assert.equal(cmp.getState().meta.filteredRecords, 1);
   assert.equal(cmp.getState().meta.validSpeedSamples, 0);
   assert.equal(cmp.getState().meta.missingSpeedSamples, 1);
-  assert.ok(host.querySelector('[data-spd-insufficient="true"]'), '全缺失速度字段时必须渲染数据不足面板');
+  assert.ok(
+    host.querySelector('[data-spd-insufficient="true"]'),
+    '全缺失速度字段时必须渲染数据不足面板'
+  );
   assert.ok(host.textContent.includes('数据不足'));
   cmp.destroy();
 });
@@ -682,8 +806,13 @@ test('3. 8 个分析视角逐项断言、基准切换、筛选前后样本变化
     assert.equal(cmp.getState().view, vid);
     const viewCard = host.querySelector(`[data-spd-view="${vid}"]`);
     assert.ok(viewCard, `视角 ${vid} 必须成功渲染`);
-    assert.doesNotMatch(viewCard.innerHTML, /\bNaN\b|\bInfinity\b/, `视角 ${vid} 不得出现 NaN 或 Infinity`);
-    if (['quadrant','crossover','matrix'].includes(vid)) assert.ok(viewCard.querySelector('.ag-spd-chart'));
+    assert.doesNotMatch(
+      viewCard.innerHTML,
+      /\bNaN\b|\bInfinity\b/,
+      `视角 ${vid} 不得出现 NaN 或 Infinity`
+    );
+    if (['quadrant', 'crossover', 'matrix'].includes(vid))
+      assert.ok(viewCard.querySelector('.ag-spd-chart'));
   }
   cmp.setView('matrix');
   host.querySelector('[data-spd-act="set-opt"][data-key="dumbMode"][data-val="field"]').click();
@@ -696,21 +825,36 @@ test('3. 8 个分析视角逐项断言、基准切换、筛选前后样本变化
 
   cmp.setView('scorecard');
   const md = cmp.exportMarkdown();
-  assert.ok(md.includes('| 排名 |') && md.includes('Gemini 4 Neon'), 'Markdown 导出必须包含表头与真实模型行');
+  assert.ok(
+    md.includes('| 排名 |') && md.includes('Gemini 4 Neon'),
+    'Markdown 导出必须包含表头与真实模型行'
+  );
   assert.equal(exportedMds.length, 1);
 
   const beforeMeta = cmp.getState().meta;
   assert.equal(beforeMeta.filteredRecords, 12);
   assert.equal(beforeMeta.validSpeedSamples, 11);
-  cmp.update({ filters: { dateRange: '7d', source: 'desktop', accountScope: 'acct_1', todayStr: '2026-12-04' } });
+  cmp.update({
+    filters: { dateRange: '7d', source: 'desktop', accountScope: 'acct_1', todayStr: '2026-12-04' }
+  });
   const afterMeta = cmp.getState().meta;
-  assert.ok(afterMeta.filteredRecords < beforeMeta.filteredRecords, '日期/来源/账号筛选后调用数应缩小');
-  assert.equal(afterMeta.validSpeedSamples, 6, 'acct_1 + desktop + 近 7 天应精确命中 6 条有效速度样本');
+  assert.ok(
+    afterMeta.filteredRecords < beforeMeta.filteredRecords,
+    '日期/来源/账号筛选后调用数应缩小'
+  );
+  assert.equal(
+    afterMeta.validSpeedSamples,
+    6,
+    'acct_1 + desktop + 近 7 天应精确命中 6 条有效速度样本'
+  );
 
   cmp.update({ layoutMode: 'compact' });
   assert.equal(cmp.getState().effectiveLayout, 'compact');
-  assert.equal(host.querySelector('[data-ag-model-speed-compare]').getAttribute('data-layout'), 'compact');
-  assert.equal(host.querySelectorAll('[data-stage-view]').length,8);
+  assert.equal(
+    host.querySelector('[data-ag-model-speed-compare]').getAttribute('data-layout'),
+    'compact'
+  );
+  assert.equal(host.querySelectorAll('[data-stage-view]').length, 8);
 
   cmp.destroy();
 });
@@ -777,7 +921,13 @@ test('5. 稀疏样本安全兜底（n=1 / n=2 / 缺失 contextTokens / 单档位
       outputTokens: 200,
       date: '2026-12-04',
       timestamp: Date.parse('2026-12-04T09:00:00Z'),
-      speedArchive: { ttftSec: 2.2, streamingSec: 2.5, durationSec: 4.7, tps: 42.6, streamingTps: 80.0 }
+      speedArchive: {
+        ttftSec: 2.2,
+        streamingSec: 2.5,
+        durationSec: 4.7,
+        tps: 42.6,
+        streamingTps: 80.0
+      }
     },
     {
       callId: 'sp-2b',
@@ -790,7 +940,13 @@ test('5. 稀疏样本安全兜底（n=1 / n=2 / 缺失 contextTokens / 单档位
       outputTokens: 240,
       date: '2026-12-04',
       timestamp: Date.parse('2026-12-04T09:05:00Z'),
-      speedArchive: { ttftSec: 2.6, streamingSec: 3.0, durationSec: 5.6, tps: 42.9, streamingTps: 80.0 }
+      speedArchive: {
+        ttftSec: 2.6,
+        streamingSec: 3.0,
+        durationSec: 5.6,
+        tps: 42.9,
+        streamingTps: 80.0
+      }
     }
   ];
 
@@ -808,10 +964,17 @@ test('5. 稀疏样本安全兜底（n=1 / n=2 / 缺失 contextTokens / 单档位
     cmp.setView(vid);
     const html = host.querySelector(`[data-spd-view="${vid}"]`)?.innerHTML || '';
     assert.ok(html.length > 0, `稀疏样本下视角 ${vid} 必须可正常渲染`);
-    assert.doesNotMatch(html, /\bNaN\b|\bInfinity\b/, `稀疏样本下视角 ${vid} 严禁出现 NaN / Infinity`);
+    assert.doesNotMatch(
+      html,
+      /\bNaN\b|\bInfinity\b/,
+      `稀疏样本下视角 ${vid} 严禁出现 NaN / Infinity`
+    );
   }
   cmp.setView('ctxscale');
-  assert.ok(host.querySelector('[data-spd-ctx-empty="true"]'), '无上下文体量字段时应展示无上下文分桶提示');
+  assert.ok(
+    host.querySelector('[data-spd-ctx-empty="true"]'),
+    '无上下文体量字段时应展示无上下文分桶提示'
+  );
   cmp.destroy();
 });
 
@@ -837,8 +1000,8 @@ test('6. 15 个以上模型（18 款）横向渲染无上限截断且调色板�
         ttftSec: Number((0.9 + (i % 7) * 0.6 + k * 0.15).toFixed(2)),
         streamingSec: Number((6 + (i % 5) * 1.4).toFixed(2)),
         durationSec: Number((7 + (i % 7) * 0.6 + (i % 5) * 1.4).toFixed(2)),
-        tps: Number((45 + (i * 5) % 85).toFixed(1)),
-        streamingTps: Number((62 + (i * 7) % 110).toFixed(1))
+        tps: Number((45 + ((i * 5) % 85)).toFixed(1)),
+        streamingTps: Number((62 + ((i * 7) % 110)).toFixed(1))
       });
     }
   }
@@ -891,7 +1054,9 @@ test('7. 生命周期与销毁清理零残留（crossover 全局监听与 waterf
   const baseWinListeners = dom.getWinListenerCount();
   assert.equal(baseWinListeners, 2, '初始化仅绑定 resize 与 keydown 两个全局监听');
   cmp.setView('crossover');
-  host.querySelector('[data-plot]').dispatchEvent({type:'pointerdown',clientX:280,button:0,pointerId:7});
+  host
+    .querySelector('[data-plot]')
+    .dispatchEvent({ type: 'pointerdown', clientX: 280, button: 0, pointerId: 7 });
   assert.equal(cmp.getActiveDiagnostics().hasCrossDragCleanup, true);
 
   cmp.openModelPicker();
@@ -942,9 +1107,20 @@ test('8. 静态合规扫描：三语文案零括号、零紫色字面量、零�
   };
   walk(speedCompareMod.SPEED_COMPARE_I18N);
 
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'model-speed-compare.js'), 'utf8');
-  assert.doesNotMatch(src, /#8b5cf6|#a855f7|#7c3aed|#9333ea|rgb\(\s*139\s*,\s*92\s*,\s*246\s*\)/i, '源码禁止出现紫色字面量');
-  assert.doesNotMatch(src, /https?:\/\/(?:cdn\.|unpkg\.|cdnjs\.|fonts\.googleapis)/i, '源码禁止引入外部 CDN');
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'model-speed-compare.js'),
+    'utf8'
+  );
+  assert.doesNotMatch(
+    src,
+    /#8b5cf6|#a855f7|#7c3aed|#9333ea|rgb\(\s*139\s*,\s*92\s*,\s*246\s*\)/i,
+    '源码禁止出现紫色字面量'
+  );
+  assert.doesNotMatch(
+    src,
+    /https?:\/\/(?:cdn\.|unpkg\.|cdnjs\.|fonts\.googleapis)/i,
+    '源码禁止引入外部 CDN'
+  );
 
   const { doc, win } = createRichMockDom();
   const host = doc.createElement('div');
@@ -990,24 +1166,124 @@ test('9. 异步账本加载回归：初始空记录挂载后 update(records) 自
 
 test('10. 严格本机来源过滤：保留本机桌面与本机 CLI，排除演示、远端、同步导入、他机与未知来源', () => {
   const mixed = [
-    { callId: 'loc-desk', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', outputTokens: 500, ttftSec: 1.2, streamingSec: 4.0, durationSec: 5.2, tps: 96.2, streamingTps: 125 },
-    { callId: 'loc-cli', source: 'cli', model: 'Gemini 4 Neon (Medium)', effort: 'Medium', date: '2026-12-05', outputTokens: 400, ttftSec: 0.9, streamingSec: 3.1, durationSec: 4.0, tps: 100, streamingTps: 129 },
-    { callId: 'loc-legacy-ok', model: 'Gemini 4 Neon (Low)', effort: 'Low', date: '2026-12-05', outputTokens: 300, cascadeId: '11111111-2222-3333-4444-555555555555', ttftSec: 0.6, streamingSec: 2.0, durationSec: 2.6, tps: 115.4, streamingTps: 150 },
-    { callId: 'bad-demo', source: 'desktop', isDemo: true, model: 'Demo X (High)', date: '2026-12-05', outputTokens: 500, ttftSec: 0.5, streamingTps: 200 },
-    { callId: 'bad-remote', source: 'desktop', isRemote: true, locationKind: 'remote', model: 'Remote Y (High)', date: '2026-12-05', outputTokens: 500, ttftSec: 0.5, streamingTps: 200 },
-    { callId: 'bad-sync', source: 'desktop', synced: true, syncSource: 'cloud', model: 'Synced Z (High)', date: '2026-12-05', outputTokens: 500, ttftSec: 0.5, streamingTps: 200 },
-    { callId: 'bad-import', source: 'desktop', imported: true, model: 'Imported W (High)', date: '2026-12-05', outputTokens: 500, ttftSec: 0.5, streamingTps: 200 },
-    { callId: 'bad-device', source: 'desktop', deviceId: 'other-pc-99', model: 'Other PC (High)', date: '2026-12-05', outputTokens: 500, ttftSec: 0.5, streamingTps: 200 },
-    { callId: 'bad-unverified', model: 'Unknown Source Model (High)', date: '2026-12-05', outputTokens: 500, ttftSec: 0.5, streamingTps: 200 }
+    {
+      callId: 'loc-desk',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 1.2,
+      streamingSec: 4.0,
+      durationSec: 5.2,
+      tps: 96.2,
+      streamingTps: 125
+    },
+    {
+      callId: 'loc-cli',
+      source: 'cli',
+      model: 'Gemini 4 Neon (Medium)',
+      effort: 'Medium',
+      date: '2026-12-05',
+      outputTokens: 400,
+      ttftSec: 0.9,
+      streamingSec: 3.1,
+      durationSec: 4.0,
+      tps: 100,
+      streamingTps: 129
+    },
+    {
+      callId: 'loc-legacy-ok',
+      model: 'Gemini 4 Neon (Low)',
+      effort: 'Low',
+      date: '2026-12-05',
+      outputTokens: 300,
+      cascadeId: '11111111-2222-3333-4444-555555555555',
+      ttftSec: 0.6,
+      streamingSec: 2.0,
+      durationSec: 2.6,
+      tps: 115.4,
+      streamingTps: 150
+    },
+    {
+      callId: 'bad-demo',
+      source: 'desktop',
+      isDemo: true,
+      model: 'Demo X (High)',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 0.5,
+      streamingTps: 200
+    },
+    {
+      callId: 'bad-remote',
+      source: 'desktop',
+      isRemote: true,
+      locationKind: 'remote',
+      model: 'Remote Y (High)',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 0.5,
+      streamingTps: 200
+    },
+    {
+      callId: 'bad-sync',
+      source: 'desktop',
+      synced: true,
+      syncSource: 'cloud',
+      model: 'Synced Z (High)',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 0.5,
+      streamingTps: 200
+    },
+    {
+      callId: 'bad-import',
+      source: 'desktop',
+      imported: true,
+      model: 'Imported W (High)',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 0.5,
+      streamingTps: 200
+    },
+    {
+      callId: 'bad-device',
+      source: 'desktop',
+      deviceId: 'other-pc-99',
+      model: 'Other PC (High)',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 0.5,
+      streamingTps: 200
+    },
+    {
+      callId: 'bad-unverified',
+      model: 'Unknown Source Model (High)',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 0.5,
+      streamingTps: 200
+    }
   ];
 
-  const collected = speedCompareMod.collectSpeedLedgerRecords({ samples: mixed }, { localDeviceId: 'my-pc-01' });
+  const collected = speedCompareMod.collectSpeedLedgerRecords(
+    { samples: mixed },
+    { localDeviceId: 'my-pc-01' }
+  );
   assert.equal(collected.length, 3, '仅允许 3 条可核实本机记录进入');
-  assert.equal(collected._collectStats.excludedNonLocalCount, 6, '应准确排除 6 条非本机或无法核实来源记录');
+  assert.equal(
+    collected._collectStats.excludedNonLocalCount,
+    6,
+    '应准确排除 6 条非本机或无法核实来源记录'
+  );
   assert.equal(collected._collectStats.desktopCount, 2);
   assert.equal(collected._collectStats.cliCount, 1);
 
-  const pool = speedCompareMod.filterAndBuildModelPool(collected, { dateRange: 'all', todayStr: '2026-12-05' });
+  const pool = speedCompareMod.filterAndBuildModelPool(collected, {
+    dateRange: 'all',
+    todayStr: '2026-12-05'
+  });
   assert.equal(pool.meta.excludedNonLocalCount, 6);
   assert.equal(pool.meta.filteredDesktopCount, 2);
   assert.equal(pool.meta.filteredCliCount, 1);
@@ -1017,15 +1293,73 @@ test('11. 跨来源四级去重（samples + speedRecords + recentRequestLogs 同
   const ts = Date.parse('2026-12-05T03:10:00Z');
   const sources = {
     samples: [
-      { callId: 'req-001', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', timestamp: ts, inputTokens: 1000, outputTokens: 600, tps: 100, durationSec: 6.0 },
-      { responseId: 'resp-002', source: 'desktop', cascadeId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', stepIndex: 4, model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', timestamp: ts + 60000, inputTokens: 1200, outputTokens: 800, ttftSec: 2.0 }
+      {
+        callId: 'req-001',
+        source: 'desktop',
+        model: 'Gemini 4 Neon (High)',
+        effort: 'High',
+        date: '2026-12-05',
+        timestamp: ts,
+        inputTokens: 1000,
+        outputTokens: 600,
+        tps: 100,
+        durationSec: 6.0
+      },
+      {
+        responseId: 'resp-002',
+        source: 'desktop',
+        cascadeId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        stepIndex: 4,
+        model: 'Gemini 4 Neon (High)',
+        effort: 'High',
+        date: '2026-12-05',
+        timestamp: ts + 60000,
+        inputTokens: 1200,
+        outputTokens: 800,
+        ttftSec: 2.0
+      }
     ],
     speedRecords: [
-      { callId: 'req-001', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', timestamp: ts, inputTokens: 1000, outputTokens: 600, ttftSec: 1.0, streamingSec: 5.0, streamingTps: 120 },
-      { source: 'desktop', cascadeId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', stepIndex: 4, model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', timestamp: ts + 60000, inputTokens: 1200, outputTokens: 800, streamingSec: 4.0, streamingTps: 200, durationSec: 6.0, tps: 133.3 }
+      {
+        callId: 'req-001',
+        source: 'desktop',
+        model: 'Gemini 4 Neon (High)',
+        effort: 'High',
+        date: '2026-12-05',
+        timestamp: ts,
+        inputTokens: 1000,
+        outputTokens: 600,
+        ttftSec: 1.0,
+        streamingSec: 5.0,
+        streamingTps: 120
+      },
+      {
+        source: 'desktop',
+        cascadeId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        stepIndex: 4,
+        model: 'Gemini 4 Neon (High)',
+        effort: 'High',
+        date: '2026-12-05',
+        timestamp: ts + 60000,
+        inputTokens: 1200,
+        outputTokens: 800,
+        streamingSec: 4.0,
+        streamingTps: 200,
+        durationSec: 6.0,
+        tps: 133.3
+      }
     ],
     recentRequestLogs: [
-      { source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', timestamp: ts + 1000, inputTokens: 1000, outputTokens: 600, tps: 100 }
+      {
+        source: 'desktop',
+        model: 'Gemini 4 Neon (High)',
+        effort: 'High',
+        date: '2026-12-05',
+        timestamp: ts + 1000,
+        inputTokens: 1000,
+        outputTokens: 600,
+        tps: 100
+      }
     ]
   };
 
@@ -1040,16 +1374,51 @@ test('11. 跨来源四级去重（samples + speedRecords + recentRequestLogs 同
 
 test('12. 缺失值按指标排除、保留实测 0 秒、整体与流式速率不互填、独立样本数准确重算', () => {
   const records = speedCompareMod.collectSpeedLedgerRecords([
-    { callId: 'm1', source: 'desktop', model: 'Alpha 1 (High)', effort: 'High', date: '2026-12-05', outputTokens: 500, ttftSec: 0, streamingTps: 100 },
-    { callId: 'm2', source: 'desktop', model: 'Alpha 1 (High)', effort: 'High', date: '2026-12-05', outputTokens: 500, durationSec: 5.0, tps: 100, streamingTps: 140 },
-    { callId: 'm3', source: 'desktop', model: 'Alpha 1 (High)', effort: 'High', date: '2026-12-05', outputTokens: 500, ttftSec: 2.0, tps: 50 }
+    {
+      callId: 'm1',
+      source: 'desktop',
+      model: 'Alpha 1 (High)',
+      effort: 'High',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 0,
+      streamingTps: 100
+    },
+    {
+      callId: 'm2',
+      source: 'desktop',
+      model: 'Alpha 1 (High)',
+      effort: 'High',
+      date: '2026-12-05',
+      outputTokens: 500,
+      durationSec: 5.0,
+      tps: 100,
+      streamingTps: 140
+    },
+    {
+      callId: 'm3',
+      source: 'desktop',
+      model: 'Alpha 1 (High)',
+      effort: 'High',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 2.0,
+      tps: 50
+    }
   ]);
 
   assert.equal(records[0].ttftSec, 0, '合法实测 0 秒必须保留为 0');
   assert.equal(records[1].ttftSec, null, '缺失 ttftSec 必须保持为 null，严禁捏造或当 0');
-  assert.equal(records[2].streamingTps, null, '缺失 streamingTps 且无法推导 streamingSec 时严禁用端到端 tps 回填');
+  assert.equal(
+    records[2].streamingTps,
+    null,
+    '缺失 streamingTps 且无法推导 streamingSec 时严禁用端到端 tps 回填'
+  );
 
-  const pool = speedCompareMod.filterAndBuildModelPool(records, { dateRange: 'all', todayStr: '2026-12-05' });
+  const pool = speedCompareMod.filterAndBuildModelPool(records, {
+    dateRange: 'all',
+    todayStr: '2026-12-05'
+  });
   const m = pool.models[0];
   const stStream = speedCompareMod.computeModelStats(m, 'streaming');
   const stE2e = speedCompareMod.computeModelStats(m, 'e2e');
@@ -1080,7 +1449,11 @@ test('13. 全量时间预设（今天/近7天/上周/近14天/使用至今/自�
   const rAll = speedCompareMod.resolveDatePresetRange('all', '2026-12-05', '2026-10-20');
   assert.deepEqual(rAll, { preset: 'all', start: '2026-10-20', end: '2026-12-05' });
 
-  const rSunLastWeek = speedCompareMod.resolveDatePresetRange('lastWeek', '2026-12-06', '2026-10-20');
+  const rSunLastWeek = speedCompareMod.resolveDatePresetRange(
+    'lastWeek',
+    '2026-12-06',
+    '2026-10-20'
+  );
   assert.deepEqual(rSunLastWeek, { preset: 'lastWeek', start: '2026-11-23', end: '2026-11-29' });
 
   const { doc, win } = createRichMockDom();
@@ -1088,9 +1461,39 @@ test('13. 全量时间预设（今天/近7天/上周/近14天/使用至今/自�
   doc.body.appendChild(host);
   const syncedChanges = [];
   const samples = [
-    { callId: 'd-today', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', outputTokens: 500, ttftSec: 1.0, streamingTps: 150, tps: 110 },
-    { callId: 'd-lastwk', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-11-25', outputTokens: 500, ttftSec: 1.5, streamingTps: 130, tps: 95 },
-    { callId: 'd-old', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-10-22', outputTokens: 500, ttftSec: 2.0, streamingTps: 110, tps: 80 }
+    {
+      callId: 'd-today',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 1.0,
+      streamingTps: 150,
+      tps: 110
+    },
+    {
+      callId: 'd-lastwk',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-11-25',
+      outputTokens: 500,
+      ttftSec: 1.5,
+      streamingTps: 130,
+      tps: 95
+    },
+    {
+      callId: 'd-old',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-10-22',
+      outputTokens: 500,
+      ttftSec: 2.0,
+      streamingTps: 110,
+      tps: 80
+    }
   ];
   const cmp = speedCompareMod.mount(host, {
     document: doc,
@@ -1128,9 +1531,39 @@ test('14. 双柄日期滑条拖动与键盘操作、只读指标条巡检与横�
   const host = doc.createElement('div');
   doc.body.appendChild(host);
   const samples = [
-    { callId: 's1', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-01', outputTokens: 500, ttftSec: 1.2, streamingTps: 140, tps: 100 },
-    { callId: 's2', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-03', outputTokens: 500, ttftSec: 1.1, streamingTps: 150, tps: 110 },
-    { callId: 's3', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', outputTokens: 500, ttftSec: 1.0, streamingTps: 160, tps: 120 }
+    {
+      callId: 's1',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-01',
+      outputTokens: 500,
+      ttftSec: 1.2,
+      streamingTps: 140,
+      tps: 100
+    },
+    {
+      callId: 's2',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-03',
+      outputTokens: 500,
+      ttftSec: 1.1,
+      streamingTps: 150,
+      tps: 110
+    },
+    {
+      callId: 's3',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 1.0,
+      streamingTps: 160,
+      tps: 120
+    }
   ];
   const cmp = speedCompareMod.mount(host, {
     document: doc,
@@ -1173,17 +1606,77 @@ test('15. 分档标识（低/中/高/超高/默认/档位未知）、真实变�
   assert.equal(speedCompareMod.normalizeEffortKey('default', 'Model A'), 'default');
   assert.equal(speedCompareMod.normalizeEffortKey('', 'Legacy Model Without Tier'), 'unknown');
 
-  const orchIdent = speedCompareMod.normalizeModelIdentity({ model: 'Gemini 4 Hydrogen (Orchestrator)' });
+  const orchIdent = speedCompareMod.normalizeModelIdentity({
+    model: 'Gemini 4 Hydrogen (Orchestrator)'
+  });
   assert.equal(orchIdent.variant, 'Orchestrator', '非档位括号变体 Orchestrator 必须保留');
   assert.equal(orchIdent.tierKey, 'unknown', '未指定档位时应标 unknown（档位未知）');
 
   const records = speedCompareMod.collectSpeedLedgerRecords([
-    { callId: 't-low', source: 'desktop', model: 'Gemini 4 Neon (Low)', effort: 'Low', date: '2026-12-05', outputTokens: 500, ttftSec: 0.7, streamingTps: 190, tps: 150 },
-    { callId: 't-med', source: 'desktop', model: 'Gemini 4 Neon (Medium)', effort: 'Medium', date: '2026-12-05', outputTokens: 500, ttftSec: 1.2, streamingTps: 165, tps: 120 },
-    { callId: 't-high', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', outputTokens: 500, ttftSec: 2.4, streamingTps: 145, tps: 95 },
-    { callId: 't-xhigh', source: 'desktop', model: 'Gemini 4 Neon (超高)', date: '2026-12-05', outputTokens: 500, ttftSec: 4.5, streamingTps: 130, tps: 75 },
-    { callId: 't-def', source: 'desktop', model: 'Claude Opus 5.5', effort: 'default', date: '2026-12-05', outputTokens: 500, ttftSec: 1.8, streamingTps: 90, tps: 70 },
-    { callId: 't-unk', source: 'desktop', model: 'Gemini 4 Argon Trial', date: '2026-12-05', outputTokens: 500, ttftSec: 1.1, streamingTps: 120, tps: 90 }
+    {
+      callId: 't-low',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (Low)',
+      effort: 'Low',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 0.7,
+      streamingTps: 190,
+      tps: 150
+    },
+    {
+      callId: 't-med',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (Medium)',
+      effort: 'Medium',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 1.2,
+      streamingTps: 165,
+      tps: 120
+    },
+    {
+      callId: 't-high',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 2.4,
+      streamingTps: 145,
+      tps: 95
+    },
+    {
+      callId: 't-xhigh',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (超高)',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 4.5,
+      streamingTps: 130,
+      tps: 75
+    },
+    {
+      callId: 't-def',
+      source: 'desktop',
+      model: 'Claude Opus 5.5',
+      effort: 'default',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 1.8,
+      streamingTps: 90,
+      tps: 70
+    },
+    {
+      callId: 't-unk',
+      source: 'desktop',
+      model: 'Gemini 4 Argon Trial',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 1.1,
+      streamingTps: 120,
+      tps: 90
+    }
   ]);
 
   const { doc, win } = createRichMockDom();
@@ -1202,8 +1695,16 @@ test('15. 分档标识（低/中/高/超高/默认/档位未知）、真实变�
   assert.ok(picker, '必须弹出分组模型选择器');
   const neonGroup = picker.querySelector('[data-spd-picker-group="gemini-4-neon"]');
   assert.ok(neonGroup, 'Gemini 4 Neon 应合并为同一分组');
-  assert.equal(neonGroup.querySelectorAll('[data-spd-picker-act="toggle-tier"]').length, 4, 'Gemini 4 Neon 组内应并排展示低/中/高/超高 4 个独立档位');
-  assert.ok(picker.textContent.includes('超高') && picker.textContent.includes('默认') && picker.textContent.includes('档位未知'));
+  assert.equal(
+    neonGroup.querySelectorAll('[data-spd-picker-act="toggle-tier"]').length,
+    4,
+    'Gemini 4 Neon 组内应并排展示低/中/高/超高 4 个独立档位'
+  );
+  assert.ok(
+    picker.textContent.includes('超高') &&
+      picker.textContent.includes('默认') &&
+      picker.textContent.includes('档位未知')
+  );
 
   cmp.applyPreset('clear');
   cmp.openModelPicker();
@@ -1211,11 +1712,21 @@ test('15. 分档标识（低/中/高/超高/默认/档位未知）、真实变�
   p2.querySelector('[data-spd-picker-act="toggle-tier"][data-id="gemini-4-neon::xhigh"]').click();
   assert.equal(cmp.hasOpenPopover(), true, '勾选一个档位后弹层应保持打开支持连续多选');
   assert.deepEqual(cmp.getState().selectedIds, ['gemini-4-neon::xhigh']);
-  doc.body.querySelector('[data-spd-picker-act="toggle-tier"][data-id="claude-opus-5.5::default"]').click();
-  assert.deepEqual(cmp.getState().selectedIds, ['gemini-4-neon::xhigh', 'claude-opus-5.5::default']);
+  doc.body
+    .querySelector('[data-spd-picker-act="toggle-tier"][data-id="claude-opus-5.5::default"]')
+    .click();
+  assert.deepEqual(cmp.getState().selectedIds, [
+    'gemini-4-neon::xhigh',
+    'claude-opus-5.5::default'
+  ]);
 
-  doc.body.querySelector('[data-spd-picker-act="select-group-sampled"][data-group="gemini-4-neon"]').click();
-  assert.equal(cmp.getState().selectedIds.filter((id) => id.startsWith('gemini-4-neon::')).length, 4);
+  doc.body
+    .querySelector('[data-spd-picker-act="select-group-sampled"][data-group="gemini-4-neon"]')
+    .click();
+  assert.equal(
+    cmp.getState().selectedIds.filter((id) => id.startsWith('gemini-4-neon::')).length,
+    4
+  );
 
   const md = cmp.exportMarkdown();
   assert.ok(md.includes('Gemini 4 Neon · 超高') && md.includes('Claude Opus 5.5 · 默认'));
@@ -1259,7 +1770,11 @@ test('16. 插件标准下拉样式对齐（零原生 select、复用 ag-ph-selec
   assert.ok(doc.body.querySelector('[data-spd-select-menu="true"]'));
   cmp.dispose();
   cmp.dispose();
-  assert.equal(doc.body.querySelector('[data-spd-select-menu="true"]'), null, 'dispose 后浮层必须 100% 清理');
+  assert.equal(
+    doc.body.querySelector('[data-spd-select-menu="true"]'),
+    null,
+    'dispose 后浮层必须 100% 清理'
+  );
   assert.equal(dom.getWinListenerCount(), 0, 'dispose 后全局监听必须归零');
 });
 
@@ -1267,15 +1782,110 @@ test('17. 真实 API callId 同步骤不误并、responseId 交叉去重、429 �
   const ts = Date.parse('2026-12-01T04:00:00Z');
   const collected = speedCompareMod.collectSpeedLedgerRecords({
     speedRecords: [
-      { callId: 'realApiCallAAA', source: 'desktop', cascadeId: '11111111-2222-3333-4444-555555555555', stepIndex: 10, model: 'Gemini 4 Hydrogen (High)', effort: 'High', date: '2026-12-01', timestamp: ts, inputTokens: 1000, outputTokens: 800, durationSec: 8.0, ttftSec: 4.0, streamingSec: 4.0, tps: 100, streamingTps: 200, status: 'final' },
-      { callId: 'realApiCallBBB', source: 'desktop', cascadeId: '11111111-2222-3333-4444-555555555555', stepIndex: 10, model: 'Gemini 4 Hydrogen (High)', effort: 'High', date: '2026-12-01', timestamp: ts + 1000, inputTokens: 1000, outputTokens: 800, durationSec: 6.0, ttftSec: 2.0, streamingSec: 4.0, tps: 133.3, streamingTps: 300, status: 'final' },
-      { callId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee#20', responseId: 'respCrossMatch999', source: 'desktop', cascadeId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', stepIndex: 20, model: 'Gemini 4 Hydrogen (High)', effort: 'High', date: '2026-12-01', timestamp: ts + 5000, inputTokens: 500, outputTokens: 400, durationSec: 5.0, ttftSec: 3.0, streamingSec: 2.0, tps: 80, streamingTps: 200, status: 'final' },
-      { callId: 'respCrossMatch999', source: 'desktop', cascadeId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', stepIndex: 20, model: 'Gemini 4 Hydrogen (High)', effort: 'High', date: '2026-12-01', timestamp: ts + 5000, inputTokens: 500, outputTokens: 400, durationSec: 5.0, ttftSec: 3.0, streamingSec: 2.0, tps: 80, streamingTps: 200, status: 'final' },
-      { callId: '99999999-8888-7777-6666-555555555555#0', source: 'desktop', model: 'Gemini 4 Hydrogen (High)', effort: 'High', date: '2026-12-01', timestamp: ts + 9000, inputTokens: 0, outputTokens: 0, ttftSec: 0, isEstimated: true, status: 'final' }
+      {
+        callId: 'realApiCallAAA',
+        source: 'desktop',
+        cascadeId: '11111111-2222-3333-4444-555555555555',
+        stepIndex: 10,
+        model: 'Gemini 4 Hydrogen (High)',
+        effort: 'High',
+        date: '2026-12-01',
+        timestamp: ts,
+        inputTokens: 1000,
+        outputTokens: 800,
+        durationSec: 8.0,
+        ttftSec: 4.0,
+        streamingSec: 4.0,
+        tps: 100,
+        streamingTps: 200,
+        status: 'final'
+      },
+      {
+        callId: 'realApiCallBBB',
+        source: 'desktop',
+        cascadeId: '11111111-2222-3333-4444-555555555555',
+        stepIndex: 10,
+        model: 'Gemini 4 Hydrogen (High)',
+        effort: 'High',
+        date: '2026-12-01',
+        timestamp: ts + 1000,
+        inputTokens: 1000,
+        outputTokens: 800,
+        durationSec: 6.0,
+        ttftSec: 2.0,
+        streamingSec: 4.0,
+        tps: 133.3,
+        streamingTps: 300,
+        status: 'final'
+      },
+      {
+        callId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee#20',
+        responseId: 'respCrossMatch999',
+        source: 'desktop',
+        cascadeId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        stepIndex: 20,
+        model: 'Gemini 4 Hydrogen (High)',
+        effort: 'High',
+        date: '2026-12-01',
+        timestamp: ts + 5000,
+        inputTokens: 500,
+        outputTokens: 400,
+        durationSec: 5.0,
+        ttftSec: 3.0,
+        streamingSec: 2.0,
+        tps: 80,
+        streamingTps: 200,
+        status: 'final'
+      },
+      {
+        callId: 'respCrossMatch999',
+        source: 'desktop',
+        cascadeId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        stepIndex: 20,
+        model: 'Gemini 4 Hydrogen (High)',
+        effort: 'High',
+        date: '2026-12-01',
+        timestamp: ts + 5000,
+        inputTokens: 500,
+        outputTokens: 400,
+        durationSec: 5.0,
+        ttftSec: 3.0,
+        streamingSec: 2.0,
+        tps: 80,
+        streamingTps: 200,
+        status: 'final'
+      },
+      {
+        callId: '99999999-8888-7777-6666-555555555555#0',
+        source: 'desktop',
+        model: 'Gemini 4 Hydrogen (High)',
+        effort: 'High',
+        date: '2026-12-01',
+        timestamp: ts + 9000,
+        inputTokens: 0,
+        outputTokens: 0,
+        ttftSec: 0,
+        isEstimated: true,
+        status: 'final'
+      }
     ],
     missingCallBuckets: [
-      { date: '2026-12-01', source: 'desktop', accountScopeKey: 'unattributed', model: 'Gemini 4 Hydrogen (High)', effort: 'High', count: 5 },
-      { date: '2026-11-01', source: 'desktop', accountScopeKey: 'unattributed', model: 'Gemini 4 Hydrogen (High)', effort: 'High', count: 7 }
+      {
+        date: '2026-12-01',
+        source: 'desktop',
+        accountScopeKey: 'unattributed',
+        model: 'Gemini 4 Hydrogen (High)',
+        effort: 'High',
+        count: 5
+      },
+      {
+        date: '2026-11-01',
+        source: 'desktop',
+        accountScopeKey: 'unattributed',
+        model: 'Gemini 4 Hydrogen (High)',
+        effort: 'High',
+        count: 7
+      }
     ]
   });
 
@@ -1304,9 +1914,39 @@ test('18. 单主卡片与日期滑块拖动节流松手重算', () => {
   const host = doc.createElement('div');
   doc.body.appendChild(host);
   const samples = [
-    { callId: 's1', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-01', outputTokens: 500, ttftSec: 1.2, streamingTps: 140, tps: 100 },
-    { callId: 's2', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-03', outputTokens: 500, ttftSec: 1.1, streamingTps: 150, tps: 110 },
-    { callId: 's3', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-05', outputTokens: 500, ttftSec: 1.0, streamingTps: 160, tps: 120 }
+    {
+      callId: 's1',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-01',
+      outputTokens: 500,
+      ttftSec: 1.2,
+      streamingTps: 140,
+      tps: 100
+    },
+    {
+      callId: 's2',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-03',
+      outputTokens: 500,
+      ttftSec: 1.1,
+      streamingTps: 150,
+      tps: 110
+    },
+    {
+      callId: 's3',
+      source: 'desktop',
+      model: 'Gemini 4 Neon (High)',
+      effort: 'High',
+      date: '2026-12-05',
+      outputTokens: 500,
+      ttftSec: 1.0,
+      streamingTps: 160,
+      tps: 120
+    }
   ];
   let filterCommits = 0;
   const cmp = speedCompareMod.mount(host, {
@@ -1315,19 +1955,26 @@ test('18. 单主卡片与日期滑块拖动节流松手重算', () => {
     lang: 'zh-CN',
     records: samples,
     filters: { dateRange: 'all', todayStr: '2026-12-05' },
-    onDateFilterChange: () => { filterCommits += 1; }
+    onDateFilterChange: () => {
+      filterCommits += 1;
+    }
   });
 
   const rootEl = host.querySelector('[data-ag-model-speed-compare="true"]');
-  assert.equal(rootEl.querySelectorAll('[data-stage-view]').length,8);
+  assert.equal(rootEl.querySelectorAll('[data-stage-view]').length, 8);
   const layers = Array.from(rootEl.children);
-  ['date-bar','dock','stage-card'].forEach((part,i)=>assert.equal(layers[i].getAttribute('data-spd-'+part),'true'));
+  ['date-bar', 'dock', 'stage-card'].forEach((part, i) =>
+    assert.equal(layers[i].getAttribute('data-spd-' + part), 'true')
+  );
   assert.equal(rootEl.querySelector('[data-spd-deep-shell]'), null);
   assert.ok(layers[2].querySelector('[data-spd-hero]'));
 
   const hEnd = host.querySelector('[data-spd-date-handle="end"]');
   const fillEl = host.querySelector('[data-spd-date-fill="true"]');
-  assert.ok(String(fillEl.style.transform || '').includes('translate3d'), '日期填充条必须使用 GPU transform 定位');
+  assert.ok(
+    String(fillEl.style.transform || '').includes('translate3d'),
+    '日期填充条必须使用 GPU transform 定位'
+  );
   hEnd.dispatchEvent({ type: 'pointerdown', clientX: 1200, button: 0, pointerId: 1 });
   win.dispatchEvent({ type: 'pointermove', clientX: 900, pointerId: 1 });
   win.dispatchEvent({ type: 'pointermove', clientX: 600, pointerId: 1 });
@@ -1357,8 +2004,28 @@ test('model-speed-compare: uses data-native-scrollbar 4px gutter + wheel scroll 
     globalThis.AGHStripNav = realHStripNav;
 
     const samples = [
-      { callId: 's1', source: 'desktop', model: 'Gemini 4 Neon (High)', effort: 'High', date: '2026-12-01', outputTokens: 500, ttftSec: 1.2, streamingTps: 140, tps: 100 },
-      { callId: 's2', source: 'desktop', model: 'Gemini 4 Carbon (Medium)', effort: 'Medium', date: '2026-12-03', outputTokens: 500, ttftSec: 1.1, streamingTps: 150, tps: 110 }
+      {
+        callId: 's1',
+        source: 'desktop',
+        model: 'Gemini 4 Neon (High)',
+        effort: 'High',
+        date: '2026-12-01',
+        outputTokens: 500,
+        ttftSec: 1.2,
+        streamingTps: 140,
+        tps: 100
+      },
+      {
+        callId: 's2',
+        source: 'desktop',
+        model: 'Gemini 4 Carbon (Medium)',
+        effort: 'Medium',
+        date: '2026-12-03',
+        outputTokens: 500,
+        ttftSec: 1.1,
+        streamingTps: 150,
+        tps: 110
+      }
     ];
     const cmp = speedCompareMod.mount(host, {
       document: doc,
@@ -1370,16 +2037,53 @@ test('model-speed-compare: uses data-native-scrollbar 4px gutter + wheel scroll 
 
     const chipsEl = host.querySelector('[data-spd-chips="true"]');
     const datePresetsEl = host.querySelector('[data-spd-date-presets="true"]');
-    assert.ok(chipsEl && chipsEl.getAttribute('data-native-scrollbar') === 'true', '[data-spd-chips] must carry data-native-scrollbar="true"');
-    assert.ok(datePresetsEl && datePresetsEl.getAttribute('data-native-scrollbar') === 'true', '[data-spd-date-presets] must carry data-native-scrollbar="true"');
-    assert.equal(chipsEl.classList.contains('scrollbar-none'), false, '[data-spd-chips] must NOT hide scrollbar via scrollbar-none');
-    assert.equal(datePresetsEl.classList.contains('scrollbar-none'), false, '[data-spd-date-presets] must NOT hide scrollbar via scrollbar-none');
-    assert.equal(chipsEl.classList.contains('ag-hstrip-scroller'), false, '[data-spd-chips] must NOT be wrapped by AGHStripNav');
-    assert.equal(datePresetsEl.classList.contains('ag-hstrip-scroller'), false, '[data-spd-date-presets] must NOT be wrapped by AGHStripNav');
-    assert.equal(chipsEl.parentElement.classList.contains('ag-hstrip-box'), false, '[data-spd-chips] must NOT be wrapped in .ag-hstrip-box');
-    assert.equal(datePresetsEl.parentElement.classList.contains('ag-hstrip-box'), false, '[data-spd-date-presets] must NOT be wrapped in .ag-hstrip-box');
-    assert.ok(datePresetsEl.querySelector('.ag-spd-seg-indicator'), '[data-spd-date-presets] must retain .ag-spd-seg-indicator');
-    assert.equal(cmp.getActiveDiagnostics().stripCleanupCount, 2, 'initial leaderboard mount tracks exactly 2 strips');
+    assert.ok(
+      chipsEl && chipsEl.getAttribute('data-native-scrollbar') === 'true',
+      '[data-spd-chips] must carry data-native-scrollbar="true"'
+    );
+    assert.ok(
+      datePresetsEl && datePresetsEl.getAttribute('data-native-scrollbar') === 'true',
+      '[data-spd-date-presets] must carry data-native-scrollbar="true"'
+    );
+    assert.equal(
+      chipsEl.classList.contains('scrollbar-none'),
+      false,
+      '[data-spd-chips] must NOT hide scrollbar via scrollbar-none'
+    );
+    assert.equal(
+      datePresetsEl.classList.contains('scrollbar-none'),
+      false,
+      '[data-spd-date-presets] must NOT hide scrollbar via scrollbar-none'
+    );
+    assert.equal(
+      chipsEl.classList.contains('ag-hstrip-scroller'),
+      false,
+      '[data-spd-chips] must NOT be wrapped by AGHStripNav'
+    );
+    assert.equal(
+      datePresetsEl.classList.contains('ag-hstrip-scroller'),
+      false,
+      '[data-spd-date-presets] must NOT be wrapped by AGHStripNav'
+    );
+    assert.equal(
+      chipsEl.parentElement.classList.contains('ag-hstrip-box'),
+      false,
+      '[data-spd-chips] must NOT be wrapped in .ag-hstrip-box'
+    );
+    assert.equal(
+      datePresetsEl.parentElement.classList.contains('ag-hstrip-box'),
+      false,
+      '[data-spd-date-presets] must NOT be wrapped in .ag-hstrip-box'
+    );
+    assert.ok(
+      datePresetsEl.querySelector('.ag-spd-seg-indicator'),
+      '[data-spd-date-presets] must retain .ag-spd-seg-indicator'
+    );
+    assert.equal(
+      cmp.getActiveDiagnostics().stripCleanupCount,
+      2,
+      'initial leaderboard mount tracks exactly 2 strips'
+    );
 
     chipsEl.scrollWidth = 1800;
     chipsEl.clientWidth = 800;
@@ -1387,14 +2091,42 @@ test('model-speed-compare: uses data-native-scrollbar 4px gutter + wheel scroll 
     chipsEl.dispatchEvent({ type: 'pointerdown', pointerType: 'mouse', button: 0, clientX: 240 });
     win.dispatchEvent({ type: 'pointermove', clientX: 80 });
     win.dispatchEvent({ type: 'pointerup' });
-    assert.equal(chipsEl.scrollLeft, 180, 'original bindDragScrollStrip pointer drag must pan scrollLeft by delta');
+    assert.equal(
+      chipsEl.scrollLeft,
+      180,
+      'original bindDragScrollStrip pointer drag must pan scrollLeft by delta'
+    );
 
     let wheelPrevented = false;
-    chipsEl.dispatchEvent({ type: 'wheel', deltaY: 60, deltaX: 0, ctrlKey: false, metaKey: false, preventDefault() { wheelPrevented = true; }, stopPropagation() {} });
-    assert.equal(wheelPrevented, true, 'non-Ctrl wheel on overflowing strip must scroll horizontally');
+    chipsEl.dispatchEvent({
+      type: 'wheel',
+      deltaY: 60,
+      deltaX: 0,
+      ctrlKey: false,
+      metaKey: false,
+      preventDefault() {
+        wheelPrevented = true;
+      },
+      stopPropagation() {}
+    });
+    assert.equal(
+      wheelPrevented,
+      true,
+      'non-Ctrl wheel on overflowing strip must scroll horizontally'
+    );
     assert.equal(chipsEl.scrollLeft, 240);
     let ctrlPrevented = false;
-    chipsEl.dispatchEvent({ type: 'wheel', deltaY: 60, deltaX: 0, ctrlKey: true, metaKey: false, preventDefault() { ctrlPrevented = true; }, stopPropagation() {} });
+    chipsEl.dispatchEvent({
+      type: 'wheel',
+      deltaY: 60,
+      deltaX: 0,
+      ctrlKey: true,
+      metaKey: false,
+      preventDefault() {
+        ctrlPrevented = true;
+      },
+      stopPropagation() {}
+    });
     assert.equal(ctrlPrevented, false, 'Ctrl+wheel must not be hijacked');
     assert.equal(chipsEl.scrollLeft, 240);
 
@@ -1402,24 +2134,64 @@ test('model-speed-compare: uses data-native-scrollbar 4px gutter + wheel scroll 
     const dateParentBefore = datePresetsEl.parentElement;
     cmp.setView('matrix');
 
-    assert.equal(host.querySelector('[data-spd-chips="true"]'), chipsEl, 'chips strip node must remain live across setView');
-    assert.equal(chipsEl.parentElement, chipsParentBefore, 'live chips strip parent must stay untouched on setView');
+    assert.equal(
+      host.querySelector('[data-spd-chips="true"]'),
+      chipsEl,
+      'chips strip node must remain live across setView'
+    );
+    assert.equal(
+      chipsEl.parentElement,
+      chipsParentBefore,
+      'live chips strip parent must stay untouched on setView'
+    );
     assert.equal(chipsEl.scrollLeft, 240, 'scrollLeft must be preserved across view switches');
-    assert.equal(datePresetsEl.parentElement, dateParentBefore, 'live date preset strip parent must stay untouched on setView');
+    assert.equal(
+      datePresetsEl.parentElement,
+      dateParentBefore,
+      'live date preset strip parent must stay untouched on setView'
+    );
 
     const allStripsInMatrix = Array.from(host.querySelectorAll('[data-spd-hstrip]'));
-    assert.equal(allStripsInMatrix.length, 3, 'matrix view should have date presets, chips, and matrix strips');
+    assert.equal(
+      allStripsInMatrix.length,
+      3,
+      'matrix view should have date presets, chips, and matrix strips'
+    );
     for (const s of allStripsInMatrix) {
-      assert.equal(s.getAttribute('data-native-scrollbar'), 'true', 'every [data-spd-hstrip] must carry data-native-scrollbar="true"');
-      assert.equal(s.classList.contains('scrollbar-none'), false, 'no [data-spd-hstrip] should hide scrollbar via scrollbar-none');
-      assert.equal(s.parentElement.classList.contains('ag-hstrip-box'), false, 'no [data-spd-hstrip] should be wrapped in .ag-hstrip-box');
+      assert.equal(
+        s.getAttribute('data-native-scrollbar'),
+        'true',
+        'every [data-spd-hstrip] must carry data-native-scrollbar="true"'
+      );
+      assert.equal(
+        s.classList.contains('scrollbar-none'),
+        false,
+        'no [data-spd-hstrip] should hide scrollbar via scrollbar-none'
+      );
+      assert.equal(
+        s.parentElement.classList.contains('ag-hstrip-box'),
+        false,
+        'no [data-spd-hstrip] should be wrapped in .ag-hstrip-box'
+      );
     }
-    assert.equal(cmp.getActiveDiagnostics().stripCleanupCount, 3, 'matrix view tracks exactly 3 strips');
+    assert.equal(
+      cmp.getActiveDiagnostics().stripCleanupCount,
+      3,
+      'matrix view tracks exactly 3 strips'
+    );
 
     cmp.setView('leaderboard');
-    assert.equal(cmp.getActiveDiagnostics().stripCleanupCount, 2, 'leaving matrix view must prune detached matrix strip immediately');
+    assert.equal(
+      cmp.getActiveDiagnostics().stripCleanupCount,
+      2,
+      'leaving matrix view must prune detached matrix strip immediately'
+    );
     cmp.setRateMode('e2e');
-    assert.equal(cmp.getActiveDiagnostics().stripCleanupCount, 2, 'dock re-render must prune replaced chips strip and stay bounded at 2');
+    assert.equal(
+      cmp.getActiveDiagnostics().stripCleanupCount,
+      2,
+      'dock re-render must prune replaced chips strip and stay bounded at 2'
+    );
 
     cmp.destroy();
     assert.equal(cmp.getActiveDiagnostics().stripCleanupCount, 0);

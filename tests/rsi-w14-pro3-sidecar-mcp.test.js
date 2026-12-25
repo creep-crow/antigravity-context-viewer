@@ -42,25 +42,32 @@ function parseContentLengthFrames(rawText) {
 function fetchLocalJson(port, reqPath, { method = 'GET', body = null, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
     const payload = body !== null ? JSON.stringify(body) : null;
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: reqPath,
-      method,
-      headers: {
-        ...(payload !== null ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } : {}),
-        ...headers
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: reqPath,
+        method,
+        headers: {
+          ...(payload !== null
+            ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
+            : {}),
+          ...headers
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try {
+            json = JSON.parse(text);
+          } catch {}
+          resolve({ status: res.statusCode, headers: res.headers, text, json });
+        });
       }
-    }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
-        let json = null;
-        try { json = JSON.parse(text); } catch { }
-        resolve({ status: res.statusCode, headers: res.headers, text, json });
-      });
-    });
+    );
     req.on('error', reject);
     if (payload !== null) req.end(payload);
     else req.end();
@@ -80,7 +87,12 @@ function createMockSidecarDom(fetchHandler) {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(String(str || '').trim().split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _toString() {
       return Array.from(this._set).join(' ');
@@ -93,11 +105,17 @@ function createMockSidecarDom(fetchHandler) {
     }
     toggle(name, force) {
       if (force === undefined) {
-        if (this._set.has(name)) { this._set.delete(name); return false; }
+        if (this._set.has(name)) {
+          this._set.delete(name);
+          return false;
+        }
         this._set.add(name);
         return true;
       }
-      if (force) { this._set.add(name); return true; }
+      if (force) {
+        this._set.add(name);
+        return true;
+      }
       this._set.delete(name);
       return false;
     }
@@ -259,8 +277,12 @@ function createMockSidecarDom(fetchHandler) {
         isTrusted: Boolean(ev.isTrusted),
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; }
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        }
       };
       let cur = this;
       while (cur) {
@@ -383,7 +405,10 @@ function createMockSidecarDom(fetchHandler) {
   }
 
   function querySelectorAllFrom(root, selector) {
-    const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const groups = String(selector || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const descendants = collectDescendants(root);
     const out = [];
     for (const el of descendants) {
@@ -397,9 +422,15 @@ function createMockSidecarDom(fetchHandler) {
   const doc = {
     hidden: false,
     documentElement: new MockElement('html'),
-    get activeElement() { return activeElement; },
-    createElement(tag) { return new MockElement(tag); },
-    createElementNS(_ns, tag) { return new MockElement(tag); },
+    get activeElement() {
+      return activeElement;
+    },
+    createElement(tag) {
+      return new MockElement(tag);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag);
+    },
     getElementById(id) {
       return collectDescendants(this.documentElement).find((el) => el.id === id) || null;
     },
@@ -506,9 +537,12 @@ function createMockSidecarDom(fetchHandler) {
       const handle = { fn, ms, cleared: false };
       timeouts.push(handle);
       if (ms <= 500) {
-        const real = setTimeout(() => {
-          if (!handle.cleared) fn();
-        }, Math.min(ms, 20));
+        const real = setTimeout(
+          () => {
+            if (!handle.cleared) fn();
+          },
+          Math.min(ms, 20)
+        );
         real.unref?.();
         handle._real = real;
       }
@@ -557,7 +591,9 @@ function createMockSidecarDom(fetchHandler) {
 }
 
 test('R14-05.1: readRemoteControlSettingsFlags 按 AG_DIR -> ~/.gemini/antigravity -> stateDir 优先级读取配置', async (t) => {
-  const mcpEntry = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
+  const mcpEntry = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
+  );
   const sandbox = makeTmpDir('ag-r14-mcp-flags-');
   t.after(() => {
     mcpEntry.clearRemoteControlSettingsCache();
@@ -572,20 +608,32 @@ test('R14-05.1: readRemoteControlSettingsFlags 按 AG_DIR -> ~/.gemini/antigravi
   fs.mkdirSync(homeAgDir, { recursive: true });
   fs.mkdirSync(stateDir, { recursive: true });
 
-  fs.writeFileSync(path.join(stateDir, 'custom_plan_v1.json'), JSON.stringify({
-    remoteControlMcpEnabled: false,
-    remoteControlAllowSwitch: false
-  }), 'utf8');
-  fs.writeFileSync(path.join(homeAgDir, 'custom_plan_v1.json'), JSON.stringify({
-    uiPreferences: {
-      remoteControlMcpEnabled: true,
+  fs.writeFileSync(
+    path.join(stateDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: false,
       remoteControlAllowSwitch: false
-    }
-  }), 'utf8');
-  fs.writeFileSync(path.join(agDir, 'custom_plan_v1.json'), JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: true
-  }), 'utf8');
+    }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(homeAgDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      uiPreferences: {
+        remoteControlMcpEnabled: true,
+        remoteControlAllowSwitch: false
+      }
+    }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(agDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: true
+    }),
+    'utf8'
+  );
 
   mcpEntry.clearRemoteControlSettingsCache();
   const fromAgDir = mcpEntry.readRemoteControlSettingsFlags(
@@ -602,14 +650,24 @@ test('R14-05.1: readRemoteControlSettingsFlags 按 AG_DIR -> ~/.gemini/antigravi
   );
   assert.equal(fromHome.remoteControlMcpEnabled, true);
   assert.equal(fromHome.remoteControlAllowSwitch, false);
-  assert.equal(mcpEntry.isRemoteControlMcpEnabled({ USERPROFILE: fakeHome, AG_METER_STATE_DIR: stateDir }, []), true);
-  assert.equal(mcpEntry.isRemoteSwitchAllowed({ USERPROFILE: fakeHome, AG_METER_STATE_DIR: stateDir }, []), false);
+  assert.equal(
+    mcpEntry.isRemoteControlMcpEnabled({ USERPROFILE: fakeHome, AG_METER_STATE_DIR: stateDir }, []),
+    true
+  );
+  assert.equal(
+    mcpEntry.isRemoteSwitchAllowed({ USERPROFILE: fakeHome, AG_METER_STATE_DIR: stateDir }, []),
+    false
+  );
 
   fs.unlinkSync(path.join(homeAgDir, 'custom_plan_v1.json'));
-  fs.writeFileSync(path.join(stateDir, 'custom_plan_v1.json'), JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: true
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: true
+    }),
+    'utf8'
+  );
   mcpEntry.clearRemoteControlSettingsCache();
   const fromStateFallback = mcpEntry.readRemoteControlSettingsFlags(
     { USERPROFILE: fakeHome, AG_METER_STATE_DIR: stateDir },
@@ -620,10 +678,14 @@ test('R14-05.1: readRemoteControlSettingsFlags 按 AG_DIR -> ~/.gemini/antigravi
   assert.equal(fromStateFallback.source, 'custom_plan_v1.json');
 
   fs.unlinkSync(path.join(stateDir, 'custom_plan_v1.json'));
-  fs.writeFileSync(path.join(stateDir, 'settings.json'), JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: false
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, 'settings.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: false
+    }),
+    'utf8'
+  );
   mcpEntry.clearRemoteControlSettingsCache();
   const fromLegacySettings = mcpEntry.readRemoteControlSettingsFlags(
     { USERPROFILE: fakeHome, AG_METER_STATE_DIR: stateDir },
@@ -635,7 +697,9 @@ test('R14-05.1: readRemoteControlSettingsFlags 按 AG_DIR -> ~/.gemini/antigravi
 });
 
 test('R14-05.2: createMcpEntryTransport 精确丢弃超大 Content-Length 剩余分片并恢复后续合法帧且拦截非安全整数长度', async () => {
-  const mcpEntry = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
+  const mcpEntry = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
+  );
   const input = new PassThrough();
   const outChunks = [];
   const output = new Writable({
@@ -678,7 +742,11 @@ test('R14-05.2: createMcpEntryTransport 精确丢弃超大 Content-Length 剩余
     assert.deepEqual(frames1[1].result, {});
 
     outChunks.length = 0;
-    const secondReq = JSON.stringify({ jsonrpc: '2.0', id: 'after-single-chunk-oversized', method: 'ping' });
+    const secondReq = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 'after-single-chunk-oversized',
+      method: 'ping'
+    });
     const secondFrame = `Content-Length: ${Buffer.byteLength(secondReq, 'utf8')}\r\n\r\n${secondReq}`;
     input.write(Buffer.concat([hdrBuf, bodyBuf, Buffer.from(secondFrame, 'utf8')]));
     await transport.flush();
@@ -704,7 +772,9 @@ test('R14-05.2: createMcpEntryTransport 精确丢弃超大 Content-Length 剩余
 });
 
 test('R14-05.3: createMcpReadSingleFlightCache 默认有界 maxEntries=64 并按 LRU 淘汰最久未用条目', async () => {
-  const mcpEntry = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
+  const mcpEntry = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
+  );
 
   const defaultCache = mcpEntry.createMcpReadSingleFlightCache();
   assert.equal(defaultCache.getStats().maxEntries, 64);
@@ -717,10 +787,11 @@ test('R14-05.3: createMcpReadSingleFlightCache 默认有界 maxEntries=64 并按
   });
 
   let loads = 0;
-  const loadKey = (k) => cache.run(k, async () => {
-    loads += 1;
-    return `${k}#${loads}`;
-  });
+  const loadKey = (k) =>
+    cache.run(k, async () => {
+      loads += 1;
+      return `${k}#${loads}`;
+    });
 
   const v1 = await loadKey('k1');
   const v2 = await loadKey('k2');
@@ -764,7 +835,9 @@ test('R14-06.1 + Issue #551: Sidecar 完整补齐 8 条 community-auth 路由与
     assert.ok(mainSrc.includes(`'${route}'`), `main.mjs 必须注册路由 ${route}`);
   }
 
-  const mainMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const mainMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
+  );
   assert.equal(mainMod.ALLOWED_SIDECAR_INVOKE_ROUTES.has('/gemini-reset-status'), true);
 
   const prevTestMode = process.env.AG_METER_TEST_MODE;
@@ -782,7 +855,9 @@ test('R14-06.1 + Issue #551: Sidecar 完整补齐 8 条 community-auth 路由与
     cdpBridgeMgr: { closeAll() {}, async syncPages() {} },
     setWindowCount() {},
     registerOrigin() {},
-    getLiveInfo() { return { port: 49901 }; },
+    getLiveInfo() {
+      return { port: 49901 };
+    },
     async stop() {},
     async invokeLocal(route, body) {
       invokeCalls.push({ route, body });
@@ -813,7 +888,10 @@ test('R14-06.1 + Issue #551: Sidecar 完整补齐 8 条 community-auth 路由与
       ['/community-auth-disconnect', '/community-auth-disconnect']
     ];
     for (const [reqPath, expectedTarget] of authRoutes) {
-      const getDenied = await fetchLocalJson(rtOffline.webPort, reqPath, { method: 'GET', headers: authHeaders });
+      const getDenied = await fetchLocalJson(rtOffline.webPort, reqPath, {
+        method: 'GET',
+        headers: authHeaders
+      });
       assert.equal(getDenied.status, 405);
       const postRes = await fetchLocalJson(rtOffline.webPort, reqPath, {
         method: 'POST',
@@ -827,11 +905,18 @@ test('R14-06.1 + Issue #551: Sidecar 完整补齐 8 条 community-auth 路由与
     assert.equal(invokeCalls.length, 8);
 
     for (const resetPath of ['/api/gemini-reset-status', '/gemini-reset-status']) {
-      const getRes = await fetchLocalJson(rtOffline.webPort, resetPath, { method: 'GET', headers: authHeaders });
+      const getRes = await fetchLocalJson(rtOffline.webPort, resetPath, {
+        method: 'GET',
+        headers: authHeaders
+      });
       assert.equal(getRes.status, 200);
       assert.equal(getRes.json.ok, true);
       assert.equal(getRes.json.source, 'test_mode_offline');
-      const postRes = await fetchLocalJson(rtOffline.webPort, resetPath, { method: 'POST', body: {}, headers: authHeaders });
+      const postRes = await fetchLocalJson(rtOffline.webPort, resetPath, {
+        method: 'POST',
+        body: {},
+        headers: authHeaders
+      });
       assert.equal(postRes.status, 200);
       assert.equal(postRes.json.ok, true);
     }
@@ -874,8 +959,14 @@ test('R14-06.1 + Issue #551: Sidecar 完整补齐 8 条 community-auth 路由与
     });
     const dHeaders = { 'x-sidecar-token': rtDelegate.standaloneToken };
     const [d1, d2] = await Promise.all([
-      fetchLocalJson(rtDelegate.webPort, '/api/gemini-reset-status', { method: 'GET', headers: dHeaders }),
-      fetchLocalJson(rtDelegate.webPort, '/gemini-reset-status', { method: 'GET', headers: dHeaders })
+      fetchLocalJson(rtDelegate.webPort, '/api/gemini-reset-status', {
+        method: 'GET',
+        headers: dHeaders
+      }),
+      fetchLocalJson(rtDelegate.webPort, '/gemini-reset-status', {
+        method: 'GET',
+        headers: dHeaders
+      })
     ]);
     assert.equal(d1.status, 200);
     assert.equal(d2.status, 200);
@@ -903,17 +994,23 @@ test('R14-06.1 + Issue #551: Sidecar 完整补齐 8 条 community-auth 路由与
 });
 
 test('R14-06.2: runDualModePollCycle 与 extractConversationIdFromTargetUrl 优先解析双栏 ?focused=<uuid> 再回退单 UUID', async () => {
-  const mainMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const mainMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
+  );
   const leftId = '11111111-2222-3333-4444-555555555555';
   const rightId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
   const singleId = '99999999-8888-7777-6666-555555555555';
 
   assert.equal(
-    mainMod.extractConversationIdFromTargetUrl(`http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=${rightId}`),
+    mainMod.extractConversationIdFromTargetUrl(
+      `http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=${rightId}`
+    ),
     rightId
   );
   assert.equal(
-    mainMod.extractConversationIdFromTargetUrl(`http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=not-a-uuid`),
+    mainMod.extractConversationIdFromTargetUrl(
+      `http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=not-a-uuid`
+    ),
     ''
   );
   assert.equal(
@@ -938,7 +1035,9 @@ test('R14-06.2: runDualModePollCycle 与 extractConversationIdFromTargetUrl 优�
     cdpBridgeMgr: { closeAll() {}, async syncPages() {} },
     setWindowCount() {},
     registerOrigin() {},
-    getLiveInfo() { return { port: 49902 }; },
+    getLiveInfo() {
+      return { port: 49902 };
+    },
     async stop() {},
     async invokeLocal(route) {
       if (route === '/scan') return { ok: true, data: { conversation: rightId } };
@@ -966,7 +1065,10 @@ test('R14-06.2: runDualModePollCycle 与 extractConversationIdFromTargetUrl 优�
         ],
         allTargets: []
       }),
-      _reinjectMissingCdpPages: async () => ({ reinjected: false, report: { injectedCount: 1, failedCount: 0 } })
+      _reinjectMissingCdpPages: async () => ({
+        reinjected: false,
+        report: { injectedCount: 1, failedCount: 0 }
+      })
     });
 
     await rt.runDualModePollCycle();
@@ -1048,7 +1150,9 @@ test('R14-06.3: sidecar-ui 飞行写防护、草稿删除清理 removed、恢复
       return {
         ok: true,
         status: 200,
-        async json() { return makeSnap(currentMountMode); }
+        async json() {
+          return makeSnap(currentMountMode);
+        }
       };
     }
     if (url === '/api/mount-mode') {
@@ -1058,7 +1162,9 @@ test('R14-06.3: sidecar-ui 飞行写防护、草稿删除清理 removed、恢复
           resolve({
             ok: true,
             status: 200,
-            async json() { return { ok: true, mode: body.mode, mountMode: body.mode }; }
+            async json() {
+              return { ok: true, mode: body.mode, mountMode: body.mode };
+            }
           });
         };
       });
@@ -1080,10 +1186,18 @@ test('R14-06.3: sidecar-ui 飞行写防护、草稿删除清理 removed、恢复
       return {
         ok: true,
         status: 200,
-        async json() { return initialCustomModels; }
+        async json() {
+          return initialCustomModels;
+        }
       };
     }
-    return { ok: true, status: 200, async json() { return { ok: true }; } };
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return { ok: true };
+      }
+    };
   });
 
   try {

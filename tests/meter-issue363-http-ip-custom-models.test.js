@@ -38,34 +38,42 @@ function createMockRelayServer() {
     });
     if (req.method === 'GET' && req.url === '/v1/models') {
       res.writeHead(200, { 'Content-Type': 'application/json', Connection: 'close' });
-      res.end(JSON.stringify({
-        data: [
-          { id: 'local-qwen-32b', context_window: 65536, max_output_tokens: 8192 },
-          { id: 'local-deepseek-v4', context_window: 131072, max_output_tokens: 16384 }
-        ]
-      }));
+      res.end(
+        JSON.stringify({
+          data: [
+            { id: 'local-qwen-32b', context_window: 65536, max_output_tokens: 8192 },
+            { id: 'local-deepseek-v4', context_window: 131072, max_output_tokens: 16384 }
+          ]
+        })
+      );
       return;
     }
     if (req.method === 'POST' && req.url === '/v1/chat/completions') {
       const body = JSON.parse(raw || '{}');
       if (body.stream) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' });
-        res.write('data: ' + JSON.stringify({
-          id: 'chatcmpl-ip-test',
-          model: body.model || 'local-qwen-32b',
-          choices: [{ delta: { content: 'hello-from-http-ip' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 15, completion_tokens: 6 }
-        }) + '\n\n');
+        res.write(
+          'data: ' +
+            JSON.stringify({
+              id: 'chatcmpl-ip-test',
+              model: body.model || 'local-qwen-32b',
+              choices: [{ delta: { content: 'hello-from-http-ip' }, finish_reason: 'stop' }],
+              usage: { prompt_tokens: 15, completion_tokens: 6 }
+            }) +
+            '\n\n'
+        );
         res.end('data: [DONE]\n\n');
         return;
       }
       res.writeHead(200, { 'Content-Type': 'application/json', Connection: 'close' });
-      res.end(JSON.stringify({
-        id: 'chatcmpl-ip-test',
-        model: body.model || 'local-qwen-32b',
-        choices: [{ message: { content: 'hello-from-http-ip' }, finish_reason: 'stop' }],
-        usage: { prompt_tokens: 15, completion_tokens: 6 }
-      }));
+      res.end(
+        JSON.stringify({
+          id: 'chatcmpl-ip-test',
+          model: body.model || 'local-qwen-32b',
+          choices: [{ message: { content: 'hello-from-http-ip' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 15, completion_tokens: 6 }
+        })
+      );
       return;
     }
     res.writeHead(404, { 'Content-Type': 'application/json', Connection: 'close' });
@@ -81,10 +89,14 @@ function makeRedirectAgent(targetHost, targetPort) {
 }
 
 async function runStreamRoute(models, modelId, connectFn) {
-  const req = Readable.from([Buffer.from(JSON.stringify({
-    modelId,
-    request: { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] }
-  }))]);
+  const req = Readable.from([
+    Buffer.from(
+      JSON.stringify({
+        modelId,
+        request: { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] }
+      })
+    )
+  ]);
   req.headers = {};
   const chunks = [];
   const res = new PassThrough();
@@ -101,10 +113,27 @@ async function runStreamRoute(models, modelId, connectFn) {
 }
 
 test('Issue #363-1: 回环地址全段免开关 http:// 直通（127.0.0.1 / 127.0.0.2 / 0.0.0.0 / [::1] / *.localhost）', async (t) => {
-  for (const h of ['localhost', 'api.localhost', '127.0.0.1', '127.0.0.2', '127.255.0.9', '0.0.0.0', '[::1]', '::1']) {
+  for (const h of [
+    'localhost',
+    'api.localhost',
+    '127.0.0.1',
+    '127.0.0.2',
+    '127.255.0.9',
+    '0.0.0.0',
+    '[::1]',
+    '::1'
+  ]) {
     assert.equal(isLoopbackHost(h), true, `${h} 应识别为回环主机`);
   }
-  for (const h of ['192.168.1.50', '10.0.0.8', '172.20.0.2', '100.64.1.9', '203.0.113.10', '[fd00::1234]', 'example.org']) {
+  for (const h of [
+    '192.168.1.50',
+    '10.0.0.8',
+    '172.20.0.2',
+    '100.64.1.9',
+    '203.0.113.10',
+    '[fd00::1234]',
+    'example.org'
+  ]) {
     assert.equal(isLoopbackHost(h), false, `${h} 不应误判为回环主机`);
   }
 
@@ -124,17 +153,23 @@ test('Issue #363-1: 回环地址全段免开关 http:// 直通（127.0.0.1 / 127
     const baseUrl = loopbackUrls[i];
     const cfg = {
       enabled: true,
-      providers: [{
-        id: 'loop_' + i,
-        protocol: 'chat',
-        baseUrl,
-        allowLanHttp: false,
-        apiKey: LOCAL_HTTP_FALLBACK_KEY,
-        models: [{ id: 'local-qwen-32b', slot: 1610 }]
-      }]
+      providers: [
+        {
+          id: 'loop_' + i,
+          protocol: 'chat',
+          baseUrl,
+          allowLanHttp: false,
+          apiKey: LOCAL_HTTP_FALLBACK_KEY,
+          models: [{ id: 'local-qwen-32b', slot: 1610 }]
+        }
+      ]
     };
     assert.equal(createModels(cfg).enabled, true, `${baseUrl} 无需开启 allowLanHttp 即应放行`);
-    assert.equal(nextPrompt.isAllowedExternalUrl(new URL(baseUrl), false), true, `预测模块应免开关放行回环 ${baseUrl}`);
+    assert.equal(
+      nextPrompt.isAllowedExternalUrl(new URL(baseUrl), false),
+      true,
+      `预测模块应免开关放行回环 ${baseUrl}`
+    );
     const file = path.join(tmpDir, `loop-${i}.json`);
     const saved = saveConfig(cfg, file);
     assert.equal(saved.providers[0].baseUrl, baseUrl);
@@ -143,28 +178,39 @@ test('Issue #363-1: 回环地址全段免开关 http:// 直通（127.0.0.1 / 127
   const { server, seen } = createMockRelayServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => { server.closeAllConnections?.(); server.close(); });
+  t.after(() => {
+    server.closeAllConnections?.();
+    server.close();
+  });
   const port = server.address().port;
 
-  const detected = await detect({
-    id: 'local_relay',
-    protocol: 'chat',
-    baseUrl: `http://127.0.0.1:${port}/v1`,
-    allowLanHttp: false
-  }, path.join(tmpDir, 'unused.json'));
-  assert.deepEqual(detected.map((d) => d.model.id), ['local-qwen-32b', 'local-deepseek-v4']);
+  const detected = await detect(
+    {
+      id: 'local_relay',
+      protocol: 'chat',
+      baseUrl: `http://127.0.0.1:${port}/v1`,
+      allowLanHttp: false
+    },
+    path.join(tmpDir, 'unused.json')
+  );
+  assert.deepEqual(
+    detected.map((d) => d.model.id),
+    ['local-qwen-32b', 'local-deepseek-v4']
+  );
   assert.equal(seen[0].headers.authorization, `Bearer ${LOCAL_HTTP_FALLBACK_KEY}`);
 
   const models = createModels({
     enabled: true,
-    providers: [{
-      id: 'local_relay',
-      protocol: 'chat',
-      baseUrl: `http://127.0.0.1:${port}/v1`,
-      allowLanHttp: false,
-      apiKey: LOCAL_HTTP_FALLBACK_KEY,
-      models: [{ id: 'local-qwen-32b', slot: 1612 }]
-    }]
+    providers: [
+      {
+        id: 'local_relay',
+        protocol: 'chat',
+        baseUrl: `http://127.0.0.1:${port}/v1`,
+        allowLanHttp: false,
+        apiKey: LOCAL_HTTP_FALLBACK_KEY,
+        models: [{ id: 'local-qwen-32b', slot: 1612 }]
+      }
+    ]
   });
   const sseOut = await runStreamRoute(models, 2612, () => false);
   assert.match(sseOut, /hello-from-http-ip/);
@@ -192,7 +238,10 @@ test('Issue #363-2: allowLanHttp 开启后全部 IPv4/IPv6 HTTP IP 字面量支�
   const { server, seen } = createMockRelayServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => { server.closeAllConnections?.(); server.close(); });
+  t.after(() => {
+    server.closeAllConnections?.();
+    server.close();
+  });
   const relayPort = server.address().port;
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-issue363-ip-all-'));
@@ -208,43 +257,65 @@ test('Issue #363-2: allowLanHttp 开启后全部 IPv4/IPv6 HTTP IP 字面量支�
   };
   t.after(() => {
     http.get = origHttpGet;
-    for (const a of createdAgents) { try { a.destroy(); } catch {} }
+    for (const a of createdAgents) {
+      try {
+        a.destroy();
+      } catch {}
+    }
   });
 
   for (let i = 0; i < ipBases.length; i++) {
     const baseUrl = ipBases[i];
     const baseCfg = {
       enabled: true,
-      providers: [{
+      providers: [
+        {
+          id: 'ip_relay_' + i,
+          protocol: 'chat',
+          baseUrl,
+          allowLanHttp: false,
+          apiKey: LOCAL_HTTP_FALLBACK_KEY,
+          models: [{ id: 'local-qwen-32b', slot: 1620 }]
+        }
+      ]
+    };
+
+    assert.throws(
+      () => createModels(baseCfg),
+      /Use HTTPS or local HTTP/,
+      `未开启 allowLanHttp 时 ${baseUrl} 应被拒绝`
+    );
+    assert.equal(nextPrompt.isAllowedExternalUrl(new URL(baseUrl), false), false);
+
+    const entries = await detect(
+      {
         id: 'ip_relay_' + i,
         protocol: 'chat',
         baseUrl,
-        allowLanHttp: false,
-        apiKey: LOCAL_HTTP_FALLBACK_KEY,
-        models: [{ id: 'local-qwen-32b', slot: 1620 }]
-      }]
-    };
-
-    assert.throws(() => createModels(baseCfg), /Use HTTPS or local HTTP/, `未开启 allowLanHttp 时 ${baseUrl} 应被拒绝`);
-    assert.equal(nextPrompt.isAllowedExternalUrl(new URL(baseUrl), false), false);
-
-    const entries = await detect({
-      id: 'ip_relay_' + i,
-      protocol: 'chat',
-      baseUrl,
-      allowLanHttp: true
-    }, path.join(tmpDir, 'no-file.json'), { proxyOptions: { useProxy: false } });
+        allowLanHttp: true
+      },
+      path.join(tmpDir, 'no-file.json'),
+      { proxyOptions: { useProxy: false } }
+    );
     assert.equal(entries.length, 2, `${baseUrl} 应成功 detect 返回模型列表`);
 
     const enabledCfg = structuredClone(baseCfg);
     enabledCfg.providers[0].allowLanHttp = true;
     const cfgFile = path.join(tmpDir, `ip-${i}.json`);
     const panelOut = saveConfig(enabledCfg, cfgFile);
-    assert.equal(panelOut.providers[0].allowLanHttp, true, `${baseUrl} 保存后应保留 allowLanHttp: true`);
+    assert.equal(
+      panelOut.providers[0].allowLanHttp,
+      true,
+      `${baseUrl} 保存后应保留 allowLanHttp: true`
+    );
 
     const diskCfg = readConfig(cfgFile);
     assert.equal(diskCfg.providers[0].allowLanHttp, true);
-    assert.equal(nextPrompt.isAllowedExternalUrl(new URL(baseUrl), true), true, `预测模块应放行 ${baseUrl}`);
+    assert.equal(
+      nextPrompt.isAllowedExternalUrl(new URL(baseUrl), true),
+      true,
+      `预测模块应放行 ${baseUrl}`
+    );
 
     const cm = createModels(diskCfg);
     assert.equal(cm.enabled, true);
@@ -257,23 +328,40 @@ test('Issue #363-2: allowLanHttp 开启后全部 IPv4/IPv6 HTTP IP 字面量支�
     assert.equal(cm.status()[0].lastAttempt.state, 'completed');
   }
 
-  assert.ok(seen.length >= ipBases.length * 2, '每个 HTTP IP 都应实际命中 /v1/models 与 /v1/chat/completions');
+  assert.ok(
+    seen.length >= ipBases.length * 2,
+    '每个 HTTP IP 都应实际命中 /v1/models 与 /v1/chat/completions'
+  );
 
   const domainCfg = {
     enabled: true,
-    providers: [{
-      id: 'public_http_domain',
-      protocol: 'chat',
-      baseUrl: 'http://example.org/v1',
-      allowLanHttp: true,
-      apiKey: 'sk-test',
-      models: [{ id: 'demo', slot: 1630 }]
-    }]
+    providers: [
+      {
+        id: 'public_http_domain',
+        protocol: 'chat',
+        baseUrl: 'http://example.org/v1',
+        allowLanHttp: true,
+        apiKey: 'sk-test',
+        models: [{ id: 'demo', slot: 1630 }]
+      }
+    ]
   };
   assert.throws(() => createModels(domainCfg), /Use HTTPS or local HTTP/);
-  assert.throws(() => saveConfig(domainCfg, path.join(tmpDir, 'domain.json')), /Use HTTPS or local HTTP/);
+  assert.throws(
+    () => saveConfig(domainCfg, path.join(tmpDir, 'domain.json')),
+    /Use HTTPS or local HTTP/
+  );
   await assert.rejects(
-    detect({ id: 'public_http_domain', protocol: 'chat', baseUrl: 'http://example.org/v1', allowLanHttp: true, apiKey: 'sk-test' }, path.join(tmpDir, 'no-file.json')),
+    detect(
+      {
+        id: 'public_http_domain',
+        protocol: 'chat',
+        baseUrl: 'http://example.org/v1',
+        allowLanHttp: true,
+        apiKey: 'sk-test'
+      },
+      path.join(tmpDir, 'no-file.json')
+    ),
     /请检查提供商、协议和 API 地址/
   );
   assert.equal(nextPrompt.isAllowedExternalUrl(new URL('http://example.org/v1'), true), false);
@@ -301,7 +389,15 @@ test('Issue #363-3: 开启上游 HTTP 代理时，本地与私有/CGNAT/链路�
   for (const h of directHosts) {
     assert.equal(isDirectLocalOrPrivateHost(h), true, `${h} 应归类为本地/内网直连目标`);
   }
-  for (const h of ['203.0.113.10', '8.8.8.8', '100.63.255.1', '100.128.0.1', '172.15.0.1', '172.32.0.1', 'api.openai.com']) {
+  for (const h of [
+    '203.0.113.10',
+    '8.8.8.8',
+    '100.63.255.1',
+    '100.128.0.1',
+    '172.15.0.1',
+    '172.32.0.1',
+    'api.openai.com'
+  ]) {
     assert.equal(isDirectLocalOrPrivateHost(h), false, `${h} 不应误归类为本地内网直连目标`);
   }
 
@@ -318,7 +414,10 @@ test('Issue #363-3: 开启上游 HTTP 代理时，本地与私有/CGNAT/链路�
   });
   mockProxy.listen(0, '127.0.0.1');
   await once(mockProxy, 'listening');
-  t.after(() => { mockProxy.closeAllConnections?.(); mockProxy.close(); });
+  t.after(() => {
+    mockProxy.closeAllConnections?.();
+    mockProxy.close();
+  });
   const proxyUrl = `http://127.0.0.1:${mockProxy.address().port}`;
 
   for (const h of directHosts) {
@@ -331,7 +430,10 @@ test('Issue #363-3: 开启上游 HTTP 代理时，本地与私有/CGNAT/链路�
   const { server: relaySrv, seen: relaySeen } = createMockRelayServer();
   relaySrv.listen(0, '127.0.0.1');
   await once(relaySrv, 'listening');
-  t.after(() => { relaySrv.closeAllConnections?.(); relaySrv.close(); });
+  t.after(() => {
+    relaySrv.closeAllConnections?.();
+    relaySrv.close();
+  });
 
   const prevEnv = {
     HTTP_PROXY: process.env.HTTP_PROXY,
@@ -364,8 +466,13 @@ test('Issue #363-3: 开启上游 HTTP 代理时，本地与私有/CGNAT/链路�
 
   let lanIp = null;
   for (const ifaces of Object.values(os.networkInterfaces() || {})) {
-    for (const info of (ifaces || [])) {
-      if (info && info.family === 'IPv4' && !info.internal && isDirectLocalOrPrivateHost(info.address)) {
+    for (const info of ifaces || []) {
+      if (
+        info &&
+        info.family === 'IPv4' &&
+        !info.internal &&
+        isDirectLocalOrPrivateHost(info.address)
+      ) {
         lanIp = info.address;
         break;
       }
@@ -379,7 +486,10 @@ test('Issue #363-3: 开启上游 HTTP 代理时，本地与私有/CGNAT/链路�
         lanSrv.once('error', reject);
         lanSrv.listen(0, lanIp, resolve);
       });
-      t.after(() => { lanSrv.closeAllConnections?.(); lanSrv.close(); });
+      t.after(() => {
+        lanSrv.closeAllConnections?.();
+        lanSrv.close();
+      });
       const lanRows = await detect(
         {
           id: 'lan_proxy_bypass',
@@ -394,8 +504,7 @@ test('Issue #363-3: 开启上游 HTTP 代理时，本地与私有/CGNAT/链路�
       assert.equal(lanSeen.length, 1);
       assert.equal(lanSeen[0].headers.authorization, `Bearer ${LOCAL_HTTP_FALLBACK_KEY}`);
       assert.equal(proxyHits, 0, `detect() 请求本机真实局域网 IP (${lanIp}) 不得走上游代理`);
-    } catch {
-    }
+    } catch {}
   }
 });
 
@@ -403,14 +512,16 @@ test('Issue #363-4: 打字预测 meter-next-prompt 复用 HTTP IP 中转服务�
   const cand = nextPrompt.resolveExternalModelProviderCandidate({
     customModelsConfig: {
       enabled: false,
-      providers: [{
-        id: 'lan_relay',
-        protocol: 'chat',
-        baseUrl: 'http://100.64.1.9:8317/v1',
-        allowLanHttp: true,
-        apiKey: '',
-        models: [{ id: 'qwen-flash', enabled: true }]
-      }]
+      providers: [
+        {
+          id: 'lan_relay',
+          protocol: 'chat',
+          baseUrl: 'http://100.64.1.9:8317/v1',
+          allowLanHttp: true,
+          apiKey: '',
+          models: [{ id: 'qwen-flash', enabled: true }]
+        }
+      ]
     }
   });
   assert.equal(cand.ok, true);
@@ -427,14 +538,16 @@ test('Issue #363-4: 打字预测 meter-next-prompt 复用 HTTP IP 中转服务�
       proxyConfigOptions: { proxyUrl: 'http://127.0.0.1:1' },
       customModelsConfig: {
         enabled: false,
-        providers: [{
-          id: 'lan_relay',
-          protocol: 'chat',
-          baseUrl: 'http://192.168.1.50:8317/v1',
-          allowLanHttp: true,
-          apiKey: '',
-          models: [{ id: 'qwen-flash', enabled: true }]
-        }]
+        providers: [
+          {
+            id: 'lan_relay',
+            protocol: 'chat',
+            baseUrl: 'http://192.168.1.50:8317/v1',
+            allowLanHttp: true,
+            apiKey: '',
+            models: [{ id: 'qwen-flash', enabled: true }]
+          }
+        ]
       },
       fetch: async (url, init) => {
         calls.push({ url, headers: init.headers });
@@ -452,115 +565,156 @@ test('Issue #363-4: 打字预测 meter-next-prompt 复用 HTTP IP 中转服务�
   assert.equal(calls[0].url, 'http://192.168.1.50:8317/v1/chat/completions');
 });
 
-test('Issue #363-5: 前端 external-models-ui.js Chromium 实测 allowLanHttp 开关、HTTP IP 智能开启与免填 API Key 一键 detect 导入保存', { timeout: 90000 }, async (t) => {
-  const verifyMod = await import(pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href);
-  const extUiSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'), 'utf8');
-  const iconMod = require(path.join(ROOT, 'lib', 'model-icons.js'));
-  const inlinedExtUi = extUiSrc.replace('/* @INSERT_MODEL_ICON_SPRITE */ \'\'', JSON.stringify(iconMod.MODEL_ICON_SPRITE));
+test(
+  'Issue #363-5: 前端 external-models-ui.js Chromium 实测 allowLanHttp 开关、HTTP IP 智能开启与免填 API Key 一键 detect 导入保存',
+  { timeout: 90000 },
+  async (t) => {
+    const verifyMod = await import(
+      pathToFileURL(path.join(ROOT, 'scripts', 'verify-rework-v3.mjs')).href
+    );
+    const extUiSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'renderer', 'external-models-ui.js'),
+      'utf8'
+    );
+    const iconMod = require(path.join(ROOT, 'lib', 'model-icons.js'));
+    const inlinedExtUi = extUiSrc.replace(
+      "/* @INSERT_MODEL_ICON_SPRITE */ ''",
+      JSON.stringify(iconMod.MODEL_ICON_SPRITE)
+    );
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-issue363-ui-'));
-  const cfgFile = path.join(tmpDir, 'context-viewer-models.json');
-  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-issue363-ui-'));
+    const cfgFile = path.join(tmpDir, 'context-viewer-models.json');
+    t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
-  const zhDict = {
-    'btn.appliedCheck': '✓ 已应用',
-    'btn.appliedHint': '当前设置已生效，修改任意项后可再次应用',
-    'extModels.btn.apply': '应用外部模型配置',
-    'extModels.btn.detect': '检测模型',
-    'extModels.addCustomProvider': '自定义服务商',
-    'extModels.newProviderName': '自定义服务商',
-    'extModels.field.providerName': '服务商名称',
-    'extModels.field.protocol': '协议格式',
-    'extModels.field.baseUrl': 'API 基础地址',
-    'extModels.field.apiKey': 'API Key',
-    'sidecar.cm.allowLanHttp': '允许局域网 HTTP 明文传输'
-  };
+    const zhDict = {
+      'btn.appliedCheck': '✓ 已应用',
+      'btn.appliedHint': '当前设置已生效，修改任意项后可再次应用',
+      'extModels.btn.apply': '应用外部模型配置',
+      'extModels.btn.detect': '检测模型',
+      'extModels.addCustomProvider': '自定义服务商',
+      'extModels.newProviderName': '自定义服务商',
+      'extModels.field.providerName': '服务商名称',
+      'extModels.field.protocol': '协议格式',
+      'extModels.field.baseUrl': 'API 基础地址',
+      'extModels.field.apiKey': 'API Key',
+      'sidecar.cm.allowLanHttp': '允许局域网 HTTP 明文传输'
+    };
 
-  const apiEvents = { detectPayloads: [], savePayloads: [] };
-  const apiBridge = http.createServer(async (req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.setHeader('Connection', 'close');
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204);
-      res.end();
-      return;
-    }
-    let raw = '';
-    for await (const c of req) raw += c;
-    const payload = JSON.parse(raw || '{}');
-    res.setHeader('Content-Type', 'application/json');
-    try {
-      if (payload.detect) {
-        apiEvents.detectPayloads.push(payload.detect);
-        createModels({
-          providers: [{
-            id: payload.detect.id,
-            protocol: payload.detect.protocol,
-            baseUrl: payload.detect.baseUrl,
-            allowLanHttp: payload.detect.allowLanHttp === true,
-            apiKey: payload.detect.apiKey,
-            models: []
-          }]
-        });
-        res.end(JSON.stringify({
-          ok: true,
-          entries: [
-            { model: { id: 'local-qwen-32b', label: 'Local Qwen 32B', context: 65536, output: 8192, effort: 'high', levels: ['none', 'low', 'high'], vision: false, tools: true } },
-            { model: { id: 'local-deepseek-v4', label: 'Local DeepSeek V4', context: 131072, output: 16384, effort: 'high', levels: ['none', 'low', 'high', 'max'], vision: true, tools: true } }
-          ]
-        }));
+    const apiEvents = { detectPayloads: [], savePayloads: [] };
+    const apiBridge = http.createServer(async (req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Connection', 'close');
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
         return;
       }
-      if (payload.save) {
-        apiEvents.savePayloads.push(payload.save);
-        const savedPanel = saveConfig(payload.save, cfgFile);
-        res.end(JSON.stringify({
-          ok: true,
-          config: savedPanel,
-          presets: [],
-          prices: {},
-          lsAttached: savedPanel.enabled,
-          needsLsRestart: false
-        }));
-        return;
+      let raw = '';
+      for await (const c of req) raw += c;
+      const payload = JSON.parse(raw || '{}');
+      res.setHeader('Content-Type', 'application/json');
+      try {
+        if (payload.detect) {
+          apiEvents.detectPayloads.push(payload.detect);
+          createModels({
+            providers: [
+              {
+                id: payload.detect.id,
+                protocol: payload.detect.protocol,
+                baseUrl: payload.detect.baseUrl,
+                allowLanHttp: payload.detect.allowLanHttp === true,
+                apiKey: payload.detect.apiKey,
+                models: []
+              }
+            ]
+          });
+          res.end(
+            JSON.stringify({
+              ok: true,
+              entries: [
+                {
+                  model: {
+                    id: 'local-qwen-32b',
+                    label: 'Local Qwen 32B',
+                    context: 65536,
+                    output: 8192,
+                    effort: 'high',
+                    levels: ['none', 'low', 'high'],
+                    vision: false,
+                    tools: true
+                  }
+                },
+                {
+                  model: {
+                    id: 'local-deepseek-v4',
+                    label: 'Local DeepSeek V4',
+                    context: 131072,
+                    output: 16384,
+                    effort: 'high',
+                    levels: ['none', 'low', 'high', 'max'],
+                    vision: true,
+                    tools: true
+                  }
+                }
+              ]
+            })
+          );
+          return;
+        }
+        if (payload.save) {
+          apiEvents.savePayloads.push(payload.save);
+          const savedPanel = saveConfig(payload.save, cfgFile);
+          res.end(
+            JSON.stringify({
+              ok: true,
+              config: savedPanel,
+              presets: [],
+              prices: {},
+              lsAttached: savedPanel.enabled,
+              needsLsRestart: false
+            })
+          );
+          return;
+        }
+        const curCfg = readConfig(cfgFile);
+        res.end(
+          JSON.stringify({
+            ok: true,
+            config: {
+              enabled: curCfg.enabled === true,
+              providers: (curCfg.providers || []).map(({ apiKey: _k, ...rest }) => rest)
+            },
+            presets: [],
+            prices: {},
+            lsAttached: curCfg.enabled === true,
+            needsLsRestart: false
+          })
+        );
+      } catch (err) {
+        res.end(JSON.stringify({ ok: false, error: err?.message || 'error' }));
       }
-      const curCfg = readConfig(cfgFile);
-      res.end(JSON.stringify({
-        ok: true,
-        config: {
-          enabled: curCfg.enabled === true,
-          providers: (curCfg.providers || []).map(({ apiKey: _k, ...rest }) => rest)
-        },
-        presets: [],
-        prices: {},
-        lsAttached: curCfg.enabled === true,
-        needsLsRestart: false
-      }));
-    } catch (err) {
-      res.end(JSON.stringify({ ok: false, error: err?.message || 'error' }));
-    }
-  });
-  apiBridge.listen(0, '127.0.0.1');
-  await once(apiBridge, 'listening');
-  t.after(async () => {
-    apiBridge.closeAllConnections?.();
-    await new Promise((r) => apiBridge.close(() => r()));
-  });
-  const bridgeUrl = `http://127.0.0.1:${apiBridge.address().port}/api`;
+    });
+    apiBridge.listen(0, '127.0.0.1');
+    await once(apiBridge, 'listening');
+    t.after(async () => {
+      apiBridge.closeAllConnections?.();
+      await new Promise((r) => apiBridge.close(() => r()));
+    });
+    const bridgeUrl = `http://127.0.0.1:${apiBridge.address().port}/api`;
 
-  const customHtml = [
-    '<!doctype html><html lang="zh-CN" data-theme="dark" class="dark"><head><meta charset="utf-8" /><style>',
-    ':root { --ag-ns-bg:#15161c; --ag-ns-card-bg:#1b1d25; --ag-ns-inset-bg:rgba(255,255,255,0.05); --ag-ns-input-bg:#121319; --ag-ns-popover-bg:#1f2028; --ag-ns-border:rgba(255,255,255,0.14); --ag-ns-border-strong:rgba(255,255,255,0.28); --ag-ns-text:#f3f4f6; --ag-ns-muted:#9ca3af; --ag-ns-accent:#7c5cff; }',
-    '#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host { display:none !important; }',
-    'body { margin:0; padding:24px; background:#15161c; color:#f3f4f6; font-family:"Segoe UI",system-ui,sans-serif; }',
-    '#app { max-width:780px; margin:0 auto; }',
-    '</style></head><body><div id="app"></div><script>',
-    'const __DICT = ' + JSON.stringify(zhDict) + ';',
-    'function t(k) { return Object.hasOwn(__DICT, k) ? __DICT[k] : k; }',
-    inlinedExtUi,
-    `const styleEl = document.createElement('style');
+    const customHtml = [
+      '<!doctype html><html lang="zh-CN" data-theme="dark" class="dark"><head><meta charset="utf-8" /><style>',
+      ':root { --ag-ns-bg:#15161c; --ag-ns-card-bg:#1b1d25; --ag-ns-inset-bg:rgba(255,255,255,0.05); --ag-ns-input-bg:#121319; --ag-ns-popover-bg:#1f2028; --ag-ns-border:rgba(255,255,255,0.14); --ag-ns-border-strong:rgba(255,255,255,0.28); --ag-ns-text:#f3f4f6; --ag-ns-muted:#9ca3af; --ag-ns-accent:#7c5cff; }',
+      '#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host { display:none !important; }',
+      'body { margin:0; padding:24px; background:#15161c; color:#f3f4f6; font-family:"Segoe UI",system-ui,sans-serif; }',
+      '#app { max-width:780px; margin:0 auto; }',
+      '</style></head><body><div id="app"></div><script>',
+      'const __DICT = ' + JSON.stringify(zhDict) + ';',
+      'function t(k) { return Object.hasOwn(__DICT, k) ? __DICT[k] : k; }',
+      inlinedExtUi,
+      `const styleEl = document.createElement('style');
     styleEl.textContent = buildExternalModelsCenterCss();
     document.head.appendChild(styleEl);
 
@@ -577,15 +731,19 @@ test('Issue #363-5: 前端 external-models-ui.js Chromium 实测 allowLanHttp �
     });
     window.__extCtrl = ctrl;
     void ctrl.load(true);`,
-    '</script></body></html>'
-  ].join('\n');
+      '</script></body></html>'
+    ].join('\n');
 
-  const session = await verifyMod.launchReworkBrowserSession({ width: 1120, height: 920, customHtml });
-  try {
-    const { cdp } = session;
-    await new Promise((r) => setTimeout(r, 400));
+    const session = await verifyMod.launchReworkBrowserSession({
+      width: 1120,
+      height: 920,
+      customHtml
+    });
+    try {
+      const { cdp } = session;
+      await new Promise((r) => setTimeout(r, 400));
 
-    const result = await cdp.evaluate(`(async () => {
+      const result = await cdp.evaluate(`(async () => {
       try { window.__AGContextMeter?.dispose?.(); } catch {}
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -667,35 +825,67 @@ test('Issue #363-5: 前端 external-models-ui.js Chromium 实测 allowLanHttp �
       };
     })()`);
 
-    assert.equal(result.initialLanState.exists, true, 'baseWrap 下方应存在 allowLanHttp 开关');
-    assert.equal(result.initialLanState.ariaChecked, 'false', '新建 HTTPS 默认模板时 allowLanHttp 初始应为关闭');
-    assert.equal(result.initialLanState.labelText, '允许局域网 HTTP 明文传输');
-    assert.ok(result.initialLanState.fontWeight <= 500, `开关文案字重应 <= 500，实测 ${result.initialLanState.fontWeight}`);
-    assert.equal(result.autoOnChecked, 'true', '输入 http://192.168.1.50:8317/v1 后应自动开启 allowLanHttp 开关');
-    assert.deepEqual(result.detectedItems, ['local-qwen-32b', 'local-deepseek-v4']);
-    assert.equal(result.afterSave.saveBtnState, 'applied', '免填 API Key 一键保存 HTTP IP 模型应成功进入 applied 态');
-    assert.equal(result.afterSave.feedbackText, '', '保存成功不应有错误提示');
-    assert.equal(result.afterSave.lanCheckedAfterSave, 'true', '保存刷新后 allowLanHttp 开关应保持开启');
-    assert.equal(result.stayOffAfterManualClose, 'false', '用户手动关闭开关后修改端口不应强行自动弹回');
-    assert.equal(result.ipv6AutoOn, 'true', '输入 IPv6 HTTP 字面量 http://[fd00::1234]:8080/v1 时应自动开启 allowLanHttp');
-    assert.equal(result.domainStayOff, 'false', '输入普通 HTTP 域名 http://example.org/v1 不应自动开启 allowLanHttp');
+      assert.equal(result.initialLanState.exists, true, 'baseWrap 下方应存在 allowLanHttp 开关');
+      assert.equal(
+        result.initialLanState.ariaChecked,
+        'false',
+        '新建 HTTPS 默认模板时 allowLanHttp 初始应为关闭'
+      );
+      assert.equal(result.initialLanState.labelText, '允许局域网 HTTP 明文传输');
+      assert.ok(
+        result.initialLanState.fontWeight <= 500,
+        `开关文案字重应 <= 500，实测 ${result.initialLanState.fontWeight}`
+      );
+      assert.equal(
+        result.autoOnChecked,
+        'true',
+        '输入 http://192.168.1.50:8317/v1 后应自动开启 allowLanHttp 开关'
+      );
+      assert.deepEqual(result.detectedItems, ['local-qwen-32b', 'local-deepseek-v4']);
+      assert.equal(
+        result.afterSave.saveBtnState,
+        'applied',
+        '免填 API Key 一键保存 HTTP IP 模型应成功进入 applied 态'
+      );
+      assert.equal(result.afterSave.feedbackText, '', '保存成功不应有错误提示');
+      assert.equal(
+        result.afterSave.lanCheckedAfterSave,
+        'true',
+        '保存刷新后 allowLanHttp 开关应保持开启'
+      );
+      assert.equal(
+        result.stayOffAfterManualClose,
+        'false',
+        '用户手动关闭开关后修改端口不应强行自动弹回'
+      );
+      assert.equal(
+        result.ipv6AutoOn,
+        'true',
+        '输入 IPv6 HTTP 字面量 http://[fd00::1234]:8080/v1 时应自动开启 allowLanHttp'
+      );
+      assert.equal(
+        result.domainStayOff,
+        'false',
+        '输入普通 HTTP 域名 http://example.org/v1 不应自动开启 allowLanHttp'
+      );
 
-    assert.equal(apiEvents.detectPayloads.length, 1);
-    assert.equal(apiEvents.detectPayloads[0].allowLanHttp, true);
-    assert.equal(apiEvents.detectPayloads[0].apiKey, LOCAL_HTTP_FALLBACK_KEY);
+      assert.equal(apiEvents.detectPayloads.length, 1);
+      assert.equal(apiEvents.detectPayloads[0].allowLanHttp, true);
+      assert.equal(apiEvents.detectPayloads[0].apiKey, LOCAL_HTTP_FALLBACK_KEY);
 
-    assert.equal(apiEvents.savePayloads.length, 1);
-    assert.equal(apiEvents.savePayloads[0].providers[0].allowLanHttp, true);
-    assert.equal(apiEvents.savePayloads[0].providers[0].apiKey, LOCAL_HTTP_FALLBACK_KEY);
+      assert.equal(apiEvents.savePayloads.length, 1);
+      assert.equal(apiEvents.savePayloads[0].providers[0].allowLanHttp, true);
+      assert.equal(apiEvents.savePayloads[0].providers[0].apiKey, LOCAL_HTTP_FALLBACK_KEY);
 
-    const diskSaved = readConfig(cfgFile);
-    assert.equal(diskSaved.enabled, true);
-    assert.equal(diskSaved.providers.length, 1);
-    assert.equal(diskSaved.providers[0].baseUrl, 'http://192.168.1.50:8317/v1');
-    assert.equal(diskSaved.providers[0].allowLanHttp, true);
-    assert.equal(diskSaved.providers[0].apiKey, LOCAL_HTTP_FALLBACK_KEY);
-    assert.equal(diskSaved.providers[0].models[0].id, 'local-qwen-32b');
-  } finally {
-    await session.close();
+      const diskSaved = readConfig(cfgFile);
+      assert.equal(diskSaved.enabled, true);
+      assert.equal(diskSaved.providers.length, 1);
+      assert.equal(diskSaved.providers[0].baseUrl, 'http://192.168.1.50:8317/v1');
+      assert.equal(diskSaved.providers[0].allowLanHttp, true);
+      assert.equal(diskSaved.providers[0].apiKey, LOCAL_HTTP_FALLBACK_KEY);
+      assert.equal(diskSaved.providers[0].models[0].id, 'local-qwen-32b');
+    } finally {
+      await session.close();
+    }
   }
-});
+);

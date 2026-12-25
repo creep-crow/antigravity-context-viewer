@@ -42,26 +42,31 @@ function parseContentLengthFrames(rawText) {
 function fetchLocalRaw(port, reqPath, { method = 'POST', rawBody = '', headers = {} } = {}) {
   return new Promise((resolve, reject) => {
     const bodyBuf = Buffer.from(String(rawBody || ''), 'utf8');
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: reqPath,
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': bodyBuf.length,
-        ...headers
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: reqPath,
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': bodyBuf.length,
+          ...headers
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try {
+            json = JSON.parse(text);
+          } catch {}
+          resolve({ status: res.statusCode, headers: res.headers, text, json });
+        });
       }
-    }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
-        let json = null;
-        try { json = JSON.parse(text); } catch { }
-        resolve({ status: res.statusCode, headers: res.headers, text, json });
-      });
-    });
+    );
     req.on('error', reject);
     req.end(bodyBuf);
   });
@@ -80,7 +85,12 @@ function createMockSidecarDomForChoices(fetchHandler) {
       this._set = new Set();
     }
     _syncFromString(str) {
-      this._set = new Set(String(str || '').trim().split(/\s+/).filter(Boolean));
+      this._set = new Set(
+        String(str || '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+      );
     }
     _toString() {
       return Array.from(this._set).join(' ');
@@ -93,11 +103,17 @@ function createMockSidecarDomForChoices(fetchHandler) {
     }
     toggle(name, force) {
       if (force === undefined) {
-        if (this._set.has(name)) { this._set.delete(name); return false; }
+        if (this._set.has(name)) {
+          this._set.delete(name);
+          return false;
+        }
         this._set.add(name);
         return true;
       }
-      if (force) { this._set.add(name); return true; }
+      if (force) {
+        this._set.add(name);
+        return true;
+      }
       this._set.delete(name);
       return false;
     }
@@ -137,11 +153,21 @@ function createMockSidecarDomForChoices(fetchHandler) {
       this.offsetTop = 0;
       this.scrollTop = 0;
     }
-    get value() { return this._value; }
-    set value(v) { this._value = String(v ?? ''); }
-    get id() { return this.attributes.get('id') || ''; }
-    set id(v) { this.setAttribute('id', String(v || '')); }
-    get className() { return this.classList._toString(); }
+    get value() {
+      return this._value;
+    }
+    set value(v) {
+      this._value = String(v ?? '');
+    }
+    get id() {
+      return this.attributes.get('id') || '';
+    }
+    set id(v) {
+      this.setAttribute('id', String(v || ''));
+    }
+    get className() {
+      return this.classList._toString();
+    }
     set className(v) {
       this.classList._syncFromString(v);
       this.attributes.set('class', this.classList._toString());
@@ -154,7 +180,9 @@ function createMockSidecarDomForChoices(fetchHandler) {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    get firstChild() { return this.children[0] || null; }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -247,8 +275,12 @@ function createMockSidecarDomForChoices(fetchHandler) {
         isTrusted: Boolean(ev.isTrusted),
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; }
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        }
       };
       let cur = this;
       while (cur) {
@@ -281,8 +313,12 @@ function createMockSidecarDomForChoices(fetchHandler) {
       }
       return null;
     }
-    querySelectorAll(selector) { return querySelectorAllFrom(this, selector); }
-    querySelector(selector) { return querySelectorAllFrom(this, selector)[0] || null; }
+    querySelectorAll(selector) {
+      return querySelectorAllFrom(this, selector);
+    }
+    querySelector(selector) {
+      return querySelectorAllFrom(this, selector)[0] || null;
+    }
   }
 
   function matchesSimpleSelector(el, rawSel) {
@@ -372,7 +408,10 @@ function createMockSidecarDomForChoices(fetchHandler) {
   }
 
   function querySelectorAllFrom(root, selector) {
-    const groups = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const groups = String(selector || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const descendants = collectDescendants(root);
     const out = [];
     for (const el of descendants) {
@@ -384,14 +423,24 @@ function createMockSidecarDomForChoices(fetchHandler) {
   const doc = {
     hidden: false,
     documentElement: new MockElement('html'),
-    get activeElement() { return activeElement; },
-    createElement(tag) { return new MockElement(tag); },
-    createElementNS(_ns, tag) { return new MockElement(tag); },
+    get activeElement() {
+      return activeElement;
+    },
+    createElement(tag) {
+      return new MockElement(tag);
+    },
+    createElementNS(_ns, tag) {
+      return new MockElement(tag);
+    },
     getElementById(id) {
       return collectDescendants(this.documentElement).find((el) => el.id === id) || null;
     },
-    querySelectorAll(sel) { return querySelectorAllFrom(this.documentElement, sel); },
-    querySelector(sel) { return querySelectorAllFrom(this.documentElement, sel)[0] || null; },
+    querySelectorAll(sel) {
+      return querySelectorAllFrom(this.documentElement, sel);
+    },
+    querySelector(sel) {
+      return querySelectorAllFrom(this.documentElement, sel)[0] || null;
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
@@ -489,9 +538,12 @@ function createMockSidecarDomForChoices(fetchHandler) {
       const handle = { fn, ms, cleared: false };
       timeouts.push(handle);
       if (ms <= 500) {
-        const real = setTimeout(() => {
-          if (!handle.cleared) fn();
-        }, Math.min(ms, 20));
+        const real = setTimeout(
+          () => {
+            if (!handle.cleared) fn();
+          },
+          Math.min(ms, 20)
+        );
         real.unref?.();
         handle._real = real;
       }
@@ -533,7 +585,9 @@ function createMockSidecarDomForChoices(fetchHandler) {
 }
 
 test('R23-01.1: extractConversationIdFromTargetUrl 与 runDualModePollCycle 完整兼容 2.43.1 双栏路由及全 _new 清空陈旧会话', async () => {
-  const mainMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const mainMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
+  );
   const oldId = '00000000-1111-2222-3333-444444444444';
   const leftId = '11111111-2222-3333-4444-555555555555';
   const rightId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -543,7 +597,9 @@ test('R23-01.1: extractConversationIdFromTargetUrl 与 runDualModePollCycle 完�
     leftId
   );
   assert.equal(
-    mainMod.extractConversationIdFromTargetUrl(`http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=_new`),
+    mainMod.extractConversationIdFromTargetUrl(
+      `http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=_new`
+    ),
     leftId
   );
   assert.equal(
@@ -551,7 +607,9 @@ test('R23-01.1: extractConversationIdFromTargetUrl 与 runDualModePollCycle 完�
     rightId
   );
   assert.equal(
-    mainMod.extractConversationIdFromTargetUrl(`http://127.0.0.1:41234/c/_new+${rightId}?focused=_new`),
+    mainMod.extractConversationIdFromTargetUrl(
+      `http://127.0.0.1:41234/c/_new+${rightId}?focused=_new`
+    ),
     rightId
   );
   assert.equal(
@@ -559,11 +617,15 @@ test('R23-01.1: extractConversationIdFromTargetUrl 与 runDualModePollCycle 完�
     leftId
   );
   assert.equal(
-    mainMod.extractConversationIdFromTargetUrl(`http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=${rightId}`),
+    mainMod.extractConversationIdFromTargetUrl(
+      `http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=${rightId}`
+    ),
     rightId
   );
   assert.equal(
-    mainMod.extractConversationIdFromTargetUrl(`http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=not-a-uuid`),
+    mainMod.extractConversationIdFromTargetUrl(
+      `http://127.0.0.1:41234/c/${leftId}+${rightId}?focused=not-a-uuid`
+    ),
     ''
   );
   assert.equal(
@@ -571,9 +633,15 @@ test('R23-01.1: extractConversationIdFromTargetUrl 与 runDualModePollCycle 完�
     ''
   );
   assert.equal(mainMod.isBlankConversationTargetUrl('http://127.0.0.1:41234/c/_new+_new'), true);
-  assert.equal(mainMod.isBlankConversationTargetUrl('http://127.0.0.1:41234/c/_new+_new?focused=_new'), true);
+  assert.equal(
+    mainMod.isBlankConversationTargetUrl('http://127.0.0.1:41234/c/_new+_new?focused=_new'),
+    true
+  );
   assert.equal(mainMod.isBlankConversationTargetUrl('http://127.0.0.1:41234/c/_new'), true);
-  assert.equal(mainMod.isBlankConversationTargetUrl(`http://127.0.0.1:41234/c/_new+${rightId}`), false);
+  assert.equal(
+    mainMod.isBlankConversationTargetUrl(`http://127.0.0.1:41234/c/_new+${rightId}`),
+    false
+  );
   assert.equal(mainMod.isBlankConversationTargetUrl('http://127.0.0.1:41234/settings'), false);
 
   const prevTestMode = process.env.AG_METER_TEST_MODE;
@@ -587,7 +655,9 @@ test('R23-01.1: extractConversationIdFromTargetUrl 与 runDualModePollCycle 完�
     cdpBridgeMgr: { closeAll() {}, async syncPages() {} },
     setWindowCount() {},
     registerOrigin() {},
-    getLiveInfo() { return { port: 49921 }; },
+    getLiveInfo() {
+      return { port: 49921 };
+    },
     async stop() {},
     async invokeLocal(route, body) {
       if (route === '/scan') return { ok: true, data: { conversation: body?.id || '' } };
@@ -615,7 +685,10 @@ test('R23-01.1: extractConversationIdFromTargetUrl 与 runDualModePollCycle 完�
         ],
         allTargets: []
       }),
-      _reinjectMissingCdpPages: async () => ({ reinjected: false, report: { injectedCount: 1, failedCount: 0 } })
+      _reinjectMissingCdpPages: async () => ({
+        reinjected: false,
+        report: { injectedCount: 1, failedCount: 0 }
+      })
     });
 
     await rt.runDualModePollCycle();
@@ -649,7 +722,9 @@ test('R23-01.1: extractConversationIdFromTargetUrl 与 runDualModePollCycle 完�
 });
 
 test('R23-01.2: shouldKeepCloudCodeProxyBound 动态读取实时代理与磁盘模型状态，关闭后停止幽灵重绑', async (t) => {
-  const mainMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const mainMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
+  );
   const sandbox = makeTmpDir('ag-r23-proxy-live-');
   t.after(() => fs.rmSync(sandbox, { recursive: true, force: true }));
 
@@ -710,9 +785,13 @@ test('R23-01.2: shouldKeepCloudCodeProxyBound 动态读取实时代理与磁盘�
     cdpBridgeMgr: { closeAll() {}, async syncPages() {} },
     setWindowCount() {},
     registerOrigin() {},
-    getLiveInfo() { return { port: 49922 }; },
+    getLiveInfo() {
+      return { port: 49922 };
+    },
     async stop() {},
-    async invokeLocal() { return { ok: true, data: {} }; }
+    async invokeLocal() {
+      return { ok: true, data: {} };
+    }
   };
 
   let rtDisk = null;
@@ -727,8 +806,16 @@ test('R23-01.2: shouldKeepCloudCodeProxyBound 动态读取实时代理与磁盘�
       modelSettingsFile: modelFile,
       cloudCodeProxy: mockProxy,
       embeddedHost: mockEmbeddedHost,
-      _inspectLiveCdpState: async () => ({ port: 9222, cdpPortAlive: true, pages: [], allTargets: [] }),
-      _reinjectMissingCdpPages: async () => ({ reinjected: false, report: { injectedCount: 0, failedCount: 0 } })
+      _inspectLiveCdpState: async () => ({
+        port: 9222,
+        cdpPortAlive: true,
+        pages: [],
+        allTargets: []
+      }),
+      _reinjectMissingCdpPages: async () => ({
+        reinjected: false,
+        report: { injectedCount: 0, failedCount: 0 }
+      })
     });
 
     await rtDisk.runDualModePollCycle();
@@ -764,8 +851,16 @@ test('R23-01.2: shouldKeepCloudCodeProxyBound 动态读取实时代理与磁盘�
         stop: async () => {}
       },
       embeddedHost: mockEmbeddedHost,
-      _inspectLiveCdpState: async () => ({ port: 9222, cdpPortAlive: true, pages: [], allTargets: [] }),
-      _reinjectMissingCdpPages: async () => ({ reinjected: false, report: { injectedCount: 0, failedCount: 0 } })
+      _inspectLiveCdpState: async () => ({
+        port: 9222,
+        cdpPortAlive: true,
+        pages: [],
+        allTargets: []
+      }),
+      _reinjectMissingCdpPages: async () => ({
+        reinjected: false,
+        report: { injectedCount: 0, failedCount: 0 }
+      })
     });
 
     await rtStatusOnly.runDualModePollCycle();
@@ -783,7 +878,9 @@ test('R23-01.2: shouldKeepCloudCodeProxyBound 动态读取实时代理与磁盘�
 });
 
 test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染键，sidecar-ui choices Escape 补齐 IME 守卫', async () => {
-  const mainMod = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href);
+  const mainMod = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'main.mjs')).href
+  );
   const { presets } = require('../lib/provider-catalog');
 
   const prevTestMode = process.env.AG_METER_TEST_MODE;
@@ -795,7 +892,9 @@ test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染�
     cdpBridgeMgr: { closeAll() {}, async syncPages() {} },
     setWindowCount() {},
     registerOrigin() {},
-    getLiveInfo() { return { port: 49923 }; },
+    getLiveInfo() {
+      return { port: 49923 };
+    },
     async stop() {},
     async invokeLocal(route, body) {
       receivedBodies.push({ route, body });
@@ -823,7 +922,8 @@ test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染�
       assert.equal(res.json.ok, false);
     }
 
-    const pollutedJson = '{"route":"/scan","body":{"__proto__":{"polluted":true},"constructor":{"prototype":{"evil":1}},"prototype":{"bad":2},"nested":{"__proto__":{"deep":true},"safe":"ok"},"list":[{"__proto__":{"arrPolluted":true},"v":1}]},"__proto__":{"topPolluted":true}}';
+    const pollutedJson =
+      '{"route":"/scan","body":{"__proto__":{"polluted":true},"constructor":{"prototype":{"evil":1}},"prototype":{"bad":2},"nested":{"__proto__":{"deep":true},"safe":"ok"},"list":[{"__proto__":{"arrPolluted":true},"v":1}]},"__proto__":{"topPolluted":true}}';
     const cleanRes = await fetchLocalRaw(rt.webPort, '/api/invoke', {
       method: 'POST',
       rawBody: pollutedJson,
@@ -831,9 +931,9 @@ test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染�
     });
     assert.equal(cleanRes.status, 200);
     assert.equal(cleanRes.json.ok, true);
-    assert.equal(({}).polluted, undefined);
-    assert.equal(({}).topPolluted, undefined);
-    assert.equal(({}).evil, undefined);
+    assert.equal({}.polluted, undefined);
+    assert.equal({}.topPolluted, undefined);
+    assert.equal({}.evil, undefined);
     assert.equal(receivedBodies.length, 1);
     const bodyArg = receivedBodies[0].body;
     assert.equal(Object.hasOwn(bodyArg, '__proto__'), false);
@@ -867,7 +967,12 @@ test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染�
             quota: { snapshot: { planTierName: 'Ultra', pools: [] } },
             accounts: { activeAccountEmail: 'elvis@example.com', accounts: [] },
             modules: { data: { modules: { proxy: { enabled: false, proxyUrl: '' } } } },
-            cloudCodeContext: { enabled: false, running: false, savedEnabled: false, customModels: [] }
+            cloudCodeContext: {
+              enabled: false,
+              running: false,
+              savedEnabled: false,
+              customModels: []
+            }
           };
         }
       };
@@ -881,7 +986,15 @@ test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染�
             return {
               ok: true,
               entries: [
-                { model: { id: 'detected-model-1', label: 'Detected 1', context: 128000, output: 8192, tools: true } }
+                {
+                  model: {
+                    id: 'detected-model-1',
+                    label: 'Detected 1',
+                    context: 128000,
+                    output: 8192,
+                    tools: true
+                  }
+                }
               ]
             };
           }
@@ -925,7 +1038,13 @@ test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染�
         }
       };
     }
-    return { ok: true, status: 200, async json() { return { ok: true }; } };
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return { ok: true };
+      }
+    };
   });
 
   try {
@@ -956,7 +1075,9 @@ test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染�
 });
 
 test('R23-02.1: resolveRemoteSettingsCandidatePaths 与 readRemoteControlSettingsFlags 优先显式 stateDir 且损坏或缺字段时向后回退合并', async (t) => {
-  const mcpEntry = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
+  const mcpEntry = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
+  );
   const sandbox = makeTmpDir('ag-r23-mcp-settings-');
   t.after(() => {
     mcpEntry.clearRemoteControlSettingsCache();
@@ -985,14 +1106,22 @@ test('R23-02.1: resolveRemoteSettingsCandidatePaths 与 readRemoteControlSetting
   assert.equal(candidatesEnvState[1].filePath, path.join(explicitStateDir, 'settings.json'));
   assert.equal(candidatesEnvState[2].filePath, path.join(globalAgDir, 'custom_plan_v1.json'));
 
-  fs.writeFileSync(path.join(globalAgDir, 'custom_plan_v1.json'), JSON.stringify({
-    remoteControlMcpEnabled: false,
-    remoteControlAllowSwitch: false
-  }), 'utf8');
-  fs.writeFileSync(path.join(explicitStateDir, 'custom_plan_v1.json'), JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: true
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(globalAgDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: false,
+      remoteControlAllowSwitch: false
+    }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(explicitStateDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: true
+    }),
+    'utf8'
+  );
 
   mcpEntry.clearRemoteControlSettingsCache();
   const fromOptState = mcpEntry.readRemoteControlSettingsFlags(
@@ -1011,14 +1140,22 @@ test('R23-02.1: resolveRemoteSettingsCandidatePaths 与 readRemoteControlSetting
   assert.equal(fromEnvState.remoteControlAllowSwitch, true);
 
   fs.writeFileSync(path.join(explicitStateDir, 'custom_plan_v1.json'), '{broken json', 'utf8');
-  fs.writeFileSync(path.join(explicitStateDir, 'settings.json'), JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: false
-  }), 'utf8');
-  fs.writeFileSync(path.join(globalAgDir, 'custom_plan_v1.json'), JSON.stringify({
-    remoteControlMcpEnabled: false,
-    remoteControlAllowSwitch: true
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(explicitStateDir, 'settings.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: false
+    }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(globalAgDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: false,
+      remoteControlAllowSwitch: true
+    }),
+    'utf8'
+  );
   mcpEntry.clearRemoteControlSettingsCache();
   const corruptFallback = mcpEntry.readRemoteControlSettingsFlags(
     {},
@@ -1028,16 +1165,28 @@ test('R23-02.1: resolveRemoteSettingsCandidatePaths 与 readRemoteControlSetting
   assert.equal(corruptFallback.remoteControlAllowSwitch, false);
   assert.equal(corruptFallback.source, 'settings.json');
 
-  fs.writeFileSync(path.join(explicitStateDir, 'custom_plan_v1.json'), JSON.stringify({
-    planTier: 'ultra'
-  }), 'utf8');
-  fs.writeFileSync(path.join(explicitStateDir, 'settings.json'), JSON.stringify({
-    remoteControlMcpEnabled: true
-  }), 'utf8');
-  fs.writeFileSync(path.join(globalAgDir, 'custom_plan_v1.json'), JSON.stringify({
-    remoteControlMcpEnabled: false,
-    remoteControlAllowSwitch: true
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(explicitStateDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      planTier: 'ultra'
+    }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(explicitStateDir, 'settings.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: true
+    }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(globalAgDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: false,
+      remoteControlAllowSwitch: true
+    }),
+    'utf8'
+  );
   mcpEntry.clearRemoteControlSettingsCache();
   const mergedFallback = mcpEntry.readRemoteControlSettingsFlags(
     {},
@@ -1047,13 +1196,21 @@ test('R23-02.1: resolveRemoteSettingsCandidatePaths 与 readRemoteControlSetting
   assert.equal(mergedFallback.remoteControlAllowSwitch, true);
   assert.equal(mergedFallback.source, 'settings.json');
 
-  fs.writeFileSync(path.join(explicitStateDir, 'custom_plan_v1.json'), JSON.stringify({
-    remoteControlMcpEnabled: false
-  }), 'utf8');
-  fs.writeFileSync(path.join(explicitStateDir, 'settings.json'), JSON.stringify({
-    remoteControlMcpEnabled: true,
-    remoteControlAllowSwitch: true
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(explicitStateDir, 'custom_plan_v1.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: false
+    }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(explicitStateDir, 'settings.json'),
+    JSON.stringify({
+      remoteControlMcpEnabled: true,
+      remoteControlAllowSwitch: true
+    }),
+    'utf8'
+  );
   mcpEntry.clearRemoteControlSettingsCache();
   const explicitFalsePreserved = mcpEntry.readRemoteControlSettingsFlags(
     {},
@@ -1065,7 +1222,9 @@ test('R23-02.1: resolveRemoteSettingsCandidatePaths 与 readRemoteControlSetting
 });
 
 test('R23-02.2: drainBuffer 拦截拆包短分片 Content- 前缀等待定帧且绝不误回退为 ndjson', async () => {
-  const mcpEntry = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
+  const mcpEntry = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
+  );
   const input = new PassThrough();
   const outChunks = [];
   const output = new Writable({
@@ -1119,7 +1278,9 @@ test('R23-02.2: drainBuffer 拦截拆包短分片 Content- 前缀等待定帧且
 });
 
 test('R23-02.3: processRawJson 异常分支兼容 JSON-RPC Batch 数组逐项返回 -32603 且脱敏不静默丢包', async () => {
-  const mcpEntry = await import(pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href);
+  const mcpEntry = await import(
+    pathToFileURL(path.join(ROOT, 'sidecars', 'panel', 'mcp-entry.mjs')).href
+  );
   const input = new PassThrough();
   const outChunks = [];
   const output = new Writable({
@@ -1142,7 +1303,12 @@ test('R23-02.3: processRawJson 异常分支兼容 JSON-RPC Batch 数组逐项返
 
   try {
     const batchReq = JSON.stringify([
-      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_accounts_quota', arguments: {} } },
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_accounts_quota', arguments: {} }
+      },
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       { jsonrpc: '2.0', id: 'batch-2', method: 'ping' },
       { jsonrpc: '2.0', id: 0, method: 'ping' },
@@ -1155,7 +1321,10 @@ test('R23-02.3: processRawJson 异常分支兼容 JSON-RPC Batch 数组逐项返
     assert.equal(frames.length, 1);
     assert.equal(Array.isArray(frames[0]), true);
     assert.equal(frames[0].length, 3);
-    assert.deepEqual(frames[0].map((item) => item.id), [1, 'batch-2', 0]);
+    assert.deepEqual(
+      frames[0].map((item) => item.id),
+      [1, 'batch-2', 0]
+    );
     for (const item of frames[0]) {
       assert.equal(item.jsonrpc, '2.0');
       assert.equal(item.error.code, -32603);
@@ -1170,7 +1339,9 @@ test('R23-02.3: processRawJson 异常分支兼容 JSON-RPC Batch 数组逐项返
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       { jsonrpc: '2.0', method: 'notifications/cancelled' }
     ]);
-    input.write(`Content-Length: ${Buffer.byteLength(notifOnlyBatch, 'utf8')}\r\n\r\n${notifOnlyBatch}`);
+    input.write(
+      `Content-Length: ${Buffer.byteLength(notifOnlyBatch, 'utf8')}\r\n\r\n${notifOnlyBatch}`
+    );
     await transport.flush();
     assert.equal(outChunks.join(''), '');
   } finally {

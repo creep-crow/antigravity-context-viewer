@@ -56,7 +56,22 @@ function makeTempSandbox(prefix = 'ag-v085-test-') {
 }
 
 function withIsolatedEnv(sb, fn) {
-  const keys = ['AG_METER_STATE_DIR', 'APPDATA', 'LOCALAPPDATA', 'HOME', 'USERPROFILE', 'XDG_STATE_HOME', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy'];
+  const keys = [
+    'AG_METER_STATE_DIR',
+    'APPDATA',
+    'LOCALAPPDATA',
+    'HOME',
+    'USERPROFILE',
+    'XDG_STATE_HOME',
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'ALL_PROXY',
+    'NO_PROXY',
+    'http_proxy',
+    'https_proxy',
+    'all_proxy',
+    'no_proxy'
+  ];
   const prev = {};
   for (const k of keys) prev[k] = process.env[k];
   process.env.AG_METER_STATE_DIR = sb.stateDir;
@@ -65,7 +80,16 @@ function withIsolatedEnv(sb, fn) {
   process.env.HOME = sb.homeDir;
   process.env.USERPROFILE = sb.homeDir;
   process.env.XDG_STATE_HOME = sb.stateDir;
-  for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy']) {
+  for (const k of [
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'ALL_PROXY',
+    'NO_PROXY',
+    'http_proxy',
+    'https_proxy',
+    'all_proxy',
+    'no_proxy'
+  ]) {
     delete process.env[k];
   }
   const restoreEnv = () => {
@@ -131,9 +155,14 @@ function createSelfSignedLocalhostCert() {
   const utf8 = (s) => tlv(0x0c, Buffer.from(s, 'utf8'));
   const utc = (d) => {
     const pad = (n) => String(n).padStart(2, '0');
-    const str = String(d.getUTCFullYear()).slice(-2) +
-      pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) +
-      pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
+    const str =
+      String(d.getUTCFullYear()).slice(-2) +
+      pad(d.getUTCMonth() + 1) +
+      pad(d.getUTCDate()) +
+      pad(d.getUTCHours()) +
+      pad(d.getUTCMinutes()) +
+      pad(d.getUTCSeconds()) +
+      'Z';
     return tlv(0x17, Buffer.from(str, 'ascii'));
   };
 
@@ -152,7 +181,7 @@ function createSelfSignedLocalhostCert() {
 
   const tbs = seq(
     tlv(0xa0, intBuf(2)),
-    intBuf(crypto.randomBytes(8).map((b, idx) => (idx === 0 ? ((b & 0x7f) || 0x01) : b))),
+    intBuf(crypto.randomBytes(8).map((b, idx) => (idx === 0 ? b & 0x7f || 0x01 : b))),
     sha256WithRsaAlg,
     name,
     validity,
@@ -165,24 +194,44 @@ function createSelfSignedLocalhostCert() {
   signer.update(tbs);
   const sig = signer.sign(privateKey);
   const certDer = seq(tbs, sha256WithRsaAlg, bitStr(sig));
-  const b64 = certDer.toString('base64').match(/.{1,64}/g).join('\n');
+  const b64 = certDer
+    .toString('base64')
+    .match(/.{1,64}/g)
+    .join('\n');
   return {
     key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
     cert: `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`
   };
 }
 
-async function createHostAsarFixture(rootDir, { version = '0.2.0', includeExtraFile = true, withUnpackedNative = false, brokenUtils = false } = {}) {
+async function createHostAsarFixture(
+  rootDir,
+  {
+    version = '0.2.0',
+    includeExtraFile = true,
+    withUnpackedNative = false,
+    brokenUtils = false
+  } = {}
+) {
   const srcDir = path.join(rootDir, 'host-src');
   const distDir = path.join(srcDir, 'dist');
   fs.mkdirSync(distDir, { recursive: true });
-  fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({
-    name: 'antigravity-test-host',
-    version,
-    main: 'dist/utils.js'
-  }, null, 2));
+  fs.writeFileSync(
+    path.join(srcDir, 'package.json'),
+    JSON.stringify(
+      {
+        name: 'antigravity-test-host',
+        version,
+        main: 'dist/utils.js'
+      },
+      null,
+      2
+    )
+  );
   if (!brokenUtils) {
-    fs.writeFileSync(path.join(distDir, 'utils.js'), `'use strict';
+    fs.writeFileSync(
+      path.join(distDir, 'utils.js'),
+      `'use strict';
 function setupNodeWrapper(env) { return env; }
 function createWindow(win, url) {
     void win.loadURL(url);
@@ -190,14 +239,21 @@ function createWindow(win, url) {
 exports.setupNodeWrapper = setupNodeWrapper;
 exports.createWindow = createWindow;
 exports.getHubWindows = () => [];
-`);
+`
+    );
   }
-  fs.writeFileSync(path.join(distDir, 'preload.js'), `'use strict';
+  fs.writeFileSync(
+    path.join(distDir, 'preload.js'),
+    `'use strict';
 const { contextBridge } = require('electron');
 contextBridge.exposeInMainWorld('__HOST__', {});
-`);
+`
+  );
   if (includeExtraFile) {
-    fs.writeFileSync(path.join(distDir, 'host-extra.js'), `exports.marker = 'KEEP_ME_${version}';\n`);
+    fs.writeFileSync(
+      path.join(distDir, 'host-extra.js'),
+      `exports.marker = 'KEEP_ME_${version}';\n`
+    );
   }
   const asarPath = path.join(rootDir, 'app.asar');
   if (withUnpackedNative) {
@@ -205,7 +261,7 @@ contextBridge.exposeInMainWorld('__HOST__', {});
     fs.mkdirSync(customDir, { recursive: true });
     fs.writeFileSync(path.join(customDir, 'addon.node'), Buffer.from('FAKE_NATIVE_BINARY'));
     await builtinAsar.createPackageWithOptions(srcDir, asarPath, {
-      unpackMatcher: p => p.replace(/\\/g, '/').endsWith('.node')
+      unpackMatcher: (p) => p.replace(/\\/g, '/').endsWith('.node')
     });
   } else {
     await builtinAsar.createPackage(srcDir, asarPath);
@@ -217,49 +273,81 @@ test('1. 配置损坏 fail-closed：不静默迁移旧代理/旧汉化、保留�
   const sb = makeTempSandbox('ag-v085-cfg-');
   try {
     withIsolatedEnv(sb, () => {
-      const legacyBaseDir = process.platform === 'win32'
-        ? sb.localAppData
-        : (process.platform === 'darwin'
-          ? path.join(sb.homeDir, 'Library', 'Application Support')
-          : sb.stateDir);
+      const legacyBaseDir =
+        process.platform === 'win32'
+          ? sb.localAppData
+          : process.platform === 'darwin'
+            ? path.join(sb.homeDir, 'Library', 'Application Support')
+            : sb.stateDir;
       const legacyProxyDir = path.join(legacyBaseDir, 'AntigravityProxyNoTun');
       fs.mkdirSync(legacyProxyDir, { recursive: true });
-      fs.writeFileSync(path.join(legacyProxyDir, 'config.json'), JSON.stringify({
-        enabled: true,
-        proxyUrl: 'http://127.0.0.1:19999'
-      }), 'utf8');
+      fs.writeFileSync(
+        path.join(legacyProxyDir, 'config.json'),
+        JSON.stringify({
+          enabled: true,
+          proxyUrl: 'http://127.0.0.1:19999'
+        }),
+        'utf8'
+      );
       const legacyZhDir = path.join(legacyBaseDir, 'AntigravityChinese');
       fs.mkdirSync(legacyZhDir, { recursive: true });
-      fs.writeFileSync(path.join(legacyZhDir, 'config.json'), JSON.stringify({ enabled: true }), 'utf8');
+      fs.writeFileSync(
+        path.join(legacyZhDir, 'config.json'),
+        JSON.stringify({ enabled: true }),
+        'utf8'
+      );
 
       const modPath = path.join(sb.stateDir, 'modules.json');
       const rawTruncated = '{"schemaVersion":"0.8.4","modules":{"proxy":{"enabled":true';
       fs.writeFileSync(modPath, rawTruncated, 'utf8');
 
       const cfgCorrupted = loadModulesConfig();
-      assert.equal(cfgCorrupted.modules.proxy.enabled, false, '损坏态代理必须 fail-closed 保持关闭');
-      assert.equal(cfgCorrupted.modules.chinese.enabled, false, '损坏态汉化必须 fail-closed 保持关闭');
+      assert.equal(
+        cfgCorrupted.modules.proxy.enabled,
+        false,
+        '损坏态代理必须 fail-closed 保持关闭'
+      );
+      assert.equal(
+        cfgCorrupted.modules.chinese.enabled,
+        false,
+        '损坏态汉化必须 fail-closed 保持关闭'
+      );
       assert.equal(cfgCorrupted.__configCorrupted, true, '必须标记 __configCorrupted');
       assert.ok(cfgCorrupted.__configError, '必须提供明确损坏错误信息');
-      assert.equal(fs.readFileSync(modPath, 'utf8'), rawTruncated, '不得擅自覆写/清理损坏的 modules.json 原件');
+      assert.equal(
+        fs.readFileSync(modPath, 'utf8'),
+        rawTruncated,
+        '不得擅自覆写/清理损坏的 modules.json 原件'
+      );
       const detCorrupt = detectProxyConfig();
       assert.equal(detCorrupt.detected, true);
       assert.equal(detCorrupt.enabled, false);
       assert.ok(detCorrupt.parseError, 'detectProxyConfig 损坏态绝不可回落旧 proxy.json');
 
-      for (const badBody of ['', '   \n', '[]', JSON.stringify({ schemaVersion: '0.8.5', modules: [] })]) {
+      for (const badBody of [
+        '',
+        '   \n',
+        '[]',
+        JSON.stringify({ schemaVersion: '0.8.5', modules: [] })
+      ]) {
         fs.writeFileSync(modPath, badBody, 'utf8');
         const c = loadModulesConfig();
         assert.equal(c.modules.proxy.enabled, false);
         assert.equal(c.__configCorrupted, true);
-        assert.equal(fs.readFileSync(modPath, 'utf8'), badBody, '非法 schema 必须原样保留供排查恢复');
+        assert.equal(
+          fs.readFileSync(modPath, 'utf8'),
+          badBody,
+          '非法 schema 必须原样保留供排查恢复'
+        );
       }
 
       fs.writeFileSync(modPath, rawTruncated, 'utf8');
       const cleanCfg = loadModulesConfig();
       cleanCfg.modules.proxy.proxyUrl = 'http://127.0.0.1:7897';
       saveModulesConfig(cleanCfg);
-      const baks = fs.readdirSync(sb.stateDir).filter(f => f.startsWith('modules.json.corrupt.') && f.endsWith('.bak'));
+      const baks = fs
+        .readdirSync(sb.stateDir)
+        .filter((f) => f.startsWith('modules.json.corrupt.') && f.endsWith('.bak'));
       assert.ok(baks.length >= 1, '修复写入前必须保留原损坏备份 .corrupt.*.bak');
       assert.equal(fs.readFileSync(path.join(sb.stateDir, baks[0]), 'utf8'), rawTruncated);
       const reloaded = loadModulesConfig();
@@ -269,11 +357,17 @@ test('1. 配置损坏 fail-closed：不静默迁移旧代理/旧汉化、保留�
       fs.unlinkSync(modPath);
       const migrated = loadModulesConfig();
       assert.equal(Boolean(migrated.__configCorrupted), false);
-      assert.equal(migrated.modules.proxy.enabled, false, '遗留工具的开关不能代表新装插件的手动启用');
+      assert.equal(
+        migrated.modules.proxy.enabled,
+        false,
+        '遗留工具的开关不能代表新装插件的手动启用'
+      );
       assert.equal(migrated.modules.proxy.proxyUrl, 'http://127.0.0.1:19999');
     });
   } finally {
-    try { fs.rmSync(sb.root, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(sb.root, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -283,17 +377,29 @@ test('2. 卸载还原全矩阵：缺失备份原位剥离、损坏备份默认�
     await withIsolatedEnv(sb, async () => {
       const case1Dir = path.join(sb.root, 'case1');
       fs.mkdirSync(case1Dir, { recursive: true });
-      const targetAsar = await createHostAsarFixture(case1Dir, { version: '0.2.0', includeExtraFile: true, withUnpackedNative: true });
+      const targetAsar = await createHostAsarFixture(case1Dir, {
+        version: '0.2.0',
+        includeExtraFile: true,
+        withUnpackedNative: true
+      });
       const origHash = sha256(targetAsar);
 
       await install({ path: targetAsar });
-      assert.equal(inspectDiskModules(targetAsar).meterReady, true, '安装后应具备完整 context-meter 痕迹');
+      assert.equal(
+        inspectDiskModules(targetAsar).meterReady,
+        true,
+        '安装后应具备完整 context-meter 痕迹'
+      );
 
       const backupDir = path.join(sb.stateDir, 'backups');
       if (fs.existsSync(backupDir)) fs.rmSync(backupDir, { recursive: true, force: true });
 
       const inPlaceRes = await restore({ path: targetAsar });
-      assert.equal(path.resolve(inPlaceRes.restored), path.resolve(targetAsar), '备份缺失且含插件痕迹时应原位剥离成功');
+      assert.equal(
+        path.resolve(inPlaceRes.restored),
+        path.resolve(targetAsar),
+        '备份缺失且含插件痕迹时应原位剥离成功'
+      );
       assert.equal(inPlaceRes.inPlaceCleaned, true);
 
       const afterDisk = inspectDiskModules(targetAsar);
@@ -303,21 +409,30 @@ test('2. 卸载还原全矩阵：缺失备份原位剥离、损坏备份默认�
 
       const extAfter = path.join(sb.root, 'ext-after-inplace');
       asar.extractAll(targetAsar, extAfter);
-      assert.ok(fs.existsSync(path.join(extAfter, 'dist', 'host-extra.js')), '原位剥离必须保留宿主原有非插件文件');
-      assert.ok(fs.existsSync(path.join(targetAsar + '.unpacked', 'custom-addon', 'build', 'addon.node')), '原位剥离必须动态保留宿主原生 unpacked');
-      assert.ok(!fs.existsSync(path.join(extAfter, 'meter-main.js')), '剥离后不得残留 meter-main.js');
-      assert.ok(sha256(targetAsar), '重新打包产物的头部对齐或压缩序列允许与原包字节略异，但宿主完整性完整');
+      assert.ok(
+        fs.existsSync(path.join(extAfter, 'dist', 'host-extra.js')),
+        '原位剥离必须保留宿主原有非插件文件'
+      );
+      assert.ok(
+        fs.existsSync(path.join(targetAsar + '.unpacked', 'custom-addon', 'build', 'addon.node')),
+        '原位剥离必须动态保留宿主原生 unpacked'
+      );
+      assert.ok(
+        !fs.existsSync(path.join(extAfter, 'meter-main.js')),
+        '剥离后不得残留 meter-main.js'
+      );
+      assert.ok(
+        sha256(targetAsar),
+        '重新打包产物的头部对齐或压缩序列允许与原包字节略异，但宿主完整性完整'
+      );
 
       await install({ path: targetAsar });
-      const bakFiles = fs.readdirSync(backupDir).filter(f => f.endsWith('.asar'));
+      const bakFiles = fs.readdirSync(backupDir).filter((f) => f.endsWith('.asar'));
       assert.ok(bakFiles.length >= 1);
       for (const bf of bakFiles) {
         fs.writeFileSync(path.join(backupDir, bf), Buffer.from('CORRUPT_BACKUP_BYTES'));
       }
-      await assert.rejects(
-        () => restore({ path: targetAsar }),
-        /Backup checksum mismatch/
-      );
+      await assert.rejects(() => restore({ path: targetAsar }), /Backup checksum mismatch/);
       const forcedInPlace = await restore({ path: targetAsar, inPlace: true });
       assert.equal(path.resolve(forcedInPlace.restored), path.resolve(targetAsar));
       assert.equal(forcedInPlace.inPlaceCleaned, true);
@@ -333,7 +448,7 @@ test('2. 卸载还原全矩阵：缺失备份原位剥离、损坏备份默认�
       fs.writeFileSync(path.join(upgradeTmp, 'package.json'), JSON.stringify(pkg, null, 2));
       fs.writeFileSync(path.join(upgradeTmp, 'dist', 'new-v030.js'), 'exports.v = "0.3.0";\n');
       await builtinAsar.createPackageWithOptions(upgradeTmp, targetAsar, {
-        unpackMatcher: p => p.replace(/\\/g, '/').endsWith('.node')
+        unpackMatcher: (p) => p.replace(/\\/g, '/').endsWith('.node')
       });
       fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, version: '0.2.0' }, null, 2));
 
@@ -342,16 +457,25 @@ test('2. 卸载还原全矩阵：缺失备份原位剥离、损坏备份默认�
       assert.equal(upgRestore.inPlaceCleaned, true);
       const extUpg = path.join(sb.root, 'ext-upg-after');
       asar.extractAll(targetAsar, extUpg);
-      assert.equal(JSON.parse(fs.readFileSync(path.join(extUpg, 'package.json'), 'utf8')).version, '0.3.0');
+      assert.equal(
+        JSON.parse(fs.readFileSync(path.join(extUpg, 'package.json'), 'utf8')).version,
+        '0.3.0'
+      );
       assert.ok(fs.existsSync(path.join(extUpg, 'dist', 'new-v030.js')), '必须保留新宿主新增文件');
       assert.equal(inspectDiskModules(targetAsar).meter, false);
 
       fs.rmSync(manifestPath, { force: true });
       const brokenDir = path.join(sb.root, 'broken');
       fs.mkdirSync(brokenDir, { recursive: true });
-      const brokenAsar = await createHostAsarFixture(brokenDir, { version: '0.2.0', brokenUtils: true });
+      const brokenAsar = await createHostAsarFixture(brokenDir, {
+        version: '0.2.0',
+        brokenUtils: true
+      });
       const brokenHash = sha256(brokenAsar);
-      await assert.rejects(() => restore({ path: brokenAsar }), /未检测到插件注入痕迹|结构不支持|不支持或损坏的文件结构/);
+      await assert.rejects(
+        () => restore({ path: brokenAsar }),
+        /未检测到插件注入痕迹|结构不支持|不支持或损坏的文件结构/
+      );
       assert.equal(sha256(brokenAsar), brokenHash, '失败时不得改动原 ASAR 字节');
 
       const garbageAsar = path.join(sb.root, 'garbage.asar');
@@ -360,7 +484,9 @@ test('2. 卸载还原全矩阵：缺失备份原位剥离、损坏备份默认�
       assert.equal(fs.readFileSync(garbageAsar, 'utf8'), 'NOT_AN_ASAR_ARCHIVE');
     });
   } finally {
-    try { fs.rmSync(sb.root, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(sb.root, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -383,7 +509,10 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
     if (req.url === '/ok-json') {
       directHitCount++;
       const body = JSON.stringify([{ tag_name: 'v0.8.9', ok: true }]);
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body)
+      });
       res.end(body);
       return;
     }
@@ -396,12 +525,18 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
     if (req.url === '/zip') {
       if (forceTruncateNext) {
         forceTruncateNext = false;
-        res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': payloadZip.length });
+        res.writeHead(200, {
+          'Content-Type': 'application/zip',
+          'Content-Length': payloadZip.length
+        });
         res.write(payloadZip.subarray(0, 10));
         setTimeout(() => req.socket.destroy(), 15);
         return;
       }
-      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': payloadZip.length });
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Length': payloadZip.length
+      });
       res.end(payloadZip);
       return;
     }
@@ -423,8 +558,16 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
       upstream.pipe(clientSocket);
       clientSocket.pipe(upstream);
     });
-    upstream.on('error', () => { try { clientSocket.destroy(); } catch {} });
-    clientSocket.on('error', () => { try { upstream.destroy(); } catch {} });
+    upstream.on('error', () => {
+      try {
+        clientSocket.destroy();
+      } catch {}
+    });
+    clientSocket.on('error', () => {
+      try {
+        upstream.destroy();
+      } catch {}
+    });
   });
 
   let requireSocksAuth = false;
@@ -434,8 +577,12 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
     let upstream = null;
 
     const cleanup = () => {
-      try { clientSocket.destroy(); } catch {}
-      try { if (upstream) upstream.destroy(); } catch {}
+      try {
+        clientSocket.destroy();
+      } catch {}
+      try {
+        if (upstream) upstream.destroy();
+      } catch {}
     };
 
     const handleData = (chunk) => {
@@ -516,15 +663,15 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
   });
 
   const deadPortServer = net.createServer();
-  await new Promise(r => tlsServer.listen(0, '127.0.0.1', r));
-  await new Promise(r => httpProxyServer.listen(0, '127.0.0.1', r));
-  await new Promise(r => socksServer.listen(0, '127.0.0.1', r));
-  await new Promise(r => deadPortServer.listen(0, '127.0.0.1', r));
+  await new Promise((r) => tlsServer.listen(0, '127.0.0.1', r));
+  await new Promise((r) => httpProxyServer.listen(0, '127.0.0.1', r));
+  await new Promise((r) => socksServer.listen(0, '127.0.0.1', r));
+  await new Promise((r) => deadPortServer.listen(0, '127.0.0.1', r));
   const tlsPort = tlsServer.address().port;
   const httpProxyPort = httpProxyServer.address().port;
   const socksPort = socksServer.address().port;
   const deadPort = deadPortServer.address().port;
-  await new Promise(r => deadPortServer.close(r));
+  await new Promise((r) => deadPortServer.close(r));
 
   try {
     await withIsolatedEnv(sb, async () => {
@@ -536,7 +683,10 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
       saveModulesConfig(cfg);
       const outHttpZip = path.join(sb.root, 'dl-http.zip');
       const wsHttp = fs.createWriteStream(outHttpZip);
-      await requestGithubUrl(`https://proxy-only-check.invalid:${tlsPort}/zip`, { rejectUnauthorized: false, streamTo: wsHttp });
+      await requestGithubUrl(`https://proxy-only-check.invalid:${tlsPort}/zip`, {
+        rejectUnauthorized: false,
+        streamTo: wsHttp
+      });
       assert.equal(httpConnectHits, 1);
       assert.equal(sha256(outHttpZip), payloadSha);
       assert.ok(seenSniHosts.includes('proxy-only-check.invalid'));
@@ -545,16 +695,23 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
       requireSocksAuth = true;
       cfg.modules.proxy.proxyUrl = `socks5h://u1:p1@127.0.0.1:${socksPort}`;
       saveModulesConfig(cfg);
-      const jsonViaSocks = await requestGithubUrl(`https://proxy-only-check.invalid:${tlsPort}/ok-json`, { rejectUnauthorized: false });
+      const jsonViaSocks = await requestGithubUrl(
+        `https://proxy-only-check.invalid:${tlsPort}/ok-json`,
+        { rejectUnauthorized: false }
+      );
       assert.equal(socks5Hits, 1);
       assert.equal(JSON.parse(jsonViaSocks)[0].tag_name, 'v0.8.9');
-      assert.equal(seenSniHosts.filter(h => h === 'proxy-only-check.invalid').length, 2);
+      assert.equal(seenSniHosts.filter((h) => h === 'proxy-only-check.invalid').length, 2);
 
       cfg.modules.proxy.bypassList = 'proxy-only-check.invalid';
       saveModulesConfig(cfg);
       const beforeDirectInvalidCalls = directHitCount;
       await assert.rejects(
-        () => requestGithubUrl(`https://proxy-only-check.invalid:${tlsPort}/ok-json`, { rejectUnauthorized: false, timeout: 800 }),
+        () =>
+          requestGithubUrl(`https://proxy-only-check.invalid:${tlsPort}/ok-json`, {
+            rejectUnauthorized: false,
+            timeout: 800
+          }),
         /ENOTFOUND|EAI_AGAIN|getaddrinfo|请求超时|直连/i
       );
       assert.equal(directHitCount, beforeDirectInvalidCalls);
@@ -566,7 +723,11 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
         ca: cert,
         _isAllowedRedirectUrl: (u) => u.startsWith('https://localhost:')
       });
-      assert.equal(socks5Hits, socksBeforeRedir + 1, '仅首跳 127.0.0.1 经代理，302 后 localhost 命中绕过规则必须直连');
+      assert.equal(
+        socks5Hits,
+        socksBeforeRedir + 1,
+        '仅首跳 127.0.0.1 经代理，302 后 localhost 命中绕过规则必须直连'
+      );
       assert.equal(JSON.parse(redirRes)[0].tag_name, 'v0.8.9');
 
       directHitCount = 0;
@@ -594,7 +755,9 @@ test('3. 更新器真实代理隧道：HTTP CONNECT / SOCKS5(RFC1928) / bypassLi
     tlsServer.close();
     httpProxyServer.close();
     socksServer.close();
-    try { fs.rmSync(sb.root, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(sb.root, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -611,15 +774,27 @@ test('4. 代理参数一致性（无端口默认端口 & bypassList 清空持久
       assert.equal(parseAndValidateProxyUrl('http://127.0.0.1:abc').ok, false);
 
       const healthNoPort = await testProxyHealth('http://127.0.0.1', { timeout: 300 });
-      assert.equal(healthNoPort.configValid, true, 'testProxyHealth 应认可省略端口的 http://127.0.0.1 默认端口 80');
+      assert.equal(
+        healthNoPort.configValid,
+        true,
+        'testProxyHealth 应认可省略端口的 http://127.0.0.1 默认端口 80'
+      );
 
       const hostDir = path.join(sb.root, 'host');
       fs.mkdirSync(hostDir, { recursive: true });
       const targetAsar = await createHostAsarFixture(hostDir);
       await install({ path: targetAsar });
 
-      const fakeEvent = { senderFrame: { url: 'https://127.0.0.1:42000/index.html' }, sender: { getURL: () => 'https://127.0.0.1:42000/index.html' } };
-      const okProxyProbe = async (u) => ({ configValid: true, proxyReachable: true, internetReachable: true, normalizedProxyUrl: u });
+      const fakeEvent = {
+        senderFrame: { url: 'https://127.0.0.1:42000/index.html' },
+        sender: { getURL: () => 'https://127.0.0.1:42000/index.html' }
+      };
+      const okProxyProbe = async (u) => ({
+        configValid: true,
+        proxyReachable: true,
+        internetReachable: true,
+        normalizedProxyUrl: u
+      });
       const resSave = await handleToggleModule(fakeEvent, 'proxy', true, {
         proxyUrl: 'http://proxy.local',
         bypassList: 'localhost,example.com',
@@ -636,15 +811,27 @@ test('4. 代理参数一致性（无端口默认端口 & bypassList 清空持久
         _testProxyHealth: okProxyProbe
       });
       assert.equal(resClear.ok, true);
-      assert.equal(resClear.data.modules.proxy.bypassList, '', 'IPC 清空 bypassList 必须保存为空串');
+      assert.equal(
+        resClear.data.modules.proxy.bypassList,
+        '',
+        'IPC 清空 bypassList 必须保存为空串'
+      );
 
       const coldCfg = loadModulesConfig();
-      assert.equal(coldCfg.modules.proxy.bypassList, '', '冷启动重读必须保持空 bypassList 而不回退默认值');
+      assert.equal(
+        coldCfg.modules.proxy.bypassList,
+        '',
+        '冷启动重读必须保持空 bypassList 而不回退默认值'
+      );
       const det = detectProxyConfig();
       assert.equal(det.noProxy, '', 'detectProxyConfig 必须区分空串 bypassList 与 undefined');
       const envObj = { NO_PROXY: 'old.local', no_proxy: 'old.local' };
       applyProxyEnvironment(envObj, { overrideExisting: true });
-      assert.equal(envObj.NO_PROXY, undefined, '空 bypassList 启用 overrideExisting 时应清除残留 NO_PROXY');
+      assert.equal(
+        envObj.NO_PROXY,
+        undefined,
+        '空 bypassList 启用 overrideExisting 时应清除残留 NO_PROXY'
+      );
 
       const { generateProxyUtilsCode } = require(path.join(ROOT_DIR, 'lib', 'modular-installer'));
       const bootCode = generateProxyUtilsCode({
@@ -652,7 +839,11 @@ test('4. 代理参数一致性（无端口默认端口 & bypassList 清空持久
         proxyUrl: 'http://proxy.local',
         bypassList: 'localhost,legacy.default'
       });
-      const bootCheckOut = execFileSync('node', ['-e', `
+      const bootCheckOut = execFileSync(
+        'node',
+        [
+          '-e',
+          `
         const Module = require('module');
         const origLoad = Module._load;
         const switches = [];
@@ -688,17 +879,35 @@ test('4. 代理参数一致性（无端口默认端口 & bypassList 清空持久
             sessionCalls
           }));
         }, 20);
-      `], {
-        env: { ...process.env },
-        encoding: 'utf8'
-      });
+      `
+        ],
+        {
+          env: { ...process.env },
+          encoding: 'utf8'
+        }
+      );
       const bootParsed = JSON.parse(bootCheckOut.trim().split(/\r?\n/).pop());
-      assert.equal(bootParsed.bootInfo.bypassList, '', '启动引导脚本必须保持空 bypassList 而不回填默认列表');
+      assert.equal(
+        bootParsed.bootInfo.bypassList,
+        '',
+        '启动引导脚本必须保持空 bypassList 而不回填默认列表'
+      );
       assert.equal(bootParsed.noProxyEnv, undefined, '空 bypassList 启动引导必须清除残留 NO_PROXY');
-      assert.equal(bootParsed.switches.some(([k]) => k === 'proxy-bypass-list'), false, '空 bypassList 不应附加 proxy-bypass-list 参数');
-      assert.deepEqual(bootParsed.sessionCalls[0], { proxyRules: 'http://proxy.local', proxyBypassRules: '' });
+      assert.equal(
+        bootParsed.switches.some(([k]) => k === 'proxy-bypass-list'),
+        false,
+        '空 bypassList 不应附加 proxy-bypass-list 参数'
+      );
+      assert.deepEqual(bootParsed.sessionCalls[0], {
+        proxyRules: 'http://proxy.local',
+        proxyBypassRules: ''
+      });
 
-      const bootUnavailableOut = execFileSync('node', ['-e', `
+      const bootUnavailableOut = execFileSync(
+        'node',
+        [
+          '-e',
+          `
         const Module = require('module');
         const origLoad = Module._load;
         const switches = [];
@@ -735,29 +944,54 @@ test('4. 代理参数一致性（无端口默认端口 & bypassList 清空持久
             sessionCalls
           }));
         }, 20);
-      `], {
-        env: { ...process.env },
-        encoding: 'utf8'
-      });
+      `
+        ],
+        {
+          env: { ...process.env },
+          encoding: 'utf8'
+        }
+      );
       const bootUnavailParsed = JSON.parse(bootUnavailableOut.trim().split(/\r?\n/).pop());
-      assert.equal(bootUnavailParsed.bypassed, true, '代理不可用时应在 __AG_PROXY_BOOT_INFO__ 记录 bypassed=true');
-      assert.equal(bootUnavailParsed.envFlag, null, '标准版主进程不得向 process.env 写入 AG_METER_PROXY_BYPASSED 以防重启继承');
-      assert.equal(bootUnavailParsed.noProxyEnv, 'user.keep', '代理不可用时不得清除用户原有 NO_PROXY');
+      assert.equal(
+        bootUnavailParsed.bypassed,
+        true,
+        '代理不可用时应在 __AG_PROXY_BOOT_INFO__ 记录 bypassed=true'
+      );
+      assert.equal(
+        bootUnavailParsed.envFlag,
+        null,
+        '标准版主进程不得向 process.env 写入 AG_METER_PROXY_BYPASSED 以防重启继承'
+      );
+      assert.equal(
+        bootUnavailParsed.noProxyEnv,
+        'user.keep',
+        '代理不可用时不得清除用户原有 NO_PROXY'
+      );
       assert.equal(bootUnavailParsed.switches.length, 0, '代理不可用时不得附加代理参数');
       assert.equal(bootUnavailParsed.sessionCalls.length, 0, '代理不可用时不得设置 session 代理');
-      assert.equal(loadModulesConfig().modules.proxy.enabled, true, '代理不可用时不得改动 modules.json 开关');
+      assert.equal(
+        loadModulesConfig().modules.proxy.enabled,
+        true,
+        '代理不可用时不得改动 modules.json 开关'
+      );
 
       const cfgBeforeCliSet = loadModulesConfig();
       cfgBeforeCliSet.modules.proxy.enabled = false;
       saveModulesConfig(cfgBeforeCliSet);
-      execFileSync('node', [path.join(ROOT_DIR, 'cli.js'), 'proxy:set', 'http://proxy.local', '--path', targetAsar], {
-        env: { ...process.env },
-        stdio: 'pipe'
-      });
+      execFileSync(
+        'node',
+        [path.join(ROOT_DIR, 'cli.js'), 'proxy:set', 'http://proxy.local', '--path', targetAsar],
+        {
+          env: { ...process.env },
+          stdio: 'pipe'
+        }
+      );
       assert.equal(loadModulesConfig().modules.proxy.proxyUrl, 'http://proxy.local');
     });
   } finally {
-    try { fs.rmSync(sb.root, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(sb.root, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -770,52 +1004,84 @@ test('5. 汉化切回一致状态不误报重启、live-host 缺 meter 错误正
       const targetAsar = await createHostAsarFixture(hostDir);
       await install({ path: targetAsar, modules: { chinese: { enabled: true } } });
 
-      const fakeEvent = { senderFrame: { url: 'https://127.0.0.1:42000/index.html' }, sender: { getURL: () => 'https://127.0.0.1:42000/index.html' } };
-      const offRes = await handleToggleModule(fakeEvent, 'chinese', false, { language: 'en', asarPath: targetAsar });
+      const fakeEvent = {
+        senderFrame: { url: 'https://127.0.0.1:42000/index.html' },
+        sender: { getURL: () => 'https://127.0.0.1:42000/index.html' }
+      };
+      const offRes = await handleToggleModule(fakeEvent, 'chinese', false, {
+        language: 'en',
+        asarPath: targetAsar
+      });
       assert.equal(offRes.ok, true);
       assert.equal(offRes.restartRequired, true);
-      const backOnRes = await handleToggleModule(fakeEvent, 'chinese', true, { language: 'zh-CN', asarPath: targetAsar });
+      const backOnRes = await handleToggleModule(fakeEvent, 'chinese', true, {
+        language: 'zh-CN',
+        asarPath: targetAsar
+      });
       assert.equal(backOnRes.ok, true);
-      assert.equal(backOnRes.restartRequired, false, '切回启动快照一致状态后 restartRequired 必须为 false');
+      assert.equal(
+        backOnRes.restartRequired,
+        false,
+        '切回启动快照一致状态后 restartRequired 必须为 false'
+      );
 
       const cleanHostDir = path.join(sb.root, 'clean-host');
       fs.mkdirSync(cleanHostDir, { recursive: true });
       const cleanAsar = await createHostAsarFixture(cleanHostDir);
       const secret = 'test-secret-085';
-      const handler = createLiveRequestHandler({ api: { origin: 'vscode-file://vscode-app' }, secret });
+      const handler = createLiveRequestHandler({
+        api: { origin: 'vscode-file://vscode-app' },
+        secret
+      });
       const srv = http.createServer(handler);
-      await new Promise(r => srv.listen(0, '127.0.0.1', r));
+      await new Promise((r) => srv.listen(0, '127.0.0.1', r));
       try {
-        const postJson = (route, payload) => new Promise((resolve, reject) => {
-          const req = http.request({
-            hostname: '127.0.0.1',
-            port: srv.address().port,
-            path: route,
-            method: 'POST',
-            headers: {
-              Origin: 'vscode-file://vscode-app',
-              'X-AG-Context-Token': secret,
-              'Content-Type': 'application/json'
-            }
-          }, res => {
-            let d = '';
-            res.on('data', c => d += c);
-            res.on('end', () => resolve(JSON.parse(d)));
+        const postJson = (route, payload) =>
+          new Promise((resolve, reject) => {
+            const req = http.request(
+              {
+                hostname: '127.0.0.1',
+                port: srv.address().port,
+                path: route,
+                method: 'POST',
+                headers: {
+                  Origin: 'vscode-file://vscode-app',
+                  'X-AG-Context-Token': secret,
+                  'Content-Type': 'application/json'
+                }
+              },
+              (res) => {
+                let d = '';
+                res.on('data', (c) => (d += c));
+                res.on('end', () => resolve(JSON.parse(d)));
+              }
+            );
+            req.on('error', reject);
+            req.end(JSON.stringify(payload));
           });
-          req.on('error', reject);
-          req.end(JSON.stringify(payload));
-        });
 
-        const meterErr = await postJson('/toggle-module', { name: 'meter', enable: true, opts: { asarPath: cleanAsar } });
+        const meterErr = await postJson('/toggle-module', {
+          name: 'meter',
+          enable: true,
+          opts: { asarPath: cleanAsar }
+        });
         assert.equal(meterErr.ok, false);
         assert.match(meterErr.error, /核心监控/);
         assert.match(meterErr.error, /node cli\.js install/);
         assert.doesNotMatch(meterErr.error, /免 TUN|proxy:enable/);
 
-        const offLive = await postJson('/toggle-module', { name: 'chinese', enable: false, opts: { language: 'en', asarPath: targetAsar } });
+        const offLive = await postJson('/toggle-module', {
+          name: 'chinese',
+          enable: false,
+          opts: { language: 'en', asarPath: targetAsar }
+        });
         assert.equal(offLive.ok, true);
         assert.equal(offLive.restartRequired, true);
-        const onLive = await postJson('/toggle-module', { name: 'chinese', enable: true, opts: { language: 'zh-CN', asarPath: targetAsar } });
+        const onLive = await postJson('/toggle-module', {
+          name: 'chinese',
+          enable: true,
+          opts: { language: 'zh-CN', asarPath: targetAsar }
+        });
         assert.equal(onLive.ok, true);
         assert.equal(onLive.restartRequired, false);
       } finally {
@@ -828,11 +1094,21 @@ test('5. 汉化切回一致状态不误报重启、live-host 缺 meter 错误正
         attributes: { 'data-testid': 'title-menu-bar-item' },
         style: {},
         nextSibling: null,
-        getAttribute(k) { return this.attributes[k] || null; },
-        setAttribute(k, v) { this.attributes[k] = String(v); },
-        hasAttribute(k) { return Object.hasOwn(this.attributes, k); },
-        closest(sel) { return sel.includes('title-menu-bar-item') ? this : null; },
-        matches() { return false; }
+        getAttribute(k) {
+          return this.attributes[k] || null;
+        },
+        setAttribute(k, v) {
+          this.attributes[k] = String(v);
+        },
+        hasAttribute(k) {
+          return Object.hasOwn(this.attributes, k);
+        },
+        closest(sel) {
+          return sel.includes('title-menu-bar-item') ? this : null;
+        },
+        matches() {
+          return false;
+        }
       };
       const brandNode = {
         nodeType: 3,
@@ -879,9 +1155,18 @@ test('5. 汉化切回一致状态不误报重启、live-host 缺 meter 错误正
         __AGY_I18N_DATA__: { exact: {}, regex: [] },
         document: docMock,
         NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1 },
-        requestIdleCallback(fn) { idleCallCount++; fn(); },
-        setInterval(fn) { intervalCb = fn; return 1; },
-        setTimeout(fn) { fn(); return 1; },
+        requestIdleCallback(fn) {
+          idleCallCount++;
+          fn();
+        },
+        setInterval(fn) {
+          intervalCb = fn;
+          return 1;
+        },
+        setTimeout(fn) {
+          fn();
+          return 1;
+        },
         clearTimeout() {},
         location: { href: 'vscode-file://vscode-app/index.html' }
       };
@@ -899,7 +1184,11 @@ test('5. 汉化切回一致状态不误报重启、live-host 缺 meter 错误正
 
       const beforeIdleCheck = idleCallCount;
       if (intervalCb) intervalCb();
-      assert.equal(idleCallCount, beforeIdleCheck, '未启用汉化且英文品牌时不该继续触发全树空闲扫描');
+      assert.equal(
+        idleCallCount,
+        beforeIdleCheck,
+        '未启用汉化且英文品牌时不该继续触发全树空闲扫描'
+      );
 
       winMock.__AGY_I18N_CONFIG__.brandTitle = 'hidden';
       winMock.__AGY_RUN_FULL_SCAN__();
@@ -909,7 +1198,9 @@ test('5. 汉化切回一致状态不误报重启、live-host 缺 meter 错误正
       assert.equal(brandNode.nodeValue, '反重力', 'hidden -> translated 必须恢复为 反重力');
     });
   } finally {
-    try { fs.rmSync(sb.root, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(sb.root, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -917,48 +1208,78 @@ test('6. Worker 异常/超时不永久卡死或永久禁用 & 多子进程并发
   const sb = makeTempSandbox('ag-v085-conc-');
   try {
     const hangWorker = path.join(sb.root, 'hang-worker.cjs');
-    fs.writeFileSync(hangWorker, `
+    fs.writeFileSync(
+      hangWorker,
+      `
       const { parentPort } = require('worker_threads');
       parentPort.on('message', () => { /* 故意永久不回应以模拟卡死 */ });
-    `, 'utf8');
+    `,
+      'utf8'
+    );
     const okWorker = path.join(sb.root, 'ok-worker.cjs');
-    fs.writeFileSync(okWorker, `
+    fs.writeFileSync(
+      okWorker,
+      `
       const { parentPort } = require('worker_threads');
       parentPort.on('message', (msg) => {
         parentPort.postMessage({ id: msg.id, ok: true, result: { echoed: msg.cmd } });
       });
-    `, 'utf8');
+    `,
+      'utf8'
+    );
 
-    const timedOut = await runUnlockWorkerTask('analyze', {}, { _unlockWorkerScript: hangWorker, workerTimeoutMs: 120 });
+    const timedOut = await runUnlockWorkerTask(
+      'analyze',
+      {},
+      { _unlockWorkerScript: hangWorker, workerTimeoutMs: 120 }
+    );
     assert.equal(timedOut, null, 'Worker 超时必须按超时期限返回 null 而不是永久挂起');
-    const recovered = await runUnlockWorkerTask('analyze', {}, { _unlockWorkerScript: okWorker, workerTimeoutMs: 1000 });
-    assert.equal(recovered?._workerHandled, true, '单个超时后不应永久禁用 Worker，恢复正常脚本应重新可用');
+    const recovered = await runUnlockWorkerTask(
+      'analyze',
+      {},
+      { _unlockWorkerScript: okWorker, workerTimeoutMs: 1000 }
+    );
+    assert.equal(
+      recovered?._workerHandled,
+      true,
+      '单个超时后不应永久禁用 Worker，恢复正常脚本应重新可用'
+    );
     assert.equal(recovered?.result?.echoed, 'analyze');
 
     const exitWorker = path.join(sb.root, 'exit-worker.cjs');
-    fs.writeFileSync(exitWorker, `
+    fs.writeFileSync(
+      exitWorker,
+      `
       const { parentPort } = require('worker_threads');
       parentPort.on('message', () => { process.exit(1); });
-    `, 'utf8');
+    `,
+      'utf8'
+    );
     await withIsolatedEnv(sb, async () => {
-      await assert.doesNotReject(() => collectTokenHistoryAsync({
-        force: true,
-        agDir: path.join(sb.root, 'empty-ag'),
-        _historyWorkerScript: hangWorker,
-        workerTimeoutMs: 120
-      }));
-      await assert.doesNotReject(() => collectTokenHistoryAsync({
-        force: true,
-        agDir: path.join(sb.root, 'empty-ag'),
-        _historyWorkerScript: exitWorker,
-        workerTimeoutMs: 500
-      }));
+      await assert.doesNotReject(() =>
+        collectTokenHistoryAsync({
+          force: true,
+          agDir: path.join(sb.root, 'empty-ag'),
+          _historyWorkerScript: hangWorker,
+          workerTimeoutMs: 120
+        })
+      );
+      await assert.doesNotReject(() =>
+        collectTokenHistoryAsync({
+          force: true,
+          agDir: path.join(sb.root, 'empty-ag'),
+          _historyWorkerScript: exitWorker,
+          workerTimeoutMs: 500
+        })
+      );
       const normalHist = await collectTokenHistoryAsync({
         force: true,
         agDir: path.join(sb.root, 'empty-ag'),
         useMainThread: true
       });
-      const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')).version;
+      const pkgVersion = JSON.parse(
+        fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')
+      ).version;
       assert.equal(normalHist.version, pkgVersion);
     });
 
@@ -966,7 +1287,9 @@ test('6. Worker 异常/超时不永久卡死或永久禁用 & 多子进程并发
     fs.mkdirSync(isolatedAgDir, { recursive: true });
     const ledgerPath = path.join(isolatedAgDir, 'pricing_ledger_v1.json');
     const workerScript = path.join(sb.root, 'ledger-writer.cjs');
-    fs.writeFileSync(workerScript, `
+    fs.writeFileSync(
+      workerScript,
+      `
       const { recordModelCalls } = require(${JSON.stringify(path.join(ROOT_DIR, 'lib', 'meter-collector.js'))});
       const workerId = Number(process.argv[2]);
       const agDir = process.argv[3];
@@ -984,34 +1307,47 @@ test('6. Worker 异常/超时不永久卡死或永久禁用 & 多子进程并发
           throw new Error('recordModelCalls failed: ' + JSON.stringify(res));
         }
       }
-    `, 'utf8');
+    `,
+      'utf8'
+    );
 
-    await Promise.all([0, 1, 2, 3].map(wid => new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [workerScript, String(wid), isolatedAgDir], {
-        env: {
-          ...process.env,
-          AG_METER_STATE_DIR: sb.stateDir,
-          HOME: sb.homeDir,
-          USERPROFILE: sb.homeDir,
-          AG_METER_TEST_MODE: '1'
-        },
-        stdio: 'pipe'
-      });
-      let stderr = '';
-      child.stderr.on('data', d => stderr += d);
-      child.on('exit', code => {
-        if (code === 0) resolve();
-        else reject(new Error(`Child ${wid} failed (${code}): ${stderr}`));
-      });
-    })));
+    await Promise.all(
+      [0, 1, 2, 3].map(
+        (wid) =>
+          new Promise((resolve, reject) => {
+            const child = spawn(process.execPath, [workerScript, String(wid), isolatedAgDir], {
+              env: {
+                ...process.env,
+                AG_METER_STATE_DIR: sb.stateDir,
+                HOME: sb.homeDir,
+                USERPROFILE: sb.homeDir,
+                AG_METER_TEST_MODE: '1'
+              },
+              stdio: 'pipe'
+            });
+            let stderr = '';
+            child.stderr.on('data', (d) => (stderr += d));
+            child.on('exit', (code) => {
+              if (code === 0) resolve();
+              else reject(new Error(`Child ${wid} failed (${code}): ${stderr}`));
+            });
+          })
+      )
+    );
 
     const rawLedger = fs.readFileSync(ledgerPath, 'utf8');
     const ledgerObj = JSON.parse(rawLedger);
-    assert.equal(Object.keys(ledgerObj.calls || {}).length, 100, '4 进程并发写入 100 条独立调用记录不得有任何丢失或 JSON 损坏');
-    const leftoverLocks = fs.readdirSync(isolatedAgDir).filter(f => f.endsWith('.lock'));
+    assert.equal(
+      Object.keys(ledgerObj.calls || {}).length,
+      100,
+      '4 进程并发写入 100 条独立调用记录不得有任何丢失或 JSON 损坏'
+    );
+    const leftoverLocks = fs.readdirSync(isolatedAgDir).filter((f) => f.endsWith('.lock'));
     assert.equal(leftoverLocks.length, 0, '并发写完成后不得遗留 .lock 锁文件');
   } finally {
-    try { fs.rmSync(sb.root, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(sb.root, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -1046,9 +1382,15 @@ test('7. Windows 中文/带空格路径 .cmd UTF-8 编码、install 误传参数
         });
         assert.equal(launchRes.ok, true);
         const batPath = capturedArgs?.[2];
-        assert.ok(batPath && fs.existsSync(batPath), 'Windows 启动必须生成唯一 launch-cli-runner-*.cmd 脚本');
+        assert.ok(
+          batPath && fs.existsSync(batPath),
+          'Windows 启动必须生成唯一 launch-cli-runner-*.cmd 脚本'
+        );
         const batText = fs.readFileSync(batPath, 'utf8');
-        assert.ok(batText.includes('chcp 65001 >nul'), 'Windows .cmd 启动脚本必须切换 UTF-8 代码页 chcp 65001');
+        assert.ok(
+          batText.includes('chcp 65001 >nul'),
+          'Windows .cmd 启动脚本必须切换 UTF-8 代码页 chcp 65001'
+        );
         assert.ok(batText.includes('agy-测试 cli.cmd'), '不得因 ascii 编码破坏中文路径');
         assert.ok(batText.includes('测试 标题'), '不得破坏传入中文参数');
 
@@ -1060,7 +1402,11 @@ test('7. Windows 中文/带空格路径 .cmd UTF-8 编码、install 误传参数
         });
         assert.equal(runBat.status, 0);
         const probeText = fs.readFileSync(probeCwdFile, 'utf8').trim();
-        assert.equal(probeText, chineseCwd, '真实 cmd.exe 运行后写入的工作目录中文/空格必须精确一致');
+        assert.equal(
+          probeText,
+          chineseCwd,
+          '真实 cmd.exe 运行后写入的工作目录中文/空格必须精确一致'
+        );
         const outText = fs.readFileSync(outFile, 'utf8').trim();
         assert.ok(outText.includes('测试 标题'), '目标批处理接收到的命令行参数中中文不得乱码');
       }
@@ -1073,21 +1419,30 @@ test('7. Windows 中文/带空格路径 .cmd UTF-8 编码、install 误传参数
         () => install({ targetPath: path.join(sb.root, 'should-not-matter.asar') }),
         /无效的安装选项字段 "targetPath"/
       );
-      await assert.rejects(
-        () => install({ path: '   ' }),
-        /非空字符串/
-      );
+      await assert.rejects(() => install({ path: '   ' }), /非空字符串/);
 
       const upDir = path.join(sb.root, 'unpacked-host');
       fs.mkdirSync(upDir, { recursive: true });
-      const customAsar = await createHostAsarFixture(upDir, { version: '0.2.0', includeExtraFile: true, withUnpackedNative: true });
+      const customAsar = await createHostAsarFixture(upDir, {
+        version: '0.2.0',
+        includeExtraFile: true,
+        withUnpackedNative: true
+      });
       await install({ path: customAsar });
-      assert.ok(fs.existsSync(path.join(customAsar + '.unpacked', 'custom-addon', 'build', 'addon.node')), '首次安装后不得丢失宿主自定义 unpacked');
+      assert.ok(
+        fs.existsSync(path.join(customAsar + '.unpacked', 'custom-addon', 'build', 'addon.node')),
+        '首次安装后不得丢失宿主自定义 unpacked'
+      );
       await install({ path: customAsar });
-      assert.ok(fs.existsSync(path.join(customAsar + '.unpacked', 'custom-addon', 'build', 'addon.node')), '二次同版重装后不得丢失宿主自定义 unpacked');
+      assert.ok(
+        fs.existsSync(path.join(customAsar + '.unpacked', 'custom-addon', 'build', 'addon.node')),
+        '二次同版重装后不得丢失宿主自定义 unpacked'
+      );
     });
   } finally {
-    try { fs.rmSync(sb.root, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(sb.root, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -1099,8 +1454,14 @@ test('8. PR #40 补充: builtinAsar.createPackage 与测试 ASAR 路径透传至
       const dirB = path.join(sb.root, 'host-b');
       fs.mkdirSync(dirA, { recursive: true });
       fs.mkdirSync(dirB, { recursive: true });
-      const baseA = await createHostAsarFixture(dirA, { version: '2.32.2', includeExtraFile: true });
-      const baseB = await createHostAsarFixture(dirB, { version: '2.32.2', includeExtraFile: true });
+      const baseA = await createHostAsarFixture(dirA, {
+        version: '2.32.2',
+        includeExtraFile: true
+      });
+      const baseB = await createHostAsarFixture(dirB, {
+        version: '2.32.2',
+        includeExtraFile: true
+      });
       const asarA = path.join(dirA, 'packaged-a.asar');
       const asarB = path.join(dirB, 'packaged-b.asar');
       const extA = path.join(dirA, 'ext-a');
@@ -1122,18 +1483,32 @@ test('8. PR #40 补充: builtinAsar.createPackage 与测试 ASAR 路径透传至
       const statusA = await handleModulesStatus(fakeEvent, asarA);
       assert.equal(statusA.ok, true);
       assert.equal(statusA.disk.chineseReady, true);
-      assert.equal(statusA.runtime.chineseActive, true, '显式 asarA 具备汉化组件时启动快照与运行时应为激活');
+      assert.equal(
+        statusA.runtime.chineseActive,
+        true,
+        '显式 asarA 具备汉化组件时启动快照与运行时应为激活'
+      );
 
       const statusB = await handleModulesStatus(fakeEvent, asarB);
       assert.equal(statusB.ok, true);
       assert.equal(statusB.disk.chineseReady, false);
-      assert.equal(statusB.runtime.chineseActive, false, '未注入的 asarB 不得串用 asarA 的启动汉化快照缓存');
+      assert.equal(
+        statusB.runtime.chineseActive,
+        false,
+        '未注入的 asarB 不得串用 asarA 的启动汉化快照缓存'
+      );
 
-      const stToggleA = await handleToggleModule(fakeEvent, 'chinese', true, { asarPath: asarA, language: 'zh-CN' });
+      const stToggleA = await handleToggleModule(fakeEvent, 'chinese', true, {
+        asarPath: asarA,
+        language: 'zh-CN'
+      });
       assert.equal(stToggleA.ok, true);
       assert.equal(stToggleA.runtime.chineseActive, true);
 
-      const toggleFailB = await handleToggleModule(fakeEvent, 'chinese', true, { asarPath: asarB, language: 'zh-CN' });
+      const toggleFailB = await handleToggleModule(fakeEvent, 'chinese', true, {
+        asarPath: asarB,
+        language: 'zh-CN'
+      });
       assert.equal(toggleFailB.ok, false);
       assert.equal(toggleFailB.status, 'install_failed');
       assert.equal(toggleFailB.runtime.chineseActive, false);
@@ -1143,6 +1518,8 @@ test('8. PR #40 补充: builtinAsar.createPackage 与测试 ASAR 路径透传至
       assert.equal(typeof defaultStatus.runtime.chineseActive, 'boolean');
     });
   } finally {
-    try { fs.rmSync(sb.root, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(sb.root, { recursive: true, force: true });
+    } catch {}
   }
 });

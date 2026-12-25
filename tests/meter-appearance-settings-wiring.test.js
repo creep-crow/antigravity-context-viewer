@@ -9,7 +9,11 @@ const vm = require('node:vm');
 function createDomNode(tag, attrs = {}) {
   const listeners = new Map();
   const attrMap = new Map(Object.entries(attrs));
-  const classSet = new Set(String(attrs.class || '').split(/\s+/).filter(Boolean));
+  const classSet = new Set(
+    String(attrs.class || '')
+      .split(/\s+/)
+      .filter(Boolean)
+  );
   const node = {
     tagName: String(tag || 'div').toUpperCase(),
     id: attrs.id || '',
@@ -17,23 +21,33 @@ function createDomNode(tag, attrs = {}) {
     parentNode: null,
     dataset: {},
     style: {
-      setProperty(k, v) { this[k] = v; },
-      removeProperty(k) { delete this[k]; }
+      setProperty(k, v) {
+        this[k] = v;
+      },
+      removeProperty(k) {
+        delete this[k];
+      }
     },
     textContent: '',
     value: attrs.value !== undefined ? String(attrs.value) : '',
     hidden: Object.hasOwn(attrs, 'hidden'),
     disabled: Object.hasOwn(attrs, 'disabled'),
     classList: {
-      add(...cls) { cls.forEach((c) => classSet.add(c)); },
-      remove(...cls) { cls.forEach((c) => classSet.delete(c)); },
+      add(...cls) {
+        cls.forEach((c) => classSet.add(c));
+      },
+      remove(...cls) {
+        cls.forEach((c) => classSet.delete(c));
+      },
       toggle(c, force) {
         const next = force === undefined ? !classSet.has(c) : Boolean(force);
         if (next) classSet.add(c);
         else classSet.delete(c);
         return next;
       },
-      contains(c) { return classSet.has(c); }
+      contains(c) {
+        return classSet.has(c);
+      }
     },
     appendChild(child) {
       child.parentNode = node;
@@ -51,7 +65,9 @@ function createDomNode(tag, attrs = {}) {
       if (k === 'id') node.id = s;
       if (k === 'class') {
         classSet.clear();
-        s.split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
+        s.split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classSet.add(c));
       }
       if (k === 'hidden') node.hidden = true;
     },
@@ -69,7 +85,9 @@ function createDomNode(tag, attrs = {}) {
         type,
         target: node,
         currentTarget: node,
-        stopPropagation() { stopped = true; },
+        stopPropagation() {
+          stopped = true;
+        },
         preventDefault() {},
         ...extra
       };
@@ -108,8 +126,12 @@ function createDomNode(tag, attrs = {}) {
       walk(node);
       return out;
     },
-    querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
-    getElementById(id) { return node.querySelector('#' + id); },
+    querySelector(sel) {
+      return node.querySelectorAll(sel)[0] || null;
+    },
+    getElementById(id) {
+      return node.querySelector('#' + id);
+    },
     _listeners: listeners
   };
   return node;
@@ -132,7 +154,9 @@ function matchesSimple(el, part) {
 }
 
 function matchesSelector(el, selector) {
-  return String(selector).split(',').some((s) => matchesSimple(el, s));
+  return String(selector)
+    .split(',')
+    .some((s) => matchesSimple(el, s));
 }
 
 function parseHtmlFragment(html) {
@@ -185,7 +209,8 @@ function loadContextSettingsUiModule() {
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
   vm.runInNewContext(
-    code + '\n;module.exports = { buildNativeSettingsPageCss, buildNativeSettingsPageHtml, initContextSettingsUI, renderContextSettingsUI };',
+    code +
+      '\n;module.exports = { buildNativeSettingsPageCss, buildNativeSettingsPageHtml, initContextSettingsUI, renderContextSettingsUI };',
     sandbox,
     { filename: srcPath }
   );
@@ -246,7 +271,10 @@ test('外观与语言设置页：通过 host-settings 真实 onChange/onAction �
 
   root.getElementById('ag-tfx-trigger-prediction-only').dispatch('click');
   assert.equal(tfxCfg.triggerMode, 'prediction-only');
-  assert.equal(root.getElementById('ag-tfx-trigger-prediction-only').getAttribute('aria-checked'), 'true');
+  assert.equal(
+    root.getElementById('ag-tfx-trigger-prediction-only').getAttribute('aria-checked'),
+    'true'
+  );
 
   root.getElementById('ag-tfx-pal-google').dispatch('click');
   assert.equal(tfxCfg.palette, 'google');
@@ -267,7 +295,10 @@ test('外观与语言设置页：通过 host-settings 真实 onChange/onAction �
 
   root.getElementById('ag-tfx-btn-reset').dispatch('click');
   assert.equal(tfxCfg.beamRange, tfxMod.TYPING_PREDICTION_FX_DEFAULTS.beamRange);
-  assert.equal(actionLog.some((a) => a.actionName === 'resetTypingPredictionFx'), true);
+  assert.equal(
+    actionLog.some((a) => a.actionName === 'resetTypingPredictionFx'),
+    true
+  );
 
   root.getElementById('ag-tfx-sw-enabled').dispatch('click');
   assert.equal(tfxCfg.enabled, false);
@@ -315,7 +346,10 @@ test('外观与语言设置页：通过 host-settings 真实 onChange/onAction �
   root.getElementById('ag-dbg-btn-reset').dispatch('click');
   assert.equal(dbgCfg.dynamicBgIntensity, dbgMod.DYNAMIC_BG_DEFAULTS.dynamicBgIntensity);
   assert.equal(dbgCfg.dynamicBgEnabled, true, '重置光学参数时应保留总开关开启状态');
-  assert.equal(actionLog.some((a) => a.actionName === 'resetDynamicBg'), true);
+  assert.equal(
+    actionLog.some((a) => a.actionName === 'resetDynamicBg'),
+    true
+  );
 
   dbgAdvBtn.dispatch('click');
   assert.equal(dbgAdvBody.hidden, true);

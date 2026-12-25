@@ -35,13 +35,17 @@ function createMiniDom() {
         if (k === 'id') this.id = String(v);
         if (k === 'class') this.className = String(v);
       },
-      getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
-      removeAttribute(k) { delete attrs[k]; },
+      getAttribute(k) {
+        return Object.hasOwn(attrs, k) ? attrs[k] : null;
+      },
+      removeAttribute(k) {
+        delete attrs[k];
+      },
       appendChild(c) {
         c.parentElement = this;
         const markConnected = (node, state) => {
           node.isConnected = state;
-          for (const ch of (node.children || [])) markConnected(ch, state);
+          for (const ch of node.children || []) markConnected(ch, state);
         };
         if (this.isConnected !== undefined) markConnected(c, this.isConnected);
         children.push(c);
@@ -55,24 +59,52 @@ function createMiniDom() {
         this.parentElement = null;
         const markDisconnected = (node) => {
           node.isConnected = false;
-          for (const ch of (node.children || [])) markDisconnected(ch);
+          for (const ch of node.children || []) markDisconnected(ch);
         };
         markDisconnected(this);
       },
-      attachShadow() { const sr = makeEl('shadow-root'); sr.parentElement = this; this.shadowRoot = sr; return sr; },
+      attachShadow() {
+        const sr = makeEl('shadow-root');
+        sr.parentElement = this;
+        this.shadowRoot = sr;
+        return sr;
+      },
       focus() {},
-      addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
-      removeEventListener(type, fn) { const a = listeners.get(type); if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); } },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const a = listeners.get(type);
+        if (a) {
+          const i = a.indexOf(fn);
+          if (i >= 0) a.splice(i, 1);
+        }
+      },
       dispatchEvent(ev) {
-        const event = { target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, ...ev };
-        for (const fn of (listeners.get(event.type) || [])) fn(event);
-        for (const fn of (docListeners.get(event.type) || [])) fn(event);
+        const event = {
+          target: this,
+          defaultPrevented: false,
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {},
+          ...ev
+        };
+        for (const fn of listeners.get(event.type) || []) fn(event);
+        for (const fn of docListeners.get(event.type) || []) fn(event);
         return !event.defaultPrevented;
       },
       click() {
-        const ev = { type: 'click', target: this, button: 0, preventDefault() {}, stopPropagation() {} };
-        for (const fn of (docListeners.get('click') || [])) fn(ev);
-        for (const fn of (listeners.get('click') || [])) fn(ev);
+        const ev = {
+          type: 'click',
+          target: this,
+          button: 0,
+          preventDefault() {},
+          stopPropagation() {}
+        };
+        for (const fn of docListeners.get('click') || []) fn(ev);
+        for (const fn of listeners.get('click') || []) fn(ev);
       },
       closest(sel) {
         const parts = sel.split(',').map((s) => s.trim());
@@ -80,15 +112,42 @@ function createMiniDom() {
         while (cur) {
           for (const p of parts) {
             if (p.startsWith('#') && cur.id === p.slice(1)) return cur;
-            if (p.startsWith('.') && String(cur.className || '').split(/\s+/).includes(p.slice(1))) return cur;
+            if (
+              p.startsWith('.') &&
+              String(cur.className || '')
+                .split(/\s+/)
+                .includes(p.slice(1))
+            )
+              return cur;
             const mSub = p.match(/^(?:([a-z]+))?\[([^=\]]+)\*="([^"]+)"\]$/);
-            if (mSub && (!mSub[1] || cur.tagName.toLowerCase() === mSub[1]) && String(cur.getAttribute(mSub[2]) || '').includes(mSub[3])) return cur;
+            if (
+              mSub &&
+              (!mSub[1] || cur.tagName.toLowerCase() === mSub[1]) &&
+              String(cur.getAttribute(mSub[2]) || '').includes(mSub[3])
+            )
+              return cur;
             const mEq = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
-            if (mEq && (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) && cur.getAttribute(mEq[2]) === mEq[3]) return cur;
+            if (
+              mEq &&
+              (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) &&
+              cur.getAttribute(mEq[2]) === mEq[3]
+            )
+              return cur;
             const mHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
-            if (mHas && (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) && cur.getAttribute(mHas[2]) != null) return cur;
+            if (
+              mHas &&
+              (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) &&
+              cur.getAttribute(mHas[2]) != null
+            )
+              return cur;
             const mMulti = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]\[([^=\]]+)="([^"]+)"\]$/);
-            if (mMulti && (!mMulti[1] || cur.tagName.toLowerCase() === mMulti[1]) && cur.getAttribute(mMulti[2]) === mMulti[3] && cur.getAttribute(mMulti[4]) === mMulti[5]) return cur;
+            if (
+              mMulti &&
+              (!mMulti[1] || cur.tagName.toLowerCase() === mMulti[1]) &&
+              cur.getAttribute(mMulti[2]) === mMulti[3] &&
+              cur.getAttribute(mMulti[4]) === mMulti[5]
+            )
+              return cur;
             if (p === cur.tagName.toLowerCase()) return cur;
           }
           cur = cur.parentElement;
@@ -98,7 +157,7 @@ function createMiniDom() {
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
-          for (const ch of (n.children || [])) {
+          for (const ch of n.children || []) {
             if (ch.closest && ch.closest(sel) === ch) out.push(ch);
             walk(ch);
           }
@@ -106,7 +165,9 @@ function createMiniDom() {
         walk(this);
         return out;
       },
-      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      }
     };
     return el;
   }
@@ -119,10 +180,20 @@ function createMiniDom() {
     hidden: false,
     createElement: (t) => makeEl(t),
     querySelectorAll: (sel) => body.querySelectorAll(sel),
-    addEventListener(type, fn) { if (!docListeners.has(type)) docListeners.set(type, []); docListeners.get(type).push(fn); },
-    removeEventListener(type, fn) { const a = docListeners.get(type); if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); } },
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const a = docListeners.get(type);
+      if (a) {
+        const i = a.indexOf(fn);
+        if (i >= 0) a.splice(i, 1);
+      }
+    },
     fire(type, ev = {}) {
-      for (const fn of (docListeners.get(type) || [])) fn({ type, preventDefault() {}, stopPropagation() {}, ...ev });
+      for (const fn of docListeners.get(type) || [])
+        fn({ type, preventDefault() {}, stopPropagation() {}, ...ev });
     }
   };
   const winListeners = new Map();
@@ -130,17 +201,30 @@ function createMiniDom() {
     innerWidth: 1280,
     innerHeight: 800,
     location: { pathname: '/' },
-    addEventListener(type, fn) { if (!winListeners.has(type)) winListeners.set(type, []); winListeners.get(type).push(fn); },
-    removeEventListener(type, fn) { const a = winListeners.get(type); if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); } },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const a = winListeners.get(type);
+      if (a) {
+        const i = a.indexOf(fn);
+        if (i >= 0) a.splice(i, 1);
+      }
+    },
     fire(type, ev = {}) {
-      for (const fn of (winListeners.get(type) || [])) fn({ type, ...ev });
+      for (const fn of winListeners.get(type) || []) fn({ type, ...ev });
     }
   };
   function listenerCounts() {
     const entries = [...docListeners, ...winListeners];
     return {
-      ...Object.fromEntries(['input', 'pagehide', 'beforeunload', 'drop'].map(k =>
-        [k, (docListeners.get(k) || winListeners.get(k) || []).length])),
+      ...Object.fromEntries(
+        ['input', 'pagehide', 'beforeunload', 'drop'].map((k) => [
+          k,
+          (docListeners.get(k) || winListeners.get(k) || []).length
+        ])
+      ),
       total: entries.reduce((count, [, listeners]) => count + listeners.length, 0)
     };
   }
@@ -161,83 +245,159 @@ test('1. 后端草稿存储引擎：CRUD、100 KB UTF-8 安全截断、40 条 LR
   try {
     const baseNow = 1797000000000;
 
-    assert.equal(collector.handleComposerDraftsAction({ action: 'save', scopeKey: '../evil', text: 'hi' }, { agDir: tmpDir, nowMs: baseNow }).ok, false);
-    assert.equal(collector.handleComposerDraftsAction({ action: 'save', scopeKey: 'a\\b', text: 'hi' }, { agDir: tmpDir, nowMs: baseNow }).ok, false);
-    assert.equal(collector.handleComposerDraftsAction({ action: 'save', scopeKey: '   ', text: 'hi' }, { agDir: tmpDir, nowMs: baseNow }).ok, false);
+    assert.equal(
+      collector.handleComposerDraftsAction(
+        { action: 'save', scopeKey: '../evil', text: 'hi' },
+        { agDir: tmpDir, nowMs: baseNow }
+      ).ok,
+      false
+    );
+    assert.equal(
+      collector.handleComposerDraftsAction(
+        { action: 'save', scopeKey: 'a\\b', text: 'hi' },
+        { agDir: tmpDir, nowMs: baseNow }
+      ).ok,
+      false
+    );
+    assert.equal(
+      collector.handleComposerDraftsAction(
+        { action: 'save', scopeKey: '   ', text: 'hi' },
+        { agDir: tmpDir, nowMs: baseNow }
+      ).ok,
+      false
+    );
 
-    const save1 = collector.handleComposerDraftsAction({
-      action: 'save',
-      scopeKey: 'AAAA1111-1111-4111-8111-111111111111',
-      text: '第一段未发送的长提示词内容\r\n第二行'
-    }, { agDir: tmpDir, nowMs: baseNow });
+    const save1 = collector.handleComposerDraftsAction(
+      {
+        action: 'save',
+        scopeKey: 'AAAA1111-1111-4111-8111-111111111111',
+        text: '第一段未发送的长提示词内容\r\n第二行'
+      },
+      { agDir: tmpDir, nowMs: baseNow }
+    );
     assert.equal(save1.ok, true);
     assert.equal(save1.saved, true);
     assert.equal(save1.scopeKey, 'aaaa1111-1111-4111-8111-111111111111');
     assert.equal(save1.draft.text, '第一段未发送的长提示词内容\n第二行');
 
-    const get1 = collector.handleComposerDraftsAction({
-      action: 'get',
-      scopeKey: 'aaaa1111-1111-4111-8111-111111111111'
-    }, { agDir: tmpDir, nowMs: baseNow + 1000 });
+    const get1 = collector.handleComposerDraftsAction(
+      {
+        action: 'get',
+        scopeKey: 'aaaa1111-1111-4111-8111-111111111111'
+      },
+      { agDir: tmpDir, nowMs: baseNow + 1000 }
+    );
     assert.equal(get1.ok, true);
     assert.equal(get1.draft.text, '第一段未发送的长提示词内容\n第二行');
 
     const hugeEmojiText = '🚀中文'.repeat(25000);
-    const saveBig = collector.handleComposerDraftsAction({
-      action: 'save',
-      scopeKey: 'draft:new:proj-emoji',
-      text: hugeEmojiText
-    }, { agDir: tmpDir, nowMs: baseNow + 2000 });
+    const saveBig = collector.handleComposerDraftsAction(
+      {
+        action: 'save',
+        scopeKey: 'draft:new:proj-emoji',
+        text: hugeEmojiText
+      },
+      { agDir: tmpDir, nowMs: baseNow + 2000 }
+    );
     assert.equal(saveBig.ok, true);
     assert.equal(saveBig.truncated, true);
     assert.ok(Buffer.byteLength(saveBig.draft.text, 'utf8') <= collector.COMPOSER_DRAFT_MAX_BYTES);
     const lastCode = saveBig.draft.text.charCodeAt(saveBig.draft.text.length - 1);
     assert.equal(lastCode >= 0xd800 && lastCode <= 0xdbff, false, '截断末尾不得残留孤立高代理码元');
 
-    const saveBlank = collector.handleComposerDraftsAction({
-      action: 'save',
-      scopeKey: 'draft:new:proj-emoji',
-      text: '   \n\t  '
-    }, { agDir: tmpDir, nowMs: baseNow + 3000 });
+    const saveBlank = collector.handleComposerDraftsAction(
+      {
+        action: 'save',
+        scopeKey: 'draft:new:proj-emoji',
+        text: '   \n\t  '
+      },
+      { agDir: tmpDir, nowMs: baseNow + 3000 }
+    );
     assert.equal(saveBlank.ok, true);
     assert.equal(saveBlank.deleted, true);
     assert.equal(saveBlank.draft, null);
 
     for (let i = 0; i < 45; i++) {
-      collector.handleComposerDraftsAction({
-        action: 'save',
-        scopeKey: `conv-lru-${i}`,
-        text: `draft content ${i}`,
-        updatedAt: baseNow + 10000 + i * 1000
-      }, { agDir: tmpDir, nowMs: baseNow + 100000 });
+      collector.handleComposerDraftsAction(
+        {
+          action: 'save',
+          scopeKey: `conv-lru-${i}`,
+          text: `draft content ${i}`,
+          updatedAt: baseNow + 10000 + i * 1000
+        },
+        { agDir: tmpDir, nowMs: baseNow + 100000 }
+      );
     }
-    const allAfterLru = collector.handleComposerDraftsAction({ action: 'get' }, { agDir: tmpDir, nowMs: baseNow + 100000 });
+    const allAfterLru = collector.handleComposerDraftsAction(
+      { action: 'get' },
+      { agDir: tmpDir, nowMs: baseNow + 100000 }
+    );
     assert.equal(allAfterLru.count, collector.COMPOSER_DRAFT_MAX_ENTRIES);
     assert.equal(allAfterLru.drafts['conv-lru-0'], undefined, '最旧草稿须被淘汰');
     assert.ok(allAfterLru.drafts['conv-lru-44'], '最新草稿须完整保留');
 
-    const after8Days = collector.handleComposerDraftsAction({ action: 'get' }, {
-      agDir: tmpDir,
-      nowMs: baseNow + 8 * 24 * 60 * 60 * 1000
-    });
+    const after8Days = collector.handleComposerDraftsAction(
+      { action: 'get' },
+      {
+        agDir: tmpDir,
+        nowMs: baseNow + 8 * 24 * 60 * 60 * 1000
+      }
+    );
     assert.equal(after8Days.count, 0, '超过 7 天草稿须自动清理');
 
     const delNow = baseNow + 200000;
-    collector.handleComposerDraftsAction({ action: 'save', scopeKey: 'conv-del-1', text: 'a' }, { agDir: tmpDir, nowMs: delNow });
-    collector.handleComposerDraftsAction({ action: 'save', scopeKey: 'conv-del-2', text: 'b' }, { agDir: tmpDir, nowMs: delNow + 100 });
-    const del1 = collector.handleComposerDraftsAction({ action: 'delete', scopeKey: 'conv-del-1' }, { agDir: tmpDir, nowMs: delNow + 200 });
+    collector.handleComposerDraftsAction(
+      { action: 'save', scopeKey: 'conv-del-1', text: 'a' },
+      { agDir: tmpDir, nowMs: delNow }
+    );
+    collector.handleComposerDraftsAction(
+      { action: 'save', scopeKey: 'conv-del-2', text: 'b' },
+      { agDir: tmpDir, nowMs: delNow + 100 }
+    );
+    const del1 = collector.handleComposerDraftsAction(
+      { action: 'delete', scopeKey: 'conv-del-1' },
+      { agDir: tmpDir, nowMs: delNow + 200 }
+    );
     assert.equal(del1.deleted, true);
-    const clr = collector.handleComposerDraftsAction({ action: 'clear' }, { agDir: tmpDir, nowMs: delNow + 300 });
+    const clr = collector.handleComposerDraftsAction(
+      { action: 'clear' },
+      { agDir: tmpDir, nowMs: delNow + 300 }
+    );
     assert.equal(clr.ok, true);
     assert.equal(clr.count, 0);
 
-    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).composerDraftPersistenceEnabled, false);
-    assert.equal(collector.savePluginSettings({ uiPreferences: { composerDraftPersistenceEnabled: 'true' } }, { agDir: tmpDir }).ok, true);
-    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).composerDraftPersistenceEnabled, false);
-    assert.equal(collector.savePluginSettings({ composerDraftPersistenceEnabled: true }, { agDir: tmpDir }).ok, true);
-    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).composerDraftPersistenceEnabled, true);
-    assert.equal(collector.savePluginSettings({ composerDraftPersistenceEnabled: false }, { agDir: tmpDir }).ok, true);
-    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).composerDraftPersistenceEnabled, false);
+    assert.equal(
+      collector.getPluginSettings({ agDir: tmpDir }).composerDraftPersistenceEnabled,
+      false
+    );
+    assert.equal(
+      collector.savePluginSettings(
+        { uiPreferences: { composerDraftPersistenceEnabled: 'true' } },
+        { agDir: tmpDir }
+      ).ok,
+      true
+    );
+    assert.equal(
+      collector.getPluginSettings({ agDir: tmpDir }).composerDraftPersistenceEnabled,
+      false
+    );
+    assert.equal(
+      collector.savePluginSettings({ composerDraftPersistenceEnabled: true }, { agDir: tmpDir }).ok,
+      true
+    );
+    assert.equal(
+      collector.getPluginSettings({ agDir: tmpDir }).composerDraftPersistenceEnabled,
+      true
+    );
+    assert.equal(
+      collector.savePluginSettings({ composerDraftPersistenceEnabled: false }, { agDir: tmpDir })
+        .ok,
+      true
+    );
+    assert.equal(
+      collector.getPluginSettings({ agDir: tmpDir }).composerDraftPersistenceEnabled,
+      false
+    );
     assert.equal(fs.existsSync(collector.getComposerDraftsStorePath(tmpDir)), true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -278,10 +438,18 @@ test('2. 输入框识别隔离：仅捕获主对话输入框，严格排除设�
   doc.body.appendChild(qaCard);
 
   assert.equal(AGComposerDrafts.isManagedComposerEditor(lexicalEd), true);
-  assert.equal(AGComposerDrafts.isManagedComposerEditor(dialogEd), false, '不得捕获设置/模态弹窗中的输入框');
+  assert.equal(
+    AGComposerDrafts.isManagedComposerEditor(dialogEd),
+    false,
+    '不得捕获设置/模态弹窗中的输入框'
+  );
   assert.equal(AGComposerDrafts.isManagedComposerEditor(searchEd), false, '不得捕获搜索框');
   assert.equal(AGComposerDrafts.isManagedComposerEditor(pluginTa), false, '不得捕获插件自身输入框');
-  assert.equal(AGComposerDrafts.isManagedComposerEditor(qaCustomEd), false, '不得捕获对话内工具卡片/多选自定义输入框');
+  assert.equal(
+    AGComposerDrafts.isManagedComposerEditor(qaCustomEd),
+    false,
+    '不得捕获对话内工具卡片/多选自定义输入框'
+  );
   assert.equal(AGComposerDrafts.findMainComposerEditor(doc), lexicalEd);
 });
 
@@ -298,7 +466,9 @@ test('3. 中文 IME 组词不截断、防抖与卸载刷盘、发送自动清理
 
   let lexicalInsertCalls = 0;
   editor.__lexicalEditor = {
-    update(fn) { fn(); },
+    update(fn) {
+      fn();
+    },
     __agInsertText(text) {
       lexicalInsertCalls += 1;
       editor.textContent = text;
@@ -356,9 +526,17 @@ test('3. 中文 IME 组词不截断、防抖与卸载刷盘、发送自动清理
     currentScope = 'conv-beta';
     editor.textContent = '';
     ctrl1.syncScope();
-    assert.equal(diskStore.get('conv-alpha')?.text, '追加的新一段分析要求', '切会话前须立即刷盘上一会话草稿');
+    assert.equal(
+      diskStore.get('conv-alpha')?.text,
+      '追加的新一段分析要求',
+      '切会话前须立即刷盘上一会话草稿'
+    );
     await new Promise((r) => setTimeout(r, 20));
-    assert.equal(ctrl1.getStatus().bannerVisible, false, '无草稿的 conv-beta 不得误弹出 conv-alpha 的草稿');
+    assert.equal(
+      ctrl1.getStatus().bannerVisible,
+      false,
+      '无草稿的 conv-beta 不得误弹出 conv-alpha 的草稿'
+    );
 
     editor.textContent = '第一行\n第二行待发送';
     doc.fire('input', { target: editor });
@@ -404,15 +582,28 @@ test('3. 中文 IME 组词不截断、防抖与卸载刷盘、发送自动清理
     getProjectId: () => 'proj-x',
     getMessageCount: () => currentMsgCount,
     getDraftRemote: async (k) => ({ ok: true, draft: diskStore.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { diskStore.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async (k) => { diskStore.delete(k); return { ok: true }; },
-    clearDraftsRemote: async () => { diskStore.clear(); return { ok: true }; },
+    saveDraftRemote: async (k, text, updatedAt) => {
+      diskStore.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      diskStore.delete(k);
+      return { ok: true };
+    },
+    clearDraftsRemote: async () => {
+      diskStore.clear();
+      return { ok: true };
+    },
     onToast: (msg) => toasts.push(msg)
   });
   try {
     ctrl2.start();
     await new Promise((r) => setTimeout(r, 20));
-    assert.equal(ctrl2.getStatus().bannerVisible, true, '冷重启回到空输入框时须从磁盘恢复并展示轻量恢复胶囊');
+    assert.equal(
+      ctrl2.getStatus().bannerVisible,
+      true,
+      '冷重启回到空输入框时须从磁盘恢复并展示轻量恢复胶囊'
+    );
 
     const sr = ctrl2.getBannerHost().shadowRoot;
     const previewBtn = sr.querySelector('[data-testid="ag-composer-draft-preview"]');
@@ -433,7 +624,10 @@ test('3. 中文 IME 组词不截断、防抖与卸载刷盘、发送自动清理
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(ctrl2.getStatus().bannerVisible, true);
     editor.textContent = '用户新输入的内容';
-    const refused = AGComposerDrafts.restoreDraftIntoEditor(editor, '旧草稿', { document: doc, window: win });
+    const refused = AGComposerDrafts.restoreDraftIntoEditor(editor, '旧草稿', {
+      document: doc,
+      window: win
+    });
     assert.equal(refused.ok, false);
     assert.equal(refused.reason, 'editor_not_empty');
     assert.equal(editor.textContent, '用户新输入的内容');
@@ -474,15 +668,31 @@ test('4. 三端桥接契约、IDE 精简包排除、设置页开关接线与三�
   const liveHostSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'live-host.js'), 'utf8');
   assert.ok(liveHostSrc.includes("'/composer-drafts'"));
 
-  const buildRendererSrc = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'build-renderer.js'), 'utf8');
-  assert.ok(buildRendererSrc.includes("'composer-drafts.js'"), 'composer-drafts.js 须加入 IDE_EXCLUDED_RENDERER_MODULES');
+  const buildRendererSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'scripts', 'build-renderer.js'),
+    'utf8'
+  );
+  assert.ok(
+    buildRendererSrc.includes("'composer-drafts.js'"),
+    'composer-drafts.js 须加入 IDE_EXCLUDED_RENDERER_MODULES'
+  );
 
-  const settingsUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsUiSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   assert.ok(settingsUiSrc.includes('data-ag-ns-switch="composerDraftPersistenceEnabled"'));
   assert.ok(settingsUiSrc.includes('data-ag-ns-action="clearComposerDrafts"'));
 
-  const rendererMainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.equal(rendererMainSrc.includes('callLiveHttpRoute'), false, '渲染层严禁出现 callLiveHttpRoute');
+  const rendererMainSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
+    'utf8'
+  );
+  assert.equal(
+    rendererMainSrc.includes('callLiveHttpRoute'),
+    false,
+    '渲染层严禁出现 callLiveHttpRoute'
+  );
 
   for (const lang of ['zh-CN', 'zh-TW', 'en']) {
     for (const [k, v] of Object.entries(AGComposerDrafts.COMPOSER_DRAFTS_I18N[lang])) {
@@ -498,13 +708,21 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
 
   const browser = findBrowserExecutable();
   if (!browser.path) {
-    t.skip(`未找到可用 Chromium/Edge 浏览器，跳过真实渲染验证 (checked: ${browser.checked.join(', ')})`);
+    t.skip(
+      `未找到可用 Chromium/Edge 浏览器，跳过真实渲染验证 (checked: ${browser.checked.join(', ')})`
+    );
     return;
   }
 
   const rootDir = path.resolve(__dirname, '..');
-  const heuristicsJs = fs.readFileSync(path.join(rootDir, 'src', 'renderer', 'composer-dom-heuristics.js'), 'utf8');
-  const draftsJs = fs.readFileSync(path.join(rootDir, 'src', 'renderer', 'composer-drafts.js'), 'utf8');
+  const heuristicsJs = fs.readFileSync(
+    path.join(rootDir, 'src', 'renderer', 'composer-dom-heuristics.js'),
+    'utf8'
+  );
+  const draftsJs = fs.readFileSync(
+    path.join(rootDir, 'src', 'renderer', 'composer-drafts.js'),
+    'utf8'
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -575,15 +793,19 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
   const { port } = server.address();
   const cdpPort = 22222 + Math.floor(Math.random() * 4000);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-e2e-'));
-  const chromeProc = spawn(browser.path, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-sandbox',
-    `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${userDataDir}`,
-    '--window-size=900,600',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: 'ignore' });
+  const chromeProc = spawn(
+    browser.path,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      `--remote-debugging-port=${cdpPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=900,600',
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: 'ignore' }
+  );
 
   let cdp = null;
   try {
@@ -593,9 +815,14 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
       try {
         const resp = await fetch(`http://127.0.0.1:${cdpPort}/json/list`);
         const list = await resp.json();
-        const page = list.find((x) => x.type === 'page' && String(x.url || '').startsWith(`http://127.0.0.1:${port}`));
-        if (page?.webSocketDebuggerUrl) { targetWs = page.webSocketDebuggerUrl; break; }
-      } catch { }
+        const page = list.find(
+          (x) => x.type === 'page' && String(x.url || '').startsWith(`http://127.0.0.1:${port}`)
+        );
+        if (page?.webSocketDebuggerUrl) {
+          targetWs = page.webSocketDebuggerUrl;
+          break;
+        }
+      } catch {}
       await new Promise((r) => setTimeout(r, 120));
     }
     assert.ok(targetWs, '必须连上 Chromium CDP');
@@ -607,7 +834,9 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
 
     const waitEnd = Date.now() + 5000;
     while (Date.now() < waitEnd) {
-      const ok = await cdp.evaluate(`Boolean(document.getElementById('ag-composer-drafts-host')?.shadowRoot?.querySelector('[data-testid="ag-composer-draft-banner"]'))`);
+      const ok = await cdp.evaluate(
+        `Boolean(document.getElementById('ag-composer-drafts-host')?.shadowRoot?.querySelector('[data-testid="ag-composer-draft-banner"]'))`
+      );
       if (ok) break;
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -635,14 +864,29 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
         bannerVisible: window.__draftCtrl.getStatus().bannerVisible
       };
     })()`);
-    assert.equal(restoreRes.editorText, '崩溃前未发送的长提示词 <img src=x onerror=window.__xssHit=true>');
-    assert.equal(restoreRes.pastePayloads.length, 1, 'Lexical 编辑器须优先走单次 synthetic ClipboardEvent paste 通道');
+    assert.equal(
+      restoreRes.editorText,
+      '崩溃前未发送的长提示词 <img src=x onerror=window.__xssHit=true>'
+    );
+    assert.equal(
+      restoreRes.pastePayloads.length,
+      1,
+      'Lexical 编辑器须优先走单次 synthetic ClipboardEvent paste 通道'
+    );
     assert.equal(restoreRes.bannerVisible, false);
   } finally {
-    try { cdp?.close(); } catch { }
-    try { chromeProc.kill(); } catch { }
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      chromeProc.kill();
+    } catch {}
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -653,29 +897,41 @@ test('6. 回归加固与 Live HTTP 回环：延迟挂载恢复、新会话首条
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-hardened-'));
   const storePath = collector.getComposerDraftsStorePath(tmpDir);
   try {
-    const delEmpty = collector.handleComposerDraftsAction({ action: 'delete', scopeKey: 'conv-nonexist' }, { agDir: tmpDir, nowMs: 1797000000000 });
+    const delEmpty = collector.handleComposerDraftsAction(
+      { action: 'delete', scopeKey: 'conv-nonexist' },
+      { agDir: tmpDir, nowMs: 1797000000000 }
+    );
     assert.equal(delEmpty.ok, true);
     assert.equal(delEmpty.deleted, false);
     assert.equal(fs.existsSync(storePath), false, '不存在草稿时 delete 不得在磁盘创建空文件');
 
-    const clrEmpty = collector.handleComposerDraftsAction({ action: 'clear' }, { agDir: tmpDir, nowMs: 1797000000000 });
+    const clrEmpty = collector.handleComposerDraftsAction(
+      { action: 'clear' },
+      { agDir: tmpDir, nowMs: 1797000000000 }
+    );
     assert.equal(clrEmpty.ok, true);
     assert.equal(fs.existsSync(storePath), false, '不存在草稿文件时 clear 不得触发写盘');
 
-    const newer = collector.handleComposerDraftsAction({
-      action: 'save',
-      scopeKey: 'conv-order',
-      text: '最新草稿版本',
-      updatedAt: 1797000005000
-    }, { agDir: tmpDir, nowMs: 1797000005000 });
+    const newer = collector.handleComposerDraftsAction(
+      {
+        action: 'save',
+        scopeKey: 'conv-order',
+        text: '最新草稿版本',
+        updatedAt: 1797000005000
+      },
+      { agDir: tmpDir, nowMs: 1797000005000 }
+    );
     assert.equal(newer.saved, true);
 
-    const stale = collector.handleComposerDraftsAction({
-      action: 'save',
-      scopeKey: 'conv-order',
-      text: '延迟到达的旧草稿',
-      updatedAt: 1797000002000
-    }, { agDir: tmpDir, nowMs: 1797000006000 });
+    const stale = collector.handleComposerDraftsAction(
+      {
+        action: 'save',
+        scopeKey: 'conv-order',
+        text: '延迟到达的旧草稿',
+        updatedAt: 1797000002000
+      },
+      { agDir: tmpDir, nowMs: 1797000006000 }
+    );
     assert.equal(stale.ok, true);
     assert.equal(stale.saved, false);
     assert.equal(stale.stale, true);
@@ -683,7 +939,9 @@ test('6. 回归加固与 Live HTTP 回环：延迟挂载恢复、新会话首条
 
     const { doc, win, makeEl } = createMiniDom();
     const storage = createMemoryStorage();
-    const disk = new Map([['conv-lazy', { text: '崩溃前待恢复的长草稿', updatedAt: Date.now() - 30000 }]]);
+    const disk = new Map([
+      ['conv-lazy', { text: '崩溃前待恢复的长草稿', updatedAt: Date.now() - 30000 }]
+    ]);
     let scope = 'conv-lazy';
     const ctrl = AGComposerDrafts.createComposerDraftsController({
       enabled: true,
@@ -695,9 +953,18 @@ test('6. 回归加固与 Live HTTP 回环：延迟挂载恢复、新会话首条
       getScopeKey: () => scope,
       getProjectId: () => 'proj-lazy',
       getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
-      saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-      deleteDraftRemote: async (k) => { disk.delete(k); return { ok: true }; },
-      clearDraftsRemote: async () => { disk.clear(); return { ok: true }; }
+      saveDraftRemote: async (k, text, updatedAt) => {
+        disk.set(k, { text, updatedAt });
+        return { ok: true };
+      },
+      deleteDraftRemote: async (k) => {
+        disk.delete(k);
+        return { ok: true };
+      },
+      clearDraftsRemote: async () => {
+        disk.clear();
+        return { ok: true };
+      }
     });
     try {
       ctrl.start();
@@ -714,13 +981,19 @@ test('6. 回归加固与 Live HTTP 回环：延迟挂载恢复、新会话首条
 
       ctrl.syncScope();
       await new Promise((r) => setTimeout(r, 20));
-      assert.equal(ctrl.getStatus().bannerVisible, true, '输入框延迟挂载后 syncScope 必须自动补做恢复检查');
+      assert.equal(
+        ctrl.getStatus().bannerVisible,
+        true,
+        '输入框延迟挂载后 syncScope 必须自动补做恢复检查'
+      );
 
       win.innerWidth = 900;
       win.innerHeight = 500;
       composer.getBoundingClientRect = () => ({ left: 80, top: 380, width: 420, height: 70 });
       win.fire('resize');
-      const wrapEl = ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]');
+      const wrapEl = ctrl
+        .getBannerHost()
+        .shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]');
       assert.equal(wrapEl.style.left, '80px');
       assert.equal(wrapEl.style.width, '420px');
 
@@ -735,8 +1008,17 @@ test('6. 回归加固与 Live HTTP 回环：延迟挂载恢复、新会话首条
       scope = '11112222-3333-4444-8555-666677778888';
       ctrl.syncScope();
       await new Promise((r) => setTimeout(r, 100));
-      assert.equal(disk.has('draft:new:proj-lazy'), false, '新会话首条发送转 UUID 后不得残留 draft:new:* 草稿');
-      assert.equal(JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}')['draft:new:proj-lazy'], undefined);
+      assert.equal(
+        disk.has('draft:new:proj-lazy'),
+        false,
+        '新会话首条发送转 UUID 后不得残留 draft:new:* 草稿'
+      );
+      assert.equal(
+        JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}')[
+          'draft:new:proj-lazy'
+        ],
+        undefined
+      );
 
       editor.textContent = '点击发送按钮测试';
       doc.fire('input', { target: editor });
@@ -745,7 +1027,11 @@ test('6. 回归加固与 Live HTTP 回环：延迟挂载恢复、新会话首条
       sendBtn.click();
       editor.textContent = '';
       await new Promise((r) => setTimeout(r, 20));
-      assert.equal(disk.has('11112222-3333-4444-8555-666677778888'), false, '点击发送按钮清空输入框后须自动删除草稿');
+      assert.equal(
+        disk.has('11112222-3333-4444-8555-666677778888'),
+        false,
+        '点击发送按钮清空输入框后须自动删除草稿'
+      );
     } finally {
       ctrl.dispose();
     }
@@ -780,9 +1066,16 @@ test('6. 回归加固与 Live HTTP 回环：延迟挂载恢复、新会话首条
       };
 
       assert.equal((await postDrafts({ action: 'get' }, 'bad-token')).status, 403);
-      assert.equal((await postDrafts({ action: 'get' }, secret, 'https://evil.example.com')).status, 403);
+      assert.equal(
+        (await postDrafts({ action: 'get' }, secret, 'https://evil.example.com')).status,
+        403
+      );
 
-      const saved = await postDrafts({ action: 'save', scopeKey: 'conv-http-1', text: 'Live HTTP 草稿内容' });
+      const saved = await postDrafts({
+        action: 'save',
+        scopeKey: 'conv-http-1',
+        text: 'Live HTTP 草稿内容'
+      });
       assert.equal(saved.status, 200);
       assert.equal(saved.data.ok, true);
       assert.equal(saved.data.saved, true);
@@ -837,7 +1130,11 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
 
   try {
     for (const badKey of forbiddenKeys) {
-      assert.equal(collector.normalizeComposerDraftScopeKey(badKey), '', `后端必须拒绝非法键: ${badKey}`);
+      assert.equal(
+        collector.normalizeComposerDraftScopeKey(badKey),
+        '',
+        `后端必须拒绝非法键: ${badKey}`
+      );
 
       const getRes = collector.handleComposerDraftsAction(
         { action: 'get', scopeKey: badKey },
@@ -862,8 +1159,12 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
       assert.equal(delRes.error, 'invalid_scope_key');
     }
 
-    assert.equal(fs.existsSync(collector.getComposerDraftsStorePath(tmpDir)), false, '非法键 save 不得创建磁盘文件');
-    assert.equal(({}).text, undefined, 'Object.prototype 不得被污染');
+    assert.equal(
+      fs.existsSync(collector.getComposerDraftsStorePath(tmpDir)),
+      false,
+      '非法键 save 不得创建磁盘文件'
+    );
+    assert.equal({}.text, undefined, 'Object.prototype 不得被污染');
 
     for (const nonStringKey of [{ toString: () => 'conv-obj' }, ['conv-arr'], 12345, 0]) {
       const r = collector.handleComposerDraftsAction(
@@ -876,21 +1177,32 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
     }
 
     const storePath = collector.getComposerDraftsStorePath(tmpDir);
-    fs.writeFileSync(storePath, JSON.stringify({
-      version: '1.0.0',
-      entries: JSON.parse(
-        `{"__proto__":{"text":"pwn","updatedAt":${baseNow}},"constructor":{"text":"pwn2","updatedAt":${baseNow}},"prototype":{"text":"pwn3","updatedAt":${baseNow}},"toString":{"text":"pwn4","updatedAt":${baseNow}},"conv-clean":{"text":"正常草稿","updatedAt":${baseNow}}}`
-      )
-    }), 'utf8');
+    fs.writeFileSync(
+      storePath,
+      JSON.stringify({
+        version: '1.0.0',
+        entries: JSON.parse(
+          `{"__proto__":{"text":"pwn","updatedAt":${baseNow}},"constructor":{"text":"pwn2","updatedAt":${baseNow}},"prototype":{"text":"pwn3","updatedAt":${baseNow}},"toString":{"text":"pwn4","updatedAt":${baseNow}},"conv-clean":{"text":"正常草稿","updatedAt":${baseNow}}}`
+        )
+      }),
+      'utf8'
+    );
 
     const loaded = collector.loadComposerDraftsStore(tmpDir, baseNow + 1000);
-    assert.equal(Object.getPrototypeOf(loaded.entries), null, '后端 entries 必须为 null-prototype 映射');
+    assert.equal(
+      Object.getPrototypeOf(loaded.entries),
+      null,
+      '后端 entries 必须为 null-prototype 映射'
+    );
     assert.deepEqual(Object.keys(loaded.entries), ['conv-clean']);
     assert.equal(loaded.entries.toString, undefined);
     assert.equal(loaded.entries.constructor, undefined);
     assert.equal(loaded.prunedCount, 4);
 
-    const allGet = collector.handleComposerDraftsAction({ action: 'get' }, { agDir: tmpDir, nowMs: baseNow + 1000 });
+    const allGet = collector.handleComposerDraftsAction(
+      { action: 'get' },
+      { agDir: tmpDir, nowMs: baseNow + 1000 }
+    );
     assert.equal(allGet.ok, true);
     assert.equal(Object.getPrototypeOf(allGet.drafts), null);
     assert.equal(allGet.drafts.toString, undefined);
@@ -912,7 +1224,11 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
       `{"__proto__":{"text":"bad1","updatedAt":${baseNow}},"constructor":{"text":"bad2","updatedAt":${baseNow}},"prototype":{"text":"bad3","updatedAt":${baseNow}},"toString":{"text":"bad4","updatedAt":${baseNow}},"conv-ok":{"text":"ok","updatedAt":${baseNow}}}`
     );
     const sanitizedCache = AGComposerDrafts.sanitizeLocalCache(pollutedCache, baseNow + 1000);
-    assert.equal(Object.getPrototypeOf(sanitizedCache), null, '前端热缓存清洗结果必须为 null-prototype 映射');
+    assert.equal(
+      Object.getPrototypeOf(sanitizedCache),
+      null,
+      '前端热缓存清洗结果必须为 null-prototype 映射'
+    );
     assert.deepEqual(Object.keys(sanitizedCache), ['conv-ok']);
     assert.equal(sanitizedCache.toString, undefined);
 
@@ -936,7 +1252,10 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
       enableScopePoll: false,
       getScopeKey: () => 'toString',
       getProjectId: () => 'proj-sec',
-      deleteDraftRemote: async (k) => { remoteDeleteCalls.push(k); return { ok: true }; }
+      deleteDraftRemote: async (k) => {
+        remoteDeleteCalls.push(k);
+        return { ok: true };
+      }
     });
     try {
       ctrl.start();
@@ -958,10 +1277,17 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
       overridePathOrDir: evilDir,
       agDir: evilDir,
       settingsPath: path.join(evilDir, 'hijack.json'),
-      options: { overridePathOrDir: evilDir, agDir: evilDir, settingsPath: path.join(evilDir, 'hijack.json') }
+      options: {
+        overridePathOrDir: evilDir,
+        agDir: evilDir,
+        settingsPath: path.join(evilDir, 'hijack.json')
+      }
     };
 
-    const directRes = collector.handleComposerDraftsAction(injectedPayload, { agDir: tmpDir, nowMs: baseNow + 2000 });
+    const directRes = collector.handleComposerDraftsAction(injectedPayload, {
+      agDir: tmpDir,
+      nowMs: baseNow + 2000
+    });
     assert.equal(directRes.ok, true);
     assert.equal(directRes.saved, true);
     assert.deepEqual(fs.readdirSync(evilDir), [], 'payload 中的路径覆盖字段绝不得在 evilDir 写盘');
@@ -995,11 +1321,13 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
     process.env.AG_METER_STATE_DIR = tmpDir;
     const secret = 'test-live-secret-pr2-sec';
     const allowedOrigin = 'http://127.0.0.1:2';
-    const srv = http.createServer(createLiveRequestHandler({
-      secret,
-      api: { origin: allowedOrigin, origins: [allowedOrigin] },
-      backendSource: 'live-http'
-    }));
+    const srv = http.createServer(
+      createLiveRequestHandler({
+        secret,
+        api: { origin: allowedOrigin, origins: [allowedOrigin] },
+        backendSource: 'live-http'
+      })
+    );
     await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
     const { port } = srv.address();
     try {
@@ -1018,14 +1346,21 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
       assert.equal(ipcBad.error, 'invalid_scope_key');
       assert.equal(ipcBad.draft, null);
 
-      const ipcBadConvId = await draftsIpc(localEv, { action: 'get', conversationId: 'hasOwnProperty' });
+      const ipcBadConvId = await draftsIpc(localEv, {
+        action: 'get',
+        conversationId: 'hasOwnProperty'
+      });
       assert.equal(ipcBadConvId.ok, false);
       assert.equal(ipcBadConvId.error, 'invalid_scope_key');
       assert.equal(ipcBadConvId.draft, null);
 
       const remoteFrame = { url: 'https://evil.example.com/' };
       await assert.rejects(
-        () => draftsIpc({ senderFrame: remoteFrame, sender: { mainFrame: remoteFrame } }, { action: 'get' }),
+        () =>
+          draftsIpc(
+            { senderFrame: remoteFrame, sender: { mainFrame: remoteFrame } },
+            { action: 'get' }
+          ),
         /仅允许本机主聊天窗口/
       );
 
@@ -1058,15 +1393,25 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
       assert.equal(httpBadToString.data.draft, null);
 
       const realBridge = createIdeBridge(isolatedIdeOptions(bridgeProfile.homeDir));
-      const realBridgeSave = await realBridge.dispatch('/composer-drafts', { ...injectedPayload, scopeKey: 'conv-bridge-guard' });
+      const realBridgeSave = await realBridge.dispatch('/composer-drafts', {
+        ...injectedPayload,
+        scopeKey: 'conv-bridge-guard'
+      });
       assert.equal(realBridgeSave.ok, true);
       assert.equal(realBridgeSave.saved, true);
-      const realBridgeBad = await realBridge.dispatch('/composer-drafts', { action: 'get', scopeKey: 'constructor' });
+      const realBridgeBad = await realBridge.dispatch('/composer-drafts', {
+        action: 'get',
+        scopeKey: 'constructor'
+      });
       assert.equal(realBridgeBad.ok, false);
       assert.equal(realBridgeBad.error, 'invalid_scope_key');
       assert.equal(realBridgeBad.draft, null);
 
-      assert.deepEqual(fs.readdirSync(evilDir), [], '三端桥接均不得向攻击者注入的 evilDir 写入任何文件');
+      assert.deepEqual(
+        fs.readdirSync(evilDir),
+        [],
+        '三端桥接均不得向攻击者注入的 evilDir 写入任何文件'
+      );
     } finally {
       await new Promise((resolve) => srv.close(() => resolve()));
       if (prevAgDir === undefined) delete process.env.AG_DIR;
@@ -1078,25 +1423,62 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
     const edgeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-sec-edge-'));
     try {
       const nullProto = Object.create(null);
-      assert.deepEqual(collector.handleComposerDraftsAction({ action: nullProto }, { agDir: edgeDir, nowMs: baseNow }), { ok: false, error: 'unsupported_action' });
-      assert.deepEqual(collector.handleComposerDraftsAction({ action: ['get'] }, { agDir: edgeDir, nowMs: baseNow }), { ok: false, error: 'unsupported_action' });
-      assert.deepEqual(collector.handleComposerDraftsAction({ action: 123 }, { agDir: edgeDir, nowMs: baseNow }), { ok: false, error: 'unsupported_action' });
+      assert.deepEqual(
+        collector.handleComposerDraftsAction(
+          { action: nullProto },
+          { agDir: edgeDir, nowMs: baseNow }
+        ),
+        { ok: false, error: 'unsupported_action' }
+      );
+      assert.deepEqual(
+        collector.handleComposerDraftsAction(
+          { action: ['get'] },
+          { agDir: edgeDir, nowMs: baseNow }
+        ),
+        { ok: false, error: 'unsupported_action' }
+      );
+      assert.deepEqual(
+        collector.handleComposerDraftsAction({ action: 123 }, { agDir: edgeDir, nowMs: baseNow }),
+        { ok: false, error: 'unsupported_action' }
+      );
       assert.equal(AGComposerDrafts.normalizeScopeKey('', nullProto), 'draft:new:default');
       assert.equal(typeof AGComposerDrafts.getDraftsCopy(nullProto), 'object');
 
       const edgeStorePath = collector.getComposerDraftsStorePath(edgeDir);
-      fs.writeFileSync(edgeStorePath, JSON.stringify({ version: '1.0.0', updatedAt: '2026-12-20T00:00:00.000Z', entries: null }), 'utf8');
+      fs.writeFileSync(
+        edgeStorePath,
+        JSON.stringify({ version: '1.0.0', updatedAt: '2026-12-20T00:00:00.000Z', entries: null }),
+        'utf8'
+      );
       const loadedNullEntries = collector.loadComposerDraftsStore(edgeDir, baseNow);
-      assert.deepEqual(Object.keys(loadedNullEntries.entries), [], 'entries:null 损坏信封绝不得伪造 version/updatedAt 幽灵草稿');
-      fs.writeFileSync(edgeStorePath, JSON.stringify({ version: '1.0.0', updatedAt: '2026-12-20T00:00:00.000Z', entries: [] }), 'utf8');
+      assert.deepEqual(
+        Object.keys(loadedNullEntries.entries),
+        [],
+        'entries:null 损坏信封绝不得伪造 version/updatedAt 幽灵草稿'
+      );
+      fs.writeFileSync(
+        edgeStorePath,
+        JSON.stringify({ version: '1.0.0', updatedAt: '2026-12-20T00:00:00.000Z', entries: [] }),
+        'utf8'
+      );
       const loadedArrEntries = collector.loadComposerDraftsStore(edgeDir, baseNow);
-      assert.deepEqual(Object.keys(loadedArrEntries.entries), [], 'entries:[] 损坏信封绝不得伪造幽灵草稿');
+      assert.deepEqual(
+        Object.keys(loadedArrEntries.entries),
+        [],
+        'entries:[] 损坏信封绝不得伪造幽灵草稿'
+      );
       fs.unlinkSync(edgeStorePath);
 
-      const sCompat = collector.handleComposerDraftsAction({ action: 'save', scopeKey: '', conversationId: 'conv-compat', text: '重要草稿' }, { agDir: edgeDir, nowMs: baseNow });
+      const sCompat = collector.handleComposerDraftsAction(
+        { action: 'save', scopeKey: '', conversationId: 'conv-compat', text: '重要草稿' },
+        { agDir: edgeDir, nowMs: baseNow }
+      );
       assert.equal(sCompat.ok, true);
       assert.equal(sCompat.scopeKey, 'conv-compat');
-      const gCompat = collector.handleComposerDraftsAction({ action: 'get', scopeKey: '', conversationId: 'conv-compat' }, { agDir: edgeDir, nowMs: baseNow + 100 });
+      const gCompat = collector.handleComposerDraftsAction(
+        { action: 'get', scopeKey: '', conversationId: 'conv-compat' },
+        { agDir: edgeDir, nowMs: baseNow + 100 }
+      );
       assert.equal(gCompat.ok, true);
       assert.equal(gCompat.draft?.text, '重要草稿');
 
@@ -1106,48 +1488,72 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
         { action: 'save', scopeKey: 'conv-compat', text: 12345 },
         { action: 'save', scopeKey: 'conv-compat', text: { toString: () => '' } }
       ]) {
-        const badSave = collector.handleComposerDraftsAction(badTextPayload, { agDir: edgeDir, nowMs: baseNow + 200 });
+        const badSave = collector.handleComposerDraftsAction(badTextPayload, {
+          agDir: edgeDir,
+          nowMs: baseNow + 200
+        });
         assert.equal(badSave.ok, false);
         assert.equal(badSave.error, 'invalid_text');
       }
       assert.equal(
-        collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'conv-compat' }, { agDir: edgeDir, nowMs: baseNow + 300 }).draft?.text,
+        collector.handleComposerDraftsAction(
+          { action: 'get', scopeKey: 'conv-compat' },
+          { agDir: edgeDir, nowMs: baseNow + 300 }
+        ).draft?.text,
         '重要草稿',
         '非法非字符串 text 的 save 不得误删已有草稿'
       );
 
-      const dCompat = collector.handleComposerDraftsAction({ action: 'delete', scopeKey: '', conversationId: 'conv-compat' }, { agDir: edgeDir, nowMs: baseNow + 400 });
+      const dCompat = collector.handleComposerDraftsAction(
+        { action: 'delete', scopeKey: '', conversationId: 'conv-compat' },
+        { agDir: edgeDir, nowMs: baseNow + 400 }
+      );
       assert.equal(dCompat.ok, true);
       assert.equal(dCompat.deleted, true);
 
-      const futureSave = collector.handleComposerDraftsAction({
-        action: 'save',
-        scopeKey: 'conv-future',
-        text: 'future poisoned',
-        updatedAt: 9e15
-      }, { agDir: edgeDir, nowMs: baseNow });
+      const futureSave = collector.handleComposerDraftsAction(
+        {
+          action: 'save',
+          scopeKey: 'conv-future',
+          text: 'future poisoned',
+          updatedAt: 9e15
+        },
+        { agDir: edgeDir, nowMs: baseNow }
+      );
       assert.equal(futureSave.ok, true);
-      assert.ok(futureSave.draft.updatedAt <= baseNow + 5 * 60 * 1000, '未来 updatedAt 必须夹紧至合理时钟偏差上限');
+      assert.ok(
+        futureSave.draft.updatedAt <= baseNow + 5 * 60 * 1000,
+        '未来 updatedAt 必须夹紧至合理时钟偏差上限'
+      );
 
-      const after8d = collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'conv-future' }, {
-        agDir: edgeDir,
-        nowMs: baseNow + 8 * 24 * 60 * 60 * 1000
-      });
+      const after8d = collector.handleComposerDraftsAction(
+        { action: 'get', scopeKey: 'conv-future' },
+        {
+          agDir: edgeDir,
+          nowMs: baseNow + 8 * 24 * 60 * 60 * 1000
+        }
+      );
       assert.equal(after8d.draft, null, '夹紧后的未来时间戳超过 7 天 TTL 必须正常过期');
 
-      const normalAfterSkew = collector.handleComposerDraftsAction({
-        action: 'save',
-        scopeKey: 'conv-future',
-        text: 'legit user draft'
-      }, { agDir: edgeDir, nowMs: baseNow + 6 * 60 * 1000 });
+      const normalAfterSkew = collector.handleComposerDraftsAction(
+        {
+          action: 'save',
+          scopeKey: 'conv-future',
+          text: 'legit user draft'
+        },
+        { agDir: edgeDir, nowMs: baseNow + 6 * 60 * 1000 }
+      );
       assert.equal(normalAfterSkew.ok, true);
       assert.equal(normalAfterSkew.saved, true);
       assert.equal(normalAfterSkew.draft?.text, 'legit user draft');
 
-      const sanitizedFuture = AGComposerDrafts.sanitizeLocalCache({
-        'conv-inf': { text: 'inf', updatedAt: Infinity },
-        'conv-far': { text: 'far', updatedAt: 9e15 }
-      }, baseNow);
+      const sanitizedFuture = AGComposerDrafts.sanitizeLocalCache(
+        {
+          'conv-inf': { text: 'inf', updatedAt: Infinity },
+          'conv-far': { text: 'far', updatedAt: 9e15 }
+        },
+        baseNow
+      );
       assert.equal(sanitizedFuture['conv-inf'], undefined, 'Infinity updatedAt 必须被前端缓存丢弃');
       assert.equal(sanitizedFuture['conv-far'], undefined, '读取缓存不得为异常未来时间续期');
     } finally {
@@ -1223,25 +1629,74 @@ test('8. 现有系统集成：复用 AGTypingPredictor 原子写入与语音守�
     };
 
     const composer = makeEl('div', { class: 'surface-composer' });
-    composer.getBoundingClientRect = () => ({ left: 120, top: 640, right: 620, bottom: 720, width: 500, height: 80 });
+    composer.getBoundingClientRect = () => ({
+      left: 120,
+      top: 640,
+      right: 620,
+      bottom: 720,
+      width: 500,
+      height: 80
+    });
     const editor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
     const micBtn = makeEl('button', { 'aria-label': '语音输入' });
     composer.appendChild(editor);
     composer.appendChild(micBtn);
 
     const oldFooter = makeEl('div', { class: 'ag-cm-turn-footer' });
-    oldFooter.getBoundingClientRect = () => ({ left: 120, top: 100, right: 620, bottom: 124, width: 500, height: 24 });
+    oldFooter.getBoundingClientRect = () => ({
+      left: 120,
+      top: 100,
+      right: 620,
+      bottom: 124,
+      width: 500,
+      height: 24
+    });
     const topFooter = makeEl('div', { class: 'ag-cm-turn-footer' });
-    topFooter.getBoundingClientRect = () => ({ left: 120, top: 606, right: 620, bottom: 634, width: 500, height: 28 });
+    topFooter.getBoundingClientRect = () => ({
+      left: 120,
+      top: 606,
+      right: 620,
+      bottom: 634,
+      width: 500,
+      height: 28
+    });
     const npBar = makeEl('div', { 'data-ag-np-bar': 'true' });
-    npBar.getBoundingClientRect = () => ({ left: 120, top: 572, right: 620, bottom: 600, width: 500, height: 28 });
+    npBar.getBoundingClientRect = () => ({
+      left: 120,
+      top: 572,
+      right: 620,
+      bottom: 600,
+      width: 500,
+      height: 28
+    });
     const hiddenFooter = makeEl('div', { id: 'ag-cm-turn-footer' });
     hiddenFooter.hidden = true;
-    hiddenFooter.getBoundingClientRect = () => ({ left: 120, top: 500, right: 620, bottom: 560, width: 500, height: 60 });
+    hiddenFooter.getBoundingClientRect = () => ({
+      left: 120,
+      top: 500,
+      right: 620,
+      bottom: 560,
+      width: 500,
+      height: 60
+    });
     const otherPaneFooter = makeEl('div', { class: 'ag-cm-turn-footer' });
-    otherPaneFooter.getBoundingClientRect = () => ({ left: 820, top: 580, right: 1200, bottom: 630, width: 380, height: 50 });
+    otherPaneFooter.getBoundingClientRect = () => ({
+      left: 820,
+      top: 580,
+      right: 1200,
+      bottom: 630,
+      width: 380,
+      height: 50
+    });
     const bottomStatusBar = makeEl('div', { id: 'ag-composer-status-bar' });
-    bottomStatusBar.getBoundingClientRect = () => ({ left: 120, top: 726, right: 620, bottom: 754, width: 500, height: 28 });
+    bottomStatusBar.getBoundingClientRect = () => ({
+      left: 120,
+      top: 726,
+      right: 620,
+      bottom: 754,
+      width: 500,
+      height: 28
+    });
 
     doc.body.appendChild(oldFooter);
     doc.body.appendChild(topFooter);
@@ -1252,9 +1707,12 @@ test('8. 现有系统集成：复用 AGTypingPredictor 原子写入与语音守�
     doc.body.appendChild(composer);
 
     const storage = createMemoryStorage();
-    storage.setItem(AGComposerDrafts.LOCAL_CACHE_KEY, JSON.stringify({
-      'conv-int-1': { text: '一段很长的崩溃前未发送草稿', updatedAt: Date.now() - 10000 }
-    }));
+    storage.setItem(
+      AGComposerDrafts.LOCAL_CACHE_KEY,
+      JSON.stringify({
+        'conv-int-1': { text: '一段很长的崩溃前未发送草稿', updatedAt: Date.now() - 10000 }
+      })
+    );
 
     let activeTone = 'dark';
     const ctrl = AGComposerDrafts.createComposerDraftsController({
@@ -1287,7 +1745,11 @@ test('8. 现有系统集成：复用 AGTypingPredictor 原子写入与语音守�
       assert.ok(syncedHosts.includes(host));
 
       const wrap = host.shadowRoot.querySelector('[data-testid="ag-composer-draft-banner"]');
-      assert.equal(wrap.style.bottom, '236px', '恢复胶囊须自动避让输入框上方的 .ag-cm-turn-footer 与 [data-ag-np-bar] 且不受历史轮次影响');
+      assert.equal(
+        wrap.style.bottom,
+        '236px',
+        '恢复胶囊须自动避让输入框上方的 .ag-cm-turn-footer 与 [data-ag-np-bar] 且不受历史轮次影响'
+      );
 
       const styleText = host.shadowRoot.children[0]?.textContent || '';
       for (const token of [
@@ -1316,9 +1778,15 @@ test('8. 现有系统集成：复用 AGTypingPredictor 原子写入与语音守�
       await ctrl.checkRecovery();
       assert.equal(ctrl.getStatus().bannerVisible, true);
 
-      const restoreBtn = ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]');
+      const restoreBtn = ctrl
+        .getBannerHost()
+        .shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]');
       restoreBtn.click();
-      assert.deepEqual(events, ['onBeforeRestore:13:true', 'insertTextAtomically'], 'onBeforeRestore 必须在原子写入之前执行');
+      assert.deepEqual(
+        events,
+        ['onBeforeRestore:13:true', 'insertTextAtomically'],
+        'onBeforeRestore 必须在原子写入之前执行'
+      );
       assert.equal(atomicCalls.length, 1, '恢复草稿须复用 AGTypingPredictor.insertTextAtomically');
       assert.equal(editor.textContent, '一段很长的崩溃前未发送草稿');
       assert.equal(ctrl.getStatus().bannerVisible, false);
@@ -1326,8 +1794,16 @@ test('8. 现有系统集成：复用 AGTypingPredictor 原子写入与语音守�
       ctrl.dispose();
     }
 
-    assert.equal(winListenerMap.get('ag-host-theme-palette-change')?.size || 0, 0, 'dispose 后须移除 ag-host-theme-palette-change 监听');
-    assert.equal(winListenerMap.get('ag-host-theme-config-updated')?.size || 0, 0, 'dispose 后须移除 ag-host-theme-config-updated 监听');
+    assert.equal(
+      winListenerMap.get('ag-host-theme-palette-change')?.size || 0,
+      0,
+      'dispose 后须移除 ag-host-theme-palette-change 监听'
+    );
+    assert.equal(
+      winListenerMap.get('ag-host-theme-config-updated')?.size || 0,
+      0,
+      'dispose 后须移除 ag-host-theme-config-updated 监听'
+    );
   } finally {
     if (prevTP === undefined) delete globalThis.AGTypingPredictor;
     else globalThis.AGTypingPredictor = prevTP;
@@ -1336,20 +1812,32 @@ test('8. 现有系统集成：复用 AGTypingPredictor 原子写入与语音守�
   }
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.ok(mainSrc.includes('composerDraftsCtrl?.getBannerHost?.()'), 'main.js syncHostSettingsThemeAttrs 须同步 composerDraftsCtrl bannerHost');
-  assert.match(mainSrc, /onBeforeRestore:\s*\(\)\s*=>\s*\{[\s\S]{0,420}dismissNextPromptSuggestion\(true\)[\s\S]{0,420}typingPredictorCtrl\.dismiss\('draft_restore'\)/);
-  assert.match(mainSrc, /onAfterRestore:\s*\([^)]*\)\s*=>\s*\{[\s\S]{0,480}clearDraftRestorePredictSuppression/);
+  assert.ok(
+    mainSrc.includes('composerDraftsCtrl?.getBannerHost?.()'),
+    'main.js syncHostSettingsThemeAttrs 须同步 composerDraftsCtrl bannerHost'
+  );
+  assert.match(
+    mainSrc,
+    /onBeforeRestore:\s*\(\)\s*=>\s*\{[\s\S]{0,420}dismissNextPromptSuggestion\(true\)[\s\S]{0,420}typingPredictorCtrl\.dismiss\('draft_restore'\)/
+  );
+  assert.match(
+    mainSrc,
+    /onAfterRestore:\s*\([^)]*\)\s*=>\s*\{[\s\S]{0,480}clearDraftRestorePredictSuppression/
+  );
 });
 
 test('9. 真实 Chromium 联动：composer-drafts + typing-predictor + next-prompt + 语音守卫零冲突、恢复草稿零误触发预测与 turn-footer 零重叠', async (t) => {
   const { execFileSync } = require('node:child_process');
   const { pathToFileURL } = require('node:url');
   const browser = [
-    process.env.AG_CM_TEST_BROWSER, process.env.AG_TEST_BROWSER_PATH,
+    process.env.AG_CM_TEST_BROWSER,
+    process.env.AG_TEST_BROWSER_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
   ].find((file) => file && fs.existsSync(file));
   if (!browser) {
     t.skip('未找到可用 Chromium/Edge 浏览器，跳过真实联动验证');
@@ -1359,11 +1847,19 @@ test('9. 真实 Chromium 联动：composer-drafts + typing-predictor + next-prom
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-compat-'));
   try {
     const file = path.join(tmp, 'compat.html');
-    const scripts = ['composer-dom-heuristics', 'next-prompt', 'typing-prediction-fx', 'typing-predictor', 'composer-drafts']
+    const scripts = [
+      'composer-dom-heuristics',
+      'next-prompt',
+      'typing-prediction-fx',
+      'typing-predictor',
+      'composer-drafts'
+    ]
       .map((name) => pathToFileURL(path.resolve(__dirname, '../src/renderer', name + '.js')).href)
       .map((url) => `<script src="${url}"></script>`)
       .join('\n');
-    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">
+    fs.writeFileSync(
+      file,
+      `<!doctype html><meta charset="utf-8">
       <style>
         body { margin: 0; padding: 0; background: #18181b; color: #f4f4f6; font-family: system-ui, sans-serif; }
         .wrap { position: fixed; left: 80px; bottom: 20px; width: 540px; }
@@ -1476,13 +1972,29 @@ test('9. 真实 Chromium 联动：composer-drafts + typing-predictor + next-prom
           check(observers.size === 0, '全部模块销毁后不得残留 MutationObserver (remaining=' + observers.size + ')');
           document.body.textContent = 'PASS';
         })().catch((err) => { document.body.textContent = err.stack || String(err); });
-      </script>`);
-    const dom = execFileSync(browser, [
-      '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-      '--user-data-dir=' + path.join(tmp, 'profile'), '--virtual-time-budget=2000',
-      '--dump-dom', pathToFileURL(file).href
-    ], { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    assert.equal(dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim().slice(0, 500), 'PASS');
+      </script>`
+    );
+    const dom = execFileSync(
+      browser,
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--disable-gpu',
+        '--no-proxy-server',
+        '--user-data-dir=' + path.join(tmp, 'profile'),
+        '--virtual-time-budget=2000',
+        '--dump-dom',
+        pathToFileURL(file).href
+      ],
+      { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+    assert.equal(
+      dom
+        .match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]
+        ?.trim()
+        .slice(0, 500),
+      'PASS'
+    );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8 });
   }
@@ -1492,11 +2004,14 @@ test('10. 真实 Chromium 深度边界：首帧挂载同步 #350 主题、跨明
   const { execFileSync } = require('node:child_process');
   const { pathToFileURL } = require('node:url');
   const browser = [
-    process.env.AG_CM_TEST_BROWSER, process.env.AG_TEST_BROWSER_PATH,
+    process.env.AG_CM_TEST_BROWSER,
+    process.env.AG_TEST_BROWSER_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
   ].find((file) => file && fs.existsSync(file));
   if (!browser) {
     t.skip('未找到可用 Chromium/Edge 浏览器，跳过真实渲染边界验证');
@@ -1506,10 +2021,16 @@ test('10. 真实 Chromium 深度边界：首帧挂载同步 #350 主题、跨明
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-edge-'));
   try {
     const file = path.join(tmp, 'edge.html');
-    const cdhUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-dom-heuristics.js')).href;
-    const tpUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/typing-predictor.js')).href;
+    const cdhUrl = pathToFileURL(
+      path.resolve(__dirname, '../src/renderer/composer-dom-heuristics.js')
+    ).href;
+    const tpUrl = pathToFileURL(
+      path.resolve(__dirname, '../src/renderer/typing-predictor.js')
+    ).href;
     const cdUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-drafts.js')).href;
-    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">
+    fs.writeFileSync(
+      file,
+      `<!doctype html><meta charset="utf-8">
       <style>
         body { margin: 0; }
         #main-comp { position: fixed; left: 40px; top: 480px; width: 520px; height: 90px; }
@@ -1636,13 +2157,29 @@ test('10. 真实 Chromium 深度边界：首帧挂载同步 #350 主题、跨明
 
           document.body.textContent = 'PASS';
         })().catch((e) => { document.body.textContent = e.stack || String(e); });
-      </script>`);
-    const dom = execFileSync(browser, [
-      '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-      '--user-data-dir=' + path.join(tmp, 'prof'), '--virtual-time-budget=2000',
-      '--dump-dom', pathToFileURL(file).href
-    ], { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    assert.equal(dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim().slice(0, 500), 'PASS');
+      </script>`
+    );
+    const dom = execFileSync(
+      browser,
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--disable-gpu',
+        '--no-proxy-server',
+        '--user-data-dir=' + path.join(tmp, 'prof'),
+        '--virtual-time-budget=2000',
+        '--dump-dom',
+        pathToFileURL(file).href
+      ],
+      { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+    assert.equal(
+      dom
+        .match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]
+        ?.trim()
+        .slice(0, 500),
+      'PASS'
+    );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8 });
   }
@@ -1654,14 +2191,28 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
 
   const repoRoot = path.resolve(__dirname, '..');
   const mainSrc = fs.readFileSync(path.join(repoRoot, 'src', 'renderer', 'main.js'), 'utf8');
-  const settingsUiSrc = fs.readFileSync(path.join(repoRoot, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsUiSrc = fs.readFileSync(
+    path.join(repoRoot, 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
 
-  assert.match(mainSrc, /isProgrammaticSubmitActive:\s*\(\)\s*=>\s*Boolean\(compactSubmitInFlight\)/,
-    'main.js 必须向 createComposerDraftsController 传入 isProgrammaticSubmitActive: () => Boolean(compactSubmitInFlight)');
-  assert.match(mainSrc, /actionName === 'clearComposerDrafts'[\s\S]{0,420}clearAllDrafts[\s\S]{0,260}clearAllLocal/,
-    'main.js clearComposerDrafts 动作必须原子清理磁盘、localStorage 与内存恢复胶囊');
-  const idxMatch = settingsUiSrc.match(/targetId:\s*'ag-ns-row-composer-draft-persistence'[\s\S]{0,240}keywords:\s*\[([^\]]+)\]/);
-  assert.ok(idxMatch, 'buildPluginSettingsSearchIndex 必须收录 ag-ns-row-composer-draft-persistence');
+  assert.match(
+    mainSrc,
+    /isProgrammaticSubmitActive:\s*\(\)\s*=>\s*Boolean\(compactSubmitInFlight\)/,
+    'main.js 必须向 createComposerDraftsController 传入 isProgrammaticSubmitActive: () => Boolean(compactSubmitInFlight)'
+  );
+  assert.match(
+    mainSrc,
+    /actionName === 'clearComposerDrafts'[\s\S]{0,420}clearAllDrafts[\s\S]{0,260}clearAllLocal/,
+    'main.js clearComposerDrafts 动作必须原子清理磁盘、localStorage 与内存恢复胶囊'
+  );
+  const idxMatch = settingsUiSrc.match(
+    /targetId:\s*'ag-ns-row-composer-draft-persistence'[\s\S]{0,240}keywords:\s*\[([^\]]+)\]/
+  );
+  assert.ok(
+    idxMatch,
+    'buildPluginSettingsSearchIndex 必须收录 ag-ns-row-composer-draft-persistence'
+  );
   for (const kw of ['draft', '草稿', '恢复', '防丢', 'composer']) {
     assert.ok(idxMatch[1].includes(`'${kw}'`), `设置搜索索引必须包含双语关键词 ${kw}`);
   }
@@ -1681,28 +2232,46 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
   let diskCleared = false;
   const memStore = {
     [AGComposerDrafts.LOCAL_CACHE_KEY]: JSON.stringify({
-      [draftScope]: { text: origDraft, updatedAt: Date.now() - 2000, charCount: origDraft.length, truncated: false }
+      [draftScope]: {
+        text: origDraft,
+        updatedAt: Date.now() - 2000,
+        charCount: origDraft.length,
+        truncated: false
+      }
     })
   };
   const storage = {
     getItem: (k) => (Object.hasOwn(memStore, k) ? memStore[k] : null),
-    setItem: (k, v) => { memStore[k] = String(v); },
-    removeItem: (k) => { delete memStore[k]; }
+    setItem: (k, v) => {
+      memStore[k] = String(v);
+    },
+    removeItem: (k) => {
+      delete memStore[k];
+    }
   };
 
   const browser = [
-    process.env.AG_CD_TEST_BROWSER, process.env.AG_TEST_BROWSER_PATH,
+    process.env.AG_CD_TEST_BROWSER,
+    process.env.AG_TEST_BROWSER_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
   ].find((file) => file && fs.existsSync(file));
   assert.ok(browser, '需要系统 Chromium/Edge 执行真实浏览器验证');
 
-  const cdhUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-dom-heuristics.js')).href;
-  const draftsUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-drafts.js')).href;
+  const cdhUrl = pathToFileURL(
+    path.resolve(__dirname, '../src/renderer/composer-dom-heuristics.js')
+  ).href;
+  const draftsUrl = pathToFileURL(
+    path.resolve(__dirname, '../src/renderer/composer-drafts.js')
+  ).href;
   const htmlFile = path.join(tmpDir, 'r4-pr2.html');
-  fs.writeFileSync(htmlFile, `<!doctype html><meta charset="utf-8"><style>
+  fs.writeFileSync(
+    htmlFile,
+    `<!doctype html><meta charset="utf-8"><style>
     .surface-composer { width: 320px; min-height: 44px; padding: 6px; border: 1px solid #444; margin: 12px; }
     [data-lexical-editor="true"] { min-height: 24px; }
   </style>
@@ -1837,26 +2406,59 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
       ctrl.dispose();
       document.body.textContent = 'PASS';
     })().catch((e) => { document.body.textContent = e.stack || String(e); });
-  </script>`);
+  </script>`
+  );
 
-  const dom = execFileSync(browser, [
-    '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-    '--user-data-dir=' + path.join(tmpDir, 'prof'), '--virtual-time-budget=2000',
-    '--dump-dom', pathToFileURL(htmlFile).href
-  ], { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-  assert.equal(dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim().slice(0, 500), 'PASS');
+  const dom = execFileSync(
+    browser,
+    [
+      '--headless=new',
+      '--no-first-run',
+      '--disable-gpu',
+      '--no-proxy-server',
+      '--user-data-dir=' + path.join(tmpDir, 'prof'),
+      '--virtual-time-budget=2000',
+      '--dump-dom',
+      pathToFileURL(htmlFile).href
+    ],
+    { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+  );
+  assert.equal(
+    dom
+      .match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]
+      ?.trim()
+      .slice(0, 500),
+    'PASS'
+  );
 
   const mkNode = () => ({
-    style: {}, hidden: false, textContent: '',
-    setAttribute() {}, getAttribute: () => null, removeAttribute() {},
-    addEventListener() {}, removeEventListener() {}, appendChild() {}, remove() {},
-    attachShadow() { const sr = mkNode(); this.shadowRoot = sr; return sr; },
-    querySelector: () => null, querySelectorAll: () => []
+    style: {},
+    hidden: false,
+    textContent: '',
+    setAttribute() {},
+    getAttribute: () => null,
+    removeAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    appendChild() {},
+    remove() {},
+    attachShadow() {
+      const sr = mkNode();
+      this.shadowRoot = sr;
+      return sr;
+    },
+    querySelector: () => null,
+    querySelectorAll: () => []
   });
   const fakeEdDisk = {
-    nodeType: 1, isConnected: true, tagName: 'DIV', textContent: '',
-    getAttribute: (k) => (k === 'contenteditable' ? 'true' : (k === 'data-lexical-editor' ? 'true' : null)),
-    closest: selector => selector.startsWith('.surface-composer') ? fakeEdDisk : null, querySelectorAll: () => [],
+    nodeType: 1,
+    isConnected: true,
+    tagName: 'DIV',
+    textContent: '',
+    getAttribute: (k) =>
+      k === 'contenteditable' ? 'true' : k === 'data-lexical-editor' ? 'true' : null,
+    closest: (selector) => (selector.startsWith('.surface-composer') ? fakeEdDisk : null),
+    querySelectorAll: () => [],
     getBoundingClientRect: () => ({ left: 0, top: 200, width: 300, height: 40 })
   };
   let releaseSlowClear = null;
@@ -1864,7 +2466,8 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
   const ctrlDisk = AGComposerDrafts.createComposerDraftsController({
     enabled: true,
     document: {
-      addEventListener() {}, removeEventListener() {},
+      addEventListener() {},
+      removeEventListener() {},
       querySelectorAll: (sel) => (String(sel || '').includes('lexical') ? [fakeEdDisk] : []),
       createElement: mkNode,
       body: mkNode()
@@ -1876,16 +2479,24 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
     getDraftRemote: () => {
       diskGetCalls += 1;
       if (diskGetCalls === 1) {
-        return new Promise((resolve) => { remoteResolve = resolve; });
+        return new Promise((resolve) => {
+          remoteResolve = resolve;
+        });
       }
-      return Promise.resolve(collector.handleComposerDraftsAction({ action: 'get', scopeKey: draftScope }, { agDir: tmpDir }));
+      return Promise.resolve(
+        collector.handleComposerDraftsAction(
+          { action: 'get', scopeKey: draftScope },
+          { agDir: tmpDir }
+        )
+      );
     },
-    clearDraftsRemote: () => new Promise((resolve) => {
-      releaseSlowClear = () => {
-        diskCleared = true;
-        resolve(collector.handleComposerDraftsAction({ action: 'clear' }, { agDir: tmpDir }));
-      };
-    })
+    clearDraftsRemote: () =>
+      new Promise((resolve) => {
+        releaseSlowClear = () => {
+          diskCleared = true;
+          resolve(collector.handleComposerDraftsAction({ action: 'clear' }, { agDir: tmpDir }));
+        };
+      })
   });
   ctrlDisk.start();
   const clearPromise = ctrlDisk.clearAllDrafts();
@@ -1895,8 +2506,16 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
   const clearOut = await clearPromise;
   assert.equal(clearOut.ok, true);
   assert.equal(diskCleared, true);
-  assert.equal(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY), null, 'clearAllDrafts 期间并发 syncScope 不得把旧草稿重新写回 localStorage');
-  assert.equal(ctrlDisk.getStatus().bannerVisible, false, 'clearAllDrafts 期间并发 syncScope 不得复活恢复胶囊');
+  assert.equal(
+    storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY),
+    null,
+    'clearAllDrafts 期间并发 syncScope 不得把旧草稿重新写回 localStorage'
+  );
+  assert.equal(
+    ctrlDisk.getStatus().bannerVisible,
+    false,
+    'clearAllDrafts 期间并发 syncScope 不得复活恢复胶囊'
+  );
   const diskAfter = collector.handleComposerDraftsAction({ action: 'get' }, { agDir: tmpDir });
   assert.equal(diskAfter.ok, true);
   assert.equal(diskAfter.count, 0, '磁盘 composer_drafts_v1.json 必须被原子清空');
@@ -1904,32 +2523,48 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
     remoteResolve({ ok: true, draft: { text: 'STALE_INFLIGHT', updatedAt: Date.now() } });
     await new Promise((r) => setTimeout(r, 15));
   }
-  assert.equal(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY), null, '清空前在途远端拉取晚到时不得重新写回 localStorage');
+  assert.equal(
+    storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY),
+    null,
+    '清空前在途远端拉取晚到时不得重新写回 localStorage'
+  );
   assert.equal(ctrlDisk.getStatus().bannerVisible, false);
   ctrlDisk.dispose();
 });
 
-test('12. 清空旧损坏副本、读写失败脱敏、过期数据不续期、过时的空白保存不删除新草稿', async t => {
+test('12. 清空旧损坏副本、读写失败脱敏、过期数据不续期、过时的空白保存不删除新草稿', async (t) => {
   const agDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cd-storage-'));
   t.after(() => fs.rmSync(agDir, { recursive: true, force: true }));
   const nowMs = 1797000000000;
-  const run = payload => collector.handleComposerDraftsAction(payload, { agDir, nowMs });
+  const run = (payload) => collector.handleComposerDraftsAction(payload, { agDir, nowMs });
   const storePath = collector.getComposerDraftsStorePath(agDir);
   fs.mkdirSync(path.dirname(storePath), { recursive: true });
-  fs.writeFileSync(storePath, JSON.stringify({ entries: {
-    missing: { text: 'missing' }, far: { text: 'far', updatedAt: nowMs + 12 * 86400000 },
-    current: { text: 'current', updatedAt: nowMs }
-  } }));
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify({
+      entries: {
+        missing: { text: 'missing' },
+        far: { text: 'far', updatedAt: nowMs + 12 * 86400000 },
+        current: { text: 'current', updatedAt: nowMs }
+      }
+    })
+  );
   const data = run({ action: 'get' });
   assert.deepEqual(Object.keys(data.drafts), ['current']);
   assert.equal(Object.hasOwn(data, 'path'), false);
   assert.equal(Object.hasOwn(run({ action: 'get', scopeKey: 'current' }), 'path'), false);
-  assert.equal(run({ action: 'save', scopeKey: 'current', text: '  ', updatedAt: nowMs - 1 }).stale, true);
+  assert.equal(
+    run({ action: 'save', scopeKey: 'current', text: '  ', updatedAt: nowMs - 1 }).stale,
+    true
+  );
   assert.equal(run({ action: 'get', scopeKey: 'current' }).draft.text, 'current');
   fs.writeFileSync(storePath, '{"unfinished":"test-only draft');
   run({ action: 'get' });
   const folder = path.dirname(storePath);
-  assert.equal(fs.readdirSync(folder).some(name => name.startsWith('composer_drafts_v1.corrupt.')), false);
+  assert.equal(
+    fs.readdirSync(folder).some((name) => name.startsWith('composer_drafts_v1.corrupt.')),
+    false
+  );
   const historical = path.join(folder, 'composer_drafts_v1.corrupt.2026-10-12T12-23-34-456Z.json');
   const unrelated = path.join(folder, 'composer_drafts_v1.corrupt.manual.json');
   fs.writeFileSync(historical, 'test-only draft');
@@ -1941,10 +2576,13 @@ test('12. 清空旧损坏副本、读写失败脱敏、过期数据不续期、�
   assert.equal(fs.readFileSync(unrelated, 'utf8'), 'unrelated');
   const { createIdeBridge } = require('../lib/ide-bridge');
   for (const throws of [false, true]) {
-    const ide = createIdeBridge({ ...isolatedIdeOptions(bridgeProfile.homeDir), handleComposerDraftsAction: () => {
-      if (throws) throw new Error(agDir);
-      return { ok: false, error: agDir, path: agDir, message: agDir };
-    } });
+    const ide = createIdeBridge({
+      ...isolatedIdeOptions(bridgeProfile.homeDir),
+      handleComposerDraftsAction: () => {
+        if (throws) throw new Error(agDir);
+        return { ok: false, error: agDir, path: agDir, message: agDir };
+      }
+    });
     const result = await ide.dispatch('/composer-drafts', { action: 'clear' });
     assert.equal(result.ok, false);
     assert.equal(JSON.stringify(result).includes(path.basename(agDir)), false);
@@ -1956,7 +2594,11 @@ function draftFixture(t, options = {}) {
   const storage = createMemoryStorage();
   function pane(id) {
     const box = makeEl('div', { class: 'surface-composer' });
-    const ed = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true', 'data-cascade-id': id });
+    const ed = makeEl('div', {
+      'data-lexical-editor': 'true',
+      contenteditable: 'true',
+      'data-cascade-id': id
+    });
     doc.body.appendChild(box);
     box.appendChild(ed);
     return ed;
@@ -1965,20 +2607,34 @@ function draftFixture(t, options = {}) {
   doc.activeElement = editor;
   const ctrl = AGComposerDrafts.createComposerDraftsController({
     enabled: true,
-    document: doc, window: win, storage, enableScopePoll: false,
-    getScopeKey: ed => ed?.getAttribute('data-cascade-id') || 'a', ...options
+    document: doc,
+    window: win,
+    storage,
+    enableScopePoll: false,
+    getScopeKey: (ed) => ed?.getAttribute('data-cascade-id') || 'a',
+    ...options
   });
   const read = () => JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}');
-  const type = (text, ed = editor) => { ed.textContent = text; doc.fire('input', { target: ed }); };
-  const seed = () => storage.setItem(AGComposerDrafts.LOCAL_CACHE_KEY, JSON.stringify({
-    a: { text: 'unsent', updatedAt: Date.now() - 1000 }
-  }));
-  const button = action => ctrl.getBannerHost()?.shadowRoot.querySelector('[data-testid="ag-composer-draft-' + action + '"]');
+  const type = (text, ed = editor) => {
+    ed.textContent = text;
+    doc.fire('input', { target: ed });
+  };
+  const seed = () =>
+    storage.setItem(
+      AGComposerDrafts.LOCAL_CACHE_KEY,
+      JSON.stringify({
+        a: { text: 'unsent', updatedAt: Date.now() - 1000 }
+      })
+    );
+  const button = (action) =>
+    ctrl
+      .getBannerHost()
+      ?.shadowRoot.querySelector('[data-testid="ag-composer-draft-' + action + '"]');
   t.after(() => ctrl.dispose());
   return { doc, win, makeEl, storage, editor, ctrl, pane, read, type, seed, button };
 }
 
-test('13. 只识别可见的宿主输入框，跟随产生输入的分屏，拒绝向新窗格恢复旧稿', t => {
+test('13. 只识别可见的宿主输入框，跟随产生输入的分屏，拒绝向新窗格恢复旧稿', (t) => {
   const { doc, makeEl, pane, editor, seed, ctrl, button, read, type } = draftFixture(t);
   const nested = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   const choice = makeEl('div', { 'data-testid': 'user-input-step' });
@@ -1997,8 +2653,17 @@ test('13. 只识别可见的宿主输入框，跟随产生输入的分屏，拒�
   const other = makeEl('div', { contenteditable: 'true', 'data-lexical-editor': 'true' });
   doc.body.appendChild(other);
   assert.equal(AGComposerDrafts.isManagedComposerEditor(other), false);
-  for (const attrs of [{ 'aria-label': '搜索' }, { 'aria-modal': 'true' }, { 'aria-hidden': 'true' }, { 'data-testid': 'chat-search' }]) {
-    const invalid = makeEl('div', { ...attrs, 'data-lexical-editor': 'true', contenteditable: 'true' });
+  for (const attrs of [
+    { 'aria-label': '搜索' },
+    { 'aria-modal': 'true' },
+    { 'aria-hidden': 'true' },
+    { 'data-testid': 'chat-search' }
+  ]) {
+    const invalid = makeEl('div', {
+      ...attrs,
+      'data-lexical-editor': 'true',
+      contenteditable: 'true'
+    });
     editor.parentElement.appendChild(invalid);
     assert.equal(AGComposerDrafts.isManagedComposerEditor(invalid), false);
   }
@@ -2020,10 +2685,13 @@ test('13. 只识别可见的宿主输入框，跟随产生输入的分屏，拒�
   assert.equal(read().b.text, 'second pane');
 });
 
-test('14. 取消的 Enter、断开的输入框和会话切换不构成发送确认；真实 Lexical Enter 提交正确清理', async t => {
+test('14. 取消的 Enter、断开的输入框和会话切换不构成发送确认；真实 Lexical Enter 提交正确清理', async (t) => {
   const deleted = [];
   const { doc, editor, ctrl, pane, read, type } = draftFixture(t, {
-    deleteDraftRemote: key => { deleted.push(key); return { ok: true }; }
+    deleteDraftRemote: (key) => {
+      deleted.push(key);
+      return { ok: true };
+    }
   });
   ctrl.start();
   type('keep a');
@@ -2039,10 +2707,17 @@ test('14. 取消的 Enter、断开的输入框和会话切换不构成发送确�
 
   type('keep b', b);
   ctrl.flushPendingDraft();
-  const cancelledEv = { key: 'Enter', target: b, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const cancelledEv = {
+    key: 'Enter',
+    target: b,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   doc.fire('keydown', cancelledEv);
   cancelledEv.preventDefault();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(read().b?.text, 'keep b');
   assert.deepEqual(deleted, []);
 
@@ -2057,21 +2732,31 @@ test('14. 取消的 Enter、断开的输入框和会话切换不构成发送确�
   type('send via lexical enter', c);
   ctrl.flushPendingDraft();
   assert.equal(read().c?.text, 'send via lexical enter');
-  const lexicalEv = { key: 'Enter', target: c, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const lexicalEv = {
+    key: 'Enter',
+    target: c,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   doc.fire('keydown', lexicalEv);
   lexicalEv.preventDefault();
   c.textContent = '';
   doc.fire('input', { target: c });
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(read().c, undefined);
   assert.deepEqual(deleted, ['c']);
 });
 
-test('15. 丢弃使在途读取失效，程序化发送结束后的空输入不能清除未恢复草稿', async t => {
+test('15. 丢弃使在途读取失效，程序化发送结束后的空输入不能清除未恢复草稿', async (t) => {
   let reply;
   let compacting = false;
   const { ctrl, editor, seed, button, read, type } = draftFixture(t, {
-    getDraftRemote: () => new Promise(resolve => { reply = resolve; }),
+    getDraftRemote: () =>
+      new Promise((resolve) => {
+        reply = resolve;
+      }),
     isProgrammaticSubmitActive: () => compacting
   });
   seed();
@@ -2086,24 +2771,29 @@ test('15. 丢弃使在途读取失效，程序化发送结束后的空输入不�
   assert.equal(ctrl.getStatus().bannerVisible, true);
   button('discard').click();
   reply({ ok: true, draft: { text: 'old response', updatedAt: Date.now() } });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(read().a, undefined);
   assert.equal(ctrl.getStatus().bannerVisible, false);
   assert.equal(editor.textContent, '');
 });
 
-test('16. 清空按写入顺序等待、合并并发请求并保留清空后新输入，失败可见', async t => {
+test('16. 清空按写入顺序等待、合并并发请求并保留清空后新输入，失败可见', async (t) => {
   const log = [];
   let releaseSave, releaseClear;
   const { ctrl, type, read } = draftFixture(t, {
     saveDraftRemote: (k, value) => {
       log.push(value);
-      if (value === 'before') return new Promise(resolve => { releaseSave = resolve; });
+      if (value === 'before')
+        return new Promise((resolve) => {
+          releaseSave = resolve;
+        });
       return { ok: true };
     },
     clearDraftsRemote: () => {
       log.push('clearing');
-      return new Promise(resolve => { releaseClear = resolve; });
+      return new Promise((resolve) => {
+        releaseClear = resolve;
+      });
     }
   });
   ctrl.start();
@@ -2116,16 +2806,18 @@ test('16. 清空按写入顺序等待、合并并发请求并保留清空后新�
   type('after');
   ctrl.flushPendingDraft();
   releaseSave({ ok: true });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(log, ['before', 'clearing']);
   releaseClear({ ok: true });
   assert.ok((await one).ok && (await two).ok);
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(log, ['before', 'clearing', 'after']);
   assert.equal(read().a?.text, 'after');
   const errors = [];
   const second = draftFixture(t, {
-    clearDraftsRemote: async () => { throw new Error('private/path'); },
+    clearDraftsRemote: async () => {
+      throw new Error('private/path');
+    },
     onToast: (msg, tone) => errors.push({ msg, tone })
   });
   second.ctrl.start();
@@ -2135,19 +2827,22 @@ test('16. 清空按写入顺序等待、合并并发请求并保留清空后新�
   assert.doesNotMatch(JSON.stringify({ failure, errors }), /private/);
 });
 
-test('disabled recovery ignores message growth and re-enables in the current pane without removing old drafts', async t => {
+test('disabled recovery ignores message growth and re-enables in the current pane without removing old drafts', async (t) => {
   let count = 1;
   const deleted = [];
   const { doc, editor, ctrl, pane, read, seed } = draftFixture(t, {
     getMessageCount: () => count,
-    deleteDraftRemote: key => { deleted.push(key); return { ok: true }; }
+    deleteDraftRemote: (key) => {
+      deleted.push(key);
+      return { ok: true };
+    }
   });
   seed();
   ctrl.start();
   ctrl.setConfig({ enabled: false });
   count++;
   ctrl.syncScope({ editorEl: editor });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(read().a?.text, 'unsent');
   assert.deepEqual(deleted, []);
   doc.activeElement = pane('b');
@@ -2157,9 +2852,10 @@ test('disabled recovery ignores message growth and re-enables in the current pan
   assert.equal(read().a?.text, 'unsent');
 });
 
-test('an explicit home pane scope wins over a conversation route in another pane', t => {
+test('an explicit home pane scope wins over a conversation route in another pane', (t) => {
   const { win, ctrl, type, read } = draftFixture(t, {
-    getScopeKey: () => '', getProjectId: () => 'new-project'
+    getScopeKey: () => '',
+    getProjectId: () => 'new-project'
   });
   win.location.pathname = '/c/old-chat';
   ctrl.start();
@@ -2173,53 +2869,80 @@ test('an explicit home pane scope wins over a conversation route in another pane
   assert.equal(fallback.ctrl.getStatus().activeScopeKey, 'route-only');
 });
 
-test('controlled editors can handle paste or beforeinput without a subsequent input event', async t => {
+test('controlled editors can handle paste or beforeinput without a subsequent input event', async (t) => {
   const { doc, editor, ctrl, read } = draftFixture(t);
   ctrl.start();
-  for (const [event, text] of [['paste', 'pasted'], ['beforeinput', 'pasted and edited']]) {
+  for (const [event, text] of [
+    ['paste', 'pasted'],
+    ['beforeinput', 'pasted and edited']
+  ]) {
     doc.fire(event, { target: editor, inputType: 'insertText', defaultPrevented: true });
     await Promise.resolve();
     editor.textContent = text;
-    await new Promise(resolve => setTimeout(resolve, 35));
+    await new Promise((resolve) => setTimeout(resolve, 35));
     ctrl.flushPendingDraft();
     assert.equal(read().a?.text, text);
   }
   doc.fire('paste', { target: editor });
   editor.textContent = 'do not persist after disabling';
   ctrl.setConfig({ enabled: false });
-  await new Promise(resolve => setTimeout(resolve, 35));
+  await new Promise((resolve) => setTimeout(resolve, 35));
   assert.equal(read().a?.text, 'pasted and edited');
 });
 
-test('new panes use distinct identifiers for non-ASCII names and long workspace paths without persisting paths', t => {
-  const key = project => AGComposerDrafts.normalizeScopeKey('', project);
+test('new panes use distinct identifiers for non-ASCII names and long workspace paths without persisting paths', (t) => {
+  const key = (project) => AGComposerDrafts.normalizeScopeKey('', project);
   const prefix = '/work/' + 'project/'.repeat(15);
   assert.notEqual(key('项目甲'), key('项目乙'));
   assert.notEqual(key(prefix + 'one'), key(prefix + 'two'));
   assert.equal(key('project-id'), 'draft:new:project-id');
   assert.equal(key('项目甲'), key('项目甲'));
-  for (const attr of ['data-project-path', 'data-workspace-path', 'data-workspace-uri', 'data-project-id', 'data-workspace-id']) {
-    const { ctrl, editor } = draftFixture(t, { getScopeKey: () => '', getProjectId: () => 'fallback' });
+  for (const attr of [
+    'data-project-path',
+    'data-workspace-path',
+    'data-workspace-uri',
+    'data-project-id',
+    'data-workspace-id'
+  ]) {
+    const { ctrl, editor } = draftFixture(t, {
+      getScopeKey: () => '',
+      getProjectId: () => 'fallback'
+    });
     const local = '/workspace/项目甲';
     const closest = editor.closest.bind(editor);
-    editor.closest = selector => selector.includes('[' + attr + ']')
-      ? { getAttribute: name => name === attr ? local : null } : closest(selector);
+    editor.closest = (selector) =>
+      selector.includes('[' + attr + ']')
+        ? { getAttribute: (name) => (name === attr ? local : null) }
+        : closest(selector);
     ctrl.start();
     assert.equal(ctrl.getStatus().activeScopeKey, key(local));
     assert.doesNotMatch(ctrl.getStatus().activeScopeKey, /workspace|项目/);
   }
 });
 
-test('a missing or non-boolean draft preference never reads, writes or deletes a draft', async t => {
+test('a missing or non-boolean draft preference never reads, writes or deletes a draft', async (t) => {
   for (const enabled of [undefined, null, 'true', 1, false]) {
     const calls = [];
     const { doc, win, editor, storage } = draftFixture(t);
     const ctrl = AGComposerDrafts.createComposerDraftsController({
-      document: doc, window: win, storage, enabled, enableScopePoll: false,
+      document: doc,
+      window: win,
+      storage,
+      enabled,
+      enableScopePoll: false,
       getScopeKey: () => 'example',
-      getDraftRemote: () => { calls.push('get'); return { ok: true }; },
-      saveDraftRemote: () => { calls.push('save'); return { ok: true }; },
-      deleteDraftRemote: () => { calls.push('delete'); return { ok: true }; }
+      getDraftRemote: () => {
+        calls.push('get');
+        return { ok: true };
+      },
+      saveDraftRemote: () => {
+        calls.push('save');
+        return { ok: true };
+      },
+      deleteDraftRemote: () => {
+        calls.push('delete');
+        return { ok: true };
+      }
     });
     t.after(() => ctrl.dispose());
     ctrl.start();
@@ -2233,123 +2956,150 @@ test('a missing or non-boolean draft preference never reads, writes or deletes a
   }
 });
 
-test('built renderer: pending, missing and rejected draft preferences cannot start capture', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
-    localStorage.setItem('ag_composer_draft_persistence_enabled', 'true');
-    const api = window.contextMeterAPI;
-    const get = api.getSettings;
-    const save = api.saveSettings;
-    window.draftOps = [];
-    window.DraftGate = { allow: false };
-    api.composerDrafts = async p => {
-      draftOps.push([p.action, p.text]);
-      return { ok: true, draft: null };
-    };
-    api.getSettings = async () => {
-      const s = await get();
-      delete s.uiPreferences.composerDraftPersistenceEnabled;
-      return s;
-    };
-    api.saveSettings = p => {
-      if (p.composerDraftPersistenceEnabled !== true) return save(p);
-      return new Promise(resolve => {
-        DraftGate.finish = () => {
-          DraftGate.finish = null;
-          resolve(DraftGate.allow ? save(p) : { ok: false, error: 'not saved' });
-        };
-      });
-    };
-    const composer = document.createElement('div');
-    composer.className = 'surface-composer';
-    composer.innerHTML = '<div data-lexical-editor="true" contenteditable="true" role="textbox" style="min-height:44px"></div>';
-    document.body.append(composer);
-    window.field = composer.firstElementChild;
-    window.writeExample = text => {
-      field.textContent = text;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-      window.dispatchEvent(new Event('pagehide'));
-    };
-  });
-  if (!page) return;
-  const { evaluate, click, waitFor } = page;
-  await waitFor('document.getElementById("ag-cm-host-settings-nav")');
-  await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
-  await waitFor('document.getElementById("ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-sidebar")');
-  await evaluate('window.ns=document.getElementById("ag-cm-host-settings-page").shadowRoot;'
-    + 'window.sw=ns.getElementById("ag-ns-sw-composerDraftPersistenceEnabled");ns.getElementById("ag-ns-flat-tab-sidebar").click()');
-  await waitFor('sw.offsetWidth');
-  assert.equal(await evaluate('sw.getAttribute("aria-checked")'), 'false');
-  await evaluate('writeExample("before consent")');
-  await click('sw');
-  await waitFor('DraftGate.finish');
-  await evaluate('writeExample("pending");DraftGate.finish()');
-  await waitFor('sw.getAttribute("aria-checked")==="false"');
-  assert.deepEqual(await evaluate('draftOps'), []);
-  assert.equal(await evaluate('localStorage.getItem("ag_composer_drafts_cache_v1")'), null);
-  await evaluate('DraftGate.allow=true');
-  await click('sw');
-  await waitFor('DraftGate.finish');
-  await evaluate('DraftGate.finish()');
-  await waitFor('__testSavedPayloads.some(p=>p.composerDraftPersistenceEnabled===true)');
-  await evaluate('writeExample("keep only this")');
-  await waitFor('draftOps.some(p=>p[0]==="save")');
-  await click('sw');
-  await waitFor('sw.getAttribute("aria-checked")==="false"');
-  await evaluate('writeExample("after pause")');
-  assert.deepEqual(await evaluate('draftOps.filter(p=>p[0]==="save")'), [['save', 'keep only this']]);
-});
-
-for (const scenario of ['confirmed', 'unavailable']) {
-  test('built renderer: draft preference starts closed until the host read is ' + scenario, { timeout: 40000 }, async t => {
+test(
+  'built renderer: pending, missing and rejected draft preferences cannot start capture',
+  { timeout: 45000 },
+  async (t) => {
     const { openTestBrowser } = require('./isolated-browser');
     const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
+      localStorage.setItem('ag_composer_draft_persistence_enabled', 'true');
       const api = window.contextMeterAPI;
       const get = api.getSettings;
-      window.readGate = new Promise(resolve => { window.reply = resolve; });
+      const save = api.saveSettings;
+      window.draftOps = [];
+      window.DraftGate = { allow: false };
+      api.composerDrafts = async (p) => {
+        draftOps.push([p.action, p.text]);
+        return { ok: true, draft: null };
+      };
       api.getSettings = async () => {
-        if (!await readGate) return { ok: false, error: 'settings unavailable' };
-        const data = await get();
-        data.uiPreferences.composerDraftPersistenceEnabled = true;
-        return data;
+        const s = await get();
+        delete s.uiPreferences.composerDraftPersistenceEnabled;
+        return s;
       };
-      window.calls = [];
-      api.composerDrafts = async ({ action }) => {
-        calls.push(action);
-        return { ok: true, draft: { text: 'recover this', updatedAt: Date.now() - 1000 } };
+      api.saveSettings = (p) => {
+        if (p.composerDraftPersistenceEnabled !== true) return save(p);
+        return new Promise((resolve) => {
+          DraftGate.finish = () => {
+            DraftGate.finish = null;
+            resolve(DraftGate.allow ? save(p) : { ok: false, error: 'not saved' });
+          };
+        });
       };
-      const c = document.createElement('div');
-      c.className = 'surface-composer';
-      c.innerHTML = '<div data-lexical-editor="true" contenteditable="true" role="textbox" style="min-height:40px"></div>';
-      document.body.append(c);
-      window.field = c.firstElementChild;
-      localStorage.setItem('ag_composer_draft_persistence_enabled', 'true');
+      const composer = document.createElement('div');
+      composer.className = 'surface-composer';
+      composer.innerHTML =
+        '<div data-lexical-editor="true" contenteditable="true" role="textbox" style="min-height:44px"></div>';
+      document.body.append(composer);
+      window.field = composer.firstElementChild;
+      window.writeExample = (text) => {
+        field.textContent = text;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        window.dispatchEvent(new Event('pagehide'));
+      };
     });
     if (!page) return;
-    const { evaluate, waitFor } = page;
-    assert.deepEqual(await evaluate('calls'), []);
-    await evaluate('reply(' + (scenario === 'confirmed') + ')');
+    const { evaluate, click, waitFor } = page;
     await waitFor('document.getElementById("ag-cm-host-settings-nav")');
-    if (scenario === 'confirmed') {
-      await waitFor('document.getElementById("ag-composer-drafts-host")?.shadowRoot?.querySelector("[data-testid=ag-composer-draft-restore]")');
-      assert.ok(await evaluate('calls.includes("get") && !calls.includes("save")'));
-      assert.equal(await evaluate('field.textContent'), '');
-    } else {
-      await evaluate('field.textContent="private";field.dispatchEvent(new Event("input",{bubbles:true}));window.dispatchEvent(new Event("pagehide"))');
+    await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
+    await waitFor(
+      'document.getElementById("ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-sidebar")'
+    );
+    await evaluate(
+      'window.ns=document.getElementById("ag-cm-host-settings-page").shadowRoot;' +
+        'window.sw=ns.getElementById("ag-ns-sw-composerDraftPersistenceEnabled");ns.getElementById("ag-ns-flat-tab-sidebar").click()'
+    );
+    await waitFor('sw.offsetWidth');
+    assert.equal(await evaluate('sw.getAttribute("aria-checked")'), 'false');
+    await evaluate('writeExample("before consent")');
+    await click('sw');
+    await waitFor('DraftGate.finish');
+    await evaluate('writeExample("pending");DraftGate.finish()');
+    await waitFor('sw.getAttribute("aria-checked")==="false"');
+    assert.deepEqual(await evaluate('draftOps'), []);
+    assert.equal(await evaluate('localStorage.getItem("ag_composer_drafts_cache_v1")'), null);
+    await evaluate('DraftGate.allow=true');
+    await click('sw');
+    await waitFor('DraftGate.finish');
+    await evaluate('DraftGate.finish()');
+    await waitFor('__testSavedPayloads.some(p=>p.composerDraftPersistenceEnabled===true)');
+    await evaluate('writeExample("keep only this")');
+    await waitFor('draftOps.some(p=>p[0]==="save")');
+    await click('sw');
+    await waitFor('sw.getAttribute("aria-checked")==="false"');
+    await evaluate('writeExample("after pause")');
+    assert.deepEqual(await evaluate('draftOps.filter(p=>p[0]==="save")'), [
+      ['save', 'keep only this']
+    ]);
+  }
+);
+
+for (const scenario of ['confirmed', 'unavailable']) {
+  test(
+    'built renderer: draft preference starts closed until the host read is ' + scenario,
+    { timeout: 40000 },
+    async (t) => {
+      const { openTestBrowser } = require('./isolated-browser');
+      const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
+        const api = window.contextMeterAPI;
+        const get = api.getSettings;
+        window.readGate = new Promise((resolve) => {
+          window.reply = resolve;
+        });
+        api.getSettings = async () => {
+          if (!(await readGate)) return { ok: false, error: 'settings unavailable' };
+          const data = await get();
+          data.uiPreferences.composerDraftPersistenceEnabled = true;
+          return data;
+        };
+        window.calls = [];
+        api.composerDrafts = async ({ action }) => {
+          calls.push(action);
+          return { ok: true, draft: { text: 'recover this', updatedAt: Date.now() - 1000 } };
+        };
+        const c = document.createElement('div');
+        c.className = 'surface-composer';
+        c.innerHTML =
+          '<div data-lexical-editor="true" contenteditable="true" role="textbox" style="min-height:40px"></div>';
+        document.body.append(c);
+        window.field = c.firstElementChild;
+        localStorage.setItem('ag_composer_draft_persistence_enabled', 'true');
+      });
+      if (!page) return;
+      const { evaluate, waitFor } = page;
       assert.deepEqual(await evaluate('calls'), []);
-      assert.equal(await evaluate('localStorage.getItem("ag_composer_drafts_cache_v1")'), null);
+      await evaluate('reply(' + (scenario === 'confirmed') + ')');
+      await waitFor('document.getElementById("ag-cm-host-settings-nav")');
+      if (scenario === 'confirmed') {
+        await waitFor(
+          'document.getElementById("ag-composer-drafts-host")?.shadowRoot?.querySelector("[data-testid=ag-composer-draft-restore]")'
+        );
+        assert.ok(await evaluate('calls.includes("get") && !calls.includes("save")'));
+        assert.equal(await evaluate('field.textContent'), '');
+      } else {
+        await evaluate(
+          'field.textContent="private";field.dispatchEvent(new Event("input",{bubbles:true}));window.dispatchEvent(new Event("pagehide"))'
+        );
+        assert.deepEqual(await evaluate('calls'), []);
+        assert.equal(await evaluate('localStorage.getItem("ag_composer_drafts_cache_v1")'), null);
+      }
     }
-  });
+  );
 }
 
-test('pausing prevents queued saves from resuming after a new opt-in', async t => {
+test('pausing prevents queued saves from resuming after a new opt-in', async (t) => {
   const writes = [];
   let finish;
-  const { ctrl, type } = draftFixture(t, { saveDraftRemote: (key, value) => {
-    writes.push(value);
-    if (writes.length === 1) return new Promise(resolve => { finish = resolve; });
-    return { ok: true };
-  } });
+  const { ctrl, type } = draftFixture(t, {
+    saveDraftRemote: (key, value) => {
+      writes.push(value);
+      if (writes.length === 1)
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      return { ok: true };
+    }
+  });
   ctrl.start();
   type('started');
   ctrl.flushPendingDraft();
@@ -2358,22 +3108,30 @@ test('pausing prevents queued saves from resuming after a new opt-in', async t =
   ctrl.setConfig({ enabled: false });
   ctrl.setConfig({ enabled: true });
   finish({ ok: true });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(writes, ['started']);
 });
 
-test('draft I/O stays bounded across pauses, sustained editing and repeated identical events', async t => {
+test('draft I/O stays bounded across pauses, sustained editing and repeated identical events', async (t) => {
   const agDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cd-io-'));
   t.after(() => fs.rmSync(agDir, { recursive: true, force: true }));
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1800000000000 });
-  const operate = payload => collector.handleComposerDraftsAction(payload, { agDir, nowMs: Date.now() });
+  const operate = (payload) =>
+    collector.handleComposerDraftsAction(payload, { agDir, nowMs: Date.now() });
   for (let i = 1; i < 40; i++) {
-    assert.equal(operate({ action: 'save', scopeKey: 'other-' + i, text: 'x'.repeat(24 * 1024) }).ok, true);
+    assert.equal(
+      operate({ action: 'save', scopeKey: 'other-' + i, text: 'x'.repeat(24 * 1024) }).ok,
+      true
+    );
   }
   const local = createMemoryStorage();
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { value: local, configurable: true });
-  t.after(() => original ? Object.defineProperty(globalThis, 'localStorage', original) : Reflect.deleteProperty(globalThis, 'localStorage'));
+  t.after(() =>
+    original
+      ? Object.defineProperty(globalThis, 'localStorage', original)
+      : Reflect.deleteProperty(globalThis, 'localStorage')
+  );
   const localWrites = t.mock.method(local, 'setItem');
   const write = fs.writeFileSync;
   let bytes = 0;
@@ -2393,7 +3151,10 @@ test('draft I/O stays bounded across pauses, sustained editing and repeated iden
       return operate({ action: 'save', scopeKey, text, updatedAt });
     }
   });
-  const tick = async ms => { t.mock.timers.tick(ms); await new Promise(resolve => setImmediate(resolve)); };
+  const tick = async (ms) => {
+    t.mock.timers.tick(ms);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
   ctrl.start();
   for (let i = 1; i <= 60; i++) {
     type('a'.repeat(i));
@@ -2403,10 +3164,16 @@ test('draft I/O stays bounded across pauses, sustained editing and repeated iden
   await tick(1);
   const paused = { saves, files, bytes, browserWrites: localWrites.mock.callCount() };
   const before = saves;
-  for (let i = 0; i < 80; i++) { type('a'.repeat(60)); await tick(1000); }
+  for (let i = 0; i < 80; i++) {
+    type('a'.repeat(60));
+    await tick(1000);
+  }
   const duplicates = saves - before;
   const beforeBurst = saves;
-  for (let i = 1; i <= 600; i++) { type('b'.repeat(i)); await tick(100); }
+  for (let i = 1; i <= 600; i++) {
+    type('b'.repeat(i));
+    await tick(100);
+  }
   const sustained = saves - beforeBurst;
   ctrl.flushPendingDraft();
   await tick(1);
@@ -2423,32 +3190,39 @@ test('draft I/O stays bounded across pauses, sustained editing and repeated iden
 function isolatedDraftStore(t) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cd-location-'));
   t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
-  const folder = name => {
+  const folder = (name) => {
     const dir = path.join(parent, name);
     fs.mkdirSync(dir);
     return dir;
   };
   const agDir = folder('original');
-  const run = (payload, nowMs = Date.now()) => collector.handleComposerDraftsAction(payload, { agDir, nowMs });
-  const move = dir => collector.moveComposerDrafts(dir, { agDir });
+  const run = (payload, nowMs = Date.now()) =>
+    collector.handleComposerDraftsAction(payload, { agDir, nowMs });
+  const move = (dir) => collector.moveComposerDrafts(dir, { agDir });
   return { agDir, folder, run, move };
 }
 
-test('five conversations, repeated restarts, restore then send and host-owned queue handoff', async t => {
+test('five conversations, repeated restarts, restore then send and host-owned queue handoff', async (t) => {
   const { run } = isolatedDraftStore(t);
-  const settled = () => new Promise(resolve => setImmediate(resolve));
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
   async function boot(scope = 'a') {
     const fixture = draftFixture(t, {
       storage: undefined,
-      getDraftRemote: scopeKey => run({ action: 'get', scopeKey }),
-      saveDraftRemote: (scopeKey, text, updatedAt) => run({ action: 'save', scopeKey, text, updatedAt }),
-      deleteDraftRemote: scopeKey => run({ action: 'delete', scopeKey }),
+      getDraftRemote: (scopeKey) => run({ action: 'get', scopeKey }),
+      saveDraftRemote: (scopeKey, text, updatedAt) =>
+        run({ action: 'save', scopeKey, text, updatedAt }),
+      deleteDraftRemote: (scopeKey) => run({ action: 'delete', scopeKey }),
       clearDraftsRemote: () => run({ action: 'clear' })
     });
     fixture.editor.setAttribute('data-cascade-id', scope);
     fixture.editor.__lexicalEditor = {
-      update(fn) { fn(); },
-      __agInsertText(text) { fixture.editor.textContent = text; return true; }
+      update(fn) {
+        fn();
+      },
+      __agInsertText(text) {
+        fixture.editor.textContent = text;
+        return true;
+      }
     };
     fixture.ctrl.start();
     await settled();
@@ -2502,13 +3276,16 @@ test('five conversations, repeated restarts, restore then send and host-owned qu
   assert.deepEqual(Object.keys(run({ action: 'get' }).drafts).sort(), ['b', 'c', 'd']);
 });
 
-test('moving an existing store verifies five drafts, switches writers, prunes on read and clears all bodies', async t => {
+test('moving an existing store verifies five drafts, switches writers, prunes on read and clears all bodies', async (t) => {
   const { agDir, folder, run, move } = isolatedDraftStore(t);
   const dest = folder('用户选中的目录');
   const original = collector.getComposerDraftsStorePath(agDir);
   const now = Date.now();
   for (const id of ['a', 'b', 'c', 'd', 'e']) {
-    assert.equal(run({ action: 'save', scopeKey: id, text: 'private-' + id, updatedAt: now - 5000 }).ok, true);
+    assert.equal(
+      run({ action: 'save', scopeKey: id, text: 'private-' + id, updatedAt: now - 5000 }).ok,
+      true
+    );
   }
   const before = run({ action: 'get' }).drafts;
   const moved = move(dest);
@@ -2536,14 +3313,15 @@ test('moving an existing store verifies five drafts, switches writers, prunes on
   assert.equal(collector.getComposerDraftsStorePath(agDir), original);
 });
 
-test('a failed destination write or existing store never displaces the source or leaks paths', async t => {
+test('a failed destination write or existing store never displaces the source or leaks paths', async (t) => {
   const { agDir, folder, run, move } = isolatedDraftStore(t);
   const old = collector.getComposerDraftsStorePath(agDir);
   const dest = folder('new');
   assert.equal(run({ action: 'save', text: 'original', scopeKey: 'a' }).ok, true);
   const write = fs.writeFileSync;
   const fail = t.mock.method(fs, 'writeFileSync', function (name, ...args) {
-    if (typeof name === 'string' && name.startsWith(dest + path.sep) && name.endsWith('.tmp')) throw new Error(dest);
+    if (typeof name === 'string' && name.startsWith(dest + path.sep) && name.endsWith('.tmp'))
+      throw new Error(dest);
     return write.call(this, name, ...args);
   });
   const result = move(dest);
@@ -2558,16 +3336,22 @@ test('a failed destination write or existing store never displaces the source or
   assert.equal(run({ action: 'get', scopeKey: 'a' }).draft.text, 'original');
   assert.equal(run({ action: 'move', directory: other, path: other }).ok, false);
   assert.equal(run({ action: 'chooseFolder', directory: other }).ok, false);
-  assert.equal((await collector.dispatchComposerDrafts({ action: 'chooseFolder', directory: other })).ok, false);
+  assert.equal(
+    (await collector.dispatchComposerDrafts({ action: 'chooseFolder', directory: other })).ok,
+    false
+  );
 });
 
-test('the native folder picker uses its own selection, handles cancel and rejects non-main senders', async t => {
+test('the native folder picker uses its own selection, handles cancel and rejects non-main senders', async (t) => {
   const { agDir, folder, run } = isolatedDraftStore(t);
   const destination = folder('native');
   const ignored = folder('payload');
   const saved = process.env.AG_DIR;
   process.env.AG_DIR = agDir;
-  t.after(() => { if (saved === undefined) delete process.env.AG_DIR; else process.env.AG_DIR = saved; });
+  t.after(() => {
+    if (saved === undefined) delete process.env.AG_DIR;
+    else process.env.AG_DIR = saved;
+  });
   const { registerMeterIpcHandlers } = require('../lib/meter-main');
   const handlers = new Map();
   registerMeterIpcHandlers({ handle: (name, fn) => handlers.set(name, fn) });
@@ -2583,11 +3367,15 @@ test('the native folder picker uses its own selection, handles cancel and reject
   let calls = 0;
   const electron = {
     BrowserWindow: { fromWebContents: () => window },
-    dialog: { showOpenDialog: async (owner, opts) => {
-      calls++;
-      last = { owner, opts };
-      return new Promise(resolve => { finish = resolve; });
-    } }
+    dialog: {
+      showOpenDialog: async (owner, opts) => {
+        calls++;
+        last = { owner, opts };
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      }
+    }
   };
   t.mock.method(Module, '_load', function (name, ...args) {
     return name === 'electron' ? electron : load.call(this, name, ...args);
@@ -2615,94 +3403,164 @@ test('the native folder picker uses its own selection, handles cancel and reject
   assert.equal(run({ action: 'get', scopeKey: 'demo' }).draft.text, 'during picker');
 });
 
-test('built settings show draft migration progress, completion, cancellation, and errors while capture stays off', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
-    window.requests = [];
-    window.contextMeterAPI.composerDrafts = async req => {
-      requests.push(req);
-      return new Promise(resolve => { window.finish = resolve; });
-    };
-  });
-  if (!page) return;
-  const { evaluate, click, waitFor } = page;
-  await waitFor('document.getElementById("ag-cm-host-settings-nav")');
-  await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
-  await waitFor('document.getElementById("ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-sidebar")');
-  await evaluate(`window.ns=document.getElementById('ag-cm-host-settings-page').shadowRoot;
+test(
+  'built settings show draft migration progress, completion, cancellation, and errors while capture stays off',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
+      window.requests = [];
+      window.contextMeterAPI.composerDrafts = async (req) => {
+        requests.push(req);
+        return new Promise((resolve) => {
+          window.finish = resolve;
+        });
+      };
+    });
+    if (!page) return;
+    const { evaluate, click, waitFor } = page;
+    await waitFor('document.getElementById("ag-cm-host-settings-nav")');
+    await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
+    await waitFor(
+      'document.getElementById("ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-sidebar")'
+    );
+    await evaluate(`window.ns=document.getElementById('ag-cm-host-settings-page').shadowRoot;
     ns.getElementById('ag-ns-flat-tab-sidebar').click();
     window.moveBtn=ns.getElementById('ag-ns-btn-move-composer-drafts');
     window.note=ns.getElementById('ag-ns-draft-folder-status');
     window.clearBtn=ns.getElementById('ag-ns-btn-clear-composer-drafts');
     window.sw=ns.getElementById('ag-ns-sw-composerDraftPersistenceEnabled');`);
-  await waitFor('ns.getElementById("ag-ns-draft-manage")?.offsetWidth');
-  await click('ns.getElementById("ag-ns-draft-manage")');
-  await waitFor('moveBtn?.offsetWidth');
-  assert.equal(await evaluate('ns.getElementById("ag-ns-draft-options").matches("dialog[open]")'), true);
-  assert.equal(await evaluate('sw.getAttribute("aria-checked")'), 'false');
-  for (const [result, kind] of [
-    [{ ok: true, count: 5, folder: 'D:' }, 'moved'],
-    [{ ok: true, cancelled: true }, 'cancelled'],
-    [{ ok: false, error: 'migration_failed' }, 'failed'],
-    [{ ok: false, error: 'cleanup_pending' }, 'pending']
-  ]) {
-    await click('moveBtn');
-    await waitFor('moveBtn.disabled && clearBtn.disabled && typeof finish==="function"');
-    assert.equal(await evaluate('moveBtn.getAttribute("aria-busy")'), 'true');
-    assert.equal(await evaluate('note.getAttribute("role")'), 'status');
-    assert.equal(await evaluate('note.dataset.state'), 'moving');
-    assert.ok(await evaluate('getComputedStyle(moveBtn,"::before").animationName!=="none" || matchMedia("(prefers-reduced-motion: reduce)").matches'));
-    await evaluate('finish(' + JSON.stringify(result) + ');window.finish=null');
-    await waitFor('!moveBtn.disabled && !clearBtn.disabled && note.dataset.state===' + JSON.stringify(kind));
-    if (kind === 'moved') assert.match(await evaluate('note.textContent'), /5/);
+    await waitFor('ns.getElementById("ag-ns-draft-manage")?.offsetWidth');
+    await click('ns.getElementById("ag-ns-draft-manage")');
+    await waitFor('moveBtn?.offsetWidth');
+    assert.equal(
+      await evaluate('ns.getElementById("ag-ns-draft-options").matches("dialog[open]")'),
+      true
+    );
     assert.equal(await evaluate('sw.getAttribute("aria-checked")'), 'false');
+    for (const [result, kind] of [
+      [{ ok: true, count: 5, folder: 'D:' }, 'moved'],
+      [{ ok: true, cancelled: true }, 'cancelled'],
+      [{ ok: false, error: 'migration_failed' }, 'failed'],
+      [{ ok: false, error: 'cleanup_pending' }, 'pending']
+    ]) {
+      await click('moveBtn');
+      await waitFor('moveBtn.disabled && clearBtn.disabled && typeof finish==="function"');
+      assert.equal(await evaluate('moveBtn.getAttribute("aria-busy")'), 'true');
+      assert.equal(await evaluate('note.getAttribute("role")'), 'status');
+      assert.equal(await evaluate('note.dataset.state'), 'moving');
+      assert.ok(
+        await evaluate(
+          'getComputedStyle(moveBtn,"::before").animationName!=="none" || matchMedia("(prefers-reduced-motion: reduce)").matches'
+        )
+      );
+      await evaluate('finish(' + JSON.stringify(result) + ');window.finish=null');
+      await waitFor(
+        '!moveBtn.disabled && !clearBtn.disabled && note.dataset.state===' + JSON.stringify(kind)
+      );
+      if (kind === 'moved') assert.match(await evaluate('note.textContent'), /5/);
+      assert.equal(await evaluate('sw.getAttribute("aria-checked")'), 'false');
+    }
+    assert.deepEqual(await evaluate('requests.map(r=>r.action)'), Array(4).fill('chooseFolder'));
+    await evaluate('window.pref=k=>ns.getElementById("ag-ns-draft-"+k); true');
+    assert.match(
+      await evaluate('ns.getElementById("ag-ns-desc-composerDraftPersistenceEnabled").textContent'),
+      /已关闭/
+    );
+    await click('pref("days-less")');
+    assert.equal(await evaluate('pref("warning").hidden'), false);
+    await click('pref("files")');
+    await click('pref("cancel")');
+    await click('pref("manage")');
+    assert.deepEqual(
+      await evaluate(
+        '[pref("days").value,pref("files").getAttribute("aria-checked"),pref("warning").hidden]'
+      ),
+      ['7', 'false', true]
+    );
+    await click('clearBtn');
+    await waitFor('pref("erase").open');
+    assert.equal(await evaluate('ns.activeElement===pref("keep")'), true);
+    await evaluate('pref("erase-yes").click()');
+    assert.equal(await evaluate('pref("erase").open && requests.length===4'), true);
+    await click('pref("keep")');
+    assert.equal(await evaluate('!pref("erase").open && requests.length===4'), true);
+    await click('clearBtn');
+    await click('pref("erase-yes")');
+    await waitFor('!pref("erase").open && requests.length===5');
+    assert.equal(await evaluate('requests.at(-1).action'), 'clear');
+    await evaluate('finish({ok:true,cleared:true});window.finish=null');
   }
-  assert.deepEqual(await evaluate('requests.map(r=>r.action)'), Array(4).fill('chooseFolder'));
-  await evaluate('window.pref=k=>ns.getElementById("ag-ns-draft-"+k); true');
-  assert.match(await evaluate('ns.getElementById("ag-ns-desc-composerDraftPersistenceEnabled").textContent'), /已关闭/);
-  await click('pref("days-less")');
-  assert.equal(await evaluate('pref("warning").hidden'), false);
-  await click('pref("files")');
-  await click('pref("cancel")');
-  await click('pref("manage")');
-  assert.deepEqual(await evaluate('[pref("days").value,pref("files").getAttribute("aria-checked"),pref("warning").hidden]'), ['7', 'false', true]);
-  await click('clearBtn');
-  await waitFor('pref("erase").open');
-  assert.equal(await evaluate('ns.activeElement===pref("keep")'), true);
-  await evaluate('pref("erase-yes").click()');
-  assert.equal(await evaluate('pref("erase").open && requests.length===4'), true);
-  await click('pref("keep")');
-  assert.equal(await evaluate('!pref("erase").open && requests.length===4'), true);
-  await click('clearBtn');
-  await click('pref("erase-yes")');
-  await waitFor('!pref("erase").open && requests.length===5');
-  assert.equal(await evaluate('requests.at(-1).action'), 'clear');
-  await evaluate('finish({ok:true,cleared:true});window.finish=null');
-});
+);
 
-test('limits, attachment opt-in and conversation directory names are enforced by the desktop store', async t => {
+test('limits, attachment opt-in and conversation directory names are enforced by the desktop store', async (t) => {
   const { agDir, folder, run, move } = isolatedDraftStore(t);
   const opts = { agDir };
-  const policy = { autoSaveSeconds: 30, maxAgeDays: 30, maxEntries: 3, maxMiB: 1, includeAttachments: true };
+  const policy = {
+    autoSaveSeconds: 30,
+    maxAgeDays: 30,
+    maxEntries: 3,
+    maxMiB: 1,
+    includeAttachments: true
+  };
   const saved = () => collector.getPluginSettings(opts).composerDraftPolicy;
-  const enable = p => collector.savePluginSettings({ composerDraftPersistenceEnabled: true, uiPreferences: { composerDraftPolicy: p } }, opts);
-  assert.deepEqual(saved(), { autoSaveSeconds: 15, maxAgeDays: 7, maxEntries: 40, maxMiB: 256, includeAttachments: false });
-  assert.equal(enable({ ...policy, autoSaveSeconds: 0, maxMiB: -1, maxAgeDays: 9999, includeAttachments: 'true' }).ok, true);
+  const enable = (p) =>
+    collector.savePluginSettings(
+      { composerDraftPersistenceEnabled: true, uiPreferences: { composerDraftPolicy: p } },
+      opts
+    );
+  assert.deepEqual(saved(), {
+    autoSaveSeconds: 15,
+    maxAgeDays: 7,
+    maxEntries: 40,
+    maxMiB: 256,
+    includeAttachments: false
+  });
+  assert.equal(
+    enable({
+      ...policy,
+      autoSaveSeconds: 0,
+      maxMiB: -1,
+      maxAgeDays: 9999,
+      includeAttachments: 'true'
+    }).ok,
+    true
+  );
   assert.equal(saved().includeAttachments, false);
   assert.equal(saved().autoSaveSeconds, 15);
   assert.equal(saved().maxMiB, 256);
   const scope = '07f2a8b0-23c1-4146-a611-aa607373ed70';
   const data = Buffer.alloc(375000, 0x33);
-  const upload = (scopeKey, name = 'notes.pdf', bytes = data) => collector.handleComposerDraftFile({
-    action: 'attach', scopeKey, name, data: bytes, text: 'plan ' + scopeKey
-  }, opts);
+  const upload = (scopeKey, name = 'notes.pdf', bytes = data) =>
+    collector.handleComposerDraftFile(
+      {
+        action: 'attach',
+        scopeKey,
+        name,
+        data: bytes,
+        text: 'plan ' + scopeKey
+      },
+      opts
+    );
   assert.equal(upload(scope).ok, false);
   assert.equal(enable(policy).ok, true);
   assert.deepEqual(saved(), policy);
-  const blocked = await collector.dispatchComposerDrafts({ action: 'attach', scopeKey: scope, data });
+  const blocked = await collector.dispatchComposerDrafts({
+    action: 'attach',
+    scopeKey: scope,
+    data
+  });
   assert.equal(blocked.ok, false);
   assert.equal((await collector.dispatchComposerDrafts({ action: 'get' })).ok, false);
-  for (const name of ['../other.txt', 'C:\\work\\image.png', 'doc.exe', 'page.html', '.env', 'CON.txt', 'safe.png\u202E.exe']) {
+  for (const name of [
+    '../other.txt',
+    'C:\\work\\image.png',
+    'doc.exe',
+    'page.html',
+    '.env',
+    'CON.txt',
+    'safe.png\u202E.exe'
+  ]) {
     assert.equal(upload(scope, name).ok, false, name);
   }
   assert.equal(upload(scope, 'too-big.mp4', Buffer.alloc(1024 * 1024)).ok, false);
@@ -2712,22 +3570,30 @@ test('limits, attachment opt-in and conversation directory names are enforced by
   assert.equal(run({ action: 'get' }).count, 2);
   assert.equal(run({ action: 'get', scopeKey: 'one' }).draft, null);
   const dir = () => collector.getComposerDraftsStorePath(agDir) + '.data';
-  const contents = file => fs.readdirSync(file);
+  const contents = (file) => fs.readdirSync(file);
   const old = dir();
   assert.deepEqual(contents(old).sort(), [scope, 'two']);
   const files = contents(path.join(old, scope));
-  assert.ok(files.some(a => a.endsWith('.json')) && files.some(a => a.endsWith('.bin')));
+  assert.ok(files.some((a) => a.endsWith('.json')) && files.some((a) => a.endsWith('.bin')));
   const get = () => run({ action: 'get', scopeKey: scope }).draft;
   assert.equal(get().files[0].name, 'sample.mp4');
   assert.equal(upload(scope, 'sample.mp4').duplicate, true);
   const attachment = get().files[0];
-  const read = scopeKey => collector.handleComposerDraftFile({ action: 'readAttachment', scopeKey, id: attachment.id }, opts);
+  const read = (scopeKey) =>
+    collector.handleComposerDraftFile(
+      { action: 'readAttachment', scopeKey, id: attachment.id },
+      opts
+    );
   assert.equal(read('two').ok, false);
   assert.equal(Buffer.compare(Buffer.from(read(scope).data), data), 0);
-  const bodyName = files.find(a => a.endsWith('.bin'));
+  const bodyName = files.find((a) => a.endsWith('.bin'));
   const stamp = fs.statSync(path.join(old, scope, bodyName)).mtimeMs;
   assert.equal(run({ action: 'save', scopeKey: scope, text: 'edited text' }).ok, true);
-  assert.equal(fs.statSync(path.join(old, scope, bodyName)).mtimeMs, stamp, 'editing the prompt cannot rewrite a video');
+  assert.equal(
+    fs.statSync(path.join(old, scope, bodyName)).mtimeMs,
+    stamp,
+    'editing the prompt cannot rewrite a video'
+  );
   assert.equal(move(folder('new volume')).ok, true);
   assert.deepEqual(contents(old), []);
   assert.equal(get().text, 'edited text');
@@ -2747,29 +3613,46 @@ test('limits, attachment opt-in and conversation directory names are enforced by
   assert.deepEqual(contents(dir()), []);
 });
 
-test('a media-only draft can be restored, removed or deleted without affecting its original', async t => {
+test('a media-only draft can be restored, removed or deleted without affecting its original', async (t) => {
   const { agDir, run } = isolatedDraftStore(t);
   const opts = { agDir };
-  const save = includeAttachments => collector.savePluginSettings({
-    composerDraftPersistenceEnabled: true, uiPreferences: { composerDraftPolicy: { includeAttachments } }
-  }, opts);
+  const save = (includeAttachments) =>
+    collector.savePluginSettings(
+      {
+        composerDraftPersistenceEnabled: true,
+        uiPreferences: { composerDraftPolicy: { includeAttachments } }
+      },
+      opts
+    );
   save(true);
   const scopeKey = 'audio';
-  const input = { action: 'attach', scopeKey, name: 'voice.ogg', data: new Uint8Array([1, 2, 3]), text: '' };
+  const input = {
+    action: 'attach',
+    scopeKey,
+    name: 'voice.ogg',
+    data: new Uint8Array([1, 2, 3]),
+    text: ''
+  };
   const add = () => collector.handleComposerDraftFile(input, opts);
   assert.equal(add().ok, true);
   const draft = run({ action: 'get', scopeKey }).draft;
   assert.equal(draft.text, '');
   assert.equal(draft.files.length, 1);
   assert.equal(run({ action: 'save', scopeKey, text: 'before' }).saved, true);
-  assert.equal(run({ action: 'save', scopeKey, text: '', keepAttachments: true }).draft.files.length, 1);
+  assert.equal(
+    run({ action: 'save', scopeKey, text: '', keepAttachments: true }).draft.files.length,
+    1
+  );
   const req = { action: 'readAttachment', scopeKey, id: draft.files[0].id };
   assert.equal(collector.handleComposerDraftFile(req, opts).ok, true);
   save(false);
   assert.equal(collector.handleComposerDraftFile(req, opts).ok, false);
   assert.equal(add().ok, false);
   save(true);
-  assert.equal(collector.handleComposerDraftFile({ ...req, action: 'forgetAttachments' }, opts).ok, true);
+  assert.equal(
+    collector.handleComposerDraftFile({ ...req, action: 'forgetAttachments' }, opts).ok,
+    true
+  );
   assert.equal(run({ action: 'get', scopeKey }).draft, null);
   assert.equal(add().ok, true);
   assert.equal(run({ action: 'delete', scopeKey }).ok, true);
@@ -2777,7 +3660,7 @@ test('a media-only draft can be restored, removed or deleted without affecting i
   assert.equal(collector.handleComposerDraftFile(req, opts).ok, false);
 });
 
-test('interrupted cleanup is retried, unplugged custom storage never falls back to the default folder', t => {
+test('interrupted cleanup is retried, unplugged custom storage never falls back to the default folder', (t) => {
   const { agDir, folder, run, move } = isolatedDraftStore(t);
   const old = collector.getComposerDraftsStorePath(agDir);
   run({ action: 'save', scopeKey: 'a', text: 'retain me' });
@@ -2802,12 +3685,21 @@ test('interrupted cleanup is retried, unplugged custom storage never falls back 
   assert.equal(run({ action: 'get' }).count, 1);
 });
 
-test('autosave follows a selected 5, 30 or 120 second interval and always flushes on a scope change', async t => {
+test('autosave follows a selected 5, 30 or 120 second interval and always flushes on a scope change', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1800000000000 });
   const saved = [];
-  const { ctrl, type, pane, doc } = draftFixture(t, { storage: undefined,
-    policy: { autoSaveSeconds: 30 }, saveDraftRemote: (key, text) => { saved.push(text); return { ok: true }; } });
-  const tick = async ms => { t.mock.timers.tick(ms); await new Promise(resolve => setImmediate(resolve)); };
+  const { ctrl, type, pane, doc } = draftFixture(t, {
+    storage: undefined,
+    policy: { autoSaveSeconds: 30 },
+    saveDraftRemote: (key, text) => {
+      saved.push(text);
+      return { ok: true };
+    }
+  });
+  const tick = async (ms) => {
+    t.mock.timers.tick(ms);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
   ctrl.start();
   type('first');
   await tick(600);
@@ -2827,126 +3719,180 @@ test('autosave follows a selected 5, 30 or 120 second interval and always flushe
   assert.equal(saved.at(-1), 'another change');
 });
 
-test('built draft policy validates custom limits and requires explicit attachment confirmation in a real composer', { timeout: 60000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const file = path.join(bridgeProfile.homeDir, 'report.pdf');
-  fs.writeFileSync(file, Buffer.from('%PDF-demo'));
-  const disabledFile = path.join(bridgeProfile.homeDir, 'disabled.pdf');
-  fs.writeFileSync(disabledFile, Buffer.from('%PDF-before-opt-in'));
-  const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
-    const api = window.contextMeterAPI;
-    const get = api.getSettings;
-    api.getSettings = async () => {
-      const result = await get();
-      result.composerDraftPersistenceEnabled = true;
-      return result;
-    };
-    window.ops = [];
-    window.draft = null;
-    window.media = new Uint8Array([37, 80, 68, 70, 45, 100, 101, 109, 111]);
-    const item = { name: 'report.pdf', id: 'a'.repeat(32), size: 9, type: 'application/pdf' };
-    api.composerDrafts = async p => {
-      ops.push(p.action);
-      if (p.action === 'attach') {
-        window.capture = [p.name, ...p.data];
-        window.draft = { updatedAt: Date.now(), text: p.text, files: [item] };
-        return { ok: true, files: [item] };
-      }
-      if (p.action === 'readAttachment') return { ok: true, ...item, data: media };
-      if (p.action === 'delete' || p.action === 'clear') window.draft = null;
-      return { ok: true, draft: window.draft };
-    };
-    document.body.insertAdjacentHTML('beforeend', '<div id="composeDemo" class="surface-composer" data-cascade-id="aa118405-a595-44b2-a47a-0030d7d9f29d" style="position:fixed;bottom:80px;left:200px;width:640px;">'
-      + '<div id="demoEditor" contenteditable="true" data-lexical-editor="true" role="textbox" style="min-height:42px"></div>'
-      + '<input type="file" multiple hidden id="demoFile"></div><input type="file" id="otherFile">');
-    demoFile.addEventListener('change', e => {
-      for (const f of [...e.target.files]) {
-        const chip = document.createElement('div');
-        chip.setAttribute('data-testid', 'input-attachment');
-        chip.textContent = f.name;
-        composeDemo.appendChild(chip);
-      }
-      if (!e.isTrusted) window.restored = [...e.target.files].map(f => f.name);
+test(
+  'built draft policy validates custom limits and requires explicit attachment confirmation in a real composer',
+  { timeout: 60000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const file = path.join(bridgeProfile.homeDir, 'report.pdf');
+    fs.writeFileSync(file, Buffer.from('%PDF-demo'));
+    const disabledFile = path.join(bridgeProfile.homeDir, 'disabled.pdf');
+    fs.writeFileSync(disabledFile, Buffer.from('%PDF-before-opt-in'));
+    const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
+      const api = window.contextMeterAPI;
+      const get = api.getSettings;
+      api.getSettings = async () => {
+        const result = await get();
+        result.composerDraftPersistenceEnabled = true;
+        return result;
+      };
+      window.ops = [];
+      window.draft = null;
+      window.media = new Uint8Array([37, 80, 68, 70, 45, 100, 101, 109, 111]);
+      const item = { name: 'report.pdf', id: 'a'.repeat(32), size: 9, type: 'application/pdf' };
+      api.composerDrafts = async (p) => {
+        ops.push(p.action);
+        if (p.action === 'attach') {
+          window.capture = [p.name, ...p.data];
+          window.draft = { updatedAt: Date.now(), text: p.text, files: [item] };
+          return { ok: true, files: [item] };
+        }
+        if (p.action === 'readAttachment') return { ok: true, ...item, data: media };
+        if (p.action === 'delete' || p.action === 'clear') window.draft = null;
+        return { ok: true, draft: window.draft };
+      };
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="composeDemo" class="surface-composer" data-cascade-id="aa118405-a595-44b2-a47a-0030d7d9f29d" style="position:fixed;bottom:80px;left:200px;width:640px;">' +
+          '<div id="demoEditor" contenteditable="true" data-lexical-editor="true" role="textbox" style="min-height:42px"></div>' +
+          '<input type="file" multiple hidden id="demoFile"></div><input type="file" id="otherFile">'
+      );
+      demoFile.addEventListener('change', (e) => {
+        for (const f of [...e.target.files]) {
+          const chip = document.createElement('div');
+          chip.setAttribute('data-testid', 'input-attachment');
+          chip.textContent = f.name;
+          composeDemo.appendChild(chip);
+        }
+        if (!e.isTrusted) window.restored = [...e.target.files].map((f) => f.name);
+      });
+      demoEditor.addEventListener('paste', (e) => {
+        const value = e.clipboardData?.getData('text/plain');
+        if (value) {
+          e.preventDefault();
+          demoEditor.textContent = value;
+        }
+      });
     });
-    demoEditor.addEventListener('paste', e => {
-      const value = e.clipboardData?.getData('text/plain');
-      if (value) { e.preventDefault(); demoEditor.textContent = value; }
-    });
-  });
-  if (!page) return;
-  const { evaluate, click, waitFor, cdp } = page;
-  const assignFile = async (name, selected = file) => {
-    const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
-    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#' + name });
-    await cdp.send('DOM.setFileInputFiles', { nodeId, files: [selected] });
-  };
-  await waitFor('document.getElementById("ag-cm-host-settings-nav") && ops.includes("get")');
-  await assignFile('demoFile', disabledFile);
-  await evaluate('demoFile.value=""');
-  assert.equal(await evaluate('ops.includes("attach")'), false);
-  await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
-  await waitFor('document.getElementById("ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-sidebar")');
-  await evaluate(`window.ns=document.getElementById("ag-cm-host-settings-page").shadowRoot;
+    if (!page) return;
+    const { evaluate, click, waitFor, cdp } = page;
+    const assignFile = async (name, selected = file) => {
+      const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+      const { nodeId } = await cdp.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector: '#' + name
+      });
+      await cdp.send('DOM.setFileInputFiles', { nodeId, files: [selected] });
+    };
+    await waitFor('document.getElementById("ag-cm-host-settings-nav") && ops.includes("get")');
+    await assignFile('demoFile', disabledFile);
+    await evaluate('demoFile.value=""');
+    assert.equal(await evaluate('ops.includes("attach")'), false);
+    await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
+    await waitFor(
+      'document.getElementById("ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-sidebar")'
+    );
+    await evaluate(`window.ns=document.getElementById("ag-cm-host-settings-page").shadowRoot;
     ns.getElementById("ag-ns-flat-tab-sidebar").click();
     window.pref=s=>ns.getElementById("ag-ns-draft-"+s);
     window.optionsBox=pref("options");
     window.commitPolicy=pref("save");
     window.include=pref("files");
     window.sw=ns.getElementById('ag-ns-sw-composerDraftPersistenceEnabled');`);
-  assert.equal(await evaluate('optionsBox.tagName'), 'DIALOG');
-  assert.equal(await evaluate('optionsBox.querySelectorAll("select,details").length'), 0);
-  await click('pref("about")');
-  await waitFor('pref("info").matches(":popover-open")');
-  assert.equal(await evaluate('sw.getAttribute("aria-checked")'), 'true');
-  await cdp.send('Input.dispatchKeyEvent', {type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
-  await cdp.send('Input.dispatchKeyEvent', {type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
-  await click('pref("manage")');
-  await waitFor('commitPolicy.offsetWidth');
-  assert.equal(await evaluate('include.getAttribute("role")'), 'switch');
-  assert.equal(await evaluate('pref("interval").querySelectorAll("input[type=radio]").length'), 5);
-  assert.equal(await evaluate('pref("recommended").textContent'), '恢复默认');
-  await click('pref("days-more")');
-  assert.equal(await evaluate('pref("days").value'), '8');
-  await click('include');
-  await click('pref("recommended")');
-  assert.deepEqual(await evaluate('[pref("interval").querySelector("input:checked").value,pref("days").value,pref("count").value,pref("mib").value,include.getAttribute("aria-checked")]'),
-    ['15', '7', '40', '256', 'false']);
-  await evaluate('pref("mib").value="0"');
-  await click('commitPolicy');
-  await waitFor('pref("feedback").dataset.state==="invalid"');
-  await evaluate('pref("interval").querySelectorAll("input")[2].click();pref("days").value="15";pref("count").value="16";pref("mib").value="64";include.click()');
-  await click('commitPolicy');
-  await waitFor('pref("feedback").dataset.state==="saved" && !optionsBox.open');
-  assert.equal(await evaluate('ns.activeElement===pref("manage")'), true);
-  assert.deepEqual(await evaluate('__testSavedPayloads.find(p=>p.uiPreferences?.composerDraftPolicy).uiPreferences.composerDraftPolicy'),
-    { autoSaveSeconds: 30, maxAgeDays: 15, maxEntries: 16, maxMiB: 64, includeAttachments: true });
-  await assignFile('otherFile');
-  assert.equal(await evaluate('ops.includes("attach")'), false);
-  await evaluate('demoEditor.textContent="preserve this"');
-  await assignFile('demoFile');
-  await waitFor('window.capture?.length');
-  assert.deepEqual(await evaluate('capture'), ['report.pdf', 37, 80, 68, 70, 45, 100, 101, 109, 111]);
-  await evaluate(`document.getElementById('ag-cm-host-settings-page').style.display='none';
+    assert.equal(await evaluate('optionsBox.tagName'), 'DIALOG');
+    assert.equal(await evaluate('optionsBox.querySelectorAll("select,details").length'), 0);
+    await click('pref("about")');
+    await waitFor('pref("info").matches(":popover-open")');
+    assert.equal(await evaluate('sw.getAttribute("aria-checked")'), 'true');
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Escape',
+      code: 'Escape',
+      windowsVirtualKeyCode: 27
+    });
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Escape',
+      code: 'Escape',
+      windowsVirtualKeyCode: 27
+    });
+    await click('pref("manage")');
+    await waitFor('commitPolicy.offsetWidth');
+    assert.equal(await evaluate('include.getAttribute("role")'), 'switch');
+    assert.equal(
+      await evaluate('pref("interval").querySelectorAll("input[type=radio]").length'),
+      5
+    );
+    assert.equal(await evaluate('pref("recommended").textContent'), '恢复默认');
+    await click('pref("days-more")');
+    assert.equal(await evaluate('pref("days").value'), '8');
+    await click('include');
+    await click('pref("recommended")');
+    assert.deepEqual(
+      await evaluate(
+        '[pref("interval").querySelector("input:checked").value,pref("days").value,pref("count").value,pref("mib").value,include.getAttribute("aria-checked")]'
+      ),
+      ['15', '7', '40', '256', 'false']
+    );
+    await evaluate('pref("mib").value="0"');
+    await click('commitPolicy');
+    await waitFor('pref("feedback").dataset.state==="invalid"');
+    await evaluate(
+      'pref("interval").querySelectorAll("input")[2].click();pref("days").value="15";pref("count").value="16";pref("mib").value="64";include.click()'
+    );
+    await click('commitPolicy');
+    await waitFor('pref("feedback").dataset.state==="saved" && !optionsBox.open');
+    assert.equal(await evaluate('ns.activeElement===pref("manage")'), true);
+    assert.deepEqual(
+      await evaluate(
+        '__testSavedPayloads.find(p=>p.uiPreferences?.composerDraftPolicy).uiPreferences.composerDraftPolicy'
+      ),
+      { autoSaveSeconds: 30, maxAgeDays: 15, maxEntries: 16, maxMiB: 64, includeAttachments: true }
+    );
+    await assignFile('otherFile');
+    assert.equal(await evaluate('ops.includes("attach")'), false);
+    await evaluate('demoEditor.textContent="preserve this"');
+    await assignFile('demoFile');
+    await waitFor('window.capture?.length');
+    assert.deepEqual(await evaluate('capture'), [
+      'report.pdf',
+      37,
+      80,
+      68,
+      70,
+      45,
+      100,
+      101,
+      109,
+      111
+    ]);
+    await evaluate(`document.getElementById('ag-cm-host-settings-page').style.display='none';
     demoFile.value='';demoEditor.textContent='';
     composeDemo.querySelectorAll('[data-testid="input-attachment"]').forEach(n=>n.remove());
     window.switchDemo=(id)=>{composeDemo.setAttribute('data-cascade-id',id);demoEditor.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));};
     window.banner=()=>document.getElementById('ag-composer-drafts-host')?.shadowRoot;
     switchDemo('1cc3142b-994a-4cb0-b8f6-f7dc52503a3f');switchDemo('aa118405-a595-44b2-a47a-0030d7d9f29d');`);
-  await waitFor('banner()?.querySelector("[data-testid=ag-composer-draft-restore]")');
-  await click('banner().querySelector("[data-testid=ag-composer-draft-restore]")');
-  await waitFor('banner()?.querySelector("dialog[open]")');
-  assert.equal(await evaluate('ops.includes("readAttachment")'), false);
-  await click('banner().querySelector("[data-testid=ag-cd-files-cancel]")');
-  assert.equal(await evaluate('demoEditor.textContent'), '');
-  assert.equal(await evaluate('ops.includes("readAttachment")'), false);
-  await click('banner().querySelector("[data-testid=ag-composer-draft-restore]")');
-  await click('banner().querySelector("[data-testid=ag-cd-files-confirm]")');
-  await waitFor('window.restored?.length');
-  assert.deepEqual(await evaluate('[demoEditor.textContent,restored,ops.filter(x=>x==="readAttachment").length]'), ['preserve this', ['report.pdf'], 1]);
-  assert.equal(await evaluate('localStorage.getItem("ag_composer_drafts_cache_v1")'), null);
-});
+    await waitFor('banner()?.querySelector("[data-testid=ag-composer-draft-restore]")');
+    await click('banner().querySelector("[data-testid=ag-composer-draft-restore]")');
+    await waitFor('banner()?.querySelector("dialog[open]")');
+    assert.equal(await evaluate('ops.includes("readAttachment")'), false);
+    await click('banner().querySelector("[data-testid=ag-cd-files-cancel]")');
+    assert.equal(await evaluate('demoEditor.textContent'), '');
+    assert.equal(await evaluate('ops.includes("readAttachment")'), false);
+    await click('banner().querySelector("[data-testid=ag-composer-draft-restore]")');
+    await click('banner().querySelector("[data-testid=ag-cd-files-confirm]")');
+    await waitFor('window.restored?.length');
+    assert.deepEqual(
+      await evaluate(
+        '[demoEditor.textContent,restored,ops.filter(x=>x==="readAttachment").length]'
+      ),
+      ['preserve this', ['report.pdf'], 1]
+    );
+    assert.equal(await evaluate('localStorage.getItem("ag_composer_drafts_cache_v1")'), null);
+  }
+);
 
-test('editing a draft touches one conversation and failed commits do not accumulate bodies', t => {
+test('editing a draft touches one conversation and failed commits do not accumulate bodies', (t) => {
   const { agDir, run } = isolatedDraftStore(t);
   const save = (key, text) => run({ action: 'save', scopeKey: key, text });
   for (const key of ['one', 'two', 'three']) assert.equal(save(key, 'first').ok, true);
@@ -2962,7 +3908,10 @@ test('editing a draft touches one conversation and failed commits do not accumul
   const touched = [...scans];
   const write = fs.writeFileSync;
   t.mock.method(fs, 'writeFileSync', function (file, ...args) {
-    if (path.dirname(file) === path.dirname(index) && path.basename(file).includes(path.basename(index))) {
+    if (
+      path.dirname(file) === path.dirname(index) &&
+      path.basename(file).includes(path.basename(index))
+    ) {
       throw Object.assign(new Error('simulated full disk'), { code: 'ENOSPC' });
     }
     return write.call(this, file, ...args);
@@ -2970,19 +3919,32 @@ test('editing a draft touches one conversation and failed commits do not accumul
   for (let i = 0; i < 3; i++) assert.equal(save('two', 'failed-' + i).ok, false);
   assert.equal(run({ action: 'get', scopeKey: 'two' }).draft.text, 'second');
   assert.equal(read(path.join(data, 'two')).length, 1);
-  assert.deepEqual(touched.filter(dir => dir !== 'two'), []);
+  assert.deepEqual(
+    touched.filter((dir) => dir !== 'two'),
+    []
+  );
 });
 
-test('the desktop transport keeps validated attachment-only drafts and omits arbitrary metadata', async t => {
+test('the desktop transport keeps validated attachment-only drafts and omits arbitrary metadata', async (t) => {
   const { agDir, run } = isolatedDraftStore(t);
   const scopeKey = 'demo';
   const input = { action: 'get', scopeKey };
   const opts = { agDir };
-  collector.savePluginSettings({ composerDraftPersistenceEnabled: true,
-    uiPreferences: { composerDraftPolicy: { includeAttachments: true } } }, opts);
+  collector.savePluginSettings(
+    {
+      composerDraftPersistenceEnabled: true,
+      uiPreferences: { composerDraftPolicy: { includeAttachments: true } }
+    },
+    opts
+  );
   const bytes = new Uint8Array([1, 2, 3]);
-  assert.equal(collector.handleComposerDraftFile({ action: 'attach', scopeKey, data: bytes,
-    name: 'audio.mp3', text: '' }, opts).ok, true);
+  assert.equal(
+    collector.handleComposerDraftFile(
+      { action: 'attach', scopeKey, data: bytes, name: 'audio.mp3', text: '' },
+      opts
+    ).ok,
+    true
+  );
   const withExtras = () => {
     const res = run(input);
     res.draft.files[0].path = 'ignored';
@@ -2994,23 +3956,35 @@ test('the desktop transport keeps validated attachment-only drafts and omits arb
   assert.equal(desktop.draft.byteLength, 0);
   assert.deepEqual(Object.keys(desktop.draft.files[0]).sort(), ['id', 'name', 'size', 'type']);
   assert.equal((await collector.dispatchComposerDrafts(input, withExtras)).draft, null);
-  assert.equal((await collector.dispatchComposerDrafts(input, () => ({ ok: true, scopeKey,
-    draft: { ...withExtras().draft, text: 0 } }), true)).draft, null);
+  assert.equal(
+    (
+      await collector.dispatchComposerDrafts(
+        input,
+        () => ({ ok: true, scopeKey, draft: { ...withExtras().draft, text: 0 } }),
+        true
+      )
+    ).draft,
+    null
+  );
 });
 
-test('emptying text keeps visible attachments until the host clears them after sending', async t => {
+test('emptying text keeps visible attachments until the host clears them after sending', async (t) => {
   const calls = [];
   const { ctrl, editor, doc, makeEl, type } = draftFixture(t, {
     storage: undefined,
     policy: { includeAttachments: true },
     saveDraftRemote: (_, text, _time, _truncated, keepAttachments) => {
-      calls.push([text, keepAttachments]); return { ok: true };
+      calls.push([text, keepAttachments]);
+      return { ok: true };
     },
-    deleteDraftRemote: () => { calls.push('delete'); return { ok: true }; }
+    deleteDraftRemote: () => {
+      calls.push('delete');
+      return { ok: true };
+    }
   });
   const chip = makeEl('div', { 'data-testid': 'input-attachment' });
   editor.parentElement.appendChild(chip);
-  const idle = () => new Promise(resolve => setImmediate(resolve));
+  const idle = () => new Promise((resolve) => setImmediate(resolve));
   ctrl.start();
   type('before');
   ctrl.flushPendingDraft();
@@ -3028,13 +4002,21 @@ test('emptying text keeps visible attachments until the host clears them after s
   assert.equal(calls.at(-1), 'delete');
 });
 
-test('removing a visible attachment can preserve the remaining backup without reattaching it', async t => {
+test('removing a visible attachment can preserve the remaining backup without reattaching it', async (t) => {
   const actions = [];
-  const files = ['one.pdf', 'two.pdf'].map((name, i) => ({ name, id: String(i).repeat(32), size: 20 }));
+  const files = ['one.pdf', 'two.pdf'].map((name, i) => ({
+    name,
+    id: String(i).repeat(32),
+    size: 20
+  }));
   const { ctrl, editor, doc, makeEl } = draftFixture(t, {
-    storage: undefined, policy: { includeAttachments: true },
+    storage: undefined,
+    policy: { includeAttachments: true },
     getDraftRemote: () => ({ ok: true, draft: { text: '', files, updatedAt: Date.now() } }),
-    fileAction: data => { actions.push(data); return { ok: true, files: [files[0]] }; }
+    fileAction: (data) => {
+      actions.push(data);
+      return { ok: true, files: [files[0]] };
+    }
   });
   const chip = makeEl('div', { 'data-testid': 'input-attachment' });
   chip.textContent = files[1].name;
@@ -3043,33 +4025,51 @@ test('removing a visible attachment can preserve the remaining backup without re
   editor.parentElement.appendChild(chip);
   ctrl.start();
   doc.fire('click', { target: btn, isTrusted: true });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(ctrl.getBannerHost(), null);
   assert.deepEqual(actions, [{ action: 'forgetAttachments', scopeKey: 'a', id: files[1].id }]);
 });
 
-test('a photo batch and large attachments share one budget and cross IPC in bounded chunks', async t => {
+test('a photo batch and large attachments share one budget and cross IPC in bounded chunks', async (t) => {
   const { agDir, run, move, folder } = isolatedDraftStore(t);
   const scopeKey = 'multi-file';
-  const call = payload => collector.handleComposerDraftFile({ scopeKey, ...payload }, { agDir });
-  const setLimit = maxMiB => collector.savePluginSettings({
-    composerDraftPersistenceEnabled: true, uiPreferences: { composerDraftPolicy: { includeAttachments: true, maxMiB } }
-  }, { agDir });
+  const call = (payload) => collector.handleComposerDraftFile({ scopeKey, ...payload }, { agDir });
+  const setLimit = (maxMiB) =>
+    collector.savePluginSettings(
+      {
+        composerDraftPersistenceEnabled: true,
+        uiPreferences: { composerDraftPolicy: { includeAttachments: true, maxMiB } }
+      },
+      { agDir }
+    );
   setLimit(64);
   const MiB = 1024 * 1024;
   for (let i = 0; i < 20; i++) {
-    const uploaded = call({ action: 'attach', text: 'same chat', data: new Uint8Array([i, 1]), name: 'photo-' + i + '.jpg' });
+    const uploaded = call({
+      action: 'attach',
+      text: 'same chat',
+      data: new Uint8Array([i, 1]),
+      name: 'photo-' + i + '.jpg'
+    });
     assert.equal(uploaded.files?.length, i + 1);
   }
   const name = 'clip.mp4';
   const start = () => call({ action: 'beginAttachment', name, size: 33 * MiB + 5 });
   const a = start();
   assert.equal(a.ok, true);
-  assert.equal(call({ action: 'appendAttachment', token: a.token, offset: 0, data: Buffer.alloc(MiB + 1) }).ok, false);
+  assert.equal(
+    call({ action: 'appendAttachment', token: a.token, offset: 0, data: Buffer.alloc(MiB + 1) }).ok,
+    false
+  );
   call({ action: 'cancelAttachment', token: a.token });
   const { token } = start();
   assert.ok(token && token !== a.token);
-  const part = (i, size) => ({ action: 'appendAttachment', token, offset: i * MiB, data: Buffer.alloc(size, i) });
+  const part = (i, size) => ({
+    action: 'appendAttachment',
+    token,
+    offset: i * MiB,
+    data: Buffer.alloc(size, i)
+  });
   assert.equal(call({ ...part(0, MiB), scopeKey: 'wrong' }).ok, false);
   for (let i = 0; i <= 33; i++) {
     const chunk = part(i, i === 33 ? 5 : MiB);
@@ -3091,7 +4091,16 @@ test('a photo batch and large attachments share one budget and cross IPC in boun
   }
   assert.equal(start().error, 'draft_limit');
   assert.equal(run({ action: 'get', scopeKey }).draft.text, 'same chat');
-  assert.equal((await collector.dispatchComposerDrafts({ action: 'get', scopeKey }, () => run({ action: 'get', scopeKey }), true)).draft.files.length, 21);
+  assert.equal(
+    (
+      await collector.dispatchComposerDrafts(
+        { action: 'get', scopeKey },
+        () => run({ action: 'get', scopeKey }),
+        true
+      )
+    ).draft.files.length,
+    21
+  );
   setLimit(16);
   assert.equal(run({ action: 'prune' }).count, 0);
   assert.equal(start().ok, false);
@@ -3105,103 +4114,153 @@ test('a photo batch and large attachments share one budget and cross IPC in boun
   assert.equal(fs.readdirSync(collector.getComposerDraftsStorePath(agDir) + '.data').length, 0);
 });
 
-test('Chromium backs up a batch without reading whole videos and restores only the selected files', {timeout: 60000}, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const paths = [];
-  for (let i = 0; i < 20; i++) {
-    const p = path.join(bridgeProfile.homeDir, 'photo-' + i + '.jpg');
-    fs.writeFileSync(p, Buffer.from([i + 1, 2, 3]));
-    paths.push(p);
-  }
-  const clip = path.join(bridgeProfile.homeDir, 'large.mp4');
-  fs.writeFileSync(clip, Buffer.from([1]));
-  fs.truncateSync(clip, 33 * 1024 * 1024 + 29);
-  paths.push(clip);
-  const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
-    const api = contextMeterAPI;
-    const get = api.getSettings;
-    api.getSettings = async () => ({...await get(), composerDraftPersistenceEnabled: true,
-      composerDraftPolicy: {includeAttachments: true, maxMiB: 256}});
-    window.batch = { text: 'proposal', files: [], updatedAt: Date.now() };
-    window.written = [];
-    window.opened = [];
-    let pending = null;
-    api.composerDrafts = async p => {
-      if (p.action === 'get') return {ok: true, draft: batch.files.length ? batch : null};
-      if (p.action === 'beginAttachment') {
-        pending = {name: p.name, size: p.size}; return {ok: true, token: 't'};
-      }
-      if (p.action === 'appendAttachment') {
-        written.push(p.data.length);
-        return {ok:p.token === 't', offset:p.offset + p.data.length};
-      }
-      if (p.action === 'attach' || p.action === 'finishAttachment') {
-        const file = p.action === 'attach' ? {name: p.name, size: p.data.length} : pending;
-        batch.files.push({...file, type: file.name.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg',
-          id: batch.files.length.toString(16).padStart(32, '0')});
-        return {ok:true, files:batch.files};
-      }
-      if (p.action === 'readAttachment') {
-        const file = batch.files.find(f => f.id === p.id);
-        opened.push(file.name);
-        return {ok:true,...file,offset:p.offset,data:new Uint8Array(Math.min(1048576, file.size - p.offset))};
-      }
-      return {ok:true};
-    };
-    document.body.insertAdjacentHTML('beforeend','<div id="area" class="surface-composer" style="position:fixed;bottom:50px;left:60px;width:560px;" data-cascade-id="542d6642-ed7d-4622-a69d-9013fccbc57a">'
-      + '<div role="textbox" id="writer" contenteditable="true" data-lexical-editor="true" style="min-height:40px"></div>'
-      + '<input id="inputFiles" type="file" multiple hidden></div>');
-    writer.addEventListener('paste', e => {
-      const value=e.clipboardData?.getData('text/plain');
-      if(value){e.preventDefault();writer.textContent=value;}
+test(
+  'Chromium backs up a batch without reading whole videos and restores only the selected files',
+  { timeout: 60000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const paths = [];
+    for (let i = 0; i < 20; i++) {
+      const p = path.join(bridgeProfile.homeDir, 'photo-' + i + '.jpg');
+      fs.writeFileSync(p, Buffer.from([i + 1, 2, 3]));
+      paths.push(p);
+    }
+    const clip = path.join(bridgeProfile.homeDir, 'large.mp4');
+    fs.writeFileSync(clip, Buffer.from([1]));
+    fs.truncateSync(clip, 33 * 1024 * 1024 + 29);
+    paths.push(clip);
+    const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
+      const api = contextMeterAPI;
+      const get = api.getSettings;
+      api.getSettings = async () => ({
+        ...(await get()),
+        composerDraftPersistenceEnabled: true,
+        composerDraftPolicy: { includeAttachments: true, maxMiB: 256 }
+      });
+      window.batch = { text: 'proposal', files: [], updatedAt: Date.now() };
+      window.written = [];
+      window.opened = [];
+      let pending = null;
+      api.composerDrafts = async (p) => {
+        if (p.action === 'get') return { ok: true, draft: batch.files.length ? batch : null };
+        if (p.action === 'beginAttachment') {
+          pending = { name: p.name, size: p.size };
+          return { ok: true, token: 't' };
+        }
+        if (p.action === 'appendAttachment') {
+          written.push(p.data.length);
+          return { ok: p.token === 't', offset: p.offset + p.data.length };
+        }
+        if (p.action === 'attach' || p.action === 'finishAttachment') {
+          const file = p.action === 'attach' ? { name: p.name, size: p.data.length } : pending;
+          batch.files.push({
+            ...file,
+            type: file.name.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg',
+            id: batch.files.length.toString(16).padStart(32, '0')
+          });
+          return { ok: true, files: batch.files };
+        }
+        if (p.action === 'readAttachment') {
+          const file = batch.files.find((f) => f.id === p.id);
+          opened.push(file.name);
+          return {
+            ok: true,
+            ...file,
+            offset: p.offset,
+            data: new Uint8Array(Math.min(1048576, file.size - p.offset))
+          };
+        }
+        return { ok: true };
+      };
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="area" class="surface-composer" style="position:fixed;bottom:50px;left:60px;width:560px;" data-cascade-id="542d6642-ed7d-4622-a69d-9013fccbc57a">' +
+          '<div role="textbox" id="writer" contenteditable="true" data-lexical-editor="true" style="min-height:40px"></div>' +
+          '<input id="inputFiles" type="file" multiple hidden></div>'
+      );
+      writer.addEventListener('paste', (e) => {
+        const value = e.clipboardData?.getData('text/plain');
+        if (value) {
+          e.preventDefault();
+          writer.textContent = value;
+        }
+      });
+      inputFiles.addEventListener('change', (e) => {
+        for (const f of [...inputFiles.files]) {
+          const chip = document.createElement('div');
+          chip.setAttribute('data-testid', 'input-attachment');
+          chip.textContent = f.name;
+          area.appendChild(chip);
+        }
+        if (!e.isTrusted) window.received = [...inputFiles.files].map((f) => [f.name, f.size]);
+      });
+      window.bar = () => document.getElementById('ag-composer-drafts-host')?.shadowRoot;
     });
-    inputFiles.addEventListener('change', e => {
-      for (const f of [...inputFiles.files]) {
-        const chip = document.createElement('div');
-        chip.setAttribute('data-testid', 'input-attachment');
-        chip.textContent = f.name;
-        area.appendChild(chip);
-      }
-      if(!e.isTrusted)window.received=[...inputFiles.files].map(f => [f.name, f.size]);
+    if (!page) return;
+    const { evaluate, cdp, waitFor, click } = page;
+    await waitFor('typeof window.__AGContextMeter !== "undefined"');
+    await evaluate('writer.focus();writer.textContent="proposal";true');
+    const doc = await cdp.send('DOM.getDocument');
+    const node = await cdp.send('DOM.querySelector', {
+      nodeId: doc.root.nodeId,
+      selector: '#inputFiles'
     });
-    window.bar=()=>document.getElementById('ag-composer-drafts-host')?.shadowRoot;
-  });
-  if (!page) return;
-  const {evaluate, cdp, waitFor, click} = page;
-  await waitFor('typeof window.__AGContextMeter !== "undefined"');
-  await evaluate('writer.focus();writer.textContent="proposal";true');
-  const doc = await cdp.send('DOM.getDocument');
-  const node = await cdp.send('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#inputFiles'});
-  await cdp.send('DOM.setFileInputFiles',{nodeId:node.nodeId,files:paths});
-  await waitFor('batch.files.length===21', 12000);
-  assert.deepEqual(await evaluate('[written.length,Math.max(...written),written.at(-1)]'), [34,1048576,29]);
-  await evaluate(`inputFiles.value='';writer.textContent='';
+    await cdp.send('DOM.setFileInputFiles', { nodeId: node.nodeId, files: paths });
+    await waitFor('batch.files.length===21', 12000);
+    assert.deepEqual(
+      await evaluate('[written.length,Math.max(...written),written.at(-1)]'),
+      [34, 1048576, 29]
+    );
+    await evaluate(`inputFiles.value='';writer.textContent='';
     area.querySelectorAll('[data-testid="input-attachment"]').forEach(n=>n.remove());
     const change=id=>{area.dataset.cascadeId=id;writer.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));};
     change('1cc3142b-994a-4cb0-b8f6-f7dc52503a3f');change('542d6642-ed7d-4622-a69d-9013fccbc57a');`);
-  await waitFor('bar()?.querySelector("[data-testid=ag-composer-draft-restore]")');
-  await click('bar().querySelector("[data-testid=ag-composer-draft-restore]")');
-  await waitFor('bar()?.querySelector("dialog[open]")');
-  assert.deepEqual(await evaluate('[bar().querySelectorAll("li input:checked").length,opened.length]'), [21,0]);
-  await evaluate('window.everyFile=bar().querySelector("[data-testid=ag-cd-files-all]");true');
-  assert.ok(await evaluate('everyFile?.checked'));
-  await click('everyFile');
-  assert.deepEqual(await evaluate('[bar().querySelectorAll("li input:checked").length,bar().querySelector("[data-testid=ag-cd-files-confirm]").disabled]'), [0,true]);
-  await click('everyFile');
-  assert.equal(await evaluate('bar().querySelectorAll("li input:checked").length'),21);
-  await click('everyFile');
-  await evaluate('const fields=bar().querySelectorAll("li input");[0,19,20].forEach(i=>fields[i].click());true');
-  assert.deepEqual(await evaluate('[everyFile.indeterminate, opened.length]'),[true,0]);
-  await click('bar().querySelector("[data-testid=ag-cd-files-confirm]")');
-  await waitFor('window.received?.length===3', 12000);
-  assert.deepEqual(await evaluate('received'), [['photo-0.jpg',3],['photo-19.jpg',3],['large.mp4',33*1048576+29]]);
-  assert.deepEqual(await evaluate('[...new Set(opened)]'),['photo-0.jpg','photo-19.jpg','large.mp4']);
-  assert.equal(await evaluate('writer.textContent'), 'proposal');
-});
+    await waitFor('bar()?.querySelector("[data-testid=ag-composer-draft-restore]")');
+    await click('bar().querySelector("[data-testid=ag-composer-draft-restore]")');
+    await waitFor('bar()?.querySelector("dialog[open]")');
+    assert.deepEqual(
+      await evaluate('[bar().querySelectorAll("li input:checked").length,opened.length]'),
+      [21, 0]
+    );
+    await evaluate('window.everyFile=bar().querySelector("[data-testid=ag-cd-files-all]");true');
+    assert.ok(await evaluate('everyFile?.checked'));
+    await click('everyFile');
+    assert.deepEqual(
+      await evaluate(
+        '[bar().querySelectorAll("li input:checked").length,bar().querySelector("[data-testid=ag-cd-files-confirm]").disabled]'
+      ),
+      [0, true]
+    );
+    await click('everyFile');
+    assert.equal(await evaluate('bar().querySelectorAll("li input:checked").length'), 21);
+    await click('everyFile');
+    await evaluate(
+      'const fields=bar().querySelectorAll("li input");[0,19,20].forEach(i=>fields[i].click());true'
+    );
+    assert.deepEqual(await evaluate('[everyFile.indeterminate, opened.length]'), [true, 0]);
+    await click('bar().querySelector("[data-testid=ag-cd-files-confirm]")');
+    await waitFor('window.received?.length===3', 12000);
+    assert.deepEqual(await evaluate('received'), [
+      ['photo-0.jpg', 3],
+      ['photo-19.jpg', 3],
+      ['large.mp4', 33 * 1048576 + 29]
+    ]);
+    assert.deepEqual(await evaluate('[...new Set(opened)]'), [
+      'photo-0.jpg',
+      'photo-19.jpg',
+      'large.mp4'
+    ]);
+    assert.equal(await evaluate('writer.textContent'), 'proposal');
+  }
+);
 
-test('opt-out leaves no editor or unload listeners, including after live settings changes', t => {
+test('opt-out leaves no editor or unload listeners, including after live settings changes', (t) => {
   const { doc, win, listenerCounts } = createMiniDom();
-  const ctrl = AGComposerDrafts.createComposerDraftsController({ document: doc, window: win, enabled: false });
+  const ctrl = AGComposerDrafts.createComposerDraftsController({
+    document: doc,
+    window: win,
+    enabled: false
+  });
   t.after(() => ctrl.dispose());
   ctrl.start();
   assert.equal(listenerCounts().total, 0);
@@ -3225,9 +4284,10 @@ test('opt-out leaves no editor or unload listeners, including after live setting
   assert.equal(listenerCounts().total, 0);
 });
 
-test('G4: resolveLocalPathSafe handles NTFS Junctions, blocks UNC/ADS/root-fence escapes, and PR2 self-heals cleanup:null & reports 8+ structured error codes', async t => {
+test('G4: resolveLocalPathSafe handles NTFS Junctions, blocks UNC/ADS/root-fence escapes, and PR2 self-heals cleanup:null & reports 8+ structured error codes', async (t) => {
   const revealMod = require('../lib/meter-file-reveal');
-  const resolveLocalPathSafe = revealMod.resolveLocalPathSafe || collector.resolveLocalPathSafeForDrafts;
+  const resolveLocalPathSafe =
+    revealMod.resolveLocalPathSafe || collector.resolveLocalPathSafeForDrafts;
   const sameLocalPath = revealMod.sameLocalPath || collector.sameLocalPathForDrafts;
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-g4-junction-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -3241,21 +4301,34 @@ test('G4: resolveLocalPathSafe handles NTFS Junctions, blocks UNC/ADS/root-fence
     fs.symlinkSync(realHome, junctionHome, 'dir');
   }
 
-  const resolvedJ = resolveLocalPathSafe(junctionHome, { allowAncestorJunction: true, allowLeafSymlink: true, requireDirectory: true });
+  const resolvedJ = resolveLocalPathSafe(junctionHome, {
+    allowAncestorJunction: true,
+    allowLeafSymlink: true,
+    requireDirectory: true
+  });
   assert.equal(resolvedJ.ok, true);
   assert.equal(resolvedJ.hasReparsePoint, true);
   assert.equal(sameLocalPath(resolvedJ.realPath, realHome), true);
 
   assert.equal(resolveLocalPathSafe('\\\\evil-server\\share\\file.txt').errorCode, 'unc_blocked');
-  assert.equal(resolveLocalPathSafe(junctionHome, { allowLeafSymlink: false }).errorCode, 'symlink_unsafe');
+  assert.equal(
+    resolveLocalPathSafe(junctionHome, { allowLeafSymlink: false }).errorCode,
+    'symlink_unsafe'
+  );
   if (process.platform === 'win32') {
-    assert.equal(resolveLocalPathSafe(path.join(realHome, 'draft.txt:evil.exe'), { mustExist: false }).ok, false);
+    assert.equal(
+      resolveLocalPathSafe(path.join(realHome, 'draft.txt:evil.exe'), { mustExist: false }).ok,
+      false
+    );
   }
   const outside = path.join(base, 'outside-dir');
   fs.mkdirSync(outside, { recursive: true });
-  assert.equal(resolveLocalPathSafe(outside, { rootFence: realHome }).errorCode, 'outside_workspace');
+  assert.equal(
+    resolveLocalPathSafe(outside, { rootFence: realHome }).errorCode,
+    'outside_workspace'
+  );
 
-  const runJ = payload => collector.handleComposerDraftsAction(payload, { agDir: junctionHome });
+  const runJ = (payload) => collector.handleComposerDraftsAction(payload, { agDir: junctionHome });
   assert.equal(runJ({ action: 'save', scopeKey: 'conv-j1', text: 'saved via junction' }).ok, true);
   assert.equal(runJ({ action: 'get', scopeKey: 'conv-j1' }).draft.text, 'saved via junction');
 
@@ -3281,7 +4354,11 @@ test('G4: resolveLocalPathSafe handles NTFS Junctions, blocks UNC/ADS/root-fence
   assert.equal(collector.getComposerDraftLocationMeta(junctionHome).isCustom, false);
 
   const locPath = path.join(realHome, 'composer_drafts_location_v1.json');
-  fs.writeFileSync(locPath, JSON.stringify({ version: 1, id: 'a'.repeat(32), active: null, cleanup: null }), 'utf8');
+  fs.writeFileSync(
+    locPath,
+    JSON.stringify({ version: 1, id: 'a'.repeat(32), active: null, cleanup: null }),
+    'utf8'
+  );
   assert.equal(collector.getComposerDraftFolderLabel(junctionHome), 'default');
   const destAfterHeal = path.join(base, 'after-heal');
   fs.mkdirSync(destAfterHeal, { recursive: true });
@@ -3290,18 +4367,42 @@ test('G4: resolveLocalPathSafe handles NTFS Junctions, blocks UNC/ADS/root-fence
   const locAfter = JSON.parse(fs.readFileSync(locPath, 'utf8'));
   assert.equal(Object.hasOwn(locAfter, 'cleanup'), false);
 
-  assert.equal(collector.moveComposerDrafts('\\\\server\\share\\drafts', { agDir: junctionHome }).error, 'symlink_unsafe');
-  assert.equal(collector.moveComposerDrafts('relative/path', { agDir: junctionHome }).error, 'invalid_folder');
-  assert.equal(collector.moveComposerDrafts(path.join(base, 'does-not-exist-xyz'), { agDir: junctionHome }).error, 'path_not_found');
+  assert.equal(
+    collector.moveComposerDrafts('\\\\server\\share\\drafts', { agDir: junctionHome }).error,
+    'symlink_unsafe'
+  );
+  assert.equal(
+    collector.moveComposerDrafts('relative/path', { agDir: junctionHome }).error,
+    'invalid_folder'
+  );
+  assert.equal(
+    collector.moveComposerDrafts(path.join(base, 'does-not-exist-xyz'), { agDir: junctionHome })
+      .error,
+    'path_not_found'
+  );
   const nestedDataDir = path.join(base, 'composer_drafts_v1.json.data', 'scope_nested');
   fs.mkdirSync(nestedDataDir, { recursive: true });
-  assert.equal(collector.moveComposerDrafts(nestedDataDir, { agDir: junctionHome }).error, 'invalid_folder');
+  assert.equal(
+    collector.moveComposerDrafts(nestedDataDir, { agDir: junctionHome }).error,
+    'invalid_folder'
+  );
   const occupiedParent = path.join(base, 'occupied-parent');
   fs.mkdirSync(path.join(occupiedParent, 'Antigravity Composer Drafts'), { recursive: true });
-  fs.writeFileSync(path.join(occupiedParent, 'Antigravity Composer Drafts', 'foreign.txt'), 'x', 'utf8');
-  assert.equal(collector.moveComposerDrafts(occupiedParent, { agDir: junctionHome }).error, 'folder_occupied');
+  fs.writeFileSync(
+    path.join(occupiedParent, 'Antigravity Composer Drafts', 'foreign.txt'),
+    'x',
+    'utf8'
+  );
+  assert.equal(
+    collector.moveComposerDrafts(occupiedParent, { agDir: junctionHome }).error,
+    'folder_occupied'
+  );
 
-  for (const [sysCode, expectedErr] of [['EACCES', 'permission_denied'], ['EBUSY', 'file_locked'], ['ENOSPC', 'disk_full']]) {
+  for (const [sysCode, expectedErr] of [
+    ['EACCES', 'permission_denied'],
+    ['EBUSY', 'file_locked'],
+    ['ENOSPC', 'disk_full']
+  ]) {
     const targetDir = path.join(base, 'err-' + sysCode);
     fs.mkdirSync(targetDir, { recursive: true });
     const origMkdir = fs.mkdirSync;
@@ -3331,7 +4432,13 @@ test('PR2 regression: deleted custom draft folder heals on clear/reset/move, pic
   fs.mkdirSync(customParentB, { recursive: true });
 
   assert.equal(collector.moveComposerDrafts(customParentA, { agDir }).ok, true);
-  assert.equal(collector.handleComposerDraftsAction({ action: 'save', scopeKey: 'conv-del-1', text: 'hello' }, { agDir }).ok, true);
+  assert.equal(
+    collector.handleComposerDraftsAction(
+      { action: 'save', scopeKey: 'conv-del-1', text: 'hello' },
+      { agDir }
+    ).ok,
+    true
+  );
 
   fs.rmSync(path.join(base, 'fa'), { recursive: true, force: true });
 
@@ -3342,7 +4449,13 @@ test('PR2 regression: deleted custom draft folder heals on clear/reset/move, pic
   assert.equal(fs.existsSync(collector.getComposerDraftPickerPath(agDir)), true);
   assert.equal(path.resolve(collector.getComposerDraftPickerPath(agDir)), path.resolve(base));
 
-  assert.equal(collector.handleComposerDraftsAction({ action: 'save', scopeKey: 'conv-del-2', text: 'nope' }, { agDir }).ok, false);
+  assert.equal(
+    collector.handleComposerDraftsAction(
+      { action: 'save', scopeKey: 'conv-del-2', text: 'nope' },
+      { agDir }
+    ).ok,
+    false
+  );
 
   const clearRes = collector.handleComposerDraftsAction({ action: 'clear' }, { agDir });
   assert.equal(clearRes.ok, true);
@@ -3376,7 +4489,7 @@ test('PR2 regression: deleted custom draft folder heals on clear/reset/move, pic
   }
 });
 
-test('Wave 4 (#7a): removing an attachment with generic/missing chip label never fires fileSkipped or wipes remaining backups', async t => {
+test('Wave 4 (#7a): removing an attachment with generic/missing chip label never fires fileSkipped or wipes remaining backups', async (t) => {
   const actions = [];
   const toasts = [];
   const files = [
@@ -3387,7 +4500,10 @@ test('Wave 4 (#7a): removing an attachment with generic/missing chip label never
     storage: undefined,
     policy: { includeAttachments: true },
     getDraftRemote: () => ({ ok: true, draft: { text: '', files, updatedAt: Date.now() } }),
-    fileAction: data => { actions.push(data); return { ok: true, files: files.filter(f => f.id !== data.id) }; },
+    fileAction: (data) => {
+      actions.push(data);
+      return { ok: true, files: files.filter((f) => f.id !== data.id) };
+    },
     onToast: (msg, tone) => toasts.push({ msg, tone })
   });
 
@@ -3403,47 +4519,68 @@ test('Wave 4 (#7a): removing an attachment with generic/missing chip label never
   editor.parentElement.appendChild(chip1);
   ctrl.start();
   doc.fire('click', { target: btn1, isTrusted: true });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(actions, [{ action: 'forgetAttachments', scopeKey: 'a', id: files[1].id }]);
   assert.equal(toasts.length, 0, 'must never emit false fileSkipped toast on attachment removal');
 
   actions.length = 0;
   chip0.remove();
   doc.fire('click', { target: btn1, isTrusted: true });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(actions.length, 0, 'ambiguous removal must not wipe remaining backups with empty id');
-  assert.equal(toasts.length, 0, 'ambiguous removal must not fire misleading fileSkipped error toast');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(
+    actions.length,
+    0,
+    'ambiguous removal must not wipe remaining backups with empty id'
+  );
+  assert.equal(
+    toasts.length,
+    0,
+    'ambiguous removal must not fire misleading fileSkipped error toast'
+  );
 });
 
-test('Wave 4 (#7c): restoring then manually clearing composer via Backspace/cut prevents re-prompt on switch-away and switch-back, and flushPendingDraft honors live empty text', async t => {
+test('Wave 4 (#7c): restoring then manually clearing composer via Backspace/cut prevents re-prompt on switch-away and switch-back, and flushPendingDraft honors live empty text', async (t) => {
   const disk = new Map([['conv-a', { text: 'Restored draft body', updatedAt: Date.now() - 1000 }]]);
   let currentScope = 'conv-a';
   const { ctrl, editor, doc } = draftFixture(t, {
     storage: undefined,
     getScopeKey: () => currentScope,
-    getDraftRemote: async key => ({ ok: true, draft: disk.get(key) || null }),
-    saveDraftRemote: async (key, text, updatedAt) => { disk.set(key, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async key => { disk.delete(key); return { ok: true }; }
+    getDraftRemote: async (key) => ({ ok: true, draft: disk.get(key) || null }),
+    saveDraftRemote: async (key, text, updatedAt) => {
+      disk.set(key, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (key) => {
+      disk.delete(key);
+      return { ok: true };
+    }
   });
   ctrl.start();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(ctrl.getStatus().bannerVisible, true);
-  ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]').click();
+  ctrl
+    .getBannerHost()
+    .shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]')
+    .click();
   assert.equal(editor.textContent, 'Restored draft body');
   assert.equal(ctrl.getStatus().bannerVisible, false);
 
   doc.fire('keydown', { target: editor, key: 'Backspace', isTrusted: true });
   editor.textContent = '';
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
   assert.equal(disk.has('conv-a'), false, 'clearing after restore must delete persisted draft');
 
   currentScope = 'conv-b';
   ctrl.syncScope({ editorEl: editor });
-  await new Promise(r => setTimeout(r, 15));
+  await new Promise((r) => setTimeout(r, 15));
   currentScope = 'conv-a';
   ctrl.syncScope({ editorEl: editor });
-  await new Promise(r => setTimeout(r, 25));
-  assert.equal(ctrl.getStatus().bannerVisible, false, 'switch away and back after manual clear must not re-prompt');
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(
+    ctrl.getStatus().bannerVisible,
+    false,
+    'switch away and back after manual clear must not re-prompt'
+  );
 
   editor.textContent = 'ephemeral text';
   doc.fire('input', { target: editor });
@@ -3451,53 +4588,68 @@ test('Wave 4 (#7c): restoring then manually clearing composer via Backspace/cut 
   editor.textContent = '';
   const flushed = ctrl.flushPendingDraft();
   assert.equal(flushed, false, 'flushPendingDraft must abort when live editor is already empty');
-  await new Promise(r => setTimeout(r, 15));
+  await new Promise((r) => setTimeout(r, 15));
   assert.equal(disk.has('conv-a'), false);
 });
 
-test('Review regression: slow chunked finishAttachment preserves newer text typed during upload, and MAIN_CAPABILITIES exposes composerDrafts', async t => {
+test('Review regression: slow chunked finishAttachment preserves newer text typed during upload, and MAIN_CAPABILITIES exposes composerDrafts', async (t) => {
   const { agDir } = isolatedDraftStore(t);
   const { MAIN_CAPABILITIES } = require('../lib/meter-main');
   assert.equal(MAIN_CAPABILITIES.composerDrafts, true);
 
-  collector.savePluginSettings({
-    composerDraftPersistenceEnabled: true,
-    uiPreferences: { composerDraftPolicy: { includeAttachments: true, maxMiB: 64 } }
-  }, { agDir });
+  collector.savePluginSettings(
+    {
+      composerDraftPersistenceEnabled: true,
+      uiPreferences: { composerDraftPolicy: { includeAttachments: true, maxMiB: 64 } }
+    },
+    { agDir }
+  );
   const scopeKey = 'conv-chunk-race';
   const t0 = Date.now() - 5000;
-  const begin = collector.handleComposerDraftFile({
-    action: 'beginAttachment',
-    scopeKey,
-    name: 'video.mp4',
-    size: 16,
-    text: 'initial text',
-    updatedAt: t0
-  }, { agDir });
+  const begin = collector.handleComposerDraftFile(
+    {
+      action: 'beginAttachment',
+      scopeKey,
+      name: 'video.mp4',
+      size: 16,
+      text: 'initial text',
+      updatedAt: t0
+    },
+    { agDir }
+  );
   assert.equal(begin.ok, true, `beginAttachment failed: ${JSON.stringify(begin)}`);
-  const part = collector.handleComposerDraftFile({
-    action: 'appendAttachment',
-    scopeKey,
-    token: begin.token,
-    offset: 0,
-    data: Buffer.alloc(16, 0x41)
-  }, { agDir });
+  const part = collector.handleComposerDraftFile(
+    {
+      action: 'appendAttachment',
+      scopeKey,
+      token: begin.token,
+      offset: 0,
+      data: Buffer.alloc(16, 0x41)
+    },
+    { agDir }
+  );
   assert.equal(part.ok, true);
 
-  const saved = collector.handleComposerDraftsAction({
-    action: 'save',
-    scopeKey,
-    text: 'newer text typed during upload',
-    updatedAt: t0 + 3000
-  }, { agDir });
+  const saved = collector.handleComposerDraftsAction(
+    {
+      action: 'save',
+      scopeKey,
+      text: 'newer text typed during upload',
+      updatedAt: t0 + 3000
+    },
+    { agDir }
+  );
   assert.equal(saved.ok, true);
   assert.equal(saved.saved, true);
 
-  const finished = collector.handleComposerDraftFile({
-    action: 'finishAttachment',
-    scopeKey,
-    token: begin.token
-  }, { agDir });
+  const finished = collector.handleComposerDraftFile(
+    {
+      action: 'finishAttachment',
+      scopeKey,
+      token: begin.token
+    },
+    { agDir }
+  );
   assert.equal(finished.ok, true, `finishAttachment failed: ${JSON.stringify(finished)}`);
   assert.equal(finished.files.length, 1);
   const after = collector.handleComposerDraftsAction({ action: 'get', scopeKey }, { agDir });
@@ -3510,36 +4662,69 @@ test('Review regression: slow chunked finishAttachment preserves newer text type
 
   const sameMsScope = 'conv-chunk-samems';
   const sameTs = Date.now() - 2000;
-  const b2 = collector.handleComposerDraftFile({
-    action: 'beginAttachment',
-    scopeKey: sameMsScope,
-    name: 'clip.mp4',
-    size: 8,
-    text: 'snapshot-v1',
-    updatedAt: sameTs
-  }, { agDir });
+  const b2 = collector.handleComposerDraftFile(
+    {
+      action: 'beginAttachment',
+      scopeKey: sameMsScope,
+      name: 'clip.mp4',
+      size: 8,
+      text: 'snapshot-v1',
+      updatedAt: sameTs
+    },
+    { agDir }
+  );
   assert.equal(b2.ok, true);
-  assert.equal(collector.handleComposerDraftFile({
-    action: 'appendAttachment', scopeKey: sameMsScope, token: b2.token, offset: 0, data: Buffer.alloc(8, 0x42)
-  }, { agDir }).ok, true);
-  assert.equal(collector.handleComposerDraftsAction({
-    action: 'save', scopeKey: sameMsScope, text: 'same-ms-newer-text', updatedAt: sameTs, truncated: true
-  }, { agDir }).ok, true);
-  const f2 = collector.handleComposerDraftFile({ action: 'finishAttachment', scopeKey: sameMsScope, token: b2.token }, { agDir });
+  assert.equal(
+    collector.handleComposerDraftFile(
+      {
+        action: 'appendAttachment',
+        scopeKey: sameMsScope,
+        token: b2.token,
+        offset: 0,
+        data: Buffer.alloc(8, 0x42)
+      },
+      { agDir }
+    ).ok,
+    true
+  );
+  assert.equal(
+    collector.handleComposerDraftsAction(
+      {
+        action: 'save',
+        scopeKey: sameMsScope,
+        text: 'same-ms-newer-text',
+        updatedAt: sameTs,
+        truncated: true
+      },
+      { agDir }
+    ).ok,
+    true
+  );
+  const f2 = collector.handleComposerDraftFile(
+    { action: 'finishAttachment', scopeKey: sameMsScope, token: b2.token },
+    { agDir }
+  );
   assert.equal(f2.ok, true);
-  const after2 = collector.handleComposerDraftsAction({ action: 'get', scopeKey: sameMsScope }, { agDir });
+  const after2 = collector.handleComposerDraftsAction(
+    { action: 'get', scopeKey: sameMsScope },
+    { agDir }
+  );
   assert.equal(after2.draft.text, 'same-ms-newer-text');
   assert.equal(after2.draft.truncated, true);
 
   const locPath = path.join(agDir, 'composer_drafts_location_v1.json');
   const goneCleanupDir = path.join(agDir, 'removed-old-location', 'Antigravity Composer Drafts');
   fs.mkdirSync(goneCleanupDir, { recursive: true });
-  fs.writeFileSync(locPath, JSON.stringify({
-    version: 1,
-    id: '0123456789abcdef0123456789abcdef',
-    active: null,
-    cleanup: { dir: goneCleanupDir, id: 'fedcba9876543210fedcba9876543210' }
-  }), 'utf8');
+  fs.writeFileSync(
+    locPath,
+    JSON.stringify({
+      version: 1,
+      id: '0123456789abcdef0123456789abcdef',
+      active: null,
+      cleanup: { dir: goneCleanupDir, id: 'fedcba9876543210fedcba9876543210' }
+    }),
+    'utf8'
+  );
   assert.equal(collector.getComposerDraftFolderLabel(agDir), 'pending');
   assert.equal(collector.getComposerDraftLocationMeta(agDir).folderLabel, 'pending');
   fs.rmSync(goneCleanupDir, { recursive: true, force: true });
@@ -3560,36 +4745,58 @@ test('Review regression: slow chunked finishAttachment preserves newer text type
     const meta3 = collector.getComposerDraftLocationMeta(agDir);
     assert.equal(meta2.draftCount, 2);
     assert.equal(meta3.draftCount, 2);
-    assert.equal(draftReads, 0, 'unchanged repeated locationMeta polls must hit metadata cache without re-reading composer_drafts_v1.json');
+    assert.equal(
+      draftReads,
+      0,
+      'unchanged repeated locationMeta polls must hit metadata cache without re-reading composer_drafts_v1.json'
+    );
   } finally {
     fs.readFileSync = origReadFileSync;
   }
-  assert.equal(collector.handleComposerDraftsAction({ action: 'delete', scopeKey: sameMsScope }, { agDir }).ok, true);
-  assert.equal(collector.getComposerDraftLocationMeta(agDir).draftCount, 1, 'draft write must immediately invalidate metadata cache');
+  assert.equal(
+    collector.handleComposerDraftsAction({ action: 'delete', scopeKey: sameMsScope }, { agDir }).ok,
+    true
+  );
+  assert.equal(
+    collector.getComposerDraftLocationMeta(agDir).draftCount,
+    1,
+    'draft write must immediately invalidate metadata cache'
+  );
 
   const linkTarget = path.join(agDir, 'symlink-target-dir');
   const linkCleanupDir = path.join(agDir, 'symlink-parent', 'Antigravity Composer Drafts');
   fs.mkdirSync(linkTarget, { recursive: true });
   fs.mkdirSync(path.dirname(linkCleanupDir), { recursive: true });
   fs.symlinkSync(linkTarget, linkCleanupDir, process.platform === 'win32' ? 'junction' : 'dir');
-  fs.writeFileSync(locPath, JSON.stringify({
-    version: 1,
-    id: '0123456789abcdef0123456789abcdef',
-    active: null,
-    cleanup: { dir: linkCleanupDir, id: 'fedcba9876543210fedcba9876543210' }
-  }), 'utf8');
-  assert.equal(collector.getComposerDraftLocationMeta(agDir).unavailable, true, 'symlink cleanup dir must fail draftFileStat safely');
+  fs.writeFileSync(
+    locPath,
+    JSON.stringify({
+      version: 1,
+      id: '0123456789abcdef0123456789abcdef',
+      active: null,
+      cleanup: { dir: linkCleanupDir, id: 'fedcba9876543210fedcba9876543210' }
+    }),
+    'utf8'
+  );
+  assert.equal(
+    collector.getComposerDraftLocationMeta(agDir).unavailable,
+    true,
+    'symlink cleanup dir must fail draftFileStat safely'
+  );
   fs.rmSync(linkTarget, { recursive: true, force: true });
   fs.rmSync(linkCleanupDir, { recursive: true, force: true });
   fs.unlinkSync(locPath);
   assert.equal(collector.getComposerDraftLocationMeta(agDir).folderLabel, 'default');
 
-  const cdSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'composer-drafts.js'), 'utf8');
+  const cdSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'composer-drafts.js'),
+    'utf8'
+  );
   assert.match(cdSrc, /bannerRepositionDeferredWhileHidden\s*=\s*true/);
   assert.match(cdSrc, /else if\s*\(\s*bannerRepositionDeferredWhileHidden\s*\)/);
 });
 
-test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit with text + image across .agy-home unmount -> null frame -> /c/<uuid> fresh editor B deletes draft:new:* and never resurrects on New Chat', async t => {
+test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit with text + image across .agy-home unmount -> null frame -> /c/<uuid> fresh editor B deletes draft:new:* and never resurrects on New Chat', async (t) => {
   const uuid1 = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
   const uuid2 = '11111111-2222-4333-8444-555555555555';
   const disk = new Map();
@@ -3607,11 +4814,15 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
     const form = makeEl('form');
     const editor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
     const fileInput = makeEl('input', { type: 'file', multiple: 'true' });
-    fileInput.matches = sel => String(sel || '').includes('input[type="file"]');
+    fileInput.matches = (sel) => String(sel || '').includes('input[type="file"]');
     const sendBtn = makeEl('button', { type: 'button', 'aria-label': label });
     const stopBtn = makeEl('button', { type: 'button', 'aria-label': 'Stop generating' });
     const attachBtn = makeEl('button', { type: 'button', 'aria-label': 'Attach file' });
-    const disabledSendBtn = makeEl('button', { type: 'button', 'aria-label': 'Send (Enter)', disabled: 'true' });
+    const disabledSendBtn = makeEl('button', {
+      type: 'button',
+      'aria-label': 'Send (Enter)',
+      disabled: 'true'
+    });
     disabledSendBtn.disabled = true;
     form.appendChild(editor);
     form.appendChild(fileInput);
@@ -3622,7 +4833,17 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
     home.appendChild(composer);
     doc.body.appendChild(home);
     doc.activeElement = editor;
-    return { home, composer, form, editor, fileInput, sendBtn, stopBtn, attachBtn, disabledSendBtn };
+    return {
+      home,
+      composer,
+      form,
+      editor,
+      fileInput,
+      sendBtn,
+      stopBtn,
+      attachBtn,
+      disabledSendBtn
+    };
   }
 
   function mountConversationEditor(uuid) {
@@ -3646,21 +4867,37 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
     fileAcceptSettleMs: 10,
     enableScopePoll: false,
     policy: { includeAttachments: true, maxMiB: 256 },
-    getScopeKey: ed => ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || routeScope,
+    getScopeKey: (ed) =>
+      ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || routeScope,
     getProjectId: () => 'proj-alpha',
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
     saveDraftRemote: async (k, text, updatedAt) => {
       const existing = disk.get(k);
-      disk.set(k, { text, updatedAt, ...(existing?.files?.length ? { files: existing.files } : {}) });
+      disk.set(k, {
+        text,
+        updatedAt,
+        ...(existing?.files?.length ? { files: existing.files } : {})
+      });
       return { ok: true };
     },
-    deleteDraftRemote: async k => { deletes.push(k); disk.delete(k); return { ok: true }; },
-    fileAction: async req => {
+    deleteDraftRemote: async (k) => {
+      deletes.push(k);
+      disk.delete(k);
+      return { ok: true };
+    },
+    fileAction: async (req) => {
       uploads.push(req.action);
       if (req.action === 'attach') {
         const id = (++fileIdCounter).toString(16).padStart(32, '0');
-        const prev = disk.get(req.scopeKey) || { text: req.text || '', updatedAt: req.updatedAt, files: [] };
-        const files = [...(prev.files || []), { id, name: req.name, size: req.size, type: 'image/png' }];
+        const prev = disk.get(req.scopeKey) || {
+          text: req.text || '',
+          updatedAt: req.updatedAt,
+          files: []
+        };
+        const files = [
+          ...(prev.files || []),
+          { id, name: req.name, size: req.size, type: 'image/png' }
+        ];
         disk.set(req.scopeKey, { text: req.text ?? prev.text, updatedAt: req.updatedAt, files });
         return { ok: true, files };
       }
@@ -3678,7 +4915,12 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
   ctrl.flushPendingDraft();
   assert.equal(disk.get('draft:new:proj-alpha')?.text, 'Turn 1 prompt with screenshot');
 
-  const imgFile = { name: 'shot1.png', size: 128, type: 'image/png', arrayBuffer: async () => new Uint8Array(128).buffer };
+  const imgFile = {
+    name: 'shot1.png',
+    size: 128,
+    type: 'image/png',
+    arrayBuffer: async () => new Uint8Array(128).buffer
+  };
   home1.fileInput.files = [imgFile];
   doc.fire('change', { target: home1.fileInput, isTrusted: true });
   const chip1 = makeEl('div', { 'data-testid': 'chat-composer-attachment' });
@@ -3687,11 +4929,18 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
   // Attachment acceptance can span multiple timer turns on a busy Windows host.
   const attachmentDeadline = Date.now() + 1000;
   while (!disk.get('draft:new:proj-alpha')?.files?.length && Date.now() < attachmentDeadline) {
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
   }
   assert.equal(disk.get('draft:new:proj-alpha')?.files?.length, 1);
 
-  const enterEv = { key: 'Enter', target: home1.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const enterEv = {
+    key: 'Enter',
+    target: home1.editor,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   doc.fire('keydown', enterEv);
   enterEv.preventDefault();
 
@@ -3703,31 +4952,49 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
 
   const conv1 = mountConversationEditor(uuid1);
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 30));
 
   assert.equal(ctrl.getStatus().activeScopeKey, uuid1);
-  assert.equal(disk.has('draft:new:proj-alpha'), false, 'draft:new:proj-alpha must be deleted on .agy-home -> /c/<uuid> Lexical Enter send');
-  assert.equal(JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}')['draft:new:proj-alpha'], undefined);
+  assert.equal(
+    disk.has('draft:new:proj-alpha'),
+    false,
+    'draft:new:proj-alpha must be deleted on .agy-home -> /c/<uuid> Lexical Enter send'
+  );
+  assert.equal(
+    JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}')['draft:new:proj-alpha'],
+    undefined
+  );
   assert.ok(deletes.includes('draft:new:proj-alpha'));
 
   conv1.editor.textContent = 'Turn 2 follow up';
   doc.fire('input', { target: conv1.editor });
   ctrl.flushPendingDraft();
-  const enterEv2 = { key: 'Enter', target: conv1.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const enterEv2 = {
+    key: 'Enter',
+    target: conv1.editor,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   doc.fire('keydown', enterEv2);
   enterEv2.preventDefault();
   conv1.editor.textContent = '';
   doc.fire('input', { target: conv1.editor });
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
   assert.equal(disk.has(uuid1), false);
 
   conv1.view.remove();
   routeScope = '';
   const home2 = mountHomeEditor('Send (Enter)');
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 30));
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-alpha');
-  assert.equal(ctrl.getStatus().bannerVisible, false, 'Clicking New Chat after multi-turn chat must show 0 stale Turn-1 recovery banners');
+  assert.equal(
+    ctrl.getStatus().bannerVisible,
+    false,
+    'Clicking New Chat after multi-turn chat must show 0 stale Turn-1 recovery banners'
+  );
 
   home2.editor.textContent = 'Second new chat via Send button';
   doc.fire('input', { target: home2.editor });
@@ -3738,8 +5005,12 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
   ctrl.syncScope();
   const conv2 = mountConversationEditor(uuid2);
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 90));
-  assert.equal(disk.has('draft:new:proj-alpha'), false, 'pendingDraftPayload must NEVER flush after route-confirmed Send button submit');
+  await new Promise((r) => setTimeout(r, 90));
+  assert.equal(
+    disk.has('draft:new:proj-alpha'),
+    false,
+    'pendingDraftPayload must NEVER flush after route-confirmed Send button submit'
+  );
   conv2.view.remove();
 
   routeScope = '';
@@ -3753,8 +5024,12 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
   routeScope = uuid1;
   const conv3 = mountConversationEditor(uuid1);
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(disk.has('draft:new:proj-alpha'), false, 'capture-phase submit event must confirm new-chat send');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    disk.has('draft:new:proj-alpha'),
+    false,
+    'capture-phase submit event must confirm new-chat send'
+  );
   conv3.view.remove();
 
   routeScope = '';
@@ -3770,12 +5045,16 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
   routeScope = uuid2;
   const conv4 = mountConversationEditor(uuid2);
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
-  assert.equal(disk.get('draft:new:proj-alpha')?.text, 'Blocked while disabled', 'disabled send button must not confirm send');
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(
+    disk.get('draft:new:proj-alpha')?.text,
+    'Blocked while disabled',
+    'disabled send button must not confirm send'
+  );
   conv4.view.remove();
 });
 
-test('Track 3 Bug A negative guard: clicking sidebar conversation link preserves unsent draft:new:* and flushes via outgoing prevEditor', async t => {
+test('Track 3 Bug A negative guard: clicking sidebar conversation link preserves unsent draft:new:* and flushes via outgoing prevEditor', async (t) => {
   const existingUuid = '22222222-3333-4444-8555-666666666666';
   const disk = new Map();
   const { doc, win, makeEl } = createMiniDom();
@@ -3800,11 +5079,18 @@ test('Track 3 Bug A negative guard: clicking sidebar conversation link preserves
     storage,
     debounceMs: 500,
     enableScopePoll: false,
-    getScopeKey: ed => ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || routeScope,
+    getScopeKey: (ed) =>
+      ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || routeScope,
     getProjectId: () => 'proj-beta',
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { disk.delete(k); return { ok: true }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      disk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      disk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => ctrl.dispose());
   ctrl.start();
@@ -3817,7 +5103,10 @@ test('Track 3 Bug A negative guard: clicking sidebar conversation link preserves
   doc.fire('pointerdown', { target: sidebarLink });
   sidebarLink.click();
 
-  const convView = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': existingUuid });
+  const convView = makeEl('div', {
+    'data-testid': 'conversation-view',
+    'data-cascade-id': existingUuid
+  });
   const convComposer = makeEl('div', { class: 'surface-composer' });
   const convEditor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   convComposer.appendChild(convEditor);
@@ -3828,12 +5117,18 @@ test('Track 3 Bug A negative guard: clicking sidebar conversation link preserves
   routeScope = existingUuid;
 
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
 
-  assert.equal(disk.get('draft:new:proj-beta')?.text, 'Unsent new chat draft before switching sidebar',
-    'switching chats via sidebar link must preserve draft:new:* and flush outgoing prevEditor text');
-  assert.equal(JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}')['draft:new:proj-beta']?.text,
-    'Unsent new chat draft before switching sidebar');
+  assert.equal(
+    disk.get('draft:new:proj-beta')?.text,
+    'Unsent new chat draft before switching sidebar',
+    'switching chats via sidebar link must preserve draft:new:* and flush outgoing prevEditor text'
+  );
+  assert.equal(
+    JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}')['draft:new:proj-beta']
+      ?.text,
+    'Unsent new chat draft before switching sidebar'
+  );
 
   convView.remove();
   const homeBack = makeEl('div', { class: 'agy-home' });
@@ -3845,11 +5140,15 @@ test('Track 3 Bug A negative guard: clicking sidebar conversation link preserves
   doc.activeElement = backEditor;
   routeScope = '';
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
-  assert.equal(ctrl.getStatus().bannerVisible, true, 'returning to New Chat must offer preserved unsent draft');
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(
+    ctrl.getStatus().bannerVisible,
+    true,
+    'returning to New Chat must offer preserved unsent draft'
+  );
 });
 
-test('Track 3 Bug B: rejected >20MB video mounts 0 chips -> 0 IPC uploads, 0 toasts, 0 phantom drafts, 0 recovery banners; partial batch backs up ONLY host-accepted files', async t => {
+test('Track 3 Bug B: rejected >20MB video mounts 0 chips -> 0 IPC uploads, 0 toasts, 0 phantom drafts, 0 recovery banners; partial batch backs up ONLY host-accepted files', async (t) => {
   const ipcCalls = [];
   const toasts = [];
   const disk = new Map();
@@ -3860,26 +5159,37 @@ test('Track 3 Bug B: rejected >20MB video mounts 0 chips -> 0 IPC uploads, 0 toa
     policy: { includeAttachments: true, maxMiB: 256 },
     fileAcceptWaitMs: 70,
     fileAcceptSettleMs: 15,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
     saveDraftRemote: async (k, text, updatedAt) => {
       const prev = disk.get(k);
       disk.set(k, { text, updatedAt, ...(prev?.files?.length ? { files: prev.files } : {}) });
       return { ok: true };
     },
-    deleteDraftRemote: async k => { disk.delete(k); return { ok: true }; },
-    fileAction: async req => {
+    deleteDraftRemote: async (k) => {
+      disk.delete(k);
+      return { ok: true };
+    },
+    fileAction: async (req) => {
       ipcCalls.push(req);
       if (req.action === 'attach') {
         const id = (++fileSeq).toString(16).padStart(32, '0');
-        const prev = disk.get(req.scopeKey) || { text: req.text || '', updatedAt: req.updatedAt, files: [] };
-        const files = [...(prev.files || []), { id, name: req.name, size: req.size, type: 'image/png' }];
+        const prev = disk.get(req.scopeKey) || {
+          text: req.text || '',
+          updatedAt: req.updatedAt,
+          files: []
+        };
+        const files = [
+          ...(prev.files || []),
+          { id, name: req.name, size: req.size, type: 'image/png' }
+        ];
         disk.set(req.scopeKey, { text: req.text ?? prev.text, updatedAt: req.updatedAt, files });
         return { ok: true, files };
       }
       if (req.action === 'forgetAttachments') {
         const prev = disk.get(req.scopeKey);
-        const remaining = (prev?.files || []).filter(f => f.id !== req.id);
-        if (prev?.text?.trim() || remaining.length) disk.set(req.scopeKey, { ...prev, files: remaining });
+        const remaining = (prev?.files || []).filter((f) => f.id !== req.id);
+        if (prev?.text?.trim() || remaining.length)
+          disk.set(req.scopeKey, { ...prev, files: remaining });
         else disk.delete(req.scopeKey);
         return { ok: true, files: remaining };
       }
@@ -3890,7 +5200,7 @@ test('Track 3 Bug B: rejected >20MB video mounts 0 chips -> 0 IPC uploads, 0 toa
 
   const composer = editor.parentElement;
   const fileInput = makeEl('input', { type: 'file', multiple: 'true' });
-  fileInput.matches = sel => String(sel || '').includes('input[type="file"]');
+  fileInput.matches = (sel) => String(sel || '').includes('input[type="file"]');
   composer.appendChild(fileInput);
   ctrl.start();
 
@@ -3898,12 +5208,16 @@ test('Track 3 Bug B: rejected >20MB video mounts 0 chips -> 0 IPC uploads, 0 toa
     name: 'recording-25mb.mp4',
     size: 25 * 1024 * 1024,
     type: 'video/mp4',
-    arrayBuffer: async () => { throw new Error('must never read rejected video'); },
-    slice: () => { throw new Error('must never slice rejected video'); }
+    arrayBuffer: async () => {
+      throw new Error('must never read rejected video');
+    },
+    slice: () => {
+      throw new Error('must never slice rejected video');
+    }
   };
   fileInput.files = [bigVideo];
   doc.fire('change', { target: fileInput, isTrusted: true });
-  await new Promise(r => setTimeout(r, 110));
+  await new Promise((r) => setTimeout(r, 110));
 
   assert.equal(ipcCalls.length, 0, 'rejected >20MB video must trigger 0 IPC uploads');
   assert.equal(toasts.length, 0, 'rejected >20MB video must trigger 0 fileSkipped toasts');
@@ -3912,13 +5226,21 @@ test('Track 3 Bug B: rejected >20MB video mounts 0 chips -> 0 IPC uploads, 0 toa
   doc.fire('focusin', { target: editor });
   ctrl.syncScope({ editorEl: editor });
   await ctrl.checkRecovery();
-  assert.equal(ctrl.getStatus().bannerVisible, false, 'rejected >20MB video must never trigger a recovery banner');
+  assert.equal(
+    ctrl.getStatus().bannerVisible,
+    false,
+    'rejected >20MB video must never trigger a recovery banner'
+  );
 
   type('keep existing note');
   ctrl.flushPendingDraft();
   doc.fire('drop', { target: editor, isTrusted: true, dataTransfer: { files: [bigVideo] } });
-  await new Promise(r => setTimeout(r, 110));
-  assert.equal(ipcCalls.length, 0, 'rejected drop in non-empty composer must trigger 0 IPC uploads');
+  await new Promise((r) => setTimeout(r, 110));
+  assert.equal(
+    ipcCalls.length,
+    0,
+    'rejected drop in non-empty composer must trigger 0 IPC uploads'
+  );
   assert.equal(toasts.length, 0, 'rejected drop must trigger 0 error toasts');
   assert.equal(disk.get('a')?.text, 'keep existing note');
   assert.equal(disk.get('a')?.files, undefined);
@@ -3929,15 +5251,26 @@ test('Track 3 Bug B: rejected >20MB video mounts 0 chips -> 0 IPC uploads, 0 toa
     type: 'image/png',
     arrayBuffer: async () => new Uint8Array(1024 * 1024).buffer
   };
-  doc.fire('drop', { target: editor, isTrusted: true, dataTransfer: { files: [validImg, bigVideo] } });
+  doc.fire('drop', {
+    target: editor,
+    isTrusted: true,
+    dataTransfer: { files: [validImg, bigVideo] }
+  });
   const acceptedChip = makeEl('div', { 'data-testid': 'input-attachment' });
   acceptedChip.textContent = 'shot.png';
   composer.appendChild(acceptedChip);
-  await new Promise(r => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 60));
 
-  assert.deepEqual(ipcCalls.map(c => [c.action, c.name]), [['attach', 'shot.png']],
-    'partial batch must upload ONLY host-accepted shot.png and never big.mp4');
-  assert.equal(toasts.length, 0, 'partial batch must not emit fileSkipped toast for host-rejected video');
+  assert.deepEqual(
+    ipcCalls.map((c) => [c.action, c.name]),
+    [['attach', 'shot.png']],
+    'partial batch must upload ONLY host-accepted shot.png and never big.mp4'
+  );
+  assert.equal(
+    toasts.length,
+    0,
+    'partial batch must not emit fileSkipped toast for host-rejected video'
+  );
 
   ipcCalls.length = 0;
   const secondImg = {
@@ -3946,16 +5279,23 @@ test('Track 3 Bug B: rejected >20MB video mounts 0 chips -> 0 IPC uploads, 0 toa
     type: 'image/jpeg',
     arrayBuffer: async () => new Uint8Array(512).buffer
   };
-  doc.fire('drop', { target: editor, isTrusted: true, dataTransfer: { files: [bigVideo, secondImg] } });
+  doc.fire('drop', {
+    target: editor,
+    isTrusted: true,
+    dataTransfer: { files: [bigVideo, secondImg] }
+  });
   const unnamedChip = makeEl('div', { class: 'composer-attachment' });
   unnamedChip.appendChild(makeEl('img', { alt: 'preview' }));
   composer.appendChild(unnamedChip);
-  await new Promise(r => setTimeout(r, 60));
-  assert.deepEqual(ipcCalls.map(c => [c.action, c.name]), [['attach', 'thumb.jpg']],
-    'unlabeled image chip in partial batch must match valid image and exclude >20 MiB video');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(
+    ipcCalls.map((c) => [c.action, c.name]),
+    [['attach', 'thumb.jpg']],
+    'unlabeled image chip in partial batch must match valid image and exclude >20 MiB video'
+  );
 });
 
-test('Track 3 Bug B post-upload rollback, same-conversation image-only Enter send & reattachFiles chip verification', async t => {
+test('Track 3 Bug B post-upload rollback, same-conversation image-only Enter send & reattachFiles chip verification', async (t) => {
   const actions = [];
   const toasts = [];
   const disk = new Map();
@@ -3963,9 +5303,17 @@ test('Track 3 Bug B post-upload rollback, same-conversation image-only Enter sen
   let observerCallbacks = [];
 
   class MockMutationObserver {
-    constructor(cb) { this.cb = cb; this.target = null; }
-    observe(target) { this.target = target; observerCallbacks.push(this); }
-    disconnect() { observerCallbacks = observerCallbacks.filter(x => x !== this); }
+    constructor(cb) {
+      this.cb = cb;
+      this.target = null;
+    }
+    observe(target) {
+      this.target = target;
+      observerCallbacks.push(this);
+    }
+    disconnect() {
+      observerCallbacks = observerCallbacks.filter((x) => x !== this);
+    }
   }
   const triggerObservers = (target) => {
     for (const obs of [...observerCallbacks]) {
@@ -3978,17 +5326,23 @@ test('Track 3 Bug B post-upload rollback, same-conversation image-only Enter sen
     policy: { includeAttachments: true, maxMiB: 256 },
     fileAcceptWaitMs: 60,
     fileAcceptSettleMs: 10,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
     saveDraftRemote: async (k, text, updatedAt) => {
       disk.set(k, { text, updatedAt, ...(disk.get(k)?.files ? { files: disk.get(k).files } : {}) });
       return { ok: true };
     },
-    deleteDraftRemote: async k => { actions.push(['delete', k]); disk.delete(k); return { ok: true }; },
-    fileAction: async req => {
+    deleteDraftRemote: async (k) => {
+      actions.push(['delete', k]);
+      disk.delete(k);
+      return { ok: true };
+    },
+    fileAction: async (req) => {
       actions.push([req.action, req.name || req.id || '']);
       if (req.action === 'attach') {
         if (releaseUpload === 'defer') {
-          await new Promise(resolve => { releaseUpload = resolve; });
+          await new Promise((resolve) => {
+            releaseUpload = resolve;
+          });
         }
         const id = (req.name === 'transient.png' ? '1' : '2').repeat(32);
         const files = [{ id, name: req.name, size: req.size, type: 'image/png' }];
@@ -3997,13 +5351,21 @@ test('Track 3 Bug B post-upload rollback, same-conversation image-only Enter sen
       }
       if (req.action === 'forgetAttachments') {
         const prev = disk.get(req.scopeKey);
-        const remaining = (prev?.files || []).filter(f => f.id !== req.id);
-        if (prev?.text?.trim() || remaining.length) disk.set(req.scopeKey, { ...prev, files: remaining });
+        const remaining = (prev?.files || []).filter((f) => f.id !== req.id);
+        if (prev?.text?.trim() || remaining.length)
+          disk.set(req.scopeKey, { ...prev, files: remaining });
         else disk.delete(req.scopeKey);
         return { ok: true, files: remaining };
       }
       if (req.action === 'readAttachment') {
-        return { ok: true, id: req.id, name: 'photo.png', size: 4, offset: 0, data: new Uint8Array([1, 2, 3, 4]) };
+        return {
+          ok: true,
+          id: req.id,
+          name: 'photo.png',
+          size: 4,
+          offset: 0,
+          data: new Uint8Array([1, 2, 3, 4])
+        };
       }
       return { ok: true };
     },
@@ -4014,40 +5376,63 @@ test('Track 3 Bug B post-upload rollback, same-conversation image-only Enter sen
   ctrl.start();
 
   releaseUpload = 'defer';
-  const f1 = { name: 'transient.png', size: 16, type: 'image/png', arrayBuffer: async () => new Uint8Array(16).buffer };
+  const f1 = {
+    name: 'transient.png',
+    size: 16,
+    type: 'image/png',
+    arrayBuffer: async () => new Uint8Array(16).buffer
+  };
   doc.fire('drop', { target: editor, isTrusted: true, dataTransfer: { files: [f1] } });
   const chip1 = makeEl('div', { 'data-testid': 'input-attachment' });
   chip1.textContent = 'transient.png';
   composer.appendChild(chip1);
   triggerObservers(composer);
-  await new Promise(r => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 30));
   assert.equal(typeof releaseUpload, 'function', 'upload should be in flight');
 
   chip1.remove();
   releaseUpload();
   releaseUpload = null;
-  await new Promise(r => setTimeout(r, 30));
-  assert.ok(actions.some(([a, id]) => a === 'forgetAttachments' && id === '1'.repeat(32)),
-    'removing chip during in-flight upload must automatically rollback via forgetAttachments');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(
+    actions.some(([a, id]) => a === 'forgetAttachments' && id === '1'.repeat(32)),
+    'removing chip during in-flight upload must automatically rollback via forgetAttachments'
+  );
   assert.equal(disk.has('a'), false, 'rolled back attachment-only draft must leave no disk entry');
 
   actions.length = 0;
-  const f2 = { name: 'image-only.png', size: 16, type: 'image/png', arrayBuffer: async () => new Uint8Array(16).buffer };
+  const f2 = {
+    name: 'image-only.png',
+    size: 16,
+    type: 'image/png',
+    arrayBuffer: async () => new Uint8Array(16).buffer
+  };
   doc.fire('drop', { target: editor, isTrusted: true, dataTransfer: { files: [f2] } });
   const chip2 = makeEl('div', { 'data-testid': 'chat-composer-attachment' });
   chip2.textContent = 'image-only.png';
   composer.appendChild(chip2);
   triggerObservers(composer);
-  await new Promise(r => setTimeout(r, 40));
+  await new Promise((r) => setTimeout(r, 40));
   assert.equal(disk.get('a')?.files?.length, 1);
 
-  const enterEv = { key: 'Enter', target: editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  const enterEv = {
+    key: 'Enter',
+    target: editor,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  };
   doc.fire('keydown', enterEv);
   enterEv.preventDefault();
   chip2.remove();
   triggerObservers(composer);
-  await new Promise(r => setTimeout(r, 25));
-  assert.equal(disk.has('a'), false, 'same-conversation image-only Enter send must delete draft when chip disappears');
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(
+    disk.has('a'),
+    false,
+    'same-conversation image-only Enter send must delete draft when chip disappears'
+  );
   assert.ok(actions.some(([a, k]) => a === 'delete' && k === 'a'));
 
   actions.length = 0;
@@ -4055,79 +5440,140 @@ test('Track 3 Bug B post-upload rollback, same-conversation image-only Enter sen
   const fileInput = makeEl('input', { type: 'file', multiple: 'true' });
   fileInput.multiple = true;
   fileInput.files = [];
-  fileInput.matches = sel => String(sel || '').includes('input[type="file"]');
+  fileInput.matches = (sel) => String(sel || '').includes('input[type="file"]');
   composer.appendChild(fileInput);
   win.DataTransfer = class {
-    constructor() { this._files = []; this.items = { add: f => this._files.push(f) }; }
-    get files() { return this._files; }
+    constructor() {
+      this._files = [];
+      this.items = { add: (f) => this._files.push(f) };
+    }
+    get files() {
+      return this._files;
+    }
   };
-  win.Blob = class { constructor(parts) { this.parts = parts; } };
-  win.File = class { constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type || ''; } };
-  win.Event = class { constructor(type, opts) { this.type = type; this.bubbles = Boolean(opts?.bubbles); } };
+  win.Blob = class {
+    constructor(parts) {
+      this.parts = parts;
+    }
+  };
+  win.File = class {
+    constructor(parts, name, opts) {
+      this.parts = parts;
+      this.name = name;
+      this.type = opts?.type || '';
+    }
+  };
+  win.Event = class {
+    constructor(type, opts) {
+      this.type = type;
+      this.bubbles = Boolean(opts?.bubbles);
+    }
+  };
 
-  disk.set('a', { text: '', updatedAt: Date.now() - 1000, files: [{ id: 'f'.repeat(32), name: 'photo.png', size: 4, type: 'image/png' }] });
+  disk.set('a', {
+    text: '',
+    updatedAt: Date.now() - 1000,
+    files: [{ id: 'f'.repeat(32), name: 'photo.png', size: 4, type: 'image/png' }]
+  });
   await ctrl.checkRecovery();
   assert.equal(ctrl.getStatus().bannerVisible, true);
 
   const origCreateEl = doc.createElement;
-  doc.createElement = tag => {
+  doc.createElement = (tag) => {
     const el = origCreateEl(tag);
     el.classList = { add() {}, remove() {} };
-    el.append = (...nodes) => { for (const n of nodes) if (typeof n === 'object') el.appendChild(n); };
+    el.append = (...nodes) => {
+      for (const n of nodes) if (typeof n === 'object') el.appendChild(n);
+    };
     if (String(tag).toLowerCase() === 'dialog') {
       el.open = false;
-      el.showModal = () => { el.open = true; };
-      el.close = () => { el.open = false; el.dispatchEvent({ type: 'close' }); };
+      el.showModal = () => {
+        el.open = true;
+      };
+      el.close = () => {
+        el.open = false;
+        el.dispatchEvent({ type: 'close' });
+      };
     }
     return el;
   };
 
-  const restoreBtn = ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]');
+  const restoreBtn = ctrl
+    .getBannerHost()
+    .shadowRoot.querySelector('[data-testid="ag-composer-draft-restore"]');
   restoreBtn.click();
   const dialog = ctrl.getBannerHost().shadowRoot.querySelector('dialog');
   assert.ok(dialog && dialog.open);
   const confirmBtn = dialog.querySelector('[data-testid="ag-cd-files-confirm"]');
   confirmBtn.dispatchEvent({ type: 'click', isTrusted: true });
-  await new Promise(r => setTimeout(r, 110));
-  assert.ok(toasts.some(x => x.tone === 'err'), 'reattachFiles must emit fileFailed error toast when host mounts 0 chips');
-  assert.ok(!toasts.some(x => x.tone === 'info' && /核对|Check/i.test(x.msg)), 'must not emit fileCheck success toast when 0 chips mounted');
+  await new Promise((r) => setTimeout(r, 110));
+  assert.ok(
+    toasts.some((x) => x.tone === 'err'),
+    'reattachFiles must emit fileFailed error toast when host mounts 0 chips'
+  );
+  assert.ok(
+    !toasts.some((x) => x.tone === 'info' && /核对|Check/i.test(x.msg)),
+    'must not emit fileCheck success toast when 0 chips mounted'
+  );
 });
 
-test('Track 3 backend: single-chunk attach concurrent with typing preserves newer text & truncated flag without stale error', t => {
+test('Track 3 backend: single-chunk attach concurrent with typing preserves newer text & truncated flag without stale error', (t) => {
   const { agDir } = isolatedDraftStore(t);
-  collector.savePluginSettings({
-    composerDraftPersistenceEnabled: true,
-    uiPreferences: { composerDraftPolicy: { includeAttachments: true, maxMiB: 64 } }
-  }, { agDir });
+  collector.savePluginSettings(
+    {
+      composerDraftPersistenceEnabled: true,
+      uiPreferences: { composerDraftPolicy: { includeAttachments: true, maxMiB: 64 } }
+    },
+    { agDir }
+  );
   const scopeKey = 'conv-single-attach-race';
   const t0 = Date.now() - 4000;
 
-  assert.equal(collector.handleComposerDraftsAction({
-    action: 'save',
-    scopeKey,
-    text: 'initial prompt',
-    updatedAt: t0
-  }, { agDir }).ok, true);
+  assert.equal(
+    collector.handleComposerDraftsAction(
+      {
+        action: 'save',
+        scopeKey,
+        text: 'initial prompt',
+        updatedAt: t0
+      },
+      { agDir }
+    ).ok,
+    true
+  );
 
-  assert.equal(collector.handleComposerDraftsAction({
-    action: 'save',
-    scopeKey,
-    text: 'newer concurrent text typed while reading image',
-    updatedAt: t0 + 500,
-    truncated: true
-  }, { agDir }).ok, true);
+  assert.equal(
+    collector.handleComposerDraftsAction(
+      {
+        action: 'save',
+        scopeKey,
+        text: 'newer concurrent text typed while reading image',
+        updatedAt: t0 + 500,
+        truncated: true
+      },
+      { agDir }
+    ).ok,
+    true
+  );
 
-  const attached = collector.handleComposerDraftFile({
-    action: 'attach',
-    scopeKey,
-    name: 'screen.png',
-    text: 'initial prompt',
-    updatedAt: t0,
-    truncated: false,
-    data: new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
-  }, { agDir });
+  const attached = collector.handleComposerDraftFile(
+    {
+      action: 'attach',
+      scopeKey,
+      name: 'screen.png',
+      text: 'initial prompt',
+      updatedAt: t0,
+      truncated: false,
+      data: new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+    },
+    { agDir }
+  );
 
-  assert.equal(attached.ok, true, `single-chunk attach must not fail with stale: ${JSON.stringify(attached)}`);
+  assert.equal(
+    attached.ok,
+    true,
+    `single-chunk attach must not fail with stale: ${JSON.stringify(attached)}`
+  );
   assert.equal(attached.files.length, 1);
   const after = collector.handleComposerDraftsAction({ action: 'get', scopeKey }, { agDir });
   assert.equal(after.draft.text, 'newer concurrent text typed while reading image');
@@ -4135,105 +5581,163 @@ test('Track 3 backend: single-chunk attach concurrent with typing preserves newe
   assert.equal(after.draft.files.length, 1);
 });
 
-test('Track 3 split-pane & projectId stability: focus-on-body guard prevents activeEditor churn and main.js keeps stable projectId + isolates split _new pane', async t => {
+test('Track 3 split-pane & projectId stability: focus-on-body guard prevents activeEditor churn and main.js keeps stable projectId + isolates split _new pane', async (t) => {
   const getCalls = [];
-  const { doc, editor: paneA, pane, ctrl } = draftFixture(t, {
+  const {
+    doc,
+    editor: paneA,
+    pane,
+    ctrl
+  } = draftFixture(t, {
     storage: undefined,
-    getDraftRemote: async k => { getCalls.push(k); return { ok: true, draft: null }; }
+    getDraftRemote: async (k) => {
+      getCalls.push(k);
+      return { ok: true, draft: null };
+    }
   });
   const paneB = pane('b');
   doc.activeElement = paneB;
   ctrl.start();
-  await new Promise(r => setTimeout(r, 15));
+  await new Promise((r) => setTimeout(r, 15));
   assert.equal(ctrl.getStatus().activeScopeKey, 'b');
   const callsBefore = getCalls.length;
 
   doc.activeElement = doc.body;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 15));
-  assert.equal(ctrl.getStatus().activeScopeKey, 'b', 'syncScope must not churn activeEditor to paneA when focus drops to doc.body');
-  assert.equal(getCalls.length, callsBefore, 'syncScope must not reset recoverySettledScope and trigger duplicate remote fetch');
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(
+    ctrl.getStatus().activeScopeKey,
+    'b',
+    'syncScope must not churn activeEditor to paneA when focus drops to doc.body'
+  );
+  assert.equal(
+    getCalls.length,
+    callsBefore,
+    'syncScope must not reset recoverySettledScope and trigger duplicate remote fetch'
+  );
 
   doc.activeElement = paneA;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 15));
+  await new Promise((r) => setTimeout(r, 15));
   assert.equal(ctrl.getStatus().activeScopeKey, 'a');
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.equal(mainSrc.includes('lastKnownComposerDraftProjectId'), false, 'sticky lastKnownComposerDraftProjectId must be removed');
-  assert.equal(mainSrc.includes('state?.scan?.session?.workspaceId'), false, 'non-existent state.scan.session.workspaceId fallback must be removed');
-  assert.equal(mainSrc.includes('state?.scan?.session?.projectId'), false, 'non-existent state.scan.session.projectId fallback must be removed');
-  assert.equal(mainSrc.includes('state?.scan?.workspacePath'), false, 'non-existent state.scan.workspacePath fallback must be removed');
-  assert.equal(mainSrc.includes('state?.scan?.projectPath'), false, 'non-existent state.scan.projectPath fallback must be removed');
+  assert.equal(
+    mainSrc.includes('lastKnownComposerDraftProjectId'),
+    false,
+    'sticky lastKnownComposerDraftProjectId must be removed'
+  );
+  assert.equal(
+    mainSrc.includes('state?.scan?.session?.workspaceId'),
+    false,
+    'non-existent state.scan.session.workspaceId fallback must be removed'
+  );
+  assert.equal(
+    mainSrc.includes('state?.scan?.session?.projectId'),
+    false,
+    'non-existent state.scan.session.projectId fallback must be removed'
+  );
+  assert.equal(
+    mainSrc.includes('state?.scan?.workspacePath'),
+    false,
+    'non-existent state.scan.workspacePath fallback must be removed'
+  );
+  assert.equal(
+    mainSrc.includes('state?.scan?.projectPath'),
+    false,
+    'non-existent state.scan.projectPath fallback must be removed'
+  );
   assert.match(mainSrc, /resolveHomeProjectScope/);
   assert.match(mainSrc, /getFirstUserMessage/);
   assert.match(mainSrc, /reconcileFromHostScan/);
   assert.match(mainSrc, /liveLayout\?\.focusedIsBlankPane/);
   assert.match(mainSrc, /liveLayout\?\.hasBlankSplitPane/);
-  assert.match(mainSrc, /codeBlockCollapseCtrl\?\.notifyRouteChange\?\.\(\);\s*\}\s*catch\s*\{\s*\}\s*\r?\n\s*try\s*\{\s*composerDraftsCtrl\?\.syncScope\?\.\(\);/);
+  assert.match(
+    mainSrc,
+    /codeBlockCollapseCtrl\?\.notifyRouteChange\?\.\(\);\s*\}\s*catch\s*\{\s*\}\s*\r?\n\s*try\s*\{\s*composerDraftsCtrl\?\.syncScope\?\.\(\);/
+  );
 });
 
-test('Track 3 built renderer Chromium E2E: Lexical Enter home->/c/<uuid> immediate delete, rejected >20MB video zero-upload, stable projectId & split _new isolation', { timeout: 60000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const bigVideoPath = path.join(bridgeProfile.homeDir, 'rejected-25mb.mp4');
-  fs.writeFileSync(bigVideoPath, Buffer.from([0, 0, 0, 24]));
-  fs.truncateSync(bigVideoPath, 25 * 1024 * 1024);
+test(
+  'Track 3 built renderer Chromium E2E: Lexical Enter home->/c/<uuid> immediate delete, rejected >20MB video zero-upload, stable projectId & split _new isolation',
+  { timeout: 60000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const bigVideoPath = path.join(bridgeProfile.homeDir, 'rejected-25mb.mp4');
+    fs.writeFileSync(bigVideoPath, Buffer.from([0, 0, 0, 24]));
+    fs.truncateSync(bigVideoPath, 25 * 1024 * 1024);
 
-  const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
-    history.replaceState(null, '', '/?project=ws-stable');
-    const api = window.contextMeterAPI;
-    const get = api.getSettings;
-    api.getSettings = async () => ({
-      ...await get(),
-      composerDraftPersistenceEnabled: true,
-      composerDraftPolicy: { includeAttachments: true, maxMiB: 256, autoSaveSeconds: 5 }
+    const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
+      history.replaceState(null, '', '/?project=ws-stable');
+      const api = window.contextMeterAPI;
+      const get = api.getSettings;
+      api.getSettings = async () => ({
+        ...(await get()),
+        composerDraftPersistenceEnabled: true,
+        composerDraftPolicy: { includeAttachments: true, maxMiB: 256, autoSaveSeconds: 5 }
+      });
+      window.__t3Drafts = {};
+      window.__t3Ops = [];
+      api.composerDrafts = async (p) => {
+        window.__t3Ops.push({ action: p.action, scopeKey: p.scopeKey, name: p.name || '' });
+        if (p.action === 'get') return { ok: true, draft: window.__t3Drafts[p.scopeKey] || null };
+        if (p.action === 'save') {
+          window.__t3Drafts[p.scopeKey] = { text: p.text, updatedAt: p.updatedAt || Date.now() };
+          return { ok: true, saved: true };
+        }
+        if (p.action === 'delete') {
+          delete window.__t3Drafts[p.scopeKey];
+          return { ok: true, deleted: true };
+        }
+        return { ok: true };
+      };
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="t3Home" class="agy-home"><div class="surface-composer" style="position:fixed;bottom:40px;left:40px;width:520px;">' +
+          '<div id="t3HomeEd" contenteditable="true" data-lexical-editor="true" role="textbox" style="min-height:40px"></div>' +
+          '<input id="t3FileInput" type="file" multiple hidden></div></div>'
+      );
+      t3HomeEd.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) e.preventDefault();
+      });
+      t3FileInput.addEventListener('change', () => {});
     });
-    window.__t3Drafts = {};
-    window.__t3Ops = [];
-    api.composerDrafts = async p => {
-      window.__t3Ops.push({ action: p.action, scopeKey: p.scopeKey, name: p.name || '' });
-      if (p.action === 'get') return { ok: true, draft: window.__t3Drafts[p.scopeKey] || null };
-      if (p.action === 'save') {
-        window.__t3Drafts[p.scopeKey] = { text: p.text, updatedAt: p.updatedAt || Date.now() };
-        return { ok: true, saved: true };
-      }
-      if (p.action === 'delete') {
-        delete window.__t3Drafts[p.scopeKey];
-        return { ok: true, deleted: true };
-      }
-      return { ok: true };
-    };
-    document.body.insertAdjacentHTML('beforeend',
-      '<div id="t3Home" class="agy-home"><div class="surface-composer" style="position:fixed;bottom:40px;left:40px;width:520px;">'
-      + '<div id="t3HomeEd" contenteditable="true" data-lexical-editor="true" role="textbox" style="min-height:40px"></div>'
-      + '<input id="t3FileInput" type="file" multiple hidden></div></div>');
-    t3HomeEd.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) e.preventDefault();
+    if (!page) return;
+    const { evaluate, waitFor, cdp } = page;
+    await waitFor(
+      'typeof window.__AGContextMeter !== "undefined" && window.__t3Ops.some(o => o.action === "get")'
+    );
+
+    const docNode = await cdp.send('DOM.getDocument', { depth: 0 });
+    const inputNode = await cdp.send('DOM.querySelector', {
+      nodeId: docNode.root.nodeId,
+      selector: '#t3FileInput'
     });
-    t3FileInput.addEventListener('change', () => {  });
-  });
-  if (!page) return;
-  const { evaluate, waitFor, cdp } = page;
-  await waitFor('typeof window.__AGContextMeter !== "undefined" && window.__t3Ops.some(o => o.action === "get")');
+    await cdp.send('DOM.setFileInputFiles', { nodeId: inputNode.nodeId, files: [bigVideoPath] });
+    await new Promise((r) => setTimeout(r, 520));
+    const uploadOpsAfterReject = await evaluate(
+      'window.__t3Ops.filter(o => o.action === "attach" || o.action === "beginAttachment").length'
+    );
+    assert.equal(
+      uploadOpsAfterReject,
+      0,
+      'built renderer must make 0 upload IPC calls for host-rejected >20MB video'
+    );
+    assert.equal(
+      await evaluate('Boolean(document.getElementById("ag-composer-drafts-host"))'),
+      false
+    );
 
-  const docNode = await cdp.send('DOM.getDocument', { depth: 0 });
-  const inputNode = await cdp.send('DOM.querySelector', { nodeId: docNode.root.nodeId, selector: '#t3FileInput' });
-  await cdp.send('DOM.setFileInputFiles', { nodeId: inputNode.nodeId, files: [bigVideoPath] });
-  await new Promise(r => setTimeout(r, 520));
-  const uploadOpsAfterReject = await evaluate('window.__t3Ops.filter(o => o.action === "attach" || o.action === "beginAttachment").length');
-  assert.equal(uploadOpsAfterReject, 0, 'built renderer must make 0 upload IPC calls for host-rejected >20MB video');
-  assert.equal(await evaluate('Boolean(document.getElementById("ag-composer-drafts-host"))'), false);
-
-  await evaluate(`
+    await evaluate(`
     t3HomeEd.focus();
     t3HomeEd.textContent = 'Turn 1 message on home';
     t3HomeEd.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'Turn 1 message on home' }));
     true
   `);
-  await waitFor('window.__t3Drafts["draft:new:ws-stable"]?.text === "Turn 1 message on home"');
+    await waitFor('window.__t3Drafts["draft:new:ws-stable"]?.text === "Turn 1 message on home"');
 
-  const uuid = '99999999-8888-4777-8666-555555555555';
-  await evaluate(`
+    const uuid = '99999999-8888-4777-8666-555555555555';
+    await evaluate(`
     t3HomeEd.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     document.getElementById('t3Home').remove();
     history.pushState(null, '', '/c/${uuid}');
@@ -4242,9 +5746,11 @@ test('Track 3 built renderer Chromium E2E: Lexical Enter home->/c/<uuid> immedia
       + '<div id="t3ConvEd" contenteditable="true" data-lexical-editor="true" role="textbox" style="min-height:40px"></div></div></div>');
     true
   `);
-  await waitFor('!window.__t3Drafts["draft:new:ws-stable"] && window.__t3Ops.some(o => o.action === "delete" && o.scopeKey === "draft:new:ws-stable")');
+    await waitFor(
+      '!window.__t3Drafts["draft:new:ws-stable"] && window.__t3Ops.some(o => o.action === "delete" && o.scopeKey === "draft:new:ws-stable")'
+    );
 
-  await evaluate(`
+    await evaluate(`
     history.pushState(null, '', '/c/${uuid}+_new?focused=_new');
     document.body.insertAdjacentHTML('beforeend',
       '<div id="t3BlankPane" data-pane-id="pane-new">'
@@ -4257,23 +5763,40 @@ test('Track 3 built renderer Chromium E2E: Lexical Enter home->/c/<uuid> immedia
     t3BlankEd.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'Draft in blank split pane' }));
     true
   `);
-  await waitFor('window.__t3Drafts["draft:new:outside-of-project"]?.text === "Draft in blank split pane"');
-  assert.equal(await evaluate(`Boolean(window.__t3Drafts["${uuid}"])`), false,
-    'blank split pane _new must never leak draft into the sibling conversation UUID');
-  assert.equal(await evaluate('Boolean(window.__t3Drafts["draft:new:ws-stable"])'), false,
-    'blank split pane with standalone selection must never inherit stale ws-stable project');
-});
+    await waitFor(
+      'window.__t3Drafts["draft:new:outside-of-project"]?.text === "Draft in blank split pane"'
+    );
+    assert.equal(
+      await evaluate(`Boolean(window.__t3Drafts["${uuid}"])`),
+      false,
+      'blank split pane _new must never leak draft into the sibling conversation UUID'
+    );
+    assert.equal(
+      await evaluate('Boolean(window.__t3Drafts["draft:new:ws-stable"])'),
+      false,
+      'blank split pane with standalone selection must never inherit stale ws-stable project'
+    );
+  }
+);
 
-test('Review hardening: multi-attachment rollback targets newest id, React chip re-render never false-rollbacks, and post-Enter continued typing cancels pendingSend', async t => {
+test('Review hardening: multi-attachment rollback targets newest id, React chip re-render never false-rollbacks, and post-Enter continued typing cancels pendingSend', async (t) => {
   const actions = [];
   const disk = new Map();
   let releaseSecondUpload = null;
   let observerCallbacks = [];
 
   class MockMutationObserver {
-    constructor(cb) { this.cb = cb; this.target = null; }
-    observe(target) { this.target = target; observerCallbacks.push(this); }
-    disconnect() { observerCallbacks = observerCallbacks.filter(x => x !== this); }
+    constructor(cb) {
+      this.cb = cb;
+      this.target = null;
+    }
+    observe(target) {
+      this.target = target;
+      observerCallbacks.push(this);
+    }
+    disconnect() {
+      observerCallbacks = observerCallbacks.filter((x) => x !== this);
+    }
   }
   const triggerObservers = (target) => {
     for (const obs of [...observerCallbacks]) {
@@ -4295,28 +5818,42 @@ test('Review hardening: multi-attachment rollback targets newest id, React chip 
     policy: { includeAttachments: true, maxMiB: 256 },
     fileAcceptWaitMs: 60,
     fileAcceptSettleMs: 10,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
     saveDraftRemote: async (k, text, updatedAt) => {
       disk.set(k, { text, updatedAt, ...(disk.get(k)?.files ? { files: disk.get(k).files } : {}) });
       return { ok: true };
     },
-    deleteDraftRemote: async k => { actions.push(['delete', k]); disk.delete(k); return { ok: true }; },
-    fileAction: async req => {
+    deleteDraftRemote: async (k) => {
+      actions.push(['delete', k]);
+      disk.delete(k);
+      return { ok: true };
+    },
+    fileAction: async (req) => {
       actions.push([req.action, req.name || req.id || '']);
       if (req.action === 'attach') {
         if (releaseSecondUpload === 'defer') {
-          await new Promise(resolve => { releaseSecondUpload = resolve; });
+          await new Promise((resolve) => {
+            releaseSecondUpload = resolve;
+          });
         }
         const id = req.name === 'second.png' ? newId : rerenderId;
-        const prev = disk.get(req.scopeKey) || { text: req.text || '', updatedAt: req.updatedAt, files: [] };
-        const files = [...(prev.files || []), { id, name: req.name, size: req.size, type: 'image/png' }];
+        const prev = disk.get(req.scopeKey) || {
+          text: req.text || '',
+          updatedAt: req.updatedAt,
+          files: []
+        };
+        const files = [
+          ...(prev.files || []),
+          { id, name: req.name, size: req.size, type: 'image/png' }
+        ];
         disk.set(req.scopeKey, { text: req.text ?? prev.text, updatedAt: req.updatedAt, files });
         return { ok: true, files };
       }
       if (req.action === 'forgetAttachments') {
         const prev = disk.get(req.scopeKey);
-        const remaining = (prev?.files || []).filter(f => f.id !== req.id);
-        if (prev?.text?.trim() || remaining.length) disk.set(req.scopeKey, { ...prev, files: remaining });
+        const remaining = (prev?.files || []).filter((f) => f.id !== req.id);
+        if (prev?.text?.trim() || remaining.length)
+          disk.set(req.scopeKey, { ...prev, files: remaining });
         else disk.delete(req.scopeKey);
         return { ok: true, files: remaining };
       }
@@ -4332,45 +5869,73 @@ test('Review hardening: multi-attachment rollback targets newest id, React chip 
   ctrl.start();
 
   releaseSecondUpload = 'defer';
-  const fSecond = { name: 'second.png', size: 24, type: 'image/png', arrayBuffer: async () => new Uint8Array(24).buffer };
+  const fSecond = {
+    name: 'second.png',
+    size: 24,
+    type: 'image/png',
+    arrayBuffer: async () => new Uint8Array(24).buffer
+  };
   doc.fire('drop', { target: editor, isTrusted: true, dataTransfer: { files: [fSecond] } });
   const secondChip = makeEl('div', { 'data-testid': 'input-attachment' });
   secondChip.textContent = 'second.png';
   composer.appendChild(secondChip);
   triggerObservers(composer);
-  await new Promise(r => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 30));
   assert.equal(typeof releaseSecondUpload, 'function');
 
   secondChip.remove();
   releaseSecondUpload();
   releaseSecondUpload = null;
-  await new Promise(r => setTimeout(r, 35));
-  assert.ok(actions.some(([a, id]) => a === 'forgetAttachments' && id === newId),
-    'in-flight rollback must target newest uploaded attachment id');
-  assert.ok(!actions.some(([a, id]) => a === 'forgetAttachments' && id === oldId),
-    'in-flight rollback must NEVER delete pre-existing attachment id');
-  assert.deepEqual(disk.get('a')?.files?.map(f => f.id), [oldId]);
+  await new Promise((r) => setTimeout(r, 35));
+  assert.ok(
+    actions.some(([a, id]) => a === 'forgetAttachments' && id === newId),
+    'in-flight rollback must target newest uploaded attachment id'
+  );
+  assert.ok(
+    !actions.some(([a, id]) => a === 'forgetAttachments' && id === oldId),
+    'in-flight rollback must NEVER delete pre-existing attachment id'
+  );
+  assert.deepEqual(
+    disk.get('a')?.files?.map((f) => f.id),
+    [oldId]
+  );
 
   actions.length = 0;
-  const fRerender = { name: 'rerender.png', size: 32, type: 'image/png', arrayBuffer: async () => new Uint8Array(32).buffer };
+  const fRerender = {
+    name: 'rerender.png',
+    size: 32,
+    type: 'image/png',
+    arrayBuffer: async () => new Uint8Array(32).buffer
+  };
   doc.fire('drop', { target: editor, isTrusted: true, dataTransfer: { files: [fRerender] } });
   const placeholderChip = makeEl('div', { 'data-testid': 'input-attachment' });
   placeholderChip.textContent = 'rerender.png';
   composer.appendChild(placeholderChip);
   triggerObservers(composer);
-  await new Promise(r => setTimeout(r, 35));
-  assert.deepEqual(disk.get('a')?.files?.map(f => f.id), [oldId, rerenderId]);
+  await new Promise((r) => setTimeout(r, 35));
+  assert.deepEqual(
+    disk.get('a')?.files?.map((f) => f.id),
+    [oldId, rerenderId]
+  );
 
   placeholderChip.remove();
   const renderedChip = makeEl('div', { 'data-testid': 'input-attachment' });
   renderedChip.textContent = 'rerender.png';
   composer.appendChild(renderedChip);
-  await new Promise(r => setTimeout(r, 260));
-  assert.ok(!actions.some(([a]) => a === 'forgetAttachments'),
-    'React replacing a chip DOM node while chip count matches must not trigger false rollback');
-  assert.deepEqual(disk.get('a')?.files?.map(f => f.id), [oldId, rerenderId]);
-  assert.equal(renderedChip.getAttribute('data-ag-draft-file-id'), rerenderId,
-    'replacement chip node should be rebound to the uploaded file id');
+  await new Promise((r) => setTimeout(r, 260));
+  assert.ok(
+    !actions.some(([a]) => a === 'forgetAttachments'),
+    'React replacing a chip DOM node while chip count matches must not trigger false rollback'
+  );
+  assert.deepEqual(
+    disk.get('a')?.files?.map((f) => f.id),
+    [oldId, rerenderId]
+  );
+  assert.equal(
+    renderedChip.getAttribute('data-ag-draft-file-id'),
+    rerenderId,
+    'replacement chip node should be rebound to the uploaded file id'
+  );
 
   const uuidTarget = '33333333-4444-4555-8666-777777777777';
   const navDisk = new Map();
@@ -4389,11 +5954,18 @@ test('Review hardening: multi-attachment rollback targets newest id, React chip 
     window: win2,
     debounceMs: 500,
     enableScopePoll: false,
-    getScopeKey: ed => ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || route2,
+    getScopeKey: (ed) =>
+      ed?.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || route2,
     getProjectId: () => 'proj-kb',
-    getDraftRemote: async k => ({ ok: true, draft: navDisk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { navDisk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { navDisk.delete(k); return { ok: true }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: navDisk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      navDisk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      navDisk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => ctrl2.dispose());
   ctrl2.start();
@@ -4405,7 +5977,10 @@ test('Review hardening: multi-attachment rollback targets newest id, React chip 
   doc2.fire('input', { target: homeEd });
 
   home.remove();
-  const convView = makeEl2('div', { 'data-testid': 'conversation-view', 'data-cascade-id': uuidTarget });
+  const convView = makeEl2('div', {
+    'data-testid': 'conversation-view',
+    'data-cascade-id': uuidTarget
+  });
   const convComp = makeEl2('div', { class: 'surface-composer' });
   const convEd = makeEl2('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   convComp.appendChild(convEd);
@@ -4414,16 +5989,22 @@ test('Review hardening: multi-attachment rollback targets newest id, React chip 
   doc2.activeElement = convEd;
   route2 = uuidTarget;
   ctrl2.syncScope();
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
 
-  assert.equal(navDisk.get('draft:new:proj-kb')?.text, 'Line 1\nLine 2 still editing',
-    'continued non-empty typing after unsubmitted Enter must cancel pendingSend and preserve draft on keyboard route switch');
+  assert.equal(
+    navDisk.get('draft:new:proj-kb')?.text,
+    'Line 1\nLine 2 still editing',
+    'continued non-empty typing after unsubmitted Enter must cancel pendingSend and preserve draft on keyboard route switch'
+  );
 });
 
-test('L1 authoritative project scope resolution: DOM priority, TanStack Router pendingBuiltLocation/section/JSON unwrap, memory history, transition gate & selector MutationObserver', async t => {
+test('L1 authoritative project scope resolution: DOM priority, TanStack Router pendingBuiltLocation/section/JSON unwrap, memory history, transition gate & selector MutationObserver', async (t) => {
   const { doc, win, makeEl } = createMiniDom();
   const home = makeEl('div', { class: 'agy-home' });
-  const trigger = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'standalone' });
+  const trigger = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'standalone'
+  });
   const composer = makeEl('div', { class: 'surface-composer' });
   const editor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   composer.appendChild(editor);
@@ -4438,23 +6019,46 @@ test('L1 authoritative project scope resolution: DOM priority, TanStack Router p
   );
 
   trigger.setAttribute('data-project-selection', 'magicWorkspace');
-  assert.equal(AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor }).projectId, 'magic-workspace');
+  assert.equal(
+    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor })
+      .projectId,
+    'magic-workspace'
+  );
 
   trigger.setAttribute('data-project-selection', 'none');
-  assert.equal(AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor }).projectId, 'none');
+  assert.equal(
+    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor })
+      .projectId,
+    'none'
+  );
 
   trigger.setAttribute('data-project-selection', 'pseudoProject');
   trigger.textContent = 'Scratch Workspace';
   win.location = { pathname: '/', search: '' };
-  const pseudoRes = AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor });
+  const pseudoRes = AGComposerDrafts.resolveHomeProjectScope({
+    document: doc,
+    window: win,
+    editorEl: editor
+  });
   assert.equal(pseudoRes.pending, false);
   assert.equal(pseudoRes.source, 'dom:pseudoProject');
-  assert.ok(pseudoRes.projectId.startsWith('pseudo'), `expected normalized pseudo key, got ${pseudoRes.projectId}`);
+  assert.ok(
+    pseudoRes.projectId.startsWith('pseudo'),
+    `expected normalized pseudo key, got ${pseudoRes.projectId}`
+  );
 
   trigger.setAttribute('data-project-selection', 'project');
   win.location = { pathname: '/', search: '?project=outside-of-project' };
-  const pendingRes = AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor });
-  assert.equal(pendingRes.pending, true, 'must defer when DOM says project while URL transiently holds outside-of-project');
+  const pendingRes = AGComposerDrafts.resolveHomeProjectScope({
+    document: doc,
+    window: win,
+    editorEl: editor
+  });
+  assert.equal(
+    pendingRes.pending,
+    true,
+    'must defer when DOM says project while URL transiently holds outside-of-project'
+  );
   assert.equal(pendingRes.projectId, '');
 
   win.__TSR_ROUTER__ = {
@@ -4463,7 +6067,11 @@ test('L1 authoritative project scope resolution: DOM priority, TanStack Router p
       pendingBuiltLocation: { pathname: '/', search: { section: '"proj-from-pending"' } }
     }
   };
-  const routerRes = AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor });
+  const routerRes = AGComposerDrafts.resolveHomeProjectScope({
+    document: doc,
+    window: win,
+    editorEl: editor
+  });
   assert.equal(routerRes.pending, false);
   assert.equal(routerRes.projectId, 'proj-from-pending');
 
@@ -4472,26 +6080,40 @@ test('L1 authoritative project scope resolution: DOM priority, TanStack Router p
     pendingBuiltLocation: { pathname: '/c/11111111-2222-4333-8444-555555555555', search: {} }
   };
   assert.equal(
-    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor }).projectId,
+    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor })
+      .projectId,
     'proj-alpha'
   );
 
   delete win.__TSR_ROUTER__;
   win.location = { pathname: '/', search: '?section=%22proj-url-json%22' };
   assert.equal(
-    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor }).projectId,
+    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor })
+      .projectId,
     'proj-url-json'
   );
 
   const disk = new Map([
-    ['draft:new:outside-of-project', { text: 'Stale standalone note', updatedAt: Date.now() - 5000 }],
+    [
+      'draft:new:outside-of-project',
+      { text: 'Stale standalone note', updatedAt: Date.now() - 5000 }
+    ],
     ['draft:new:proj-mem', { text: 'Memory project note', updatedAt: Date.now() - 3000 }]
   ]);
   const observers = [];
   class MockMO {
-    constructor(cb) { this.cb = cb; this.target = null; }
-    observe(target) { this.target = target; observers.push(this); }
-    disconnect() { const i = observers.indexOf(this); if (i >= 0) observers.splice(i, 1); }
+    constructor(cb) {
+      this.cb = cb;
+      this.target = null;
+    }
+    observe(target) {
+      this.target = target;
+      observers.push(this);
+    }
+    disconnect() {
+      const i = observers.indexOf(this);
+      if (i >= 0) observers.splice(i, 1);
+    }
   }
   win.MutationObserver = MockMO;
   win.location = { pathname: '/', search: '' };
@@ -4507,29 +6129,52 @@ test('L1 authoritative project scope resolution: DOM priority, TanStack Router p
     window: win,
     debounceMs: 40,
     enableScopePoll: false,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { disk.delete(k); return { ok: true }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      disk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      disk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => ctrl.dispose());
   ctrl.start();
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(ctrl.getStatus().scopePending, true, 'controller must hold transition gate while mismatched');
-  assert.equal(ctrl.getStatus().bannerVisible, false, 'must NOT pop up outside-of-project draft while data-project-selection="project"');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    ctrl.getStatus().scopePending,
+    true,
+    'controller must hold transition gate while mismatched'
+  );
+  assert.equal(
+    ctrl.getStatus().bannerVisible,
+    false,
+    'must NOT pop up outside-of-project draft while data-project-selection="project"'
+  );
 
   win.__TSR_ROUTER__.state.location = { pathname: '/', search: { project: '"proj-mem"' } };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
   assert.equal(ctrl.getStatus().scopePending, false);
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-mem');
   assert.equal(ctrl.getStatus().bannerVisible, true);
-  assert.ok(ctrl.getBannerHost().shadowRoot.querySelector('[data-testid="ag-composer-draft-preview-box"]').textContent.includes('Memory project note'));
+  assert.ok(
+    ctrl
+      .getBannerHost()
+      .shadowRoot.querySelector('[data-testid="ag-composer-draft-preview-box"]')
+      .textContent.includes('Memory project note')
+  );
 
   const memUuid = '44444444-5555-4666-8777-888888888888';
   win.__TSR_ROUTER__.state.location = { pathname: `/c/${memUuid}`, search: {} };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(ctrl.getStatus().activeScopeKey, memUuid, 'memory history mode must resolve /c/<uuid> from __TSR_ROUTER__');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    ctrl.getStatus().activeScopeKey,
+    memUuid,
+    'memory history mode must resolve /c/<uuid> from __TSR_ROUTER__'
+  );
 
   win.__TSR_ROUTER__.state.location = { pathname: '/', search: { project: 'proj-mem' } };
   ctrl.syncScope();
@@ -4538,11 +6183,15 @@ test('L1 authoritative project scope resolution: DOM priority, TanStack Router p
   for (const obs of [...observers]) {
     obs.cb([{ type: 'attributes', target: trigger, attributeName: 'data-project-selection' }]);
   }
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:outside-of-project', 'project-selector-trigger MutationObserver must immediately resync scope');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    ctrl.getStatus().activeScopeKey,
+    'draft:new:outside-of-project',
+    'project-selector-trigger MutationObserver must immediately resync scope'
+  );
 });
 
-test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons, outside pointerdown, async Lexical clear, rollback preservation & >6s first-turn reconcile', async t => {
+test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons, outside pointerdown, async Lexical clear, rollback preservation & >6s first-turn reconcile', async (t) => {
   const uuidB = 'aaaa0001-1111-4222-8333-444444444444';
   const uuidC = 'bbbb0002-1111-4222-8333-444444444444';
   const uuidLate = 'cccc0003-1111-4222-8333-444444444444';
@@ -4557,7 +6206,10 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
 
   const makeHome = (selection, btnAttrs = { 'data-testid': 'send-button' }) => {
     const home = makeEl('div', { class: 'agy-home' });
-    const trigger = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': selection });
+    const trigger = makeEl('button', {
+      'data-testid': 'project-selector-trigger',
+      'data-project-selection': selection
+    });
     const composer = makeEl('div', { class: 'surface-composer' });
     const editor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
     const btn = makeEl('button', btnAttrs);
@@ -4582,21 +6234,31 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
     debounceMs: 40,
     enableScopePoll: false,
     now: () => fakeNow,
-    getFirstUserMessage: (uuid) => (hostScanFirstMsg && hostScanFirstMsg.uuid === uuid ? hostScanFirstMsg : null),
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { disk.delete(k); return { ok: true }; }
+    getFirstUserMessage: (uuid) =>
+      hostScanFirstMsg && hostScanFirstMsg.uuid === uuid ? hostScanFirstMsg : null,
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      disk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      disk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => ctrl.dispose());
 
-  const homeB = makeHome('project', { 'data-testid': 'chat-composer-stop-and-send', 'aria-label': 'Stop and send' });
+  const homeB = makeHome('project', {
+    'data-testid': 'chat-composer-stop-and-send',
+    'aria-label': 'Stop and send'
+  });
   ctrl.start();
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-A');
 
   homeB.trigger.setAttribute('data-project-selection', 'standalone');
   win.location = { pathname: '/', search: '?project=outside-of-project' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:outside-of-project');
   assert.equal(ctrl.getStatus().bannerVisible, false);
 
@@ -4608,29 +6270,44 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
 
   win.location = { pathname: `/c/${uuidB}`, search: '' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 60));
 
-  assert.equal(disk.has('draft:new:outside-of-project'), false, 'sync pushState before Lexical clear must NEVER reverse-flush prompt back to draft:new:outside-of-project');
+  assert.equal(
+    disk.has('draft:new:outside-of-project'),
+    false,
+    'sync pushState before Lexical clear must NEVER reverse-flush prompt back to draft:new:outside-of-project'
+  );
   assert.equal(ctrl.getStatus().inFlightNewChatSendActive, true);
 
   homeB.editor.textContent = '';
   doc.fire('input', { target: homeB.editor });
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(ctrl.getStatus().inFlightNewChatSendActive, false);
   assert.equal(disk.has('draft:new:outside-of-project'), false);
   homeB.home.remove();
 
-  disk.set('draft:new:outside-of-project', { text: 'Prompt typed and sent in projectless B', updatedAt: fakeNow });
+  disk.set('draft:new:outside-of-project', {
+    text: 'Prompt typed and sent in projectless B',
+    updatedAt: fakeNow
+  });
   win.location = { pathname: '/', search: '?project=outside-of-project' };
   const homeC = makeHome('project', { 'data-testid': 'send-button' });
   doc.fire('focusin', { target: homeC.editor });
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(ctrl.getStatus().scopePending, true, 'WZ early focusin with DOM=project & URL=outside-of-project must enter transition gate');
-  assert.equal(ctrl.getStatus().bannerVisible, false, 'Bug 2 guard: New Chat C in Project A must NEVER pop up B prompt during cross-frame mismatch');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    ctrl.getStatus().scopePending,
+    true,
+    'WZ early focusin with DOM=project & URL=outside-of-project must enter transition gate'
+  );
+  assert.equal(
+    ctrl.getStatus().bannerVisible,
+    false,
+    'Bug 2 guard: New Chat C in Project A must NEVER pop up B prompt during cross-frame mismatch'
+  );
 
   win.location = { pathname: '/', search: '?project=%22proj-A%22' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(ctrl.getStatus().scopePending, false);
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-A');
   assert.equal(ctrl.getStatus().bannerVisible, false);
@@ -4638,10 +6315,23 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
   homeC.trigger.setAttribute('data-project-selection', 'standalone');
   win.location = { pathname: '/', search: '?project=outside-of-project' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
-  assert.equal(ctrl.getStatus().bannerVisible, false, 'recently submitted fingerprint must block stale resurrected prompt');
-  assert.equal(disk.has('draft:new:outside-of-project'), false, 'blocked stale draft must be auto-deleted remotely');
-  assert.equal(JSON.stringify(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}').includes('Prompt typed and sent in projectless B'), false);
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(
+    ctrl.getStatus().bannerVisible,
+    false,
+    'recently submitted fingerprint must block stale resurrected prompt'
+  );
+  assert.equal(
+    disk.has('draft:new:outside-of-project'),
+    false,
+    'blocked stale draft must be auto-deleted remotely'
+  );
+  assert.equal(
+    JSON.stringify(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}').includes(
+      'Prompt typed and sent in projectless B'
+    ),
+    false
+  );
   homeC.home.remove();
 
   win.location = { pathname: '/', search: '?project=proj-alt' };
@@ -4664,8 +6354,12 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
   doc.body.appendChild(convC);
   doc.activeElement = convEdC;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(disk.has('draft:new:proj-alt'), false, 'Alt+Enter must confirm new-chat send and delete draft:new:proj-alt');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    disk.has('draft:new:proj-alt'),
+    false,
+    'Alt+Enter must confirm new-chat send and delete draft:new:proj-alt'
+  );
   convC.remove();
 
   win.location = { pathname: '/', search: '?project=proj-rollback' };
@@ -4680,16 +6374,20 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
   assert.equal(ctrl.getStatus().inFlightNewChatSendActive, true);
   win.location = { pathname: '/', search: '?project=proj-rollback' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 60));
   assert.equal(ctrl.getStatus().inFlightNewChatSendActive, false);
-  assert.equal(disk.get('draft:new:proj-rollback')?.text, 'Important prompt that fails and rolls back',
-    'host rollback to / with restored text must preserve the draft');
+  assert.equal(
+    disk.get('draft:new:proj-rollback')?.text,
+    'Important prompt that fails and rolls back',
+    'host rollback to / with restored text must preserve the draft'
+  );
   homeRb.home.remove();
 
   win.location = { pathname: '/', search: '?project=proj-late' };
   const homeLate = makeHome('project', { 'data-testid': 'send-button' });
   ctrl.syncScope();
-  const longPrompt = 'This is a long prompt sent with delayed route creation beyond 6 seconds window so L3 reconciles it';
+  const longPrompt =
+    'This is a long prompt sent with delayed route creation beyond 6 seconds window so L3 reconciles it';
   homeLate.editor.textContent = longPrompt;
   doc.fire('input', { target: homeLate.editor });
   ctrl.flushPendingDraft();
@@ -4697,7 +6395,10 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
   fakeNow += 7000;
   homeLate.home.remove();
   win.location = { pathname: `/c/${uuidLate}`, search: '' };
-  const convLate = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': uuidLate });
+  const convLate = makeEl('div', {
+    'data-testid': 'conversation-view',
+    'data-cascade-id': uuidLate
+  });
   const convLateComp = makeEl('div', { class: 'surface-composer' });
   const convLateEd = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   convLateComp.appendChild(convLateEd);
@@ -4705,7 +6406,11 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
   doc.body.appendChild(convLate);
   doc.activeElement = convLateEd;
   ctrl.syncScope();
-  assert.equal(disk.has('draft:new:proj-late'), true, 'expired pendingSend initially leaves draft until L3 reconciles');
+  assert.equal(
+    disk.has('draft:new:proj-late'),
+    true,
+    'expired pendingSend initially leaves draft until L3 reconciles'
+  );
   assert.ok(ctrl.getStatus().activeReconcileCount >= 1);
 
   fakeNow += 2000;
@@ -4715,8 +6420,12 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
     isPreview: true
   };
   assert.equal(ctrl.reconcileFromHostScan(uuidLate), true);
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(disk.has('draft:new:proj-late'), false, 'L3 host scan preview reconciliation must auto-delete draft:new:proj-late');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    disk.has('draft:new:proj-late'),
+    false,
+    'L3 host scan preview reconciliation must auto-delete draft:new:proj-late'
+  );
   convLate.remove();
 
   fakeNow += 20000;
@@ -4735,8 +6444,12 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
   doc.body.appendChild(siblingPane);
   siblingEd.textContent = 'Typing in sibling pane';
   doc.fire('input', { target: siblingEd });
-  await new Promise(r => setTimeout(r, 60));
-  assert.equal(disk.has('draft:new:proj-guard'), false, 'cross-scope scheduleDraftSave must never flush a scope with active pendingSend');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(
+    disk.has('draft:new:proj-guard'),
+    false,
+    'cross-scope scheduleDraftSave must never flush a scope with active pendingSend'
+  );
   assert.equal(disk.get('draft:new:proj-sibling')?.text, 'Typing in sibling pane');
   siblingPane.remove();
   homeGuard.home.remove();
@@ -4749,7 +6462,10 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
   ctrl.flushPendingDraft();
   homeKeep.home.remove();
   win.location = { pathname: `/c/${uuidHistory}`, search: '' };
-  const convHist = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': uuidHistory });
+  const convHist = makeEl('div', {
+    'data-testid': 'conversation-view',
+    'data-cascade-id': uuidHistory
+  });
   const histUserMsg = makeEl('div', { 'data-testid': 'user-message' });
   histUserMsg.textContent = 'Completely different historical prompt';
   const histComp = makeEl('div', { class: 'surface-composer' });
@@ -4760,19 +6476,25 @@ test('L2 + L3 full 5-step real-device repro, Alt+Enter, whitelisted send buttons
   doc.body.appendChild(convHist);
   doc.activeElement = histEd;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 30));
-  assert.equal(disk.get('draft:new:proj-keep')?.text, 'Unsent draft meant to stay',
-    'L3 must NEVER delete an unsent draft when navigating to a conversation whose first user message does not match');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(
+    disk.get('draft:new:proj-keep')?.text,
+    'Unsent draft meant to stay',
+    'L3 must NEVER delete an unsent draft when navigating to a conversation whose first user message does not match'
+  );
   convHist.remove();
 });
 
-test('L4 same-home-editor project retarget migration: migrates non-empty draft to next project & removes ghost copy from previous bucket', async t => {
+test('L4 same-home-editor project retarget migration: migrates non-empty draft to next project & removes ghost copy from previous bucket', async (t) => {
   const { doc, win, makeEl } = createMiniDom();
   const storage = createMemoryStorage();
   const disk = new Map();
 
   const home = makeEl('div', { class: 'agy-home' });
-  const trigger = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const trigger = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   const composer = makeEl('div', { class: 'surface-composer' });
   const editor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   composer.appendChild(editor);
@@ -4789,9 +6511,15 @@ test('L4 same-home-editor project retarget migration: migrates non-empty draft t
     storage,
     debounceMs: 50,
     enableScopePoll: false,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { disk.delete(k); return { ok: true }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      disk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      disk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => ctrl.dispose());
   ctrl.start();
@@ -4805,92 +6533,119 @@ test('L4 same-home-editor project retarget migration: migrates non-empty draft t
   trigger.setAttribute('data-project-selection', 'standalone');
   win.location = { pathname: '/', search: '?project=outside-of-project' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
 
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:outside-of-project');
-  assert.equal(disk.get('draft:new:outside-of-project')?.text, 'Draft written before realizing wrong project',
-    'mid-draft project retarget must migrate draft to new bucket');
-  assert.equal(disk.has('draft:new:proj-A'), false,
-    'mid-draft project retarget must delete ghost duplicate from old proj-A bucket');
+  assert.equal(
+    disk.get('draft:new:outside-of-project')?.text,
+    'Draft written before realizing wrong project',
+    'mid-draft project retarget must migrate draft to new bucket'
+  );
+  assert.equal(
+    disk.has('draft:new:proj-A'),
+    false,
+    'mid-draft project retarget must delete ghost duplicate from old proj-A bucket'
+  );
 
   trigger.setAttribute('data-project-selection', 'project');
   ctrl.syncScope();
   assert.equal(ctrl.getStatus().scopePending, true);
   win.location = { pathname: '/', search: '?project=proj-B' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-B');
   assert.equal(disk.get('draft:new:proj-B')?.text, 'Draft written before realizing wrong project');
-  assert.equal(disk.has('draft:new:outside-of-project'), false, 'old outside-of-project bucket must be cleaned up after retarget to proj-B');
+  assert.equal(
+    disk.has('draft:new:outside-of-project'),
+    false,
+    'old outside-of-project bucket must be cleaned up after retarget to proj-B'
+  );
 
   editor.textContent = '';
   disk.set('draft:new:proj-B', { text: 'Saved proj-B draft', updatedAt: Date.now() });
   trigger.setAttribute('data-project-selection', 'standalone');
   win.location = { pathname: '/', search: '?project=outside-of-project' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
-  assert.equal(disk.get('draft:new:proj-B')?.text, 'Saved proj-B draft',
-    'switching project with an empty editor must never delete the previous project saved draft');
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(
+    disk.get('draft:new:proj-B')?.text,
+    'Saved proj-B draft',
+    'switching project with an empty editor must never delete the previous project saved draft'
+  );
 });
 
-test('L5 built renderer real Chromium E2E: full 5-step real-device repro (async Lexical clear + WZ early focusin + delayed ova pushState) + L4 retarget + memory history', { timeout: 60000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
-    history.replaceState(null, '', '/?project=proj-A');
-    const api = window.contextMeterAPI;
-    const get = api.getSettings;
-    api.getSettings = async () => ({
-      ...await get(),
-      composerDraftPersistenceEnabled: true,
-      composerDraftPolicy: { includeAttachments: false, autoSaveSeconds: 5 }
+test(
+  'L5 built renderer real Chromium E2E: full 5-step real-device repro (async Lexical clear + WZ early focusin + delayed ova pushState) + L4 retarget + memory history',
+  { timeout: 60000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
+      history.replaceState(null, '', '/?project=proj-A');
+      const api = window.contextMeterAPI;
+      const get = api.getSettings;
+      api.getSettings = async () => ({
+        ...(await get()),
+        composerDraftPersistenceEnabled: true,
+        composerDraftPolicy: { includeAttachments: false, autoSaveSeconds: 5 }
+      });
+      window.__l5Drafts = {};
+      window.__l5Ops = [];
+      api.composerDrafts = async (p) => {
+        window.__l5Ops.push({ action: p.action, scopeKey: p.scopeKey, text: p.text || '' });
+        if (p.action === 'get') return { ok: true, draft: window.__l5Drafts[p.scopeKey] || null };
+        if (p.action === 'save') {
+          window.__l5Drafts[p.scopeKey] = { text: p.text, updatedAt: p.updatedAt || Date.now() };
+          return { ok: true, saved: true };
+        }
+        if (p.action === 'delete') {
+          delete window.__l5Drafts[p.scopeKey];
+          return { ok: true, deleted: true };
+        }
+        return { ok: true };
+      };
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="l5Stage" style="position:fixed;inset:0;">' +
+          '<div id="l5Home" class="agy-home">' +
+          '<button id="l5ProjBtn" data-testid="project-selector-trigger" data-project-selection="project">Project A</button>' +
+          '<div class="surface-composer" style="position:fixed;bottom:40px;left:40px;width:520px;">' +
+          '<div id="l5Ed" contenteditable="true" data-lexical-editor="true" role="textbox" style="min-height:40px"></div>' +
+          '<button id="l5SendBtn" data-testid="send-button" type="button">Send</button>' +
+          '</div></div></div>'
+      );
     });
-    window.__l5Drafts = {};
-    window.__l5Ops = [];
-    api.composerDrafts = async p => {
-      window.__l5Ops.push({ action: p.action, scopeKey: p.scopeKey, text: p.text || '' });
-      if (p.action === 'get') return { ok: true, draft: window.__l5Drafts[p.scopeKey] || null };
-      if (p.action === 'save') {
-        window.__l5Drafts[p.scopeKey] = { text: p.text, updatedAt: p.updatedAt || Date.now() };
-        return { ok: true, saved: true };
-      }
-      if (p.action === 'delete') {
-        delete window.__l5Drafts[p.scopeKey];
-        return { ok: true, deleted: true };
-      }
-      return { ok: true };
-    };
-    document.body.insertAdjacentHTML('beforeend',
-      '<div id="l5Stage" style="position:fixed;inset:0;">'
-      + '<div id="l5Home" class="agy-home">'
-      + '<button id="l5ProjBtn" data-testid="project-selector-trigger" data-project-selection="project">Project A</button>'
-      + '<div class="surface-composer" style="position:fixed;bottom:40px;left:40px;width:520px;">'
-      + '<div id="l5Ed" contenteditable="true" data-lexical-editor="true" role="textbox" style="min-height:40px"></div>'
-      + '<button id="l5SendBtn" data-testid="send-button" type="button">Send</button>'
-      + '</div></div></div>');
-  });
-  if (!page) return;
-  const { evaluate, waitFor } = page;
-  await waitFor('typeof window.__AGContextMeter !== "undefined" && window.__l5Ops.some(o => o.action === "get")');
+    if (!page) return;
+    const { evaluate, waitFor } = page;
+    await waitFor(
+      'typeof window.__AGContextMeter !== "undefined" && window.__l5Ops.some(o => o.action === "get")'
+    );
 
-  await evaluate(`
+    await evaluate(`
     l5ProjBtn.setAttribute('data-project-selection', 'standalone');
     l5ProjBtn.textContent = 'No Project';
     history.replaceState(null, '', '/?project=outside-of-project');
     true
   `);
-  await waitFor('window.__l5Ops.some(o => o.action === "get" && o.scopeKey === "draft:new:outside-of-project")');
-  assert.equal(await evaluate('Boolean(document.getElementById("ag-composer-drafts-host"))'), false);
+    await waitFor(
+      'window.__l5Ops.some(o => o.action === "get" && o.scopeKey === "draft:new:outside-of-project")'
+    );
+    assert.equal(
+      await evaluate('Boolean(document.getElementById("ag-composer-drafts-host"))'),
+      false
+    );
 
-  const uuidB = '12121212-3434-4565-8787-909090909090';
-  await evaluate(`
+    const uuidB = '12121212-3434-4565-8787-909090909090';
+    await evaluate(`
     l5Ed.focus();
     l5Ed.textContent = 'Real chromium projectless prompt B';
     l5Ed.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'Real chromium projectless prompt B' }));
     true
   `);
-  await waitFor('window.__l5Drafts["draft:new:outside-of-project"]?.text === "Real chromium projectless prompt B"');
+    await waitFor(
+      'window.__l5Drafts["draft:new:outside-of-project"]?.text === "Real chromium projectless prompt B"'
+    );
 
-  await evaluate(`
+    await evaluate(`
     l5Ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true, cancelable: true }));
     // Casual outside pointerdown right after send
     l5Stage.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -4906,9 +6661,11 @@ test('L5 built renderer real Chromium E2E: full 5-step real-device repro (async 
     }, 80);
     true
   `);
-  await waitFor('!window.__l5Drafts["draft:new:outside-of-project"] && window.__l5Ops.some(o => o.action === "delete" && o.scopeKey === "draft:new:outside-of-project")');
+    await waitFor(
+      '!window.__l5Drafts["draft:new:outside-of-project"] && window.__l5Ops.some(o => o.action === "delete" && o.scopeKey === "draft:new:outside-of-project")'
+    );
 
-  await evaluate(`
+    await evaluate(`
     l5Home.remove();
     // Simulate URL transiently holding outside-of-project while DOM mounts project-selector-trigger="project"
     history.replaceState(null, '', '/?project=outside-of-project');
@@ -4922,30 +6679,42 @@ test('L5 built renderer real Chromium E2E: full 5-step real-device repro (async 
     l5EdC.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     true
   `);
-  await new Promise(r => setTimeout(r, 40));
-  assert.equal(await evaluate('Boolean(document.getElementById("ag-composer-drafts-host"))'), false,
-    'C must show 0 recovery banners during cross-frame DOM=project / URL=outside-of-project mismatch');
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(
+      await evaluate('Boolean(document.getElementById("ag-composer-drafts-host"))'),
+      false,
+      'C must show 0 recovery banners during cross-frame DOM=project / URL=outside-of-project mismatch'
+    );
 
-  await evaluate(`history.pushState(null, '', '/?project=%22proj-A%22'); true`);
-  await waitFor('window.__l5Ops.some(o => o.action === "get" && o.scopeKey === "draft:new:proj-A")');
-  assert.equal(await evaluate('Boolean(document.getElementById("ag-composer-drafts-host"))'), false,
-    'C in Project A must show 0 stale banners after ova() pushState completes');
+    await evaluate(`history.pushState(null, '', '/?project=%22proj-A%22'); true`);
+    await waitFor(
+      'window.__l5Ops.some(o => o.action === "get" && o.scopeKey === "draft:new:proj-A")'
+    );
+    assert.equal(
+      await evaluate('Boolean(document.getElementById("ag-composer-drafts-host"))'),
+      false,
+      'C in Project A must show 0 stale banners after ova() pushState completes'
+    );
 
-  await evaluate(`
+    await evaluate(`
     l5EdC.focus();
     l5EdC.textContent = 'Mid-draft retargeted in real Chromium';
     l5EdC.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'Mid-draft retargeted in real Chromium' }));
     true
   `);
-  await waitFor('window.__l5Drafts["draft:new:proj-A"]?.text === "Mid-draft retargeted in real Chromium"');
-  await evaluate(`
+    await waitFor(
+      'window.__l5Drafts["draft:new:proj-A"]?.text === "Mid-draft retargeted in real Chromium"'
+    );
+    await evaluate(`
     l5ProjBtnC.setAttribute('data-project-selection', 'standalone');
     history.replaceState(null, '', '/?project=outside-of-project');
     true
   `);
-  await waitFor('window.__l5Drafts["draft:new:outside-of-project"]?.text === "Mid-draft retargeted in real Chromium" && !window.__l5Drafts["draft:new:proj-A"]');
+    await waitFor(
+      'window.__l5Drafts["draft:new:outside-of-project"]?.text === "Mid-draft retargeted in real Chromium" && !window.__l5Drafts["draft:new:proj-A"]'
+    );
 
-  await evaluate(`
+    await evaluate(`
     history.replaceState(null, '', '/');
     l5ProjBtnC.setAttribute('data-project-selection', 'project');
     window.__TSR_ROUTER__ = {
@@ -4957,10 +6726,12 @@ test('L5 built renderer real Chromium E2E: full 5-step real-device repro (async 
     l5EdC.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'Memory history draft in real Chromium' }));
     true
   `);
-  await waitFor('window.__l5Drafts["draft:new:proj-memory-e2e"]?.text === "Memory history draft in real Chromium"');
+    await waitFor(
+      'window.__l5Drafts["draft:new:proj-memory-e2e"]?.text === "Memory history draft in real Chromium"'
+    );
 
-  const memSplitUuid = '78787878-1212-4343-8565-909090909090';
-  await evaluate(`
+    const memSplitUuid = '78787878-1212-4343-8565-909090909090';
+    await evaluate(`
     l5HomeC.remove();
     history.replaceState(null, '', '/');
     window.__TSR_ROUTER__ = {
@@ -4980,19 +6751,29 @@ test('L5 built renderer real Chromium E2E: full 5-step real-device repro (async 
     l5MemSplitEd.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'Memory split blank pane draft' }));
     true
   `);
-  await waitFor('window.__l5Drafts["draft:new:proj-mem-split"]?.text === "Memory split blank pane draft"');
-  assert.equal(await evaluate(`Boolean(window.__l5Drafts["${memSplitUuid}"])`), false,
-    'memory history object search { focused: "_new" } must not leak blank split pane draft into sibling UUID');
-});
+    await waitFor(
+      'window.__l5Drafts["draft:new:proj-mem-split"]?.text === "Memory split blank pane draft"'
+    );
+    assert.equal(
+      await evaluate(`Boolean(window.__l5Drafts["${memSplitUuid}"])`),
+      false,
+      'memory history object search { focused: "_new" } must not leak blank split pane draft into sibling UUID'
+    );
+  }
+);
 
-test('Blind review regression: real state.scan fields in main.js, short-history non-truncation guard, memory search serialization, scopePending deadlock escape, IME compositionend guard, hidden outgoing editor, sidebar nav buttons & L4 attachment migration', async t => {
+test('Blind review regression: real state.scan fields in main.js, short-history non-truncation guard, memory search serialization, scopePending deadlock escape, IME compositionend guard, hidden outgoing editor, sidebar nav buttons & L4 attachment migration', async (t) => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
 
   const fnMatch = mainSrc.match(/getFirstUserMessage:\s*\(scopeKey\)\s*=>\s*\{[\s\S]*?\n      \},/);
   assert.ok(fnMatch, 'main.js must define getFirstUserMessage');
-  const buildGetFirstUserMessage = new Function('state', 'return (' + fnMatch[0].replace(/^getFirstUserMessage:\s*/, '').replace(/,\s*$/, '') + ')');
+  const buildGetFirstUserMessage = new Function(
+    'state',
+    'return (' + fnMatch[0].replace(/^getFirstUserMessage:\s*/, '').replace(/,\s*$/, '') + ')'
+  );
   const uuidScan = '99990001-1111-4222-8333-444444444444';
-  const longPrompt160 = 'A'.repeat(40) + ' ' + 'B'.repeat(40) + ' ' + 'C'.repeat(40) + ' ' + 'D'.repeat(40);
+  const longPrompt160 =
+    'A'.repeat(40) + ' ' + 'B'.repeat(40) + ' ' + 'C'.repeat(40) + ' ' + 'D'.repeat(40);
   const realScanState = {
     route: uuidScan,
     scan: {
@@ -5008,32 +6789,52 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
     }
   };
   const extracted = buildGetFirstUserMessage(realScanState)(uuidScan);
-  assert.ok(extracted && Array.isArray(extracted.candidates) && extracted.candidates.length >= 2,
-    'main.js getFirstUserMessage must extract real scan.session.stepCompositionItems.user[0] and scan.session.firstUserMessage');
+  assert.ok(
+    extracted && Array.isArray(extracted.candidates) && extracted.candidates.length >= 2,
+    'main.js getFirstUserMessage must extract real scan.session.stepCompositionItems.user[0] and scan.session.firstUserMessage'
+  );
   assert.equal(extracted.candidates[0].text, longPrompt160);
   assert.equal(
-    AGComposerDrafts.matchesFirstUserMessage(longPrompt160, realScanState.scan.session.firstUserMessage, { isPreview: true, maxLen: 120 }),
+    AGComposerDrafts.matchesFirstUserMessage(
+      longPrompt160,
+      realScanState.scan.session.firstUserMessage,
+      { isPreview: true, maxLen: 120 }
+    ),
     true,
     '120-char un-ellipsized firstUserMessage at truncation cap must match longer draft'
   );
   assert.equal(
-    AGComposerDrafts.matchesFirstUserMessage('Fix login button and add unit tests for auth', 'Fix login button', { isPreview: true, maxLen: 120 }),
+    AGComposerDrafts.matchesFirstUserMessage(
+      'Fix login button and add unit tests for auth',
+      'Fix login button',
+      { isPreview: true, maxLen: 120 }
+    ),
     false,
     'short complete history message must NEVER false-delete a longer unsent draft'
   );
   assert.equal(
-    AGComposerDrafts.matchesFirstUserMessage('Fix login button and add unit tests for auth', 'Fix login button', true),
+    AGComposerDrafts.matchesFirstUserMessage(
+      'Fix login button and add unit tests for auth',
+      'Fix login button',
+      true
+    ),
     false,
     'short un-ellipsized preview must NEVER false-delete a longer unsent draft'
   );
   assert.equal(
-    AGComposerDrafts.matchesFirstUserMessage('Fix login button', 'Fix login button', { isPreview: true, maxLen: 120 }),
+    AGComposerDrafts.matchesFirstUserMessage('Fix login button', 'Fix login button', {
+      isPreview: true,
+      maxLen: 120
+    }),
     true,
     'exact short history message must still match'
   );
 
   assert.equal(
-    AGComposerDrafts.getLiveRouterSearchString({ pathname: '/c/abc+_new', search: { focused: '_new', project: '"p1"' } }, '?stale=1'),
+    AGComposerDrafts.getLiveRouterSearchString(
+      { pathname: '/c/abc+_new', search: { focused: '_new', project: '"p1"' } },
+      '?stale=1'
+    ),
     '?focused=_new&project=%22p1%22'
   );
   assert.equal(
@@ -5048,7 +6849,10 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
   let fakeNow = 1799000000000;
 
   const home = makeEl('div', { class: 'agy-home' });
-  const trigger = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const trigger = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   trigger.textContent = 'Project Alpha';
   const composer = makeEl('div', { class: 'surface-composer' });
   const editor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
@@ -5067,9 +6871,15 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
     debounceMs: 30,
     enableScopePoll: false,
     now: () => fakeNow,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { disk.delete(k); return { ok: true }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      disk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      disk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => ctrl.dispose());
   ctrl.start();
@@ -5078,25 +6888,44 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
   editor.textContent = '中文过渡帧输入';
   doc.fire('compositionstart', { target: editor });
   doc.fire('compositionend', { target: editor });
-  await new Promise(r => setTimeout(r, 50));
-  assert.equal(disk.size, 0, 'IME compositionend during scopePending must NOT save into stale or wrong scope');
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(
+    disk.size,
+    0,
+    'IME compositionend during scopePending must NOT save into stale or wrong scope'
+  );
 
   win.location = { pathname: '/', search: '' };
   fakeNow += 1700;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50));
   const fallbackScope = ctrl.getStatus().activeScopeKey;
-  assert.equal(ctrl.getStatus().scopePending, false, 'must escape permanent scopePending deadlock after timeout');
-  assert.ok(fallbackScope.startsWith('draft:new:project:'), `expected isolated project-label scope, got ${fallbackScope}`);
+  assert.equal(
+    ctrl.getStatus().scopePending,
+    false,
+    'must escape permanent scopePending deadlock after timeout'
+  );
+  assert.ok(
+    fallbackScope.startsWith('draft:new:project:'),
+    `expected isolated project-label scope, got ${fallbackScope}`
+  );
   assert.notEqual(fallbackScope, 'draft:new:outside-of-project');
-  assert.equal(disk.get(fallbackScope)?.text, '中文过渡帧输入', 'buffered text must save once fallback scope settles');
+  assert.equal(
+    disk.get(fallbackScope)?.text,
+    '中文过渡帧输入',
+    'buffered text must save once fallback scope settles'
+  );
 
   win.location = { pathname: '/', search: '?project=proj-alpha' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 30));
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-alpha');
   assert.equal(disk.get('draft:new:proj-alpha')?.text, '中文过渡帧输入');
-  assert.equal(disk.has(fallbackScope), false, 'fallback label bucket must be cleaned up once real projectId arrives');
+  assert.equal(
+    disk.has(fallbackScope),
+    false,
+    'fallback label bucket must be cleaned up once real projectId arrives'
+  );
 
   const sidebarSection = makeEl('div', { 'data-sidebar-section-drop-id': 'proj-alpha' });
   const sidebarConvBtn = makeEl('button', { type: 'button' });
@@ -5111,7 +6940,10 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
   const histUuid = '88880001-1111-4222-8333-444444444444';
   home.remove();
   win.location = { pathname: `/c/${histUuid}`, search: '' };
-  const convHist = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': histUuid });
+  const convHist = makeEl('div', {
+    'data-testid': 'conversation-view',
+    'data-cascade-id': histUuid
+  });
   const convHistComp = makeEl('div', { class: 'surface-composer' });
   const convHistEd = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   convHistComp.appendChild(convHistEd);
@@ -5119,14 +6951,20 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
   doc.body.appendChild(convHist);
   doc.activeElement = convHistEd;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 30));
-  assert.equal(disk.get('draft:new:proj-alpha')?.text, 'Unsent draft whose Enter was blocked by host',
-    'clicking real Antigravity sidebar button inside [data-sidebar-section-drop-id] must cancel pendingSend and preserve unsent draft');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(
+    disk.get('draft:new:proj-alpha')?.text,
+    'Unsent draft whose Enter was blocked by host',
+    'clicking real Antigravity sidebar button inside [data-sidebar-section-drop-id] must cancel pendingSend and preserve unsent draft'
+  );
   convHist.remove();
   sidebarSection.remove();
 
   const homeKeepAlive = makeEl('div', { class: 'agy-home' });
-  const kaTrig = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'standalone' });
+  const kaTrig = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'standalone'
+  });
   const kaComp = makeEl('div', { class: 'surface-composer' });
   const kaEd = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   kaComp.appendChild(kaEd);
@@ -5151,9 +6989,12 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
   doc.body.appendChild(convNew);
   doc.activeElement = convNewEd;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 20));
-  assert.equal(disk.has('draft:new:outside-of-project'), false,
-    'hidden keep-alive outgoing editor + empty new conversation editor must immediately confirm send and delete prevScope');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    disk.has('draft:new:outside-of-project'),
+    false,
+    'hidden keep-alive outgoing editor + empty new conversation editor must immediately confirm send and delete prevScope'
+  );
   assert.equal(ctrl.getStatus().inFlightNewChatSendActive, false);
   convNew.remove();
   homeKeepAlive.remove();
@@ -5161,13 +7002,27 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
   const attHomeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cd-l4-att-'));
   t.after(() => fs.rmSync(attHomeDir, { recursive: true, force: true }));
   const storeOpts = { agDir: attHomeDir };
-  collector.savePluginSettings({
-    composerDraftPersistenceEnabled: true,
-    uiPreferences: { composerDraftPolicy: { includeAttachments: true, autoSaveSeconds: 15, maxAgeDays: 7, maxEntries: 40, maxMiB: 256 } }
-  }, storeOpts);
+  collector.savePluginSettings(
+    {
+      composerDraftPersistenceEnabled: true,
+      uiPreferences: {
+        composerDraftPolicy: {
+          includeAttachments: true,
+          autoSaveSeconds: 15,
+          maxAgeDays: 7,
+          maxEntries: 40,
+          maxMiB: 256
+        }
+      }
+    },
+    storeOpts
+  );
   const { doc: aDoc, win: aWin, makeEl: aMake } = createMiniDom();
   const aHome = aMake('div', { class: 'agy-home' });
-  const aTrig = aMake('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const aTrig = aMake('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   const aComp = aMake('div', { class: 'surface-composer' });
   const aEd = aMake('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   const aChip = aMake('div', { 'data-testid': 'input-attachment', title: 'diagram.png' });
@@ -5181,15 +7036,18 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
   aWin.location = { pathname: '/', search: '?project=proj-src' };
 
   const samplePng = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
-  const seedRes = collector.handleComposerDraftFile({
-    action: 'attach',
-    scopeKey: 'draft:new:proj-src',
-    name: 'diagram.png',
-    size: samplePng.byteLength,
-    updatedAt: Date.now(),
-    text: 'Check attached diagram',
-    data: samplePng
-  }, storeOpts);
+  const seedRes = collector.handleComposerDraftFile(
+    {
+      action: 'attach',
+      scopeKey: 'draft:new:proj-src',
+      name: 'diagram.png',
+      size: samplePng.byteLength,
+      updatedAt: Date.now(),
+      text: 'Check attached diagram',
+      data: samplePng
+    },
+    storeOpts
+  );
   assert.equal(seedRes.ok, true);
 
   const aCtrl = AGComposerDrafts.createComposerDraftsController({
@@ -5199,11 +7057,16 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
     window: aWin,
     debounceMs: 30,
     enableScopePoll: false,
-    getDraftRemote: async k => collector.handleComposerDraftsAction({ action: 'get', scopeKey: k }, storeOpts),
+    getDraftRemote: async (k) =>
+      collector.handleComposerDraftsAction({ action: 'get', scopeKey: k }, storeOpts),
     saveDraftRemote: async (k, text, updatedAt, truncated, keepAttachments) =>
-      collector.handleComposerDraftsAction({ action: 'save', scopeKey: k, text, updatedAt, truncated, keepAttachments }, storeOpts),
-    deleteDraftRemote: async k => collector.handleComposerDraftsAction({ action: 'delete', scopeKey: k }, storeOpts),
-    fileAction: async payload => collector.handleComposerDraftFile(payload, storeOpts)
+      collector.handleComposerDraftsAction(
+        { action: 'save', scopeKey: k, text, updatedAt, truncated, keepAttachments },
+        storeOpts
+      ),
+    deleteDraftRemote: async (k) =>
+      collector.handleComposerDraftsAction({ action: 'delete', scopeKey: k }, storeOpts),
+    fileAction: async (payload) => collector.handleComposerDraftFile(payload, storeOpts)
   });
   t.after(() => aCtrl.dispose());
   aEd.textContent = 'Check attached diagram';
@@ -5213,39 +7076,73 @@ test('Blind review regression: real state.scan fields in main.js, short-history 
   aTrig.setAttribute('data-project-selection', 'standalone');
   aWin.location = { pathname: '/', search: '?project=outside-of-project' };
   aCtrl.syncScope();
-  await new Promise(r => setTimeout(r, 120));
+  await new Promise((r) => setTimeout(r, 120));
 
-  const srcAfter = collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:proj-src' }, storeOpts);
-  const dstAfter = collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:outside-of-project' }, storeOpts);
-  assert.equal(srcAfter.draft, null, 'old proj-src bucket must be removed after L4 attachment migration');
+  const srcAfter = collector.handleComposerDraftsAction(
+    { action: 'get', scopeKey: 'draft:new:proj-src' },
+    storeOpts
+  );
+  const dstAfter = collector.handleComposerDraftsAction(
+    { action: 'get', scopeKey: 'draft:new:outside-of-project' },
+    storeOpts
+  );
+  assert.equal(
+    srcAfter.draft,
+    null,
+    'old proj-src bucket must be removed after L4 attachment migration'
+  );
   assert.equal(dstAfter.draft?.text, 'Check attached diagram');
-  assert.equal(dstAfter.draft?.files?.length, 1, 'diagram.png must be migrated into draft:new:outside-of-project');
+  assert.equal(
+    dstAfter.draft?.files?.length,
+    1,
+    'diagram.png must be migrated into draft:new:outside-of-project'
+  );
   assert.equal(dstAfter.draft?.files?.[0]?.name, 'diagram.png');
-  const readMigrated = collector.handleComposerDraftFile({
-    action: 'readAttachment',
-    scopeKey: 'draft:new:outside-of-project',
-    id: dstAfter.draft.files[0].id,
-    offset: 0
-  }, storeOpts);
+  const readMigrated = collector.handleComposerDraftFile(
+    {
+      action: 'readAttachment',
+      scopeKey: 'draft:new:outside-of-project',
+      id: dstAfter.draft.files[0].id,
+      offset: 0
+    },
+    storeOpts
+  );
   assert.equal(readMigrated.ok, true);
-  assert.deepEqual(Array.from(readMigrated.data), Array.from(samplePng), 'migrated attachment bytes must match byte-for-byte');
+  assert.deepEqual(
+    Array.from(readMigrated.data),
+    Array.from(samplePng),
+    'migrated attachment bytes must match byte-for-byte'
+  );
 
   aEd.textContent = '';
   aTrig.setAttribute('data-project-selection', 'project');
   aWin.location = { pathname: '/', search: '?project=proj-dst' };
   aCtrl.syncScope();
-  await new Promise(r => setTimeout(r, 120));
-  const midAfter = collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:outside-of-project' }, storeOpts);
-  const finalAfter = collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:proj-dst' }, storeOpts);
+  await new Promise((r) => setTimeout(r, 120));
+  const midAfter = collector.handleComposerDraftsAction(
+    { action: 'get', scopeKey: 'draft:new:outside-of-project' },
+    storeOpts
+  );
+  const finalAfter = collector.handleComposerDraftsAction(
+    { action: 'get', scopeKey: 'draft:new:proj-dst' },
+    storeOpts
+  );
   assert.equal(midAfter.draft, null, 'attachment-only L4 retarget must remove old bucket');
-  assert.equal(finalAfter.draft?.files?.length, 1, 'attachment-only L4 retarget must preserve diagram.png in proj-dst');
+  assert.equal(
+    finalAfter.draft?.files?.length,
+    1,
+    'attachment-only L4 retarget must preserve diagram.png in proj-dst'
+  );
   assert.equal(finalAfter.draft?.files?.[0]?.name, 'diagram.png');
 });
 
 test('Round 2 Bug 1: top-level __TSR_ROUTER__.pendingBuiltLocation priority (Antigravity 2.43.0), missing state resilience, and /c/<uuid> fallback preservation', () => {
   const { doc, win, makeEl } = createMiniDom();
   const home = makeEl('div', { class: 'agy-home' });
-  const trigger = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const trigger = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   const composer = makeEl('div', { class: 'surface-composer' });
   const editor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   composer.appendChild(editor);
@@ -5261,19 +7158,30 @@ test('Round 2 Bug 1: top-level __TSR_ROUTER__.pendingBuiltLocation priority (Ant
       location: { pathname: '/', search: { project: '"outside-of-project"' } }
     }
   };
-  assert.equal(AGComposerDrafts.getLiveRouterLocation(win)?.search?.project, '"proj-top-243"',
-    'getLiveRouterLocation must read router.pendingBuiltLocation before router.state.*');
-  const topRes = AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor });
+  assert.equal(
+    AGComposerDrafts.getLiveRouterLocation(win)?.search?.project,
+    '"proj-top-243"',
+    'getLiveRouterLocation must read router.pendingBuiltLocation before router.state.*'
+  );
+  const topRes = AGComposerDrafts.resolveHomeProjectScope({
+    document: doc,
+    window: win,
+    editorEl: editor
+  });
   assert.equal(topRes.pending, false);
-  assert.equal(topRes.projectId, 'proj-top-243',
-    'resolveHomeProjectScope must resolve project from top-level router.pendingBuiltLocation');
+  assert.equal(
+    topRes.projectId,
+    'proj-top-243',
+    'resolveHomeProjectScope must resolve project from top-level router.pendingBuiltLocation'
+  );
 
   win.__TSR_ROUTER__ = {
     pendingBuiltLocation: { pathname: '/', search: { section: '"proj-no-state"' } }
   };
   assert.equal(AGComposerDrafts.getLiveRouterLocation(win)?.search?.section, '"proj-no-state"');
   assert.equal(
-    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor }).projectId,
+    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor })
+      .projectId,
     'proj-no-state'
   );
 
@@ -5286,13 +7194,14 @@ test('Round 2 Bug 1: top-level __TSR_ROUTER__.pendingBuiltLocation priority (Ant
   };
   assert.equal(AGComposerDrafts.getLiveRouterLocation(win)?.pathname, `/c/${targetUuid}`);
   assert.equal(
-    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor }).projectId,
+    AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor })
+      .projectId,
     'proj-home-preserved',
     'top-level pendingBuiltLocation at /c/<uuid> must not erase home project from state.location'
   );
 });
 
-test('Round 2 Bug 2: scopePending isolates new editor from stale activeScopeKey across Backspace/Delete/Enter/submit/click/files while keeping same-editor L4 retarget', async t => {
+test('Round 2 Bug 2: scopePending isolates new editor from stale activeScopeKey across Backspace/Delete/Enter/submit/click/files while keeping same-editor L4 retarget', async (t) => {
   const uuidB = '22220001-1111-4222-8333-444444444444';
   const { doc, win, makeEl } = createMiniDom();
   const storage = createMemoryStorage();
@@ -5321,10 +7230,20 @@ test('Round 2 Bug 2: scopePending isolates new editor from stale activeScopeKey 
     fileAcceptSettleMs: 10,
     enableScopePoll: false,
     now: () => fakeNow,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { deletes.push(k); disk.delete(k); return { ok: true }; },
-    fileAction: async payload => { fileUploads.push(payload); return { ok: true, files: [] }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      disk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      deletes.push(k);
+      disk.delete(k);
+      return { ok: true };
+    },
+    fileAction: async (payload) => {
+      fileUploads.push(payload);
+      return { ok: true, files: [] };
+    }
   });
   t.after(() => ctrl.dispose());
   ctrl.start();
@@ -5335,7 +7254,10 @@ test('Round 2 Bug 2: scopePending isolates new editor from stale activeScopeKey 
   convB.remove();
   win.location = { pathname: '/', search: '?project=outside-of-project' };
   const homeC = makeEl('div', { class: 'agy-home' });
-  const trigC = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const trigC = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   trigC.textContent = 'Project C';
   const formC = makeEl('form');
   const compC = makeEl('div', { class: 'surface-composer' });
@@ -5351,17 +7273,27 @@ test('Round 2 Bug 2: scopePending isolates new editor from stale activeScopeKey 
 
   ctrl.syncScope({ editorEl: edC });
   assert.equal(ctrl.getStatus().scopePending, true);
-  assert.equal(ctrl.getStatus().activeScopeKey, '',
-    'switching to a new editor during scopePending must clear stale activeScopeKey instead of leaking uuidB');
-  assert.equal(disk.get(uuidB)?.text, 'Saved draft in B (unsaved latest edit)',
-    'switching from uuidB to pending home editor C must safely flush outgoing uuidB draft');
+  assert.equal(
+    ctrl.getStatus().activeScopeKey,
+    '',
+    'switching to a new editor during scopePending must clear stale activeScopeKey instead of leaking uuidB'
+  );
+  assert.equal(
+    disk.get(uuidB)?.text,
+    'Saved draft in B (unsaved latest edit)',
+    'switching from uuidB to pending home editor C must safely flush outgoing uuidB draft'
+  );
 
   doc.fire('keydown', { key: 'Backspace', target: edC });
   doc.fire('keydown', { key: 'Delete', target: edC });
   edC.textContent = '';
   doc.fire('input', { target: edC });
-  await new Promise(r => setTimeout(r, 30));
-  assert.equal(deletes.includes(uuidB), false, 'Backspace/Delete/empty input during scopePending must NEVER delete previous uuidB');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(
+    deletes.includes(uuidB),
+    false,
+    'Backspace/Delete/empty input during scopePending must NEVER delete previous uuidB'
+  );
   assert.equal(disk.get(uuidB)?.text, 'Saved draft in B (unsaved latest edit)');
 
   edC.textContent = 'Draft typed while C is pending';
@@ -5379,15 +7311,23 @@ test('Round 2 Bug 2: scopePending isolates new editor from stale activeScopeKey 
   chipC.textContent = 'note.png';
   doc.fire('paste', { isTrusted: true, target: edC, clipboardData: { files: [fakeFile] } });
   compC.appendChild(chipC);
-  await new Promise(r => setTimeout(r, 90));
-  assert.equal(fileUploads.length, 0, 'onComposerFiles during scopePending must NEVER attach files to stale activeScopeKey');
-  assert.equal(deletes.includes(uuidB), false, 'Enter/submit/click during scopePending must NEVER delete uuidB');
+  await new Promise((r) => setTimeout(r, 90));
+  assert.equal(
+    fileUploads.length,
+    0,
+    'onComposerFiles during scopePending must NEVER attach files to stale activeScopeKey'
+  );
+  assert.equal(
+    deletes.includes(uuidB),
+    false,
+    'Enter/submit/click during scopePending must NEVER delete uuidB'
+  );
   assert.equal(disk.get(uuidB)?.text, 'Saved draft in B (unsaved latest edit)');
   chipC.remove();
 
   win.location = { pathname: '/', search: '?project=proj-C' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 80));
   assert.equal(ctrl.getStatus().scopePending, false);
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-C');
   assert.equal(disk.get('draft:new:proj-C')?.text, 'Draft typed while C is pending');
@@ -5396,26 +7336,29 @@ test('Round 2 Bug 2: scopePending isolates new editor from stale activeScopeKey 
   trigC.setAttribute('data-project-selection', 'standalone');
   win.location = { pathname: '/', search: '?project=outside-of-project' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
+  await new Promise((r) => setTimeout(r, 25));
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:outside-of-project');
   assert.equal(disk.get('draft:new:outside-of-project')?.text, 'Draft typed while C is pending');
 
   trigC.setAttribute('data-project-selection', 'project');
   ctrl.syncScope();
   assert.equal(ctrl.getStatus().scopePending, true);
-  assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:outside-of-project',
-    'same-editor pending transition must preserve activeScopeKey so L4 can migrate once settled');
+  assert.equal(
+    ctrl.getStatus().activeScopeKey,
+    'draft:new:outside-of-project',
+    'same-editor pending transition must preserve activeScopeKey so L4 can migrate once settled'
+  );
   doc.fire('keydown', { key: 'Enter', target: edC });
   doc.fire('submit', { target: formC });
   sendBtnC.click();
   doc.fire('paste', { isTrusted: true, target: edC, clipboardData: { files: [fakeFile] } });
-  await new Promise(r => setTimeout(r, 70));
+  await new Promise((r) => setTimeout(r, 70));
   assert.equal(fileUploads.length, 0, 'same-editor scopePending must block file uploads');
   assert.equal(disk.get('draft:new:outside-of-project')?.text, 'Draft typed while C is pending');
 
   win.location = { pathname: '/', search: '?project=proj-D' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 30));
   assert.equal(ctrl.getStatus().scopePending, false);
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-D');
   assert.equal(disk.get('draft:new:proj-D')?.text, 'Draft typed while C is pending');
@@ -5423,14 +7366,17 @@ test('Round 2 Bug 2: scopePending isolates new editor from stale activeScopeKey 
   homeC.remove();
 });
 
-test('Round 2 Bug 3: applyScopePendingFallback always settles out of pending after 1600ms even when conflictWithNonProject is true and label is empty or generic', async t => {
+test('Round 2 Bug 3: applyScopePendingFallback always settles out of pending after 1600ms even when conflictWithNonProject is true and label is empty or generic', async (t) => {
   const { doc, win, makeEl } = createMiniDom();
   const storage = createMemoryStorage();
   const disk = new Map();
   let fakeNow = 1799200000000;
 
   const home = makeEl('div', { class: 'agy-home' });
-  const trigger = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const trigger = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   trigger.textContent = '';
   const composer = makeEl('div', { class: 'surface-composer' });
   const editor = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
@@ -5441,7 +7387,11 @@ test('Round 2 Bug 3: applyScopePendingFallback always settles out of pending aft
   doc.activeElement = editor;
   win.location = { pathname: '/', search: '?project=outside-of-project' };
 
-  const rawResolved = AGComposerDrafts.resolveHomeProjectScope({ document: doc, window: win, editorEl: editor });
+  const rawResolved = AGComposerDrafts.resolveHomeProjectScope({
+    document: doc,
+    window: win,
+    editorEl: editor
+  });
   assert.equal(rawResolved.pending, true);
   assert.equal(rawResolved.conflictWithNonProject, true);
   assert.equal(rawResolved.fallbackLabel, '');
@@ -5454,9 +7404,15 @@ test('Round 2 Bug 3: applyScopePendingFallback always settles out of pending aft
     debounceMs: 30,
     enableScopePoll: false,
     now: () => fakeNow,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { disk.delete(k); return { ok: true }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      disk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      disk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => ctrl.dispose());
   ctrl.start();
@@ -5466,25 +7422,40 @@ test('Round 2 Bug 3: applyScopePendingFallback always settles out of pending aft
   doc.fire('input', { target: editor });
   fakeNow += 1700;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 80));
 
-  assert.equal(ctrl.getStatus().scopePending, false,
-    'icon-only trigger + conflictWithNonProject must escape scopePending after 1600ms');
-  assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:project-unscoped',
-    'must fall back to isolated draft:new:project-unscoped and NEVER draft:new:outside-of-project');
-  assert.equal(disk.get('draft:new:project-unscoped')?.text, 'Typed with icon-only trigger and conflicting URL');
+  assert.equal(
+    ctrl.getStatus().scopePending,
+    false,
+    'icon-only trigger + conflictWithNonProject must escape scopePending after 1600ms'
+  );
+  assert.equal(
+    ctrl.getStatus().activeScopeKey,
+    'draft:new:project-unscoped',
+    'must fall back to isolated draft:new:project-unscoped and NEVER draft:new:outside-of-project'
+  );
+  assert.equal(
+    disk.get('draft:new:project-unscoped')?.text,
+    'Typed with icon-only trigger and conflicting URL'
+  );
   assert.equal(disk.has('draft:new:outside-of-project'), false);
 
   win.location = { pathname: '/', search: '?project=proj-settled-real' };
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 30));
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-settled-real');
-  assert.equal(disk.get('draft:new:proj-settled-real')?.text, 'Typed with icon-only trigger and conflicting URL');
+  assert.equal(
+    disk.get('draft:new:proj-settled-real')?.text,
+    'Typed with icon-only trigger and conflicting URL'
+  );
   assert.equal(disk.has('draft:new:project-unscoped'), false);
 
   home.remove();
   const home2 = makeEl('div', { class: 'agy-home' });
-  const trigger2 = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const trigger2 = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   trigger2.textContent = 'Default';
   const comp2 = makeEl('div', { class: 'surface-composer' });
   const ed2 = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
@@ -5501,24 +7472,38 @@ test('Round 2 Bug 3: applyScopePendingFallback always settles out of pending aft
   doc.fire('input', { target: ed2 });
   fakeNow += 1700;
   ctrl.syncScope();
-  await new Promise(r => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 80));
 
-  assert.equal(ctrl.getStatus().scopePending, false,
-    'generic trigger label ("Default") + conflictWithNonProject must escape scopePending after 1600ms');
+  assert.equal(
+    ctrl.getStatus().scopePending,
+    false,
+    'generic trigger label ("Default") + conflictWithNonProject must escape scopePending after 1600ms'
+  );
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:project-unscoped');
   assert.equal(disk.get('draft:new:project-unscoped')?.text, 'Typed in project named Default');
   assert.equal(disk.has('draft:new:outside-of-project'), false);
   home2.remove();
 });
 
-test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing, aborts cleanly on post-retarget submit, and isConversationNavTarget excludes sidebar utility/header/card/popover controls', async t => {
+test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing, aborts cleanly on post-retarget submit, and isConversationNavTarget excludes sidebar utility/header/card/popover controls', async (t) => {
   const attHomeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cd-r2-bug4-'));
   t.after(() => fs.rmSync(attHomeDir, { recursive: true, force: true }));
   const storeOpts = { agDir: attHomeDir };
-  collector.savePluginSettings({
-    composerDraftPersistenceEnabled: true,
-    uiPreferences: { composerDraftPolicy: { includeAttachments: true, autoSaveSeconds: 15, maxAgeDays: 7, maxEntries: 40, maxMiB: 256 } }
-  }, storeOpts);
+  collector.savePluginSettings(
+    {
+      composerDraftPersistenceEnabled: true,
+      uiPreferences: {
+        composerDraftPolicy: {
+          includeAttachments: true,
+          autoSaveSeconds: 15,
+          maxAgeDays: 7,
+          maxEntries: 40,
+          maxMiB: 256
+        }
+      }
+    },
+    storeOpts
+  );
 
   const chunkSize = 1024 * 1024;
   const bigPng = new Uint8Array(chunkSize + 64);
@@ -5526,36 +7511,48 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   bigPng[chunkSize + 63] = 0x7f;
 
   const seedLarge = (scopeKey, text) => {
-    const begin = collector.handleComposerDraftFile({
-      action: 'beginAttachment',
-      scopeKey,
-      name: 'large-diagram.png',
-      size: bigPng.byteLength,
-      updatedAt: Date.now(),
-      text
-    }, storeOpts);
+    const begin = collector.handleComposerDraftFile(
+      {
+        action: 'beginAttachment',
+        scopeKey,
+        name: 'large-diagram.png',
+        size: bigPng.byteLength,
+        updatedAt: Date.now(),
+        text
+      },
+      storeOpts
+    );
     assert.equal(begin.ok, true);
-    const app1 = collector.handleComposerDraftFile({
-      action: 'appendAttachment',
-      scopeKey,
-      token: begin.token,
-      offset: 0,
-      data: bigPng.subarray(0, chunkSize)
-    }, storeOpts);
+    const app1 = collector.handleComposerDraftFile(
+      {
+        action: 'appendAttachment',
+        scopeKey,
+        token: begin.token,
+        offset: 0,
+        data: bigPng.subarray(0, chunkSize)
+      },
+      storeOpts
+    );
     assert.equal(app1.ok, true);
-    const app2 = collector.handleComposerDraftFile({
-      action: 'appendAttachment',
-      scopeKey,
-      token: begin.token,
-      offset: chunkSize,
-      data: bigPng.subarray(chunkSize)
-    }, storeOpts);
+    const app2 = collector.handleComposerDraftFile(
+      {
+        action: 'appendAttachment',
+        scopeKey,
+        token: begin.token,
+        offset: chunkSize,
+        data: bigPng.subarray(chunkSize)
+      },
+      storeOpts
+    );
     assert.equal(app2.ok, true);
-    const fin = collector.handleComposerDraftFile({
-      action: 'finishAttachment',
-      scopeKey,
-      token: begin.token
-    }, storeOpts);
+    const fin = collector.handleComposerDraftFile(
+      {
+        action: 'finishAttachment',
+        scopeKey,
+        token: begin.token
+      },
+      storeOpts
+    );
     assert.equal(fin.ok, true);
   };
 
@@ -5564,7 +7561,10 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   const storage = createMemoryStorage();
   let fakeNow = Date.now();
   const home = makeEl('div', { class: 'agy-home' });
-  const trig = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const trig = makeEl('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   const comp = makeEl('div', { class: 'surface-composer' });
   const ed = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   const chip = makeEl('div', { 'data-testid': 'input-attachment', title: 'large-diagram.png' });
@@ -5579,8 +7579,12 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
 
   let releaseSecondChunk;
   let secondChunkPausedResolve;
-  const secondChunkPaused = new Promise(r => { secondChunkPausedResolve = r; });
-  const secondChunkGate = new Promise(r => { releaseSecondChunk = r; });
+  const secondChunkPaused = new Promise((r) => {
+    secondChunkPausedResolve = r;
+  });
+  const secondChunkGate = new Promise((r) => {
+    releaseSecondChunk = r;
+  });
   let appendCount = 0;
 
   const ctrl = AGComposerDrafts.createComposerDraftsController({
@@ -5592,11 +7596,16 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
     debounceMs: 25,
     enableScopePoll: false,
     now: () => fakeNow,
-    getDraftRemote: async k => collector.handleComposerDraftsAction({ action: 'get', scopeKey: k }, storeOpts),
+    getDraftRemote: async (k) =>
+      collector.handleComposerDraftsAction({ action: 'get', scopeKey: k }, storeOpts),
     saveDraftRemote: async (k, text, updatedAt, truncated, keepAttachments) =>
-      collector.handleComposerDraftsAction({ action: 'save', scopeKey: k, text, updatedAt, truncated, keepAttachments }, storeOpts),
-    deleteDraftRemote: async k => collector.handleComposerDraftsAction({ action: 'delete', scopeKey: k }, storeOpts),
-    fileAction: async payload => {
+      collector.handleComposerDraftsAction(
+        { action: 'save', scopeKey: k, text, updatedAt, truncated, keepAttachments },
+        storeOpts
+      ),
+    deleteDraftRemote: async (k) =>
+      collector.handleComposerDraftsAction({ action: 'delete', scopeKey: k }, storeOpts),
+    fileAction: async (payload) => {
       if (payload.action === 'appendAttachment') {
         appendCount++;
         if (appendCount === 2) {
@@ -5619,37 +7628,60 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   fakeNow += 500;
   ed.textContent = 'Initial text before retarget + typed while copying chunks';
   doc.fire('input', { target: ed });
-  await new Promise(r => setTimeout(r, 85));
-  const cachedMidCopy = JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}')['draft:new:proj-mc-dst'];
+  await new Promise((r) => setTimeout(r, 85));
+  const cachedMidCopy = JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}')[
+    'draft:new:proj-mc-dst'
+  ];
   assert.equal(cachedMidCopy?.text, 'Initial text before retarget + typed while copying chunks');
   const newerCachedAt = cachedMidCopy.updatedAt;
 
   releaseSecondChunk();
-  await new Promise(r => setTimeout(r, 120));
+  await new Promise((r) => setTimeout(r, 120));
 
   const cacheAfterCopy = JSON.parse(storage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}');
-  const dstDisk = collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:proj-mc-dst' }, storeOpts);
-  const srcDisk = collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:proj-mc-src' }, storeOpts);
-  assert.equal(cacheAfterCopy['draft:new:proj-mc-dst']?.text, 'Initial text before retarget + typed while copying chunks',
-    'async multi-chunk migration must NEVER overwrite newer concurrently typed text in local cache');
-  assert.ok(cacheAfterCopy['draft:new:proj-mc-dst'].updatedAt >= newerCachedAt,
-    'async multi-chunk migration must NEVER regress cache[safeNext].updatedAt');
-  assert.equal(dstDisk.draft?.text, 'Initial text before retarget + typed while copying chunks',
-    'disk draft must preserve newer concurrently typed text alongside migrated attachment');
+  const dstDisk = collector.handleComposerDraftsAction(
+    { action: 'get', scopeKey: 'draft:new:proj-mc-dst' },
+    storeOpts
+  );
+  const srcDisk = collector.handleComposerDraftsAction(
+    { action: 'get', scopeKey: 'draft:new:proj-mc-src' },
+    storeOpts
+  );
+  assert.equal(
+    cacheAfterCopy['draft:new:proj-mc-dst']?.text,
+    'Initial text before retarget + typed while copying chunks',
+    'async multi-chunk migration must NEVER overwrite newer concurrently typed text in local cache'
+  );
+  assert.ok(
+    cacheAfterCopy['draft:new:proj-mc-dst'].updatedAt >= newerCachedAt,
+    'async multi-chunk migration must NEVER regress cache[safeNext].updatedAt'
+  );
+  assert.equal(
+    dstDisk.draft?.text,
+    'Initial text before retarget + typed while copying chunks',
+    'disk draft must preserve newer concurrently typed text alongside migrated attachment'
+  );
   assert.equal(dstDisk.draft?.files?.length, 1);
   assert.equal(srcDisk.draft, null, 'previous scope must be deleted after migration completes');
 
   seedLarge('draft:new:proj-sub-src', 'Prompt submitted mid-migration');
   let releaseSubChunk;
   let subChunkPausedResolve;
-  const subChunkPaused = new Promise(r => { subChunkPausedResolve = r; });
-  const subChunkGate = new Promise(r => { releaseSubChunk = r; });
+  const subChunkPaused = new Promise((r) => {
+    subChunkPausedResolve = r;
+  });
+  const subChunkGate = new Promise((r) => {
+    releaseSubChunk = r;
+  });
   const subFileActions = [];
 
   const { doc: sDoc, win: sWin, makeEl: sMake } = createMiniDom();
   const sStorage = createMemoryStorage();
   const sHome = sMake('div', { class: 'agy-home' });
-  const sTrig = sMake('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+  const sTrig = sMake('button', {
+    'data-testid': 'project-selector-trigger',
+    'data-project-selection': 'project'
+  });
   const sComp = sMake('div', { class: 'surface-composer' });
   const sEd = sMake('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   const sChip = sMake('div', { 'data-testid': 'input-attachment', title: 'large-diagram.png' });
@@ -5670,11 +7702,16 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
     storage: sStorage,
     debounceMs: 25,
     enableScopePoll: false,
-    getDraftRemote: async k => collector.handleComposerDraftsAction({ action: 'get', scopeKey: k }, storeOpts),
+    getDraftRemote: async (k) =>
+      collector.handleComposerDraftsAction({ action: 'get', scopeKey: k }, storeOpts),
     saveDraftRemote: async (k, text, updatedAt, truncated, keepAttachments) =>
-      collector.handleComposerDraftsAction({ action: 'save', scopeKey: k, text, updatedAt, truncated, keepAttachments }, storeOpts),
-    deleteDraftRemote: async k => collector.handleComposerDraftsAction({ action: 'delete', scopeKey: k }, storeOpts),
-    fileAction: async payload => {
+      collector.handleComposerDraftsAction(
+        { action: 'save', scopeKey: k, text, updatedAt, truncated, keepAttachments },
+        storeOpts
+      ),
+    deleteDraftRemote: async (k) =>
+      collector.handleComposerDraftsAction({ action: 'delete', scopeKey: k }, storeOpts),
+    fileAction: async (payload) => {
       subFileActions.push(payload.action);
       if (payload.action === 'appendAttachment' && payload.offset === 0) {
         subChunkPausedResolve();
@@ -5705,17 +7742,39 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   sCtrl.syncScope();
 
   releaseSubChunk();
-  await new Promise(r => setTimeout(r, 120));
+  await new Promise((r) => setTimeout(r, 120));
 
   const subCache = JSON.parse(sStorage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}');
-  assert.equal(Object.hasOwn(subCache, 'draft:new:proj-sub-dst'), false,
-    'aborted post-submit migration must NEVER write stale draft back to cache[safeNext]');
-  assert.equal(collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:proj-sub-dst' }, storeOpts).draft, null,
-    'aborted post-submit migration must leave disk draft:new:proj-sub-dst empty');
-  assert.equal(collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:proj-sub-src' }, storeOpts).draft, null,
-    'aborted post-submit migration must also clean up old proj-sub-src bucket');
-  assert.ok(subFileActions.includes('cancelAttachment'), 'aborted chunked upload must call cancelAttachment');
-  assert.equal(subFileActions.includes('finishAttachment'), false, 'aborted chunked upload must never call finishAttachment');
+  assert.equal(
+    Object.hasOwn(subCache, 'draft:new:proj-sub-dst'),
+    false,
+    'aborted post-submit migration must NEVER write stale draft back to cache[safeNext]'
+  );
+  assert.equal(
+    collector.handleComposerDraftsAction(
+      { action: 'get', scopeKey: 'draft:new:proj-sub-dst' },
+      storeOpts
+    ).draft,
+    null,
+    'aborted post-submit migration must leave disk draft:new:proj-sub-dst empty'
+  );
+  assert.equal(
+    collector.handleComposerDraftsAction(
+      { action: 'get', scopeKey: 'draft:new:proj-sub-src' },
+      storeOpts
+    ).draft,
+    null,
+    'aborted post-submit migration must also clean up old proj-sub-src bucket'
+  );
+  assert.ok(
+    subFileActions.includes('cancelAttachment'),
+    'aborted chunked upload must call cancelAttachment'
+  );
+  assert.equal(
+    subFileActions.includes('finishAttachment'),
+    false,
+    'aborted chunked upload must never call finishAttachment'
+  );
   sConv.remove();
 
   const { doc: nDoc, win: nWin, makeEl: nMake } = createMiniDom();
@@ -5727,14 +7786,20 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   projHeaderBtn.appendChild(projHeaderSpan);
   const projCard = nMake('div', { 'data-project-card': 'true' });
   const projCardInnerBtn = nMake('button', { type: 'button' });
-  const projCardNewChatBtn = nMake('button', { 'data-testid': 'new-conversation-button', type: 'button' });
+  const projCardNewChatBtn = nMake('button', {
+    'data-testid': 'new-conversation-button',
+    type: 'button'
+  });
   projCard.appendChild(projCardInnerBtn);
   projCard.appendChild(projCardNewChatBtn);
   const expandedBtn = nMake('button', { 'aria-expanded': 'true', type: 'button' });
   const popupMenuBtn = nMake('button', { 'aria-haspopup': 'menu', type: 'button' });
   const filterBtn = nMake('button', { 'aria-label': 'Filter conversations', type: 'button' });
   const searchBtn = nMake('button', { 'data-testid': 'sidebar-search-btn', type: 'button' });
-  const explicitHrefExpanded = nMake('a', { href: '/c/99990002-1111-4222-8333-444444444444', 'aria-expanded': 'false' });
+  const explicitHrefExpanded = nMake('a', {
+    href: '/c/99990002-1111-4222-8333-444444444444',
+    'aria-expanded': 'false'
+  });
   sidebar.appendChild(projHeaderBtn);
   sidebar.appendChild(projCard);
   sidebar.appendChild(expandedBtn);
@@ -5750,15 +7815,24 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
     window: nWin,
     debounceMs: 25,
     enableScopePoll: false,
-    getDraftRemote: async k => ({ ok: true, draft: nDisk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { nDisk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { nDisk.delete(k); return { ok: true }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: nDisk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      nDisk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      nDisk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => nCtrl.dispose());
 
   const makeNavHome = (projId) => {
     const h = nMake('div', { class: 'agy-home' });
-    const tr = nMake('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+    const tr = nMake('button', {
+      'data-testid': 'project-selector-trigger',
+      'data-project-selection': 'project'
+    });
     const cp = nMake('div', { class: 'surface-composer' });
     const e = nMake('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
     cp.appendChild(e);
@@ -5776,7 +7850,15 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   nDoc.fire('input', { target: navHome1.e });
   nCtrl.flushPendingDraft();
   nDoc.fire('keydown', { key: 'Enter', target: navHome1.e });
-  for (const nonNavTarget of [projHeaderSpan, projHeaderBtn, projCardInnerBtn, expandedBtn, popupMenuBtn, filterBtn, searchBtn]) {
+  for (const nonNavTarget of [
+    projHeaderSpan,
+    projHeaderBtn,
+    projCardInnerBtn,
+    expandedBtn,
+    popupMenuBtn,
+    filterBtn,
+    searchBtn
+  ]) {
     nDoc.fire('pointerdown', { target: nonNavTarget });
     nonNavTarget.click();
   }
@@ -5791,12 +7873,18 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   nDoc.body.appendChild(nConv1);
   nDoc.activeElement = nConv1Ed;
   nCtrl.syncScope();
-  await new Promise(r => setTimeout(r, 25));
-  assert.equal(nDisk.has('draft:new:proj-non-nav'), false,
-    'clicking sidebar project-header/project-card/aria-expanded/aria-haspopup/filter/search controls must NOT cancel pendingSend');
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(
+    nDisk.has('draft:new:proj-non-nav'),
+    false,
+    'clicking sidebar project-header/project-card/aria-expanded/aria-haspopup/filter/search controls must NOT cancel pendingSend'
+  );
   nConv1.remove();
 
-  for (const [idx, explicitTarget] of [[1, projCardNewChatBtn], [2, explicitHrefExpanded]]) {
+  for (const [idx, explicitTarget] of [
+    [1, projCardNewChatBtn],
+    [2, explicitHrefExpanded]
+  ]) {
     const pid = `proj-explicit-${idx}`;
     const nh = makeNavHome(pid);
     nCtrl.syncScope();
@@ -5809,7 +7897,10 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
     const targetConvUuid = `5555000${idx + 1}-1111-4222-8333-444444444444`;
     nh.h.remove();
     nWin.location = { pathname: `/c/${targetConvUuid}`, search: '' };
-    const cv = nMake('div', { 'data-testid': 'conversation-view', 'data-cascade-id': targetConvUuid });
+    const cv = nMake('div', {
+      'data-testid': 'conversation-view',
+      'data-cascade-id': targetConvUuid
+    });
     const cvc = nMake('div', { class: 'surface-composer' });
     const cve = nMake('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
     cvc.appendChild(cve);
@@ -5817,14 +7908,17 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
     nDoc.body.appendChild(cv);
     nDoc.activeElement = cve;
     nCtrl.syncScope();
-    await new Promise(r => setTimeout(r, 25));
-    assert.equal(nDisk.get(`draft:new:${pid}`)?.text, `Unsent prompt kept after explicit nav ${idx}`,
-      `explicit nav target #${idx} must cancel pendingSend and preserve unsent draft`);
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      nDisk.get(`draft:new:${pid}`)?.text,
+      `Unsent prompt kept after explicit nav ${idx}`,
+      `explicit nav target #${idx} must cancel pendingSend and preserve unsent draft`
+    );
     cv.remove();
   }
 });
 
-test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend confirmation unmarks submitted fingerprint, reattaches observer, and re-saves restored prompt without DOM input', async t => {
+test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend confirmation unmarks submitted fingerprint, reattaches observer, and re-saves restored prompt without DOM input', async (t) => {
   const { doc, win, makeEl } = createMiniDom();
   const storage = createMemoryStorage();
   const disk = new Map();
@@ -5832,15 +7926,27 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
 
   const observedTargets = [];
   class TrackingMO {
-    constructor(cb) { this.cb = cb; this.target = null; this.disconnected = false; }
-    observe(target) { this.target = target; observedTargets.push(this); }
-    disconnect() { this.disconnected = true; }
+    constructor(cb) {
+      this.cb = cb;
+      this.target = null;
+      this.disconnected = false;
+    }
+    observe(target) {
+      this.target = target;
+      observedTargets.push(this);
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
   }
   win.MutationObserver = TrackingMO;
 
   const mountHome = (projId) => {
     const h = makeEl('div', { class: 'agy-home' });
-    const tr = makeEl('button', { 'data-testid': 'project-selector-trigger', 'data-project-selection': 'project' });
+    const tr = makeEl('button', {
+      'data-testid': 'project-selector-trigger',
+      'data-project-selection': 'project'
+    });
     const cp = makeEl('div', { class: 'surface-composer' });
     const ed = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
     const btn = makeEl('button', { 'data-testid': 'send-button', type: 'button' });
@@ -5862,15 +7968,22 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
     debounceMs: 30,
     enableScopePoll: false,
     now: () => fakeNow,
-    getDraftRemote: async k => ({ ok: true, draft: disk.get(k) || null }),
-    saveDraftRemote: async (k, text, updatedAt) => { disk.set(k, { text, updatedAt }); return { ok: true }; },
-    deleteDraftRemote: async k => { disk.delete(k); return { ok: true }; }
+    getDraftRemote: async (k) => ({ ok: true, draft: disk.get(k) || null }),
+    saveDraftRemote: async (k, text, updatedAt) => {
+      disk.set(k, { text, updatedAt });
+      return { ok: true };
+    },
+    deleteDraftRemote: async (k) => {
+      disk.delete(k);
+      return { ok: true };
+    }
   });
   t.after(() => ctrl.dispose());
 
   const home1 = mountHome('proj-late-rb');
   ctrl.start();
-  const promptText = 'Prompt that optimistically confirms then rolls back 800ms later on network error';
+  const promptText =
+    'Prompt that optimistically confirms then rolls back 800ms later on network error';
   home1.ed.textContent = promptText;
   doc.fire('input', { target: home1.ed });
   ctrl.flushPendingDraft();
@@ -5879,7 +7992,10 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
   doc.fire('keydown', { key: 'Enter', target: home1.ed });
   const convUuid = '66660001-1111-4222-8333-444444444444';
   win.location = { pathname: `/c/${convUuid}`, search: '' };
-  const convView = makeEl('div', { 'data-testid': 'conversation-view', 'data-cascade-id': convUuid });
+  const convView = makeEl('div', {
+    'data-testid': 'conversation-view',
+    'data-cascade-id': convUuid
+  });
   const convComp = makeEl('div', { class: 'surface-composer' });
   const convEd = makeEl('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
   convComp.appendChild(convEd);
@@ -5888,12 +8004,18 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
   doc.activeElement = convEd;
 
   ctrl.syncScope({ editorEl: convEd });
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(ctrl.getStatus().activeScopeKey, convUuid);
-  assert.equal(ctrl.getStatus().inFlightNewChatSendActive, false,
-    'optimistic confirmation on distinct empty /c/<uuid> editor clears inFlightNewChatSend on frame 1');
-  assert.equal(disk.has('draft:new:proj-late-rb'), false,
-    'optimistic confirmation deletes draft:new:proj-late-rb and records submitted fingerprint');
+  assert.equal(
+    ctrl.getStatus().inFlightNewChatSendActive,
+    false,
+    'optimistic confirmation on distinct empty /c/<uuid> editor clears inFlightNewChatSend on frame 1'
+  );
+  assert.equal(
+    disk.has('draft:new:proj-late-rb'),
+    false,
+    'optimistic confirmation deletes draft:new:proj-late-rb and records submitted fingerprint'
+  );
   home1.h.remove();
 
   fakeNow += 800;
@@ -5903,22 +8025,35 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
   homeRb.ed.textContent = promptText;
 
   ctrl.syncScope({ editorEl: homeRb.ed });
-  await new Promise(r => setTimeout(r, 85));
+  await new Promise((r) => setTimeout(r, 85));
 
   assert.equal(ctrl.getStatus().activeScopeKey, 'draft:new:proj-late-rb');
-  assert.ok(observedTargets.some(o => !o.disconnected && (o.target === homeRb.cp || o.target === homeRb.ed)),
-    'late rollback must reattach activeDraftObserver to the restored home composer');
-  assert.equal(disk.get('draft:new:proj-late-rb')?.text, promptText,
-    'late rollback without any DOM input event must re-save the restored prompt so it survives a crash');
+  assert.ok(
+    observedTargets.some(
+      (o) => !o.disconnected && (o.target === homeRb.cp || o.target === homeRb.ed)
+    ),
+    'late rollback must reattach activeDraftObserver to the restored home composer'
+  );
+  assert.equal(
+    disk.get('draft:new:proj-late-rb')?.text,
+    promptText,
+    'late rollback without any DOM input event must re-save the restored prompt so it survives a crash'
+  );
 
   homeRb.h.remove();
   const homeAfterCrash = mountHome('proj-late-rb');
   ctrl.syncScope({ editorEl: homeAfterCrash.ed });
-  await new Promise(r => setTimeout(r, 30));
-  assert.equal(ctrl.getStatus().bannerVisible, true,
-    'unmarking submitted fingerprint on late rollback must allow recovery banner after crash without auto-deleting the draft');
-  assert.equal(disk.get('draft:new:proj-late-rb')?.text, promptText,
-    'late-rolled-back draft must NOT be falsely deleted as recently submitted on next recovery check');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(
+    ctrl.getStatus().bannerVisible,
+    true,
+    'unmarking submitted fingerprint on late rollback must allow recovery banner after crash without auto-deleting the draft'
+  );
+  assert.equal(
+    disk.get('draft:new:proj-late-rb')?.text,
+    promptText,
+    'late-rolled-back draft must NOT be falsely deleted as recently submitted on next recovery check'
+  );
 
   homeAfterCrash.h.remove();
   const home2 = mountHome('proj-late-rb-async');
@@ -5939,7 +8074,7 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
   doc.body.appendChild(conv2);
   doc.activeElement = conv2Ed;
   ctrl.syncScope({ editorEl: conv2Ed });
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(disk.has('draft:new:proj-late-rb-async'), false);
 
   fakeNow += 600;
@@ -5949,9 +8084,12 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
   fakeNow += 40;
   homeRb2.ed.textContent = prompt2;
   ctrl.syncScope({ editorEl: homeRb2.ed });
-  await new Promise(r => setTimeout(r, 85));
-  assert.equal(disk.get('draft:new:proj-late-rb-async')?.text, prompt2,
-    'delayed programmatic restoreInput() shortly after UUID->home rollback must also be protected');
+  await new Promise((r) => setTimeout(r, 85));
+  assert.equal(
+    disk.get('draft:new:proj-late-rb-async')?.text,
+    prompt2,
+    'delayed programmatic restoreInput() shortly after UUID->home rollback must also be protected'
+  );
   homeRb2.h.remove();
 
   const home3 = mountHome('proj-late-rb-pending');
@@ -5972,7 +8110,7 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
   doc.body.appendChild(conv3);
   doc.activeElement = conv3Ed;
   ctrl.syncScope({ editorEl: conv3Ed });
-  await new Promise(r => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(disk.has('draft:new:proj-late-rb-pending'), false);
 
   fakeNow += 700;
@@ -5983,9 +8121,12 @@ test('Round 2 Bug 5: late host rollback after optimistic inFlightNewChatSend con
   assert.equal(ctrl.getStatus().scopePending, true);
   win.location = { pathname: '/', search: '?project=proj-late-rb-pending' };
   ctrl.syncScope({ editorEl: homeRb3.ed });
-  await new Promise(r => setTimeout(r, 85));
+  await new Promise((r) => setTimeout(r, 85));
   assert.equal(ctrl.getStatus().scopePending, false);
-  assert.equal(disk.get('draft:new:proj-late-rb-pending')?.text, prompt3,
-    'late rollback crossing a scopePending frame must still unmark fingerprint and re-save prompt once settled');
+  assert.equal(
+    disk.get('draft:new:proj-late-rb-pending')?.text,
+    prompt3,
+    'late rollback crossing a scopePending frame must still unmark fingerprint and re-save prompt once settled'
+  );
   homeRb3.h.remove();
 });

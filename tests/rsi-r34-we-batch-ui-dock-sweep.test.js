@@ -82,7 +82,9 @@ function createR34BatchDomEnv(options = {}) {
     const clsMatches = rest.match(/\.[a-zA-Z0-9_-]+/g) || [];
     for (const clsToken of clsMatches) {
       const clsName = clsToken.slice(1);
-      const classTokens = String(el.className || '').split(/\s+/).filter(Boolean);
+      const classTokens = String(el.className || '')
+        .split(/\s+/)
+        .filter(Boolean);
       if (!classTokens.includes(clsName)) return false;
       rest = rest.replace(clsToken, '');
     }
@@ -308,9 +310,15 @@ function createR34BatchDomEnv(options = {}) {
     dispatchEvent(ev) {
       const event = {
         target: this,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
-        stopImmediatePropagation() { this.immediateStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
+        stopImmediatePropagation() {
+          this.immediateStopped = true;
+        },
         ...ev
       };
       for (const fn of Array.from(this.listeners.get(event.type) || [])) {
@@ -376,9 +384,15 @@ function createR34BatchDomEnv(options = {}) {
     },
     dispatchEvent(ev) {
       const event = {
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
-        stopImmediatePropagation() { this.immediateStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
+        stopImmediatePropagation() {
+          this.immediateStopped = true;
+        },
         ...ev
       };
       for (const fn of Array.from(docListeners.get(event.type) || [])) {
@@ -391,9 +405,23 @@ function createR34BatchDomEnv(options = {}) {
   const innerWidth = options.innerWidth || 1440;
   const innerHeight = options.innerHeight || 900;
 
-  doc.documentElement = new MockElement('html', { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight });
+  doc.documentElement = new MockElement('html', {
+    left: 0,
+    top: 0,
+    right: innerWidth,
+    bottom: innerHeight,
+    width: innerWidth,
+    height: innerHeight
+  });
   doc.head = new MockElement('head');
-  doc.body = new MockElement('body', { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight });
+  doc.body = new MockElement('body', {
+    left: 0,
+    top: 0,
+    right: innerWidth,
+    bottom: innerHeight,
+    width: innerWidth,
+    height: innerHeight
+  });
   doc.documentElement.appendChild(doc.head);
   doc.documentElement.appendChild(doc.body);
   doc.documentElement.clientWidth = innerWidth;
@@ -445,20 +473,48 @@ function createR34BatchDomEnv(options = {}) {
   };
   doc.defaultView = win;
 
-  const leftSidebar = new MockElement('aside', { left: 0, top: 0, right: 260, bottom: innerHeight, width: 260, height: innerHeight });
+  const leftSidebar = new MockElement('aside', {
+    left: 0,
+    top: 0,
+    right: 260,
+    bottom: innerHeight,
+    width: 260,
+    height: innerHeight
+  });
   leftSidebar.setAttribute('data-testid', 'left-sidebar');
   doc.body.appendChild(leftSidebar);
 
-  const sidebarList = new MockElement('div', { left: 0, top: 36, right: 260, bottom: innerHeight, width: 260, height: innerHeight - 36 });
+  const sidebarList = new MockElement('div', {
+    left: 0,
+    top: 36,
+    right: 260,
+    bottom: innerHeight,
+    width: 260,
+    height: innerHeight - 36
+  });
   sidebarList.setAttribute('data-testid', 'conversation-list-sidebar');
   leftSidebar.appendChild(sidebarList);
 
   function addSidebarRow(sessionId, index = 0, title = sessionId) {
     const top = 48 + index * 34;
-    const row = new MockElement('div', { left: 8, top, right: 252, bottom: top + 30, width: 244, height: 30 });
+    const row = new MockElement('div', {
+      left: 8,
+      top,
+      right: 252,
+      bottom: top + 30,
+      width: 244,
+      height: 30
+    });
     row.setAttribute('data-testid', 'conversation-row-sidebar');
     row.setAttribute('data-cascade-id', sessionId);
-    const titleSpan = new MockElement('span', { left: 32, top: top + 4, right: 230, bottom: top + 24, width: 198, height: 20 });
+    const titleSpan = new MockElement('span', {
+      left: 32,
+      top: top + 4,
+      right: 230,
+      bottom: top + 24,
+      width: 198,
+      height: 20
+    });
     titleSpan.className = 'truncate';
     titleSpan.textContent = title;
     row.appendChild(titleSpan);
@@ -508,11 +564,21 @@ function createR34BatchDomEnv(options = {}) {
     flushOneRafFrame,
     flushAllTimers,
     resetCounters,
-    setHitElement(el) { hitElement = el; },
-    getPendingRafCount() { return rafQueue.size; },
-    getPendingTimerCount() { return timerQueue.size; },
-    getWinListenerCount(type) { return winListeners.get(type)?.size || 0; },
-    getDocListenerCount(type) { return docListeners.get(type)?.size || 0; }
+    setHitElement(el) {
+      hitElement = el;
+    },
+    getPendingRafCount() {
+      return rafQueue.size;
+    },
+    getPendingTimerCount() {
+      return timerQueue.size;
+    },
+    getWinListenerCount(type) {
+      return winListeners.get(type)?.size || 0;
+    },
+    getDocListenerCount(type) {
+      return docListeners.get(type)?.size || 0;
+    }
   };
 }
 
@@ -521,12 +587,40 @@ test('R34-09 P1-1a: 主编辑区与代码区按住修饰键 120Hz 高刷移动�
   const row1 = env.addSidebarRow('a1111111-1111-4111-8111-000000000001', 0, 'Session One');
   const row2 = env.addSidebarRow('a1111111-1111-4111-8111-000000000002', 1, 'Session Two');
 
-  const mainPane = new env.MockElement('div', { left: 260, top: 0, right: 1440, bottom: 900, width: 1180, height: 900 });
+  const mainPane = new env.MockElement('div', {
+    left: 260,
+    top: 0,
+    right: 1440,
+    bottom: 900,
+    width: 1180,
+    height: 900
+  });
   mainPane.setAttribute('data-testid', 'conversation-view');
-  const editorRoot = new env.MockElement('div', { left: 280, top: 40, right: 1420, bottom: 740, width: 1140, height: 700 });
+  const editorRoot = new env.MockElement('div', {
+    left: 280,
+    top: 40,
+    right: 1420,
+    bottom: 740,
+    width: 1140,
+    height: 700
+  });
   editorRoot.className = 'monaco-editor';
-  const lineLayer = new env.MockElement('div', { left: 280, top: 100, right: 1400, bottom: 124, width: 1120, height: 24 });
-  const codeToken = new env.MockElement('span', { left: 420, top: 102, right: 510, bottom: 122, width: 90, height: 20 });
+  const lineLayer = new env.MockElement('div', {
+    left: 280,
+    top: 100,
+    right: 1400,
+    bottom: 124,
+    width: 1120,
+    height: 24
+  });
+  const codeToken = new env.MockElement('span', {
+    left: 420,
+    top: 102,
+    right: 510,
+    bottom: 122,
+    width: 90,
+    height: 20
+  });
   codeToken.className = 'mtk1';
   codeToken.textContent = 'const fastSkip = true;';
   lineLayer.appendChild(codeToken);
@@ -604,7 +698,12 @@ test('R34-09 P1-1a: 主编辑区与代码区按住修饰键 120Hz 高刷移动�
 });
 
 test('R34-09 P1-1b: MutationObserver 识别 Windows screenX/Y <= -30000 离屏最小化休眠并在 focus / visibilitychange 唤醒补刷', () => {
-  const env = createR34BatchDomEnv({ innerWidth: 1440, innerHeight: 900, screenX: 80, screenY: 60 });
+  const env = createR34BatchDomEnv({
+    innerWidth: 1440,
+    innerHeight: 900,
+    screenX: 80,
+    screenY: 60
+  });
   env.addSidebarRow('b1111111-1111-4111-8111-000000000001', 0, 'Initial Row');
 
   const ctrl = batchUi.createSessionBatchController({
@@ -625,7 +724,11 @@ test('R34-09 P1-1b: MutationObserver 识别 Windows screenX/Y <= -30000 离屏�
   assert.equal(ctrl.getStats().isWindowSleeping, true);
 
   env.resetCounters();
-  const rowAddedWhileMinimized = env.addSidebarRow('b1111111-1111-4111-8111-000000000002', 1, 'Minimized New Row');
+  const rowAddedWhileMinimized = env.addSidebarRow(
+    'b1111111-1111-4111-8111-000000000002',
+    1,
+    'Minimized New Row'
+  );
   env.emitMutations([{ target: env.sidebarList, addedNodes: [rowAddedWhileMinimized] }]);
 
   assert.equal(ctrl.getStats().deferredMutationSyncOnWake, true);
@@ -648,7 +751,11 @@ test('R34-09 P1-1b: MutationObserver 识别 Windows screenX/Y <= -30000 离屏�
 
   env.doc.visibilityState = 'hidden';
   assert.equal(ctrl.getStats().isWindowSleeping, true);
-  const rowAddedWhileHidden = env.addSidebarRow('b1111111-1111-4111-8111-000000000003', 2, 'Hidden Tab Row');
+  const rowAddedWhileHidden = env.addSidebarRow(
+    'b1111111-1111-4111-8111-000000000003',
+    2,
+    'Hidden Tab Row'
+  );
   env.emitMutations([{ target: env.sidebarList, addedNodes: [rowAddedWhileHidden] }]);
   assert.equal(env.getPendingTimerCount(), 0);
   assert.equal(rowAddedWhileHidden.querySelector('[data-ag-batch-checkbox="true"]'), null);
@@ -668,20 +775,62 @@ test('R34-09 P1-2: Antigravity 2.43.1 左右双栏动作坞按联合视口 [minL
   const env = createR34BatchDomEnv({ innerWidth: 1440, innerHeight: 900 });
   const rowA = env.addSidebarRow('c1111111-1111-4111-8111-000000000001', 0, 'Split Pane Session');
 
-  const leftConv = new env.MockElement('div', { left: 260, top: 0, right: 850, bottom: 900, width: 590, height: 900 });
+  const leftConv = new env.MockElement('div', {
+    left: 260,
+    top: 0,
+    right: 850,
+    bottom: 900,
+    width: 590,
+    height: 900
+  });
   leftConv.setAttribute('data-testid', 'conversation-view');
-  const leftSurfaceComposer = new env.MockElement('div', { left: 280, top: 804, right: 830, bottom: 880, width: 550, height: 76 });
+  const leftSurfaceComposer = new env.MockElement('div', {
+    left: 280,
+    top: 804,
+    right: 830,
+    bottom: 880,
+    width: 550,
+    height: 76
+  });
   leftSurfaceComposer.className = 'surface-composer rounded-2xl';
-  const leftTextarea = new env.MockElement('textarea', { left: 292, top: 816, right: 818, bottom: 868, width: 526, height: 52 });
+  const leftTextarea = new env.MockElement('textarea', {
+    left: 292,
+    top: 816,
+    right: 818,
+    bottom: 868,
+    width: 526,
+    height: 52
+  });
   leftSurfaceComposer.appendChild(leftTextarea);
   leftConv.appendChild(leftSurfaceComposer);
   env.doc.body.appendChild(leftConv);
 
-  const rightConv = new env.MockElement('div', { left: 850, top: 0, right: 1440, bottom: 900, width: 590, height: 900 });
+  const rightConv = new env.MockElement('div', {
+    left: 850,
+    top: 0,
+    right: 1440,
+    bottom: 900,
+    width: 590,
+    height: 900
+  });
   rightConv.setAttribute('data-testid', 'conversation-view');
-  const rightSurfaceComposer = new env.MockElement('div', { left: 870, top: 560, right: 1420, bottom: 880, width: 550, height: 320 });
+  const rightSurfaceComposer = new env.MockElement('div', {
+    left: 870,
+    top: 560,
+    right: 1420,
+    bottom: 880,
+    width: 550,
+    height: 320
+  });
   rightSurfaceComposer.className = 'surface-composer rounded-2xl';
-  const rightTextarea = new env.MockElement('textarea', { left: 882, top: 572, right: 1408, bottom: 868, width: 526, height: 296 });
+  const rightTextarea = new env.MockElement('textarea', {
+    left: 882,
+    top: 572,
+    right: 1408,
+    bottom: 868,
+    width: 526,
+    height: 296
+  });
   rightSurfaceComposer.appendChild(rightTextarea);
   rightConv.appendChild(rightSurfaceComposer);
   env.doc.body.appendChild(rightConv);
@@ -705,10 +854,24 @@ test('R34-09 P1-2: Antigravity 2.43.1 左右双栏动作坞按联合视口 [minL
   const dockBottomFromTop = 900 - 354;
   assert.ok(dockBottomFromTop <= rightSurfaceComposer._rect.top - 14);
 
-  const overviewPanel = new env.MockElement('aside', { left: 1200, top: 0, right: 1440, bottom: 900, width: 240, height: 900 });
+  const overviewPanel = new env.MockElement('aside', {
+    left: 1200,
+    top: 0,
+    right: 1440,
+    bottom: 900,
+    width: 240,
+    height: 900
+  });
   overviewPanel.setAttribute('data-testid', 'overview-panel');
   rightConv._rect = { left: 850, top: 0, right: 1200, bottom: 900, width: 350, height: 900 };
-  rightSurfaceComposer._rect = { left: 866, top: 640, right: 1184, bottom: 880, width: 318, height: 240 };
+  rightSurfaceComposer._rect = {
+    left: 866,
+    top: 640,
+    right: 1184,
+    bottom: 880,
+    width: 318,
+    height: 240
+  };
   env.doc.body.appendChild(overviewPanel);
 
   const posWithOverview = ctrl.syncDockSafePosition();
@@ -758,11 +921,35 @@ test('R34-09 P1-3a: macOS 平台识别 navigator.platform / userAgent 允许 Cmd
   assert.equal(headerBarEl.getAttribute('data-ctrl-pressed'), 'true');
 
   macEnv.setHitElement(r1);
-  macEnv.doc.dispatchEvent({ type: 'pointermove', metaKey: true, ctrlKey: false, buttons: 0, clientX: 80, clientY: 58, target: r1 });
+  macEnv.doc.dispatchEvent({
+    type: 'pointermove',
+    metaKey: true,
+    ctrlKey: false,
+    buttons: 0,
+    clientX: 80,
+    clientY: 58,
+    target: r1
+  });
   macEnv.setHitElement(r2);
-  macEnv.doc.dispatchEvent({ type: 'pointermove', metaKey: true, ctrlKey: false, buttons: 0, clientX: 82, clientY: 94, target: r2 });
+  macEnv.doc.dispatchEvent({
+    type: 'pointermove',
+    metaKey: true,
+    ctrlKey: false,
+    buttons: 0,
+    clientX: 82,
+    clientY: 94,
+    target: r2
+  });
   macEnv.setHitElement(r3);
-  macEnv.doc.dispatchEvent({ type: 'pointerover', metaKey: true, ctrlKey: false, buttons: 0, clientX: 84, clientY: 128, target: r3 });
+  macEnv.doc.dispatchEvent({
+    type: 'pointerover',
+    metaKey: true,
+    ctrlKey: false,
+    buttons: 0,
+    clientX: 84,
+    clientY: 128,
+    target: r3
+  });
 
   assert.deepEqual(ctrl.getSelectedIds(), [
     'd1111111-1111-4111-8111-000000000001',
@@ -806,7 +993,10 @@ test('R34-09 P1-3a: macOS 平台识别 navigator.platform / userAgent 允许 Cmd
 
   assert.equal(
     batchUi.detectMacSweepPlatform({
-      navigator: { platform: '', userAgent: 'Mozilla/5.0 (Macintosh; ARM Mac OS X 15_0) AppleWebKit/605.1.15' }
+      navigator: {
+        platform: '',
+        userAgent: 'Mozilla/5.0 (Macintosh; ARM Mac OS X 15_0) AppleWebKit/605.1.15'
+      }
     }),
     true
   );
@@ -840,19 +1030,67 @@ test('R34-09 P1-3b: Windows 与 Linux 平台严格保持 ctrlKey && !metaKey 不
 
   winEnv.doc.dispatchEvent({ type: 'keydown', key: 'Meta', metaKey: true, ctrlKey: false });
   winEnv.setHitElement(r1);
-  winEnv.doc.dispatchEvent({ type: 'pointermove', metaKey: true, ctrlKey: false, buttons: 0, clientX: 80, clientY: 60, target: r1 });
+  winEnv.doc.dispatchEvent({
+    type: 'pointermove',
+    metaKey: true,
+    ctrlKey: false,
+    buttons: 0,
+    clientX: 80,
+    clientY: 60,
+    target: r1
+  });
   winEnv.setHitElement(r2);
-  winEnv.doc.dispatchEvent({ type: 'pointermove', metaKey: true, ctrlKey: false, buttons: 0, clientX: 82, clientY: 96, target: r2 });
-  winEnv.doc.dispatchEvent({ type: 'pointerdown', button: 0, metaKey: true, ctrlKey: false, clientX: 82, clientY: 96, target: r2 });
-  winEnv.doc.dispatchEvent({ type: 'pointermove', metaKey: true, ctrlKey: true, buttons: 0, clientX: 80, clientY: 60, target: r1 });
+  winEnv.doc.dispatchEvent({
+    type: 'pointermove',
+    metaKey: true,
+    ctrlKey: false,
+    buttons: 0,
+    clientX: 82,
+    clientY: 96,
+    target: r2
+  });
+  winEnv.doc.dispatchEvent({
+    type: 'pointerdown',
+    button: 0,
+    metaKey: true,
+    ctrlKey: false,
+    clientX: 82,
+    clientY: 96,
+    target: r2
+  });
+  winEnv.doc.dispatchEvent({
+    type: 'pointermove',
+    metaKey: true,
+    ctrlKey: true,
+    buttons: 0,
+    clientX: 80,
+    clientY: 60,
+    target: r1
+  });
 
   assert.equal(ctrl.isSelectionMode(), false);
   assert.deepEqual(ctrl.getSelectedIds(), []);
 
   winEnv.setHitElement(r1);
-  winEnv.doc.dispatchEvent({ type: 'pointermove', ctrlKey: true, metaKey: false, buttons: 0, clientX: 80, clientY: 60, target: r1 });
+  winEnv.doc.dispatchEvent({
+    type: 'pointermove',
+    ctrlKey: true,
+    metaKey: false,
+    buttons: 0,
+    clientX: 80,
+    clientY: 60,
+    target: r1
+  });
   winEnv.setHitElement(r2);
-  winEnv.doc.dispatchEvent({ type: 'pointermove', ctrlKey: true, metaKey: false, buttons: 0, clientX: 82, clientY: 96, target: r2 });
+  winEnv.doc.dispatchEvent({
+    type: 'pointermove',
+    ctrlKey: true,
+    metaKey: false,
+    buttons: 0,
+    clientX: 82,
+    clientY: 96,
+    target: r2
+  });
 
   assert.deepEqual(ctrl.getSelectedIds(), [
     'e1111111-1111-4111-8111-000000000001',

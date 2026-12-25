@@ -22,7 +22,15 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 async function runInChromium(html, routes = {}) {
@@ -38,7 +46,9 @@ async function runInChromium(html, routes = {}) {
     }
     if (Object.hasOwn(routes, reqPath)) {
       const entry = routes[reqPath];
-      res.writeHead(200, { 'Content-Type': entry.contentType || 'application/javascript; charset=utf-8' });
+      res.writeHead(200, {
+        'Content-Type': entry.contentType || 'application/javascript; charset=utf-8'
+      });
       res.end(entry.body);
       return;
     }
@@ -98,13 +108,25 @@ async function runInChromium(html, routes = {}) {
     let pageTarget = null;
     for (let i = 0; i < 40; i += 1) {
       const list = await new Promise((resolve, reject) => {
-        http.get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
-          let buf = '';
-          r.on('data', (d) => { buf += d.toString('utf8'); });
-          r.on('end', () => { try { resolve(JSON.parse(buf)); } catch (e) { reject(e); } });
-        }).on('error', reject);
+        http
+          .get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
+            let buf = '';
+            r.on('data', (d) => {
+              buf += d.toString('utf8');
+            });
+            r.on('end', () => {
+              try {
+                resolve(JSON.parse(buf));
+              } catch (e) {
+                reject(e);
+              }
+            });
+          })
+          .on('error', reject);
       });
-      pageTarget = (Array.isArray(list) ? list : []).find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`));
+      pageTarget = (Array.isArray(list) ? list : []).find(
+        (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`)
+      );
       if (pageTarget?.webSocketDebuggerUrl) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -126,20 +148,27 @@ async function runInChromium(html, routes = {}) {
         else p.resolve(msg.result);
       }
     });
-    const cdpCall = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++rpcId;
-      pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
-    });
+    const cdpCall = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        const id = ++rpcId;
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
     const evalVal = async (expression) => {
-      const r = await cdpCall('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      const r = await cdpCall('Runtime.evaluate', {
+        expression,
+        returnByValue: true,
+        awaitPromise: true
+      });
       if (r?.exceptionDetails) throw new Error(r.exceptionDetails.text || 'JS eval error');
       return r?.result?.value;
     };
     try {
       await cdpCall('Runtime.enable');
       for (let i = 0; i < 120; i += 1) {
-        const state = await evalVal('({ done: Boolean(window.__TEST_DONE__), err: window.__TEST_ERROR__ || null })');
+        const state = await evalVal(
+          '({ done: Boolean(window.__TEST_DONE__), err: window.__TEST_ERROR__ || null })'
+        );
         if (state?.err) throw new Error(`Page error: ${state.err}`);
         if (state?.done) break;
         await new Promise((r) => setTimeout(r, 100));
@@ -147,19 +176,28 @@ async function runInChromium(html, routes = {}) {
       const result = await evalVal('window.__TEST_RESULT__');
       return { skipped: false, result };
     } finally {
-      try { ws.close(); } catch { }
+      try {
+        ws.close();
+      } catch {}
     }
   } finally {
     if (cdpProc) {
-      try { cdpProc.kill('SIGKILL'); } catch { }
+      try {
+        cdpProc.kill('SIGKILL');
+      } catch {}
     }
     await new Promise((resolve) => server.close(resolve));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 }
 
 test('Issue #493: nested <pre> inside markdown/<details> never produces outer phantom 98-line bar or AND-gate CSS lock, supports streaming detach, and keeps own-scope isolation', async (t) => {
-  const modSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'code-block-collapse.js'), 'utf8');
+  const modSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'code-block-collapse.js'),
+    'utf8'
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -425,7 +463,10 @@ test('Issue #493: nested <pre> inside markdown/<details> never produces outer ph
 </html>`;
 
   const res = await runInChromium(html, {
-    '/code-block-collapse.js': { body: modSrc, contentType: 'application/javascript; charset=utf-8' }
+    '/code-block-collapse.js': {
+      body: modSrc,
+      contentType: 'application/javascript; charset=utf-8'
+    }
   });
   if (res.skipped) {
     t.skip('No local Chromium/Edge executable available');
@@ -435,14 +476,34 @@ test('Issue #493: nested <pre> inside markdown/<details> never produces outer ph
   const r = res.result;
   assert.ok(r, 'Expected Chromium E2E result');
 
-  assert.equal(r.outerHasBar, false, 'Outer composite <pre> containing nested <pre> must NOT mount a phantom 98-line bar');
-  assert.equal(r.outerCollapsedAttr, null, 'Outer composite <pre> must NOT set data-ag-code-collapsed');
+  assert.equal(
+    r.outerHasBar,
+    false,
+    'Outer composite <pre> containing nested <pre> must NOT mount a phantom 98-line bar'
+  );
+  assert.equal(
+    r.outerCollapsedAttr,
+    null,
+    'Outer composite <pre> must NOT set data-ag-code-collapsed'
+  );
   assert.equal(r.inner1HasBar, false, '1-line child <pre> (.gitattributes) must stay untouched');
-  assert.ok(r.inner2Meta.includes('71'), `71-line child <pre> must show 71 lines, got: ${r.inner2Meta}`);
-  assert.ok(r.inner3CollapsedMeta.includes('26'), `26-line child <pre> must show 26 lines, got: ${r.inner3CollapsedMeta}`);
-  assert.ok(r.inner3CollapsedHeight < 180, `Collapsed 26-line child should clip near preview height, got ${r.inner3CollapsedHeight}px`);
+  assert.ok(
+    r.inner2Meta.includes('71'),
+    `71-line child <pre> must show 71 lines, got: ${r.inner2Meta}`
+  );
+  assert.ok(
+    r.inner3CollapsedMeta.includes('26'),
+    `26-line child <pre> must show 26 lines, got: ${r.inner3CollapsedMeta}`
+  );
+  assert.ok(
+    r.inner3CollapsedHeight < 180,
+    `Collapsed 26-line child should clip near preview height, got ${r.inner3CollapsedHeight}px`
+  );
   assert.notEqual(r.inner3CollapsedMaxH, 'none', 'Collapsed 26-line child must apply max-height');
-  assert.ok(r.inner3CollapsedMask && r.inner3CollapsedMask !== 'none', 'Collapsed 26-line child must apply fade mask');
+  assert.ok(
+    r.inner3CollapsedMask && r.inner3CollapsedMask !== 'none',
+    'Collapsed 26-line child must apply fade mask'
+  );
 
   assert.ok(
     r.inner3ExpandedHeight >= 550,
@@ -450,42 +511,98 @@ test('Issue #493: nested <pre> inside markdown/<details> never produces outer ph
   );
   assert.equal(r.inner3ExpandedMaxH, 'none', 'Expanded inner3 must have max-height: none');
   assert.equal(r.inner3ExpandedMask, 'none', 'Expanded inner3 must clear mask-image');
-  assert.ok(r.inner3ExpandedMeta.includes('26'), `Expanded inner3 meta must show 26 lines, got: ${r.inner3ExpandedMeta}`);
+  assert.ok(
+    r.inner3ExpandedMeta.includes('26'),
+    `Expanded inner3 meta must show 26 lines, got: ${r.inner3ExpandedMeta}`
+  );
   assert.equal(r.inner3CopiedLines, 26, 'Copy on inner3 must copy strictly 26 lines');
   assert.equal(r.inner3CopiedOnlyOwn, true, 'Copy on inner3 must not leak sibling block text');
-  assert.ok(r.inner3RecollapsedHeight < 180, `Re-collapsing inner3 must clip again, got ${r.inner3RecollapsedHeight}px`);
+  assert.ok(
+    r.inner3RecollapsedHeight < 180,
+    `Re-collapsing inner3 must clip again, got ${r.inner3RecollapsedHeight}px`
+  );
 
-  assert.equal(r.outerOwnCount, 20, `Outer <pre> must count only its own 20 lines (excluding nested ignored <pre> 24 lines), got ${r.outerOwnCount}`);
-  assert.ok(r.outerOwnCollapsedH < 180, `Outer own .code-block must collapse (~139px), got ${r.outerOwnCollapsedH}px`);
+  assert.equal(
+    r.outerOwnCount,
+    20,
+    `Outer <pre> must count only its own 20 lines (excluding nested ignored <pre> 24 lines), got ${r.outerOwnCount}`
+  );
+  assert.ok(
+    r.outerOwnCollapsedH < 180,
+    `Outer own .code-block must collapse (~139px), got ${r.outerOwnCollapsedH}px`
+  );
   assert.ok(
     r.ignoredInnerUnclippedH >= 500,
     `Nested .code-block inside collapsed outer <pre> must remain unclipped (~528px), got ${r.ignoredInnerUnclippedH}px`
   );
-  assert.equal(r.ignoredInnerMaxH, 'none', 'Collapsed outer <pre> CSS must NOT penetrate into nested .code-block');
-  assert.equal(r.ignoredInnerMask, 'none', 'Collapsed outer <pre> mask-image must NOT penetrate into nested .code-block');
+  assert.equal(
+    r.ignoredInnerMaxH,
+    'none',
+    'Collapsed outer <pre> CSS must NOT penetrate into nested .code-block'
+  );
+  assert.equal(
+    r.ignoredInnerMask,
+    'none',
+    'Collapsed outer <pre> mask-image must NOT penetrate into nested .code-block'
+  );
   assert.ok(
     r.inner3HeightUnderForcedOuterAttr >= 550 && r.inner3MaxHUnderForcedOuterAttr === 'none',
     `Even if outer <pre> carries data-ag-code-collapsed="true", expanded inner3 must stay fully expanded (no AND-gate), got h=${r.inner3HeightUnderForcedOuterAttr}, maxH=${r.inner3MaxHUnderForcedOuterAttr}`
   );
 
-  assert.equal(r.streamOuterCollapsedBefore, true, 'Streaming outer <pre> initially collapses before nested <pre> arrives');
+  assert.equal(
+    r.streamOuterCollapsedBefore,
+    true,
+    'Streaming outer <pre> initially collapses before nested <pre> arrives'
+  );
   assert.equal(r.streamOuterBarBefore, true, 'Streaming outer <pre> initially mounts bar');
-  assert.equal(r.streamOuterCollapsedAfter, null, 'Streaming outer <pre> must auto-detach collapsed attr once nested <pre> arrives');
-  assert.equal(r.streamOuterBarAfter, false, 'Streaming outer <pre> must auto-remove phantom bar once nested <pre> arrives');
-  assert.equal(r.streamedChildCollapsedBefore, true, 'Streamed nested 24-line child <pre> must auto-collapse independently');
+  assert.equal(
+    r.streamOuterCollapsedAfter,
+    null,
+    'Streaming outer <pre> must auto-detach collapsed attr once nested <pre> arrives'
+  );
+  assert.equal(
+    r.streamOuterBarAfter,
+    false,
+    'Streaming outer <pre> must auto-remove phantom bar once nested <pre> arrives'
+  );
+  assert.equal(
+    r.streamedChildCollapsedBefore,
+    true,
+    'Streamed nested 24-line child <pre> must auto-collapse independently'
+  );
   assert.ok(
     r.streamedChildExpandedHeight >= 500,
     `Streamed nested child <pre> must expand fully on single click (~528px), got ${r.streamedChildExpandedHeight}px`
   );
 
-  assert.equal(r.plainMdCollapsedBefore, true, 'Standalone 24-line markdown text <pre> must auto-collapse');
+  assert.equal(
+    r.plainMdCollapsedBefore,
+    true,
+    'Standalone 24-line markdown text <pre> must auto-collapse'
+  );
   assert.equal(r.plainMdExpandedAfter, true, 'Standalone markdown text <pre> must expand normally');
 
-  assert.equal(r.replacedInner2TargetAttr, 'true', 'Replaced .code-block with identical line count must resync target attr');
-  assert.ok(r.replacedInner2CollapsedH > 80 && r.replacedInner2CollapsedH < 180, `Replaced visible .code-block must stay clipped near preview height (~139px), got ${r.replacedInner2CollapsedH}px`);
+  assert.equal(
+    r.replacedInner2TargetAttr,
+    'true',
+    'Replaced .code-block with identical line count must resync target attr'
+  );
+  assert.ok(
+    r.replacedInner2CollapsedH > 80 && r.replacedInner2CollapsedH < 180,
+    `Replaced visible .code-block must stay clipped near preview height (~139px), got ${r.replacedInner2CollapsedH}px`
+  );
 
-  assert.equal(r.inner2PlainRestored, true, 'Reverse transition from .code-block to plain <code> with same line count must restore data-ag-code-plain="true"');
-  assert.equal(r.remainingTargetAttrsAfterDispose, 0, 'dispose() must remove all data-ag-code-collapse-target attributes');
+  assert.equal(
+    r.inner2PlainRestored,
+    true,
+    'Reverse transition from .code-block to plain <code> with same line count must restore data-ag-code-plain="true"'
+  );
+  assert.equal(
+    r.remainingTargetAttrsAfterDispose,
+    0,
+    'dispose() must remove all data-ag-code-collapse-target attributes'
+  );
   assert.equal(r.remainingBarsAfterDispose, 0, 'dispose() must remove all collapse bars');
 });
 
@@ -516,15 +633,21 @@ test('Issue #493 (Perf): shouldSkipPre and scanOnce stay strictly O(1) on 10,000
         const idx = siblings.indexOf(this);
         return idx >= 0 && idx + 1 < siblings.length ? siblings[idx + 1] : null;
       },
-      get nextElementSibling() { return this.nextSibling; },
+      get nextElementSibling() {
+        return this.nextSibling;
+      },
       _rawChildren: rawChildren,
       setAttribute(k, v) {
         attrs.set(String(k), String(v));
         if (k === 'id') this.id = String(v);
         if (k === 'class') this.className = String(v);
       },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       appendChild(ch) {
         ch.parentNode = this;
         rawChildren.push(ch);
@@ -540,11 +663,16 @@ test('Issue #493 (Perf): shouldSkipPre and scanOnce stay strictly O(1) on 10,000
       },
       removeChild(ch) {
         const idx = rawChildren.indexOf(ch);
-        if (idx >= 0) { rawChildren.splice(idx, 1); ch.parentNode = null; }
+        if (idx >= 0) {
+          rawChildren.splice(idx, 1);
+          ch.parentNode = null;
+        }
         return ch;
       },
       addEventListener() {},
-      closest() { return null; },
+      closest() {
+        return null;
+      },
       querySelector(sel) {
         if (sel === '.ag-cc-meta' || sel.startsWith('button[')) {
           for (const ch of rawChildren) {
@@ -570,10 +698,18 @@ test('Issue #493 (Perf): shouldSkipPre and scanOnce stay strictly O(1) on 10,000
   const doc = {
     head: null,
     body: null,
-    createElement(tag) { return makeTrackedEl(tag, doc); },
-    getElementById() { return null; },
-    querySelector() { return null; },
-    querySelectorAll(sel) { return sel === 'pre' ? doc.body._rawChildren.filter((c) => c.tagName === 'PRE') : []; }
+    createElement(tag) {
+      return makeTrackedEl(tag, doc);
+    },
+    getElementById() {
+      return null;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll(sel) {
+      return sel === 'pre' ? doc.body._rawChildren.filter((c) => c.tagName === 'PRE') : [];
+    }
   };
   doc.head = makeTrackedEl('head', doc);
   doc.body = makeTrackedEl('body', doc);
@@ -600,16 +736,34 @@ test('Issue #493 (Perf): shouldSkipPre and scanOnce stay strictly O(1) on 10,000
   qsaPreCalls = 0;
 
   assert.equal(mod.shouldSkipPre(pre), false, '10,000-line native <pre> must not be skipped');
-  assert.ok(childrenReadCount <= 10, `shouldSkipPre on 10,000-line native .code-block must stay O(1), got ${childrenReadCount} .children reads`);
-  assert.equal(qsaPreCalls, 0, 'shouldSkipPre on 10,000-line native .code-block must not invoke full-subtree querySelectorAll("pre")');
+  assert.ok(
+    childrenReadCount <= 10,
+    `shouldSkipPre on 10,000-line native .code-block must stay O(1), got ${childrenReadCount} .children reads`
+  );
+  assert.equal(
+    qsaPreCalls,
+    0,
+    'shouldSkipPre on 10,000-line native .code-block must not invoke full-subtree querySelectorAll("pre")'
+  );
 
-  const ctrl = mod.createCodeBlockCollapseController({ document: doc, window: {}, prefs: { enabled: true } });
+  const ctrl = mod.createCodeBlockCollapseController({
+    document: doc,
+    window: {},
+    prefs: { enabled: true }
+  });
   childrenReadCount = 0;
   qsaPreCalls = 0;
   ctrl.scanOnce();
   ctrl.scanOnce();
-  assert.ok(childrenReadCount <= 40, `Two full scanOnce() passes on 10,000-line native .code-block must stay O(1), got ${childrenReadCount} .children reads`);
-  assert.equal(qsaPreCalls, 0, 'scanOnce() must not invoke full-subtree querySelectorAll("pre") on 10,000-line native .code-block');
+  assert.ok(
+    childrenReadCount <= 40,
+    `Two full scanOnce() passes on 10,000-line native .code-block must stay O(1), got ${childrenReadCount} .children reads`
+  );
+  assert.equal(
+    qsaPreCalls,
+    0,
+    'scanOnce() must not invoke full-subtree querySelectorAll("pre") on 10,000-line native .code-block'
+  );
   assert.equal(pre.getAttribute(mod.CODE_COLLAPSE_STATE_ATTR), 'true');
   assert.equal(block.getAttribute(mod.CODE_COLLAPSE_TARGET_ATTR), 'true');
   ctrl.dispose();

@@ -11,7 +11,10 @@ const compactMod = require('../src/renderer/compact-right-pane.js');
 const sidebarMod = require('../src/renderer/sidebar-account.js');
 
 const ROOT = path.join(__dirname, '..');
-const QUOTA_BOARD_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'quota-board.js'), 'utf8');
+const QUOTA_BOARD_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'quota-board.js'),
+  'utf8'
+);
 
 function createMiniDoc() {
   let createCalls = 0;
@@ -22,14 +25,20 @@ function createMiniDoc() {
     const listeners = new Map();
     const classSet = new Set();
     const style = {
-      setProperty(k, v) { this[k] = String(v); },
-      getPropertyValue(k) { return this[k] || ''; }
+      setProperty(k, v) {
+        this[k] = String(v);
+      },
+      getPropertyValue(k) {
+        return this[k] || '';
+      }
     };
     const node = {
       tagName: String(tag || 'div').toUpperCase(),
       ownerDocument: ownerDoc,
       parentNode: null,
-      get parentElement() { return this.parentNode; },
+      get parentElement() {
+        return this.parentNode;
+      },
       children: [],
       style,
       hidden: false,
@@ -40,29 +49,59 @@ function createMiniDoc() {
       get isConnected() {
         let cur = this;
         while (cur) {
-          if (cur === ownerDoc.body || cur === ownerDoc.head || cur === ownerDoc.documentElement) return true;
+          if (cur === ownerDoc.body || cur === ownerDoc.head || cur === ownerDoc.documentElement)
+            return true;
           cur = cur.parentNode;
         }
         return false;
       },
-      get textContent() { return this._text; },
-      set textContent(v) { this._text = String(v ?? ''); },
-      get className() { return Array.from(classSet).join(' '); },
+      get textContent() {
+        return this._text;
+      },
+      set textContent(v) {
+        this._text = String(v ?? '');
+      },
+      get className() {
+        return Array.from(classSet).join(' ');
+      },
       set className(v) {
         classSet.clear();
-        for (const tok of String(v || '').split(/\s+/).filter(Boolean)) classSet.add(tok);
+        for (const tok of String(v || '')
+          .split(/\s+/)
+          .filter(Boolean))
+          classSet.add(tok);
       },
       classList: {
-        add(...tokens) { for (const tok of tokens) if (tok) classSet.add(tok); },
-        remove(...tokens) { for (const tok of tokens) classSet.delete(tok); },
-        contains(tok) { return classSet.has(tok); }
+        add(...tokens) {
+          for (const tok of tokens) if (tok) classSet.add(tok);
+        },
+        remove(...tokens) {
+          for (const tok of tokens) classSet.delete(tok);
+        },
+        contains(tok) {
+          return classSet.has(tok);
+        }
       },
-      setAttribute(k, v) { attrs.set(String(k), String(v)); },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
-      getClientRects() { return this.hidden ? [] : [{ width: 320, height: 480 }]; },
-      getBoundingClientRect() { return this.hidden ? { left: 0, top: 0, width: 0, height: 0 } : { left: 20, top: 40, width: 14, height: 14, bottom: 54, right: 34 }; },
+      setAttribute(k, v) {
+        attrs.set(String(k), String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
+      getClientRects() {
+        return this.hidden ? [] : [{ width: 320, height: 480 }];
+      },
+      getBoundingClientRect() {
+        return this.hidden
+          ? { left: 0, top: 0, width: 0, height: 0 }
+          : { left: 20, top: 40, width: 14, height: 14, bottom: 54, right: 34 };
+      },
       appendChild(child) {
         if (!child) return child;
         if (child.parentNode && child.parentNode !== this) child.parentNode.removeChild(child);
@@ -109,8 +148,12 @@ function createMiniDoc() {
           type: typeof ev === 'string' ? ev : ev.type,
           stopped: false,
           defaultPrevented: false,
-          stopPropagation() { this.stopped = true; },
-          preventDefault() { this.defaultPrevented = true; },
+          stopPropagation() {
+            this.stopped = true;
+          },
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
           ...(typeof ev === 'object' ? ev : {})
         };
         const list = (listeners.get(event.type) || []).slice();
@@ -118,7 +161,9 @@ function createMiniDoc() {
         if (!event.stopped && this.parentNode) this.parentNode.dispatchEvent(event);
         return event;
       },
-      click() { return this.dispatchEvent({ type: 'click' }); },
+      click() {
+        return this.dispatchEvent({ type: 'click' });
+      },
       matches(sel) {
         const s = String(sel || '').trim();
         if (s.startsWith('.')) return classSet.has(s.slice(1));
@@ -140,7 +185,9 @@ function createMiniDoc() {
         walk(this);
         return out;
       },
-      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      }
     };
     return node;
   }
@@ -153,9 +200,16 @@ function createMiniDoc() {
     body: null,
     documentElement: null,
     defaultView: null,
-    getCreateCount() { return createCalls; },
-    getCreateNsCount() { return createNsCalls; },
-    resetCounts() { createCalls = 0; createNsCalls = 0; },
+    getCreateCount() {
+      return createCalls;
+    },
+    getCreateNsCount() {
+      return createNsCalls;
+    },
+    resetCounts() {
+      createCalls = 0;
+      createNsCalls = 0;
+    },
     createElement(tag) {
       createCalls += 1;
       return makeNode(tag, doc);
@@ -186,9 +240,15 @@ function createQuotaBoardEnv({ openColorPickerSpy = null } = {}) {
   const globalDoc = createMiniDoc();
   const storageMap = new Map();
   const localStorage = {
-    getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
-    setItem(k, v) { storageMap.set(k, String(v)); },
-    removeItem(k) { storageMap.delete(k); }
+    getItem(k) {
+      return storageMap.has(k) ? storageMap.get(k) : null;
+    },
+    setItem(k, v) {
+      storageMap.set(k, String(v));
+    },
+    removeItem(k) {
+      storageMap.delete(k);
+    }
   };
 
   let rafSeq = 0;
@@ -198,7 +258,9 @@ function createQuotaBoardEnv({ openColorPickerSpy = null } = {}) {
     rafQueue.set(id, cb);
     return id;
   };
-  const caf = (id) => { rafQueue.delete(id); };
+  const caf = (id) => {
+    rafQueue.delete(id);
+  };
   const flushRaf = () => {
     const entries = Array.from(rafQueue.entries());
     rafQueue.clear();
@@ -208,7 +270,12 @@ function createQuotaBoardEnv({ openColorPickerSpy = null } = {}) {
   const win = {
     requestAnimationFrame: raf,
     cancelAnimationFrame: caf,
-    getComputedStyle: () => ({ backgroundColor: 'rgb(24, 24, 28)', display: 'block', visibility: 'visible', getPropertyValue: () => '' })
+    getComputedStyle: () => ({
+      backgroundColor: 'rgb(24, 24, 28)',
+      display: 'block',
+      visibility: 'visible',
+      getPropertyValue: () => ''
+    })
   };
   globalDoc.defaultView = win;
 
@@ -268,8 +335,20 @@ function makeMultiPoolView(nowMs) {
         title: 'Gemini Main',
         models: ['gemini-4-neon-high'],
         buckets: [
-          { bucketId: 'gem_7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.92, resetAtMs: nowMs + 5 * 86400_000 },
-          { bucketId: 'gem_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.88, resetAtMs: nowMs + 3 * 3600_000 }
+          {
+            bucketId: 'gem_7d',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.92,
+            resetAtMs: nowMs + 5 * 86400_000
+          },
+          {
+            bucketId: 'gem_5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.88,
+            resetAtMs: nowMs + 3 * 3600_000
+          }
         ]
       },
       {
@@ -277,8 +356,20 @@ function makeMultiPoolView(nowMs) {
         title: 'Claude / GPT',
         models: ['claude-sonnet-4-5'],
         buckets: [
-          { bucketId: '3p_7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.70, resetAtMs: nowMs + 4 * 86400_000 },
-          { bucketId: '3p_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.65, resetAtMs: nowMs + 2 * 3600_000 }
+          {
+            bucketId: '3p_7d',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.7,
+            resetAtMs: nowMs + 4 * 86400_000
+          },
+          {
+            bucketId: '3p_5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.65,
+            resetAtMs: nowMs + 2 * 3600_000
+          }
         ]
       },
       {
@@ -286,8 +377,20 @@ function makeMultiPoolView(nowMs) {
         title: 'Gemini Carbon',
         models: ['gemini-4-carbon'],
         buckets: [
-          { bucketId: 'carbon_7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.54, resetAtMs: nowMs + 6 * 86400_000 },
-          { bucketId: 'carbon_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.41, resetAtMs: nowMs + 4 * 3600_000 }
+          {
+            bucketId: 'carbon_7d',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.54,
+            resetAtMs: nowMs + 6 * 86400_000
+          },
+          {
+            bucketId: 'carbon_5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.41,
+            resetAtMs: nowMs + 4 * 3600_000
+          }
         ]
       },
       {
@@ -295,8 +398,20 @@ function makeMultiPoolView(nowMs) {
         title: 'Gemini Argon',
         models: ['gemini-4-argon'],
         buckets: [
-          { bucketId: 'argon_7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.78, resetAtMs: nowMs + 5 * 86400_000 },
-          { bucketId: 'argon_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.62, resetAtMs: nowMs + 3 * 3600_000 }
+          {
+            bucketId: 'argon_7d',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.78,
+            resetAtMs: nowMs + 5 * 86400_000
+          },
+          {
+            bucketId: 'argon_5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.62,
+            resetAtMs: nowMs + 3 * 3600_000
+          }
         ]
       },
       {
@@ -304,8 +419,20 @@ function makeMultiPoolView(nowMs) {
         title: 'Gemini Helium',
         models: ['gemini-helium-high'],
         buckets: [
-          { bucketId: 'helium_7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.44, resetAtMs: nowMs + 5 * 86400_000 },
-          { bucketId: 'helium_5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.33, resetAtMs: nowMs + 2 * 3600_000 }
+          {
+            bucketId: 'helium_7d',
+            windowKey: 'weekly',
+            windowShort: '7d',
+            remainingFraction: 0.44,
+            resetAtMs: nowMs + 5 * 86400_000
+          },
+          {
+            bucketId: 'helium_5h',
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.33,
+            resetAtMs: nowMs + 2 * 3600_000
+          }
         ]
       }
     ]
@@ -331,12 +458,22 @@ test('R15-10: extraPools 独立颜色槽位按 poolKey+windowShort 隔离且未�
   assert.equal(extraPools.length, 3);
   const gem7d = items.find((it) => it.id === 'gemini-7d');
   const gem5h = items.find((it) => it.id === 'gemini-5h');
-  const carbon7d = items.find((it) => it.poolKey === 'shared_gemini_carbon' && it.windowKey === 'weekly');
-  const carbon5h = items.find((it) => it.poolKey === 'shared_gemini_carbon' && it.windowKey === '5h');
-  const argon7d = items.find((it) => it.poolKey === 'shared_gemini_argon' && it.windowKey === 'weekly');
+  const carbon7d = items.find(
+    (it) => it.poolKey === 'shared_gemini_carbon' && it.windowKey === 'weekly'
+  );
+  const carbon5h = items.find(
+    (it) => it.poolKey === 'shared_gemini_carbon' && it.windowKey === '5h'
+  );
+  const argon7d = items.find(
+    (it) => it.poolKey === 'shared_gemini_argon' && it.windowKey === 'weekly'
+  );
   const argon5h = items.find((it) => it.poolKey === 'shared_gemini_argon' && it.windowKey === '5h');
-  const helium7d = items.find((it) => it.poolKey === 'shared_gemini_helium' && it.windowKey === 'weekly');
-  const helium5h = items.find((it) => it.poolKey === 'shared_gemini_helium' && it.windowKey === '5h');
+  const helium7d = items.find(
+    (it) => it.poolKey === 'shared_gemini_helium' && it.windowKey === 'weekly'
+  );
+  const helium5h = items.find(
+    (it) => it.poolKey === 'shared_gemini_helium' && it.windowKey === '5h'
+  );
 
   assert.equal(gem7d.paletteId, 'gemini-7d');
   assert.equal(gem5h.paletteId, 'gemini-5h');
@@ -356,15 +493,28 @@ test('R15-10: extraPools 独立颜色槽位按 poolKey+windowShort 隔离且未�
     assert.notEqual(pid, 'gemini-5h');
   }
 
-  assert.equal(qb.getPoolPalette(carbon7d.paletteId).steps[8], qb.POOL_PALETTES['gemini-7d'].steps[8]);
-  assert.equal(qb.getPoolPalette(carbon5h.paletteId).steps[8], qb.POOL_PALETTES['gemini-5h'].steps[8]);
-  assert.equal(qb.getPoolPalette(helium5h.paletteId).steps[8], qb.POOL_PALETTES['gemini-5h'].steps[8]);
+  assert.equal(
+    qb.getPoolPalette(carbon7d.paletteId).steps[8],
+    qb.POOL_PALETTES['gemini-7d'].steps[8]
+  );
+  assert.equal(
+    qb.getPoolPalette(carbon5h.paletteId).steps[8],
+    qb.POOL_PALETTES['gemini-5h'].steps[8]
+  );
+  assert.equal(
+    qb.getPoolPalette(helium5h.paletteId).steps[8],
+    qb.POOL_PALETTES['gemini-5h'].steps[8]
+  );
 
   const ctrl = qb.createQuotaBoardController(boardEl, {});
   ctrl.syncStatic(items, { forceStatic: true });
 
   const domRows = boardEl.querySelectorAll('.quota-row');
-  const domCarbon5h = domRows.find((r) => r.getAttribute('data-pool-key') === 'shared_gemini_carbon' && r.getAttribute('data-window-key') === '5h');
+  const domCarbon5h = domRows.find(
+    (r) =>
+      r.getAttribute('data-pool-key') === 'shared_gemini_carbon' &&
+      r.getAttribute('data-window-key') === '5h'
+  );
   const domGem5h = domRows.find((r) => r.getAttribute('data-row-id') === 'gemini-5h');
   assert.ok(domCarbon5h);
   assert.ok(domGem5h);
@@ -388,11 +538,18 @@ test('R15-10: extraPools 独立颜色槽位按 poolKey+windowShort 隔离且未�
 
   const dbg = ctrl.getDebugState();
   const gem5hHex = dbg.rows.find((r) => r.id === 'gemini-5h').colorHex;
-  const carbon5hHex = dbg.rows.find((r) => r.poolKey === 'shared_gemini_carbon' && r.windowKey === '5h').colorHex;
-  const argon5hHex = dbg.rows.find((r) => r.poolKey === 'shared_gemini_argon' && r.windowKey === '5h').colorHex;
+  const carbon5hHex = dbg.rows.find(
+    (r) => r.poolKey === 'shared_gemini_carbon' && r.windowKey === '5h'
+  ).colorHex;
+  const argon5hHex = dbg.rows.find(
+    (r) => r.poolKey === 'shared_gemini_argon' && r.windowKey === '5h'
+  ).colorHex;
   assert.notEqual(carbon5hHex, gem5hHex);
   assert.equal(qb.getPoolPalette('gemini-5h').steps[8], qb.POOL_PALETTES['gemini-5h'].steps[8]);
-  assert.equal(qb.getPoolPalette(argon5h.paletteId).steps[8], qb.POOL_PALETTES['gemini-5h'].steps[8]);
+  assert.equal(
+    qb.getPoolPalette(argon5h.paletteId).steps[8],
+    qb.POOL_PALETTES['gemini-5h'].steps[8]
+  );
   assert.ok(argon5hHex);
 
   const gemDot = domGem5h.querySelector('.row-color-dot');
@@ -402,7 +559,10 @@ test('R15-10: extraPools 独立颜色槽位按 poolKey+windowShort 隔离且未�
 
   carbonDot.dispatchEvent({ type: 'dblclick' });
   assert.equal(qb.readPoolColorOverrides()[carbon5h.paletteId], undefined);
-  assert.equal(qb.getPoolPalette(carbon5h.paletteId).steps[8], qb.POOL_PALETTES['gemini-5h'].steps[8]);
+  assert.equal(
+    qb.getPoolPalette(carbon5h.paletteId).steps[8],
+    qb.POOL_PALETTES['gemini-5h'].steps[8]
+  );
 
   ctrl.destroy();
 });
@@ -443,17 +603,21 @@ test('R15-10: qbCreateEl 优先使用容器 ownerDocument 且 pickPoolColor 在 
   pickers[0].dispatchEvent({ type: 'cancel' });
   assert.equal(subDoc.body.querySelectorAll('[data-ag-pool-color-picker="true"]').length, 0);
 
-  qb.pickPoolColor('pool:shared_gemini_carbon:5h', firstDot, () => {}, { ownerKey: 'owner-1', focusCleanupDelayMs: 0 });
+  qb.pickPoolColor('pool:shared_gemini_carbon:5h', firstDot, () => {}, {
+    ownerKey: 'owner-1',
+    focusCleanupDelayMs: 0
+  });
   pickers = subDoc.body.querySelectorAll('[data-ag-pool-color-picker="true"]');
   assert.equal(pickers.length, 1);
 
   pickers[0].dispatchEvent({ type: 'blur' });
   assert.equal(subDoc.body.querySelectorAll('[data-ag-pool-color-picker="true"]').length, 1);
   subDoc.defaultView.dispatchEvent(new Event('focus'));
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(subDoc.body.querySelectorAll('[data-ag-pool-color-picker="true"]').length, 0);
 
-  const carbonDot = boardEl.querySelectorAll('.quota-row')
+  const carbonDot = boardEl
+    .querySelectorAll('.quota-row')
     .find((r) => r.getAttribute('data-pool-key') === 'shared_gemini_carbon')
     .querySelector('.row-color-dot');
   carbonDot.click();
@@ -462,7 +626,8 @@ test('R15-10: qbCreateEl 优先使用容器 ownerDocument 且 pickPoolColor 在 
   assert.equal(subDoc.body.querySelectorAll('[data-ag-pool-color-picker="true"]').length, 0);
 
   ctrl.syncStatic(items, { forceStatic: true });
-  const carbonDot2 = boardEl.querySelectorAll('.quota-row')
+  const carbonDot2 = boardEl
+    .querySelectorAll('.quota-row')
     .find((r) => r.getAttribute('data-pool-key') === 'shared_gemini_carbon')
     .querySelector('.row-color-dot');
   carbonDot2.click();
@@ -489,7 +654,11 @@ test('R15-11: resolveCompactQuotaPool 优先匹配 poolKey 与精确模型 ID，
         poolKey: 'shared_gemini_main',
         title: 'Gemini Main',
         models: [
-          { modelId: 'MODEL_PLACEHOLDER_M540', productKey: 'gemini-4-neon', productLabel: 'Gemini 4 Neon (High)' }
+          {
+            modelId: 'MODEL_PLACEHOLDER_M540',
+            productKey: 'gemini-4-neon',
+            productLabel: 'Gemini 4 Neon (High)'
+          }
         ],
         buckets: [
           { windowKey: '5h', remainingFraction: 0.92, resetAtMs: fixedNow + 3 * HOUR },
@@ -500,7 +669,11 @@ test('R15-11: resolveCompactQuotaPool 优先匹配 poolKey 与精确模型 ID，
         poolKey: 'shared_gemini_helium',
         title: 'Gemini Helium',
         models: [
-          { modelId: 'MODEL_PLACEHOLDER_M556', productKey: 'gemini-helium', productLabel: 'Gemini Helium (High)' }
+          {
+            modelId: 'MODEL_PLACEHOLDER_M556',
+            productKey: 'gemini-helium',
+            productLabel: 'Gemini Helium (High)'
+          }
         ],
         buckets: [
           { windowKey: '5h', remainingFraction: 0.33, resetAtMs: fixedNow + 2 * HOUR },
@@ -511,7 +684,11 @@ test('R15-11: resolveCompactQuotaPool 优先匹配 poolKey 与精确模型 ID，
         poolKey: 'shared_gemini_carbon',
         title: 'Gemini Carbon',
         models: [
-          { modelId: 'MODEL_PLACEHOLDER_M667', productKey: 'gemini-4-carbon', productLabel: 'Gemini Carbon (High)' }
+          {
+            modelId: 'MODEL_PLACEHOLDER_M667',
+            productKey: 'gemini-4-carbon',
+            productLabel: 'Gemini Carbon (High)'
+          }
         ],
         buckets: [
           { windowKey: '5h', remainingFraction: 0.51, resetAtMs: fixedNow + 4 * HOUR },
@@ -522,7 +699,11 @@ test('R15-11: resolveCompactQuotaPool 优先匹配 poolKey 与精确模型 ID，
         poolKey: 'shared_gemini_argon',
         title: 'Gemini Argon',
         models: [
-          { modelId: 'MODEL_PLACEHOLDER_M681', productKey: 'gemini-4-argon', productLabel: 'Gemini Argon (High)' }
+          {
+            modelId: 'MODEL_PLACEHOLDER_M681',
+            productKey: 'gemini-4-argon',
+            productLabel: 'Gemini Argon (High)'
+          }
         ],
         buckets: [
           { windowKey: '5h', remainingFraction: 0.27, resetAtMs: fixedNow + 1 * HOUR },
@@ -533,7 +714,11 @@ test('R15-11: resolveCompactQuotaPool 优先匹配 poolKey 与精确模型 ID，
         poolKey: 'shared_3p_pool',
         title: 'Claude / GPT',
         models: [
-          { modelId: 'claude-opus-4-6', productKey: 'claude-opus-4-6', productLabel: 'Claude Opus 4.6' }
+          {
+            modelId: 'claude-opus-4-6',
+            productKey: 'claude-opus-4-6',
+            productLabel: 'Claude Opus 4.6'
+          }
         ],
         buckets: [
           { windowKey: '5h', remainingFraction: 0.59, resetAtMs: fixedNow + 2 * HOUR },
@@ -573,7 +758,11 @@ test('R15-11: resolveCompactQuotaPool 优先匹配 poolKey 与精确模型 ID，
   const qHelium = compactMod.buildCompactQuotaModel({
     lang: 'zh-CN',
     theme: 'dark',
-    activeModel: { modelId: 'MODEL_PLACEHOLDER_M556', productLabel: 'Gemini Helium (High)', poolKey: 'shared_gemini_helium' },
+    activeModel: {
+      modelId: 'MODEL_PLACEHOLDER_M556',
+      productLabel: 'Gemini Helium (High)',
+      poolKey: 'shared_gemini_helium'
+    },
     quotaView: view,
     nowMs: fixedNow
   });
@@ -670,8 +859,18 @@ test('R15-11: sidebar-account resolveDualWindowQuota 修复 isFallbackPool 重�
           poolKey: 'shared_gemini_main',
           title: 'Gemini Main',
           buckets: [
-            { windowKey: '5h', windowShort: '5h', remainingFraction: 0.84, countdownText: '3h 10m' },
-            { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.72, countdownText: '4d 12h' }
+            {
+              windowKey: '5h',
+              windowShort: '5h',
+              remainingFraction: 0.84,
+              countdownText: '3h 10m'
+            },
+            {
+              windowKey: 'weekly',
+              windowShort: '7d',
+              remainingFraction: 0.72,
+              countdownText: '4d 12h'
+            }
           ]
         }
       ]
@@ -687,7 +886,9 @@ test('R15-11: sidebar-account resolveDualWindowQuota 修复 isFallbackPool 重�
 
   const unscoped = resolveDual(baseAcc, {
     currentModel: { poolKey: 'shared_gemini_carbon' },
-    pools: [{ poolKey: 'shared_gemini_carbon', buckets: [{ windowKey: '5h', remainingFraction: 0.01 }] }]
+    pools: [
+      { poolKey: 'shared_gemini_carbon', buckets: [{ windowKey: '5h', remainingFraction: 0.01 }] }
+    ]
   });
   assert.equal(unscoped.quotaSource, 'snapshot');
   assert.equal(unscoped.poolKey, 'shared_gemini_main');
@@ -714,7 +915,7 @@ test('R15-11: sidebar-account resolveDualWindowQuota 修复 isFallbackPool 重�
         title: 'Gemini Carbon',
         buckets: [
           { windowKey: '5h', windowShort: '5h', remainingFraction: 0.45 },
-          { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.60 }
+          { windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.6 }
         ]
       }
     ]

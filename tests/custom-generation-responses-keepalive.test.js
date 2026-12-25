@@ -136,7 +136,11 @@ test('Issue #489: Responses payload 不注入 reasoning.summary，且流式 reas
     { keepaliveIntervalMs: 5000 }
   );
 
-  assert.equal(receivedBody.reasoning?.summary, undefined, '实际发往上游的请求体严禁包含 reasoning.summary');
+  assert.equal(
+    receivedBody.reasoning?.summary,
+    undefined,
+    '实际发往上游的请求体严禁包含 reasoning.summary'
+  );
   assert.equal(headCalls.length, 1);
   assert.equal(headCalls[0].status, 200);
   assert.equal(headCalls[0].headers['content-type'], 'text/event-stream');
@@ -155,35 +159,42 @@ test('Issue #489: Responses payload 不注入 reasoning.summary，且流式 reas
 
 test('Issue #489: 隐藏思考 + 仅 function_call 慢回合触发 : keepalive\\n\\n 保活并最终正常输出 functionCall', async (t) => {
   const base = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {  }
+    for await (const _ of req) {
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.socket?.setNoDelay(true);
-    res.write(`data: ${JSON.stringify({ type: 'response.created', response: { id: 'resp_slow_1' } })}\n\n`);
+    res.write(
+      `data: ${JSON.stringify({ type: 'response.created', response: { id: 'resp_slow_1' } })}\n\n`
+    );
     await new Promise((r) => setTimeout(r, 110));
-    res.write(`data: ${JSON.stringify({
-      type: 'response.output_item.done',
-      item: {
-        type: 'function_call',
-        call_id: 'call_slow_489',
-        name: 'read_file',
-        arguments: '{"path":"lib/custom-generation.js"}'
-      }
-    })}\n\n`);
-    res.write(`data: ${JSON.stringify({
-      type: 'response.completed',
-      response: {
-        output: [
-          { type: 'reasoning', summary: [] },
-          {
-            type: 'function_call',
-            call_id: 'call_slow_489',
-            name: 'read_file',
-            arguments: '{"path":"lib/custom-generation.js"}'
-          }
-        ],
-        usage: { input_tokens: 200, output_tokens: 30 }
-      }
-    })}\n\n`);
+    res.write(
+      `data: ${JSON.stringify({
+        type: 'response.output_item.done',
+        item: {
+          type: 'function_call',
+          call_id: 'call_slow_489',
+          name: 'read_file',
+          arguments: '{"path":"lib/custom-generation.js"}'
+        }
+      })}\n\n`
+    );
+    res.write(
+      `data: ${JSON.stringify({
+        type: 'response.completed',
+        response: {
+          output: [
+            { type: 'reasoning', summary: [] },
+            {
+              type: 'function_call',
+              call_id: 'call_slow_489',
+              name: 'read_file',
+              arguments: '{"path":"lib/custom-generation.js"}'
+            }
+          ],
+          usage: { input_tokens: 200, output_tokens: 30 }
+        }
+      })}\n\n`
+    );
     res.end();
   });
 
@@ -207,8 +218,15 @@ test('Issue #489: 隐藏思考 + 仅 function_call 慢回合触发 : keepalive\\
   );
 
   const keepaliveFrames = chunks.filter((c) => c === ': keepalive\n\n');
-  assert.ok(keepaliveFrames.length >= 2, `慢思考期间应触发至少 2 次 SSE 心跳保活，实际=${keepaliveFrames.length}`);
-  assert.equal(headCalls.length, 1, '心跳抢先发送 200 SSE 响应头后，后续 emit 不应重复调用 writeHead');
+  assert.ok(
+    keepaliveFrames.length >= 2,
+    `慢思考期间应触发至少 2 次 SSE 心跳保活，实际=${keepaliveFrames.length}`
+  );
+  assert.equal(
+    headCalls.length,
+    1,
+    '心跳抢先发送 200 SSE 响应头后，后续 emit 不应重复调用 writeHead'
+  );
   assert.deepEqual(headCalls[0], { status: 200, headers: { 'content-type': 'text/event-stream' } });
 
   const rawOut = chunks.join('');
@@ -230,27 +248,30 @@ test('Issue #489: 隐藏思考 + 仅 function_call 慢回合触发 : keepalive\\
 
 test('Issue #489: response.completed 与非流式响应中 item.type === reasoning 兜底严格输出为 thought 且绝不泄漏到正文', async (t) => {
   const streamBase = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {  }
+    for await (const _ of req) {
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    res.end(`data: ${JSON.stringify({
-      type: 'response.completed',
-      response: {
-        output: [
-          {
-            type: 'reasoning',
-            summary: [{ type: 'summary_text', text: '兜底思考摘要A' }],
-            content: [{ type: 'reasoning_text', text: '兜底思考明细B' }]
-          },
-          {
-            type: 'function_call',
-            call_id: 'call_fb_1',
-            name: 'run_check',
-            arguments: '{"ok":true}'
-          }
-        ],
-        usage: { input_tokens: 15, output_tokens: 10 }
-      }
-    })}\n\n`);
+    res.end(
+      `data: ${JSON.stringify({
+        type: 'response.completed',
+        response: {
+          output: [
+            {
+              type: 'reasoning',
+              summary: [{ type: 'summary_text', text: '兜底思考摘要A' }],
+              content: [{ type: 'reasoning_text', text: '兜底思考明细B' }]
+            },
+            {
+              type: 'function_call',
+              call_id: 'call_fb_1',
+              name: 'run_check',
+              arguments: '{"ok":true}'
+            }
+          ],
+          usage: { input_tokens: 15, output_tokens: 10 }
+        }
+      })}\n\n`
+    );
   });
 
   const streamSink = createMockSseRes();
@@ -279,23 +300,26 @@ test('Issue #489: response.completed 与非流式响应中 item.type === reasoni
   assert.equal(streamParsed.functionCalls[0].name, 'run_check');
 
   const nonStreamBase = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {  }
+    for await (const _ of req) {
+    }
     await new Promise((r) => setTimeout(r, 80));
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({
-      status: 'completed',
-      output: [
-        {
-          type: 'reasoning',
-          content: [{ type: 'reasoning_text', text: '非流式内部推理文本' }]
-        },
-        {
-          type: 'message',
-          content: [{ type: 'output_text', text: '非流式最终正文' }]
-        }
-      ],
-      usage: { input_tokens: 20, output_tokens: 12 }
-    }));
+    res.end(
+      JSON.stringify({
+        status: 'completed',
+        output: [
+          {
+            type: 'reasoning',
+            content: [{ type: 'reasoning_text', text: '非流式内部推理文本' }]
+          },
+          {
+            type: 'message',
+            content: [{ type: 'output_text', text: '非流式最终正文' }]
+          }
+        ],
+        usage: { input_tokens: 20, output_tokens: 12 }
+      })
+    );
   });
 
   const nonStreamSink = createMockSseRes();
@@ -318,7 +342,9 @@ test('Issue #489: response.completed 与非流式响应中 item.type === reasoni
 
   const nonStreamRaw = nonStreamSink.chunks.join('');
   assert.equal(nonStreamRaw.includes(': keepalive'), false, '非流式请求绝不能发送 SSE 心跳');
-  assert.deepEqual(nonStreamSink.headCalls, [{ status: 200, headers: { 'content-type': 'application/json' } }]);
+  assert.deepEqual(nonStreamSink.headCalls, [
+    { status: 200, headers: { 'content-type': 'application/json' } }
+  ]);
   const nonStreamPayload = JSON.parse(nonStreamRaw);
   assert.deepEqual(nonStreamPayload.response.candidates[0].content.parts, [
     { text: '非流式内部推理文本', thought: true },
@@ -329,7 +355,8 @@ test('Issue #489: response.completed 与非流式响应中 item.type === reasoni
 test('Issue #489: 上游 HTTP 400/500 或 200 首包即失败时不被心跳抢发 200 头破坏错误状态码（含代理端到端验证）', async (t) => {
   let mode = 'http400';
   const base = await startUpstreamServer(t, async (req, res) => {
-    for await (const _ of req) {  }
+    for await (const _ of req) {
+    }
     if (req.url.startsWith('/v1internal:')) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ models: {} }));
@@ -349,18 +376,27 @@ test('Issue #489: 上游 HTTP 400/500 或 200 首包即失败时不被心跳抢�
     }
     if (mode === 'firstPacketError') {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.end(`data: ${JSON.stringify({ type: 'response.failed', error: { message: 'failed immediately' } })}\n\n`);
+      res.end(
+        `data: ${JSON.stringify({ type: 'response.failed', error: { message: 'failed immediately' } })}\n\n`
+      );
       return;
     }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.flushHeaders();
     res.socket?.setNoDelay(true);
     await new Promise((r) => setTimeout(r, 110));
-    res.write(`data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'ok-after-keepalive' })}\n\n`);
-    res.end(`data: ${JSON.stringify({ type: 'response.completed', response: { usage: { input_tokens: 5, output_tokens: 3 } } })}\n\n`);
+    res.write(
+      `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'ok-after-keepalive' })}\n\n`
+    );
+    res.end(
+      `data: ${JSON.stringify({ type: 'response.completed', response: { usage: { input_tokens: 5, output_tokens: 3 } } })}\n\n`
+    );
   });
 
-  for (const [mName, expectedStatus] of [['http400', 400], ['http500', 500]]) {
+  for (const [mName, expectedStatus] of [
+    ['http400', 400],
+    ['http500', 500]
+  ]) {
     mode = mName;
     const sink = createMockSseRes();
     await assert.rejects(
@@ -382,7 +418,11 @@ test('Issue #489: 上游 HTTP 400/500 或 200 首包即失败时不被心跳抢�
       ),
       (err) => err && err.providerStatus === expectedStatus
     );
-    assert.equal(sink.res.headersSent, false, `上游 HTTP ${expectedStatus} 时绝不能提前发 200 响应头`);
+    assert.equal(
+      sink.res.headersSent,
+      false,
+      `上游 HTTP ${expectedStatus} 时绝不能提前发 200 响应头`
+    );
     assert.equal(sink.headCalls.length, 0);
     assert.equal(sink.chunks.length, 0);
   }
@@ -394,13 +434,15 @@ test('Issue #489: 上游 HTTP 400/500 或 200 首包即失败时不被心跳抢�
     upstreamUrl: base,
     customModels: {
       enabled: true,
-      providers: [{
-        id: 'openai_test',
-        protocol: 'responses',
-        baseUrl: `${base}/v1`,
-        apiKey: 'sk-test',
-        models: [{ id: 'gpt-5', slot: 1612, tools: true }]
-      }]
+      providers: [
+        {
+          id: 'openai_test',
+          protocol: 'responses',
+          baseUrl: `${base}/v1`,
+          apiKey: 'sk-test',
+          models: [{ id: 'gpt-5', slot: 1612, tools: true }]
+        }
+      ]
     }
   });
   t.after(async () => {
@@ -409,17 +451,27 @@ test('Issue #489: 上游 HTTP 400/500 或 200 首包即失败时不被心跳抢�
     await proxy.stop({ restoreUpstream: false });
   });
 
-  const st = await proxy.applyConfig({ enabled: true, overrides: {}, syncLs: false, skipProbe: true });
-  const sendReq = () => fetch(`${st.localUrl}/v1internal:streamGenerateContent?alt=sse`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      modelId: 2612,
-      request: { contents: [{ role: 'user', parts: [{ text: 'hi' }] }] }
-    })
+  const st = await proxy.applyConfig({
+    enabled: true,
+    overrides: {},
+    syncLs: false,
+    skipProbe: true
   });
+  const sendReq = () =>
+    fetch(`${st.localUrl}/v1internal:streamGenerateContent?alt=sse`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        modelId: 2612,
+        request: { contents: [{ role: 'user', parts: [{ text: 'hi' }] }] }
+      })
+    });
 
-  for (const [mName, expectedProviderStatus] of [['http400', 400], ['http500', 500], ['firstPacketError', undefined]]) {
+  for (const [mName, expectedProviderStatus] of [
+    ['http400', 400],
+    ['http500', 500],
+    ['firstPacketError', undefined]
+  ]) {
     mode = mName;
     const resp = await sendReq();
     assert.equal(resp.status, 502, `mode=${mName} 应正常返回 502 而非被心跳抢发 200`);
@@ -482,7 +534,12 @@ test('Responses 终态事件 response.completed / response.incomplete 无需 [DO
   const completed = await runSse('responses', [
     {
       type: 'response.output_item.done',
-      item: { type: 'function_call', call_id: 'call_pre', name: 'read_file', arguments: '{"path":"a.js"}' }
+      item: {
+        type: 'function_call',
+        call_id: 'call_pre',
+        name: 'read_file',
+        arguments: '{"path":"a.js"}'
+      }
     },
     {
       type: 'response.completed',
@@ -490,7 +547,12 @@ test('Responses 终态事件 response.completed / response.incomplete 无需 [DO
         output: [
           { type: 'reasoning', summary: [{ type: 'summary_text', text: '末帧兜底思考' }] },
           { type: 'message', content: [{ type: 'output_text', text: '末帧正文' }] },
-          { type: 'function_call', call_id: 'call_last', name: 'check_ok', arguments: '{"ok":true}' }
+          {
+            type: 'function_call',
+            call_id: 'call_last',
+            name: 'check_ok',
+            arguments: '{"ok":true}'
+          }
         ],
         usage: { input_tokens: 40, output_tokens: 18 }
       }
@@ -503,11 +565,17 @@ test('Responses 终态事件 response.completed / response.incomplete 无需 [DO
   assert.equal(completed.final.usageMetadata?.candidatesTokenCount, 18);
   assert.equal(completed.thoughts.join(''), '末帧兜底思考');
   assert.equal(completed.texts.join(''), '末帧正文');
-  assert.deepEqual(completed.functionCalls.map((c) => c.name), ['read_file', 'check_ok']);
+  assert.deepEqual(
+    completed.functionCalls.map((c) => c.name),
+    ['read_file', 'check_ok']
+  );
 
   const incomplete = await runSse('responses', [
     { type: 'response.output_text.delta', delta: '截断前片段' },
-    { type: 'response.incomplete', response: { status: 'incomplete', usage: { input_tokens: 55, output_tokens: 64 } } }
+    {
+      type: 'response.incomplete',
+      response: { status: 'incomplete', usage: { input_tokens: 55, output_tokens: 64 } }
+    }
   ]);
   assert.equal(incomplete.final.candidates[0].finishReason, 'MAX_TOKENS');
   assert.equal(incomplete.usage.promptTokenCount, 55);
