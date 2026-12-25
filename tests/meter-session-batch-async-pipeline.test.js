@@ -20,6 +20,8 @@ const {
   getSessionBatchState,
   verifyBackupIntegrityAsync,
   batchDeleteSessionsWithBackupAsync,
+  batchUpdateTags,
+  undoBatchTransaction,
   undoBatchTransactionAsync
 } = require('../lib/meter-session-batch');
 const {
@@ -2264,4 +2266,710 @@ test('tag store dispatcher does not publish stale cache when set or clear rename
   const cloudAfterClear = await dispatcher.dispatchSessionTagsAction({ action: 'cloud' });
   assert.equal(cloudAfterClear.totalSessions, 0);
   assert.deepEqual(cloudAfterClear.cloud, []);
+});
+
+test('batchUpdateTagsAsync and batchUpdateTags refuse unsafe Undo when rollback manifest.json rename fails', async (t) => {
+  for (const modeLabel of ['async', 'sync']) {
+    const sandbox = createSandbox(t, `acv-rb-manifest-fail-${modeLabel}-`);
+    const sA = seedSession(sandbox, 'cc100001-1111-4111-8111-111111111111', {
+      payloadBytes: 8 * 1024,
+      label: `rbManA-${modeLabel}`
+    });
+    const sB = seedSession(sandbox, 'cc100002-2222-4222-8222-222222222222', {
+      payloadBytes: 8 * 1024,
+      label: `rbManB-${modeLabel}`
+    });
+
+    assert.equal(
+      (
+        await dispatchSessionBatchAction(
+          {
+            action: 'update_tags',
+            sessionIds: [sA.sessionId, sB.sessionId],
+            mode: 'replace',
+            tags: ['old']
+          },
+          sandbox.opts
+        )
+      ).ok,
+      true
+    );
+
+    const metaFilePath = path.resolve(path.join(sandbox.stateDir, BATCH_META_FILENAME));
+    const metaLockPath = `${metaFilePath}.lock`;
+    let metaReadFailed = false;
+    let rollbackManifestFailed = false;
+
+    const origReadFile = fs.promises.readFile.bind(fs.promises);
+    const origRename = fs.promises.rename.bind(fs.promises);
+    const origReadFileSync = fs.readFileSync.bind(fs);
+    const origRenameSync = fs.renameSync.bind(fs);
+
+    const isTargetManifest = (dst) =>
+      typeof dst === 'string' && path.basename(dst) === MANIFEST_FILENAME;
+
+    const faultFs =
+      modeLabel === 'async'
+        ? {
+            ...fs,
+            promises: {
+              ...fs.promises,
+              readFile: async (targetPath, ...rest) => {
+                if (
+                  !metaReadFailed &&
+                  typeof targetPath === 'string' &&
+                  path.resolve(targetPath) === metaFilePath &&
+                  fs.existsSync(metaLockPath)
+                ) {
+                  metaReadFailed = true;
+                  const err = new Error(`injected EIO locked meta read on ${targetPath}`);
+                  err.code = 'EIO';
+                  throw err;
+                }
+                return origReadFile(targetPath, ...rest);
+              },
+              rename: async (src, dst) => {
+                if (metaReadFailed && !rollbackManifestFailed && isTargetManifest(dst)) {
+                  rollbackManifestFailed = true;
+                  const err = new Error(`injected EIO rollback manifest rename on ${dst}`);
+                  err.code = 'EIO';
+                  throw err;
+                }
+                return origRename(src, dst);
+              }
+            }
+          }
+        : {
+            ...fs,
+            promises: undefined,
+            readFileSync: (targetPath, ...rest) => {
+              if (
+                !metaReadFailed &&
+                typeof targetPath === 'string' &&
+                path.resolve(targetPath) === metaFilePath &&
+                fs.existsSync(metaLockPath)
+              ) {
+                metaReadFailed = true;
+                const err = new Error(`injected EIO locked meta read on ${targetPath}`);
+                err.code = 'EIO';
+                throw err;
+              }
+              return origReadFileSync(targetPath, ...rest);
+            },
+            renameSync: (src, dst) => {
+              if (metaReadFailed && !rollbackManifestFailed && isTargetManifest(dst)) {
+                rollbackManifestFailed = true;
+                const err = new Error(`injected EIO rollback manifest rename on ${dst}`);
+                err.code = 'EIO';
+                throw err;
+              }
+              return origRenameSync(src, dst);
+            }
+          };
+
+    const txCountBefore = getSessionBatchState(sandbox.opts).transactions.length;
+    let failedRes;
+    if (modeLabel === 'async') {
+      failedRes = await dispatchSessionBatchAction(
+        {
+          action: 'update_tags',
+          sessionIds: [sA.sessionId, sB.sessionId],
+          mode: 'replace',
+          tags: ['new']
+        },
+        {
+          ...sandbox.opts,
+          fs: faultFs,
+          faultHook: async ({ phase }) => {
+            if (phase === 'before_commit_meta') {
+              const addRes = await dispatchSessionTagsAction(
+                { action: 'add', sessionId: sB.sessionId, tag: 'unrelated' },
+                { stateDir: sandbox.stateDir, autoIndex: false }
+              );
+              assert.equal(addRes.ok, true);
+            }
+          }
+        }
+      );
+    } else {
+      const dispatcher = createSessionSearchDispatcher({
+        stateDir: sandbox.stateDir,
+        autoIndex: false
+      });
+      failedRes = batchUpdateTags(
+        {
+          sessionIds: [sA.sessionId, sB.sessionId],
+          mode: 'replace',
+          tags: ['new']
+        },
+        {
+          ...sandbox.opts,
+          fs: faultFs,
+          faultHook: ({ phase }) => {
+            if (phase === 'before_commit_meta') {
+              const addRes = dispatcher.tagStore.addTag(sB.sessionId, 'unrelated');
+              assert.equal(addRes.ok, true);
+            }
+          }
+        }
+      );
+    }
+
+    assert.equal(metaReadFailed, true);
+    assert.equal(rollbackManifestFailed, true);
+    assert.equal(failedRes.ok, false);
+    assert.equal(failedRes.rolledBack, false);
+    assert.equal(failedRes.recoverable, false);
+    assert.equal(failedRes.partialTxRecorded, false);
+    assert.deepEqual(failedRes.rolledBackSessionIds, [sA.sessionId]);
+    assert.deepEqual(failedRes.skippedRollbackSessionIds, [sB.sessionId]);
+    assert.ok(Array.isArray(failedRes.rollbackErrors) && failedRes.rollbackErrors.length > 0);
+
+    const stateAfterFail = getSessionBatchState(sandbox.opts);
+    assert.equal(stateAfterFail.transactions.length, txCountBefore);
+    assert.deepEqual(stateAfterFail.userTags[sA.sessionId], ['old']);
+    assert.deepEqual(stateAfterFail.userTags[sB.sessionId], ['new', 'unrelated']);
+
+    // Direct Undo must refuse safely instead of dropping "unrelated" from B
+    const unsafeUndoRes =
+      modeLabel === 'async'
+        ? await undoBatchTransactionAsync(failedRes.txId, sandbox.opts)
+        : undoBatchTransaction(failedRes.txId, sandbox.opts);
+    assert.equal(unsafeUndoRes.ok, false);
+    assert.equal(unsafeUndoRes.code, 'TX_MANIFEST_UNCOMMITTED');
+
+    const stateAfterRefusedUndo = getSessionBatchState(sandbox.opts);
+    assert.deepEqual(stateAfterRefusedUndo.userTags[sA.sessionId], ['old']);
+    assert.deepEqual(stateAfterRefusedUndo.userTags[sB.sessionId], ['new', 'unrelated']);
+  }
+});
+
+test('batchUpdateTagsAsync and batchUpdateTags keep A in recovery when rollback user-tags rename fails', async (t) => {
+  for (const modeLabel of ['async', 'sync']) {
+    const sandbox = createSandbox(t, `acv-rb-tags-fail-${modeLabel}-`);
+    const sA = seedSession(sandbox, 'cd100001-1111-4111-8111-111111111111', {
+      payloadBytes: 8 * 1024,
+      label: `rbTagsA-${modeLabel}`
+    });
+    const sB = seedSession(sandbox, 'cd100002-2222-4222-8222-222222222222', {
+      payloadBytes: 8 * 1024,
+      label: `rbTagsB-${modeLabel}`
+    });
+
+    assert.equal(
+      (
+        await dispatchSessionBatchAction(
+          {
+            action: 'update_tags',
+            sessionIds: [sA.sessionId, sB.sessionId],
+            mode: 'replace',
+            tags: ['old']
+          },
+          sandbox.opts
+        )
+      ).ok,
+      true
+    );
+
+    const metaFilePath = path.resolve(path.join(sandbox.stateDir, BATCH_META_FILENAME));
+    const metaLockPath = `${metaFilePath}.lock`;
+    const tagsFilePath = path.resolve(path.join(sandbox.stateDir, USER_TAGS_FILENAME));
+    let metaReadFailed = false;
+    let rollbackTagsRenameFailed = false;
+
+    const origReadFile = fs.promises.readFile.bind(fs.promises);
+    const origRename = fs.promises.rename.bind(fs.promises);
+    const origReadFileSync = fs.readFileSync.bind(fs);
+    const origRenameSync = fs.renameSync.bind(fs);
+
+    const faultFs =
+      modeLabel === 'async'
+        ? {
+            ...fs,
+            promises: {
+              ...fs.promises,
+              readFile: async (targetPath, ...rest) => {
+                if (
+                  !metaReadFailed &&
+                  typeof targetPath === 'string' &&
+                  path.resolve(targetPath) === metaFilePath &&
+                  fs.existsSync(metaLockPath)
+                ) {
+                  metaReadFailed = true;
+                  const err = new Error(`injected EIO locked meta read on ${targetPath}`);
+                  err.code = 'EIO';
+                  throw err;
+                }
+                return origReadFile(targetPath, ...rest);
+              },
+              rename: async (src, dst) => {
+                if (
+                  metaReadFailed &&
+                  !rollbackTagsRenameFailed &&
+                  typeof dst === 'string' &&
+                  path.resolve(dst) === tagsFilePath
+                ) {
+                  rollbackTagsRenameFailed = true;
+                  const err = new Error(`injected EIO rollback tags rename on ${dst}`);
+                  err.code = 'EIO';
+                  throw err;
+                }
+                return origRename(src, dst);
+              }
+            }
+          }
+        : {
+            ...fs,
+            promises: undefined,
+            readFileSync: (targetPath, ...rest) => {
+              if (
+                !metaReadFailed &&
+                typeof targetPath === 'string' &&
+                path.resolve(targetPath) === metaFilePath &&
+                fs.existsSync(metaLockPath)
+              ) {
+                metaReadFailed = true;
+                const err = new Error(`injected EIO locked meta read on ${targetPath}`);
+                err.code = 'EIO';
+                throw err;
+              }
+              return origReadFileSync(targetPath, ...rest);
+            },
+            renameSync: (src, dst) => {
+              if (
+                metaReadFailed &&
+                !rollbackTagsRenameFailed &&
+                typeof dst === 'string' &&
+                path.resolve(dst) === tagsFilePath
+              ) {
+                rollbackTagsRenameFailed = true;
+                const err = new Error(`injected EIO rollback tags rename on ${dst}`);
+                err.code = 'EIO';
+                throw err;
+              }
+              return origRenameSync(src, dst);
+            }
+          };
+
+    let failedRes;
+    if (modeLabel === 'async') {
+      failedRes = await dispatchSessionBatchAction(
+        {
+          action: 'update_tags',
+          sessionIds: [sA.sessionId, sB.sessionId],
+          mode: 'replace',
+          tags: ['new']
+        },
+        {
+          ...sandbox.opts,
+          fs: faultFs,
+          faultHook: async ({ phase }) => {
+            if (phase === 'before_commit_meta') {
+              const addRes = await dispatchSessionTagsAction(
+                { action: 'add', sessionId: sB.sessionId, tag: 'unrelated' },
+                { stateDir: sandbox.stateDir, autoIndex: false }
+              );
+              assert.equal(addRes.ok, true);
+            }
+          }
+        }
+      );
+    } else {
+      const dispatcher = createSessionSearchDispatcher({
+        stateDir: sandbox.stateDir,
+        autoIndex: false
+      });
+      failedRes = batchUpdateTags(
+        {
+          sessionIds: [sA.sessionId, sB.sessionId],
+          mode: 'replace',
+          tags: ['new']
+        },
+        {
+          ...sandbox.opts,
+          fs: faultFs,
+          faultHook: ({ phase }) => {
+            if (phase === 'before_commit_meta') {
+              const addRes = dispatcher.tagStore.addTag(sB.sessionId, 'unrelated');
+              assert.equal(addRes.ok, true);
+            }
+          }
+        }
+      );
+    }
+
+    assert.equal(metaReadFailed, true);
+    assert.equal(rollbackTagsRenameFailed, true);
+    assert.equal(failedRes.ok, false);
+    assert.equal(failedRes.rolledBack, false);
+    assert.deepEqual(failedRes.rolledBackSessionIds, []);
+    assert.equal(failedRes.recoverable, true);
+    assert.equal(failedRes.partialTxRecorded, true);
+    assert.deepEqual(failedRes.unrestoredSessionIds, [sA.sessionId, sB.sessionId]);
+
+    const stateAfterFail = getSessionBatchState(sandbox.opts);
+    const partialTx = stateAfterFail.transactions.find((tx) => tx.txId === failedRes.txId);
+    assert.ok(partialTx && partialTx.partial === true);
+    assert.deepEqual(partialTx.sessionIds, [sA.sessionId, sB.sessionId]);
+
+    // Undo recovers BOTH A=["old"] and B=["old", "unrelated"]
+    const undoRes =
+      modeLabel === 'async'
+        ? await undoBatchTransactionAsync(failedRes.txId, sandbox.opts)
+        : undoBatchTransaction(failedRes.txId, sandbox.opts);
+    assert.equal(undoRes.ok, true);
+    assert.deepEqual(undoRes.restoredIds, [sA.sessionId, sB.sessionId]);
+
+    const stateAfterUndo = getSessionBatchState(sandbox.opts);
+    assert.deepEqual(stateAfterUndo.userTags[sA.sessionId], ['old']);
+    assert.deepEqual(stateAfterUndo.sessions[sA.sessionId]?.tags, ['old']);
+    assert.deepEqual(stateAfterUndo.userTags[sB.sessionId], ['old', 'unrelated']);
+    assert.deepEqual(stateAfterUndo.sessions[sB.sessionId]?.tags, ['old', 'unrelated']);
+  }
+});
+
+test('successful update_tags Undo preserves independent edit made at before_commit_meta (async and sync)', async (t) => {
+  for (const modeLabel of ['async', 'sync']) {
+    const sandbox = createSandbox(t, `acv-undo-later-ind-${modeLabel}-`);
+    const sA = seedSession(sandbox, 'ce100001-1111-4111-8111-111111111111', {
+      payloadBytes: 8 * 1024,
+      label: `laterInd-${modeLabel}`
+    });
+
+    assert.equal(
+      (
+        await dispatchSessionBatchAction(
+          {
+            action: 'update_tags',
+            sessionIds: [sA.sessionId],
+            mode: 'replace',
+            tags: ['seed']
+          },
+          sandbox.opts
+        )
+      ).ok,
+      true
+    );
+
+    let batchRes;
+    if (modeLabel === 'async') {
+      batchRes = await dispatchSessionBatchAction(
+        {
+          action: 'update_tags',
+          sessionIds: [sA.sessionId],
+          mode: 'add',
+          tags: ['batch']
+        },
+        {
+          ...sandbox.opts,
+          faultHook: async ({ phase }) => {
+            if (phase === 'before_commit_meta') {
+              const indRes = await dispatchSessionTagsAction(
+                { action: 'add', sessionId: sA.sessionId, tag: 'independent' },
+                { stateDir: sandbox.stateDir, autoIndex: false }
+              );
+              assert.equal(indRes.ok, true);
+            }
+          }
+        }
+      );
+    } else {
+      const dispatcher = createSessionSearchDispatcher({
+        stateDir: sandbox.stateDir,
+        autoIndex: false
+      });
+      batchRes = batchUpdateTags(
+        {
+          sessionIds: [sA.sessionId],
+          mode: 'add',
+          tags: ['batch']
+        },
+        {
+          ...sandbox.opts,
+          faultHook: ({ phase }) => {
+            if (phase === 'before_commit_meta') {
+              const indRes = dispatcher.tagStore.addTag(sA.sessionId, 'independent');
+              assert.equal(indRes.ok, true);
+            }
+          }
+        }
+      );
+    }
+
+    assert.equal(batchRes.ok, true);
+    const listBeforeUndo = await dispatchSessionTagsAction(
+      { action: 'list', sessionId: sA.sessionId },
+      { stateDir: sandbox.stateDir, autoIndex: false }
+    );
+    assert.equal(listBeforeUndo.ok, true);
+    assert.deepEqual(listBeforeUndo.tags, ['seed', 'batch', 'independent']);
+
+    const undoRes =
+      modeLabel === 'async'
+        ? await undoBatchTransactionAsync(batchRes.txId, sandbox.opts)
+        : undoBatchTransaction(batchRes.txId, sandbox.opts);
+    assert.equal(undoRes.ok, true);
+
+    const stateAfterUndo = getSessionBatchState(sandbox.opts);
+    assert.deepEqual(stateAfterUndo.userTags[sA.sessionId], ['seed', 'independent']);
+    assert.deepEqual(stateAfterUndo.sessions[sA.sessionId]?.tags, ['seed', 'independent']);
+    const listAfterUndo = await dispatchSessionTagsAction(
+      { action: 'list', sessionId: sA.sessionId },
+      { stateDir: sandbox.stateDir, autoIndex: false }
+    );
+    assert.deepEqual(listAfterUndo.tags, ['seed', 'independent']);
+  }
+});
+
+test('post_verify read-back failure after successful rename rolls back session_batch_meta_v1.json and session_user_tags_v1.json', async (t) => {
+  // Case 1: session_batch_meta_v1.json post_verify failure (async and sync)
+  for (const modeLabel of ['async', 'sync']) {
+    const sandbox = createSandbox(t, `acv-post-verify-meta-${modeLabel}-`);
+    const sA = seedSession(sandbox, 'cf100001-1111-4111-8111-111111111111', {
+      payloadBytes: 8 * 1024,
+      label: `pvMeta-${modeLabel}`
+    });
+
+    assert.equal(
+      (
+        await dispatchSessionBatchAction(
+          {
+            action: 'update_tags',
+            sessionIds: [sA.sessionId],
+            mode: 'replace',
+            tags: ['old']
+          },
+          sandbox.opts
+        )
+      ).ok,
+      true
+    );
+
+    const txCountBefore = getSessionBatchState(sandbox.opts).transactions.length;
+    const metaFilePath = path.resolve(path.join(sandbox.stateDir, BATCH_META_FILENAME));
+    let metaRenamed = false;
+    let postVerifyFailed = false;
+
+    const origReadFile = fs.promises.readFile.bind(fs.promises);
+    const origRename = fs.promises.rename.bind(fs.promises);
+    const origReadFileSync = fs.readFileSync.bind(fs);
+    const origRenameSync = fs.renameSync.bind(fs);
+
+    const faultFs =
+      modeLabel === 'async'
+        ? {
+            ...fs,
+            promises: {
+              ...fs.promises,
+              rename: async (src, dst) => {
+                const res = await origRename(src, dst);
+                if (typeof dst === 'string' && path.resolve(dst) === metaFilePath) {
+                  metaRenamed = true;
+                }
+                return res;
+              },
+              readFile: async (targetPath, ...rest) => {
+                if (
+                  metaRenamed &&
+                  !postVerifyFailed &&
+                  typeof targetPath === 'string' &&
+                  path.resolve(targetPath) === metaFilePath
+                ) {
+                  postVerifyFailed = true;
+                  const err = new Error(`injected EIO post_verify read-back on ${targetPath}`);
+                  err.code = 'EIO';
+                  throw err;
+                }
+                return origReadFile(targetPath, ...rest);
+              }
+            }
+          }
+        : {
+            ...fs,
+            promises: undefined,
+            renameSync: (src, dst) => {
+              const res = origRenameSync(src, dst);
+              if (typeof dst === 'string' && path.resolve(dst) === metaFilePath) {
+                metaRenamed = true;
+              }
+              return res;
+            },
+            readFileSync: (targetPath, ...rest) => {
+              if (
+                metaRenamed &&
+                !postVerifyFailed &&
+                typeof targetPath === 'string' &&
+                path.resolve(targetPath) === metaFilePath
+              ) {
+                postVerifyFailed = true;
+                const err = new Error(`injected EIO post_verify read-back on ${targetPath}`);
+                err.code = 'EIO';
+                throw err;
+              }
+              return origReadFileSync(targetPath, ...rest);
+            }
+          };
+
+    const failedRes =
+      modeLabel === 'async'
+        ? await dispatchSessionBatchAction(
+            {
+              action: 'update_tags',
+              sessionIds: [sA.sessionId],
+              mode: 'replace',
+              tags: ['new']
+            },
+            { ...sandbox.opts, fs: faultFs }
+          )
+        : batchUpdateTags(
+            {
+              sessionIds: [sA.sessionId],
+              mode: 'replace',
+              tags: ['new']
+            },
+            { ...sandbox.opts, fs: faultFs }
+          );
+
+    assert.equal(metaRenamed, true);
+    assert.equal(postVerifyFailed, true);
+    assert.equal(failedRes.ok, false);
+    assert.equal(failedRes.rolledBack, true);
+
+    const stateAfter = getSessionBatchState(sandbox.opts);
+    assert.deepEqual(stateAfter.userTags[sA.sessionId], ['old']);
+    assert.deepEqual(stateAfter.sessions[sA.sessionId]?.tags, ['old']);
+    assert.equal(stateAfter.transactions.length, txCountBefore);
+    assert.equal(
+      stateAfter.transactions.some((tx) => tx.txId === failedRes.txId),
+      false
+    );
+  }
+
+  // Case 2: session_user_tags_v1.json post_verify failure in tag store dispatcher (set & clear) and batchUpdateTagsAsync
+  {
+    const sandbox = createSandbox(t, 'acv-post-verify-tags-');
+    const sA = seedSession(sandbox, 'cf200001-1111-4111-8111-111111111111', {
+      payloadBytes: 8 * 1024,
+      label: 'pvTags'
+    });
+    const tagsFilePath = path.resolve(path.join(sandbox.stateDir, USER_TAGS_FILENAME));
+
+    let armPostVerifyFail = false;
+    let renamedWhileArmed = false;
+    let postVerifyFailCount = 0;
+
+    const origReadFile = fs.promises.readFile.bind(fs.promises);
+    const origRename = fs.promises.rename.bind(fs.promises);
+    const faultFs = {
+      ...fs,
+      promises: {
+        ...fs.promises,
+        rename: async (src, dst) => {
+          const res = await origRename(src, dst);
+          if (armPostVerifyFail && typeof dst === 'string' && path.resolve(dst) === tagsFilePath) {
+            renamedWhileArmed = true;
+          }
+          return res;
+        },
+        readFile: async (targetPath, ...rest) => {
+          if (
+            armPostVerifyFail &&
+            renamedWhileArmed &&
+            typeof targetPath === 'string' &&
+            path.resolve(targetPath) === tagsFilePath
+          ) {
+            armPostVerifyFail = false;
+            renamedWhileArmed = false;
+            postVerifyFailCount += 1;
+            const err = new Error(`injected EIO post_verify read-back on ${targetPath}`);
+            err.code = 'EIO';
+            throw err;
+          }
+          return origReadFile(targetPath, ...rest);
+        }
+      }
+    };
+
+    const dispatcher = createSessionSearchDispatcher({
+      stateDir: sandbox.stateDir,
+      autoIndex: false,
+      fs: faultFs
+    });
+
+    assert.equal(
+      (
+        await dispatcher.dispatchSessionTagsAction({
+          action: 'set',
+          sessionId: sA.sessionId,
+          tags: ['original']
+        })
+      ).ok,
+      true
+    );
+
+    // 2a: tag store set post_verify failure
+    armPostVerifyFail = true;
+    await assert.rejects(
+      () =>
+        dispatcher.dispatchSessionTagsAction({
+          action: 'set',
+          sessionId: sA.sessionId,
+          tags: ['replaced']
+        }),
+      (err) => err && err.code === 'SAVE_USER_TAGS_FAILED'
+    );
+    assert.equal(postVerifyFailCount, 1);
+    assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['original']);
+    assert.deepEqual(
+      (
+        await dispatcher.dispatchSessionTagsAction({
+          action: 'list',
+          sessionId: sA.sessionId
+        })
+      ).tags,
+      ['original']
+    );
+    assert.deepEqual((await dispatcher.dispatchSessionTagsAction({ action: 'cloud' })).cloud, [
+      { tag: 'original', count: 1 }
+    ]);
+
+    // 2b: tag store clear post_verify failure
+    armPostVerifyFail = true;
+    await assert.rejects(
+      () =>
+        dispatcher.dispatchSessionTagsAction({
+          action: 'clear',
+          sessionId: sA.sessionId
+        }),
+      (err) => err && err.code === 'SAVE_USER_TAGS_FAILED'
+    );
+    assert.equal(postVerifyFailCount, 2);
+    assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['original']);
+    assert.deepEqual(
+      (
+        await dispatcher.dispatchSessionTagsAction({
+          action: 'list',
+          sessionId: sA.sessionId
+        })
+      ).tags,
+      ['original']
+    );
+
+    // 2c: batchUpdateTagsAsync user-tags post_verify failure
+    const txCountBefore = getSessionBatchState(sandbox.opts).transactions.length;
+    armPostVerifyFail = true;
+    const batchFailRes = await dispatchSessionBatchAction(
+      {
+        action: 'update_tags',
+        sessionIds: [sA.sessionId],
+        mode: 'replace',
+        tags: ['replaced-by-batch']
+      },
+      { ...sandbox.opts, fs: faultFs }
+    );
+    assert.equal(postVerifyFailCount, 3);
+    assert.equal(batchFailRes.ok, false);
+    assert.deepEqual(getSessionBatchState(sandbox.opts).userTags[sA.sessionId], ['original']);
+    assert.equal(getSessionBatchState(sandbox.opts).transactions.length, txCountBefore);
+  }
 });
