@@ -29,7 +29,7 @@
 <p align="center">在 Antigravity 会话里查看原文和缓存命中情况. 从本地账本追踪用量、额度和模型速度.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>最新版本 v1.1.38 (2026-12-25)</b> · 加固批量会话管理 EBUSY 原子回滚与跨进程文件锁及 120Hz Ctrl 扫动单帧合流、增强存储清理中心受管目录与软链安全校验、为左侧栏多模块建立同帧共享 Fiber/Redux 提取缓存、修复超长会话代码块折叠容量淘汰锁死并完善工作步骤正体中文词库、升级额度自启动状态文件容错自愈与 2.43.1 Helium 探测选型、优化延迟恢复轻量文件锁探测与大体积 Swarm 看板尾部流式读取并继续优化 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
+<p align="center"><b>最新版本 v1.1.54 (2026-12-25)</b> · 消除工作步骤翻译 120Hz 流式定时器抖动并保护 Antigravity 2.43.1 双栏在途翻译、按焦点分栏隔离提问导航并纳入 2.43.1 Helium 余量评分、修正计费复合档位族名聚合与 Swarm 拓扑有向连线、加固支持者编号印章写入校验并对齐最新仓库展示链接、优化 Windows NTFS 会话空间保鲜与配置同步原子回滚并继续优化 · <a href="../../docs/RELEASE_NOTES.md">完整更新说明</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">快速安装</a> &nbsp; · &nbsp; <a href="#tour">功能导览</a> &nbsp; · &nbsp; <a href="#configure">配置速查</a> &nbsp; · &nbsp; <a href="#agents">交给 AI 安装</a> &nbsp; · &nbsp; <a href="#contributing">参与共建</a> &nbsp; · &nbsp; <a href="https://github.com/elviscjn-cjn/antigravity-context-viewer/releases">下载发行包</a></b></p>
@@ -375,7 +375,7 @@ antigravity-context-viewer/
 <sub><code>Phase&#160;05&#160;·&#160;12.16&#8209;NEXT&#160;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#160;5/5</code></sub>
 </td></tr></table>
 
-欢迎参与共建. 提交 PR 前请先阅读 [`CONTRIBUTING.md`](../../CONTRIBUTING.md). 开源许可与上游署名（含 [Antigravity-Chinese-Localization](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization) 作者 aabbWei 与 antigravity-cn-community）详见 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
+欢迎参与共建. 提交 PR 前请先阅读 [`CONTRIBUTING.md`](../../CONTRIBUTING.md). 开源许可与上游署名（含 [Antigravity-Chinese-Localization](https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization) 作者 aabbWei 与 antigravity-cn-community, 以及可选全员额度重置公告数据源 [Gemini Resets](https://gemini-resets.com/zh-CN?ref=gh-agy-context-viewer)）详见 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
 
 ## 作者
 

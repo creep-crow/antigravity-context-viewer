@@ -663,7 +663,10 @@ function buildRenderer(options = {}) {
     ? effSrcDir
     : srcDir;
   const kernelXray = readVerifiedRendererSource(effKernelXrayDir, 'kernel-xray.js').trim();
-  const executionTrace = readVerifiedRendererSource(effSrcDir, 'execution-trace.js').trim();
+  const rawExecutionTrace = readVerifiedRendererSource(effSrcDir, 'execution-trace.js').trim();
+  const executionTrace = isIdeTarget
+    ? stripIdeExcludedBlocks(rawExecutionTrace)
+    : rawExecutionTrace;
   const agentCollabHub = readVerifiedRendererSource(effSrcDir, 'agent-collab-hub.js').trim();
   const auditWidgets = readVerifiedRendererSource(effSrcDir, 'audit-widgets.js').trim();
   const crossSessionInsights = readVerifiedRendererSource(

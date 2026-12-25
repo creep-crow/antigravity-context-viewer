@@ -174,7 +174,7 @@ function buildMockHostHtml() {
         <div id="ask-anything-editor" contenteditable="true" data-lexical-editor="true" role="textbox" aria-label="Ask anything"></div>
       </div>
     </main>
-    <aside id="host-side-panel" data-side-panel-open="true">
+    <div id="host-side-panel" data-side-panel-open="true">
       <div id="host-side-scope" data-side-panel-focus-scope="true">
         <div id="host-side-strip" data-side-panel-strip="true" data-active-tab-id="browser-1">
           <div id="host-tabs-scroll" class="strip-tabs">
@@ -192,7 +192,7 @@ function buildMockHostHtml() {
           <div id="native-browser-content" class="native-browser-view">Native Host Tab Content</div>
         </div>
       </div>
-    </aside>
+    </div>
   </div>
 
   <script>
@@ -507,6 +507,7 @@ test('真 Chromium 多档宽度几何与 Esc 闭环硬断言 (v1.0.17 第5批)',
     });
     return cdp.evaluate(`(async () => {
       window.__setHostAuxWidth(${auxWidth});
+      try { window.__AGContextMeter?.resizeAuxPanelForTest?.(${auxWidth}, { persist: false }); } catch { }
       window.dispatchEvent(new Event('resize'));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await new Promise((r) => setTimeout(r, 120));
@@ -1112,7 +1113,7 @@ function buildMock240TriPaneHtml() {
         <div class="chat-header" id="main-chat-header">主会话顶栏</div>
         <div class="chat-body"></div>
       </main>
-      <aside id="host-side-panel" data-side-panel-open="true">
+      <div id="host-side-panel" data-side-panel-open="true">
         <div id="host-side-scope" data-side-panel-focus-scope="true">
           <div id="host-side-strip" data-side-panel-strip="true" data-active-tab-id="newTab__empty">
             <button id="host-plus-btn" type="button" data-testid="side-panel-new-tab-button" aria-label="New tab">+</button>
@@ -1124,7 +1125,7 @@ function buildMock240TriPaneHtml() {
             </div>
           </div>
         </div>
-      </aside>
+      </div>
     </div>
     <div class="top-right-shell">
       <div class="aux-btn-wrap">
@@ -1147,6 +1148,8 @@ function buildMock240TriPaneHtml() {
       localStorage.setItem('ag_display_mode', 'full');
       localStorage.setItem('ag_aux_coexist_mode', 'tab');
       localStorage.setItem('ag_aux_order', 'plugin-first');
+      localStorage.setItem('ag_aux_width_px', '540');
+      localStorage.setItem('ag_aux_single_width_px', '540');
     } catch { }
     const nowMs = Date.now();
     window.__persistedSettings = {
@@ -1156,6 +1159,8 @@ function buildMock240TriPaneHtml() {
       displayMode: 'full',
       auxCoexistMode: 'tab',
       auxOrder: 'plugin-first',
+      auxWidthPx: 540,
+      auxSingleWidthPx: 540,
       uiPreferences: {
         panelLanguage: 'zh-CN',
         themeMode: 'dark',
@@ -1163,7 +1168,9 @@ function buildMock240TriPaneHtml() {
         panelDockMode: 'aux',
         displayMode: 'full',
         auxCoexistMode: 'tab',
-        auxOrder: 'plugin-first'
+        auxOrder: 'plugin-first',
+        auxWidthPx: 540,
+        auxSingleWidthPx: 540
       }
     };
     window.__switchHostBodyToWcvBrowserShell = () => {
@@ -1377,6 +1384,8 @@ test(
     const tab540 = await cdp.evaluate(`(async () => {
       const host = document.getElementById('ag-context-meter');
       const sr = host.shadowRoot;
+      try { window.__AGContextMeter?.resizeAuxPanelForTest?.(540, { persist: false }); } catch { }
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const pbar = sr.getElementById('fsp-pbar');
       // 触发预设修改态：打开定制并取消勾选一张卡片，使 [重置] 与修改圆点同时渲染
       const cbtn = pbar.querySelector('[data-fsp-act="opencust"]');

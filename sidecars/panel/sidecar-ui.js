@@ -41,7 +41,20 @@
   let snapshotReqSeq = 0;
   let appliedSnapshotSeq = 0;
   let mutationEpoch = 0;
+  let activeMutations = 0;
+  let getRemovedDraftCount = () => 0;
   let toastTimer = null;
+
+  async function runWithMutationGuard(fn) {
+    activeMutations += 1;
+    mutationEpoch += 1;
+    try {
+      return await fn();
+    } finally {
+      activeMutations = Math.max(0, activeMutations - 1);
+      mutationEpoch += 1;
+    }
+  }
   let activeI18n = {};
   let activeLang = 'zh-CN';
   let lastI18nSig = '';
@@ -410,6 +423,7 @@
     let custom = null;
     let prices = {};
     const removed = new Map();
+    getRemovedDraftCount = () => removed.size;
     const deepBases = () => presets.find((p) => p.preset === 'deepseek')?.bases || {};
     const officialDeep = (url) => Object.values(deepBases()).includes(url);
     const longGPT = (id) =>
@@ -439,7 +453,7 @@
       return pane.querySelectorAll('.cv-models > details [name="enabled"]:checked').length;
     }
 
-    function switchProviderTab(nextKey) {
+    function switchProviderTab(nextKey, { focusTab = false } = {}) {
       if (!list) return;
       const panes = Array.from(list.querySelectorAll(':scope > .cv-tab-pane'));
       if (!panes.length) return;
@@ -457,6 +471,10 @@
           const active = btn.dataset.tabTarget === targetKey;
           btn.classList.toggle('is-active', active);
           btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.tabIndex = active ? 0 : -1;
+          if (active && focusTab && typeof btn.focus === 'function') {
+            btn.focus();
+          }
         }
       }
     }
@@ -485,6 +503,7 @@
         btn.type = 'button';
         btn.className = 'cv-tab-pill';
         btn.setAttribute('role', 'tab');
+        btn.tabIndex = -1;
         btn.dataset.tabTarget = key;
         const iconHolder = node(btn, 'span');
         const brandKey = ['openai', 'deepseek', 'claude'].includes(key) ? key : 'custom';
@@ -498,6 +517,29 @@
         const countBadge = node(btn, 'span', '0', 'cv-tab-count');
         countBadge.hidden = true;
         btn.onclick = () => switchProviderTab(key);
+        btn.addEventListener('keydown', (ev) => {
+          const pills = Array.from(tabsBar.querySelectorAll('.cv-tab-pill'));
+          if (pills.length <= 1) return;
+          const curIdx = pills.indexOf(btn);
+          if (curIdx < 0) return;
+          const isRtl = document.documentElement?.dir === 'rtl';
+          let nextIdx = -1;
+          if (ev.key === 'ArrowRight') {
+            nextIdx = (curIdx + (isRtl ? -1 : 1) + pills.length) % pills.length;
+          } else if (ev.key === 'ArrowLeft') {
+            nextIdx = (curIdx + (isRtl ? 1 : -1) + pills.length) % pills.length;
+          } else if (ev.key === 'Home') {
+            nextIdx = 0;
+          } else if (ev.key === 'End') {
+            nextIdx = pills.length - 1;
+          }
+          if (nextIdx < 0) return;
+          ev.preventDefault();
+          const nextBtn = pills[nextIdx];
+          if (nextBtn?.dataset?.tabTarget) {
+            switchProviderTab(nextBtn.dataset.tabTarget, { focusTab: true });
+          }
+        });
         tabsBar.append(btn);
       }
       updateProviderTabCounts();
@@ -762,7 +804,7 @@
         card.insertBefore(choicesList, models);
         update();
         const handleEscape = (ev) => {
-          if (!ev || ev.key !== 'Escape') return;
+          if (!ev || ev.isComposing || ev.keyCode === 229 || ev.key !== 'Escape') return;
           if (!choicesList.isConnected) {
             closeChoices();
             return;
@@ -878,6 +920,12 @@
           actions,
           'sidecar.cm.removeDraft',
           () => {
+            closeChoices();
+            for (const [rowKey, entry] of removed.entries()) {
+              if (entry && entry.owner === models) {
+                removed.delete(rowKey);
+              }
+            }
             card.remove();
             updateProviderTabCounts();
             syncCustomEmptyState();
@@ -1011,6 +1059,9 @@
         if (m.slot != null) {
           row.dataset.slot = m.slot;
           row.dataset.originalId = m.id;
+        }
+        if (m.upstreamId) {
+          row.dataset.upstreamId = m.upstreamId;
         }
 
         const bodyGrid = node(row, 'div', '', 'cv-model-body');
@@ -1328,6 +1379,10 @@
             caption.textContent = st('sidecar.cm.addModelTitle', null, 'New model');
           }
           if (e.target === modelId) {
+            const trimmedModelId = modelId.value.trim();
+            if (row.dataset.originalId && trimmedModelId === row.dataset.originalId) {
+              delete row.dataset.upstreamId;
+            }
             modelLogo(logo, modelId.value);
             closeChoices();
           }
@@ -1508,6 +1563,9 @@
                 if (row.dataset.originalId && row.dataset.originalId !== m.id) {
                   m.upstreamId = m.id;
                   m.id = row.dataset.originalId;
+                } else {
+                  delete m.upstreamId;
+                  delete row.dataset.upstreamId;
                 }
                 if (row.dataset.slot != null) m.slot = Number(row.dataset.slot);
                 m.levels = effortKeys.filter((k) => m['level_' + k]);
@@ -1548,14 +1606,15 @@
           }
 
           controls.disabled = true;
-          mutationEpoch += 1;
-          const result = await apiPost('/api/custom-models', {
-            save: {
-              removed: [...removed.values()].map((x) => x.record).filter(Boolean),
-              enabled: field('model-enabled').checked,
-              providers
-            }
-          });
+          const result = await runWithMutationGuard(() =>
+            apiPost('/api/custom-models', {
+              save: {
+                removed: [...removed.values()].map((x) => x.record).filter(Boolean),
+                enabled: field('model-enabled').checked,
+                providers
+              }
+            })
+          );
           if (!result.ok) throw Error(result.error);
           prices = result.prices || prices;
           presets = result.presets || presets;
@@ -2147,11 +2206,9 @@
         btn.type = 'button';
         btn.textContent = acc.actionLabel;
         bindActionButton(btn, async () => {
-          mutationEpoch += 1;
-          const out = await apiPost('/api/invoke', {
-            route: '/accounts-action',
-            body: { action: 'switch', email }
-          });
+          const out = await runWithMutationGuard(() =>
+            apiPost('/api/invoke', { route: '/accounts-action', body: { action: 'switch', email } })
+          );
           showToast(
             out?.ok
               ? st('sidecar.switchingTo', { email: maskEmail(email) }, maskEmail(email))
@@ -2244,11 +2301,9 @@
         mig.restoreScheduled
           ? null
           : async () => {
-              mutationEpoch += 1;
-              const res = await apiPost('/api/invoke', {
-                route: '/native-migration-restore-asar',
-                body: {}
-              });
+              const res = await runWithMutationGuard(() =>
+                apiPost('/api/invoke', { route: '/native-migration-restore-asar', body: {} })
+              );
               if (res?.restored) {
                 showToast(st('sidecar.restoreAsarSuccess'));
               } else if (res?.scheduledAfterExit) {
@@ -2490,6 +2545,9 @@
             bypassCache: opts === true,
             manualQuota: opts === true
           };
+    if (!normalized.bypassCache && !normalized.manualQuota && activeMutations > 0) {
+      return false;
+    }
     const reqSeq = ++snapshotReqSeq;
     const reqEpoch = mutationEpoch;
     try {
@@ -2499,7 +2557,11 @@
         bypassCache: normalized.bypassCache,
         manualQuota: normalized.manualQuota
       });
-      if (reqEpoch !== mutationEpoch || reqSeq < appliedSnapshotSeq) {
+      if (
+        reqEpoch !== mutationEpoch ||
+        reqSeq < appliedSnapshotSeq ||
+        (!normalized.bypassCache && !normalized.manualQuota && activeMutations > 0)
+      ) {
         return false;
       }
       if (!snap || snap.ok === false) {
@@ -2511,7 +2573,11 @@
       appliedSnapshotSeq = reqSeq;
       return applySnapshot(snap);
     } catch (err) {
-      if (reqEpoch !== mutationEpoch || reqSeq < appliedSnapshotSeq) {
+      if (
+        reqEpoch !== mutationEpoch ||
+        reqSeq < appliedSnapshotSeq ||
+        (!normalized.bypassCache && !normalized.manualQuota && activeMutations > 0)
+      ) {
         return false;
       }
       showToast(st('sidecar.opFailed', { err: err?.message || err }));
@@ -2549,11 +2615,10 @@
   });
 
   bindActionButton(els.toggleDualBtn, async () => {
-    mutationEpoch += 1;
     const curMode =
       latestSnapshot?.nativeBridgeState?.mountMode === 'sidecar-only' ? 'sidecar-only' : 'dual';
     const nextMode = curMode === 'dual' ? 'sidecar-only' : 'dual';
-    const res = await apiPost('/api/mount-mode', { mode: nextMode });
+    const res = await runWithMutationGuard(() => apiPost('/api/mount-mode', { mode: nextMode }));
     showToast(
       res?.ok
         ? nextMode === 'dual'
@@ -2565,16 +2630,17 @@
   });
 
   bindActionButton(els.toggleProxyBtn, async () => {
-    mutationEpoch += 1;
     const cur = Boolean(latestSnapshot?.modules?.data?.modules?.proxy?.enabled);
     const proxyUrl =
       els.proxyUrlInput.value.trim() ||
       latestSnapshot?.modules?.data?.modules?.proxy?.proxyUrl ||
       'http://127.0.0.1:7897';
-    const res = await apiPost('/api/invoke', {
-      route: '/toggle-module',
-      body: { name: 'proxy', enable: !cur, opts: { proxyUrl } }
-    });
+    const res = await runWithMutationGuard(() =>
+      apiPost('/api/invoke', {
+        route: '/toggle-module',
+        body: { name: 'proxy', enable: !cur, opts: { proxyUrl } }
+      })
+    );
     showToast(
       res?.ok
         ? cur
@@ -2586,13 +2652,14 @@
   });
 
   bindActionButton(els.saveProxyBtn, async () => {
-    mutationEpoch += 1;
     const cur = Boolean(latestSnapshot?.modules?.data?.modules?.proxy?.enabled);
     const proxyUrl = els.proxyUrlInput.value.trim();
-    const res = await apiPost('/api/invoke', {
-      route: '/toggle-module',
-      body: { name: 'proxy', enable: cur, opts: { proxyUrl } }
-    });
+    const res = await runWithMutationGuard(() =>
+      apiPost('/api/invoke', {
+        route: '/toggle-module',
+        body: { name: 'proxy', enable: cur, opts: { proxyUrl } }
+      })
+    );
     showToast(
       res?.ok ? st('sidecar.saveProxy') : st('sidecar.opFailed', { err: res?.error || '' })
     );
@@ -2650,11 +2717,12 @@
       showToast(st('sidecar.limitRangeErr'));
       return;
     }
-    mutationEpoch += 1;
-    const res = await apiPost('/api/invoke', {
-      route: '/cloudcode-context-save',
-      body: { enabled: !cur, overrides: buildMergedCcOverrides(spec ?? DEFAULT_CC_OVERRIDE_SPEC) }
-    });
+    const res = await runWithMutationGuard(() =>
+      apiPost('/api/invoke', {
+        route: '/cloudcode-context-save',
+        body: { enabled: !cur, overrides: buildMergedCcOverrides(spec ?? DEFAULT_CC_OVERRIDE_SPEC) }
+      })
+    );
     showToast(
       res?.ok
         ? !cur
@@ -2666,15 +2734,16 @@
   });
 
   bindActionButton(els.toggleCcRebindBtn, async () => {
-    mutationEpoch += 1;
     const cur = Boolean(
       latestSnapshot?.cloudCodeContext?.savedAutoRebind ??
         latestSnapshot?.cloudCodeContext?.autoRebind
     );
-    const res = await apiPost('/api/invoke', {
-      route: '/cloudcode-context-save',
-      body: { autoRebind: !cur }
-    });
+    const res = await runWithMutationGuard(() =>
+      apiPost('/api/invoke', {
+        route: '/cloudcode-context-save',
+        body: { autoRebind: !cur }
+      })
+    );
     showToast(
       res?.ok
         ? !cur
@@ -2692,12 +2761,13 @@
       showToast(st('sidecar.limitRangeErr'));
       return;
     }
-    mutationEpoch += 1;
     els.ccLimitInput.value = String(spec);
-    const res = await apiPost('/api/invoke', {
-      route: '/cloudcode-context-save',
-      body: { enabled: true, overrides: buildMergedCcOverrides(spec) }
-    });
+    const res = await runWithMutationGuard(() =>
+      apiPost('/api/invoke', {
+        route: '/cloudcode-context-save',
+        body: { enabled: true, overrides: buildMergedCcOverrides(spec) }
+      })
+    );
     const appliedLabel = res?.savedOverrides?.['*'] ?? spec;
     showToast(
       res?.ok
@@ -2708,8 +2778,9 @@
   });
 
   bindActionButton(els.syncShortcutBtn, async () => {
-    mutationEpoch += 1;
-    const res = await apiPost('/api/configure-launcher', { cdpEnabled: true });
+    const res = await runWithMutationGuard(() =>
+      apiPost('/api/configure-launcher', { cdpEnabled: true })
+    );
     showToast(
       res?.ok
         ? st('sidecar.shortcutSynced', { n: res.updated?.length || 0 })
@@ -2747,6 +2818,7 @@
         stopSnapshotPolling();
         return;
       }
+      if (activeMutations > 0) return;
       void refreshSnapshot({ bypassCache: false, manualQuota: false });
     }, SIDECAR_POLL_INTERVAL_MS);
   }
@@ -2795,6 +2867,8 @@
         snapshotReqSeq,
         appliedSnapshotSeq,
         mutationEpoch,
+        activeMutations,
+        removedDraftCount: getRemovedDraftCount(),
         lastViewportVisible
       })
     };

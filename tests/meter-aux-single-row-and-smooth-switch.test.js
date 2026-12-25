@@ -351,7 +351,7 @@ test(
 <body>
   <div class="agy-sheet">
     <main class="chat-pane" data-testid="conversation-view" data-cascade-id="${cid}">主对话区</main>
-    <aside id="host-side-panel" data-side-panel-open="true">
+    <div id="host-side-panel" data-side-panel-open="true">
       <div id="host-side-scope" data-side-panel-focus-scope="true">
         <div id="host-side-strip" data-side-panel-strip="true" data-active-tab-id="browser-1">
           <button class="agy-aux-tab" type="button" data-tab-id="browser-1">Browser</button>
@@ -361,7 +361,7 @@ test(
           <div id="native-browser">Browser body</div>
         </div>
       </div>
-    </aside>
+    </div>
   </div>
   <script>${buildMockApiScript(cid)}</script>
   <script src="/meter-core.js"></script>
@@ -401,6 +401,7 @@ test(
     const out = [];
     for (const w of [580, 460, 360]) {
       side.style.width = w + 'px';
+      try { window.__AGContextMeter?.resizeAuxPanelForTest?.(w, { persist: false }); } catch { }
       window.dispatchEvent(new Event('resize'));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       bar._requestAuxHeaderFit?.();
@@ -738,7 +739,7 @@ test(
       requestAnimationFrame(() => {
         if (document.getElementById('native-aux-panel')) return;
         btn.setAttribute('aria-expanded', 'true');
-        const aside = document.createElement('aside');
+        const aside = document.createElement('div');
         aside.id = 'native-aux-panel';
         aside.setAttribute('data-side-panel-open', 'true');
         aside.innerHTML = '<div data-side-panel-focus-scope="true"><div data-side-panel-strip="true" data-active-tab-id="browser-1"><button class="agy-aux-tab" type="button" data-tab-id="browser-1">Browser</button><button type="button" data-testid="side-panel-new-tab-button">+</button></div><div data-side-panel-body="true"><div>Browser</div></div></div>';
@@ -804,11 +805,10 @@ test(
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-compact-full-overlay', 'data-studio-stage-overlay', 'data-dock'] });
 
     api.switchToFullModeAndRevealForTest();
-    // 等待 4 帧确保原生右栏 rAF 插入和后续同步全部稳定
     for (let i = 0; i < 4; i++) {
       await new Promise((r) => requestAnimationFrame(r));
     }
-    await new Promise((r) => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 220));
     mo.disconnect();
 
     const chatRect = document.getElementById('chat-pane').getBoundingClientRect().toJSON();
@@ -818,6 +818,13 @@ test(
     const mountedInsideNativeAux = Boolean(nativeAux && nativeAux.contains(host));
 
     // 检查次屏卡片是否启用了 content-visibility: auto
+    const allCards = Array.from(sr.querySelectorAll('.fsp-card')).map((c) => ({
+      id: c.id || c.getAttribute('data-fsp-id') || '',
+      top: parseFloat(c.style.top) || 0,
+      offscreen: c.getAttribute('data-fsp-offscreen'),
+      lazy: c.getAttribute('data-fsp-lazy'),
+      cv: getComputedStyle(c).contentVisibility
+    }));
     const offscreenCards = Array.from(sr.querySelectorAll('.fsp-card[data-fsp-offscreen="true"]')).map((c) => ({
       id: c.id,
       top: parseFloat(c.style.top) || 0,
@@ -837,6 +844,7 @@ test(
       chatRect,
       panelRect,
       panelOverlapsChat: panelRect.left < chatRect.right - 2,
+      allCards,
       offscreenCardsCount: offscreenCards.length,
       offscreenCardsAllAuto: offscreenCards.every((x) => x.cv === 'auto')
     };
@@ -873,7 +881,7 @@ test(
     );
     assert.ok(
       res.offscreenCardsCount > 0,
-      '长网格下视口外次屏卡片应标记 data-fsp-offscreen="true"'
+      `长网格下视口外次屏卡片应标记 data-fsp-offscreen="true"，实测=${JSON.stringify(res.allCards)}`
     );
     assert.equal(
       res.offscreenCardsAllAuto,

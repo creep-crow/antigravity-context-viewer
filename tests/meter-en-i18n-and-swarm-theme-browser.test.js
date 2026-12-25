@@ -963,7 +963,7 @@ test(
       assert.ok(
         traceAudit.tabsText.includes('Chat') &&
           traceAudit.tabsText.includes('Trace') &&
-          traceAudit.tabsText.includes('Full Studio'),
+          traceAudit.tabsText.includes('Full Panel'),
         `四视角标签应为英文: ${traceAudit.tabsText}`
       );
       assert.ok(

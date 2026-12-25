@@ -297,18 +297,18 @@ test('1. 静态契约：顶栏标准顺序、视角列表与设置页中繁英�
     'settings UI 英文描述不应再提及 Context Anatomy'
   );
   assert.ok(!settingsUiSrc.includes('Turn Stream'), 'settings UI 英文描述不应再提及 Turn Stream');
-  assert.ok(settingsUiSrc.includes('对话、时间线、完整工作台与 Swarm'));
-  assert.ok(settingsUiSrc.includes('對話、時間線、完整工作台與 Swarm'));
-  assert.ok(settingsUiSrc.includes('Chat, Timeline, Full Studio and Swarm'));
+  assert.ok(settingsUiSrc.includes('对话、时间线、完整面板与 Swarm'));
+  assert.ok(settingsUiSrc.includes('對話、時間線、完整面板與 Swarm'));
+  assert.ok(settingsUiSrc.includes('Chat, Timeline, Full Panel and Swarm'));
 
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   assert.ok(
     i18nSrc.includes('deck.anatomy'),
-    'i18n 字典必须保留 deck.anatomy 以兼容完整工作台与基准校验'
+    'i18n 字典必须保留 deck.anatomy 以兼容完整面板与基准校验'
   );
   assert.ok(
     i18nSrc.includes('deck.stream'),
-    'i18n 字典必须保留 deck.stream 以兼容完整工作台与基准校验'
+    'i18n 字典必须保留 deck.stream 以兼容完整面板与基准校验'
   );
 });
 
@@ -381,7 +381,7 @@ test(
       assert.deepEqual(snap.tabKeys, ['chat', 'trace', 'studio', 'collab']);
       assert.equal(snap.tabLabels[0], '对话');
       assert.equal(snap.tabLabels[1], '时间线');
-      assert.equal(snap.tabLabels[2], '完整工作台');
+      assert.equal(snap.tabLabels[2], '完整面板');
       assert.equal(snap.hasContextTab, false);
       assert.equal(snap.hasStreamTab, false);
       assert.deepEqual(snap.stagePanes, ['trace', 'collab']);
@@ -423,7 +423,7 @@ test(
 );
 
 test(
-  '3. 真实 Chromium 验收：点击 ... 弹出菜单不被 overflow:hidden 裁切且右对齐贴合，完整工作台内部卡片不受影响',
+  '3. 真实 Chromium 验收：点击 ... 弹出菜单不被 overflow:hidden 裁切且右对齐贴合，完整面板内部卡片不受影响',
   { timeout: 60000 },
   async () => {
     await withChromiumUnifiedHarness(async ({ cdp }) => {
@@ -507,12 +507,12 @@ test(
       );
       assert.equal(res.hiddenAfterEsc, true);
       assert.equal(res.expandedAfterEsc, 'false');
-      assert.equal(res.studioActive, true, '点击完整工作台页签后应正常进入完整工作台');
+      assert.equal(res.studioActive, true, '点击完整面板页签后应正常进入完整面板');
       assert.ok(
         res.fspCardCount >= 3,
-        `完整工作台内部 FSP 卡片必须完整挂载不受影响，实测 ${res.fspCardCount} 张`
+        `完整面板内部 FSP 卡片必须完整挂载不受影响，实测 ${res.fspCardCount} 张`
       );
-      assert.equal(res.hasOverviewKpi, true, '完整工作台核心总览卡片必须完整存在');
+      assert.equal(res.hasOverviewKpi, true, '完整面板核心总览卡片必须完整存在');
       assert.equal(res.activeAfterBack, 'chat');
       assert.equal(res.chatRestored, true);
     });
