@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Tự động phê duyệt các hành động an toàn; hỏi về các hoạt động rủi ro hoặc ngoài không gian làm việc",
   "autoguard.picker.desc.strict_auto": "Chỉ tự động phê duyệt các nội dung chỉnh sửa có trong danh sách cho phép và không gian làm việc; hỏi người khác",
   "autoguard.picker.desc.guard_only": "Chỉ chặn các hoạt động rủi ro và ngoài không gian làm việc",
+  "autoguard.picker.desc.disable": "Tạm dừng Auto Smart Guard và quay lại thiết lập quyền mặc định của máy chủ",
   "autoguard.card.title": "Bảo vệ phê duyệt thông minh tự động",
   "ns.autoguard.desc": "Thêm tùy chọn Tự động vào menu Turbo của nhà soạn nhạc thông qua móc PreToolUse",
   "autoguard.mode.smart": "thông minh",

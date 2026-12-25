@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Автоматичне схвалення безпечних дій; запитуйте про ризиковані операції або операції поза робочим місцем",
   "autoguard.picker.desc.strict_auto": "Автоматичне схвалення лише змін із білого списку та робочої області; запитуйте в інших",
   "autoguard.picker.desc.guard_only": "Перехоплювати лише ризиковані операції та операції поза робочим місцем",
+  "autoguard.picker.desc.disable": "Призупинити Auto Smart Guard і повернутися до пресетів дозволів хоста",
   "autoguard.card.title": "Auto Smart Approval Guard",
   "ns.autoguard.desc": "Додає параметр «Авто» до турбо-меню композитора за допомогою хука PreToolUse",
   "autoguard.mode.smart": "Розумний",
