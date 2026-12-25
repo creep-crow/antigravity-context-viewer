@@ -35,13 +35,21 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
           base_sha=""
-          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
-            base_sha="$PR_BASE_SHA"
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_HEAD_SHA" ]] && [[ "$(git rev-parse --verify HEAD^2 2>/dev/null || true)" == "$PR_HEAD_SHA" ]]; then
+              base_sha="$(git rev-parse HEAD^1)"
+            elif [[ -n "$PR_BASE_REF" ]] && git rev-parse --verify "origin/${PR_BASE_REF}^{commit}" >/dev/null 2>&1; then
+              base_sha="$(git rev-parse "origin/${PR_BASE_REF}^{commit}")"
+            elif [[ -n "$PR_BASE_SHA" ]]; then
+              base_sha="$PR_BASE_SHA"
+            fi
           elif [[ -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
             base_sha="$PUSH_BEFORE_SHA"
           elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
@@ -58,6 +66,9 @@ jobs:
             fi
           fi
           echo "locales_changed=$locales_changed" >> "$GITHUB_OUTPUT"
+
+      - name: Run changed-format helper tests
+        run: node --test tests/check-changed-format.test.js
 
       - name: Check formatting on changed JS/JSON/Markdown files (Prettier)
         if: steps.diff-base.outputs.base_sha != ''
@@ -81,6 +92,60 @@ jobs:
       - name: Check repository cleanliness
         run: npm run check:clean -- --no-release
 
+  windows-format-check:
+    name: Windows Format Check (Changed Files)
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "22"
+
+      - name: Resolve base commit
+        id: diff-base
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base_sha=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_HEAD_SHA" ]] && [[ "$(git rev-parse --verify HEAD^2 2>/dev/null || true)" == "$PR_HEAD_SHA" ]]; then
+              base_sha="$(git rev-parse HEAD^1)"
+            elif [[ -n "$PR_BASE_REF" ]] && git rev-parse --verify "origin/${PR_BASE_REF}^{commit}" >/dev/null 2>&1; then
+              base_sha="$(git rev-parse "origin/${PR_BASE_REF}^{commit}")"
+            elif [[ -n "$PR_BASE_SHA" ]]; then
+              base_sha="$PR_BASE_SHA"
+            fi
+          elif [[ -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+            base_sha="$PUSH_BEFORE_SHA"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            base_sha="$(git rev-parse HEAD~1)"
+          fi
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Run changed-format helper tests on Windows
+        run: node --test tests/check-changed-format.test.js
+
+      - name: Check formatting on changed files via npm on Windows
+        if: steps.diff-base.outputs.base_sha != ''
+        run: npm run format:check:changed -- --base "${{ steps.diff-base.outputs.base_sha }}"
+
+      - name: Check formatting on changed files via node on Windows
+        if: steps.diff-base.outputs.base_sha != ''
+        run: node scripts/check-changed-format.js --check --base "${{ steps.diff-base.outputs.base_sha }}"
+
   python-lint:
     name: Python Lint & Format (Ruff, Changed Files)
     runs-on: ubuntu-latest
@@ -97,13 +162,21 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
           base_sha=""
-          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
-            base_sha="$PR_BASE_SHA"
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_HEAD_SHA" ]] && [[ "$(git rev-parse --verify HEAD^2 2>/dev/null || true)" == "$PR_HEAD_SHA" ]]; then
+              base_sha="$(git rev-parse HEAD^1)"
+            elif [[ -n "$PR_BASE_REF" ]] && git rev-parse --verify "origin/${PR_BASE_REF}^{commit}" >/dev/null 2>&1; then
+              base_sha="$(git rev-parse "origin/${PR_BASE_REF}^{commit}")"
+            elif [[ -n "$PR_BASE_SHA" ]]; then
+              base_sha="$PR_BASE_SHA"
+            fi
           elif [[ -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
             base_sha="$PUSH_BEFORE_SHA"
           elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
@@ -163,13 +236,21 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
           base_sha=""
-          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
-            base_sha="$PR_BASE_SHA"
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_HEAD_SHA" ]] && [[ "$(git rev-parse --verify HEAD^2 2>/dev/null || true)" == "$PR_HEAD_SHA" ]]; then
+              base_sha="$(git rev-parse HEAD^1)"
+            elif [[ -n "$PR_BASE_REF" ]] && git rev-parse --verify "origin/${PR_BASE_REF}^{commit}" >/dev/null 2>&1; then
+              base_sha="$(git rev-parse "origin/${PR_BASE_REF}^{commit}")"
+            elif [[ -n "$PR_BASE_SHA" ]]; then
+              base_sha="$PR_BASE_SHA"
+            fi
           elif [[ -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
             base_sha="$PUSH_BEFORE_SHA"
           elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then

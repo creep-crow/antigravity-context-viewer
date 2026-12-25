@@ -35,9 +35,9 @@ function parseArgs(argv) {
   return { mode, base, listOnly };
 }
 
-function runGit(args) {
+function runGit(args, rootDir = ROOT) {
   return execFileSync('git', args, {
-    cwd: ROOT,
+    cwd: rootDir,
     encoding: 'utf8',
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe']
@@ -45,21 +45,19 @@ function runGit(args) {
 }
 
 function splitNullLines(output) {
-  return output
-    .split('\0')
-    .map((entry) => entry.trim())
-    .filter(Boolean);
+  if (!output) return [];
+  return output.split('\0').filter((entry) => entry.length > 0);
 }
 
-function collectChangedFiles(base) {
+function collectChangedFiles(base, rootDir = ROOT) {
   if (base) {
     try {
       return splitNullLines(
-        runGit(['diff', '--name-only', '--diff-filter=ACMR', '-z', `${base}...HEAD`])
+        runGit(['diff', '--name-only', '--diff-filter=ACMR', '-z', `${base}...HEAD`], rootDir)
       );
     } catch {
       return splitNullLines(
-        runGit(['diff', '--name-only', '--diff-filter=ACMR', '-z', `${base}..HEAD`])
+        runGit(['diff', '--name-only', '--diff-filter=ACMR', '-z', `${base}..HEAD`], rootDir)
       );
     }
   }
@@ -70,16 +68,16 @@ function collectChangedFiles(base) {
     ['diff', '--name-only', '--diff-filter=ACMR', '-z'],
     ['ls-files', '--others', '--exclude-standard', '-z']
   ]) {
-    for (const file of splitNullLines(runGit(args))) {
+    for (const file of splitNullLines(runGit(args, rootDir))) {
       files.add(file);
     }
   }
 
   if (files.size === 0) {
     try {
-      runGit(['rev-parse', '--verify', 'origin/main']);
+      runGit(['rev-parse', '--verify', 'origin/main'], rootDir);
       for (const file of splitNullLines(
-        runGit(['diff', '--name-only', '--diff-filter=ACMR', '-z', 'origin/main...HEAD'])
+        runGit(['diff', '--name-only', '--diff-filter=ACMR', '-z', 'origin/main...HEAD'], rootDir)
       )) {
         files.add(file);
       }
@@ -108,36 +106,132 @@ function isIgnoredByProjectRules(relPath) {
   return false;
 }
 
-function filterFormattableFiles(files) {
+function filterFormattableFiles(files, rootDir = ROOT) {
   return files
     .map((f) => f.replace(/\\/g, '/'))
     .filter((f) => ALLOWED_EXTS.has(path.extname(f).toLowerCase()))
     .filter((f) => !isIgnoredByProjectRules(f))
-    .filter((f) => fs.existsSync(path.join(ROOT, f)))
+    .filter((f) => fs.existsSync(path.join(rootDir, f)))
     .sort();
 }
 
-function main() {
-  const { mode, base, listOnly } = parseArgs(process.argv.slice(2));
-  const candidates = filterFormattableFiles(collectChangedFiles(base));
+function buildNpxCliLaunch(execPath, npxCliPath, prettierArgs) {
+  return {
+    command: execPath,
+    args: [npxCliPath, '--yes', PRETTIER_PKG, ...prettierArgs]
+  };
+}
+
+function buildNpmExecLaunch(execPath, npmCliPath, prettierArgs) {
+  return {
+    command: execPath,
+    args: [
+      npmCliPath,
+      'exec',
+      '--yes',
+      `--package=${PRETTIER_PKG}`,
+      '--',
+      'prettier',
+      ...prettierArgs
+    ]
+  };
+}
+
+function resolveNpxLauncher(prettierArgs, options = {}) {
+  const platform = options.platform || process.platform;
+  const execPath = options.execPath || process.execPath;
+  const env = options.env || process.env;
+  const existsSync = options.existsSync || fs.existsSync;
+  const pathMod = platform === 'win32' ? path.win32 : path.posix;
+
+  const npmExecPath = env.npm_execpath;
+  if (npmExecPath && /\.[cm]?js$/i.test(npmExecPath) && existsSync(npmExecPath)) {
+    const baseName = pathMod.basename(npmExecPath).toLowerCase();
+    if (baseName === 'npx-cli.js') {
+      return buildNpxCliLaunch(execPath, npmExecPath, prettierArgs);
+    }
+    const siblingNpxCli = pathMod.join(pathMod.dirname(npmExecPath), 'npx-cli.js');
+    if (existsSync(siblingNpxCli)) {
+      return buildNpxCliLaunch(execPath, siblingNpxCli, prettierArgs);
+    }
+    return buildNpmExecLaunch(execPath, npmExecPath, prettierArgs);
+  }
+
+  const searchDirs = [];
+  const nodeDir = pathMod.dirname(execPath);
+  if (nodeDir) {
+    searchDirs.push(nodeDir);
+  }
+
+  const rawPath = env.PATH || env.Path || '';
+  const pathDelimiter = platform === 'win32' ? ';' : ':';
+  for (const entry of rawPath.split(pathDelimiter)) {
+    const cleaned = entry.replace(/^"+|"+$/g, '');
+    if (cleaned && !searchDirs.includes(cleaned)) {
+      searchDirs.push(cleaned);
+    }
+  }
+
+  const npxRelCandidates = [
+    ['node_modules', 'npm', 'bin', 'npx-cli.js'],
+    ['..', 'lib', 'node_modules', 'npm', 'bin', 'npx-cli.js'],
+    ['..', 'node_modules', 'npm', 'bin', 'npx-cli.js'],
+    ['npx-cli.js']
+  ];
+  for (const dir of searchDirs) {
+    for (const rel of npxRelCandidates) {
+      const candidate = pathMod.join(dir, ...rel);
+      if (existsSync(candidate)) {
+        return buildNpxCliLaunch(execPath, candidate, prettierArgs);
+      }
+    }
+  }
+
+  const npmRelCandidates = [
+    ['node_modules', 'npm', 'bin', 'npm-cli.js'],
+    ['..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'],
+    ['..', 'node_modules', 'npm', 'bin', 'npm-cli.js'],
+    ['npm-cli.js']
+  ];
+  for (const dir of searchDirs) {
+    for (const rel of npmRelCandidates) {
+      const candidate = pathMod.join(dir, ...rel);
+      if (existsSync(candidate)) {
+        return buildNpmExecLaunch(execPath, candidate, prettierArgs);
+      }
+    }
+  }
+
+  if (platform !== 'win32') {
+    return {
+      command: 'npx',
+      args: ['--yes', PRETTIER_PKG, ...prettierArgs]
+    };
+  }
+
+  throw new Error(
+    'Unable to locate npx-cli.js or npm-cli.js to invoke Prettier safely via Node on Windows.'
+  );
+}
+
+function main(argv = process.argv.slice(2), rootDir = ROOT) {
+  const { mode, base, listOnly } = parseArgs(argv);
+  const candidates = filterFormattableFiles(collectChangedFiles(base, rootDir), rootDir);
 
   if (listOnly) {
     for (const file of candidates) {
       console.log(file);
     }
-    return;
+    return 0;
   }
 
   if (candidates.length === 0) {
     console.log('No changed JS/JSON/Markdown files to format-check.');
-    return;
+    return 0;
   }
 
-  const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
   const prettierFlag = mode === 'write' ? '--write' : '--check';
-  const args = [
-    '--yes',
-    PRETTIER_PKG,
+  const prettierArgs = [
     prettierFlag,
     '--no-error-on-unmatched-pattern',
     '--ignore-path',
@@ -145,17 +239,39 @@ function main() {
     ...candidates
   ];
 
-  const result = spawnSync(npxCmd, args, {
-    cwd: ROOT,
+  let launcher;
+  try {
+    launcher = resolveNpxLauncher(prettierArgs);
+  } catch (err) {
+    console.error(err.message);
+    return 1;
+  }
+
+  const result = spawnSync(launcher.command, launcher.args, {
+    cwd: rootDir,
     stdio: 'inherit',
     windowsHide: true
   });
 
   if (result.error) {
     console.error(result.error.message);
-    process.exit(1);
+    return 1;
   }
-  process.exit(result.status ?? 1);
+  return result.status ?? 1;
 }
 
-main();
+if (require.main === module) {
+  process.exit(main());
+}
+
+module.exports = {
+  PRETTIER_PKG,
+  parseArgs,
+  runGit,
+  splitNullLines,
+  collectChangedFiles,
+  isIgnoredByProjectRules,
+  filterFormattableFiles,
+  resolveNpxLauncher,
+  main
+};
