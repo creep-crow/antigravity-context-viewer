@@ -1491,13 +1491,15 @@ const MESSAGES = {
     'session.enabledDesc': 'सक्रिय',
     'session.autoTrackDetail': 'इस कार्यक्षेत्र की नवीनतम बातचीत का स्वतः अनुसरण करें',
     'session.pickPlaceholder': 'निगरानी के लिए Antigravity सत्र चुनें',
-    'account.noneFound': 'कोई सहेजा गया खाता नहीं मिला। पैनल से साइन इन करें या सक्रिय खाता आयात करें।',
+    'account.noneFound':
+      'कोई सहेजा गया खाता नहीं मिला। पैनल से साइन इन करें या सक्रिय खाता आयात करें।',
     'account.currentTag': 'वर्तमान',
     'account.modeNoCred': 'पहचाना गया · कोई क्रेडेंशियल नहीं',
     'account.modeReauth': 'पुनः प्रमाणीकरण आवश्यक',
     'account.modeOAuth': 'OAuth अधिकृत',
     'account.modeImported': 'आयातित क्रेडेंशियल',
-    'account.pickPlaceholder': 'बदलने के लिए Antigravity खाता चुनें (क्रेडेंशियल अपडेट कर विंडो रीलोड करेगा)',
+    'account.pickPlaceholder':
+      'बदलने के लिए Antigravity खाता चुनें (क्रेडेंशियल अपडेट कर विंडो रीलोड करेगा)',
     'account.alreadyActive': 'यह खाता पहले से सक्रिय है।',
     'account.missingCredMsg':
       'खाते {label} में वैध OAuth क्रेडेंशियल नहीं हैं। कृपया पहले Google साइन इन पूरा करें।',
@@ -1526,10 +1528,12 @@ const MESSAGES = {
     'webview.connBannerUnmatchedDesc':
       'इस कार्यक्षेत्र के लिए Antigravity में बातचीत शुरू करें या ऊपर से कोई अन्य सत्र चुनें।',
     'webview.connBannerNoFolderTitle': 'कोई कार्यक्षेत्र फ़ोल्डर खुला नहीं है',
-    'webview.connBannerNoFolderDesc': 'लाइव संदर्भ देखने के लिए कोई फ़ोल्डर खोलें या ऊपर से सत्र चुनें।',
+    'webview.connBannerNoFolderDesc':
+      'लाइव संदर्भ देखने के लिए कोई फ़ोल्डर खोलें या ऊपर से सत्र चुनें।',
     'webview.openLogsBtn': 'लॉग खोलें',
     'webview.filesLoading': 'संदर्भ फ़ाइलें लोड हो रही हैं…',
-    'webview.filesLoadError': 'संदर्भ फ़ाइलें लोड नहीं हो सकीं। कनेक्शन जांचें और पुनः प्रयास करें।',
+    'webview.filesLoadError':
+      'संदर्भ फ़ाइलें लोड नहीं हो सकीं। कनेक्शन जांचें और पुनः प्रयास करें।',
     'webview.filesOfflineError': 'Antigravity ऑफ़लाइन होने पर संदर्भ फ़ाइलें लोड नहीं की जा सकतीं।',
     'webview.filesStatusOffline': 'ऑफ़लाइन',
     'webview.filesStatusError': 'त्रुटि',
@@ -1806,7 +1810,8 @@ const MESSAGES = {
     'account.modeImported': 'นำเข้าข้อมูลรับรองแล้ว',
     'account.pickPlaceholder': 'เลือกบัญชี Antigravity (จะอัปเดตข้อมูลรับรองและโหลดหน้าต่างใหม่)',
     'account.alreadyActive': 'บัญชีนี้กำลังใช้งานอยู่แล้ว',
-    'account.missingCredMsg': 'บัญชี {label} ไม่มีข้อมูล OAuth ที่ถูกต้อง กรุณาเข้าสู่ระบบด้วย Google ก่อน',
+    'account.missingCredMsg':
+      'บัญชี {label} ไม่มีข้อมูล OAuth ที่ถูกต้อง กรุณาเข้าสู่ระบบด้วย Google ก่อน',
     'account.reauthBtn': 'เข้าสู่ระบบ',
     'account.switchConfirmMsg':
       'สลับไปยังบัญชี {email} และโหลดหน้าต่าง VS Code นี้ใหม่หรือไม่?{activeNote}\nการสลับจะอัปเดตข้อมูลรับรอง Antigravity ที่ใช้ร่วมกันในเครื่อง',
@@ -3205,7 +3210,8 @@ const MESSAGES = {
     'webview.statusWaiting': 'දේශීය Antigravity සේවාව සඳහා රැඳී සිටියි',
     'webview.statusUnmatched': 'මෙම වැඩබිමේ ගැලපෙන සැසියක් නැත',
     'webview.connBannerWaitingTitle': 'දේශීය Antigravity සේවාව සඳහා රැඳී සිටියි',
-    'webview.connBannerWaitingDesc': 'සජීවී සන්දර්භය සහ සැසි ටෙලිමෙට්‍රි ලබා ගැනීමට Antigravity ආරම්භ කරන්න.',
+    'webview.connBannerWaitingDesc':
+      'සජීවී සන්දර්භය සහ සැසි ටෙලිමෙට්‍රි ලබා ගැනීමට Antigravity ආරම්භ කරන්න.',
     'webview.connBannerUnmatchedTitle': 'මෙම වැඩබිමේ ගැලපෙන සැසියක් නැත',
     'webview.connBannerUnmatchedDesc':
       'මෙම වැඩබිම සඳහා Antigravity හි සංවාදයක් ආරම්භ කරන්න හෝ ඉහළින් වෙනත් සැසියක් තෝරන්න.',
@@ -3214,7 +3220,8 @@ const MESSAGES = {
       'සජීවී සන්දර්භය පරීක්ෂා කිරීමට ෆෝල්ඩරයක් විවෘත කරන්න හෝ ඉහළින් සැසියක් තෝරන්න.',
     'webview.openLogsBtn': 'ලොග් විවෘත කරන්න',
     'webview.filesLoading': 'සන්දර්භ ගොනු පූරණය වෙමින්…',
-    'webview.filesLoadError': 'සන්දර්භ ගොනු පූරණය කිරීමට නොහැකි විය. සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+    'webview.filesLoadError':
+      'සන්දර්භ ගොනු පූරණය කිරීමට නොහැකි විය. සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
     'webview.filesOfflineError': 'Antigravity නොබැඳිව ඇති විට සන්දර්භ ගොනු පූරණය කළ නොහැක.',
     'webview.filesStatusOffline': 'නොබැඳි',
     'webview.filesStatusError': 'දෝෂය',
