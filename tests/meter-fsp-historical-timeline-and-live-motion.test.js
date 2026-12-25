@@ -643,6 +643,9 @@ ${FSP_SRC}
       deviceScaleFactor: 1,
       mobile: false
     });
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+    });
     const readyDeadline = Date.now() + 10000;
     let pageReady = false;
     while (Date.now() < readyDeadline) {
@@ -1109,6 +1112,36 @@ ${FSP_SRC}
       0,
       `面板隐藏后 300ms 内帧增量必须严格为 0，实际 ${motionRes.hiddenDelta}`
     );
+
+    // 4) 单独验证 prefers-reduced-motion: reduce 停止连续动效，但仍完成尺寸变化后的静态重绘
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+    });
+    const reducedRes = await cdp.eval(`(async () => {
+      const ctrl = window.__fspCtrl;
+      await new Promise((r) => setTimeout(r, 120));
+      const stBefore = ctrl.getState();
+      const f0 = stBefore.motionFrameCount;
+      await new Promise((r) => setTimeout(r, 260));
+      const stAfter = ctrl.getState();
+      const f1 = stAfter.motionFrameCount;
+      return {
+        matchesReduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        motionMode: stAfter.motionMode,
+        reducedDelta: f1 - f0
+      };
+    })()`);
+    assert.equal(reducedRes.matchesReduced, true, '必须命中 prefers-reduced-motion: reduce');
+    assert.equal(
+      reducedRes.motionMode,
+      'stopped',
+      `prefers-reduced-motion: reduce 下连续动效必须停止，实际 ${reducedRes.motionMode}`
+    );
+    assert.equal(
+      reducedRes.reducedDelta,
+      0,
+      `prefers-reduced-motion: reduce 下 260ms 内帧增量必须严格为 0，实际 ${reducedRes.reducedDelta}`
+    );
   } finally {
     if (cdp) cdp.close();
     try {
@@ -1119,4 +1152,389 @@ ${FSP_SRC}
       fs.rmSync(userDataDir, { recursive: true, force: true });
     } catch {}
   }
+});
+
+test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full layout(false) 必须完成最终静态重绘且不重启连续动效', () => {
+  const vm = require('node:vm');
+
+  let nowMs = 1000;
+  let nextTimerId = 1;
+  let nextRafId = 1;
+  const timers = new Map();
+  const rafs = new Map();
+
+  const fakeSetTimeout = (fn, delay = 0) => {
+    const id = nextTimerId++;
+    timers.set(id, { id, fn, at: nowMs + Math.max(0, Number(delay) || 0) });
+    return id;
+  };
+  const fakeClearTimeout = (id) => {
+    timers.delete(id);
+  };
+  const fakeRequestAnimationFrame = (fn) => {
+    const id = nextRafId++;
+    rafs.set(id, { id, fn });
+    return id;
+  };
+  const fakeCancelAnimationFrame = (id) => {
+    rafs.delete(id);
+  };
+  const advanceTime = (ms) => {
+    const target = nowMs + ms;
+    while (true) {
+      let due = null;
+      for (const entry of timers.values()) {
+        if (
+          entry.at <= target &&
+          (!due || entry.at < due.at || (entry.at === due.at && entry.id < due.id))
+        ) {
+          due = entry;
+        }
+      }
+      if (!due) break;
+      timers.delete(due.id);
+      nowMs = due.at;
+      due.fn();
+    }
+    nowMs = target;
+  };
+  const flushFrames = (count = 1, stepMs = 16) => {
+    for (let i = 0; i < count; i++) {
+      advanceTime(stepMs);
+      const batch = Array.from(rafs.values());
+      rafs.clear();
+      for (const item of batch) {
+        item.fn(nowMs);
+      }
+    }
+  };
+
+  function makeCtx2d() {
+    const noop = () => {};
+    return new Proxy(
+      {
+        canvas: null,
+        save: noop,
+        restore: noop,
+        setTransform: noop,
+        scale: noop,
+        clearRect: noop,
+        fillRect: noop,
+        strokeRect: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: noop,
+        quadraticCurveTo: noop,
+        bezierCurveTo: noop,
+        arc: noop,
+        rect: noop,
+        roundRect: noop,
+        clip: noop,
+        fill: noop,
+        stroke: noop,
+        fillText: noop,
+        strokeText: noop,
+        setLineDash: noop,
+        measureText: (txt) => ({ width: String(txt || '').length * 6 }),
+        createLinearGradient: () => ({ addColorStop: noop }),
+        createRadialGradient: () => ({ addColorStop: noop })
+      },
+      {
+        get(target, prop) {
+          if (prop in target) return target[prop];
+          return noop;
+        }
+      }
+    );
+  }
+
+  function makeClassList(el) {
+    const set = new Set();
+    return {
+      add: (...cls) => {
+        for (const c of cls) if (c) set.add(c);
+        el.className = Array.from(set).join(' ');
+      },
+      remove: (...cls) => {
+        for (const c of cls) set.delete(c);
+        el.className = Array.from(set).join(' ');
+      },
+      toggle: (c, force) => {
+        const next = force === undefined ? !set.has(c) : Boolean(force);
+        if (next) set.add(c);
+        else set.delete(c);
+        el.className = Array.from(set).join(' ');
+        return next;
+      },
+      contains: (c) => set.has(c)
+    };
+  }
+
+  let simulatedPanelWidth = 475;
+  const elementsById = new Map();
+
+  function makeEl(tag, id = '') {
+    const attrs = new Map();
+    const listeners = new Map();
+    const el = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      id,
+      className: '',
+      style: {},
+      dataset: {},
+      hidden: false,
+      isConnected: true,
+      parentElement: null,
+      children: [],
+      textContent: '',
+      width: 0,
+      height: 0,
+      scrollTop: 0,
+      scrollHeight: 600,
+      get clientWidth() {
+        if (this._getWidth) return this._getWidth();
+        const w = parseFloat(this.style.width);
+        return Number.isFinite(w) && w > 0 ? w : simulatedPanelWidth;
+      },
+      get clientHeight() {
+        if (this._getHeight) return this._getHeight();
+        const h = parseFloat(this.style.height);
+        return Number.isFinite(h) && h > 0 ? h : 600;
+      },
+      getBoundingClientRect() {
+        const w = this.clientWidth;
+        const h = this.clientHeight;
+        return { left: 0, top: 0, width: w, height: h, right: w, bottom: h };
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'id') {
+          this.id = String(v);
+          elementsById.set(this.id, this);
+        }
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn);
+      },
+      dispatchEvent() {
+        return true;
+      },
+      appendChild(child) {
+        child.parentElement = this;
+        child.isConnected = true;
+        this.children.push(child);
+        return child;
+      },
+      remove() {
+        this.isConnected = false;
+      },
+      closest(sel) {
+        if (sel && sel.includes('[data-fsp-proto="1"]')) return null;
+        return null;
+      },
+      querySelector(sel) {
+        return queryOne(this, sel);
+      },
+      querySelectorAll(sel) {
+        return queryAll(this, sel);
+      },
+      getContext() {
+        if (!this._ctx) {
+          this._ctx = makeCtx2d();
+          this._ctx.canvas = this;
+        }
+        return this._ctx;
+      }
+    };
+    el.classList = makeClassList(el);
+    if (id) elementsById.set(id, el);
+    return el;
+  }
+
+  let innerHTMLSetter = '';
+  const panelEl = makeEl('div', 'panel');
+  panelEl._getWidth = () => simulatedPanelWidth;
+  panelEl._getHeight = () => 680;
+  const hostEl = makeEl('div', 'host');
+  hostEl._getWidth = () => simulatedPanelWidth;
+  hostEl._getHeight = () => 680;
+  const rootEl = makeEl('div', 'fsp-root');
+  rootEl._getWidth = () => simulatedPanelWidth;
+  rootEl._getHeight = () => 640;
+  const stageEl = makeEl('div', 'fsp-stage');
+  stageEl._getWidth = () => simulatedPanelWidth - 20;
+  stageEl._getHeight = () => 600;
+  const gridEl = makeEl('div', 'fsp-grid');
+  gridEl._getWidth = () => simulatedPanelWidth - 20;
+  gridEl._getHeight = () => 600;
+  const pbarEl = makeEl('div', 'fsp-pbar');
+  const fbEl = makeEl('div', 'fsp-fb');
+  const ftipEl = makeEl('div', 'fsp-ftip');
+
+  // Visible timing-speed summary canvas (width = simulatedPanelWidth - 200 -> 275px at 475, 285px at 485)
+  const timingCanvas = makeEl('canvas');
+  timingCanvas.setAttribute('data-fsp-v', 'spdist');
+  timingCanvas.setAttribute('data-fsp-host-draw', '1');
+  timingCanvas._getWidth = () => Math.max(80, simulatedPanelWidth - 200);
+  timingCanvas._getHeight = () => 90;
+
+  rootEl.appendChild(pbarEl);
+  rootEl.appendChild(fbEl);
+  rootEl.appendChild(stageEl);
+  stageEl.appendChild(gridEl);
+  gridEl.appendChild(timingCanvas);
+  rootEl.appendChild(ftipEl);
+
+  Object.defineProperty(gridEl, 'innerHTML', {
+    get: () => innerHTMLSetter,
+    set: (v) => {
+      innerHTMLSetter = String(v || '');
+    }
+  });
+
+  function queryOne(scope, sel) {
+    if (!sel) return null;
+    const idMatch = sel.match(/#([a-zA-Z0-9_-]+)/);
+    if (idMatch && elementsById.has(idMatch[1])) return elementsById.get(idMatch[1]);
+    if (sel.includes('canvas[data-fsp-v]')) return timingCanvas;
+    return null;
+  }
+
+  function queryAll(scope, sel) {
+    if (!sel) return [];
+    if (sel.includes('canvas[data-fsp-v]')) return [timingCanvas];
+    return [];
+  }
+
+  const shadowRoot = {
+    querySelector: (sel) => queryOne(rootEl, sel),
+    querySelectorAll: (sel) => queryAll(rootEl, sel),
+    appendChild: (node) => node
+  };
+
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Set,
+    Map,
+    WeakMap,
+    RegExp,
+    JSON,
+    Error,
+    Promise,
+    Uint8ClampedArray,
+    performance: { now: () => nowMs },
+    setTimeout: fakeSetTimeout,
+    clearTimeout: fakeClearTimeout,
+    requestAnimationFrame: fakeRequestAnimationFrame,
+    cancelAnimationFrame: fakeCancelAnimationFrame,
+    devicePixelRatio: 1,
+    innerWidth: 1280,
+    innerHeight: 800,
+    matchMedia: (q) => ({
+      matches: /prefers-reduced-motion:\s*reduce/i.test(String(q || '')),
+      media: String(q || ''),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    document: {
+      visibilityState: 'visible',
+      hidden: false,
+      documentElement: makeEl('html'),
+      createElement: (tag) => makeEl(tag),
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    },
+    getComputedStyle: () => ({
+      getPropertyValue: () => '',
+      display: 'block',
+      visibility: 'visible'
+    })
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+
+  vm.runInNewContext(CORE_SRC, sandbox);
+  vm.runInNewContext(FSP_SRC, sandbox);
+
+  const ctrl = sandbox.__AGFullSessionPanel.createFullSessionPanelController({
+    getShadowRoot: () => shadowRoot,
+    getHostEl: () => hostEl,
+    getPanelEl: () => panelEl,
+    t: (k) => k,
+    getLang: () => 'en',
+    isLightTheme: () => false,
+    isRtl: () => false,
+    getCore: () => sandbox.__AGContextMeterCore
+  });
+
+  const payload = buildHistorical109ReqPayload();
+  ctrl.mount();
+  ctrl.updateData(payload);
+  ctrl.layout(true);
+  flushFrames(2, 16);
+
+  // 1) First light layout at width 475 -> canvas width 275px
+  simulatedPanelWidth = 475;
+  ctrl.scheduleLightLayout(475, { source: 'panel', immediate: true });
+  flushFrames(1, 16);
+  assert.equal(
+    timingCanvas.width,
+    275,
+    `首帧 475px 宽度下画布缓冲区应为 275px，实际 ${timingCanvas.width}`
+  );
+
+  // 2) 96ms after the first light draw (already advanced 16ms in flushFrames above, so +80ms = 96ms total):
+  //    second light layout at width 485 -> throttled by 140ms gate, schedules trailing timer
+  advanceTime(80);
+  simulatedPanelWidth = 485;
+  ctrl.scheduleLightLayout(485, { source: 'panel', immediate: true });
+
+  // 3) 32ms later: release and run full layout(false)
+  advanceTime(32);
+  ctrl.layout(false);
+
+  // 4) After 50 more frames, the final static repaint must have completed (285px) without restarting continuous motion
+  flushFrames(50, 16);
+  const stAfter = ctrl.getState();
+  assert.equal(
+    timingCanvas.width,
+    285,
+    `reduced-motion 释放 layout(false) 后最终静态重绘必须更新画布缓冲区到 285px，实际 ${timingCanvas.width}`
+  );
+  assert.equal(
+    stAfter.motionMode,
+    'stopped',
+    `reduced-motion 下完成最终静态重绘后不得重启连续动效循环，实际 ${stAfter.motionMode}`
+  );
+  assert.equal(
+    stAfter.motionFrameCount,
+    0,
+    `reduced-motion 下连续动效帧计数必须保持为 0，实际 ${stAfter.motionFrameCount}`
+  );
+
+  ctrl.dispose();
 });

@@ -15419,7 +15419,7 @@
       if (node && node.textContent !== txt) node.textContent = txt;
     }
 
-    function stopLiveMotionLoop() {
+    function stopLiveMotionLoop(opts = null) {
       if (st.motionTimer) {
         clearTimeout(st.motionTimer);
         st.motionTimer = null;
@@ -15428,7 +15428,7 @@
         cancelAnimationFrame(st.motionRafId);
         st.motionRafId = 0;
       }
-      if (st.rafId && typeof cancelAnimationFrame === 'function') {
+      if (!(opts && opts.preservePendingDraw) && st.rafId && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(st.rafId);
         st.rafId = 0;
       }
@@ -15584,7 +15584,7 @@
         scheduleDraw();
       }
       if (shouldRunLiveMotion()) startLiveMotionLoop();
-      else stopLiveMotionLoop();
+      else stopLiveMotionLoop({ preservePendingDraw: isPanelVisible && !st.explicitHidden && prefersReducedMotionNow() });
     }
 
     function scheduleLightLayout(knownWidth = null, opts = null) {

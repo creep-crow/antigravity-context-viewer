@@ -1940,6 +1940,9 @@ test(
         deviceScaleFactor: 1,
         mobile: false
       });
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+      });
 
       for (let attempt = 0; attempt < 40; attempt++) {
         const ready = await cdp.eval(

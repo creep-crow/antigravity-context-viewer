@@ -452,10 +452,25 @@ test('R23-04 P1: oversized directory (>4000 files) streams a single-pass centere
   }
 });
 
+const hasWindowsMediaFfi = (() => {
+  if (process.platform !== 'win32') return false;
+  if (process.arch !== 'x64' && process.arch !== 'arm64') return false;
+  try {
+    return Boolean(process.getBuiltinModule?.('node:ffi'));
+  } catch {
+    return false;
+  }
+})();
+
 test(
   'R23-04 P1: Windows hidden/system target file is inserted at natural sort position without polluting normal sibling cache',
   {
-    skip: process.platform !== 'win32'
+    skip:
+      process.platform !== 'win32'
+        ? 'win32 only'
+        : !hasWindowsMediaFfi
+          ? 'requires node:ffi for zero-child Windows attribute filtering'
+          : false
   },
   async (t) => {
     const dir = makeTmpDir('ag-w23-hidden-');
@@ -525,11 +540,66 @@ test(
     childProcess.execFileSync(attribExe, ['+H', nf2Hidden], { windowsHide: true });
     childProcess.execFileSync(attribExe, ['+S', nf3System], { windowsHide: true });
 
+    // Combined >260-char long-path fixture with hidden/system siblings + explicit selection + zero child processes.
+    let longDir = path.join(dir, 'long-hidden');
+    for (let i = 0; i < 6; i += 1) {
+      longDir = path.join(longDir, `nested_dir_${i}_${'x'.repeat(42)}`);
+    }
+    const longDirAccess = '\\\\?\\' + path.win32.resolve(longDir);
+    fs.mkdirSync(longDirAccess, { recursive: true });
+    const lf1 = path.join(longDir, 'pic_1.png');
+    const lf2Hidden = path.join(longDir, 'pic_2.png');
+    const lf3System = path.join(longDir, 'pic_3.png');
+    const lf4 = path.join(longDir, 'pic_4.png');
+    assert.ok(lf1.length > 260, `expected long path > 260 chars, got ${lf1.length}`);
+    for (const f of [lf1, lf2Hidden, lf3System, lf4]) {
+      fs.writeFileSync(
+        '\\\\?\\' + path.win32.resolve(f),
+        Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')
+      );
+    }
+    const ffi = process.getBuiltinModule('node:ffi');
+    const kernel32 = ffi.dlopen('kernel32.dll', {
+      SetFileAttributesW: { arguments: ['buffer', 'uint32'], return: 'int32' }
+    });
+    assert.notEqual(
+      kernel32.functions.SetFileAttributesW(
+        Buffer.from('\\\\?\\' + path.win32.resolve(lf2Hidden) + '\0', 'utf16le'),
+        0x2
+      ),
+      0
+    );
+    assert.notEqual(
+      kernel32.functions.SetFileAttributesW(
+        Buffer.from('\\\\?\\' + path.win32.resolve(lf3System) + '\0', 'utf16le'),
+        0x4
+      ),
+      0
+    );
+
     let opendirScans = 0;
+    let spawnCount = 0;
+    let execFileCount = 0;
+    let execCount = 0;
     const origOpendir = fs.promises.opendir;
+    const origSpawn = childProcess.spawn;
+    const origExecFile = childProcess.execFile;
+    const origExec = childProcess.exec;
     fs.promises.opendir = function patchedOpendir(...args) {
       opendirScans += 1;
       return origOpendir.apply(this, args);
+    };
+    childProcess.spawn = function patchedSpawn(...args) {
+      spawnCount += 1;
+      return origSpawn.apply(this, args);
+    };
+    childProcess.execFile = function patchedExecFile(...args) {
+      execFileCount += 1;
+      return origExecFile.apply(this, args);
+    };
+    childProcess.exec = function patchedExec(...args) {
+      execCount += 1;
+      return origExec.apply(this, args);
     };
     try {
       const coldNormal = await listSiblingMedia(nf1);
@@ -567,8 +637,51 @@ test(
       );
       assert.equal(cachedNormalAgain.index, 0);
       assert.equal(opendirScans, 1);
+
+      const longColdNormal = await listSiblingMedia(lf1);
+      assert.equal(longColdNormal.ok, true);
+      assert.deepEqual(
+        longColdNormal.items.map((x) => x.name),
+        ['pic_1.png', 'pic_4.png']
+      );
+      assert.equal(longColdNormal.index, 0);
+      assert.equal(opendirScans, 2);
+
+      const longCachedHidden = await listSiblingMedia(lf2Hidden);
+      assert.equal(longCachedHidden.ok, true);
+      assert.deepEqual(
+        longCachedHidden.items.map((x) => x.name),
+        ['pic_1.png', 'pic_2.png', 'pic_4.png']
+      );
+      assert.equal(longCachedHidden.index, 1);
+      assert.equal(opendirScans, 2);
+
+      const longCachedSystem = await listSiblingMedia(lf3System);
+      assert.equal(longCachedSystem.ok, true);
+      assert.deepEqual(
+        longCachedSystem.items.map((x) => x.name),
+        ['pic_1.png', 'pic_3.png', 'pic_4.png']
+      );
+      assert.equal(longCachedSystem.index, 1);
+      assert.equal(opendirScans, 2);
+
+      const longCachedNormal = await listSiblingMedia(lf4);
+      assert.equal(longCachedNormal.ok, true);
+      assert.deepEqual(
+        longCachedNormal.items.map((x) => x.name),
+        ['pic_1.png', 'pic_4.png']
+      );
+      assert.equal(longCachedNormal.index, 1);
+      assert.equal(opendirScans, 2);
+
+      assert.equal(spawnCount, 0);
+      assert.equal(execFileCount, 0);
+      assert.equal(execCount, 0);
     } finally {
       fs.promises.opendir = origOpendir;
+      childProcess.spawn = origSpawn;
+      childProcess.execFile = origExecFile;
+      childProcess.exec = origExec;
     }
   }
 );
