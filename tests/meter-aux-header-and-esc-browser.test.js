@@ -1414,7 +1414,10 @@ test(
         maxBtnBg
       };
     })()`);
-    assert.ok(Math.abs(tab540.panelW - 540) <= 1, '原生右栏不得被会话列表控件挤占 ' + JSON.stringify(tab540));
+    assert.ok(
+      Math.abs(tab540.panelW - 540) <= 1,
+      '原生右栏不得被会话列表控件挤占 ' + JSON.stringify(tab540)
+    );
     assert.equal(tab540.hasResetBtn, true, '修改预设后必须显示 [重置] 按钮');
     assert.ok(
       tab540.pbarHeight <= 36 && tab540.sameRow,

@@ -44,7 +44,18 @@ function loadColorsHelpers(withObserver = false) {
     el: () => null,
     t: (k) => k,
     console,
-    Math, Date, Map, Set, Number, String, Array, Object, Boolean, RegExp, JSON, Promise,
+    Math,
+    Date,
+    Map,
+    Set,
+    Number,
+    String,
+    Array,
+    Object,
+    Boolean,
+    RegExp,
+    JSON,
+    Promise,
     setTimeout: () => 0,
     clearTimeout: () => {},
     CustomEvent,
@@ -60,7 +71,11 @@ function loadColorsHelpers(withObserver = false) {
       getElementById: () => null,
       querySelector: () => null,
       querySelectorAll: () => [],
-      createElement: () => ({ style: makeStyleProxy(new Map()), setAttribute: () => {}, remove: () => {} }),
+      createElement: () => ({
+        style: makeStyleProxy(new Map()),
+        setAttribute: () => {},
+        remove: () => {}
+      }),
       addEventListener: () => {},
       removeEventListener: () => {}
     },
@@ -68,9 +83,13 @@ function loadColorsHelpers(withObserver = false) {
       getComputedStyle: (node) => ({
         backgroundColor: node.style.getPropertyValue('background-color'),
         color: '',
-        getPropertyValue: (prop) => (node === docEl ? (rootStyleProps.get(prop) || '') : '')
+        getPropertyValue: (prop) => (node === docEl ? rootStyleProps.get(prop) || '' : '')
       }),
-      matchMedia: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }),
+      matchMedia: () => ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {}
+      }),
       addEventListener: events.addEventListener.bind(events),
       removeEventListener: events.removeEventListener.bind(events),
       dispatchEvent: events.dispatchEvent.bind(events),
@@ -86,12 +105,22 @@ function loadColorsHelpers(withObserver = false) {
     let changed;
     let scheduled;
     sb.MutationObserver = class {
-      constructor(fn) { this.fn = fn; }
-      observe(node) { if (node === sb.document.head) changed = this.fn; }
+      constructor(fn) {
+        this.fn = fn;
+      }
+      observe(node) {
+        if (node === sb.document.head) changed = this.fn;
+      }
       disconnect() {}
     };
-    sb.setTimeout = (fn, delay) => { if (delay === 120) scheduled = fn; return 1; };
-    sb.headChanged = () => { changed(); scheduled(); };
+    sb.setTimeout = (fn, delay) => {
+      if (delay === 120) scheduled = fn;
+      return 1;
+    };
+    sb.headChanged = () => {
+      changed();
+      scheduled();
+    };
   }
   sb.window.document = sb.document;
   sb.globalThis = sb;
@@ -101,14 +130,19 @@ function loadColorsHelpers(withObserver = false) {
     sb,
     hostStyle: styleProps,
     rootStyle: rootStyleProps,
-    setHostThemeResponse: (res) => { hostThemeResponse = res; }
+    setHostThemeResponse: (res) => {
+      hostThemeResponse = res;
+    }
   };
 }
 
 test('Issue #350: JSONC preserves punctuation, quotes and comment markers inside strings', () => {
   const source = String.raw`{ // comment
     "label": "Nord,] // /* */ \"quoted\" ,}", "seeds": [1, 2, /* tail */ ], }`;
-  assert.deepEqual(localApi.parseJsoncSafe(source), { label: 'Nord,] // /* */ "quoted" ,}', seeds: [1, 2] });
+  assert.deepEqual(localApi.parseJsoncSafe(source), {
+    label: 'Nord,] // /* */ "quoted" ,}',
+    seeds: [1, 2]
+  });
 });
 
 test('Issue #350: readHostThemeConfig reads full config.json seeds, JSONC plugin themes, and app_storage fallback', () => {
@@ -120,7 +154,9 @@ test('Issue #350: readHostThemeConfig reads full config.json seeds, JSONC plugin
   fs.mkdirSync(pluginThemesDir, { recursive: true });
   fs.mkdirSync(disabledThemesDir, { recursive: true });
 
-  fs.writeFileSync(path.join(pluginThemesDir, 'nord-aurora.json'), `{
+  fs.writeFileSync(
+    path.join(pluginThemesDir, 'nord-aurora.json'),
+    `{
     // Aurora custom dark theme
     "id": "nord-aurora",
     "label": "Nord Aurora",
@@ -133,41 +169,57 @@ test('Issue #350: readHostThemeConfig reads full config.json seeds, JSONC plugin
       "sidebar": "#272C36",
       "border": "#4C566A88",
     },
-  }`, 'utf8');
+  }`,
+    'utf8'
+  );
 
-  fs.writeFileSync(path.join(pluginThemesDir, 'a-light.json'), JSON.stringify({
-    label: 'Nord Aurora', mode: 'light', seeds: { card: '#eeeeee' }
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(pluginThemesDir, 'a-light.json'),
+    JSON.stringify({
+      label: 'Nord Aurora',
+      mode: 'light',
+      seeds: { card: '#eeeeee' }
+    }),
+    'utf8'
+  );
 
-  fs.writeFileSync(path.join(disabledThemesDir, 'override.json'), JSON.stringify({
-    id: 'override',
-    label: 'Nord Aurora',
-    mode: 'dark',
-    seeds: { background: '#FF0000', foreground: '#000000', primary: '#00FF00' }
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(disabledThemesDir, 'override.json'),
+    JSON.stringify({
+      id: 'override',
+      label: 'Nord Aurora',
+      mode: 'dark',
+      seeds: { background: '#FF0000', foreground: '#000000', primary: '#00FF00' }
+    }),
+    'utf8'
+  );
 
-  fs.writeFileSync(cfgPath, JSON.stringify({
-    plugins: {
-      'my-nord-plus': { enabled: true },
-      'disabled-theme': { enabled: false }
-    },
-    userSettings: {
-      themeMode: 'THEME_MODE_DARK',
-      customThemeSeedsDark: {
-        preset: 'Nord Aurora',
-        background: '#2E3440',
-        foregroundOverride: '#E5E9F0',
-        primary: '#88C0D0',
-        primaryForegroundOverride: '#2E3440'
+  fs.writeFileSync(
+    cfgPath,
+    JSON.stringify({
+      plugins: {
+        'my-nord-plus': { enabled: true },
+        'disabled-theme': { enabled: false }
       },
-      customThemeSeedsLight: {
-        preset: 'One Light',
-        background: '#F5F5F5',
-        foregroundOverride: '#383A42',
-        primary: '#4078F2'
+      userSettings: {
+        themeMode: 'THEME_MODE_DARK',
+        customThemeSeedsDark: {
+          preset: 'Nord Aurora',
+          background: '#2E3440',
+          foregroundOverride: '#E5E9F0',
+          primary: '#88C0D0',
+          primaryForegroundOverride: '#2E3440'
+        },
+        customThemeSeedsLight: {
+          preset: 'One Light',
+          background: '#F5F5F5',
+          foregroundOverride: '#383A42',
+          primary: '#4078F2'
+        }
       }
-    }
-  }), 'utf8');
+    }),
+    'utf8'
+  );
 
   const res = localApi.readHostThemeConfig({ configPath: cfgPath });
   assert.equal(res.ok, true);
@@ -178,17 +230,29 @@ test('Issue #350: readHostThemeConfig reads full config.json seeds, JSONC plugin
   assert.equal(res.seedsDark.foreground, '#e5e9f0');
   assert.equal(res.seedsLight.background, '#f5f5f5');
   assert.equal(res.seedsLight.foreground, '#383a42');
-  assert.equal(res.seedsDark.card, '#3b4252', 'only the enabled matching theme contributes surfaces');
+  assert.equal(
+    res.seedsDark.card,
+    '#3b4252',
+    'only the enabled matching theme contributes surfaces'
+  );
   assert.equal(res.seedsDark.sidebar, '#272c36');
   assert.equal(res.seedsDark.border, '#4c566a88');
 
   const bareCfgPath = path.join(tmpDir, 'bare-config.json');
   const appStoragePath = path.join(tmpDir, 'app_storage.json');
-  fs.writeFileSync(bareCfgPath, JSON.stringify({ userSettings: { themeMode: 'THEME_MODE_DARK' } }), 'utf8');
-  fs.writeFileSync(appStoragePath, JSON.stringify({
-    hubSurfaceBackgroundColor: '#2E3440',
-    'theme-preset-dark': 'Nord'
-  }), 'utf8');
+  fs.writeFileSync(
+    bareCfgPath,
+    JSON.stringify({ userSettings: { themeMode: 'THEME_MODE_DARK' } }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    appStoragePath,
+    JSON.stringify({
+      hubSurfaceBackgroundColor: '#2E3440',
+      'theme-preset-dark': 'Nord'
+    }),
+    'utf8'
+  );
 
   const fbRes = localApi.readHostThemeConfig({ configPath: bareCfgPath, appStoragePath });
   assert.equal(fbRes.ok, true);
@@ -222,7 +286,11 @@ test('Issue #350: foreground and card follow manual background, clearing restore
   assert.equal(hostStyle.get('--ag-host-fg'), '#d8dee9');
   sb.setCustomColor('panelBg', '#ffffff');
   assert.equal(hostStyle.get('--ag-custom-panel-bg'), '#ffffff');
-  assert.equal(hostStyle.get('--ag-host-bg'), '#2e3440', 'native surfaces must retain the host palette');
+  assert.equal(
+    hostStyle.get('--ag-host-bg'),
+    '#2e3440',
+    'native surfaces must retain the host palette'
+  );
   assert.equal(hostStyle.get('--ag-host-fg'), '#18181b');
   assert.equal(hostStyle.get('--ag-panel-card'), hostStyle.get('--ag-host-card'));
   assert.notEqual(hostStyle.get('--ag-host-card'), '#3b4252');
@@ -237,16 +305,27 @@ test('Issue #350: foreground and card follow manual background, clearing restore
 
 test('Issue #350: live CSS beats app storage, explicit configuration wins, stale reads stay ignored', async () => {
   const { sb, hostStyle, rootStyle, setHostThemeResponse } = loadColorsHelpers();
-  const fallback = { ok: true, seedsDark: { background: '#181818', backgroundSource: 'app_storage', primary: '#87ceeb' } };
+  const fallback = {
+    ok: true,
+    seedsDark: { background: '#181818', backgroundSource: 'app_storage', primary: '#87ceeb' }
+  };
   setHostThemeResponse(fallback);
   await sb.refreshHostAccentFromConfigBridge();
   assert.equal(hostStyle.get('--ag-host-bg'), '#181818');
-  assert.equal(hostStyle.has('--ag-panel-card'), false, 'a stock surface keeps its original popup colors');
+  assert.equal(
+    hostStyle.has('--ag-panel-card'),
+    false,
+    'a stock surface keeps its original popup colors'
+  );
   rootStyle.set('--background', '#002B36');
   await sb.refreshHostAccentFromConfigBridge();
   assert.equal(hostStyle.get('--ag-host-bg'), '#002b36');
   let finish;
-  setHostThemeResponse(new Promise(resolve => { finish = resolve; }));
+  setHostThemeResponse(
+    new Promise((resolve) => {
+      finish = resolve;
+    })
+  );
   const pending = sb.refreshHostAccentFromConfigBridge();
   sb.window.dispatchEvent(new CustomEvent('ag-host-theme-config-updated', { detail: nord }));
   assert.equal(hostStyle.get('--ag-host-bg'), '#2e3440');
@@ -267,19 +346,32 @@ test('Issue #350: a theme collection selects the matching mode before its filena
   const themes = path.join(dir, 'plugins', 'colors', 'themes');
   fs.mkdirSync(themes, { recursive: true });
   const configPath = path.join(dir, 'config.json');
-  fs.writeFileSync(configPath, JSON.stringify({
-    userSettings: {
-      customThemeSeedsDark: { preset: 'Aurora' },
-      customThemeSeedsLight: { preset: 'Aurora' }
-    }
-  }));
-  fs.writeFileSync(path.join(themes, 'a.json'), JSON.stringify({
-    label: 'Aurora', seeds: { background: '#ff0000' }, padding: 'x'.repeat(65536)
-  }));
-  fs.writeFileSync(path.join(themes, 'aurora.jsonc'), JSON.stringify({ themes: [
-    { name: 'Aurora', mode: 'light', seeds: { background: '#f5f5f5', border: '#abc8' } },
-    { name: 'Aurora', mode: 'dark', seeds: { background: '#2e3440', primary: '#88c0d0' } }
-  ] }));
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify({
+      userSettings: {
+        customThemeSeedsDark: { preset: 'Aurora' },
+        customThemeSeedsLight: { preset: 'Aurora' }
+      }
+    })
+  );
+  fs.writeFileSync(
+    path.join(themes, 'a.json'),
+    JSON.stringify({
+      label: 'Aurora',
+      seeds: { background: '#ff0000' },
+      padding: 'x'.repeat(65536)
+    })
+  );
+  fs.writeFileSync(
+    path.join(themes, 'aurora.jsonc'),
+    JSON.stringify({
+      themes: [
+        { name: 'Aurora', mode: 'light', seeds: { background: '#f5f5f5', border: '#abc8' } },
+        { name: 'Aurora', mode: 'dark', seeds: { background: '#2e3440', primary: '#88c0d0' } }
+      ]
+    })
+  );
   const { seedsLight, seedsDark } = localApi.readHostThemeConfig({ configPath });
   assert.equal(seedsLight.background, '#f5f5f5');
   assert.equal(seedsLight.border, '#abc8');
@@ -289,7 +381,10 @@ test('Issue #350: a theme collection selects the matching mode before its filena
 
 test('Issue #350: a computed CSS surface takes precedence over the last disk background', async () => {
   const { sb, hostStyle, setHostThemeResponse } = loadColorsHelpers();
-  setHostThemeResponse({ ok: true, seedsDark: { background: '#181818', backgroundSource: 'app_storage' } });
+  setHostThemeResponse({
+    ok: true,
+    seedsDark: { background: '#181818', backgroundSource: 'app_storage' }
+  });
   sb.document.body.style.setProperty('background-color', 'rgb(0, 43, 54)');
   await sb.refreshHostAccentFromConfigBridge();
   assert.equal(hostStyle.get('--ag-host-bg'), '#002b36');
@@ -303,28 +398,58 @@ test('Issue #350: empty normalized names cannot select a theme and JSONC filenam
   const themes = path.join(dir, 'plugins', 'pack', 'themes');
   fs.mkdirSync(themes, { recursive: true });
   const configPath = path.join(dir, 'config.json');
-  const lookup = preset => {
-    fs.writeFileSync(configPath, JSON.stringify({ userSettings: { customThemeSeedsDark: { preset } } }));
-    return localApi.readHostThemeConfig({ configPath, appStoragePath: path.join(dir, 'none.json') }).seedsDark;
+  const lookup = (preset) => {
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({ userSettings: { customThemeSeedsDark: { preset } } })
+    );
+    return localApi.readHostThemeConfig({ configPath, appStoragePath: path.join(dir, 'none.json') })
+      .seedsDark;
   };
-  fs.writeFileSync(path.join(themes, 'colorful.jsonc'), JSON.stringify({
-    id: '', name: '   ', seeds: { background: '#131522' }
-  }));
+  fs.writeFileSync(
+    path.join(themes, 'colorful.jsonc'),
+    JSON.stringify({
+      id: '',
+      name: '   ',
+      seeds: { background: '#131522' }
+    })
+  );
   assert.equal(lookup('.json').background, null);
   assert.equal(lookup('colorful').background, '#131522');
   assert.equal(lookup('colorful.jsonc').background, '#131522');
-  fs.writeFileSync(path.join(themes, 'other.json'), JSON.stringify({
-    id: 'Colorful', mode: 'dark', seeds: { background: '#283040' }
-  }));
-  assert.equal(lookup('colorful').background, '#283040', 'an explicit id takes priority over a filename');
+  fs.writeFileSync(
+    path.join(themes, 'other.json'),
+    JSON.stringify({
+      id: 'Colorful',
+      mode: 'dark',
+      seeds: { background: '#283040' }
+    })
+  );
+  assert.equal(
+    lookup('colorful').background,
+    '#283040',
+    'an explicit id takes priority over a filename'
+  );
 });
 
 test('Issue #350: CSS Color 4 seeds and functional border alpha agree on disk and in live CSS', async () => {
   const { sb, rootStyle, hostStyle, setHostThemeResponse } = loadColorsHelpers();
-  const configPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue350-lab-')), 'config.json');
-  fs.writeFileSync(configPath, JSON.stringify({ userSettings: { customThemeSeedsDark: {
-    background: 'oklab(50% 0% 0%)', border: 'rgb(255 255 255 / 12%)', cardBorder: 'hsla(0, 0%, 100%, .5)'
-  } } }));
+  const configPath = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue350-lab-')),
+    'config.json'
+  );
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify({
+      userSettings: {
+        customThemeSeedsDark: {
+          background: 'oklab(50% 0% 0%)',
+          border: 'rgb(255 255 255 / 12%)',
+          cardBorder: 'hsla(0, 0%, 100%, .5)'
+        }
+      }
+    })
+  );
   const snapshot = localApi.readHostThemeConfig({ configPath });
   assert.equal(snapshot.seedsDark.background, '#636363');
   assert.equal(snapshot.seedsDark.border, '#ffffff1f');
@@ -350,11 +475,15 @@ test('Issue #350: CSS Color 4 seeds and functional border alpha agree on disk an
 
 test('Issue #350: live stock surfaces outrank an old colored app_storage sample in both modes', () => {
   const { sb, rootStyle } = loadColorsHelpers();
-  sb.applyHostThemeConfigSnapshot({ ok: true,
+  sb.applyHostThemeConfigSnapshot({
+    ok: true,
     seedsDark: { background: '#2e3440', backgroundSource: 'app_storage' },
     seedsLight: { background: '#f5f5f5', backgroundSource: 'app_storage' }
   });
-  for (const [light, disk, stock] of [[false, '#2e3440', '#181818'], [true, '#f5f5f5', '#ffffff']]) {
+  for (const [light, disk, stock] of [
+    [false, '#2e3440', '#181818'],
+    [true, '#f5f5f5', '#ffffff']
+  ]) {
     rootStyle.delete('--background');
     assert.equal(sb.getHostZeroLevelBg(light), disk);
     rootStyle.set('--background', stock);
@@ -382,11 +511,11 @@ test('Issue #350: changing only a secondary host accent refreshes controls witho
   for (const key of ['--color-primary', '--vscode-button-background', '--brand-accent', '--ring']) {
     rootStyle.set(key, '#007fcc');
     sb.headChanged();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(hostStyle.get('--ag-host-accent'), '#007fcc', key);
     rootStyle.set(key, '#d0d122');
     sb.headChanged();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(hostStyle.get('--ag-host-accent'), '#d0d122', key);
     rootStyle.delete(key);
   }
@@ -396,7 +525,11 @@ test('Issue #350: chat canvas wins over a theme and clearing both leaves no stal
   const { sb, hostStyle, rootStyle } = loadColorsHelpers();
   const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
   let now = 1000;
-  sb.Date = class extends Date { static now() { return now; } };
+  sb.Date = class extends Date {
+    static now() {
+      return now;
+    }
+  };
   const start = source.indexOf('let _lastHostChatCanvasBgCache =');
   assert.notEqual(start, -1);
   const end = source.indexOf('\n  };', start);
@@ -405,10 +538,14 @@ test('Issue #350: chat canvas wins over a theme and clearing both leaves no stal
   const sync = vm.runInContext(source.slice(start, end + 5) + '\n syncHostChatCanvasBg', sb);
   sb.applyHostThemeConfigSnapshot(nord);
   assert.equal(sync(), '#2e3440');
-  sb.document.querySelector = query => query === 'main' ? sb.document.body : null;
+  sb.document.querySelector = (query) => (query === 'main' ? sb.document.body : null);
   sb.document.body.style.setProperty('background-color', '#002b36');
   now += 319;
-  assert.equal(sync(), '#2e3440', 'unchanged theme reuses the cached sample during the 320 ms window');
+  assert.equal(
+    sync(),
+    '#2e3440',
+    'unchanged theme reuses the cached sample during the 320 ms window'
+  );
   now += 1;
   assert.equal(sync(), '#002b36');
   assert.equal(hostStyle.get('--ag-host-chat-bg'), '#002b36');
@@ -428,7 +565,9 @@ test('Issue #350: chat canvas wins over a theme and clearing both leaves no stal
 test('Issue #350: already-mounted settings clear same-tone manual colors even if the accent stays unchanged', async () => {
   const { sb, hostStyle, setHostThemeResponse } = loadColorsHelpers();
   let mounted;
-  sb.syncHostSettingsThemeAttrs = () => { mounted = hostStyle.get('--ag-custom-panel-bg'); };
+  sb.syncHostSettingsThemeAttrs = () => {
+    mounted = hostStyle.get('--ag-custom-panel-bg');
+  };
   setHostThemeResponse({ ...nord, accentDark: '#88c0d0' });
   await sb.refreshHostAccentFromConfigBridge();
   for (const value of ['#ffffff', '#001122', '#112233', '']) {
@@ -454,7 +593,10 @@ test('Issue #350: a tinted sidebar cannot recolor the stock light canvas', () =>
 
 test('Issue #350: opposite-mode CSS cannot supply an invisible translucent border', () => {
   const { sb, rootStyle } = loadColorsHelpers();
-  for (const [light, hostBg, line] of [[true, '#181818', '#ffffff24'], [false, '#ffffff', '#0000001f']]) {
+  for (const [light, hostBg, line] of [
+    [true, '#181818', '#ffffff24'],
+    [false, '#ffffff', '#0000001f']
+  ]) {
     rootStyle.set('--background', hostBg);
     rootStyle.set('--border', line);
     const colors = sb.resolveHostThemeSurfaceTokens(light);
@@ -468,7 +610,13 @@ test('Issue #350: opposite-mode CSS cannot supply an invisible translucent borde
 test('Issue #350: mid-tone overrides choose the same direction for panel ink and menu tone', () => {
   const { sb, rootStyle, hostStyle } = loadColorsHelpers();
   rootStyle.set('--foreground', '#fff');
-  for (const [color, tone] of [['#767676', 'light'], ['#777777', 'light'], ['#808080', 'light'], ['#00a000', 'light'], ['#747474', 'dark']]) {
+  for (const [color, tone] of [
+    ['#767676', 'light'],
+    ['#777777', 'light'],
+    ['#808080', 'light'],
+    ['#00a000', 'light'],
+    ['#747474', 'dark']
+  ]) {
     sb.setCustomColor('panelBg', color);
     assert.equal(sb.host.getAttribute('data-panel-tone'), tone, color);
     const fg = hostStyle.get('--ag-host-fg');
@@ -480,13 +628,57 @@ test('Issue #350: mid-tone overrides choose the same direction for panel ink and
 test('Issue #350: layered host surface tokens adapt cleanly across dark/light custom themes, custom panelBg, and stock fallbacks with WCAG AA contrast', async () => {
   const { sb, hostStyle, rootStyle, setHostThemeResponse } = loadColorsHelpers();
   const themes = [
-    { name: 'slate-dark', light: false, cfg: { ok: true, seedsDark: { background: '#282c34', foreground: '#abb2bf', primary: '#61afef' } } },
+    {
+      name: 'slate-dark',
+      light: false,
+      cfg: {
+        ok: true,
+        seedsDark: { background: '#282c34', foreground: '#abb2bf', primary: '#61afef' }
+      }
+    },
     { name: 'nord-dark', light: false, cfg: nord },
-    { name: 'solarized-dark', light: false, cfg: { ok: true, seedsDark: { background: '#002b36', card: '#073642', foreground: '#93a1a1', border: '#586e75' } } },
-    { name: 'pure-black', light: false, cfg: { ok: true, seedsDark: { background: '#000000', foreground: '#ffffff' } } },
-    { name: 'sepia-light', light: true, cfg: { ok: true, seedsLight: { background: '#f5efe6', foreground: '#3d3228', primary: '#b45309' } } },
-    { name: 'mint-light', light: true, cfg: { ok: true, seedsLight: { background: '#eef6f2', foreground: '#1b362d', primary: '#0f766e' } } },
-    { name: 'one-light', light: true, cfg: { ok: true, seedsLight: { background: '#f5f5f5', card: '#eaeaeb', foreground: '#383a42' } } }
+    {
+      name: 'solarized-dark',
+      light: false,
+      cfg: {
+        ok: true,
+        seedsDark: {
+          background: '#002b36',
+          card: '#073642',
+          foreground: '#93a1a1',
+          border: '#586e75'
+        }
+      }
+    },
+    {
+      name: 'pure-black',
+      light: false,
+      cfg: { ok: true, seedsDark: { background: '#000000', foreground: '#ffffff' } }
+    },
+    {
+      name: 'sepia-light',
+      light: true,
+      cfg: {
+        ok: true,
+        seedsLight: { background: '#f5efe6', foreground: '#3d3228', primary: '#b45309' }
+      }
+    },
+    {
+      name: 'mint-light',
+      light: true,
+      cfg: {
+        ok: true,
+        seedsLight: { background: '#eef6f2', foreground: '#1b362d', primary: '#0f766e' }
+      }
+    },
+    {
+      name: 'one-light',
+      light: true,
+      cfg: {
+        ok: true,
+        seedsLight: { background: '#f5f5f5', card: '#eaeaeb', foreground: '#383a42' }
+      }
+    }
   ];
 
   for (const t of themes) {
@@ -504,16 +696,30 @@ test('Issue #350: layered host surface tokens adapt cleanly across dark/light cu
       ['elevated', tokens.elevated]
     ]) {
       assert.match(bg, /^#[0-9a-f]{6}$/, `${t.name} ${label} must be normalized hex`);
-      assert.ok(sb.computeContrastRatio(tokens.fg, bg) >= 4.5, `${t.name} fg ${tokens.fg} vs ${label} ${bg}`);
+      assert.ok(
+        sb.computeContrastRatio(tokens.fg, bg) >= 4.5,
+        `${t.name} fg ${tokens.fg} vs ${label} ${bg}`
+      );
     }
-    assert.ok(sb.computeContrastRatio(tokens.secondary, tokens.bg) >= 4.5, `${t.name} secondary on bg`);
+    assert.ok(
+      sb.computeContrastRatio(tokens.secondary, tokens.bg) >= 4.5,
+      `${t.name} secondary on bg`
+    );
     assert.ok(sb.computeContrastRatio(tokens.muted, tokens.bg) >= 4.5, `${t.name} muted on bg`);
 
     if (t.name !== 'pure-black') {
       assert.equal(hostStyle.get('--ag-panel-card'), tokens.card, `${t.name} --ag-panel-card`);
-      assert.equal(hostStyle.get('--ag-panel-surface'), tokens.surface, `${t.name} --ag-panel-surface`);
+      assert.equal(
+        hostStyle.get('--ag-panel-surface'),
+        tokens.surface,
+        `${t.name} --ag-panel-surface`
+      );
       assert.equal(hostStyle.get('--ag-panel-inset'), tokens.inset, `${t.name} --ag-panel-inset`);
-      assert.equal(hostStyle.get('--ag-panel-elevated'), tokens.elevated, `${t.name} --ag-panel-elevated`);
+      assert.equal(
+        hostStyle.get('--ag-panel-elevated'),
+        tokens.elevated,
+        `${t.name} --ag-panel-elevated`
+      );
       assert.notEqual(tokens.card, '#151517', `${t.name} card must not lock to obsidian`);
       assert.notEqual(tokens.inset, '#111113', `${t.name} inset must not lock to obsidian`);
       assert.notEqual(tokens.surface, '#1d1d20', `${t.name} surface must not lock to obsidian`);
@@ -525,7 +731,10 @@ test('Issue #350: layered host surface tokens adapt cleanly across dark/light cu
       assert.notEqual(tokens.surface, tokens.card);
       for (const hex of [tokens.card, tokens.surface, tokens.inset, tokens.elevated]) {
         const rgb = sb.hexToRgb(hex);
-        assert.ok(rgb.b > rgb.r, `slate dark derived surface ${hex} must keep slate blue-grey tint`);
+        assert.ok(
+          rgb.b > rgb.r,
+          `slate dark derived surface ${hex} must keep slate blue-grey tint`
+        );
       }
     }
   }
@@ -533,7 +742,10 @@ test('Issue #350: layered host surface tokens adapt cleanly across dark/light cu
   sb.setCustomColor('panelBg', '');
   setHostThemeResponse({ ok: true, seedsDark: {}, seedsLight: {} });
   await sb.refreshHostAccentFromConfigBridge();
-  for (const [light, stockBg] of [[false, '#181818'], [true, '#ffffff']]) {
+  for (const [light, stockBg] of [
+    [false, '#181818'],
+    [true, '#ffffff']
+  ]) {
     rootStyle.set('--background', stockBg);
     sb.syncHostThemeSurfaceCssVars(light);
     assert.equal(hostStyle.get('--ag-host-bg'), stockBg);
@@ -555,7 +767,12 @@ test('Issue #350: layered host surface tokens adapt cleanly across dark/light cu
     sb.syncHostThemeSurfaceCssVars(hostIsLight);
     assert.equal(sb.host.getAttribute('data-panel-tone'), expectedTone, customBg);
     const fg = hostStyle.get('--ag-host-fg');
-    for (const v of ['--ag-panel-card', '--ag-panel-surface', '--ag-panel-inset', '--ag-panel-elevated']) {
+    for (const v of [
+      '--ag-panel-card',
+      '--ag-panel-surface',
+      '--ag-panel-inset',
+      '--ag-panel-elevated'
+    ]) {
       const surf = hostStyle.get(v);
       assert.ok(surf, `${customBg} must populate ${v}`);
       assert.ok(sb.computeContrastRatio(fg, surf) >= 4.5, `${customBg} fg ${fg} vs ${v} ${surf}`);
@@ -571,17 +788,36 @@ test('Issue #350: Full Workbench (#fsp-root) and related workbench panes have ze
   assert.ok(fspStart > 0, 'styles.css must contain .fsp-root token block');
   const fspTokenBlock = styles.slice(fspStart, styles.indexOf('.fsp-topchrome', fspStart));
 
-  for (const token of ['--fsp-card-bg', '--fsp-pop-bg', '--fsp-btn-bg', '--fsp-input-bg', '--fsp-guide-bg', '--fsp-fsbar-bg', '--fsp-ln', '--fsp-chrome-bg']) {
+  for (const token of [
+    '--fsp-card-bg',
+    '--fsp-pop-bg',
+    '--fsp-btn-bg',
+    '--fsp-input-bg',
+    '--fsp-guide-bg',
+    '--fsp-fsbar-bg',
+    '--fsp-ln',
+    '--fsp-chrome-bg'
+  ]) {
     const matches = fspTokenBlock.match(new RegExp(`${token}\\s*:\\s*([^;]+);`, 'g')) || [];
     assert.ok(matches.length >= 2, `${token} must be declared for both dark and light modes`);
     for (const decl of matches) {
-      assert.doesNotMatch(decl, /:\s*#[0-9a-f]{3,8}\s*;/i, `${token} must derive from host tokens, not hardcoded hex: ${decl}`);
+      assert.doesNotMatch(
+        decl,
+        /:\s*#[0-9a-f]{3,8}\s*;/i,
+        `${token} must derive from host tokens, not hardcoded hex: ${decl}`
+      );
       assert.match(decl, /var\(--|color-mix\(/, `${token} must use CSS vars or color-mix: ${decl}`);
     }
   }
-  assert.match(fspTokenBlock, /:host\(\[data-theme="light"\]:not\(\[data-panel-tone="dark"\]\)\)\s+\.fsp-root/);
+  assert.match(
+    fspTokenBlock,
+    /:host\(\[data-theme="light"\]:not\(\[data-panel-tone="dark"\]\)\)\s+\.fsp-root/
+  );
   assert.match(fspTokenBlock, /\.fsp-root\s*\{[^}]*background:\s*var\(--fsp-bg\)/);
-  assert.match(styles, /:host\(\[data-dock="page"\]\)\s+#panel\[data-panel-docked="true"\]\s+#pane-ctx-session/);
+  assert.match(
+    styles,
+    /:host\(\[data-dock="page"\]\)\s+#panel\[data-panel-docked="true"\]\s+#pane-ctx-session/
+  );
 
   const moduleChecks = [
     ['src/renderer/compact-right-pane.js', /--ag-cp-card-bg:\s*var\(--ag-panel-card,/],
@@ -602,9 +838,14 @@ test('Issue #350: Full Workbench (#fsp-root) and related workbench panes have ze
 
 test('Issue #350: full-session-panel canvas palette adapts live to host theme tokens and preserves semantic viz colors', () => {
   const fspMod = require('../src/renderer/full-session-panel.js');
-  const createFullSessionPanelController = fspMod.createFullSessionPanelController
-    || globalThis.__AGFullSessionPanel?.createFullSessionPanelController;
-  assert.equal(typeof createFullSessionPanelController, 'function', 'full-session-panel must expose createFullSessionPanelController');
+  const createFullSessionPanelController =
+    fspMod.createFullSessionPanelController ||
+    globalThis.__AGFullSessionPanel?.createFullSessionPanelController;
+  assert.equal(
+    typeof createFullSessionPanelController,
+    'function',
+    'full-session-panel must expose createFullSessionPanelController'
+  );
   const hostVars = new Map();
   const listeners = new Map();
   let isLight = false;
@@ -615,7 +856,11 @@ test('Issue #350: full-session-panel canvas palette adapts live to host theme to
       removeProperty: (k) => hostVars.delete(k)
     }
   };
-  const fakeRoot = { style: { getPropertyValue: () => '' }, querySelector: () => null, querySelectorAll: () => [] };
+  const fakeRoot = {
+    style: { getPropertyValue: () => '' },
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
   const prevWin = global.window;
   global.window = {
     addEventListener: (t, fn) => listeners.set(t, fn),
@@ -623,7 +868,10 @@ test('Issue #350: full-session-panel canvas palette adapts live to host theme to
   };
   try {
     const ctrl = createFullSessionPanelController({
-      getShadowRoot: () => ({ querySelector: (sel) => (sel === '#fsp-root' ? fakeRoot : null), querySelectorAll: () => [] }),
+      getShadowRoot: () => ({
+        querySelector: (sel) => (sel === '#fsp-root' ? fakeRoot : null),
+        querySelectorAll: () => []
+      }),
       getHostEl: () => hostEl,
       isLightTheme: () => isLight
     });
@@ -674,7 +922,13 @@ test('Issue #350: real browser verifies #fsp-root computed surfaces in page & au
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  const browserPath = browserCandidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } });
+  const browserPath = browserCandidates.find((p) => {
+    try {
+      return fs.existsSync(p);
+    } catch {
+      return false;
+    }
+  });
   if (!browserPath) {
     t.skip('No local Chromium/Edge executable available');
     return;
@@ -682,8 +936,14 @@ test('Issue #350: real browser verifies #fsp-root computed surfaces in page & au
 
   const http = require('node:http');
   const { spawn } = require('node:child_process');
-  const stylesCss = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
-  const colorsSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'colors.js'), 'utf8');
+  const stylesCss = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
+    'utf8'
+  );
+  const colorsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'colors.js'),
+    'utf8'
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
@@ -758,20 +1018,39 @@ window.t = (k) => k;
   const httpPort = server.address().port;
   const debugPort = 41000 + Math.floor(Math.random() * 8000);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue350-fsp-'));
-  const child = spawn(browserPath, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-extensions',
-    '--window-size=1280,800', `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${httpPort}/`
-  ], { stdio: 'ignore' });
+  const child = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-extensions',
+      '--window-size=1280,800',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      `http://127.0.0.1:${httpPort}/`
+    ],
+    { stdio: 'ignore' }
+  );
 
   let ws = null;
   const close = async () => {
-    try { ws?.close(); } catch { }
-    try { child.kill('SIGKILL'); } catch { }
+    try {
+      ws?.close();
+    } catch {}
+    try {
+      child.kill('SIGKILL');
+    } catch {}
     await new Promise((r) => setTimeout(r, 120));
-    try { server.closeAllConnections?.(); } catch { }
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   };
 
   try {
@@ -782,10 +1061,12 @@ window.t = (k) => k;
         const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         if (res.ok) {
           const list = await res.json();
-          target = list.find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`));
+          target = list.find(
+            (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`)
+          );
           if (target?.webSocketDebuggerUrl) break;
         }
-      } catch { }
+      } catch {}
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.ok(target?.webSocketDebuggerUrl, 'headless browser CDP target must appear');
@@ -809,7 +1090,13 @@ window.t = (k) => k;
     const evalJs = async (expression) => {
       const id = ++seq;
       const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-      ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
+      ws.send(
+        JSON.stringify({
+          id,
+          method: 'Runtime.evaluate',
+          params: { expression, returnByValue: true, awaitPromise: true }
+        })
+      );
       const res = await p;
       if (res?.exceptionDetails) {
         throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
@@ -818,16 +1105,34 @@ window.t = (k) => k;
     };
 
     for (let i = 0; i < 60; i++) {
-      const ready = await evalJs('document.readyState === "complete" && typeof syncHostThemeSurfaceCssVars === "function"').catch(() => false);
+      const ready = await evalJs(
+        'document.readyState === "complete" && typeof syncHostThemeSurfaceCssVars === "function"'
+      ).catch(() => false);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 80));
     }
 
     const parseRgba = (s) => {
-      const m = String(s || '').match(/rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*,\s*([0-9.]+))?/i);
-      if (m) return { r: Math.round(+m[1]), g: Math.round(+m[2]), b: Math.round(+m[3]), a: m[4] === undefined ? 1 : +m[4] };
-      const cs = String(s || '').match(/color\(\s*srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?/i);
-      if (cs) return { r: Math.round(+cs[1] * 255), g: Math.round(+cs[2] * 255), b: Math.round(+cs[3] * 255), a: cs[4] === undefined ? 1 : +cs[4] };
+      const m = String(s || '').match(
+        /rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*,\s*([0-9.]+))?/i
+      );
+      if (m)
+        return {
+          r: Math.round(+m[1]),
+          g: Math.round(+m[2]),
+          b: Math.round(+m[3]),
+          a: m[4] === undefined ? 1 : +m[4]
+        };
+      const cs = String(s || '').match(
+        /color\(\s*srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?/i
+      );
+      if (cs)
+        return {
+          r: Math.round(+cs[1] * 255),
+          g: Math.round(+cs[2] * 255),
+          b: Math.round(+cs[3] * 255),
+          a: cs[4] === undefined ? 1 : +cs[4]
+        };
       return null;
     };
     const parseRgb = (s) => {
@@ -845,11 +1150,15 @@ window.t = (k) => k;
       };
     };
     const relLum = ({ r, g, b }) => {
-      const f = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      const f = (c) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
       return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
     };
     const ratio = (a, b) => {
-      const l1 = relLum(a), l2 = relLum(b);
+      const l1 = relLum(a),
+        l2 = relLum(b);
       return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     };
 
@@ -907,12 +1216,30 @@ window.t = (k) => k;
       const popRgb = parseRgb(s.pop.bg);
       const fgRgb = parseRgb(s.heading.color);
 
-      assert.deepEqual(paneRgb, { r: 40, g: 44, b: 52 }, `Slate ${dock} #pane-ctx-session must be #282c34`);
-      assert.deepEqual(rootRgb, { r: 40, g: 44, b: 52 }, `Slate ${dock} #fsp-root must follow host canvas #282c34: ${s.root.bg}`);
-      assert.notDeepEqual(cardRgb, { r: 21, g: 21, b: 23 }, `Slate ${dock} .fsp-card must adapt to Slate host theme instead of obsidian #151517: ${s.card.bg}`);
-      assert.ok(cardRgb.b > cardRgb.r && relLum(cardRgb) > relLum(rootRgb), `Slate ${dock} .fsp-card must preserve cool slate hue and lift over canvas: ${s.card.bg}`);
+      assert.deepEqual(
+        paneRgb,
+        { r: 40, g: 44, b: 52 },
+        `Slate ${dock} #pane-ctx-session must be #282c34`
+      );
+      assert.deepEqual(
+        rootRgb,
+        { r: 40, g: 44, b: 52 },
+        `Slate ${dock} #fsp-root must follow host canvas #282c34: ${s.root.bg}`
+      );
+      assert.notDeepEqual(
+        cardRgb,
+        { r: 21, g: 21, b: 23 },
+        `Slate ${dock} .fsp-card must adapt to Slate host theme instead of obsidian #151517: ${s.card.bg}`
+      );
+      assert.ok(
+        cardRgb.b > cardRgb.r && relLum(cardRgb) > relLum(rootRgb),
+        `Slate ${dock} .fsp-card must preserve cool slate hue and lift over canvas: ${s.card.bg}`
+      );
       assert.ok(relLum(inputRgb) < 0.08, `Slate ${dock} search bar must stay dark: ${s.input.bg}`);
-      assert.ok(relLum(popRgb) > relLum(cardRgb), `Slate ${dock} popup must lift cleanly over dark card: ${s.pop.bg}`);
+      assert.ok(
+        relLum(popRgb) > relLum(cardRgb),
+        `Slate ${dock} popup must lift cleanly over dark card: ${s.pop.bg}`
+      );
       assert.ok(ratio(fgRgb, cardRgb) >= 4.5, `Slate ${dock} card text contrast >= 4.5`);
       assert.ok(ratio(fgRgb, inputRgb) >= 4.5, `Slate ${dock} input text contrast >= 4.5`);
       assert.ok(ratio(pillFgRgb, pillRgb) >= 4.5, `Slate ${dock} pill text contrast >= 4.5`);
@@ -934,10 +1261,25 @@ window.t = (k) => k;
     const sepiaRoot = parseRgb(sepia.root.bg);
     const sepiaCard = parseRgb(sepia.card.bg);
     const sepiaFg = parseRgb(sepia.heading.color);
-    assert.deepEqual(sepiaPane, { r: 245, g: 239, b: 230 }, `Warm sepia #pane-ctx-session must be #f5efe6: ${sepia.pane.bg}`);
-    assert.deepEqual(sepiaRoot, { r: 245, g: 239, b: 230 }, `Warm sepia page #fsp-root must follow host canvas #f5efe6: ${sepia.root.bg}`);
-    assert.notDeepEqual(sepiaCard, { r: 252, g: 252, b: 253 }, `Warm sepia .fsp-card must preserve warm tone instead of cold white #FCFCFD: ${sepia.card.bg}`);
-    assert.ok(sepiaCard.r > sepiaCard.b && sepiaCard.r >= 225, `Warm sepia .fsp-card must stay warm-tinted: ${sepia.card.bg}`);
+    assert.deepEqual(
+      sepiaPane,
+      { r: 245, g: 239, b: 230 },
+      `Warm sepia #pane-ctx-session must be #f5efe6: ${sepia.pane.bg}`
+    );
+    assert.deepEqual(
+      sepiaRoot,
+      { r: 245, g: 239, b: 230 },
+      `Warm sepia page #fsp-root must follow host canvas #f5efe6: ${sepia.root.bg}`
+    );
+    assert.notDeepEqual(
+      sepiaCard,
+      { r: 252, g: 252, b: 253 },
+      `Warm sepia .fsp-card must preserve warm tone instead of cold white #FCFCFD: ${sepia.card.bg}`
+    );
+    assert.ok(
+      sepiaCard.r > sepiaCard.b && sepiaCard.r >= 225,
+      `Warm sepia .fsp-card must stay warm-tinted: ${sepia.card.bg}`
+    );
     assert.ok(ratio(sepiaFg, sepiaCard) >= 4.5, 'Warm sepia card text contrast >= 4.5');
 
     await evalJs(`(() => {
@@ -948,9 +1290,19 @@ window.t = (k) => k;
     const sepiaDyn = await sampleAll();
     const sepiaDynCard = parseRgb(sepiaDyn.card.bg);
     const sepiaDynChrome = parseRgb(sepiaDyn.chrome.bg);
-    assert.equal(sepiaDyn.root.bg, 'rgba(0, 0, 0, 0)', `Light dynbg #fsp-root must be transparent: ${sepiaDyn.root.bg}`);
-    assert.ok(sepiaDynCard.r > sepiaDynCard.b && sepiaDynCard.r >= 225, `Warm sepia dynbg card must stay warm-tinted, not cold white: ${sepiaDyn.card.bg}`);
-    assert.ok(sepiaDynChrome.r > sepiaDynChrome.b && sepiaDynChrome.r >= 225, `Warm sepia dynbg topchrome must stay warm-tinted: ${sepiaDyn.chrome.bg}`);
+    assert.equal(
+      sepiaDyn.root.bg,
+      'rgba(0, 0, 0, 0)',
+      `Light dynbg #fsp-root must be transparent: ${sepiaDyn.root.bg}`
+    );
+    assert.ok(
+      sepiaDynCard.r > sepiaDynCard.b && sepiaDynCard.r >= 225,
+      `Warm sepia dynbg card must stay warm-tinted, not cold white: ${sepiaDyn.card.bg}`
+    );
+    assert.ok(
+      sepiaDynChrome.r > sepiaDynChrome.b && sepiaDynChrome.r >= 225,
+      `Warm sepia dynbg topchrome must stay warm-tinted: ${sepiaDyn.chrome.bg}`
+    );
     await evalJs(`(() => {
       document.documentElement.classList.remove('ag-dynbg-active');
       window.__host.removeAttribute('data-dynbg-active');
@@ -960,17 +1312,53 @@ window.t = (k) => k;
     await evalJs(`setCustomColor('panelBg', '#1e293b')`);
     const crossDark = await sampleAll();
     const crossDarkCard = parseRgb(crossDark.card.bg);
-    assert.deepEqual(parseRgb(crossDark.pane.bg), { r: 30, g: 41, b: 59 }, 'Cross-tone dark panelBg must override light host pane');
-    assert.deepEqual(parseRgb(crossDark.root.bg), { r: 30, g: 41, b: 59 }, 'Cross-tone dark panelBg must override light host #fsp-root canvas');
-    assert.notDeepEqual(crossDarkCard, { r: 21, g: 21, b: 23 }, `Cross-tone dark card must derive from navy #1e293b instead of obsidian #151517: ${crossDark.card.bg}`);
-    assert.ok(crossDarkCard.b > crossDarkCard.r && relLum(crossDarkCard) < 0.15, `Cross-tone dark card must stay navy dark: ${crossDark.card.bg}`);
-    assert.ok(ratio(parseRgb(crossDark.heading.color), crossDarkCard) >= 4.5, 'Cross-tone dark contrast >= 4.5');
-    assert.ok(ratio(parseRgb(crossDark.ok.color), crossDarkCard) >= 4.5, `Cross-tone dark .fsp-ok contrast >= 4.5 (${crossDark.ok.color} on ${crossDark.card.bg})`);
-    assert.ok(ratio(parseRgb(crossDark.wa.color), crossDarkCard) >= 4.5, `Cross-tone dark .fsp-wa contrast >= 4.5 (${crossDark.wa.color} on ${crossDark.card.bg})`);
-    assert.ok(ratio(parseRgb(crossDark.bad.color), crossDarkCard) >= 4.5, `Cross-tone dark .fsp-bad contrast >= 4.5 (${crossDark.bad.color} on ${crossDark.card.bg})`);
-    assert.ok(relLum(parseRgb(crossDark.tabActive.bg)) < 0.25, `Cross-tone dark .ctx-tab-btn.active must stay dark: ${crossDark.tabActive.bg}`);
-    assert.ok(relLum(parseRgb(crossDark.checkbox.bg)) < 0.25, `Cross-tone dark checkbox must stay dark: ${crossDark.checkbox.bg}`);
-    assert.ok(relLum(parseRgb(crossDark.fiveLine.bg)) < 0.25, `Cross-tone dark .token-five-line-card must stay dark: ${crossDark.fiveLine.bg}`);
+    assert.deepEqual(
+      parseRgb(crossDark.pane.bg),
+      { r: 30, g: 41, b: 59 },
+      'Cross-tone dark panelBg must override light host pane'
+    );
+    assert.deepEqual(
+      parseRgb(crossDark.root.bg),
+      { r: 30, g: 41, b: 59 },
+      'Cross-tone dark panelBg must override light host #fsp-root canvas'
+    );
+    assert.notDeepEqual(
+      crossDarkCard,
+      { r: 21, g: 21, b: 23 },
+      `Cross-tone dark card must derive from navy #1e293b instead of obsidian #151517: ${crossDark.card.bg}`
+    );
+    assert.ok(
+      crossDarkCard.b > crossDarkCard.r && relLum(crossDarkCard) < 0.15,
+      `Cross-tone dark card must stay navy dark: ${crossDark.card.bg}`
+    );
+    assert.ok(
+      ratio(parseRgb(crossDark.heading.color), crossDarkCard) >= 4.5,
+      'Cross-tone dark contrast >= 4.5'
+    );
+    assert.ok(
+      ratio(parseRgb(crossDark.ok.color), crossDarkCard) >= 4.5,
+      `Cross-tone dark .fsp-ok contrast >= 4.5 (${crossDark.ok.color} on ${crossDark.card.bg})`
+    );
+    assert.ok(
+      ratio(parseRgb(crossDark.wa.color), crossDarkCard) >= 4.5,
+      `Cross-tone dark .fsp-wa contrast >= 4.5 (${crossDark.wa.color} on ${crossDark.card.bg})`
+    );
+    assert.ok(
+      ratio(parseRgb(crossDark.bad.color), crossDarkCard) >= 4.5,
+      `Cross-tone dark .fsp-bad contrast >= 4.5 (${crossDark.bad.color} on ${crossDark.card.bg})`
+    );
+    assert.ok(
+      relLum(parseRgb(crossDark.tabActive.bg)) < 0.25,
+      `Cross-tone dark .ctx-tab-btn.active must stay dark: ${crossDark.tabActive.bg}`
+    );
+    assert.ok(
+      relLum(parseRgb(crossDark.checkbox.bg)) < 0.25,
+      `Cross-tone dark checkbox must stay dark: ${crossDark.checkbox.bg}`
+    );
+    assert.ok(
+      relLum(parseRgb(crossDark.fiveLine.bg)) < 0.25,
+      `Cross-tone dark .token-five-line-card must stay dark: ${crossDark.fiveLine.bg}`
+    );
 
     await evalJs(`(() => {
       document.documentElement.classList.add('ag-dynbg-active');
@@ -979,8 +1367,14 @@ window.t = (k) => k;
     })()`);
     const crossDarkDyn = await sampleAll();
     const crossDarkDynCard = parseRgb(crossDarkDyn.card.bg);
-    assert.ok(relLum(crossDarkDynCard) < 0.18, `Cross-tone dark dynbg card must remain dark, not white: ${crossDarkDyn.card.bg}`);
-    assert.ok(ratio(parseRgb(crossDarkDyn.heading.color), crossDarkDynCard) >= 4.5, `Cross-tone dark dynbg text contrast >= 4.5 (${crossDarkDyn.heading.color} on ${crossDarkDyn.card.bg})`);
+    assert.ok(
+      relLum(crossDarkDynCard) < 0.18,
+      `Cross-tone dark dynbg card must remain dark, not white: ${crossDarkDyn.card.bg}`
+    );
+    assert.ok(
+      ratio(parseRgb(crossDarkDyn.heading.color), crossDarkDynCard) >= 4.5,
+      `Cross-tone dark dynbg text contrast >= 4.5 (${crossDarkDyn.heading.color} on ${crossDarkDyn.card.bg})`
+    );
     await evalJs(`(() => {
       document.documentElement.classList.remove('ag-dynbg-active');
       window.__host.removeAttribute('data-dynbg-active');
@@ -990,8 +1384,15 @@ window.t = (k) => k;
     await evalJs(`setCustomColor('panelBg', '')`);
     const restored = await sampleAll();
     const restoredCard = parseRgb(restored.card.bg);
-    assert.deepEqual(parseRgb(restored.pane.bg), { r: 245, g: 239, b: 230 }, 'Clearing panelBg must restore host theme on pane');
-    assert.ok(restoredCard.r > restoredCard.b && restoredCard.r >= 225, `Clearing panelBg must restore warm sepia card: ${restored.card.bg}`);
+    assert.deepEqual(
+      parseRgb(restored.pane.bg),
+      { r: 245, g: 239, b: 230 },
+      'Clearing panelBg must restore host theme on pane'
+    );
+    assert.ok(
+      restoredCard.r > restoredCard.b && restoredCard.r >= 225,
+      `Clearing panelBg must restore warm sepia card: ${restored.card.bg}`
+    );
 
     await evalJs(`(() => {
       document.documentElement.setAttribute('data-theme', 'dark');
@@ -1000,10 +1401,24 @@ window.t = (k) => k;
     })()`);
     const crossLight = await sampleAll();
     const crossLightCard = parseRgb(crossLight.card.bg);
-    assert.deepEqual(parseRgb(crossLight.pane.bg), { r: 250, g: 244, b: 232 }, 'Cross-tone light panelBg must override dark host pane');
-    assert.deepEqual(parseRgb(crossLight.root.bg), { r: 250, g: 244, b: 232 }, 'Cross-tone light panelBg must override dark host #fsp-root canvas');
-    assert.ok(crossLightCard.r > crossLightCard.b && relLum(crossLightCard) > 0.7, `Cross-tone light card must stay warm light: ${crossLight.card.bg}`);
-    assert.ok(ratio(parseRgb(crossLight.heading.color), crossLightCard) >= 4.5, 'Cross-tone light contrast >= 4.5');
+    assert.deepEqual(
+      parseRgb(crossLight.pane.bg),
+      { r: 250, g: 244, b: 232 },
+      'Cross-tone light panelBg must override dark host pane'
+    );
+    assert.deepEqual(
+      parseRgb(crossLight.root.bg),
+      { r: 250, g: 244, b: 232 },
+      'Cross-tone light panelBg must override dark host #fsp-root canvas'
+    );
+    assert.ok(
+      crossLightCard.r > crossLightCard.b && relLum(crossLightCard) > 0.7,
+      `Cross-tone light card must stay warm light: ${crossLight.card.bg}`
+    );
+    assert.ok(
+      ratio(parseRgb(crossLight.heading.color), crossLightCard) >= 4.5,
+      'Cross-tone light contrast >= 4.5'
+    );
 
     await evalJs(`(() => {
       setCustomColor('panelBg', '');
@@ -1014,9 +1429,20 @@ window.t = (k) => k;
       syncHostThemeSurfaceCssVars(false);
     })()`);
     const stockDark = await sampleAll();
-    assert.deepEqual(parseRgb(stockDark.pane.bg), { r: 24, g: 24, b: 24 }, 'Stock dark host pane must be #181818');
-    assert.deepEqual(parseRgb(stockDark.card.bg), { r: 21, g: 21, b: 23 }, 'Stock dark #fsp-root card must be #151517');
-    assert.ok(ratio(parseRgb(stockDark.heading.color), parseRgb(stockDark.card.bg)) >= 4.5, 'Stock dark contrast >= 4.5');
+    assert.deepEqual(
+      parseRgb(stockDark.pane.bg),
+      { r: 24, g: 24, b: 24 },
+      'Stock dark host pane must be #181818'
+    );
+    assert.deepEqual(
+      parseRgb(stockDark.card.bg),
+      { r: 21, g: 21, b: 23 },
+      'Stock dark #fsp-root card must be #151517'
+    );
+    assert.ok(
+      ratio(parseRgb(stockDark.heading.color), parseRgb(stockDark.card.bg)) >= 4.5,
+      'Stock dark contrast >= 4.5'
+    );
 
     await evalJs(`(() => {
       document.documentElement.style.setProperty('--background', '#ffffff');
@@ -1025,9 +1451,20 @@ window.t = (k) => k;
       syncHostThemeSurfaceCssVars(true);
     })()`);
     const stockLight = await sampleAll();
-    assert.deepEqual(parseRgb(stockLight.pane.bg), { r: 255, g: 255, b: 255 }, 'Stock light host pane must be #ffffff');
-    assert.deepEqual(parseRgb(stockLight.card.bg), { r: 252, g: 252, b: 253 }, 'Stock light #fsp-root card must be #FCFCFD');
-    assert.ok(ratio(parseRgb(stockLight.heading.color), parseRgb(stockLight.card.bg)) >= 4.5, 'Stock light contrast >= 4.5');
+    assert.deepEqual(
+      parseRgb(stockLight.pane.bg),
+      { r: 255, g: 255, b: 255 },
+      'Stock light host pane must be #ffffff'
+    );
+    assert.deepEqual(
+      parseRgb(stockLight.card.bg),
+      { r: 252, g: 252, b: 253 },
+      'Stock light #fsp-root card must be #FCFCFD'
+    );
+    assert.ok(
+      ratio(parseRgb(stockLight.heading.color), parseRgb(stockLight.card.bg)) >= 4.5,
+      'Stock light contrast >= 4.5'
+    );
   } finally {
     await close();
   }
@@ -1052,18 +1489,38 @@ test('Issue #350: isLightWorkspaceThemeNow prioritizes data-panel-tone over data
   attrs.delete('data-panel-tone');
   assert.equal(fn(), false);
 
-  assert.match(mainSrc, /getTheme:\s*\(\)\s*=>\s*\(isLightWorkspaceThemeNow\(\)\s*\?\s*'light'\s*:\s*'dark'\)/);
+  assert.match(
+    mainSrc,
+    /getTheme:\s*\(\)\s*=>\s*\(isLightWorkspaceThemeNow\(\)\s*\?\s*'light'\s*:\s*'dark'\)/
+  );
   assert.match(mainSrc, /const isLightTone = isLightWorkspaceThemeNow\(\);/);
-  assert.match(mainSrc, /const resolveCurrentTheme = \(\)\s*=>\s*\(isLightWorkspaceThemeNow\(\)\s*\?\s*'light'\s*:\s*'dark'\);/);
+  assert.match(
+    mainSrc,
+    /const resolveCurrentTheme = \(\)\s*=>\s*\(isLightWorkspaceThemeNow\(\)\s*\?\s*'light'\s*:\s*'dark'\);/
+  );
 
-  const planSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'plan-page-redesign.js'), 'utf8');
-  assert.match(planSrc, /--ag-pt-bg-card:\s*var\(--ag-panel-card,\s*var\(--ag-host-card,\s*#161618\)\)/);
-  assert.match(planSrc, /--ag-pt-bg-elev:\s*var\(--ag-panel-elevated,\s*var\(--ag-host-surface-elevated,\s*#1e1e20\)\)/);
+  const planSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'plan-page-redesign.js'),
+    'utf8'
+  );
+  assert.match(
+    planSrc,
+    /--ag-pt-bg-card:\s*var\(--ag-panel-card,\s*var\(--ag-host-card,\s*#161618\)\)/
+  );
+  assert.match(
+    planSrc,
+    /--ag-pt-bg-elev:\s*var\(--ag-panel-elevated,\s*var\(--ag-host-surface-elevated,\s*#1e1e20\)\)/
+  );
   assert.match(planSrc, /:host\(\[data-theme="light"\]:not\(\[data-panel-tone="dark"\]\)\)/);
 
-  const ctxInspSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-inspector.js'), 'utf8');
+  const ctxInspSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'context-inspector.js'),
+    'utf8'
+  );
   assert.ok(
-    ctxInspSrc.includes('.om-ctx-scroll[data-theme=light]:not([data-panel-tone=dark]),.om-ctx-scroll[data-panel-tone=light]'),
+    ctxInspSrc.includes(
+      '.om-ctx-scroll[data-theme=light]:not([data-panel-tone=dark]),.om-ctx-scroll[data-panel-tone=light]'
+    ),
     'context-inspector.js must guard light selector against data-panel-tone=dark'
   );
 });
@@ -1071,20 +1528,119 @@ test('Issue #350: isLightWorkspaceThemeNow prioritizes data-panel-tone over data
 test('Issue #350: universal solveContrastColor guarantees WCAG AA across 6 training + 8 holdout external themes without theme hardcoding', async () => {
   const { sb, hostStyle, rootStyle, setHostThemeResponse } = loadColorsHelpers();
   const themes14 = [
-    { id: 'stock-dark', light: false, bg: '#181818', card: '#1f1f24', fg: '#ececef', accent: '#60a5fa' },
-    { id: 'stock-light', light: true, bg: '#ffffff', card: '#f4f4f5', fg: '#18181b', accent: '#2563eb' },
-    { id: 'nord-slate', light: false, bg: '#2e3440', card: '#3b4252', fg: '#d8dee9', accent: '#88c0d0', border: '#4c566a88' },
-    { id: 'solarized-light', light: true, bg: '#fdf6e3', card: '#eee8d5', fg: '#586e75', accent: '#268bd2' },
-    { id: 'solarized-dark', light: false, bg: '#002b36', card: '#073642', fg: '#93a1a1', accent: '#2aa198' },
-    { id: 'custom-panel', light: false, bg: '#181818', panelBg: '#2b3648', fg: '#e2e8f0', accent: '#38bdf8' },
-    { id: 'oled-neon', light: false, bg: '#000000', card: '#080808', fg: '#e5e7eb', accent: '#00f5d4' },
-    { id: 'haze-mid-slate', light: false, bg: '#3b4252', card: '#4c566a', fg: '#e5e9f0', accent: '#81a1c1' },
-    { id: 'dracula', light: false, bg: '#282a36', card: '#44475a', fg: '#f8f8f2', accent: '#ff79c6' },
-    { id: 'gruvbox', light: false, bg: '#282828', card: '#3c3836', fg: '#ebdbb2', accent: '#fabd2f' },
-    { id: 'catppuccin-latte', light: true, bg: '#eff1f5', card: '#dce0e8', fg: '#4c4f69', accent: '#179299' },
-    { id: 'morandi-sage', light: true, bg: '#e8efe9', card: '#d8e4da', fg: '#2b3a2e', accent: '#7fa987' },
-    { id: 'white-neon-yellow', light: true, bg: '#ffffff', card: '#f3f4f6', fg: '#111827', accent: '#facc15' },
-    { id: 'vintage-crimson', light: false, bg: '#1a0d12', card: '#2d161e', fg: '#fce7f3', accent: '#f43f5e' }
+    {
+      id: 'stock-dark',
+      light: false,
+      bg: '#181818',
+      card: '#1f1f24',
+      fg: '#ececef',
+      accent: '#60a5fa'
+    },
+    {
+      id: 'stock-light',
+      light: true,
+      bg: '#ffffff',
+      card: '#f4f4f5',
+      fg: '#18181b',
+      accent: '#2563eb'
+    },
+    {
+      id: 'nord-slate',
+      light: false,
+      bg: '#2e3440',
+      card: '#3b4252',
+      fg: '#d8dee9',
+      accent: '#88c0d0',
+      border: '#4c566a88'
+    },
+    {
+      id: 'solarized-light',
+      light: true,
+      bg: '#fdf6e3',
+      card: '#eee8d5',
+      fg: '#586e75',
+      accent: '#268bd2'
+    },
+    {
+      id: 'solarized-dark',
+      light: false,
+      bg: '#002b36',
+      card: '#073642',
+      fg: '#93a1a1',
+      accent: '#2aa198'
+    },
+    {
+      id: 'custom-panel',
+      light: false,
+      bg: '#181818',
+      panelBg: '#2b3648',
+      fg: '#e2e8f0',
+      accent: '#38bdf8'
+    },
+    {
+      id: 'oled-neon',
+      light: false,
+      bg: '#000000',
+      card: '#080808',
+      fg: '#e5e7eb',
+      accent: '#00f5d4'
+    },
+    {
+      id: 'haze-mid-slate',
+      light: false,
+      bg: '#3b4252',
+      card: '#4c566a',
+      fg: '#e5e9f0',
+      accent: '#81a1c1'
+    },
+    {
+      id: 'dracula',
+      light: false,
+      bg: '#282a36',
+      card: '#44475a',
+      fg: '#f8f8f2',
+      accent: '#ff79c6'
+    },
+    {
+      id: 'gruvbox',
+      light: false,
+      bg: '#282828',
+      card: '#3c3836',
+      fg: '#ebdbb2',
+      accent: '#fabd2f'
+    },
+    {
+      id: 'catppuccin-latte',
+      light: true,
+      bg: '#eff1f5',
+      card: '#dce0e8',
+      fg: '#4c4f69',
+      accent: '#179299'
+    },
+    {
+      id: 'morandi-sage',
+      light: true,
+      bg: '#e8efe9',
+      card: '#d8e4da',
+      fg: '#2b3a2e',
+      accent: '#7fa987'
+    },
+    {
+      id: 'white-neon-yellow',
+      light: true,
+      bg: '#ffffff',
+      card: '#f3f4f6',
+      fg: '#111827',
+      accent: '#facc15'
+    },
+    {
+      id: 'vintage-crimson',
+      light: false,
+      bg: '#1a0d12',
+      card: '#2d161e',
+      fg: '#fce7f3',
+      accent: '#f43f5e'
+    }
   ];
 
   for (const th of themes14) {
@@ -1097,8 +1653,24 @@ test('Issue #350: universal solveContrastColor guarantees WCAG AA across 6 train
       mode: th.light ? 'light' : 'dark',
       accentDark: th.light ? null : th.accent,
       accentLight: th.light ? th.accent : null,
-      seedsDark: th.light ? {} : { background: th.bg, card: th.card || null, foreground: th.fg, primary: th.accent, border: th.border || null },
-      seedsLight: th.light ? { background: th.bg, card: th.card || null, foreground: th.fg, primary: th.accent, border: th.border || null } : {}
+      seedsDark: th.light
+        ? {}
+        : {
+            background: th.bg,
+            card: th.card || null,
+            foreground: th.fg,
+            primary: th.accent,
+            border: th.border || null
+          },
+      seedsLight: th.light
+        ? {
+            background: th.bg,
+            card: th.card || null,
+            foreground: th.fg,
+            primary: th.accent,
+            border: th.border || null
+          }
+        : {}
     });
     await sb.refreshHostAccentFromConfigBridge();
     sb.syncHostThemeSurfaceCssVars(th.light);
@@ -1111,25 +1683,53 @@ test('Issue #350: universal solveContrastColor guarantees WCAG AA across 6 train
     const surfaces = [bg, card, popover, rowBg].filter(Boolean);
     assert.ok(popover && rowBg, `${th.id} must emit --ag-panel-popover-bg and --ag-panel-row-bg`);
 
-    for (const tokenKey of ['--ag-host-fg', '--ag-host-fg-secondary', '--ag-host-fg-muted', '--ag-host-placeholder']) {
+    for (const tokenKey of [
+      '--ag-host-fg',
+      '--ag-host-fg-secondary',
+      '--ag-host-fg-muted',
+      '--ag-host-placeholder'
+    ]) {
       const color = hostStyle.get(tokenKey);
       assert.ok(color, `${th.id} missing ${tokenKey}`);
       for (const s of surfaces) {
-        assert.ok(sb.computeContrastRatio(color, s) >= 4.5, `${th.id} ${tokenKey} (${color}) on ${s} must be >= 4.5:1`);
+        assert.ok(
+          sb.computeContrastRatio(color, s) >= 4.5,
+          `${th.id} ${tokenKey} (${color}) on ${s} must be >= 4.5:1`
+        );
       }
     }
     const ctrlBorder = hostStyle.get('--ag-host-control-border');
     const accentBorder = hostStyle.get('--ag-host-accent-border');
     const accentSoft = hostStyle.get('--ag-host-accent-soft-bg');
     const accentOnSoft = hostStyle.get('--ag-host-accent-on-soft');
-    assert.ok(accentSoft && accentOnSoft && ctrlBorder && accentBorder, `${th.id} missing adaptive accent/control tokens`);
+    assert.ok(
+      accentSoft && accentOnSoft && ctrlBorder && accentBorder,
+      `${th.id} missing adaptive accent/control tokens`
+    );
     for (const s of surfaces) {
-      assert.ok(sb.computeContrastRatio(ctrlBorder, s) >= 3.0, `${th.id} control border on ${s} >= 3.0:1`);
-      assert.ok(sb.computeContrastRatio(accentBorder, s) >= 3.0, `${th.id} accent border on ${s} >= 3.0:1`);
+      assert.ok(
+        sb.computeContrastRatio(ctrlBorder, s) >= 3.0,
+        `${th.id} control border on ${s} >= 3.0:1`
+      );
+      assert.ok(
+        sb.computeContrastRatio(accentBorder, s) >= 3.0,
+        `${th.id} accent border on ${s} >= 3.0:1`
+      );
     }
-    assert.ok(sb.computeContrastRatio(accentOnSoft, accentSoft) >= 4.5, `${th.id} accentOnSoft on accentSoft >= 4.5:1`);
-    assert.equal(rootStyle.get('--ag-host-accent-soft-bg'), accentSoft, `${th.id} mirrors --ag-host-accent-soft-bg to documentElement`);
-    assert.equal(rootStyle.get('--ag-panel-popover-bg'), popover, `${th.id} mirrors --ag-panel-popover-bg to documentElement`);
+    assert.ok(
+      sb.computeContrastRatio(accentOnSoft, accentSoft) >= 4.5,
+      `${th.id} accentOnSoft on accentSoft >= 4.5:1`
+    );
+    assert.equal(
+      rootStyle.get('--ag-host-accent-soft-bg'),
+      accentSoft,
+      `${th.id} mirrors --ag-host-accent-soft-bg to documentElement`
+    );
+    assert.equal(
+      rootStyle.get('--ag-panel-popover-bg'),
+      popover,
+      `${th.id} mirrors --ag-panel-popover-bg to documentElement`
+    );
   }
   sb.setCustomColor('panelBg', '');
 });
@@ -1140,40 +1740,110 @@ test('Issue #350 follow-up: model-speed-compare, heatmap and usage-billing consu
   const hmSrc = fs.readFileSync(path.join(rootDir, 'src/renderer/heatmap.js'), 'utf8');
   const ubSrc = fs.readFileSync(path.join(rootDir, 'src/renderer/usage-billing-center.js'), 'utf8');
 
-  assert.doesNotMatch(spdSrc, /const STYLE_VERSION = '3\.1\.0';/, 'model-speed-compare STYLE_VERSION must be bumped');
-  assert.doesNotMatch(hmSrc, /const OM_PROFILE_HM_STYLE_VER = 'v1\.0\.72-custom-pickers-neutral-crosshair';/, 'heatmap OM_PROFILE_HM_STYLE_VER must be bumped');
+  assert.doesNotMatch(
+    spdSrc,
+    /const STYLE_VERSION = '3\.1\.0';/,
+    'model-speed-compare STYLE_VERSION must be bumped'
+  );
+  assert.doesNotMatch(
+    hmSrc,
+    /const OM_PROFILE_HM_STYLE_VER = 'v1\.0\.72-custom-pickers-neutral-crosshair';/,
+    'heatmap OM_PROFILE_HM_STYLE_VER must be bumped'
+  );
 
   assert.match(spdSrc, /\.ag-spd-floating-menu\s*\{[^}]*background:\s*var\(--ag-panel-popover-bg,/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\[data-theme="light"\]\s*\{[^}]*background:\s*var\(--ag-panel-popover-bg,/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-ts-check\s*\{[^}]*#047857/);
-  assert.match(spdSrc, /\.ag-spd-picker-search::placeholder\s*\{[^}]*color:\s*var\(--ag-host-placeholder,/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-picker-search::placeholder\s*\{[^}]*#575d6b/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-picker-head-hint,[\s\S]*?\{[^}]*#525866/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\s+\.ag-spd-picker-search:focus-visible\s*\{[^}]*border-color:\s*var\(--ag-host-fg,/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-picker-search:focus-visible\s*\{[^}]*border-color:\s*var\(--ag-host-fg,\s*#18181b\)/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\s+button\.ag-spd-picker-mini-btn:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ag-host-accent-border,/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\s+button\.ag-spd-tier-pill:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ag-host-accent-border,/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-tier-pill\[aria-pressed="true"\]\s*\{[^}]*border-color:\s*var\(--ag-host-accent-border,\s*#059669\)/);
-  assert.match(spdSrc, /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-tier-pill\.is-zero\[aria-pressed="true"\]\s*\{[^}]*color:\s*var\(--ag-host-accent-on-soft,\s*#065f46\)/);
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\[data-theme="light"\]\s*\{[^}]*background:\s*var\(--ag-panel-popover-bg,/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-ts-check\s*\{[^}]*#047857/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-picker-search::placeholder\s*\{[^}]*color:\s*var\(--ag-host-placeholder,/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-picker-search::placeholder\s*\{[^}]*#575d6b/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-picker-head-hint,[\s\S]*?\{[^}]*#525866/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\s+\.ag-spd-picker-search:focus-visible\s*\{[^}]*border-color:\s*var\(--ag-host-fg,/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-picker-search:focus-visible\s*\{[^}]*border-color:\s*var\(--ag-host-fg,\s*#18181b\)/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\s+button\.ag-spd-picker-mini-btn:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ag-host-accent-border,/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\s+button\.ag-spd-tier-pill:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ag-host-accent-border,/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-tier-pill\[aria-pressed="true"\]\s*\{[^}]*border-color:\s*var\(--ag-host-accent-border,\s*#059669\)/
+  );
+  assert.match(
+    spdSrc,
+    /\.ag-spd-floating-menu\[data-theme="light"\]\s+\.ag-spd-tier-pill\.is-zero\[aria-pressed="true"\]\s*\{[^}]*color:\s*var\(--ag-host-accent-on-soft,\s*#065f46\)/
+  );
   const pickerMiniBlock = spdSrc.match(/\.ag-spd-picker-mini-btn\s*\{[^}]*\}/)?.[0] || '';
   assert.ok(pickerMiniBlock, '.ag-spd-picker-mini-btn CSS block must exist');
-  assert.doesNotMatch(pickerMiniBlock, /opacity:\s*0\./, '.ag-spd-picker-mini-btn must not dim text with bare opacity');
+  assert.doesNotMatch(
+    pickerMiniBlock,
+    /opacity:\s*0\./,
+    '.ag-spd-picker-mini-btn must not dim text with bare opacity'
+  );
   const tierCountBlock = spdSrc.match(/\.ag-spd-tier-count\s*\{[^}]*\}/)?.[0] || '';
   assert.ok(tierCountBlock, '.ag-spd-tier-count CSS block must exist');
-  assert.doesNotMatch(tierCountBlock, /opacity:\s*0\./, '.ag-spd-tier-count must not dim text with bare opacity');
+  assert.doesNotMatch(
+    tierCountBlock,
+    /opacity:\s*0\./,
+    '.ag-spd-tier-count must not dim text with bare opacity'
+  );
 
   assert.match(hmSrc, /--om-hm-popover-bg:\s*var\(--ag-panel-popover-bg,\s*#18191D\)/);
   assert.match(hmSrc, /--om-hm-popover-bg:\s*var\(--ag-panel-popover-bg,\s*#ffffff\)/);
-  assert.match(hmSrc, /--om-hm-popover-item-hover:\s*color-mix\(in srgb,\s*var\(--ag-host-fg,\s*#ffffff\)\s*7%,\s*transparent\)/);
-  assert.match(hmSrc, /--om-hm-popover-item-active-bg:\s*color-mix\(in srgb,\s*var\(--ag-host-fg,\s*#ffffff\)\s*13%,\s*transparent\)/);
-  assert.match(hmSrc, /--om-hm-popover-item-active-border:\s*color-mix\(in srgb,\s*var\(--ag-host-control-border,/);
+  assert.match(
+    hmSrc,
+    /--om-hm-popover-item-hover:\s*color-mix\(in srgb,\s*var\(--ag-host-fg,\s*#ffffff\)\s*7%,\s*transparent\)/
+  );
+  assert.match(
+    hmSrc,
+    /--om-hm-popover-item-active-bg:\s*color-mix\(in srgb,\s*var\(--ag-host-fg,\s*#ffffff\)\s*13%,\s*transparent\)/
+  );
+  assert.match(
+    hmSrc,
+    /--om-hm-popover-item-active-border:\s*color-mix\(in srgb,\s*var\(--ag-host-control-border,/
+  );
   const subPillsBlock = hmSrc.match(/\.om-v-subbar-pills\s*\{[^}]*\}/)?.[0] || '';
   assert.ok(subPillsBlock, '.om-v-subbar-pills CSS block must exist');
-  assert.match(subPillsBlock, /border-radius:\s*999px/, '.om-v-subbar-pills must match adjacent .om-hm-ranges 999px capsule radius');
+  assert.match(
+    subPillsBlock,
+    /border-radius:\s*999px/,
+    '.om-v-subbar-pills must match adjacent .om-hm-ranges 999px capsule radius'
+  );
   const subBtnBlock = hmSrc.match(/\.om-v-subbar-btn\s*\{[^}]*\}/)?.[0] || '';
   assert.ok(subBtnBlock, '.om-v-subbar-btn CSS block must exist');
-  assert.match(subBtnBlock, /border-radius:\s*999px/, '.om-v-subbar-btn must match adjacent .om-hm-range-btn 999px radius');
-  assert.doesNotMatch(subBtnBlock, /opacity:\s*0\./, '.om-v-subbar-btn must use --om-hm-muted instead of bare opacity');
+  assert.match(
+    subBtnBlock,
+    /border-radius:\s*999px/,
+    '.om-v-subbar-btn must match adjacent .om-hm-range-btn 999px radius'
+  );
+  assert.doesNotMatch(
+    subBtnBlock,
+    /opacity:\s*0\./,
+    '.om-v-subbar-btn must use --om-hm-muted instead of bare opacity'
+  );
 
   assert.match(ubSrc, /--menu:var\(--ag-panel-popover-bg,#252528\)/);
   assert.match(ubSrc, /--menu:var\(--ag-panel-popover-bg,#FFFFFF\)/);
@@ -1181,5 +1851,8 @@ test('Issue #350 follow-up: model-speed-compare, heatmap and usage-billing consu
   assert.match(ubSrc, /--menu-hover:var\(--ag-panel-row-bg,/);
   assert.match(ubSrc, /--hover:rgba\(255,255,255,\.06\)/);
   assert.match(ubSrc, /\.ub \.dd-opt:hover\s*\{background:var\(--menu-hover\)\}/);
-  assert.match(ubSrc, /\.ub \.dd-opt:focus-visible\s*\{outline:none;background:var\(--menu-hover\)\}/);
+  assert.match(
+    ubSrc,
+    /\.ub \.dd-opt:focus-visible\s*\{outline:none;background:var\(--menu-hover\)\}/
+  );
 });
