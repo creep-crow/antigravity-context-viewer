@@ -2046,3 +2046,207 @@ test('19. 大体积 transcript 追加增量读取：冷扫后热扫 0 字节、�
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Test 20: same-prefix same-length edits, atomic replacement, and in-place rewrites invalidate incremental transcript cache while retaining append fast path', () => {
+  cliMonitor.clearCliMonitorScanCacheForTest();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-same-prefix-'));
+  try {
+    const cliDir = path.join(tmpDir, 'ag-cli');
+    const agDir = path.join(tmpDir, 'ag');
+    const stateDir = path.join(tmpDir, 'state');
+    const sid = '88888888-8888-4888-8888-888888888888';
+    const logsDir = path.join(cliDir, 'brain', sid, '.system_generated', 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+    fs.mkdirSync(agDir, { recursive: true });
+    fs.mkdirSync(stateDir, { recursive: true });
+
+    const baseMs = Date.UTC(2026, 11, 25, 11, 0, 0);
+    const tPath = path.join(logsDir, 'transcript.jsonl');
+    const sharedPrefixUserLine = JSON.stringify({
+      step_index: 0,
+      type: 'USER_INPUT',
+      created_at: new Date(baseMs).toISOString(),
+      content: `Shared prefix longer than 256 bytes: ${'p'.repeat(320)}`
+    });
+    const turn1Line = JSON.stringify({
+      step_index: 1,
+      type: 'MODEL_RESPONSE',
+      model: 'claude-sonnet-4-6',
+      created_at: new Date(baseMs + 1000).toISOString(),
+      usage: { input_tokens: 8000, output_tokens: 1000 }
+    });
+    const turn2Original = JSON.stringify({
+      step_index: 2,
+      type: 'MODEL_RESPONSE',
+      model: 'claude-sonnet-4-6',
+      created_at: new Date(baseMs + 2000).toISOString(),
+      usage: { input_tokens: 1800, output_tokens: 200 }
+    });
+    const turn2EditedSameLen = JSON.stringify({
+      step_index: 2,
+      type: 'MODEL_RESPONSE',
+      model: 'claude-sonnet-4-6',
+      created_at: new Date(baseMs + 2000).toISOString(),
+      usage: { input_tokens: 4800, output_tokens: 200 }
+    });
+    const turn3Line = JSON.stringify({
+      step_index: 3,
+      type: 'MODEL_RESPONSE',
+      model: 'claude-sonnet-4-6',
+      created_at: new Date(baseMs + 3000).toISOString(),
+      usage: { input_tokens: 2700, output_tokens: 300 }
+    });
+
+    const originalContent = [sharedPrefixUserLine, turn1Line, turn2Original].join('\n') + '\n';
+    const editedSameLenContent =
+      [sharedPrefixUserLine, turn1Line, turn2EditedSameLen].join('\n') + '\n';
+    const replacedExpandedContent =
+      [sharedPrefixUserLine, turn1Line, turn2EditedSameLen, turn3Line].join('\n') + '\n';
+
+    assert.equal(
+      Buffer.byteLength(editedSameLenContent, 'utf8'),
+      Buffer.byteLength(originalContent, 'utf8'),
+      'edited fixture must have identical byte length'
+    );
+    assert.equal(
+      originalContent.slice(0, 256),
+      editedSameLenContent.slice(0, 256),
+      'first 256 bytes must be identical'
+    );
+
+    // 1. Baseline 9000 + 2000 = 11000
+    fs.writeFileSync(tPath, originalContent, 'utf8');
+    const tBaseSec = Math.floor(baseMs / 1000);
+    fs.utimesSync(tPath, tBaseSec, tBaseSec);
+    const scanInitial = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 10000
+    });
+    assert.equal(scanInitial.sessions.find((s) => s.sessionId === sid).sessionTotalTokens, 11000);
+
+    // 2. Same-length in-place edit (9000 + 5000 = 14000) with advanced mtime -> must NOT stay at 11000
+    fs.writeFileSync(tPath, editedSameLenContent, 'utf8');
+    fs.utimesSync(tPath, tBaseSec + 5, tBaseSec + 5);
+    const scanSameLenWarm = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 20000
+    });
+    assert.equal(
+      scanSameLenWarm.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+      14000,
+      'warm scan must reflect same-length in-place edit'
+    );
+
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    const scanSameLenCold = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 21000
+    });
+    assert.equal(
+      scanSameLenCold.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+      14000
+    );
+
+    // 3. Atomic replacement under same prefix with growth: 9000 + 2000 -> atomic replace with 9000 + 5000 + 3000 = 17000
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.writeFileSync(tPath, originalContent, 'utf8');
+    fs.utimesSync(tPath, tBaseSec + 10, tBaseSec + 10);
+    const scanBeforeAtomic = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 30000
+    });
+    assert.equal(
+      scanBeforeAtomic.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+      11000
+    );
+
+    const atomicTmpPath = `${tPath}.atomic.tmp`;
+    fs.writeFileSync(atomicTmpPath, replacedExpandedContent, 'utf8');
+    fs.utimesSync(atomicTmpPath, tBaseSec + 15, tBaseSec + 15);
+    fs.renameSync(atomicTmpPath, tPath);
+
+    const scanAtomicWarm = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 35000
+    });
+    assert.equal(
+      scanAtomicWarm.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+      17000,
+      'warm scan must invalidate on atomic replacement and return 17000'
+    );
+
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    const scanAtomicCold = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 36000
+    });
+    assert.equal(
+      scanAtomicCold.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+      17000
+    );
+
+    // 4. Same-inode in-place rewrite with growth under same prefix -> boundary continuity check catches it
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.writeFileSync(tPath, originalContent, 'utf8');
+    fs.utimesSync(tPath, tBaseSec + 20, tBaseSec + 20);
+    const scanBeforeInPlaceGrow = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 40000
+    });
+    assert.equal(
+      scanBeforeInPlaceGrow.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+      11000
+    );
+
+    fs.writeFileSync(tPath, replacedExpandedContent, 'utf8');
+    fs.utimesSync(tPath, tBaseSec + 25, tBaseSec + 25);
+    const scanInPlaceGrowWarm = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 45000
+    });
+    assert.equal(
+      scanInPlaceGrowWarm.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+      17000,
+      'warm scan must detect boundary mismatch on same-inode growing rewrite'
+    );
+
+    // 5. Append fast path still works after boundary verification
+    const turn4Payload =
+      JSON.stringify({
+        step_index: 4,
+        type: 'MODEL_RESPONSE',
+        model: 'claude-sonnet-4-6',
+        created_at: new Date(baseMs + 46000).toISOString(),
+        usage: { input_tokens: 900, output_tokens: 100 }
+      }) + '\n';
+    fs.appendFileSync(tPath, turn4Payload, 'utf8');
+    fs.utimesSync(tPath, tBaseSec + 30, tBaseSec + 30);
+    const scanAppended = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: baseMs + 50000
+    });
+    assert.equal(scanAppended.sessions.find((s) => s.sessionId === sid).sessionTotalTokens, 18000);
+    assert.equal(scanAppended.sessions.find((s) => s.sessionId === sid).requestCount, 4);
+  } finally {
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -9971,6 +9971,11 @@ test('reauthorization during loadCodeAssist after mocked token refresh discards 
       assert.equal(refreshRes.ok, false);
       assert.equal(refreshRes.status, 'stale_discarded');
       assert.equal(refreshRes.reason, 'stale_auth_discarded');
+      assert.equal(
+        mgr.getAccountRefreshStatus(emailA).state,
+        'stale_discarded',
+        `${mode}: terminal refresh status must not stay refreshing`
+      );
 
       const accAfter = mgr.loadStore().accounts[emailA];
       assert.equal(accAfter.credential.accessToken, 'tok-fresh-reauth');
@@ -9991,5 +9996,98 @@ test('reauthorization during loadCodeAssist after mocked token refresh discards 
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  }
+});
+
+test('授权失效回归：活跃账号 accessToken 尚有 2h 有效期，loadCodeAssist 返回 401 且强制刷新返回 HTTP 400 invalid_grant 应返回 error/authInvalid:true/HTTP 400 且终态为 error', async () => {
+  const tmpDir = makeTempDir('acm-real-invalid-grant-');
+  const emailA = 'invalid-grant@example.com';
+  const t0 = Date.now();
+  const twoHoursAheadIso = new Date(t0 + 2 * 3600000).toISOString();
+  let lcaCalls = 0;
+  let tokenRefreshCalls = 0;
+
+  try {
+    const mgr = accountsMod.createAccountsManager({
+      stateDir: tmpDir,
+      directBackupAccountQuotaQueryEnabled: true,
+      oauthClientId: 'test-oauth-client-id',
+      oauthClientSecret: 'test-oauth-client-secret',
+      fetch: async (url) => {
+        const u = String(url);
+        if (u.includes('loadCodeAssist')) {
+          lcaCalls += 1;
+          return {
+            ok: false,
+            status: 401,
+            text: async () =>
+              JSON.stringify({
+                error: { code: 401, message: 'UNAUTHENTICATED', status: 'UNAUTHENTICATED' }
+              }),
+            headers: { get: () => null }
+          };
+        }
+        if (u.includes('oauth2.googleapis.com/token')) {
+          tokenRefreshCalls += 1;
+          return {
+            ok: false,
+            status: 400,
+            text: async () =>
+              JSON.stringify({
+                error: 'invalid_grant',
+                error_description: 'Token has been expired or revoked.'
+              }),
+            headers: { get: () => null }
+          };
+        }
+        throw new Error(`Unexpected mock fetch URL: ${u}`);
+      }
+    });
+
+    mgr.addAccountWithCredential({
+      email: emailA,
+      accessToken: 'tok-valid-2h',
+      refreshToken: 'ref-revoked',
+      expiresAt: twoHoursAheadIso
+    });
+    const stInit = mgr.loadStore();
+    stInit.activeAccountEmail = emailA;
+    mgr.saveStore(stInit);
+
+    const refreshRes = await mgr.refreshAccountQuota(emailA, {
+      force: true,
+      manual: true,
+      nowMs: t0 + 1000,
+      directBackupAccountQuotaQueryEnabled: true,
+      fetchActiveHostSnapshot: async () => ({ ok: false, error: 'transient' })
+    });
+
+    assert.equal(lcaCalls, 1, 'loadCodeAssist should have been called once');
+    assert.ok(tokenRefreshCalls >= 1, 'forced OAuth refresh should have been attempted');
+    assert.equal(refreshRes.ok, false);
+    assert.equal(refreshRes.status, 'error');
+    assert.equal(refreshRes.authInvalid, true);
+    assert.equal(refreshRes.httpStatus, 400);
+    assert.ok(
+      typeof refreshRes.error === 'string' && refreshRes.error.length > 0,
+      'error message must be populated'
+    );
+    assert.equal(refreshRes.diagnostics?.httpStatus, 400);
+
+    const statusAfter = mgr.getAccountRefreshStatus(emailA);
+    assert.equal(
+      statusAfter.state,
+      'error',
+      'terminal refresh status must be error, not refreshing'
+    );
+    assert.equal(statusAfter.reason, 'auth_invalid');
+
+    const accAfter = mgr.loadStore().accounts[emailA];
+    assert.equal(accAfter.authInvalid, true);
+    assert.ok(accAfter.authError && accAfter.authError.length > 0);
+    assert.ok(accAfter.lastQuotaError && accAfter.lastQuotaError.length > 0);
+    assert.equal(accAfter.lastQuotaErrorMeta?.httpStatus, 400);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
