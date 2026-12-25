@@ -791,91 +791,21 @@
     return true;
   }
 
-  const TP_TOOL_CARD_TESTID_RE = /(?:ask|question|elicitation|approval|permission|tool-call)/i;
-  const TP_TOOL_CARD_ACTION_BTN_RE = /^(?:\u8df3\u8fc7|\u7ee7\u7eed|\u63d0\u4ea4|\u53d6\u6d88|Skip|Continue|Submit|Dismiss|Cancel|Next|Back|Previous)(?:\s*[↵↩⏎→←])?$/i;
-  const TP_MAIN_COMPOSER_CHROME_RE = /\b(?:Orchestrator|Gemini|Claude|GPT|Planning|Fast|Auto)\b/i;
+  function getComposerDomHeuristics() {
+    try {
+      if (rootScope && rootScope.__AGComposerDomHeuristics) return rootScope.__AGComposerDomHeuristics;
+      if (typeof globalThis !== 'undefined' && globalThis.__AGComposerDomHeuristics) return globalThis.__AGComposerDomHeuristics;
+      if (typeof require === 'function') return require('./composer-dom-heuristics.js');
+    } catch { }
+    return null;
+  }
 
   function hasMainComposerToolbarChrome(container) {
-    if (!container || typeof container.querySelectorAll !== 'function') return false;
-    try {
-      const btns = Array.from(container.querySelectorAll('button') || []);
-      let modelHits = 0;
-      for (const b of btns) {
-        const tid = String(b.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        const aria = String(b.getAttribute?.('aria-label') || '').trim();
-        if (
-          tid === 'send-button'
-          || tid.includes('model')
-          || tid.includes('mode-selector')
-          || /send|\u53d1\u9001|\u767c\u9001/i.test(aria)
-        ) {
-          return true;
-        }
-        const txt = String(b.textContent || '').trim();
-        if (txt && TP_MAIN_COMPOSER_CHROME_RE.test(txt)) {
-          modelHits += 1;
-          if (modelHits >= 2) return true;
-        }
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.hasMainComposerToolbarChrome?.(container));
   }
 
   function isInlineConversationToolCardInput(node) {
-    if (!node || node.nodeType !== 1) return false;
-    try {
-      const ownerDoc = node.ownerDocument || (typeof document !== 'undefined' ? document : null);
-      let scan = node;
-      let depth = 0;
-      while (scan && scan.nodeType === 1 && depth < 14) {
-        const tid = String(scan.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (tid === 'conversation-view' || scan === ownerDoc?.body || scan === ownerDoc?.documentElement) break;
-        if (
-          tid === 'agent-response'
-          || tid === 'assistant-message'
-          || tid === 'user-message'
-          || tid === 'user-input-step'
-          || (tid && tid !== 'side-question-tab-conversation' && TP_TOOL_CARD_TESTID_RE.test(tid))
-          || scan.getAttribute?.('data-turn-index') !== null
-          || scan.getAttribute?.('data-message-id') !== null
-          || scan.getAttribute?.('data-bubble-side') !== null
-          || scan.getAttribute?.('data-message-author-role') !== null
-        ) {
-          return true;
-        }
-        scan = scan.parentElement;
-        depth += 1;
-      }
-
-      let cur = node;
-      let hops = 0;
-      while (cur && cur.nodeType === 1 && hops < 8) {
-        if (cur === ownerDoc?.body || cur === ownerDoc?.documentElement) break;
-        const curTid = String(cur.getAttribute?.('data-testid') || '').trim().toLowerCase();
-        if (curTid === 'conversation-view' || curTid === 'autoscroll-viewport' || curTid === 'side-question-tab-conversation') break;
-        if (!hasMainComposerToolbarChrome(cur) && typeof cur.querySelectorAll === 'function') {
-          const choiceInputs = cur.querySelectorAll('[role="radio"], [role="checkbox"], input[type="radio"], input[type="checkbox"]');
-          if (choiceInputs && choiceInputs.length >= 2) return true;
-          const btns = Array.from(cur.querySelectorAll('button') || []);
-          const hasQaActionBtn = btns.some(b => TP_TOOL_CARD_ACTION_BTN_RE.test(String(b.textContent || '').replace(/\s+/g, ' ').trim()));
-          if (hasQaActionBtn) {
-            if (choiceInputs && choiceInputs.length >= 1) return true;
-            if (cur.querySelector?.('[role="radiogroup"], [role="option"], [data-option-index]')) return true;
-            const badgeEls = Array.from(cur.querySelectorAll('span, div, button') || []);
-            const numberedBadges = new Set();
-            for (const el of badgeEls) {
-              if (el.children && el.children.length > 0) continue;
-              const txt = String(el.textContent || '').trim();
-              if (/^[1-9]$/.test(txt)) numberedBadges.add(txt);
-            }
-            if (numberedBadges.size >= 2) return true;
-          }
-        }
-        cur = cur.parentElement;
-        hops += 1;
-      }
-    } catch { }
-    return false;
+    return Boolean(getComposerDomHeuristics()?.isInlineConversationToolCardInput?.(node, { excludeSideQuestionTab: true }));
   }
 
   const TP_BLOCKING_DOC_ATTRS = Object.freeze([

@@ -1219,3 +1219,176 @@ test('AutoGuard preserves symlinkBlocked errorKey on archive links and restores 
   assert.equal(restoreAutoGuard({ ...mbOpts, force: true }).ok, true);
   assert.equal(fs.existsSync(mbScript), false);
 });
+
+test('auto_guard_hook blocks symlink workspace escapes, dangling links, cyclic links, and sensitive-path aliases while allowing internal symlinks', (t) => {
+  const env = makeTempEnv();
+  t.after(() => cleanupTempEnv(env.root));
+
+  const wsDir = path.join(env.root, 'workspace');
+  const outsideDir = path.join(env.root, 'outside');
+  fs.mkdirSync(path.join(wsDir, 'sub'), { recursive: true });
+  fs.mkdirSync(outsideDir, { recursive: true });
+
+  const insideFile = path.join(wsDir, 'sub', 'inside.txt');
+  const insideEnv = path.join(wsDir, '.env');
+  const outsideFile = path.join(outsideDir, 'canary.txt');
+  const outsideEnv = path.join(outsideDir, '.env');
+  fs.writeFileSync(insideFile, 'inside\n', 'utf8');
+  fs.writeFileSync(insideEnv, 'SECRET=1\n', 'utf8');
+  fs.writeFileSync(outsideFile, 'outside\n', 'utf8');
+  fs.writeFileSync(outsideEnv, 'OUTSIDE_SECRET=1\n', 'utf8');
+
+  const dirLinkType = process.platform === 'win32' ? 'junction' : 'dir';
+  const fileLinkOut = path.join(wsDir, 'link_out.txt');
+  const dirLinkOut = path.join(wsDir, 'dir_link');
+  const danglingOut = path.join(wsDir, 'dangling_out.txt');
+  const danglingRelOut = path.join(wsDir, 'sub', 'dangling_rel.txt');
+  const aliasOutsideEnv = path.join(wsDir, 'notes.txt');
+  const aliasInsideEnv = path.join(wsDir, 'app_config.txt');
+  const aliasDanglingEnv = path.join(wsDir, 'future_config.txt');
+  const internalLink = path.join(wsDir, 'internal_link.txt');
+  const loopA = path.join(wsDir, 'loop_a');
+  const loopB = path.join(wsDir, 'loop_b');
+  const linkedWsRoot = path.join(env.root, 'ws_alias');
+
+  fs.symlinkSync(outsideFile, fileLinkOut);
+  fs.symlinkSync(outsideDir, dirLinkOut, dirLinkType);
+  fs.symlinkSync(path.join(outsideDir, 'does_not_exist.txt'), danglingOut);
+  fs.symlinkSync(path.join('..', '..', 'outside', 'rel_missing.txt'), danglingRelOut);
+  fs.symlinkSync(outsideEnv, aliasOutsideEnv);
+  fs.symlinkSync(insideEnv, aliasInsideEnv);
+  fs.symlinkSync(path.join(wsDir, 'nested', '.env'), aliasDanglingEnv);
+  fs.symlinkSync(insideFile, internalLink);
+  fs.symlinkSync(loopB, loopA);
+  fs.symlinkSync(loopA, loopB);
+  fs.symlinkSync(wsDir, linkedWsRoot, dirLinkType);
+
+  const strictCfg = { enabled: true, mode: 'strict_auto', protectOutsideWorkspace: true };
+
+  // 1. File symlink pointing outside workspace -> blocked
+  assert.equal(isPathInsideWorkspaces(fileLinkOut, [wsDir]), false);
+  const resFileLink = evaluateToolCallPure(
+    { toolCall: { name: 'write_to_file', args: { TargetFile: fileLinkOut } }, workspacePaths: [wsDir] },
+    strictCfg
+  );
+  assert.equal(resFileLink.decision, 'force_ask');
+  assert.equal(resFileLink.source, 'outside_workspace');
+
+  // 2. Symlinked directory targeting a new non-existent outside file -> blocked
+  const newViaDirLink = path.join(dirLinkOut, 'new_outside.txt');
+  assert.equal(isPathInsideWorkspaces(newViaDirLink, [wsDir]), false);
+  const resDirLink = evaluateToolCallPure(
+    { toolCall: { name: 'write_to_file', args: { TargetFile: newViaDirLink } }, workspacePaths: [wsDir] },
+    strictCfg
+  );
+  assert.equal(resDirLink.decision, 'force_ask');
+  assert.equal(resDirLink.source, 'outside_workspace');
+
+  // 3. Dangling symlinks pointing outside workspace (absolute & relative) -> blocked
+  for (const danglingTarget of [danglingOut, danglingRelOut]) {
+    assert.equal(isPathInsideWorkspaces(danglingTarget, [wsDir]), false);
+    const resDangling = evaluateToolCallPure(
+      { toolCall: { name: 'write_to_file', args: { TargetFile: danglingTarget } }, workspacePaths: [wsDir] },
+      strictCfg
+    );
+    assert.equal(resDangling.decision, 'force_ask');
+    assert.equal(resDangling.source, 'outside_workspace');
+  }
+
+  // 4. Symlinks aliasing sensitive .env files (outside, inside, and dangling) -> caught by ask-sensitive-paths
+  for (const sensitiveAlias of [aliasOutsideEnv, aliasInsideEnv, aliasDanglingEnv]) {
+    const resAlias = evaluateToolCallPure(
+      { toolCall: { name: 'write_to_file', args: { TargetFile: sensitiveAlias } }, workspacePaths: [wsDir] },
+      strictCfg
+    );
+    assert.equal(resAlias.decision, 'force_ask');
+    assert.equal(resAlias.source, 'ask_rule');
+  }
+
+  // 5. Custom denyRules also evaluate against canonical resolved path
+  const resDenyAlias = evaluateToolCallPure(
+    { toolCall: { name: 'write_to_file', args: { TargetFile: fileLinkOut } }, workspacePaths: [wsDir] },
+    {
+      ...strictCfg,
+      denyRules: [{ id: 'deny-canary', label: 'Block canary', pattern: 'canary\\.txt$', enabled: true }]
+    }
+  );
+  assert.equal(resDenyAlias.decision, 'deny');
+  assert.equal(resDenyAlias.source, 'deny_rule');
+
+  // 6. Cyclic symlink (ELOOP) -> fails closed
+  assert.equal(isPathInsideWorkspaces(loopA, [wsDir]), false);
+  const resLoop = evaluateToolCallPure(
+    { toolCall: { name: 'write_to_file', args: { TargetFile: loopA } }, workspacePaths: [wsDir] },
+    strictCfg
+  );
+  assert.equal(resLoop.decision, 'force_ask');
+
+  // 7. Legitimate internal symlink, new file in real workspace dir, and symlinked workspace root -> auto_approve
+  assert.equal(isPathInsideWorkspaces(internalLink, [wsDir]), true);
+  const resInternal = evaluateToolCallPure(
+    { toolCall: { name: 'write_to_file', args: { TargetFile: internalLink } }, workspacePaths: [wsDir] },
+    strictCfg
+  );
+  assert.equal(resInternal.decision, 'auto_approve');
+
+  const newInsideFile = path.join(wsDir, 'nested-new', 'inside.txt');
+  assert.equal(isPathInsideWorkspaces(newInsideFile, [wsDir]), true);
+  const resNewInside = evaluateToolCallPure(
+    { toolCall: { name: 'write_to_file', args: { TargetFile: newInsideFile } }, workspacePaths: [wsDir] },
+    strictCfg
+  );
+  assert.equal(resNewInside.decision, 'auto_approve');
+
+  const viaLinkedWs = path.join(linkedWsRoot, 'sub', 'inside.txt');
+  assert.equal(isPathInsideWorkspaces(viaLinkedWs, [linkedWsRoot]), true);
+  const resLinkedWs = evaluateToolCallPure(
+    { toolCall: { name: 'write_to_file', args: { TargetFile: viaLinkedWs } }, workspacePaths: [linkedWsRoot] },
+    strictCfg
+  );
+  assert.equal(resLinkedWs.decision, 'auto_approve');
+});
+
+test('auto_guard_hook CLI enforces strict_auto realpath checks for symlinks and regular workspace files', (t) => {
+  const env = makeTempEnv();
+  t.after(() => cleanupTempEnv(env.root));
+
+  const wsDir = path.join(env.root, 'ws');
+  const outsideDir = path.join(env.root, 'outside');
+  fs.mkdirSync(env.stateDir, { recursive: true });
+  fs.mkdirSync(wsDir, { recursive: true });
+  fs.mkdirSync(outsideDir, { recursive: true });
+
+  fs.writeFileSync(path.join(env.stateDir, 'modules.json'), JSON.stringify({
+    schemaVersion: '0.8.8',
+    modules: { autoguard: { enabled: true, mode: 'strict_auto', protectOutsideWorkspace: true } }
+  }), 'utf8');
+
+  fs.writeFileSync(path.join(outsideDir, 'canary.txt'), 'canary\n', 'utf8');
+  fs.writeFileSync(path.join(outsideDir, '.env'), 'TOKEN=secret\n', 'utf8');
+  fs.writeFileSync(path.join(wsDir, 'inside.txt'), 'ok\n', 'utf8');
+
+  const dirLinkType = process.platform === 'win32' ? 'junction' : 'dir';
+  fs.symlinkSync(path.join(outsideDir, 'canary.txt'), path.join(wsDir, 'link_out.txt'));
+  fs.symlinkSync(outsideDir, path.join(wsDir, 'dir_link'), dirLinkType);
+  fs.symlinkSync(path.join(outsideDir, '.env'), path.join(wsDir, 'notes.txt'));
+
+  const hookPath = path.join(__dirname, '..', 'autoguard', SCRIPT_FILENAME);
+  const runHook = (targetFile) => {
+    const out = execFileSync(process.execPath, [hookPath], {
+      input: JSON.stringify({
+        toolCall: { name: 'write_to_file', args: { TargetFile: targetFile } },
+        workspacePaths: [wsDir]
+      }),
+      env: { ...process.env, AG_METER_STATE_DIR: env.stateDir },
+      encoding: 'utf8'
+    });
+    return JSON.parse(out);
+  };
+
+  assert.equal(runHook(path.join(wsDir, 'link_out.txt')).decision, 'force_ask');
+  assert.equal(runHook(path.join(wsDir, 'dir_link', 'new.txt')).decision, 'force_ask');
+  assert.equal(runHook(path.join(wsDir, 'notes.txt')).decision, 'force_ask');
+  assert.equal(runHook(path.join(wsDir, 'inside.txt')).decision, 'auto_approve');
+});
+

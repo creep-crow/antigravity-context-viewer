@@ -560,8 +560,9 @@ test('install script exposes recordCalls in preload and includes local-api in bu
   const fs = require('fs');
   const path = require('path');
   const installSrc = [fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '..', 'lib', 'modular-installer.js'), 'utf8')].join('\n');
+  const { INSTALL_ADDITIONS } = require(path.join(__dirname, '..', 'lib', 'runtime-manifest.js'));
   assert.ok(installSrc.includes('recordCalls: (calls) => electron_1.ipcRenderer.invoke("context-meter:record-calls", calls)'));
-  assert.ok(installSrc.includes("'local-api.js'"));
+  assert.ok(INSTALL_ADDITIONS.includes('local-api.js'));
 });
 
 test('calculateReferenceModelCost: Gemini 3.8 Flash 2026-11-08 fixture matches $211.64 and enforces cache discount', () => {
