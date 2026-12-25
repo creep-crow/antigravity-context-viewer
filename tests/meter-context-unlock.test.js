@@ -354,8 +354,8 @@ test('runtime context unlock preserves host ASAR module resolution', () => {
   const { execFileSync } = require('node:child_process');
   const script = "const before=process.noAsar;require('./lib/meter-context-unlock');require('./lib/asar-engine');require('node:assert/strict').equal(process.noAsar,before)";
   execFileSync(process.execPath, ['-e', script], { cwd: path.resolve(__dirname, '..') });
-  const installer=fs.readFileSync(path.join(__dirname,'..', 'lib', 'install.js'),'utf8');
-  assert.match(installer.slice(installer.indexOf('const additions = [')), /'asar-engine\.js'/);
+  const { INSTALL_ADDITIONS } = require('../lib/runtime-manifest');
+  assert.equal(INSTALL_ADDITIONS.includes('asar-engine.js'), true);
 });
 
 test('旧二进制清理机制：准确匹配 .old_*、保留无关文件与回滚保护', () => {

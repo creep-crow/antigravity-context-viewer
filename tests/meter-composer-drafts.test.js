@@ -503,6 +503,7 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
   }
 
   const rootDir = path.resolve(__dirname, '..');
+  const heuristicsJs = fs.readFileSync(path.join(rootDir, 'src', 'renderer', 'composer-dom-heuristics.js'), 'utf8');
   const draftsJs = fs.readFileSync(path.join(rootDir, 'src', 'renderer', 'composer-drafts.js'), 'utf8');
 
   const html = `<!DOCTYPE html>
@@ -520,6 +521,7 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
 <div class="surface-composer">
   <div id="lex-editor" data-lexical-editor="true" contenteditable="true" role="textbox"></div>
 </div>
+<script src="/composer-dom-heuristics.js"></script>
 <script src="/composer-drafts.js"></script>
 <script>
   const editor = document.getElementById('lex-editor');
@@ -555,6 +557,11 @@ test('5. 真实 Chromium CDP：Lexical 受控输入框合成 paste 恢复、预�
 </html>`;
 
   const server = http.createServer((req, res) => {
+    if (req.url === '/composer-dom-heuristics.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(heuristicsJs);
+      return;
+    }
     if (req.url === '/composer-drafts.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(draftsJs);
@@ -1347,7 +1354,7 @@ test('9. 真实 Chromium 联动：composer-drafts + typing-predictor + next-prom
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-compat-'));
   try {
     const file = path.join(tmp, 'compat.html');
-    const scripts = ['next-prompt', 'typing-prediction-fx', 'typing-predictor', 'composer-drafts']
+    const scripts = ['composer-dom-heuristics', 'next-prompt', 'typing-prediction-fx', 'typing-predictor', 'composer-drafts']
       .map((name) => pathToFileURL(path.resolve(__dirname, '../src/renderer', name + '.js')).href)
       .map((url) => `<script src="${url}"></script>`)
       .join('\n');
@@ -1494,6 +1501,7 @@ test('10. 真实 Chromium 深度边界：首帧挂载同步 #350 主题、跨明
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-drafts-edge-'));
   try {
     const file = path.join(tmp, 'edge.html');
+    const cdhUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-dom-heuristics.js')).href;
     const tpUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/typing-predictor.js')).href;
     const cdUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-drafts.js')).href;
     fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">
@@ -1511,6 +1519,7 @@ test('10. 真实 Chromium 深度边界：首帧挂载同步 #350 主题、跨明
         <div id="ed2" contenteditable="true" data-lexical-editor="true" role="combobox" style="height:40px"></div>
         <button id="mic2" aria-label="Dictate">mic2</button>
       </div>
+      <script src="${cdhUrl}"></script>
       <script src="${tpUrl}"></script>
       <script src="${cdUrl}"></script>
       <script>
@@ -1685,6 +1694,7 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
   ].find((file) => file && fs.existsSync(file));
   assert.ok(browser, '需要系统 Chromium/Edge 执行真实浏览器验证');
 
+  const cdhUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-dom-heuristics.js')).href;
   const draftsUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/composer-drafts.js')).href;
   const htmlFile = path.join(tmpDir, 'r4-pr2.html');
   fs.writeFileSync(htmlFile, `<!doctype html><meta charset="utf-8"><style>
@@ -1704,6 +1714,7 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
     </div>
     <div id="composer-status-bar">status</div>
   </div>
+  <script src="${cdhUrl}"></script>
   <script src="${draftsUrl}"></script>
   <script>
     (async () => {
