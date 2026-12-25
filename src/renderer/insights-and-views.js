@@ -13604,6 +13604,9 @@
         pendingHiddenTasks.layout = true;
         return;
       }
+      if (pendingHiddenSync) {
+        scheduleHiddenResumeFlush();
+      }
       if (pageCtrl.getState().active && pageEl) {
         try { ensureOverlayHostPosition(pageEl); } catch { }
       }
@@ -13657,6 +13660,20 @@
       }
     }
 
+    function scheduleHiddenResumeFlush() {
+      if (disposed || isDocumentHidden() || !pendingHiddenSync || hiddenResumeRafId) return;
+      if (typeof win?.requestAnimationFrame === 'function') {
+        hiddenResumeRafId = win.requestAnimationFrame(flushHiddenSync);
+      } else {
+        flushHiddenSync();
+      }
+    }
+
+    const onWindowFocus = () => {
+      if (disposed || isDocumentHidden() || !pendingHiddenSync) return;
+      scheduleHiddenResumeFlush();
+    };
+
     const onDocumentVisibilityChange = () => {
       if (disposed) return;
       if (isDocumentHidden()) {
@@ -13673,12 +13690,7 @@
         }
         return;
       }
-      if (!pendingHiddenSync || hiddenResumeRafId) return;
-      if (typeof win?.requestAnimationFrame === 'function') {
-        hiddenResumeRafId = win.requestAnimationFrame(flushHiddenSync);
-      } else {
-        flushHiddenSync();
-      }
+      scheduleHiddenResumeFlush();
     };
 
     const onHeatThresholdChangeEvent = (ev) => {
@@ -13711,6 +13723,7 @@
       doc?.addEventListener?.('keydown', onKeyDown);
       doc?.addEventListener?.('pointerdown', onSashPointerDown, true);
       win?.addEventListener?.('resize', onWindowResize);
+      win?.addEventListener?.('focus', onWindowFocus);
       win?.addEventListener?.('ag-open-profile-home', onOpenProfileHomeEvent);
       win?.addEventListener?.('ag-host-theme-palette-change', onHostThemePaletteChange);
       win?.addEventListener?.('ag-open-context-details', onOpenContextDetailsEvent);
@@ -14140,6 +14153,7 @@
         doc?.removeEventListener?.('keydown', onKeyDown);
         doc?.removeEventListener?.('pointerdown', onSashPointerDown, true);
         win?.removeEventListener?.('resize', onWindowResize);
+        win?.removeEventListener?.('focus', onWindowFocus);
         win?.removeEventListener?.('ag-open-profile-home', onOpenProfileHomeEvent);
         win?.removeEventListener?.('ag-host-theme-palette-change', onHostThemePaletteChange);
         win?.removeEventListener?.('ag-open-context-details', onOpenContextDetailsEvent);

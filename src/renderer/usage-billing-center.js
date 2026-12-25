@@ -296,9 +296,10 @@ function createUsageBillingCenter(deps) {
       const [ts, scope, session, model, level, pool, source, cache, input, output, cost, cacheWrite = 0, exact, tools, tps, feature] = call;
       if (!scopes.has(labels[scope])) continue;
       const id = labels[session], name = labels[model];
-      const rawEffort = String((labels[level] || '') + ' ' + (name || '')).replace(/_/g, ' ')
-        .match(/\b(x-?high|extra[ -]?high|non[ -]?thinking|minimal|high|medium|low|none)\b/i)?.[1]?.toLowerCase() || '';
-      const effort = (rawEffort === 'xhigh' || rawEffort === 'x-high' || rawEffort.startsWith('extra'))
+      const rawEffortMatch = String((labels[level] || '') + ' ' + (name || '')).replace(/_/g, ' ')
+        .match(/\b(x-?high|extra[ -]?high|max|non[ -]?thinking|minimal|high|medium|low|none)\b|(\u6700\u9ad8)/i);
+      const rawEffort = (rawEffortMatch?.[1] || rawEffortMatch?.[2] || '').toLowerCase();
+      const effort = (rawEffort === 'xhigh' || rawEffort === 'x-high' || rawEffort === 'max' || rawEffort === '\u6700\u9ad8' || rawEffort.startsWith('extra'))
         ? 'xhigh'
         : (rawEffort === 'low' || rawEffort === 'minimal' || rawEffort.startsWith('non') || rawEffort === 'none')
           ? 'light'
@@ -358,7 +359,7 @@ function createUsageBillingCenter(deps) {
     return sum ? values.map(v => v * r.cost / sum) : [0, 0, 0, r.cost];
   }
 
-  const FAMILY_EFFORT_UNIT = '(?:extra[\\s_-]?high|x[\\s_-]?high|non[\\s_-]?thinking|thinking|minimal|high|medium|low|none)';
+  const FAMILY_EFFORT_UNIT = '(?:extra[\\s_-]?high|x[\\s_-]?high|max|non[\\s_-]?thinking|thinking|minimal|high|medium|low|none)';
   const FAMILY_TRAILING_PAREN_RE = new RegExp(`\\s*[(\\uff08]\\s*${FAMILY_EFFORT_UNIT}(?:[\\s,;/\\uff0c\\uff1b·_-]+${FAMILY_EFFORT_UNIT})*\\s*[)\\uff09]\\s*$`, 'i');
   const FAMILY_TRAILING_BARE_RE = new RegExp(`[\\s_-]+${FAMILY_EFFORT_UNIT}\\s*$`, 'i');
   const family = model => {
@@ -416,7 +417,7 @@ function createUsageBillingCenter(deps) {
   function escapeUsageCsvCell(value, isString = false) {
     if (value === null || value === undefined) return '';
     let str = String(value);
-    if (isString && /^[=+\-@]/.test(str)) {
+    if (isString && /^[\s\u0000-\u001f]*[=+\-@]/.test(str)) {
       str = `'${str}`;
     }
     if (/[",\r\n]/.test(str)) {
@@ -1313,16 +1314,30 @@ function createUsageBillingCenter(deps) {
   function classifyTier(planObj, accountObj) {
     const p = planObj || {};
     const a = accountObj || {};
-    const text = [p.tierKey, p.tierSpecKey, p.tierCode, p.tierName, p.planName, a.tierKey, a.tierSpecKey, a.tierCode, a.tierName, a.planName]
-      .filter(Boolean).join(' ').toLowerCase();
-    const rawMult = Number(p.multiplier ?? a.multiplier);
+    const text = [
+      p.tierKey, p.tierSpecKey, p.tierCode, p.tierId, p.teamsTier, p.tierName, p.planName, p.planLabel,
+      a.tierKey, a.tierSpecKey, a.tierCode, a.tierId, a.teamsTier, a.tierName, a.planName, a.planLabel
+    ].filter(Boolean).join(' ').toLowerCase();
+    const rawMult = Number(p.multiplier ?? p.planMultiplier ?? a.multiplier ?? a.planMultiplier);
     const textMult = Number((text.match(/(\d+(?:\.\d+)?)\s*[x×]/) || [])[1]);
     const mult = (Number.isFinite(rawMult) && rawMult > 0) ? rawMult : (Number.isFinite(textMult) && textMult > 0 ? textMult : null);
-    if (/\bultra\b/.test(text) || (mult != null && mult >= 10)) {
+    if (/\bultra\b|pro_ultimate|teams_tier_ultra/.test(text)) {
       return { tier: 'ultra', multiplier: mult && mult > 1 ? mult : 20 };
     }
-    if (/\bfree\b|gratis|individual_free|免费/.test(text)) {
+    if (/\bteam[\s_-]*premium\b|teams_tier_premium|gemini\s+for\s+business\s+premium/.test(text)) {
+      return { tier: 'team_premium', multiplier: mult && mult > 1 ? mult : 5 };
+    }
+    if (/\benterprise\b|enterprise[\s_-]*tier|teams_tier_enterprise|cloudaicompanion[\s_-]*enterprise|code[\s_-]*assist[\s_-]*enterprise/.test(text)) {
+      return { tier: 'enterprise', multiplier: mult && mult > 1 ? mult : 5 };
+    }
+    if (mult != null && mult >= 10) {
+      return { tier: 'ultra', multiplier: mult };
+    }
+    if (/\bfree\b|gratis|individual_free|免费|starter[\s_-]*quota/.test(text)) {
       return { tier: 'free', multiplier: 1 };
+    }
+    if (/\bplus\b|g1[\s_-]*plus[\s_-]*tier|teams_tier_plus/.test(text)) {
+      return { tier: 'plus', multiplier: mult && mult > 1 ? mult : 1 };
     }
     return { tier: 'pro', multiplier: mult && mult > 1 ? mult : 1 };
   }
@@ -1331,6 +1346,9 @@ function createUsageBillingCenter(deps) {
     if (tierInfo.tier === 'free') return isWeek ? 15000000 : 3000000;
     const proBase = isWeek ? 75000000 : 15000000;
     if (tierInfo.tier === 'ultra') return proBase * (tierInfo.multiplier > 1 ? tierInfo.multiplier : 20);
+    if (tierInfo.tier === 'team_premium' || tierInfo.tier === 'enterprise') {
+      return proBase * (tierInfo.multiplier > 1 ? tierInfo.multiplier : 5);
+    }
     return proBase * (tierInfo.multiplier > 1 ? tierInfo.multiplier : 1);
   }
   function isPlausibleRate(rate) {
@@ -1766,6 +1784,7 @@ function createUsageBillingCenter(deps) {
     function flushQuotaUpdate() {
       if (!repaintPending || disposed || !host.isConnected || s.loading || s.open || s.hovering) return;
       if (inFlightPrefs.size > 0 || (Date.now() - lastPrefToggleAtMs) < 350) return;
+      if (!isBillingHostVisible()) return;
       render();
     }
     function refreshQuotaStatus() {
@@ -2277,8 +2296,8 @@ function createUsageBillingCenter(deps) {
       const range = date(start, true) + ' – ' + date(end - 1, true);
       const showYear = differsYear(start, end - 1) || differsYear(start, now) || differsYear(end - 1, now);
       const exportDisabled = sum <= 0;
-      const exportDd = `<div class="dd" data-dd="usageExport"><button type="button" class="dd-trigger" data-dd-toggle="usageExport" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tAny('usageBilling.export', 'Export'))}" title="${esc(exportDisabled ? tAny('usageBilling.exportEmpty', 'No usage data in the active range') : tAny('usageBilling.export', 'Export'))}"${exportDisabled ? ' disabled' : ''}><span class="dd-text">${esc(tAny('usageBilling.export', 'Export'))}</span>${chev}</button>
-        <div class="dd-menu" role="menu" aria-label="${esc(tAny('usageBilling.export', 'Export'))}"><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:csv"><span>${esc(tAny('usageBilling.exportCsv', 'Export CSV'))}</span></button><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:json"><span>${esc(tAny('usageBilling.exportJson', 'Export JSON'))}</span></button></div></div>`;
+      const exportDd = `<div class="dd" data-dd="usageExport"><button type="button" class="dd-trigger" data-dd-toggle="usageExport" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tAny('usageBilling.exportMenu', 'Export'))}" title="${esc(exportDisabled ? tAny('usageBilling.exportEmpty', 'No usage data in the active range') : tAny('usageBilling.exportMenu', 'Export'))}"${exportDisabled ? ' disabled' : ''}><span class="dd-text">${esc(tAny('usageBilling.exportMenu', 'Export'))}</span>${chev}</button>
+        <div class="dd-menu" role="menu" aria-label="${esc(tAny('usageBilling.exportMenu', 'Export'))}"><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:csv"><span>${esc(tAny('usageBilling.exportCsv', 'Export CSV'))}</span></button><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:json"><span>${esc(tAny('usageBilling.exportJson', 'Export JSON'))}</span></button></div></div>`;
       return `<section class="mod"><h2>${tr('usage')}</h2><p>${tr('usageSub')}</p>
         <div class="row toolbar">${spanSeg('span')}<div class="set">
         ${dd('metric', ['tokens', 'cost', 'requests'], k => tr(k), tr('metric'))}
@@ -2518,6 +2537,12 @@ function createUsageBillingCenter(deps) {
         dailyCounts(s.msgSpan, groupKind === 'surface' ? ['desktop', 'cli', 'agent'] : null,
           r => r.trigger === 'user' ? [[groupKind === 'model' ? family(r.model) : r.source, 1]] : []);
       const hidden = isTools ? s.toolHidden : s.msgHidden;
+      const visibleTotal = () => d.keys.reduce((acc, key) => {
+        if (hidden.has(key)) return acc;
+        const vals = d.values.get(key);
+        if (!vals) return acc;
+        return acc + vals.reduce((x, y) => x + y, 0);
+      }, 0);
       const labelOf = k => isTools ? keyLabel(k, 'tools') : groupKind === 'model' ? k : k === 'desktop' ? tr('desktopEnd') : keyLabel(k);
       const updated = rows.reduce((a, r) => Math.max(a, r.ts), 0) || synced;
       const sub = isTools ? tr('toolsSub') + (updated ? ' · ' + tr('updated') + ' ' + stamp(updated, now) : '') : tr('messagesSub');
@@ -2525,7 +2550,7 @@ function createUsageBillingCenter(deps) {
       const showYear = differsYear(d.start, d.end - 1) || differsYear(d.start, now) || differsYear(d.end - 1, now);
       const html = `<section class="mod" data-lc="${kind}"><div class="row"><div><h2>${tr(isTools ? 'tools' : 'messages')}</h2><p>${esc(sub)}</p></div>
         <div class="set">${controls}</div></div>
-        <div style="margin-top:14px"><small>${tr(isTools ? 'toolCalls' : 'messages')}</small><div class="big lc-total">${amount(d.total)}</div></div>
+        <div style="margin-top:14px"><small>${tr(isTools ? 'toolCalls' : 'messages')}</small><div class="big lc-total">${amount(visibleTotal())}</div></div>
         <div class="lc"><canvas class="lc-canvas" data-lc-canvas="${kind}" tabindex="0" aria-label="${tr(isTools ? 'tools' : 'messages')}"></canvas>
         <div class="tip" role="status" hidden></div></div>
         <div class="row axis lc-axis">${[0, Math.floor(d.days.length / 2), d.days.length - 1].map(i => `<small>${esc(monthDay(d.days[i], showYear))}</small>`).join('')}</div>
@@ -2534,6 +2559,13 @@ function createUsageBillingCenter(deps) {
       const mountFn = () => {
         const c = root.querySelector(`[data-lc-canvas="${kind}"]`);
         if (!c) return null;
+        const totalEl = root.querySelector(`[data-lc="${kind}"] .lc-total`);
+        const syncTotal = () => {
+          if (!totalEl || !totalEl.isConnected) return;
+          const nextText = amount(visibleTotal());
+          if (totalEl.textContent !== nextText) totalEl.textContent = nextText;
+        };
+        syncTotal();
         const tip = c.parentElement.querySelector('.tip');
         let cachedTipW = 0;
         let tipRaf = 0;
@@ -2597,6 +2629,7 @@ function createUsageBillingCenter(deps) {
           pendingTip = null;
           origCancel?.();
         };
+        paint.syncTotal = syncTotal;
         lineChartPaints[kind] = paint;
         return paint;
       };
@@ -2795,12 +2828,19 @@ function createUsageBillingCenter(deps) {
         seriesData ? [...seriesData.totals.entries()].map(([k, v]) => `${k}=${v}`).join(',') : ''
       ].join('|');
       if (!opts.force && !opts.slide && !opts.tabChanged && !opts.accountChanged && root.firstElementChild && lastRenderedHtml === nextHtml && lastRenderSig === renderSig) {
+        dirtyPollRender = false;
+        if (dirtyThemePaint && isBillingHostVisible()) {
+          dirtyThemePaint = false;
+          paints.forEach(p => p(true));
+        }
         return;
       }
       const preserveScroll = !opts.resetScroll && !opts.tabChanged && !opts.accountChanged;
       const scrollSnap = preserveScroll ? captureUbScrollSnapshot() : null;
       s.open = null;
       s.hovering = false;
+      dirtyPollRender = false;
+      dirtyThemePaint = false;
       paints.forEach(p => p?.cancel?.());
       lineChartPaints.tools = null;
       lineChartPaints.messages = null;
@@ -3100,7 +3140,9 @@ function createUsageBillingCenter(deps) {
         el.setAttribute('aria-pressed', String(!set.has(v)));
         const targetPaint = isTools ? lineChartPaints.tools : lineChartPaints.messages;
         if (typeof targetPaint === 'function') {
+          lastRenderedHtml = '';
           lastRenderSig = '';
+          targetPaint.syncTotal?.();
           targetPaint(false);
           return;
         }
@@ -3183,9 +3225,13 @@ function createUsageBillingCenter(deps) {
     };
     doc.addEventListener('pointerdown', outside, true);
     let dirtyThemePaint = false;
+    let dirtyPollRender = false;
     let themePaintRaf = 0;
+    const winRef = doc.defaultView || (typeof window !== 'undefined' ? window : null);
     const isBillingHostVisible = () => {
       if (doc.hidden || doc.visibilityState === 'hidden') return false;
+      const view = doc.defaultView || winRef || (typeof window !== 'undefined' ? window : null);
+      if (view && (Number(view.screenX) <= -30000 || Number(view.screenY) <= -30000)) return false;
       if (!host || !host.isConnected) return false;
       if (typeof host.clientWidth === 'number' && typeof host.clientHeight === 'number' && host.clientWidth === 0 && host.clientHeight === 0) {
         return false;
@@ -3208,13 +3254,18 @@ function createUsageBillingCenter(deps) {
       }
       return true;
     };
-    const onThemePaletteChange = (ev) => {
-      if (disposed || !host.isConnected) return;
+    const syncHostLightClass = () => {
       const surface = host.closest?.('[data-panel-tone],[data-theme],[data-ag-page-theme]');
       const tone = surface?.getAttribute?.('data-panel-tone') || surface?.getAttribute?.('data-ag-page-theme')
         || surface?.getAttribute?.('data-theme');
       const light = tone ? tone === 'light' : options.light?.();
+      const prevLight = root.classList.contains('light');
       root.classList.toggle('light', !!light);
+      return prevLight !== !!light;
+    };
+    const onThemePaletteChange = (ev) => {
+      if (disposed || !host.isConnected) return;
+      syncHostLightClass();
       if (!isBillingHostVisible()) {
         dirtyThemePaint = true;
         return;
@@ -3231,7 +3282,6 @@ function createUsageBillingCenter(deps) {
       }
       paints.forEach(p => p(true));
     };
-    const winRef = doc.defaultView || (typeof window !== 'undefined' ? window : null);
     winRef?.addEventListener?.('ag-host-theme-palette-change', onThemePaletteChange);
     let dprMql = null;
     let dprRaf = 0;
@@ -3296,9 +3346,25 @@ function createUsageBillingCenter(deps) {
     observer.observe(root);
     const onVisibilityChange = () => {
       if (disposed || !isBillingHostVisible()) return;
+      if (syncHostLightClass()) dirtyThemePaint = true;
+      if (repaintPending) flushQuotaUpdate();
+      flushDirtyThemePaintIfVisible();
+    };
+    const onWindowFocus = () => {
+      if (disposed || !isBillingHostVisible()) return;
+      if (syncHostLightClass()) dirtyThemePaint = true;
+      if (repaintPending) {
+        flushQuotaUpdate();
+      } else if (dirtyPollRender) {
+        if (inFlightPrefs.size === 0 && (Date.now() - lastPrefToggleAtMs) >= 1200 && host.clientWidth && s.tab === 'overview' && !s.open && !s.loading && !s.hovering) {
+          dirtyPollRender = false;
+          render();
+        }
+      }
       flushDirtyThemePaintIfVisible();
     };
     doc.addEventListener?.('visibilitychange', onVisibilityChange);
+    winRef?.addEventListener?.('focus', onWindowFocus);
     function destroy() {
       disposed = true;
       rafCancel(thumbRaf);
@@ -3321,11 +3387,15 @@ function createUsageBillingCenter(deps) {
       observer.disconnect();
       doc.removeEventListener('pointerdown', outside, true);
       doc.removeEventListener?.('visibilitychange', onVisibilityChange);
+      winRef?.removeEventListener?.('focus', onWindowFocus);
       winRef?.removeEventListener?.('ag-host-theme-palette-change', onThemePaletteChange);
       mounts.delete(host);
     }
     timer = setInterval(() => {
-      if (!isBillingHostVisible()) return;
+      if (!isBillingHostVisible()) {
+        if (s.tab === 'overview') dirtyPollRender = true;
+        return;
+      }
       if (inFlightPrefs.size > 0 || (Date.now() - lastPrefToggleAtMs) < 1200) return;
       if (host.clientWidth && s.tab === 'overview' && !s.open && !s.loading && !s.hovering) render();
     }, 30000);
@@ -3355,7 +3425,14 @@ function createUsageBillingCenter(deps) {
       state: s
     });
     render();
-    deps.load?.()?.then?.(() => { if (!disposed && host.isConnected && !s.loading) render(); });
+    deps.load?.()?.then?.(() => {
+      if (disposed || !host.isConnected || s.loading) return;
+      if (!isBillingHostVisible()) {
+        repaintPending = true;
+        return;
+      }
+      render();
+    });
     return mounts.get(host);
   }
   const mounts = new Map();

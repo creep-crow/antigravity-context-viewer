@@ -1,50 +1,164 @@
-# v1.1.56
+# v1.1.65
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.56_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.56_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.56_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.56.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.65_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.65_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.65_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.65.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **Antigravity 2.43.1 Helium 自动起跑徽章闭环与多池起跑防饿死**. 在核心自动起跑配额池枚举中纳入 `shared_gemini_helium` 以支持配额看板展示 Helium 自动起跑徽章, 在多池评估循环遇到首池超时时回退复用快照并完整透传 `clientModelConfigs` 以避免后续池误入冷却, 同时在按账号查询状态时保留对应账号的 `lastAttempt` 记录.
-- **上下文解锁外部配置自愈与存储回收站崩溃残留防护**. 在二进制已匹配目标状态的幂等解锁分支中同步执行外部 CLI 配置校验与修复并保留 128k 变体上限; 在存储回收站还原时拦截未完成提交的 `staging` 残留事务并为压缩块解压补齐 `maxOutputLength` 上限.
-- **项目记忆尾部自定义 Markdown 无损保留与编辑输入法保护**. 允许项目记忆文件尾部存在用户自定义 Markdown 段落并在增删改查后原样保留, 编辑笔记时同步重算内容哈希并校验敏感凭据, 同时为记忆弹窗补齐输入法组合态 `Escape` 防误退守卫.
-- **右键中枢、动态背景与调色盘 2.43.1 双栏及 120Hz 流式减负**. 将右键菜单预览观察器与调色盘观察器升级为多栏集合缓存, 修复工作区文件树开启单击新标签时普通文件的打开联动与 `openPath` 失败系统回退; 支持动态背景跟随 `2.43.1` 活跃焦点或思考分栏并在长会话中跳过消息列表内部样式计算; 修复社区流 `401` 匿名降级身份残留与图片上传默认分支透传, 继续优化整体流畅性与稳定性.
+- **长对话回到顶部圆钮与悬浮面板深浅色对比度修复 (#562)**. 同步顶栏会话药丸与宿主的完整深浅色主题信号 (`data-panel-tone` / `color-scheme` / `body` 主题类及系统媒体查询反向锁定), 显式锁定回到顶部圆钮的浅色白底深色箭头与深色实底亮白箭头高对比配色, 并修复命令面板在系统浅色 + 宿主深色交叉场景下的反向锁定.
+- **本地 LS CSRF 轮换自愈、Sidecar 路径兼容与代理通配解析**. 为 `callQuotaAutoStart` 补齐本地 Language Server CSRF 轮换单次刷新重试并避免误触发 6 小时账号冷却, 支持 `localhost` `127.0.0.1 / ::1` CDP 双栈回退; 修复 Sidecar 源码布局模块解析与状态目录透传, 并支持 Windows 右通配符 `NO_PROXY` (如 `192.168.*`) 与 macOS 缩写 CIDR (如 `169.254/16`).
+- **原生插件还原守护协同与多账号 CLI / WSL2 批量会话发现**. 在还原旧版补丁 ASAR 前显式等待停止对应 `host-guard` 守护进程, 并为批量会话引擎补齐 `JETSKI_APP_DATA_DIR`、多账号隔离 `antigravity-cli/profiles/*` 及受控 WSL2 会话目录发现.
+- **文件树单击正常 HTML 放行、2.43.1 双栏隔离与动态背景读写分离**. 修复工作区文件树单击非风险 HTML 文件未重放原生打开的问题, 隔离 `Antigravity 2.43.1` 左右双栏 `+` 菜单实例与批量管理联合视口动作坞定位并支持 macOS `Cmd` 扫选; 将动态背景表面标记改造为读写分离两阶段管线并为预测幽灵字挂载 `ResizeObserver` 与最小化节流, 继续优化整体流畅性与稳定性.
 
 ### 致谢
 
+- 感谢 @jackgojo931-cyber 反馈长对话回到顶部圆钮在浅色主题下的箭头对比度问题 (#562).
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1156-en">
+<details id="v1165-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.56_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.56_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.56_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.56.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.65_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.65_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.65_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.65.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **Antigravity 2.43.1 Helium Auto-Start Badges & Multi-Pool Anti-Starvation**. Included `shared_gemini_helium` in `QUOTA_AUTOSTART_POOLS` so Quota Board rows render Helium auto-start badges, preserved `clientModelConfigs` and unexpired snapshots across subsequent pools when an earlier pool times out, and filtered `audit` history per account scope to retain `lastAttempt`.
-- **Idempotent Context-Unlock Config Healing & Vault Staging Guards**. Synced external CLI context configs during idempotent unlock returns while preserving 128k host `origLimit` values, and blocked unfinalized `staging` transactions in `restoreReclaimedStorage` with bounded `gunzipAsync` `maxOutputLength` caps.
-- **Lossless Project-Memory Trailing Markdown & IME Escape Protection**. Preserved user-authored trailing Markdown sections across Project Memory reads and mutations without triggering false conflict locks, recomputed note IDs with credential checks on edits, and added IME `229` `Escape` guards in memory dialogs.
-- **2.43.1 Split-Pane & 120Hz Relief Across Context Menus, Dynamic Background & Color Picker**. Upgraded multi-pane conversation caches in `context-menu-hub` and `colors` with `blur` drag release, wired single-click aux-tab opening for regular workspace files with OS fallback on `openPath` errors, tracked focused/thinking `2.43.1` split panes in `dynamic-bg` while skipping message-list `getComputedStyle` walks, and cleared stale auth fields on HTTP 401 community fallbacks with explicit `defaultBranch` image uploads and continued performance and stability optimizations.
+- **High-Contrast Scroll-to-Top Button & Cross-Theme Guardrails (#562)**. Aligned scroll-to-top button theming with the full host/pill light-dark tone matrix and explicit high-contrast foreground/SVG colors, while adding dark-theme inverse guards to command-palette `prefers-color-scheme: light` rules.
+- **Local LS CSRF Rotation Recovery, Sidecar Module Resolution & NO_PROXY Wildcards**. Added CSRF refresh retry in `callQuotaAutoStart` without triggering 6-hour account blocks, added dual-stack `127.0.0.1 / ::1` CDP WebSocket fallback, unified Sidecar `resolvePluginModule` lookups and state-dir propagation, and supported Windows right-wildcard `NO_PROXY` rules plus macOS shorthand CIDRs.
+- **Coordinated Host-Guard Stop on ASAR Restore & Multi-Profile CLI / WSL2 Batch Discovery**. Stopped active target `host-guard` daemons before restoring legacy patched ASARs, and expanded batch session discovery across `JETSKI_APP_DATA_DIR`, `antigravity-cli/profiles/*`, and validated WSL2 directories.
+- **Safe HTML File-Tree Clicks, 2.43.1 Split-Pane Isolation & Two-Phase Dynamic-BG Pipeline**. Restored single-click opening for safe small HTML files, scoped `2.43.1` split-pane `+` menus and batch action docks with macOS `Cmd` sweep support, separated DOM reads/writes in `dynamic-bg`, and added `ResizeObserver` tracking and minimized guards to next-prompt ghost text with continued optimizations.
 
 ### Credits
 
+- Thanks to @jackgojo931-cyber for reporting Issue #562.
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.65 - 2026-12-25
+
+### 简体中文
+- 修复长对话回到顶部圆钮在浅色及系统/宿主深浅交叉主题下显示为黑底黑箭头的对比度问题, 并补齐命令面板 `prefers-color-scheme: light` 的深色反向锁定 (#562).
+- 修复本地 LS CSRF 轮换在 `callQuotaAutoStart` 中误触发 6 小时账号封禁并支持 `127.0.0.1 / ::1` CDP 双栈回退, 统一 Sidecar `resolvePluginModule` 解析并支持 Windows 右通配符 `NO_PROXY` 与 macOS 缩写 CIDR.
+- 在还原旧版补丁 ASAR 前显式停止对应 `host-guard` 守护进程, 并为批量会话管理补齐多账号 CLI `profiles/*` 与 WSL2 目录发现.
+- 修复工作区文件树单击正常 HTML 未放行的问题, 隔离 `2.43.1` 双栏 `+` 菜单实例与双栏批量动作坞定位, 重构动态背景读写分离管线并为预测幽灵字挂载 `ResizeObserver` 以继续优化.
+
+### English
+- Fixed black-on-black scroll-to-top arrow contrast across host/OS light-dark theme combinations and added dark-theme inverse guards to command-palette `prefers-color-scheme: light` rules (#562).
+- Prevented local LS CSRF rotations from triggering 6-hour account blocks with `127.0.0.1 / ::1` CDP fallback, unified Sidecar `resolvePluginModule` lookups, and supported Windows right-wildcard `NO_PROXY` rules and macOS shorthand CIDRs.
+- Stopped target `host-guard` daemons before restoring legacy ASARs, and expanded batch session discovery across isolated CLI `profiles/*` and WSL2 directories.
+- Restored single-click safe HTML opening in the workspace tree, isolated `2.43.1` split-pane `+` menus and batch docks, refactored dynamic-background DOM marking into a two-phase pipeline, and added `ResizeObserver` tracking to next-prompt ghost text with continued optimizations.
+
+## v1.1.64 - 2026-12-25
+
+### 简体中文
+- 新增「上下文占用比例 >= X%」且「空闲等待时长 >= Y 分钟」双条件桌面端自动压缩功能 (默认关闭, 含零抢输入焦点守卫、生成态跳过与 10 分钟防循环冷却, #161).
+- 分离 Webhook 日/月预算告警去重键并加固代理隧道 DNS 失败拦截与自建 Bark 短密钥遮罩, 补齐上下文解锁 Worker 路径隔离环境变量同步及 SQLite/Profile 热力图缓存写入口径对齐.
+- 修复未打开设置弹窗时 120Hz 流式输出误触发全文档查询的热路径泄漏, 过滤代码块高亮叶子突变与非输入区滚动重测, 支持 `2.43.1` 非焦点分栏虚拟滚动挂载分享按钮并补齐最小化 `focus` 唤醒以继续优化.
+
+### English
+- Added dual-condition desktop auto-compaction combining context usage threshold (`>= X%`) and idle wait minutes (`>= Y min`, off by default, with zero focus stealing and 10-minute anti-loop cooldowns, #161).
+- Scoped webhook budget deduplication by `daily / monthly` period with fail-closed proxy DNS checks and Bark short-key masking, isolated context-unlock worker state env vars, and reconciled SQLite/Profile heatmap cache-write accounting.
+- Short-circuited 120Hz chat mutations when Settings is closed, filtered code-highlight leaf mutations and non-composer scroll reflows, mounted share buttons across unfocused `2.43.1` virtualized split panes, and wired minimized `focus` wakeups with continued optimizations.
+
+## v1.1.63 - 2026-12-25
+
+### 简体中文
+- 为 `meter-ledger-export` 与 `requests-table` 补齐 `ide` 三端来源识别与筛选, 并在导出、计费、上下文检视器与右栏会话水位中统一扣减 `inputIncludesCache` 及已含缓存写入.
+- 为 `createIdeBridge` 全路由与后台定时器透传隔离 `stateDir / homeDir` 防越权覆盖, 支持 `vscode-webview` 与 IPv6 `[::1]` 视频流票据并改用 Node 原生目录流支持 Windows 超长路径.
+- 支持新机带口令 `pull` 加密凭据云备份直接恢复凭据, 递归保留 `settings` 深层本地敏感键并为云同步 HTTP 请求增加总墙钟超时保护.
+- 将工作步骤翻译 `TreeWalker` 升级为 `FILTER_REJECT` 整代码块子树 O(1) 剪枝, 修复 `2.43.1` `/c/_new+<uuid>` 分屏槽位映射并统一多模块最小化静默以继续优化.
+
+### English
+- Added `ide` source attribution and filtering to `meter-ledger-export` and `requests-table`, and unified `inputIncludesCache` / `cacheCreationTokensIncluded` deductions across exports, billing, Context Inspector, and right-pane watermarks.
+- Enforced `stateDir / homeDir` isolation across all `createIdeBridge` routes and timers, added `vscode-webview` and IPv6 `[::1]` video ticket streaming, and replaced Windows `cmd.exe` scanning with native long-path `fs` + `lstat` guards.
+- Restored encrypted credentials on fresh-device cloud `pull` with a valid passphrase, recursively preserved deep local secrets on non-credential imports, and added hard wall-clock HTTP timeouts.
+- Upgraded `work-steps-translator` `TreeWalker` with `FILTER_REJECT` O(1) subtree pruning, aligned `2.43.1` `/c/_new+<uuid>` split-pane view mapping, and unified minimized sleep guards with continued optimizations.
+
+## v1.1.62 - 2026-12-25
+
+### 简体中文
+- 修复共用代理出口触发 `api.github.com` 403 限流且网页回退 TLS 握手断连导致的在线更新失败, 补齐握手断连重试与直连回退、`raw.githubusercontent.com` 独立 CDN 回退及已知目标版本确定性 SHA-256 校验直装 (#560).
+- 支持多个中转站/服务商配置同名外部模型时自动附加服务商区分标识并按独立 `slot` 绑定内联思考档位防串台, 同步已保存档位状态并支持 `2.43.1` 双栏触发器与双菜单挂载及 120Hz 消息流快跳.
+- 去重 `custom-generation` Claude 流式 `tool_use` 调用并分离外部模型参考单价占位提示, 原子落盘启动器配置与 `bypassed` 代理状态并为 `readExternalToolsIndex` 增加外部 Node SQLite 回退.
+- 联动刷新套餐用量芯片筛选合计与 5x 套餐识别, 恢复 Recent-N 侧栏快照缓存并适配 `2.43.1` `__TSR_ROUTER__`, 冻结最小化测速与社区轮询并支持 `[::1]` 本地媒体以继续优化.
+
+### English
+- Fixed in-app update failures under shared-proxy GitHub 403 rate limits and TLS handshake disconnects via pre-response retry/direct fallback, `raw.githubusercontent.com` CDN fallback, and known-version deterministic SHA-256 verified installs (#560).
+- Disambiguated identical external model names across multiple providers with provider badges and isolated effort `slot` bindings, synced saved inline effort state, and mounted `2.43.1` split-pane menus with 120Hz message fast-skip.
+- Deduplicated Claude streaming `tool_use` blocks, separated reference pricing placeholders, persisted launcher records and `bypassed` proxy states atomically, and added external Node SQLite fallback for `readExternalToolsIndex`.
+- Synced Usage Billing filter-chip card totals with 5x tier recognition, restored Recent-N sidebar snapshot O(1) caching with `2.43.1` `__TSR_ROUTER__` support, and paused minimized speed/community loops with `[::1]` media allowlisting and continued optimizations.
+
+## v1.1.61 - 2026-12-25
+
+### 简体中文
+- 支持 CLI 监控器、启动器与存储体检扫描 `JETSKI_APP_DATA_DIR` 及多账号 `profiles` 目录, 消除相似邮箱目录碰撞并保护 SQLite `.db` 会话文件.
+- 为 Remote Control MCP 补齐 Antigravity 2.43.1 `shared_gemini_helium` 瓶颈告警与推荐排序, 并在 `meter-workspace-fs` 中拦截本地运行态令牌与 CLI 凭据读取.
+- 支持双模共存状态下 `host-guard` 升级热重启并修复 Windows 尾反斜杠引号转义, 保持社区广场 401 降级缓存槽与增量游标一致.
+- 修复 `2.43.1` 双栏非聚焦窗格导出标题串台并保持 `_new` 分叉双栏拓扑, 消除 120Hz Pointer/Mouse 双绑与离屏最小化空跑, 统一环形图、趋势与热力图的 `cacheWriteTokens` 统计并继续优化.
+
+### English
+- Added `JETSKI_APP_DATA_DIR` and `profiles` scanning across CLI monitor/launcher and storage stats, prevented email directory collisions, and protected SQLite `.db` session files.
+- Added Antigravity 2.43.1 `shared_gemini_helium` advisories in Remote Control MCP and blocked runtime token/credential reads in `meter-workspace-fs`.
+- Enabled `host-guard` hot-restarts in dual-coexist mode, fixed Windows trailing-backslash quoting, and stabilized community 401 cache slots and incremental cursors.
+- Isolated `2.43.1` split-pane export titles and `_new` branch topologies, deduplicated 120Hz pointer/mouse listeners with minimized sleep/focus wakeups, and reconciled `cacheWriteTokens` across ring charts, trends, and heatmaps with continued optimizations.
+
+## v1.1.60 - 2026-12-25
+
+### 简体中文
+- 修复 `live-host` 带查询参数的 POST 路由匹配与热缓存失效, 支持 `[::1]` 回环探活接管及 Sidecar 自定义模型 `stateDir` 隔离.
+- 支持 Antigravity 2.43.1 `CORTEX_STEP_TYPE_*` 结构化消息全文检索与 WSL 只读发现, 统一批量管理与检索的默认标签状态目录.
+- 记录任务额度实际命中池 `effectivePoolKey` 防止回退主池并发重复记账, 使 `asar-engine` 显式 `stateDir` 优先于宿主自身路径并隔离异地备份 `.unpacked`.
+- 保持窗口离屏最小化时 `morph-indicator-toolbar` 动画暂停并收敛 `2.43.1` 双栏辅助标签样式作用域, 支持五额度池其余项聚合、套餐折叠浮层关闭与多语言地区名及 Swarm 看板增量缓存并继续优化.
+
+### English
+- Matched query-parameterized `live-host` POST routes via `routePath`, enabled IPv6 `[::1]` loopback health/shutdown probes, and isolated Sidecar custom-model `stateDir`.
+- Indexed Antigravity 2.43.1 `CORTEX_STEP_TYPE_*` structured messages with read-only WSL discovery and unified default tag `stateDir` across batch and search modules.
+- Tracked `effectivePoolKey` in `meter-task-quota` to prevent fallback-pool double billing and honored isolated `options.stateDir` targets in `asar-engine`.
+- Kept minimized `morph-indicator-toolbar` animations paused, scoped `2.43.1` aux-tab styles per `.agy-sheet`, aggregated 5+ quota pools with localized plan region wheels, and cached Swarm JSONL fingerprints with continued optimizations.
+
+## v1.1.59 - 2026-12-25
+
+### 简体中文
+- 支持请求明细账本与套餐用量按筛选条件跨热库与冷归档导出 CSV / JSON, 补齐额度新鲜度与部分归档历史提示、并发额度刷新池、每日/每月 USD 费用预算 Webhook 预警 (含 Slack) 及顶栏提示胶囊隐藏开关 (#549).
+- 为 `cli.js usage` 新增 `--daily`、`--monthly`、`--since`、`--until` 与 CSV 导出能力, 并升级 21 语抗断连 CLI 浏览器看板 (#548), 继续优化.
+
+### English
+- Added filtered CSV and JSON exports for Request Ledger and Usage Billing across hot and cold archives, quota freshness and partial-archive indicators, bounded concurrent account refreshes, daily/monthly USD spend-cap webhook alerts with Slack support, and a dismissible header star pill (#549).
+- Added `--daily`, `--monthly`, `--since`, `--until`, and CSV output to `cli.js usage` alongside a localized 21-language resilient CLI Dashboard (#548), with continued optimizations.
+
+## v1.1.58 - 2026-12-25
+
+### 简体中文
+- 修复单账号连续使用期间 30 分钟同号硬切段与 3 分钟静态心跳超窗导致的 `unattributed` 误判, 并支持窗口内与补齐权威时间记录的幂等自动恢复 (#558).
+- 加固本地 CloudCode 代理环回 Host 与非浏览器来源校验, 异步化会话批量预览并在部分回滚时隔离正常会话, 收敛公共路径、GitHub 请求与单飞缓存模块 (#547).
+- 支持 macOS 签名后生成校验原生产物 SHA-256 清单与发布构建证明 (#546), 修复 HTTP CONNECT 隧道访问 IP 目标的 TLS 证书身份保留并增强测试稳定性 (#550), 继续优化.
+
+### English
+- Prevented 30-minute same-account session splits and stale 3-minute heartbeat attribution drops during continuous single-account usage, with idempotent recovery for window-verified ledger records (#558).
+- Guarded local CloudCode proxy loopback/origin headers, made batch previews asynchronous with scoped partial-delete rescue manifests, and consolidated shared path, GitHub HTTP, and Sidecar single-flight modules (#547).
+- Verified post-signing native SHA-256 manifests with release provenance (#546) and preserved IP-literal TLS identity across HTTP CONNECT tunnels (#550), with continued optimizations.
+
+## v1.1.57 - 2026-12-25
+
+### 简体中文
+- 为 `--disk-only` 改盘注入模式补齐「配置备份与跨设备同步」全部 8 条路由的 Electron Preload 与主进程 IPC 桥接, 消除导出、导入、快照与同步操作报 `LIVE_BRIDGE_UNAVAILABLE` 的问题 (#557), 并继续优化.
+
+### English
+- Bridged all 8 Config Backup & Cross-Device Sync routes over Electron Preload and main-process IPC so export, import, snapshots, and cross-device sync work natively in `--disk-only` ASAR mode without `LIVE_BRIDGE_UNAVAILABLE` errors (#557), with continued optimizations.
 
 ## v1.1.56 - 2026-12-25
 

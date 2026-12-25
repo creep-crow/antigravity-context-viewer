@@ -375,15 +375,28 @@
     }
   }
 
+  function resolveHeatDailyPromptTokens(rec) {
+    if (!rec || typeof rec !== 'object') return 0;
+    const baseIn = Number(rec.input);
+    const safeIn = Number.isFinite(baseIn) && baseIn > 0 ? baseIn : 0;
+    const cwRaw = Number(rec.cacheWrite ?? rec.cacheCreation ?? rec.cacheCreationTokens ?? rec.cacheWriteTokens ?? rec.cacheCreationInputTokens ?? 0);
+    const safeCw = Number.isFinite(cwRaw) && cwRaw > 0 ? cwRaw : 0;
+    return safeIn + safeCw;
+  }
+
   function computeDailyMapSig() {
     const map = ANTIGRAVITY_TOKEN_DATA?.dailyMap;
     if (!map) return '0:0';
-    const keys = Object.keys(map);
+    const keys = Object.keys(map).sort();
     let h = 2166136261 >>> 0;
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
       const rec = map[k];
-      const s = rec ? `${k}:${rec.total || 0}:${rec.input || 0}:${rec.output || 0}:${rec.cache || 0}` : k;
+      const cwRaw = rec ? Number(rec.cacheWrite ?? rec.cacheCreation ?? rec.cacheCreationTokens ?? rec.cacheWriteTokens ?? rec.cacheCreationInputTokens ?? 0) : 0;
+      const cw = Number.isFinite(cwRaw) && cwRaw > 0 ? cwRaw : 0;
+      const stepsRaw = rec ? Number(rec.steps ?? rec.calls ?? 0) : 0;
+      const steps = Number.isFinite(stepsRaw) && stepsRaw > 0 ? stepsRaw : 0;
+      const s = rec ? `${k}:${rec.total || 0}:${rec.input || 0}:${cw}:${rec.output || 0}:${rec.cache || 0}:${steps}` : k;
       for (let j = 0; j < s.length; j++) {
         h ^= s.charCodeAt(j);
         h = Math.imul(h, 16777619) >>> 0;
@@ -547,8 +560,9 @@
               ? `${fmtYi(meta.tokens)} Tokens${costStr}`
               : (meta.isFuture ? t('heat.future') : (meta.isUnactivated ? t('tokens.heat.unactivatedTip') : '0 Tokens'));
             if (meta.rec) {
+              const promptTokens = resolveHeatDailyPromptTokens(meta.rec);
               heatPopDet.innerHTML = `
-                <div class="pop-det-col"><span class="pop-det-val">Prompt: ${fmtYi(meta.rec.input)}</span><span class="pop-det-trans">${t('heat.prompt')}</span></div>
+                <div class="pop-det-col"><span class="pop-det-val">Prompt: ${fmtYi(promptTokens)}</span><span class="pop-det-trans">${t('heat.prompt')}</span></div>
                 <div class="pop-det-col"><span class="pop-det-val">Output: ${fmtYi(meta.rec.output)}</span><span class="pop-det-trans">${t('heat.output')}</span></div>
                 <div class="pop-det-col"><span class="pop-det-val">Cache: ${fmtYi(meta.rec.cache)}</span><span class="pop-det-trans">${t('heat.cache')}</span></div>
               `.trim();
@@ -1484,8 +1498,9 @@
           ? `${fmtYi(tokens)} Tokens${costStr}`
           : (isFuture ? t('heat.future') : (isUnactivated ? t('tokens.heat.unactivatedTip') : '0 Tokens'));
         if (rec) {
+          const promptTokens = resolveHeatDailyPromptTokens(rec);
           heatPopDet.innerHTML = `
-            <div class="pop-det-col"><span class="pop-det-val">Prompt: ${fmtYi(rec.input)}</span><span class="pop-det-trans">${t('heat.prompt')}</span></div>
+            <div class="pop-det-col"><span class="pop-det-val">Prompt: ${fmtYi(promptTokens)}</span><span class="pop-det-trans">${t('heat.prompt')}</span></div>
             <div class="pop-det-col"><span class="pop-det-val">Output: ${fmtYi(rec.output)}</span><span class="pop-det-trans">${t('heat.output')}</span></div>
             <div class="pop-det-col"><span class="pop-det-val">Cache: ${fmtYi(rec.cache)}</span><span class="pop-det-trans">${t('heat.cache')}</span></div>
           `.trim();
@@ -6536,6 +6551,115 @@ function omHmEnsureStyles(containerEl) {
   if (!st.parentNode) target.appendChild(st);
 }
 
+function omHmFiniteNumOrNull(val) {
+  if (val === null || val === undefined || typeof val === 'boolean') return null;
+  if (typeof val === 'string' && !val.trim()) return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+}
+
+function omHmExtractCacheWriteTokens(rec) {
+  if (!rec || typeof rec !== 'object') return 0;
+  const raw = rec.cacheWrite
+    ?? rec.cacheCreation
+    ?? rec.cacheCreationTokens
+    ?? rec.cacheWriteTokens
+    ?? rec.cacheCreationInputTokens
+    ?? rec.cacheWriteInputTokens
+    ?? rec.cache_creation_input_tokens
+    ?? rec.cache_creation_tokens
+    ?? rec.cache_write_tokens
+    ?? (typeof rec.cacheCreationTokensIncluded === 'number' ? rec.cacheCreationTokensIncluded : null);
+  const n = omHmFiniteNumOrNull(raw);
+  return n !== null && n > 0 ? n : 0;
+}
+
+function omHmExtractCacheReadTokens(rec) {
+  if (!rec || typeof rec !== 'object') return null;
+  const raw = rec.cache
+    ?? rec.cacheRead
+    ?? rec.cacheReadTokens
+    ?? rec.cacheReadInputTokens
+    ?? rec.cache_read_input_tokens
+    ?? rec.cache_read_tokens
+    ?? rec.cachedTokens
+    ?? rec.cacheTokens;
+  return omHmFiniteNumOrNull(raw);
+}
+
+function omHmHasExplicitFreshOrCacheFlag(rec) {
+  if (!rec || typeof rec !== 'object') return false;
+  if (omHmFiniteNumOrNull(rec.uncachedInput ?? rec.uncachedInputTokens ?? rec.freshInput ?? rec.freshInputTokens) !== null) {
+    return true;
+  }
+  return typeof rec.inputIncludesCache === 'boolean'
+    || rec.cacheCreationTokensIncluded !== undefined
+    || typeof rec.freshInputIncludesCacheWrite === 'boolean';
+}
+
+function omHmResolveIncludedCacheWrite(rec, cacheWrite) {
+  if (!rec || typeof rec !== 'object' || !(cacheWrite > 0)) return 0;
+  const inc = rec.cacheCreationTokensIncluded;
+  if (inc === false) return 0;
+  if (inc === true || rec.freshInputIncludesCacheWrite === true) return cacheWrite;
+  const incNum = typeof inc === 'number' && Number.isFinite(inc) ? inc : null;
+  if (incNum !== null) {
+    return incNum > 0 ? Math.min(cacheWrite, incNum) : 0;
+  }
+  return rec.inputIncludesCache === true ? cacheWrite : 0;
+}
+
+function omHmResolvePureFreshInput(rec, cacheWrite, cacheRead) {
+  if (!rec || typeof rec !== 'object') return null;
+  const explicitUncached = omHmFiniteNumOrNull(rec.uncachedInput ?? rec.uncachedInputTokens);
+  if (explicitUncached !== null) {
+    return Math.max(0, explicitUncached);
+  }
+  const cw = Math.max(0, Number(cacheWrite) || 0);
+  const cr = Math.max(0, Number(cacheRead) || 0);
+  const inc = rec.cacheCreationTokensIncluded;
+  const incNum = typeof inc === 'number' && Number.isFinite(inc) ? inc : null;
+  const hasCacheIncludedFlag = rec.inputIncludesCache === true
+    || inc === true
+    || rec.freshInputIncludesCacheWrite === true
+    || (incNum !== null && incNum > 0);
+  const includedCw = omHmResolveIncludedCacheWrite(rec, cw);
+  const explicitFresh = omHmFiniteNumOrNull(rec.freshInput ?? rec.freshInputTokens);
+  const rawIn = omHmFiniteNumOrNull(rec.input ?? rec.inputTokens);
+  if (explicitFresh !== null) {
+    const safeFresh = Math.max(0, explicitFresh);
+    if (rec.freshInputIncludesCacheWrite === true) {
+      const deductCw = incNum !== null && incNum > 0 ? Math.min(cw, incNum) : cw;
+      return Math.max(0, safeFresh - deductCw);
+    }
+    if (hasCacheIncludedFlag && (rawIn === null || explicitFresh === rawIn)) {
+      const deductCr = rec.inputIncludesCache === true ? cr : 0;
+      return Math.max(0, safeFresh - deductCr - includedCw);
+    }
+    return safeFresh;
+  }
+  if (rawIn === null) return null;
+  const baseIn = Math.max(0, rawIn);
+  if (rec.inputIncludesCache === true) {
+    return Math.max(0, baseIn - cr - includedCw);
+  }
+  if (includedCw > 0) {
+    return Math.max(0, baseIn - includedCw);
+  }
+  return baseIn;
+}
+
+function omHmResolveCacheDenom(dayRec) {
+  if (!dayRec || typeof dayRec !== 'object') return 0;
+  const cache = Math.max(0, omHmFiniteNumOrNull(dayRec.cache) ?? 0);
+  const fresh = omHmFiniteNumOrNull(dayRec.freshInput);
+  if (fresh !== null) {
+    const cw = Math.max(0, omHmFiniteNumOrNull(dayRec.cacheWrite) ?? 0);
+    return Math.max(0, fresh) + cw + cache;
+  }
+  return Math.max(0, omHmFiniteNumOrNull(dayRec.input) ?? 0) + cache;
+}
+
 function omHmNormalizePayload(data, opts = {}) {
   const src = data && typeof data === 'object' ? data : {};
   const isDirectDailyMap = Object.keys(src).some(k => /^\d{4}-\d{2}-\d{2}$/.test(k));
@@ -6563,10 +6687,61 @@ function omHmNormalizePayload(data, opts = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dk) || dk > todayStr) continue;
     const dRec = dailyMap?.[dk] || null;
     const iRec = dailyInsights?.[dk] || null;
-    const input = Math.max(0, Number(dRec?.input ?? iRec?.input ?? 0));
-    const cache = Math.max(0, Number(dRec?.cache ?? iRec?.cache ?? 0));
-    const output = Math.max(0, Number(dRec?.output ?? iRec?.output ?? 0));
-    const total = Math.max(0, Number(dRec?.total ?? iRec?.tokens ?? 0), input + cache + output);
+    const dCw = omHmExtractCacheWriteTokens(dRec);
+    const iCw = omHmExtractCacheWriteTokens(iRec);
+    const cacheWrite = Math.max(dCw, iCw);
+    const dCacheVal = omHmExtractCacheReadTokens(dRec);
+    const iCacheVal = omHmExtractCacheReadTokens(iRec);
+    const cache = Math.max(0, dCacheVal ?? iCacheVal ?? 0);
+    const dCache = dCacheVal !== null && dCacheVal > 0 ? dCacheVal : cache;
+    const iCache = iCacheVal !== null && iCacheVal > 0 ? iCacheVal : cache;
+    const dHasFlag = omHmHasExplicitFreshOrCacheFlag(dRec);
+    const iHasFlag = omHmHasExplicitFreshOrCacheFlag(iRec);
+    const dFresh = omHmResolvePureFreshInput(dRec, dCw > 0 ? dCw : cacheWrite, dCache);
+    const iFresh = omHmResolvePureFreshInput(iRec, iCw > 0 ? iCw : cacheWrite, iCache);
+    let freshInput = 0;
+    if (dFresh !== null) {
+      if (!dHasFlag && iHasFlag) {
+        const iHasExplicitFresh = omHmFiniteNumOrNull(
+          iRec?.uncachedInput ?? iRec?.uncachedInputTokens ?? iRec?.freshInput ?? iRec?.freshInputTokens
+        ) !== null;
+        if (iHasExplicitFresh && iFresh !== null) {
+          freshInput = iFresh;
+        } else if (iFresh !== null) {
+          const dRawIn = omHmFiniteNumOrNull(dRec?.input ?? dRec?.inputTokens);
+          const iRawIn = omHmFiniteNumOrNull(iRec?.input ?? iRec?.inputTokens);
+          if (dRawIn === iRawIn || dRawIn === iFresh + cacheWrite || dRawIn === iFresh + cacheWrite + cache) {
+            freshInput = iFresh;
+          } else {
+            freshInput = dFresh;
+          }
+        } else {
+          freshInput = omHmResolvePureFreshInput({
+            input: dRec?.input ?? dRec?.inputTokens,
+            inputIncludesCache: iRec?.inputIncludesCache,
+            cacheCreationTokensIncluded: iRec?.cacheCreationTokensIncluded,
+            freshInputIncludesCacheWrite: iRec?.freshInputIncludesCacheWrite
+          }, cacheWrite, cache) ?? dFresh;
+        }
+      } else {
+        freshInput = dFresh;
+      }
+    } else if (iFresh !== null) {
+      if (!iHasFlag && dHasFlag) {
+        freshInput = omHmResolvePureFreshInput({
+          input: iRec?.input ?? iRec?.inputTokens,
+          inputIncludesCache: dRec?.inputIncludesCache,
+          cacheCreationTokensIncluded: dRec?.cacheCreationTokensIncluded,
+          freshInputIncludesCacheWrite: dRec?.freshInputIncludesCacheWrite
+        }, cacheWrite, cache) ?? iFresh;
+      } else {
+        freshInput = iFresh;
+      }
+    }
+    const input = freshInput + cacheWrite;
+    const output = Math.max(0, omHmFiniteNumOrNull(dRec?.output ?? dRec?.outputTokens ?? iRec?.output ?? iRec?.outputTokens ?? 0) ?? 0);
+    const recordedTotal = Math.max(0, omHmFiniteNumOrNull(dRec?.total ?? iRec?.tokens ?? iRec?.total ?? 0) ?? 0);
+    const total = Math.max(recordedTotal, freshInput + cacheWrite + cache + output);
     const exactCost = (iRec && Number.isFinite(Number(iRec.costUSD)) && Number(iRec.costUSD) > 0)
       ? Number(iRec.costUSD)
       : ((dRec && Number.isFinite(Number(dRec.costUSD)) && Number(dRec.costUSD) > 0) ? Number(dRec.costUSD) : 0);
@@ -6574,6 +6749,8 @@ function omHmNormalizePayload(data, opts = {}) {
       date: dk,
       total,
       input,
+      freshInput,
+      cacheWrite,
       cache,
       output,
       costUSD: exactCost,
@@ -7459,7 +7636,7 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
     st.dayByDate.clear();
     const ensureDayRecord = (dk) => {
       if (st.dayByDate.has(dk)) return st.dayByDate.get(dk);
-      const base = norm.merged[dk] || { date: dk, total: 0, input: 0, cache: 0, output: 0, costUSD: 0, calls: 0, sessions: 0 };
+      const base = norm.merged[dk] || { date: dk, total: 0, input: 0, freshInput: 0, cacheWrite: 0, cache: 0, output: 0, costUSD: 0, calls: 0, sessions: 0 };
       const rec = { ...base, costUSD: computeDayCost(base, dk, norm) };
       st.dayByDate.set(dk, rec);
       return rec;
@@ -7739,8 +7916,8 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
         return;
       }
 
-      const inpDenom = selDay.input + selDay.cache;
-      const cachePct = inpDenom > 0 ? `${((selDay.cache / inpDenom) * 100).toFixed(1)}%` : '0%';
+      const inpDenom = omHmResolveCacheDenom(selDay);
+      const cachePct = inpDenom > 0 ? `${Math.min(100, Math.max(0, (selDay.cache / inpDenom) * 100)).toFixed(1)}%` : '0%';
       const statGrid = doc.createElement('div');
       statGrid.className = 'om-hm-detail-grid';
       for (const [k, v] of [
@@ -9404,9 +9581,9 @@ function renderProfileHeatmapInto(containerEl, data, opts = {}) {
         const hasRecord = isQuota ? observed : Boolean(norm.merged[k]);
         const jsDay = dt.getDay();
         const monIndex = (jsDay + 6) % 7;
-        const cacheDenom = rec.input + rec.cache;
+        const cacheDenom = omHmResolveCacheDenom(rec);
         const cacheRate = !isFuture && rec.total > 0 && cacheDenom > 0
-          ? (rec.cache / cacheDenom) * 100
+          ? Math.min(100, Math.max(0, (rec.cache / cacheDenom) * 100))
           : null;
         monthDays.push({
           day,

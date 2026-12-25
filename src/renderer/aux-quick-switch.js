@@ -10,6 +10,50 @@
   const MIN_SIDE_BY_SIDE_WIDTH_PX = 620;
   const SPLIT_HYSTERESIS_PX = 24;
   const MIN_MAIN_CHAT_SAFE_WIDTH_PX = 360;
+  const MINIMIZED_SCREEN_COORD_THRESHOLD = -30000;
+
+  function isAuxDocHidden(doc, win) {
+    try {
+      if (doc && (doc.visibilityState === 'hidden' || doc.hidden === true)) return true;
+      const w = win || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
+      if (w) {
+        const sx = Number(w.screenX);
+        const sy = Number(w.screenY);
+        if ((Number.isFinite(sx) && sx <= MINIMIZED_SCREEN_COORD_THRESHOLD)
+          || (Number.isFinite(sy) && sy <= MINIMIZED_SCREEN_COORD_THRESHOLD)) {
+          return true;
+        }
+      }
+    } catch { }
+    return false;
+  }
+
+  function isExplicitPaneScopeRoot(node, doc) {
+    if (!node || typeof node !== 'object') return false;
+    if (node.nodeType === 9) return false;
+    if (doc && (node === doc || node === doc.body || node === doc.documentElement)) return false;
+    return true;
+  }
+
+  function resolvePaneSheetScope(scopeRoot, doc = null, extraNodes = []) {
+    const candidates = [scopeRoot, ...(Array.isArray(extraNodes) ? extraNodes : [])];
+    for (const node of candidates) {
+      if (!node) continue;
+      if (typeof node.matches === 'function' && node.matches('.agy-sheet')) return node;
+      const sheet = node.closest?.('.agy-sheet') || null;
+      if (sheet) return sheet;
+    }
+    const hasExplicitScope = candidates.some((node) => isExplicitPaneScopeRoot(node, doc));
+    if (hasExplicitScope) return null;
+    if (doc && typeof doc.querySelector === 'function') {
+      const sheets = typeof doc.querySelectorAll === 'function'
+        ? Array.from(doc.querySelectorAll('.agy-sheet') || [])
+        : [];
+      if (sheets.length > 1) return null;
+      return sheets[0] || doc.querySelector('.agy-sheet') || null;
+    }
+    return null;
+  }
 
   const AUX_QS_I18N = Object.freeze({
     'zh-CN': Object.freeze({
@@ -467,12 +511,12 @@
       background: var(--muted, rgba(255, 255, 255, 0.06)) !important;
       color: var(--foreground, #ececef) !important;
     }
-    html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"],
-    html[data-ag-cm-aux-tab-active="true"] .agy-floating-composer-host,
-    html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"],
     .agy-sheet[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"],
     .agy-sheet[data-ag-cm-aux-tab-active="true"] .agy-floating-composer-host,
-    .agy-sheet[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"] {
+    .agy-sheet[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"],
+    html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer-host"],
+    html[data-ag-cm-aux-tab-active="true"] .agy-floating-composer-host,
+    html[data-ag-cm-aux-tab-active="true"] [data-testid="aux-pane-floating-composer"] {
       display: none !important;
       visibility: hidden !important;
       pointer-events: none !important;
@@ -585,11 +629,15 @@
       newTabViewEl: null,
       isV2: false
     };
+    const explicitScope = isExplicitPaneScopeRoot(auxEl, doc);
+    const explicitSheet = explicitScope
+      ? ((typeof auxEl.matches === 'function' && auxEl.matches('.agy-sheet')) ? auxEl : (auxEl.closest?.('.agy-sheet') || null))
+      : null;
     let scope = auxEl && auxEl.getAttribute?.('data-side-panel-focus-scope') === 'true'
       ? auxEl
       : (auxEl?.closest?.('[data-side-panel-focus-scope="true"]')
         || auxEl?.querySelector?.('[data-side-panel-focus-scope="true"]')
-        || doc?.querySelector?.('[data-side-panel-open="true"] [data-side-panel-focus-scope="true"]')
+        || (!explicitScope ? doc?.querySelector?.('[data-side-panel-open="true"] [data-side-panel-focus-scope="true"]') : null)
         || auxEl
         || null);
     if (!scope || typeof scope.querySelector !== 'function') return fallback;
@@ -599,6 +647,9 @@
     if (!stripEl || !bodyEl) {
       let ancestor = scope.parentElement?.closest?.('[data-side-panel-focus-scope="true"]') || null;
       while (ancestor && (!stripEl || !bodyEl)) {
+        if (explicitSheet && typeof explicitSheet.contains === 'function' && !explicitSheet.contains(ancestor)) {
+          break;
+        }
         const upStrip = ancestor.querySelector?.('[data-side-panel-strip="true"], [data-side-panel-strip]') || null;
         const upBody = ancestor.querySelector?.('[data-side-panel-body="true"], [data-side-panel-body]') || null;
         if (upStrip && upBody) {
@@ -609,7 +660,7 @@
         }
         ancestor = ancestor.parentElement?.closest?.('[data-side-panel-focus-scope="true"]') || null;
       }
-      if ((!stripEl || !bodyEl) && typeof doc?.querySelectorAll === 'function') {
+      if (!explicitScope && (!stripEl || !bodyEl) && typeof doc?.querySelectorAll === 'function') {
         try {
           for (const cand of Array.from(doc.querySelectorAll('[data-side-panel-open="true"] [data-side-panel-focus-scope="true"], [data-aux-pane-open="true"] [data-side-panel-focus-scope="true"]') || [])) {
             if (!cand || cand === scope) continue;
@@ -864,10 +915,24 @@
     return targetPlus;
   }
 
+  const AUX_OWNER_ATTR = 'data-ag-aux-owner-id';
+  const AUX_MENU_OWNER_ATTR = 'data-ag-aux-menu-owner';
+  const PLUS_MENU_ANCHOR_SELECTOR = '[data-testid="side-panel-plus-open-file"], [data-testid="side-panel-plus-new-preview"]';
+  const PLUS_TRIGGER_RECENT_WINDOW_MS = 2400;
+  let nativeAuxOwnerSeq = 0;
+  const liveNativeAuxRegistry = new Map();
+  let recentPlusTriggerClaim = { ownerId: '', ts: 0 };
+
   function createNativeAuxTabCoexistenceController(deps = {}) {
     const doc = deps.document || (typeof document !== 'undefined' ? document : null);
     const win = deps.window || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
-    const isDocHidden = () => Boolean(doc?.visibilityState === 'hidden' || doc?.hidden === true);
+    const explicitScopeRoot = deps.scopeRoot || null;
+    const ownerSeq = ++nativeAuxOwnerSeq;
+    const customOwnerId = typeof deps.ownerId === 'string' ? deps.ownerId.trim() : '';
+    const ownerId = customOwnerId || `ag-aux-owner-${ownerSeq}`;
+    const ownedLauncherNodes = new Set();
+    const claimedMenuRoots = new Set();
+    const isDocHidden = () => isAuxDocHidden(doc, win);
     let lang = resolveLang(deps.lang);
     let tabOpen = deps.initialTabOpen !== false;
     let active = Boolean(deps.initialActive);
@@ -898,6 +963,49 @@
     let isInternalSyncing = false;
     let lastSyncTarget = { auxEl: null, pluginHostEl: null, mainChatWidthPx: null };
     let disposed = false;
+
+    function allocateScopedDomId(baseId, alwaysScoped = false) {
+      if (alwaysScoped || !doc) return `${baseId}-${ownerSeq}`;
+      let existing = null;
+      if (typeof doc.getElementById === 'function') {
+        try { existing = doc.getElementById(baseId); } catch { existing = null; }
+      }
+      if (!existing && typeof doc.querySelector === 'function') {
+        try { existing = doc.querySelector(`#${baseId}`); } catch { existing = null; }
+      }
+      if (existing && existing.isConnected !== false && existing.getAttribute?.(AUX_OWNER_ATTR) !== ownerId) {
+        return `${baseId}-${ownerSeq}`;
+      }
+      return baseId;
+    }
+
+    function getLocalBoundary(info = null) {
+      const sheet = resolvePaneSheetScope(
+        explicitScopeRoot || info?.scopeEl || currentScopeEl || lastSyncTarget.auxEl,
+        doc,
+        [info?.scopeEl, currentScopeEl, info?.stripEl, currentStripEl, info?.bodyEl, currentBodyEl, lastSyncTarget.auxEl]
+      );
+      if (sheet) return sheet;
+      if (isExplicitPaneScopeRoot(explicitScopeRoot, doc)) return explicitScopeRoot;
+      return info?.scopeEl || currentScopeEl || info?.bodyEl || currentBodyEl || null;
+    }
+
+    function getOwnPlusTrigger(info = null) {
+      if (info?.plusBtn) return info.plusBtn;
+      const strip = info?.stripEl || currentStripEl || null;
+      return strip?.querySelector?.('[data-testid="aux-panel-plus-dropdown-trigger"], [data-testid="side-panel-new-tab-button"]') || null;
+    }
+
+    liveNativeAuxRegistry.set(ownerId, {
+      ownerId,
+      doc,
+      isAlive: () => !disposed && Boolean(
+        (currentScopeEl && currentScopeEl.isConnected !== false)
+        || (currentStripEl && currentStripEl.isConnected !== false)
+      ),
+      getLocalBoundary: () => getLocalBoundary(null),
+      getPlusTrigger: () => getOwnPlusTrigger(null)
+    });
 
     function clearPlusMenuTimers() {
       for (const tid of plusMenuTimers) {
@@ -953,15 +1061,27 @@
     };
 
     function ensureVisibilityListener() {
-      if (visibilityBound || !doc || typeof doc.addEventListener !== 'function') return;
+      if (visibilityBound) return;
       visibilityBound = true;
-      doc.addEventListener('visibilitychange', onDocumentVisibilityChange);
+      if (doc && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('visibilitychange', onDocumentVisibilityChange);
+      }
+      if (win && typeof win.addEventListener === 'function') {
+        win.addEventListener('focus', onDocumentVisibilityChange);
+        win.addEventListener('resize', onDocumentVisibilityChange);
+      }
     }
 
     function detachVisibilityListener() {
-      if (!visibilityBound || !doc || typeof doc.removeEventListener !== 'function') return;
+      if (!visibilityBound) return;
       visibilityBound = false;
-      try { doc.removeEventListener('visibilitychange', onDocumentVisibilityChange); } catch { }
+      if (doc && typeof doc.removeEventListener === 'function') {
+        try { doc.removeEventListener('visibilitychange', onDocumentVisibilityChange); } catch { }
+      }
+      if (win && typeof win.removeEventListener === 'function') {
+        try { win.removeEventListener('focus', onDocumentVisibilityChange); } catch { }
+        try { win.removeEventListener('resize', onDocumentVisibilityChange); } catch { }
+      }
     }
 
     function disconnectStripObservers() {
@@ -1143,26 +1263,35 @@
     }
 
     function resolveAuxSheetElement() {
-      const fromScope = currentScopeEl?.closest?.('.agy-sheet') || null;
-      if (fromScope) return fromScope;
-      const fromStrip = currentStripEl?.closest?.('.agy-sheet') || null;
-      if (fromStrip) return fromStrip;
-      if (doc && typeof doc.querySelector === 'function') {
-        return doc.querySelector('.agy-sheet') || null;
-      }
-      return null;
+      return resolvePaneSheetScope(
+        explicitScopeRoot || currentScopeEl || lastSyncTarget.auxEl,
+        doc,
+        [currentScopeEl, currentStripEl, currentBodyEl, lastSyncTarget.auxEl]
+      );
     }
 
     function syncAuxTabActiveHostAttrs(isTabActive) {
       const htmlEl = doc?.documentElement || null;
       const sheetEl = resolveAuxSheetElement();
+      const hasAnySheet = Boolean(sheetEl || doc?.querySelector?.('.agy-sheet'));
       if (isTabActive) {
-        if (htmlEl) setAttrIfChanged(htmlEl, 'data-ag-cm-aux-tab-active', 'true');
         if (lastMarkedSheetEl && lastMarkedSheetEl !== sheetEl) {
           removeAttrIfPresent(lastMarkedSheetEl, 'data-ag-cm-aux-tab-active');
         }
-        if (sheetEl) setAttrIfChanged(sheetEl, 'data-ag-cm-aux-tab-active', 'true');
-        lastMarkedSheetEl = sheetEl;
+        if (sheetEl) {
+          if (htmlEl) removeAttrIfPresent(htmlEl, 'data-ag-cm-aux-tab-active');
+          setAttrIfChanged(sheetEl, 'data-ag-cm-aux-tab-active', 'true');
+          lastMarkedSheetEl = sheetEl;
+        } else {
+          if (htmlEl) {
+            if (hasAnySheet) {
+              removeAttrIfPresent(htmlEl, 'data-ag-cm-aux-tab-active');
+            } else {
+              setAttrIfChanged(htmlEl, 'data-ag-cm-aux-tab-active', 'true');
+            }
+          }
+          lastMarkedSheetEl = null;
+        }
       } else {
         if (htmlEl) removeAttrIfPresent(htmlEl, 'data-ag-cm-aux-tab-active');
         if (sheetEl) removeAttrIfPresent(sheetEl, 'data-ag-cm-aux-tab-active');
@@ -1180,7 +1309,8 @@
         setAttrIfChanged(fallbackPlusEl, 'aria-label', copy.newTabTitle);
       }
       const newTabView = currentBodyEl?.querySelector?.('[data-testid="side-panel-new-tab-view"]') || null;
-      const cardBtn = newTabView?.querySelector?.('[data-testid="new-tab-card-context-meter"]') || null;
+      const cardBtn = Array.from(newTabView?.querySelectorAll?.('[data-testid="new-tab-card-context-meter"]') || [])
+        .find((el) => el && el.getAttribute?.(AUX_OWNER_ATTR) === ownerId) || null;
       if (cardBtn) {
         const titleSpan = cardBtn.querySelector?.('.ag-aux-new-tab-card-title');
         const descSpan = cardBtn.querySelector?.('.ag-aux-new-tab-card-desc');
@@ -1192,7 +1322,7 @@
       if (typeof doc.querySelectorAll === 'function') {
         const mountedItems = Array.from(doc.querySelectorAll('[data-testid="side-panel-plus-context-meter"]') || []);
         for (const item of mountedItems) {
-          if (!item) continue;
+          if (!item || item.getAttribute?.(AUX_OWNER_ATTR) !== ownerId) continue;
           const titleSpan = item.querySelector?.('.ag-aux-plus-menu-item-title')
             || Array.from(item.querySelectorAll?.('span') || []).find((sp) => !sp.classList?.contains?.('ag-aux-native-tab-icon'))
             || null;
@@ -1316,6 +1446,8 @@
 
     const onClassicPlusMenuClick = (ev) => {
       if (disposed || !active) return;
+      const menuOwner = ev?.currentTarget?.getAttribute?.(AUX_MENU_OWNER_ATTR);
+      if (menuOwner && menuOwner !== ownerId) return;
       const target = ev?.target;
       if (!target || typeof target.closest !== 'function') return;
       if (target.closest('[data-testid="side-panel-plus-context-meter"], [data-ag-ws-owned="true"]')) return;
@@ -1359,6 +1491,7 @@
         }
       }
       if (hitClassicPlusDropdown || hitNewTabPlusBtn) {
+        recentPlusTriggerClaim = { ownerId, ts: Date.now() };
         syncPlusMenuLaunchers(null);
         clearPlusMenuTimers();
         for (const delay of [30, 120]) {
@@ -1386,16 +1519,18 @@
         const copy = getAuxQuickSwitchCopy(lang);
         const btn = doc.createElement('button');
         btn.type = 'button';
-        btn.id = 'ag-aux-native-plus';
+        btn.id = allocateScopedDomId('ag-aux-native-plus', false);
         btn.className = 'ag-aux-native-plus';
         btn.setAttribute('data-ag-ws-owned', 'true');
         btn.setAttribute('data-ag-aux-native-plus', 'true');
+        btn.setAttribute(AUX_OWNER_ATTR, ownerId);
         btn.title = copy.newTabTitle;
         btn.setAttribute('aria-label', copy.newTabTitle);
         btn.appendChild(createSvgIcon(doc, 'plus'));
         btn.addEventListener('click', (ev) => {
           ev?.stopPropagation?.();
           ev?.preventDefault?.();
+          recentPlusTriggerClaim = { ownerId, ts: Date.now() };
           deactivateContextMeter('fallback-plus-click');
           clearPlusMenuTimers();
           for (const delay of [30, 120]) {
@@ -1413,20 +1548,22 @@
     function buildNativeTabDom() {
       const copy = getAuxQuickSwitchCopy(lang);
       const wrap = doc.createElement('div');
-      wrap.id = AUX_NATIVE_TAB_WRAP_ID;
+      wrap.id = allocateScopedDomId(AUX_NATIVE_TAB_WRAP_ID, false);
       wrap.className = 'ag-aux-native-tab-wrap agy-aux-tab';
       wrap.setAttribute('data-ag-ws-owned', 'true');
       wrap.setAttribute('data-om-native-tab-wrap', 'true');
       wrap.setAttribute('data-ag-aux-native-tab-wrap', 'true');
+      wrap.setAttribute(AUX_OWNER_ATTR, ownerId);
       wrap.setAttribute('data-active', active && tabOpen ? 'true' : 'false');
 
       const btn = doc.createElement('button');
       btn.type = 'button';
-      btn.id = AUX_NATIVE_TAB_ID;
+      btn.id = allocateScopedDomId(AUX_NATIVE_TAB_ID, false);
       btn.className = 'ag-aux-native-tab-btn';
       btn.setAttribute('role', 'tab');
       btn.setAttribute('data-tab-id', AUX_NATIVE_TAB_ID);
       btn.setAttribute('data-ag-aux-native-tab', 'true');
+      btn.setAttribute(AUX_OWNER_ATTR, ownerId);
       btn.setAttribute('aria-selected', active && tabOpen ? 'true' : 'false');
       btn.title = copy.contextMeterTabTitle;
       btn.setAttribute('aria-label', copy.contextMeterTab);
@@ -1462,6 +1599,7 @@
       closeBtn.type = 'button';
       closeBtn.className = 'ag-aux-native-tab-close';
       closeBtn.setAttribute('data-ag-aux-native-tab-close', 'true');
+      closeBtn.setAttribute(AUX_OWNER_ATTR, ownerId);
       closeBtn.title = copy.closeTabTitle;
       closeBtn.setAttribute('aria-label', copy.closeTabTitle);
       closeBtn.appendChild(createSvgIcon(doc, 'close'));
@@ -1478,22 +1616,220 @@
       return wrap;
     }
 
+    function isTriggerExpandedState(btn) {
+      if (!btn || typeof btn.getAttribute !== 'function') return false;
+      return btn.getAttribute('aria-expanded') === 'true' || btn.getAttribute('data-state') === 'open';
+    }
+
+    function isMenuLinkedToTriggerByAria(menuRoot, triggerBtn) {
+      if (!menuRoot || !triggerBtn || typeof triggerBtn.getAttribute !== 'function') return false;
+      const controlledId = String(triggerBtn.getAttribute('aria-controls') || triggerBtn.getAttribute('aria-owns') || '').trim();
+      if (controlledId) {
+        if (menuRoot.id === controlledId) return true;
+        if (typeof menuRoot.closest === 'function' && menuRoot.closest(`#${controlledId}`)) return true;
+      }
+      const triggerId = String(triggerBtn.id || '').trim();
+      if (triggerId) {
+        const labelledBy = String(menuRoot.getAttribute?.('aria-labelledby') || '').trim();
+        if (labelledBy && labelledBy === triggerId) return true;
+        const wrapperLabelled = menuRoot.parentElement && String(menuRoot.parentElement.getAttribute?.('aria-labelledby') || '').trim();
+        if (wrapperLabelled && wrapperLabelled === triggerId) return true;
+      }
+      return false;
+    }
+
+    function resolveTargetPlusMenuRoots(info = null) {
+      if (!doc || disposed) return [];
+      const boundary = getLocalBoundary(info);
+      const sheetEl = resolveAuxSheetElement();
+      const focusScopeEl = info?.scopeEl || currentScopeEl || null;
+      const ownTrigger = getOwnPlusTrigger(info);
+      const anchors = [];
+      if (boundary && typeof boundary.querySelectorAll === 'function') {
+        try { anchors.push(...Array.from(boundary.querySelectorAll(PLUS_MENU_ANCHOR_SELECTOR) || [])); } catch { }
+      }
+      if (typeof doc.querySelectorAll === 'function') {
+        try { anchors.push(...Array.from(doc.querySelectorAll(PLUS_MENU_ANCHOR_SELECTOR) || [])); } catch { }
+      } else if (typeof doc.querySelector === 'function') {
+        try {
+          const single = doc.querySelector(PLUS_MENU_ANCHOR_SELECTOR);
+          if (single) anchors.push(single);
+        } catch { }
+      }
+      if (anchors.length === 0) return [];
+
+      const candidateRoots = [];
+      for (const anchor of anchors) {
+        const root = anchor?.parentElement || null;
+        if (!root || root.isConnected === false) continue;
+        if (!candidateRoots.includes(root)) candidateRoots.push(root);
+      }
+      if (candidateRoots.length === 0) return [];
+
+      const peers = [];
+      for (const entry of liveNativeAuxRegistry.values()) {
+        if (!entry || entry.doc !== doc || entry.ownerId === ownerId) continue;
+        if (entry.isAlive()) peers.push(entry);
+      }
+
+      const matched = [];
+      const portalCandidates = [];
+
+      for (const menuRoot of candidateRoots) {
+        const menuSheet = (typeof menuRoot.matches === 'function' && menuRoot.matches('.agy-sheet'))
+          ? menuRoot
+          : (menuRoot.closest?.('.agy-sheet') || null);
+        if (menuSheet) {
+          if (sheetEl && menuSheet === sheetEl) {
+            matched.push(menuRoot);
+          } else if (!sheetEl && boundary && typeof boundary.contains === 'function' && boundary.contains(menuRoot)) {
+            matched.push(menuRoot);
+          }
+          continue;
+        }
+
+        const menuFocusScope = (typeof menuRoot.matches === 'function' && menuRoot.matches('[data-side-panel-focus-scope="true"]'))
+          ? menuRoot
+          : (menuRoot.closest?.('[data-side-panel-focus-scope="true"]') || null);
+        if (menuFocusScope) {
+          if (
+            (focusScopeEl && (
+              menuFocusScope === focusScopeEl
+              || (typeof focusScopeEl.contains === 'function' && focusScopeEl.contains(menuFocusScope))
+              || (typeof menuFocusScope.contains === 'function' && menuFocusScope.contains(focusScopeEl))
+            ))
+            || (!focusScopeEl && boundary && typeof boundary.contains === 'function' && boundary.contains(menuRoot))
+          ) {
+            matched.push(menuRoot);
+          }
+          continue;
+        }
+
+        if (boundary && isExplicitPaneScopeRoot(boundary, doc) && typeof boundary.contains === 'function' && boundary.contains(menuRoot)) {
+          matched.push(menuRoot);
+          continue;
+        }
+
+        const insidePeerBoundary = peers.some((peer) => {
+          const pb = peer.getLocalBoundary();
+          return Boolean(
+            pb
+            && isExplicitPaneScopeRoot(pb, doc)
+            && typeof pb.contains === 'function'
+            && pb.contains(menuRoot)
+            && (!boundary || typeof pb.contains !== 'function' || !pb.contains(boundary))
+          );
+        });
+        if (insidePeerBoundary) continue;
+
+        portalCandidates.push(menuRoot);
+      }
+
+      if (portalCandidates.length === 0) return matched;
+
+      let unclaimedClaimedCount = 0;
+      const now = Date.now();
+      const recentOwnerAlive = Boolean(
+        recentPlusTriggerClaim.ownerId
+        && (now - recentPlusTriggerClaim.ts) <= PLUS_TRIGGER_RECENT_WINDOW_MS
+        && (
+          recentPlusTriggerClaim.ownerId === ownerId
+          || peers.some((p) => p.ownerId === recentPlusTriggerClaim.ownerId)
+        )
+      );
+      const ownExpanded = isTriggerExpandedState(ownTrigger);
+      const expandedPeers = peers.filter((p) => isTriggerExpandedState(p.getPlusTrigger()));
+
+      for (const menuRoot of portalCandidates) {
+        if (isMenuLinkedToTriggerByAria(menuRoot, ownTrigger)) {
+          matched.push(menuRoot);
+          continue;
+        }
+        if (peers.some((p) => isMenuLinkedToTriggerByAria(menuRoot, p.getPlusTrigger()))) {
+          continue;
+        }
+
+        const labelledBy = String(menuRoot.getAttribute?.('aria-labelledby') || '').trim();
+        if (labelledBy && ownTrigger?.id && labelledBy !== ownTrigger.id) {
+          let labelTarget = null;
+          if (typeof doc.getElementById === 'function') {
+            try { labelTarget = doc.getElementById(labelledBy); } catch { labelTarget = null; }
+          }
+          if (labelTarget && (!boundary || typeof boundary.contains !== 'function' || !boundary.contains(labelTarget))) {
+            continue;
+          }
+        }
+
+        const existingItems = Array.from(menuRoot.querySelectorAll?.('[data-testid="side-panel-plus-context-meter"]') || []);
+        const existingItemOwner = existingItems[0]?.getAttribute?.(AUX_OWNER_ATTR) || '';
+        const existingOwner = String(menuRoot.getAttribute?.(AUX_MENU_OWNER_ATTR) || existingItemOwner || '').trim();
+        const existingPeer = existingOwner && existingOwner !== ownerId
+          ? peers.find((p) => p.ownerId === existingOwner) || null
+          : null;
+
+        if (existingOwner === ownerId) {
+          const hijackedByPeer = portalCandidates.length === 1 && (
+            (!ownExpanded && expandedPeers.length === 1)
+            || (recentOwnerAlive && recentPlusTriggerClaim.ownerId !== ownerId && !ownExpanded)
+          );
+          if (!hijackedByPeer) {
+            matched.push(menuRoot);
+          }
+          continue;
+        }
+
+        if (existingPeer) {
+          const peerExpanded = isTriggerExpandedState(existingPeer.getPlusTrigger());
+          const shouldTakeOverSharedPortal = portalCandidates.length === 1 && (
+            (ownExpanded && !peerExpanded)
+            || (recentOwnerAlive && recentPlusTriggerClaim.ownerId === ownerId && !peerExpanded)
+          );
+          if (shouldTakeOverSharedPortal) {
+            matched.push(menuRoot);
+          }
+          continue;
+        }
+
+        if (portalCandidates.length === 1) {
+          if (!ownExpanded && expandedPeers.length > 0) continue;
+          if (recentOwnerAlive && recentPlusTriggerClaim.ownerId !== ownerId && !ownExpanded) continue;
+        }
+
+        if (unclaimedClaimedCount < 1 && matched.length === 0) {
+          unclaimedClaimedCount += 1;
+          matched.push(menuRoot);
+        }
+      }
+
+      return matched;
+    }
+
     function syncPlusMenuLaunchers(info) {
       if (!doc || disposed) return;
       const copy = getAuxQuickSwitchCopy(lang);
 
       const newTabView = info?.newTabViewEl || currentBodyEl?.querySelector?.('[data-testid="side-panel-new-tab-view"]') || null;
       if (newTabView) {
-        let cardBtn = newTabView.querySelector?.(`[data-testid="new-tab-card-context-meter"]`) || null;
+        const existingCards = Array.from(newTabView.querySelectorAll?.('[data-testid="new-tab-card-context-meter"]') || []);
+        let cardBtn = null;
+        for (const candCard of existingCards) {
+          if (!candCard) continue;
+          if (candCard.getAttribute?.(AUX_OWNER_ATTR) === ownerId && !cardBtn) {
+            cardBtn = candCard;
+          } else {
+            try { candCard.remove(); } catch { }
+          }
+        }
         if (!cardBtn) {
           const sampleCard = newTabView.querySelector?.('button[data-testid^="new-tab-card-"]') || null;
           const listParent = sampleCard?.parentElement || newTabView;
           cardBtn = doc.createElement('button');
-          cardBtn.id = AUX_NATIVE_NEW_TAB_CARD_ID;
+          cardBtn.id = allocateScopedDomId(AUX_NATIVE_NEW_TAB_CARD_ID, true);
           cardBtn.type = 'button';
           cardBtn.className = 'ag-aux-new-tab-card';
           cardBtn.setAttribute('data-testid', 'new-tab-card-context-meter');
           cardBtn.setAttribute('data-ag-ws-owned', 'true');
+          cardBtn.setAttribute(AUX_OWNER_ATTR, ownerId);
 
           const iconWrap = doc.createElement('span');
           iconWrap.className = 'ag-aux-native-tab-icon';
@@ -1514,8 +1850,10 @@
             ev?.stopPropagation?.();
             activateContextMeter('new-tab-card');
           });
+          ownedLauncherNodes.add(cardBtn);
           listParent.appendChild(cardBtn);
         } else {
+          ownedLauncherNodes.add(cardBtn);
           const titleSpan = cardBtn.querySelector?.('.ag-aux-new-tab-card-title');
           const descSpan = cardBtn.querySelector?.('.ag-aux-new-tab-card-desc');
           if (titleSpan) titleSpan.textContent = copy.newTabLauncherTitle;
@@ -1523,46 +1861,58 @@
         }
       }
 
-      if (typeof doc.querySelector === 'function') {
-        const anchorMenuItem = doc.querySelector('[data-testid="side-panel-plus-open-file"], [data-testid="side-panel-plus-new-preview"]');
-        const menuRoot = anchorMenuItem?.parentElement || null;
-        if (menuRoot) {
-          bindClassicPlusMenuRoot(menuRoot);
-          let item = menuRoot.querySelector?.('[data-testid="side-panel-plus-context-meter"]') || null;
-          if (!item) {
-            item = doc.createElement('button');
-            item.id = AUX_NATIVE_PLUS_MENU_ITEM_ID;
-            item.type = 'button';
-            item.className = 'ag-aux-new-tab-card';
-            item.setAttribute('role', 'menuitem');
-            item.setAttribute('data-testid', 'side-panel-plus-context-meter');
-            item.setAttribute('data-ag-ws-owned', 'true');
-            item.title = copy.contextMeterTabTitle;
-            item.setAttribute('aria-label', copy.newTabLauncherTitle);
-
-            const iconWrap = doc.createElement('span');
-            iconWrap.className = 'ag-aux-native-tab-icon';
-            iconWrap.appendChild(createSvgIcon(doc, 'context'));
-
-            const titleSpan = doc.createElement('span');
-            titleSpan.className = 'ag-aux-plus-menu-item-title';
-            titleSpan.textContent = copy.newTabLauncherTitle;
-
-            item.appendChild(iconWrap);
-            item.appendChild(titleSpan);
-            item.addEventListener('click', (ev) => {
-              ev?.stopPropagation?.();
-              activateContextMeter('plus-dropdown-menu');
-            });
-            menuRoot.appendChild(item);
+      const targetMenuRoots = resolveTargetPlusMenuRoots(info);
+      for (const menuRoot of targetMenuRoots) {
+        if (!menuRoot) continue;
+        setAttrIfChanged(menuRoot, AUX_MENU_OWNER_ATTR, ownerId);
+        claimedMenuRoots.add(menuRoot);
+        bindClassicPlusMenuRoot(menuRoot);
+        const existingItems = Array.from(menuRoot.querySelectorAll?.('[data-testid="side-panel-plus-context-meter"]') || []);
+        let item = null;
+        for (const cand of existingItems) {
+          if (!cand) continue;
+          if (cand.getAttribute?.(AUX_OWNER_ATTR) === ownerId && !item) {
+            item = cand;
           } else {
-            const titleSpan = item.querySelector?.('.ag-aux-plus-menu-item-title')
-              || Array.from(item.querySelectorAll?.('span') || []).find((sp) => !sp.classList?.contains?.('ag-aux-native-tab-icon'))
-              || null;
-            if (titleSpan) setTextIfChanged(titleSpan, copy.newTabLauncherTitle);
-            setPropIfChanged(item, 'title', copy.contextMeterTabTitle);
-            setAttrIfChanged(item, 'aria-label', copy.newTabLauncherTitle);
+            try { cand.remove(); } catch { }
           }
+        }
+        if (!item) {
+          item = doc.createElement('button');
+          item.id = allocateScopedDomId(AUX_NATIVE_PLUS_MENU_ITEM_ID, true);
+          item.type = 'button';
+          item.className = 'ag-aux-new-tab-card';
+          item.setAttribute('role', 'menuitem');
+          item.setAttribute('data-testid', 'side-panel-plus-context-meter');
+          item.setAttribute('data-ag-ws-owned', 'true');
+          item.setAttribute(AUX_OWNER_ATTR, ownerId);
+          item.title = copy.contextMeterTabTitle;
+          item.setAttribute('aria-label', copy.newTabLauncherTitle);
+
+          const iconWrap = doc.createElement('span');
+          iconWrap.className = 'ag-aux-native-tab-icon';
+          iconWrap.appendChild(createSvgIcon(doc, 'context'));
+
+          const titleSpan = doc.createElement('span');
+          titleSpan.className = 'ag-aux-plus-menu-item-title';
+          titleSpan.textContent = copy.newTabLauncherTitle;
+
+          item.appendChild(iconWrap);
+          item.appendChild(titleSpan);
+          item.addEventListener('click', (ev) => {
+            ev?.stopPropagation?.();
+            activateContextMeter('plus-dropdown-menu');
+          });
+          ownedLauncherNodes.add(item);
+          menuRoot.appendChild(item);
+        } else {
+          ownedLauncherNodes.add(item);
+          const titleSpan = item.querySelector?.('.ag-aux-plus-menu-item-title')
+            || Array.from(item.querySelectorAll?.('span') || []).find((sp) => !sp.classList?.contains?.('ag-aux-native-tab-icon'))
+            || null;
+          if (titleSpan) setTextIfChanged(titleSpan, copy.newTabLauncherTitle);
+          setPropIfChanged(item, 'title', copy.contextMeterTabTitle);
+          setAttrIfChanged(item, 'aria-label', copy.newTabLauncherTitle);
         }
       }
       updateMountedPlusMenuCopy(copy);
@@ -1570,8 +1920,9 @@
 
     function sync(auxEl, pluginHostEl = null, opts = {}) {
       if (disposed || !doc) return { supported: false, active: false };
+      const effectiveAuxEl = auxEl || explicitScopeRoot || null;
       if (opts.lang) lang = resolveLang(opts.lang);
-      if (auxEl) lastSyncTarget.auxEl = auxEl;
+      if (effectiveAuxEl) lastSyncTarget.auxEl = effectiveAuxEl;
       if (pluginHostEl) lastSyncTarget.pluginHostEl = pluginHostEl;
       if (opts.mainChatWidthPx !== undefined) lastSyncTarget.mainChatWidthPx = opts.mainChatWidthPx;
       ensureVisibilityListener();
@@ -1594,7 +1945,7 @@
         };
       }
 
-      const info = detectNativeAuxPanelStructure(auxEl, doc);
+      const info = detectNativeAuxPanelStructure(effectiveAuxEl, doc);
       if (!info.supported) {
         return { ...info, active: false, tabOpen };
       }
@@ -1664,16 +2015,30 @@
         const stripAttrHealthy = isTabActive
           ? info.stripEl.getAttribute?.('data-ag-cm-tab-active') === 'true'
           : info.stripEl.getAttribute?.('data-ag-cm-tab-active') === null;
-        const rootAuxAttrHealthy = !doc?.documentElement || (
-          isTabActive
-            ? doc.documentElement.getAttribute?.('data-ag-cm-aux-tab-active') === 'true'
-            : doc.documentElement.getAttribute?.('data-ag-cm-aux-tab-active') === null
-        );
-        const launcherCardHealthy = !info.newTabViewEl || Boolean(info.newTabViewEl.querySelector?.('[data-testid="new-tab-card-context-meter"]'));
-        const anchorClassicMenu = typeof doc.querySelector === 'function'
-          ? doc.querySelector('[data-testid="side-panel-plus-open-file"], [data-testid="side-panel-plus-new-preview"]')
-          : null;
-        const classicMenuHealthy = !anchorClassicMenu?.parentElement || Boolean(anchorClassicMenu.parentElement.querySelector?.('[data-testid="side-panel-plus-context-meter"]'));
+        const activeSheetEl = resolveAuxSheetElement();
+        const hasSheetScope = Boolean(activeSheetEl);
+        const hasAnyDocSheet = hasSheetScope || Boolean(doc?.querySelector?.('.agy-sheet'));
+        const rootAuxAttrHealthy = hasSheetScope
+          ? (
+            (isTabActive
+              ? activeSheetEl.getAttribute?.('data-ag-cm-aux-tab-active') === 'true'
+              : activeSheetEl.getAttribute?.('data-ag-cm-aux-tab-active') === null)
+            && (!doc?.documentElement || doc.documentElement.getAttribute?.('data-ag-cm-aux-tab-active') === null)
+          )
+          : (
+            !doc?.documentElement || (
+              isTabActive && !hasAnyDocSheet
+                ? doc.documentElement.getAttribute?.('data-ag-cm-aux-tab-active') === 'true'
+                : doc.documentElement.getAttribute?.('data-ag-cm-aux-tab-active') === null
+            )
+          );
+        const launcherCardHealthy = !info.newTabViewEl || Array.from(
+          info.newTabViewEl.querySelectorAll?.('[data-testid="new-tab-card-context-meter"]') || []
+        ).some((el) => el && el.getAttribute?.(AUX_OWNER_ATTR) === ownerId);
+        const targetPlusMenus = resolveTargetPlusMenuRoots(info);
+        const classicMenuHealthy = targetPlusMenus.every((menuRoot) => Array.from(
+          menuRoot?.querySelectorAll?.('[data-testid="side-panel-plus-context-meter"]') || []
+        ).some((el) => el && el.getAttribute?.(AUX_OWNER_ATTR) === ownerId));
         const nextSyncDomSig = [
           tabOpen ? 1 : 0,
           isTabActive ? 1 : 0,
@@ -1824,10 +2189,26 @@
       try { tabWrapEl?.remove?.(); } catch { }
       try { fallbackPlusEl?.remove?.(); } catch { }
       fallbackPlusEl = null;
+      for (const n of Array.from(ownedLauncherNodes)) {
+        if (!n || n === hostNode || n.id === 'ag-context-meter' || (hostNode && typeof n?.contains === 'function' && n.contains(hostNode))) continue;
+        try { n.remove?.(); } catch { }
+      }
+      ownedLauncherNodes.clear();
+      for (const menuRoot of Array.from(claimedMenuRoots)) {
+        try {
+          if (menuRoot?.getAttribute?.(AUX_MENU_OWNER_ATTR) === ownerId) {
+            menuRoot.removeAttribute(AUX_MENU_OWNER_ATTR);
+          }
+        } catch { }
+      }
+      claimedMenuRoots.clear();
+      if (recentPlusTriggerClaim.ownerId === ownerId) {
+        recentPlusTriggerClaim = { ownerId: '', ts: 0 };
+      }
       const cleanupScope = currentScopeEl || currentBodyEl;
       if (cleanupScope && typeof cleanupScope.querySelectorAll === 'function') {
         try {
-          for (const n of Array.from(cleanupScope.querySelectorAll(`#${AUX_NATIVE_NEW_TAB_CARD_ID}, [data-om-aux-stage="tab"]`) || [])) {
+          for (const n of Array.from(cleanupScope.querySelectorAll('[data-om-aux-stage="tab"]') || [])) {
             if (!n || n === hostNode || n.id === 'ag-context-meter' || (hostNode && typeof n?.contains === 'function' && n.contains(hostNode))) continue;
             n?.remove?.();
           }
@@ -1835,9 +2216,12 @@
       }
       if (doc && typeof doc.querySelectorAll === 'function') {
         try {
-          for (const n of Array.from(doc.querySelectorAll(`#${AUX_NATIVE_PLUS_MENU_ITEM_ID}`) || [])) {
+          for (const n of Array.from(doc.querySelectorAll(`[${AUX_OWNER_ATTR}="${ownerId}"]`) || [])) {
             if (!n || n === hostNode || n.id === 'ag-context-meter' || (hostNode && typeof n?.contains === 'function' && n.contains(hostNode))) continue;
             n?.remove?.();
+          }
+          for (const menuRoot of Array.from(doc.querySelectorAll(`[${AUX_MENU_OWNER_ATTR}="${ownerId}"]`) || [])) {
+            menuRoot?.removeAttribute?.(AUX_MENU_OWNER_ATTR);
           }
         } catch { }
       }
@@ -1855,6 +2239,7 @@
 
     function destroy() {
       disposed = true;
+      liveNativeAuxRegistry.delete(ownerId);
       unmount();
     }
 
@@ -1866,6 +2251,7 @@
       closeTab: (reason = 'native-tab-close') => deactivateContextMeter(reason, { closeTab: true }),
       syncPlusMenuLaunchers,
       getState: () => ({
+        ownerId,
         tabOpen,
         active: Boolean(active && tabOpen),
         activeNativeTabId: lastActiveNativeTabId,
@@ -1927,7 +2313,7 @@
     let qsVisibilityBound = false;
     let disposed = false;
     const win = deps.window || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
-    const isQsDocHidden = () => Boolean(doc?.visibilityState === 'hidden' || doc?.hidden === true);
+    const isQsDocHidden = () => isAuxDocHidden(doc, win);
 
     function cancelQsHiddenRaf() {
       if (qsHiddenResumeRafId) {
@@ -1957,15 +2343,27 @@
     };
 
     function bindQsVisibility() {
-      if (qsVisibilityBound || !doc || typeof doc.addEventListener !== 'function') return;
+      if (qsVisibilityBound) return;
       qsVisibilityBound = true;
-      doc.addEventListener('visibilitychange', onQsVisibilityChange);
+      if (doc && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('visibilitychange', onQsVisibilityChange);
+      }
+      if (win && typeof win.addEventListener === 'function') {
+        win.addEventListener('focus', onQsVisibilityChange);
+        win.addEventListener('resize', onQsVisibilityChange);
+      }
     }
 
     function unbindQsVisibility() {
-      if (!qsVisibilityBound || !doc || typeof doc.removeEventListener !== 'function') return;
+      if (!qsVisibilityBound) return;
       qsVisibilityBound = false;
-      try { doc.removeEventListener('visibilitychange', onQsVisibilityChange); } catch { }
+      if (doc && typeof doc.removeEventListener === 'function') {
+        try { doc.removeEventListener('visibilitychange', onQsVisibilityChange); } catch { }
+      }
+      if (win && typeof win.removeEventListener === 'function') {
+        try { win.removeEventListener('focus', onQsVisibilityChange); } catch { }
+        try { win.removeEventListener('resize', onQsVisibilityChange); } catch { }
+      }
     }
 
     function ensureStyle(targetRoot) {
@@ -2309,10 +2707,14 @@
     AUX_NATIVE_TAB_WRAP_ID,
     AUX_NATIVE_NEW_TAB_CARD_ID,
     AUX_NATIVE_PLUS_MENU_ITEM_ID,
+    AUX_OWNER_ATTR,
     AUX_NATIVE_TAB_CSS,
     MIN_SIDE_BY_SIDE_WIDTH_PX,
     SPLIT_HYSTERESIS_PX,
     MIN_MAIN_CHAT_SAFE_WIDTH_PX,
+    MINIMIZED_SCREEN_COORD_THRESHOLD,
+    isAuxDocHidden,
+    resolvePaneSheetScope,
     getAuxQuickSwitchCopy,
     detectNativeAuxPanelStructure,
     ensureNativePlusButtonProtected,

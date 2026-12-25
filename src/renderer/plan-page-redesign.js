@@ -371,11 +371,48 @@
       .trim();
   }
 
+  const REGION_DISPLAY_NAMES_CACHE = new Map();
+
+  function resolveIntlRegionLocale(lang) {
+    if (typeof globalThis !== 'undefined' && typeof globalThis.getPanelDateLocale === 'function') {
+      try {
+        const loc = globalThis.getPanelDateLocale(lang);
+        if (loc) return loc;
+      } catch { }
+    }
+    const raw = String(lang || '').trim();
+    return raw ? raw.replace(/_/g, '-') : 'en';
+  }
+
+  function getIntlLocalizedRegionName(code, lang) {
+    try {
+      if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') return '';
+      const rawCode = String(code || '').trim().toUpperCase();
+      if (!/^[A-Z]{2}$/.test(rawCode)) return '';
+      const isoCode = rawCode === 'UK' ? 'GB' : rawCode;
+      const loc = resolveIntlRegionLocale(lang);
+      let dn = REGION_DISPLAY_NAMES_CACHE.get(loc);
+      if (!dn) {
+        dn = new Intl.DisplayNames([loc], { type: 'region' });
+        REGION_DISPLAY_NAMES_CACHE.set(loc, dn);
+      }
+      const resolved = dn.of(isoCode);
+      return (resolved && resolved !== isoCode && resolved !== rawCode) ? resolved : '';
+    } catch {
+      return '';
+    }
+  }
+
   function getLocalizedRegionName(item, lang) {
     if (!item) return '';
     const norm = String(lang || 'zh-CN');
     if (norm === 'zh-TW') return item.tw || item.zh;
     if (norm === 'zh-CN') return item.zh;
+    if (norm === 'en' || /^en[-_]/i.test(norm)) return item.en || item.zh;
+    if (item.code && item.code !== 'AUTO') {
+      const intlName = getIntlLocalizedRegionName(item.code, norm);
+      if (intlName) return intlName;
+    }
     return item.en || item.zh;
   }
 
@@ -4339,19 +4376,83 @@
         close({ restoreFocus: true });
       }
     };
+    const doesContainerContainNodeDeep = (container, node) => {
+      if (!container || !node) return false;
+      if (container === node) return true;
+      if (typeof container.contains === 'function' && container.contains(node)) return true;
+      let cur = node;
+      let hops = 0;
+      while (cur && hops < 32) {
+        if (cur === container) return true;
+        let next = cur.parentElement || cur.parentNode || null;
+        if (next === cur) next = null;
+        if (!next && cur.host) next = cur.host;
+        if (!next && typeof cur.getRootNode === 'function') {
+          const rn = cur.getRootNode();
+          if (rn && rn !== cur && rn.host) next = rn.host;
+        }
+        cur = next;
+        hops += 1;
+      }
+      return false;
+    };
+    const isRelevantScrollEvent = (ev) => {
+      if (!ev || ev.type !== 'scroll') return true;
+      if (isInside(ev)) return false;
+      const scrollTarget = ev.target;
+      if (!scrollTarget) return true;
+      if (scrollTarget === doc || scrollTarget === doc.documentElement || scrollTarget === doc.body || scrollTarget === win) {
+        return true;
+      }
+      if (triggerEl && doesContainerContainNodeDeep(scrollTarget, triggerEl)) {
+        return true;
+      }
+      if (opts.scopeEl && doesContainerContainNodeDeep(scrollTarget, opts.scopeEl)) {
+        return true;
+      }
+      return false;
+    };
+    let viewportRafId = 0;
+    const cancelViewportRaf = () => {
+      if (!viewportRafId) return;
+      const cafFn = (win && typeof win.cancelAnimationFrame === 'function')
+        ? win.cancelAnimationFrame.bind(win)
+        : (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
+      if (cafFn) {
+        try { cafFn(viewportRafId); } catch { }
+      }
+      viewportRafId = 0;
+    };
     const onViewportChange = (ev) => {
       if (closed) return;
-      if (ev && ev.type === 'scroll' && isInside(ev)) return;
+      if (ev && ev.type === 'scroll' && !isRelevantScrollEvent(ev)) return;
       if (triggerEl && triggerEl.isConnected === false) {
         close({ restoreFocus: false });
         return;
       }
-      positionBox();
+      const rafFn = (win && typeof win.requestAnimationFrame === 'function')
+        ? win.requestAnimationFrame.bind(win)
+        : (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
+      if (!rafFn) {
+        positionBox();
+        return;
+      }
+      if (viewportRafId) return;
+      viewportRafId = rafFn(() => {
+        viewportRafId = 0;
+        if (closed) return;
+        if (triggerEl && triggerEl.isConnected === false) {
+          close({ restoreFocus: false });
+          return;
+        }
+        positionBox();
+      });
     };
 
     const close = (closeOpts = {}) => {
       if (closed) return;
       closed = true;
+      cancelViewportRaf();
       if (activeStandaloneLangWheelClose === close) activeStandaloneLangWheelClose = null;
       try { backdrop.removeEventListener?.('click', onBackdropClick); } catch { }
       try { portalHost?.removeEventListener?.('pointerdown', stopBubble); } catch { }
@@ -4408,6 +4509,63 @@
     return { wheel: wheelInst, box, backdrop, portalHost, close };
   }
 
+  const PLAN_MINIMIZED_SCREEN_COORD = -30000;
+
+  function isPlanWindowHiddenOrMinimized(docRef, winRef) {
+    try {
+      if (docRef && (docRef.hidden === true || docRef.visibilityState === 'hidden')) return true;
+      if (winRef) {
+        const sx = Number(winRef.screenX);
+        const sy = Number(winRef.screenY);
+        if ((Number.isFinite(sx) && sx <= PLAN_MINIMIZED_SCREEN_COORD) || (Number.isFinite(sy) && sy <= PLAN_MINIMIZED_SCREEN_COORD)) {
+          return true;
+        }
+        const sl = Number(winRef.screenLeft);
+        const st = Number(winRef.screenTop);
+        if ((Number.isFinite(sl) && sl <= PLAN_MINIMIZED_SCREEN_COORD) || (Number.isFinite(st) && st <= PLAN_MINIMIZED_SCREEN_COORD)) {
+          return true;
+        }
+      }
+    } catch { }
+    return false;
+  }
+
+  function isPlanBadgeMountedAndVisible(badgeEl, docRef, winRef, skipComputed = false) {
+    if (!badgeEl || badgeEl.isConnected === false) return false;
+    if (!badgeEl.parentElement && !badgeEl.parentNode) return false;
+    let cur = badgeEl;
+    let hops = 0;
+    while (cur && hops < 24) {
+      if (cur.isConnected === false) return false;
+      if (cur.hidden === true) return false;
+      if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden')) return false;
+      if (typeof cur.getAttribute === 'function') {
+        const hAttr = cur.getAttribute('hidden');
+        if (hAttr !== null && hAttr !== undefined && hAttr !== 'false') return false;
+        if (cur.getAttribute('aria-hidden') === 'true') return false;
+      }
+      if (cur.style && (cur.style.display === 'none' || cur.style.visibility === 'hidden')) return false;
+      if (cur.classList && (cur.classList.contains?.('is-hidden') || cur.classList.contains?.('hidden'))) return false;
+      if (!skipComputed && typeof winRef?.getComputedStyle === 'function' && cur.nodeType !== 11 && cur !== docRef) {
+        try {
+          const cs = winRef.getComputedStyle(cur);
+          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+        } catch { }
+      }
+      if (docRef && (cur === docRef || cur === docRef.body || cur === docRef.documentElement)) break;
+      let next = cur.parentElement || cur.parentNode || null;
+      if (next === cur) next = null;
+      if (!next && cur.host) next = cur.host;
+      if (!next && typeof cur.getRootNode === 'function') {
+        const rn = cur.getRootNode();
+        if (rn && rn !== cur && rn.host) next = rn.host;
+      }
+      cur = next;
+      hops += 1;
+    }
+    return true;
+  }
+
   function createPriceCapsuleAnimator(opts = {}) {
     const win = opts.win || (typeof window !== 'undefined' ? window : null);
     const doc = opts.doc || (typeof document !== 'undefined' ? document : null);
@@ -4416,6 +4574,7 @@
     let probeEl = null;
     let cachedStyleSig = '';
     let cachedStyleBadge = null;
+    let dirty = false;
     let perf = { measureCalls: 0, cacheHits: 0 };
 
     function isReducedMotion() {
@@ -4475,11 +4634,26 @@
       return { probe: probeEl, sig };
     }
 
+    function markDirty() {
+      dirty = true;
+      cachedStyleSig = '';
+      widthCache.clear();
+    }
+
     function measureWidth(badgeEl, fullText) {
       if (!badgeEl || !doc || !doc.body || typeof doc.createElement !== 'function' || typeof win?.getComputedStyle !== 'function') {
         return null;
       }
+      if (isPlanWindowHiddenOrMinimized(doc, win) || !isPlanBadgeMountedAndVisible(badgeEl, doc, win, false)) {
+        dirty = true;
+        return null;
+      }
       try {
+        if (dirty) {
+          cachedStyleSig = '';
+          widthCache.clear();
+          dirty = false;
+        }
         const info = ensureProbe(badgeEl);
         if (!info) return null;
         const cacheKey = `${info.sig}::${fullText}`;
@@ -4735,11 +4909,17 @@
     }
 
     function recalibrateWidth(badgeEl) {
-      if (!badgeEl || !prev.fullText) return;
+      if (!prev.fullText) return false;
+      if (isPlanWindowHiddenOrMinimized(doc, win) || !isPlanBadgeMountedAndVisible(badgeEl, doc, win, false)) {
+        markDirty();
+        return false;
+      }
+      dirty = false;
       cachedStyleSig = '';
       widthCache.clear();
       const w = measureWidth(badgeEl, prev.fullText);
       if (w && badgeEl.style.width !== `${w}px`) badgeEl.style.width = `${w}px`;
+      return true;
     }
 
     function reset() {
@@ -4747,6 +4927,7 @@
       widthCache.clear();
       cachedStyleSig = '';
       cachedStyleBadge = null;
+      dirty = false;
       if (probeEl) {
         try { probeEl.remove?.(); } catch { }
         probeEl = null;
@@ -4754,7 +4935,7 @@
       prev = { init: false, fullText: '', valText: '', cnyText: '', num: 0, cnyNum: 0, symbol: '$', raf: 0, popT: 0, deltaT: 0, finishT: 0 };
     }
 
-    return { apply, recalibrateWidth, reset, getState: () => ({ ...prev, perf: { ...perf } }) };
+    return { apply, recalibrateWidth, markDirty, isDirty: () => dirty, reset, getState: () => ({ ...prev, dirty, perf: { ...perf } }) };
   }
 
   function createPlanPageRedesignController(deps = {}) {
@@ -4793,12 +4974,55 @@
     let docPointerUpHandler = null;
     let docClickHandler = null;
     let docKeydownHandler = null;
+    let docVisChangeHandler = null;
     let winResizeHandler = null;
     let winBlurHandler = null;
+    let winFocusHandler = null;
     let winResizeRaf = 0;
     let tierBumpTimer = 0;
     let destroyed = false;
     const priceAnimator = createPriceCapsuleAnimator({ win, doc });
+
+    function cancelWinResizeRaf() {
+      if (!winResizeRaf) return;
+      const cafFn = (win && typeof win.cancelAnimationFrame === 'function')
+        ? win.cancelAnimationFrame.bind(win)
+        : (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
+      if (cafFn) { try { cafFn(winResizeRaf); } catch { } }
+      winResizeRaf = 0;
+    }
+
+    function schedulePriceBadgeRecalibrate() {
+      if (destroyed) return;
+      const badgeEl = getEl('plan-summary-price-badge');
+      if (isPlanWindowHiddenOrMinimized(doc, win) || !isPlanBadgeMountedAndVisible(badgeEl, doc, win, true)) {
+        cancelWinResizeRaf();
+        priceAnimator.markDirty();
+        return;
+      }
+      if (winResizeRaf) return;
+      const rafFn = (win && typeof win.requestAnimationFrame === 'function')
+        ? win.requestAnimationFrame.bind(win)
+        : (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
+      if (rafFn) {
+        winResizeRaf = rafFn(() => {
+          winResizeRaf = 0;
+          if (destroyed) return;
+          const liveBadge = getEl('plan-summary-price-badge');
+          if (isPlanWindowHiddenOrMinimized(doc, win) || !isPlanBadgeMountedAndVisible(liveBadge, doc, win, false)) {
+            priceAnimator.markDirty();
+            return;
+          }
+          priceAnimator.recalibrateWidth(liveBadge);
+        });
+      } else {
+        if (isPlanWindowHiddenOrMinimized(doc, win) || !isPlanBadgeMountedAndVisible(badgeEl, doc, win, false)) {
+          priceAnimator.markDirty();
+          return;
+        }
+        priceAnimator.recalibrateWidth(badgeEl);
+      }
+    }
 
     function notifyPlanMaterialChange(meta) {
       latestPlanUiPrefs = { ...prefs };
@@ -5215,6 +5439,12 @@
       }
 
       syncAppearancePrefsControls();
+      if (priceAnimator.isDirty() && !isPlanWindowHiddenOrMinimized(doc, win)) {
+        const badgeEl = getEl('plan-summary-price-badge');
+        if (isPlanBadgeMountedAndVisible(badgeEl, doc, win, true)) {
+          schedulePriceBadgeRecalibrate();
+        }
+      }
       return meta;
     }
 
@@ -5365,7 +5595,11 @@
         onConfirm: (item) => {
           cancelInlinePriceEdit();
           if (target === 'account') {
-            const val = item.code === 'AUTO' ? '未知' : `${item.code} ${item.zh}`;
+            const activeLang = getLang();
+            const localizedName = getLocalizedRegionName(item, activeLang);
+            const val = item.code === 'AUTO'
+              ? '\u672a\u77e5'
+              : (localizedName ? `${item.code} ${localizedName}` : item.code);
             closeWheel({ restoreFocus: true });
             onSelectAccountRegion(val, item);
             return;
@@ -5496,11 +5730,13 @@
             openWheel(target, trig);
           });
           trig.addEventListener('keydown', (e) => {
+            if (!e || e.isComposing || e.keyCode === 229 || activeWheel?.isImeKeySuppressed?.(e)) return;
             if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault?.();
               openWheel(target, trig);
             } else if (e.key === 'Escape' && activeWheel) {
               e.preventDefault?.();
+              e.stopPropagation?.();
               closeWheel({ restoreFocus: true });
             }
           });
@@ -5559,6 +5795,8 @@
         docKeydownHandler = (e) => {
           if (!e || e.isComposing || e.keyCode === 229 || activeWheel?.isImeKeySuppressed?.(e)) return;
           if (e.key === 'Escape' && activeWheel) {
+            e.preventDefault?.();
+            e.stopPropagation?.();
             closeWheel({ restoreFocus: true });
           }
         };
@@ -5567,27 +5805,30 @@
         doc.addEventListener('pointercancel', docPointerUpHandler, true);
         doc.addEventListener('click', docClickHandler);
         doc.addEventListener('keydown', docKeydownHandler);
+        docVisChangeHandler = () => {
+          if (priceAnimator.isDirty() && !isPlanWindowHiddenOrMinimized(doc, win)) {
+            schedulePriceBadgeRecalibrate();
+          }
+        };
+        doc.addEventListener('visibilitychange', docVisChangeHandler);
       }
       if (win && typeof win.addEventListener === 'function' && !winEventsBound) {
         winEventsBound = true;
         winResizeHandler = () => {
-          if (winResizeRaf) return;
-          const rafFn = win?.requestAnimationFrame || (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
-          if (rafFn) {
-            winResizeRaf = rafFn(() => {
-              winResizeRaf = 0;
-              priceAnimator.recalibrateWidth(getEl('plan-summary-price-badge'));
-            });
-          } else {
-            priceAnimator.recalibrateWidth(getEl('plan-summary-price-badge'));
-          }
+          schedulePriceBadgeRecalibrate();
         };
         winBlurHandler = () => {
           wheelPointerStartedInside = false;
           wheelSuppressClickUntil = 0;
         };
+        winFocusHandler = () => {
+          if (priceAnimator.isDirty() && !isPlanWindowHiddenOrMinimized(doc, win)) {
+            schedulePriceBadgeRecalibrate();
+          }
+        };
         win.addEventListener('resize', winResizeHandler);
         win.addEventListener('blur', winBlurHandler);
+        win.addEventListener('focus', winFocusHandler);
       }
     }
 
@@ -5600,11 +5841,7 @@
       cancelInlinePriceEdit();
       closeWheel({ restoreFocus: false });
       priceAnimator.reset();
-      if (winResizeRaf) {
-        const cafFn = win?.cancelAnimationFrame || (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
-        if (cafFn) { try { cafFn(winResizeRaf); } catch { } }
-        winResizeRaf = 0;
-      }
+      cancelWinResizeRaf();
       if (doc && typeof doc.removeEventListener === 'function' && docEventsBound) {
         if (docPointerDownHandler) doc.removeEventListener('pointerdown', docPointerDownHandler, true);
         if (docPointerUpHandler) {
@@ -5613,17 +5850,21 @@
         }
         if (docClickHandler) doc.removeEventListener('click', docClickHandler);
         if (docKeydownHandler) doc.removeEventListener('keydown', docKeydownHandler);
+        if (docVisChangeHandler) doc.removeEventListener('visibilitychange', docVisChangeHandler);
         docPointerDownHandler = null;
         docPointerUpHandler = null;
         docClickHandler = null;
         docKeydownHandler = null;
+        docVisChangeHandler = null;
         docEventsBound = false;
       }
       if (win && typeof win.removeEventListener === 'function' && winEventsBound) {
         if (winResizeHandler) win.removeEventListener('resize', winResizeHandler);
         if (winBlurHandler) win.removeEventListener('blur', winBlurHandler);
+        if (winFocusHandler) win.removeEventListener('focus', winFocusHandler);
         winResizeHandler = null;
         winBlurHandler = null;
+        winFocusHandler = null;
         winEventsBound = false;
       }
     }
@@ -5646,6 +5887,8 @@
       getActiveWheelTarget: () => activeWheelTarget,
       isWheelPointerActive,
       isInlineEditing: () => inlineEditActive,
+      isPriceBadgeDirty: () => priceAnimator.isDirty(),
+      getPriceAnimatorState: () => priceAnimator.getState(),
       destroy,
       dispose: destroy
     };

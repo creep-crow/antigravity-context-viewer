@@ -760,11 +760,48 @@ function omCtxComputeTurnCacheHitRate(rec) {
   }
   const r = rec && typeof rec === 'object' ? rec : null;
   if (!r) return { hasData: false, hitPct: null, totalInputTokens: null };
-  const freshIn = omCtxToFiniteNonNeg(r.inputTokens ?? r.freshInputTokens ?? r.input) ?? 0;
   const cacheWrite = omCtxToFiniteNonNeg(
-    r.cacheWriteTokens ?? r.cacheCreationInputTokens ?? r.cacheCreationTokens ?? r.cacheWrite
+    r.cacheWriteTokens
+    ?? r.cacheCreationInputTokens
+    ?? r.cacheCreationTokens
+    ?? r.cacheWriteInputTokens
+    ?? r.cache_creation_input_tokens
+    ?? r.cache_creation_tokens
+    ?? r.cache_write_tokens
+    ?? r.cacheWrite
+    ?? (typeof r.cacheCreationTokensIncluded === 'number' ? r.cacheCreationTokensIncluded : null)
   ) ?? 0;
-  const cacheRead = omCtxToFiniteNonNeg(r.cacheReadTokens ?? r.cacheTokens ?? r.cached) ?? 0;
+  const cacheRead = omCtxToFiniteNonNeg(
+    r.cacheReadTokens
+    ?? r.cacheReadInputTokens
+    ?? r.cache_read_input_tokens
+    ?? r.cache_read_tokens
+    ?? r.cachedContentTokenCount
+    ?? r.cachedTokens
+    ?? r.cacheTokens
+    ?? r.cached
+  ) ?? 0;
+  const explicitUncached = omCtxToFiniteNonNeg(r.uncachedInputTokens);
+  let freshIn;
+  if (explicitUncached !== null) {
+    freshIn = explicitUncached;
+  } else {
+    const rawIn = omCtxToFiniteNonNeg(r.inputTokens ?? r.freshInputTokens ?? r.input) ?? 0;
+    if (r.inputIncludesCache === true) {
+      const deductCw = r.cacheCreationTokensIncluded === false ? 0 : cacheWrite;
+      freshIn = Math.max(0, rawIn - cacheRead - deductCw);
+    } else if (r.cacheCreationTokensIncluded === true || r.freshInputIncludesCacheWrite === true) {
+      freshIn = Math.max(0, rawIn - cacheWrite);
+    } else if (
+      typeof r.cacheCreationTokensIncluded === 'number'
+      && Number.isFinite(r.cacheCreationTokensIncluded)
+      && r.cacheCreationTokensIncluded > 0
+    ) {
+      freshIn = Math.max(0, rawIn - Math.min(cacheWrite, r.cacheCreationTokensIncluded));
+    } else {
+      freshIn = rawIn;
+    }
+  }
   const totalInput = freshIn + cacheWrite + cacheRead;
   if (!(totalInput > 0)) {
     return { hasData: false, hitPct: null, totalInputTokens: 0 };
@@ -810,6 +847,14 @@ function omCtxResolveBreakdownModule() {
     return (typeof window !== 'undefined' ? window.AGContextBreakdown : null) || null;
   } catch {
     return null;
+  }
+}
+
+function omCtxSecondClickDismissEnabled() {
+  try {
+    return typeof localStorage === 'undefined' || localStorage.getItem('ag_second_click_toggle_dismiss_enabled') !== 'false';
+  } catch {
+    return true;
   }
 }
 
@@ -927,7 +972,10 @@ function omCtxBuildSnapshot(data, opts = {}) {
       ?? obj?.cacheCreationInputTokens
       ?? obj?.cache_creation_input_tokens
       ?? obj?.cache_creation_tokens
+      ?? obj?.cacheWriteInputTokens
+      ?? obj?.cache_write_tokens
       ?? obj?.cacheWrite
+      ?? (typeof obj?.cacheCreationTokensIncluded === 'number' ? obj.cacheCreationTokensIncluded : null)
       ?? null;
     const n = ciFiniteNumOrNull(raw);
     return n !== null ? Math.max(0, n) : 0;
@@ -936,18 +984,110 @@ function omCtxBuildSnapshot(data, opts = {}) {
     const n = ciFiniteNumOrNull(v);
     return n !== null && n >= 0 ? n : 0;
   };
+  const ciExtractCacheRead = (obj) => {
+    const raw = obj?.cacheReadTokens
+      ?? obj?.cacheReadInputTokens
+      ?? obj?.cache_read_input_tokens
+      ?? obj?.cache_read_tokens
+      ?? obj?.cachedContentTokenCount
+      ?? obj?.cachedTokens
+      ?? obj?.cacheTokens
+      ?? null;
+    return ciFiniteNonNeg(raw);
+  };
+  const ciResolveNetFreshInput = (rawInput, rec, cw, cr) => {
+    const explicitUncached = ciFiniteNumOrNull(rec?.uncachedInputTokens);
+    if (explicitUncached !== null && explicitUncached >= 0) {
+      return explicitUncached;
+    }
+    const baseInput = ciFiniteNonNeg(rawInput);
+    if (rec?.inputIncludesCache === true) {
+      const deductCw = rec?.cacheCreationTokensIncluded === false ? 0 : cw;
+      return Math.max(0, baseInput - cr - deductCw);
+    }
+    if (rec?.cacheCreationTokensIncluded === true || rec?.freshInputIncludesCacheWrite === true) {
+      return Math.max(0, baseInput - cw);
+    }
+    if (
+      typeof rec?.cacheCreationTokensIncluded === 'number'
+      && Number.isFinite(rec.cacheCreationTokensIncluded)
+      && rec.cacheCreationTokensIncluded > 0
+    ) {
+      return Math.max(0, baseInput - Math.min(cw, rec.cacheCreationTokensIncluded));
+    }
+    return baseInput;
+  };
+  const ciResolveCallTokens = (c) => {
+    const cw = ciExtractCacheWrite(c);
+    const cr = ciExtractCacheRead(c);
+    const netFreshInput = ciResolveNetFreshInput(c?.freshInputTokens ?? c?.inputTokens, c, cw, cr);
+    const computedInput = netFreshInput + cw + cr;
+    const explicitTotalInput = ciFiniteNumOrNull(c?.totalInputTokens);
+    const actualTokens = explicitTotalInput !== null && explicitTotalInput >= 0
+      ? explicitTotalInput
+      : (computedInput || ciFiniteNonNeg(c?.totalTokens));
+    return {
+      netFreshInput,
+      cacheWrite: cw,
+      cacheRead: cr,
+      actualTokens,
+      outputTokens: ciFiniteNonNeg(c?.outputTokens)
+    };
+  };
   const usedTokensSafe = ciFiniteNonNeg(usedTokens);
   const budgetTokensSafe = ciFiniteNonNeg(budgetTokens);
+  const callTokenParts = new Array(allCalls.length);
+  let fallbackFreshIn = 0;
+  let fallbackCacheWrite = 0;
+  let fallbackCacheRead = 0;
+  let fallbackOutputTok = 0;
+  for (let i = 0; i < allCalls.length; i++) {
+    const parts = ciResolveCallTokens(allCalls[i]);
+    callTokenParts[i] = parts;
+    fallbackFreshIn += parts.netFreshInput;
+    fallbackCacheWrite += parts.cacheWrite;
+    fallbackCacheRead += parts.cacheRead;
+    fallbackOutputTok += parts.outputTokens;
+  }
   const totals = tl?.sessionTokenTotals || src.sessionTokenTotals || {};
-  const totalsCwRaw = totals.cacheWriteTokens ?? totals.cacheCreationTokens ?? totals.cacheCreationInputTokens ?? null;
-  const cacheWrite = ciFiniteNumOrNull(totalsCwRaw) !== null
-    ? Math.max(0, Number(totalsCwRaw))
-    : allCalls.reduce((s, c) => s + ciExtractCacheWrite(c), 0);
+  const totalsCwRaw = totals.cacheWriteTokens
+    ?? totals.cacheCreationTokens
+    ?? totals.cacheCreationInputTokens
+    ?? totals.cacheWriteInputTokens
+    ?? totals.cache_creation_input_tokens
+    ?? totals.cache_creation_tokens
+    ?? totals.cacheWrite
+    ?? (typeof totals.cacheCreationTokensIncluded === 'number' ? totals.cacheCreationTokensIncluded : null)
+    ?? null;
+  const totalsCwNum = ciFiniteNumOrNull(totalsCwRaw);
+  const cacheWrite = totalsCwNum !== null && totalsCwNum >= 0
+    ? totalsCwNum
+    : fallbackCacheWrite;
   const toolsPerStep = new Map();
   for (const n of traceNodes) if (n?.category === 'tool') toolsPerStep.set(n.stepIndex,(toolsPerStep.get(n.stepIndex)||0)+1);
-  const freshIn = ciFiniteNonNeg(totals.freshInputTokens ?? totals.inputTokens ?? allCalls.reduce((s, c) => s + ciFiniteNonNeg(c.inputTokens), 0));
-  const cacheRead = ciFiniteNonNeg(totals.cacheReadTokens ?? allCalls.reduce((s, c) => s + ciFiniteNonNeg(c.cacheReadTokens), 0));
-  const outputTok = ciFiniteNonNeg(totals.outputTokens ?? allCalls.reduce((s, c) => s + ciFiniteNonNeg(c.outputTokens), 0));
+  const totalsCrNum = ciFiniteNumOrNull(totals.cacheReadTokens);
+  const cacheRead = totalsCrNum !== null && totalsCrNum >= 0
+    ? totalsCrNum
+    : fallbackCacheRead;
+  const totalsFreshNum = ciFiniteNumOrNull(totals.freshInputTokens);
+  const totalsUncachedNum = ciFiniteNumOrNull(totals.uncachedInputTokens);
+  const totalsInputNum = ciFiniteNumOrNull(totals.inputTokens);
+  let freshIn;
+  if (totalsFreshNum !== null && totalsFreshNum >= 0) {
+    freshIn = (totals.freshInputIncludesCacheWrite === true || totals.cacheCreationTokensIncluded === true)
+      ? Math.max(0, totalsFreshNum - cacheWrite)
+      : totalsFreshNum;
+  } else if (totalsUncachedNum !== null && totalsUncachedNum >= 0) {
+    freshIn = totalsUncachedNum;
+  } else if (totalsInputNum !== null && totalsInputNum >= 0) {
+    freshIn = ciResolveNetFreshInput(totalsInputNum, totals, cacheWrite, cacheRead);
+  } else {
+    freshIn = fallbackFreshIn;
+  }
+  const totalsOutNum = ciFiniteNumOrNull(totals.outputTokens);
+  const outputTok = totalsOutNum !== null && totalsOutNum >= 0
+    ? totalsOutNum
+    : fallbackOutputTok;
   const totalTok = Math.max(ciFiniteNonNeg(totals.totalTokens), freshIn + cacheWrite + cacheRead + outputTok, ciFiniteNonNeg(estimatedSum));
   const totalInputWithCache = freshIn + cacheWrite + cacheRead;
   const latestHitNum = ciFiniteNumOrNull(latest?.cacheHitPct);
@@ -985,15 +1125,13 @@ function omCtxBuildSnapshot(data, opts = {}) {
     }
   }
   const stepPoints = allCalls.map((c, idx) => {
-    const prevCall = idx > 0 ? allCalls[idx - 1] : null;
-    const prevCw = prevCall ? ciExtractCacheWrite(prevCall) : 0;
-    const prevActual = prevCall
-      ? ciFiniteNonNeg(prevCall.totalInputTokens ?? (ciFiniteNonNeg(prevCall.inputTokens) + prevCw + ciFiniteNonNeg(prevCall.cacheReadTokens)))
-      : 0;
-    const curCw = ciExtractCacheWrite(c);
-    const curIn = ciFiniteNonNeg(c.inputTokens);
-    const curCr = ciFiniteNonNeg(c.cacheReadTokens);
-    const curActual = ciFiniteNonNeg(c.totalInputTokens ?? ((curIn + curCw + curCr) || ciFiniteNonNeg(c.totalTokens)));
+    const prevParts = idx > 0 ? callTokenParts[idx - 1] : null;
+    const prevActual = prevParts ? prevParts.actualTokens : 0;
+    const curParts = callTokenParts[idx];
+    const curCw = curParts.cacheWrite;
+    const curIn = curParts.netFreshInput;
+    const curCr = curParts.cacheRead;
+    const curActual = curParts.actualTokens;
     const stepCacheStat = omCtxComputeTurnCacheHitRate({
       inputTokens: curIn,
       cacheWriteTokens: curCw,
@@ -1011,7 +1149,7 @@ function omCtxBuildSnapshot(data, opts = {}) {
       stepIndex: rawStep != null && rawStep >= 0 ? Math.round(rawStep) : idx + 1,
       actualTokens: curActual,
       deltaTokens: curActual - prevActual,
-      outputTokens: ciFiniteNonNeg(c.outputTokens),
+      outputTokens: curParts.outputTokens,
       cacheHitPct: stepCacheStat.hitPct,
       timestamp: c.timestamp || c.endedAtMs || c.startedAtMs || null,
       userSummary: String(c._turnPreview || turnPreviewByIndex.get(c._turnNum) || ''),
@@ -1075,6 +1213,25 @@ function omCtxBuildSnapshot(data, opts = {}) {
   };
 }
 
+const OM_CTX_MINIMIZED_SCREEN_COORD = -30000;
+
+function omCtxIsWindowHidden(docRef, winRef) {
+  try {
+    if (docRef && (docRef.hidden === true || docRef.visibilityState === 'hidden')) return true;
+    const view = winRef || docRef?.defaultView || (typeof window !== 'undefined' ? window : null);
+    if (view) {
+      for (const prop of ['screenX', 'screenY', 'screenLeft', 'screenTop']) {
+        const raw = view[prop];
+        if (raw !== undefined && raw !== null && raw !== '') {
+          const num = Number(raw);
+          if (Number.isFinite(num) && num <= OM_CTX_MINIMIZED_SCREEN_COORD) return true;
+        }
+      }
+    }
+  } catch { }
+  return false;
+}
+
 function renderContextInspectorInto(containerEl, data, opts = {}) {
   if (!containerEl) return null;
   const doc = containerEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
@@ -1087,7 +1244,8 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
 
   omCtxEnsureStyles(containerEl);
 
-  const win = doc?.defaultView || (typeof window !== 'undefined' ? window : null);
+  const win = opts.window || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
+  const isHostHidden = () => omCtxIsWindowHidden(doc, win);
 
   const st = {
     lang: omCtxResolveLang(opts.lang),
@@ -1100,6 +1258,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     timelineValueMetric: 'tokens',
     timelineZoom: 1,
     selectedStepIdx: null,
+    stepSelectionDismissed: false,
     browserMode: 'total',
     brChildCap: 40,
     expandedCats: new Set(),
@@ -1118,7 +1277,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
   scrollRoot.className = 'om-ctx-scroll';
   scrollRoot.setAttribute('data-om-session-view-body', 'context');
   scrollRoot.setAttribute('data-om-view-scroll', 'context');
-  if (doc.visibilityState === 'hidden') scrollRoot.setAttribute('data-om-motion-paused', 'true');
+  if (isHostHidden()) scrollRoot.setAttribute('data-om-motion-paused', 'true');
   containerEl.replaceChildren(scrollRoot);
 
   const stopCacheTimer = () => {
@@ -1128,35 +1287,107 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     }
   };
 
+  const pauseForHiddenHost = () => {
+    if (scrollRoot.getAttribute('data-om-motion-paused') !== 'true') {
+      scrollRoot.setAttribute('data-om-motion-paused', 'true');
+    }
+    stopCacheTimer();
+    if (st.pointerRafId != null) {
+      win?.cancelAnimationFrame?.(st.pointerRafId);
+      st.pointerRafId = null;
+    }
+  };
+
+  const isInspectorNodeHidden = (el) => {
+    if (!el) return false;
+    if (el.isConnected === false) return true;
+    if (el.hidden === true) return true;
+    if (typeof el.hasAttribute === 'function'
+      ? el.hasAttribute('hidden')
+      : (el.getAttribute?.('hidden') !== null && el.getAttribute?.('hidden') !== undefined)) {
+      return true;
+    }
+    if (String(el.getAttribute?.('aria-hidden') || '').trim().toLowerCase() === 'true') return true;
+    if (String(el.style?.display || '').trim().toLowerCase() === 'none') return true;
+    const cssText = typeof el.style?.cssText === 'string' ? el.style.cssText : '';
+    if (cssText && /(?:^|;)\s*display\s*:\s*none\b/i.test(cssText)) return true;
+    try {
+      const cs = win?.getComputedStyle?.(el);
+      if (cs && String(cs.display || '').trim().toLowerCase() === 'none') return true;
+    } catch { }
+    return false;
+  };
+
+  const isInspectorContainerVisible = () => {
+    if (isHostHidden()) return false;
+    const visited = new Set();
+    const walkChain = (startEl) => {
+      let cur = startEl;
+      let depth = 0;
+      while (cur && depth < 32 && !visited.has(cur)) {
+        visited.add(cur);
+        if (isInspectorNodeHidden(cur)) return false;
+        if (cur.parentElement) {
+          cur = cur.parentElement;
+        } else {
+          const root = typeof cur.getRootNode === 'function' ? cur.getRootNode() : null;
+          cur = (root && root.host && root.host !== cur) ? root.host : null;
+        }
+        depth += 1;
+      }
+      return true;
+    };
+    if (!walkChain(scrollRoot)) return false;
+    if (containerEl && !visited.has(containerEl) && !walkChain(containerEl)) return false;
+    const rootNode = typeof scrollRoot.getRootNode === 'function'
+      ? scrollRoot.getRootNode()
+      : (typeof containerEl.getRootNode === 'function' ? containerEl.getRootNode() : null);
+    const shadowHost = rootNode && rootNode.host ? rootNode.host : null;
+    if (shadowHost && !visited.has(shadowHost) && !walkChain(shadowHost)) return false;
+    return true;
+  };
+
+  const tickCacheTimer = () => {
+    if (st.disposed || scrollRoot.isConnected === false) {
+      cleanup();
+      return;
+    }
+    if (isHostHidden()) {
+      pauseForHiddenHost();
+      return;
+    }
+    if (!isInspectorContainerVisible()) return;
+    try { st.updateTimerFn?.(); } catch { }
+  };
+
   const startCacheTimer = () => {
     stopCacheTimer();
-    if (st.disposed || !st.active || doc.visibilityState === 'hidden') return;
-    if (doc.defaultView && typeof st.updateTimerFn === 'function') {
-      st.timer = setInterval(st.updateTimerFn, 1000);
+    if (st.disposed || !st.active || isHostHidden() || scrollRoot.isConnected === false) return;
+    if ((doc.defaultView || opts.window) && typeof st.updateTimerFn === 'function') {
+      st.timer = setInterval(tickCacheTimer, 1000);
     }
   };
 
   const onVisibilityChange = () => {
     if (st.disposed) return;
-    if (doc.visibilityState === 'hidden') {
-      scrollRoot.setAttribute('data-om-motion-paused', 'true');
-      stopCacheTimer();
-      if (st.pointerRafId != null) {
-        win?.cancelAnimationFrame?.(st.pointerRafId);
-        st.pointerRafId = null;
-      }
-    } else {
-      scrollRoot.removeAttribute('data-om-motion-paused');
-      if (st.pendingRenderOnVisible && st.active) {
-        st.pendingRenderOnVisible = false;
-        renderAll();
-      } else if (st.active) {
-        try { st.updateTimerFn?.(); } catch { }
-        startCacheTimer();
-      }
+    if (isHostHidden()) {
+      pauseForHiddenHost();
+      return;
+    }
+    const wasPaused = scrollRoot.getAttribute('data-om-motion-paused') === 'true';
+    if (wasPaused) scrollRoot.removeAttribute('data-om-motion-paused');
+    if (st.pendingRenderOnVisible && st.active) {
+      st.pendingRenderOnVisible = false;
+      renderAll();
+    } else if (st.active && (wasPaused || !st.timer)) {
+      try { st.updateTimerFn?.(); } catch { }
+      startCacheTimer();
     }
   };
   try { doc.addEventListener?.('visibilitychange', onVisibilityChange); } catch { }
+  try { win?.addEventListener?.('focus', onVisibilityChange); } catch { }
+  try { win?.addEventListener?.('blur', onVisibilityChange); } catch { }
+  try { win?.addEventListener?.('resize', onVisibilityChange); } catch { }
 
   function captureFocusSnapshot() {
     if (st._pendingFocusSeg) {
@@ -1277,6 +1508,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       snap.repliesCount,
       snap.totalTok,
       snap.freshIn,
+      snap.cacheWrite,
       snap.cacheRead,
       snap.outputTok,
       snap.events.length,
@@ -1393,6 +1625,10 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     const parsedTs = typeof last === 'number' ? last : (last ? Date.parse(String(last)) : NaN);
     const timestamp = Number.isFinite(parsedTs) && parsedTs > 0 ? parsedTs : null;
     const updateTimer = () => {
+      if (st.disposed || scrollRoot.isConnected === false) {
+        cleanup();
+        return;
+      }
       const elapsed = timestamp ? Math.floor((Date.now() - timestamp) / 1000) : NaN;
       const left = Number.isFinite(elapsed) && elapsed >= 0 ? Math.max(0, 300 - elapsed) : null;
       timer.textContent = 'Prompt Cache 5m  ≈ ' + (left == null ? '—' : Math.floor(left / 60) + ':' + String(left % 60).padStart(2,'0'));
@@ -1406,24 +1642,31 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       const key = node('div', 'om-scale-key', null, ruler);
       const strip = node('div', 'om-scale', null, ruler);
       strip.setAttribute('data-track', pressure ? 'context' : 'cache');
-      for (const [label, amount, color] of rows) {
+      for (const [label, amount, color, segKey] of rows) {
         const entry = node('span', '', label + '  ', key);
         node('b', '', omCtxShort(amount), entry).style.color = color;
         const mark = node('i', '', null, strip);
+        if (segKey) mark.setAttribute('data-track-seg', segKey);
         mark.style.width = pct(amount, total) + '%';
         mark.style.background = color;
         mark.title = entry.title = label + '  ' + exact(amount) + '  /  ' + pct(amount, total).toFixed(1) + '%';
       }
       if (pressure) node('b', 'om-line', '97%', strip);
     };
-    const mint = 'var(--om-mint)', amber = 'var(--om-cache-write)', blue = 'var(--om-blue)', gold = 'var(--om-gold)';
+    const mint = 'var(--om-mint)', blue = 'var(--om-blue)', gold = 'var(--om-gold)';
+    const writeTone = 'var(--ag-viz-cache-write-mid, var(--om-gold, #D49B35))';
     track([[(db ? '' : '≈ ') + copy.ballast, sum(base), blue], [copy.live, sum(live), mint]], limit, true);
-    track([
-      [tr('fsp.tok.cache', copy.cacheHit), snap.cacheRead, mint],
-      [tr('fsp.tok.cacheWrite', copy.evWrite), snap.cacheWrite, amber],
-      [tr('fsp.tok.fresh', copy.ioUser), snap.freshIn, blue],
-      [copy.outputTok, snap.outputTok, gold]
-    ], snap.cacheRead + snap.cacheWrite + snap.freshIn + snap.outputTok, false);
+    const cacheTrackRows = [
+      [tr('fsp.tok.cache', copy.cacheHit), snap.cacheRead, mint, 'cache-read']
+    ];
+    if (snap.cacheWrite > 0) {
+      cacheTrackRows.push([tr('fsp.tok.cacheWrite', copy.evWrite), snap.cacheWrite, writeTone, 'cache-write']);
+    }
+    cacheTrackRows.push(
+      [tr('fsp.tok.fresh', copy.ioUser), snap.freshIn, blue, 'fresh'],
+      [copy.outputTok, snap.outputTok, gold, 'output']
+    );
+    track(cacheTrackRows, snap.cacheRead + snap.cacheWrite + snap.freshIn + snap.outputTok, false);
     const stats = node('div', 'om-rates', null, beam);
     const delays = snap.stepPoints.map(p => p.ttftSec).filter(v => v > 0).sort((a,b) => a-b);
     const mid = Math.floor(delays.length / 2);
@@ -1444,7 +1687,18 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     const nameOf = e => e?.label || e?.name || e?.path || e?.filePath || '';
     const lookup = new Map();
     for (const e of entries) if (nameOf(e) && sourceOf(e)) lookup.set(nameOf(e), e);
-    const showSource = (e, id, label) => {
+    const renderEmptyLens = () => {
+      lens.replaceChildren();
+      node('div','om-ctx-card-title',copy.lens,lens);
+      node('div','om-ctx-subtle',copy.emptySection,lens);
+      for (const b of ledger.querySelectorAll('[data-source]')) b.setAttribute('aria-pressed','false');
+    };
+    const showSource = (e, id, label, showOpts = {}) => {
+      if (showOpts?.allowToggle && st.chosen === id && omCtxSecondClickDismissEnabled()) {
+        st.chosen = '__none__';
+        renderEmptyLens();
+        return;
+      }
       st.chosen = id;
       lens.replaceChildren();
       node('div','om-ctx-card-title',copy.lens,lens);
@@ -1492,7 +1746,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
             else st.expandedCats.add(id);
             st.chosen = open ? id : id + '/0';
             renderAll();
-          } else showSource(g,id,g.displayLabel);
+          } else showSource(g,id,g.displayLabel,{ allowToggle: true });
         });
         line.setAttribute('data-source',id);
         line.setAttribute('data-om-tree-key','ledger:' + id);
@@ -1514,7 +1768,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
         kids.slice(0,st.brChildCap).forEach((kid,i) => {
           const key = id + '/' + i;
           const label = nameOf(kid) || g.displayLabel;
-          const pick = button(ledger,'om-source',null,() => showSource(kid,key,label));
+          const pick = button(ledger,'om-source',null,() => showSource(kid,key,label,{ allowToggle: true }));
           pick.setAttribute('data-source',key);
           pick.setAttribute('data-om-tree-key','source:' + key);
           bindLedgerTreeKeys(pick);
@@ -1530,10 +1784,14 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
         }
       }
     }
-    const chosen = candidates.find(([,id]) => id === st.chosen) ||
-      candidates.find(([e,,name]) => sourceOf(e) || lookup.has(name)) || candidates[0];
-    if (chosen) showSource(...chosen);
-    else node('span','om-ctx-subtle',copy.emptySection,lens);
+    if (st.chosen === '__none__') {
+      renderEmptyLens();
+    } else {
+      const chosen = candidates.find(([,id]) => id === st.chosen) ||
+        candidates.find(([e,,name]) => sourceOf(e) || lookup.has(name)) || candidates[0];
+      if (chosen) showSource(...chosen);
+      else renderEmptyLens();
+    }
     const tlCard = doc.createElement('section');
     tlCard.className = 'om-ctx-card';
     tlCard.setAttribute('data-om-ctx-card', 'timeline');
@@ -1548,6 +1806,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     tlControls.appendChild(mkSeg([['step', copy.byStep], ['turn', copy.byTurn]], st.timelineGroup, (v) => {
       st.timelineGroup = v;
       st.selectedStepIdx = null;
+      st.stepSelectionDismissed = false;
       renderAll();
     }, 'timeline-group'));
     tlControls.appendChild(mkSeg([['total', copy.modeTotal], ['delta', copy.modeDelta]], st.timelineMetric, (v) => {
@@ -1583,7 +1842,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     if (st.timelineGroup === 'turn') {
       series = omCtxAggregateTurnSeries(snap.stepPoints, snap.events);
     }
-    if (series.length && (st.selectedStepIdx == null || !series.some(p => p.stepIndex === st.selectedStepIdx))) {
+    if (series.length && !st.stepSelectionDismissed && (st.selectedStepIdx == null || !series.some(p => p.stepIndex === st.selectedStepIdx))) {
       st.selectedStepIdx = series[series.length - 1].stepIndex;
     }
 
@@ -1709,16 +1968,18 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       const stepBar = doc.createElement('div');
       stepBar.className = 'om-ctx-segbar';
       if (activePt) {
-        const sDen = Math.max(1, activePt.inputTokens + (activePt.cacheWriteTokens || 0) + activePt.cacheReadTokens + activePt.outputTokens);
-        for (const [col, v] of [
-          ['var(--ag-viz-fresh-mid, #5B8DEF)', activePt.inputTokens],
-          ['var(--ag-viz-cache-write-mid, #C9973F)', activePt.cacheWriteTokens || 0],
-          ['var(--ag-viz-cache-mid, #389A8B)', activePt.cacheReadTokens],
-          ['var(--ag-viz-output-mid, #9B82E0)', activePt.outputTokens]
+        const stepCw = Math.max(0, Number(activePt.cacheWriteTokens) || 0);
+        const sDen = Math.max(1, activePt.inputTokens + stepCw + activePt.cacheReadTokens + activePt.outputTokens);
+        for (const [segKind, col, v] of [
+          ['fresh', 'var(--ag-viz-fresh-mid, #5B8DEF)', activePt.inputTokens],
+          ['cache-write', 'var(--ag-viz-cache-write-mid, var(--om-gold, #D49B35))', stepCw],
+          ['cache-read', 'var(--ag-viz-cache-mid, #389A8B)', activePt.cacheReadTokens],
+          ['output', 'var(--ag-viz-output-mid, #9B82E0)', activePt.outputTokens]
         ]) {
           if (v <= 0) continue;
           const seg = doc.createElement('div');
           seg.className = 'om-ctx-seg';
+          seg.setAttribute('data-om-step-seg', segKind);
           seg.style.width = `${Math.max(2, (v / sDen) * 100).toFixed(1)}%`;
           seg.style.background = col;
           stepBar.appendChild(seg);
@@ -1815,10 +2076,21 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     const compact = new Set(snap.events.filter(e => /compact/i.test(e.type)).map(e => Number(e.stepIndex)));
     let anchor = null;
     let dragged = false;
+    let wasSingleBeforePointerDown = false;
+    const clearSelection = () => {
+      st.selectedStepIdx = null;
+      st.selectedRange = null;
+      st.stepSelectionDismissed = true;
+      keyRangeAnchor = null;
+      for (const b of barEntries) b.setAttribute('aria-pressed', 'false');
+      range.textContent = '';
+      renderStepCardInPlace(null);
+    };
     const select = (start, end) => {
       const lo = Math.min(start,end), hi = Math.max(start,end);
       st.selectedStepIdx = series[end]?.stepIndex;
       st.selectedRange = [lo, hi];
+      st.stepSelectionDismissed = false;
       for (const [i,b] of barEntries.entries()) b.setAttribute('aria-pressed',String(i >= lo && i <= hi));
       const selected = series.slice(lo,hi+1);
       range.textContent = selected.length > 1 ? 'S' + selected[0].stepIndex + ' – S' + selected.at(-1).stepIndex +
@@ -1827,10 +2099,20 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       renderStepCardInPlace(series[end]);
     };
     series.forEach((pt,i) => {
-      const col = button(chart,'om-pulse',null,ev => {
-        const isAlreadySingle = Array.isArray(st.selectedRange) && st.selectedRange[0] === i && st.selectedRange[1] === i;
-        if ((!dragged && !isAlreadySingle) || !ev.detail) select(i,i);
-        dragged = false;
+      const col = button(chart,'om-pulse',null,() => {
+        if (dragged) {
+          dragged = false;
+          wasSingleBeforePointerDown = false;
+          return;
+        }
+        const isAlreadySingle = wasSingleBeforePointerDown
+          || (Array.isArray(st.selectedRange) && st.selectedRange[0] === i && st.selectedRange[1] === i);
+        wasSingleBeforePointerDown = false;
+        if (isAlreadySingle && omCtxSecondClickDismissEnabled()) {
+          clearSelection();
+          return;
+        }
+        select(i,i);
       });
       col.addEventListener('keydown', (ev) => {
         const key = String(ev?.key || '');
@@ -1865,12 +2147,12 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
         copy.cacheHit + ' ' + (pt.cacheHitPct != null ? pt.cacheHitPct + '%' : '—')].join(' · ');
       col.addEventListener('pointerdown',ev => {
         if (ev.button !== 0) return;
+        wasSingleBeforePointerDown = Array.isArray(st.selectedRange) && st.selectedRange[0] === i && st.selectedRange[1] === i;
         anchor = i;
         dragged = false;
         keyRangeAnchor = i;
         chart.classList.add('is-dragging');
         chart.setPointerCapture?.(ev.pointerId);
-        select(i,i);
       });
     });
     let keyRangeAnchor = null;
@@ -1946,9 +2228,13 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     applyTimelineZoom = z => { chart.style.setProperty?.('--om-row',Math.round(29*z)+'px'); };
     applyTimelineZoom(st.timelineZoom);
     st.syncSelectedStepInPlace = idx => {
+      if (idx == null || st.stepSelectionDismissed) {
+        clearSelection();
+        return;
+      }
       const pos = series.findIndex(p => p.stepIndex === idx);
       if (pos >= 0) select(pos,pos);
-      else renderStepCardInPlace(null);
+      else clearSelection();
     };
     st.syncSelectedStepInPlace(st.selectedStepIdx);
     if (!series.length) node('div','om-ctx-subtle',copy.emptySection,chart);
@@ -1987,7 +2273,9 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     const evTypes = ['all', ...Array.from(new Set(snap.events.map(e => String(e?.type || '')).filter(Boolean)))];
     evCardHdr.appendChild(evCardTitle);
     evCardHdr.appendChild(mkSeg(evTypes.map(tp => [tp, tp === 'all' ? copy.filterAll : tp]), st.eventFilter, (v) => {
-      st.eventFilter = v;
+      const next = (v !== 'all' && st.eventFilter === v && omCtxSecondClickDismissEnabled()) ? 'all' : v;
+      st.eventFilter = next;
+      st._pendingFocusSeg = { group: 'event-filter', val: String(next) };
       renderAll();
     }, 'event-filter'));
     evCard.appendChild(evCardHdr);
@@ -2038,7 +2326,9 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       ['write', copy.filterWrite],
       ['search', copy.filterSearch]
     ], st.fileFilter, (v) => {
-      st.fileFilter = v;
+      const next = (v !== 'all' && st.fileFilter === v && omCtxSecondClickDismissEnabled()) ? 'all' : v;
+      st.fileFilter = next;
+      st._pendingFocusSeg = { group: 'file-filter', val: String(next) };
       renderAll();
     }, 'file-filter'));
     fileCard.appendChild(fHdr);
@@ -2128,12 +2418,16 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       st.cmdQuery = String(cmdInp.value || '');
       renderAll();
     });
+    cmdInp.addEventListener('blur', () => {
+      st.cmdComposing = false;
+    });
     cmdInp.addEventListener('input', (ev) => {
       if (st.cmdComposing || ev?.isComposing) return;
       st.cmdQuery = String(cmdInp.value || '');
       renderAll();
     });
     cmdInp.addEventListener('keydown', (ev) => {
+      if (st.cmdComposing || ev?.isComposing || ev?.keyCode === 229) return;
       if (ev && ev.key === 'Escape' && st.cmdQuery) {
         ev.preventDefault?.();
         ev.stopPropagation?.();
@@ -2149,7 +2443,9 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       ['slow', copy.cmdFilterSlow],
       ['bg', copy.cmdFilterBg]
     ], st.cmdFilter, (v) => {
-      st.cmdFilter = v;
+      const next = (v !== 'all' && st.cmdFilter === v && omCtxSecondClickDismissEnabled()) ? 'all' : v;
+      st.cmdFilter = next;
+      st._pendingFocusSeg = { group: 'cmd-filter', val: String(next) };
       renderAll();
     }, 'cmd-filter'));
     cHdr.appendChild(cTitle);
@@ -2276,12 +2572,34 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     if (st.active === Boolean(active)) return;
     if (!active) stopCacheTimer();
     st.active = Boolean(active);
-    if (st.active && !st.disposed) renderAll();
+    if (st.active && !st.disposed) {
+      if (isHostHidden()) {
+        pauseForHiddenHost();
+        st.pendingRenderOnVisible = true;
+        return;
+      }
+      if (scrollRoot.getAttribute('data-om-motion-paused') === 'true') {
+        scrollRoot.removeAttribute('data-om-motion-paused');
+      }
+      st.pendingRenderOnVisible = false;
+      renderAll();
+    }
   }
 
   function setLang(nextLang) {
     st.lang = omCtxResolveLang(nextLang);
-    if (!st.disposed) renderAll();
+    if (!st.disposed) {
+      if (isHostHidden()) {
+        pauseForHiddenHost();
+        st.pendingRenderOnVisible = true;
+        return;
+      }
+      if (scrollRoot.getAttribute('data-om-motion-paused') === 'true') {
+        scrollRoot.removeAttribute('data-om-motion-paused');
+      }
+      st.pendingRenderOnVisible = false;
+      renderAll();
+    }
   }
 
   function update(nextData, nextOpts = {}) {
@@ -2293,6 +2611,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       st.chosen = null;
       st.expandedCats.clear();
       st.selectedStepIdx = null;
+      st.stepSelectionDismissed = false;
       st.brChildCap = 40;
       scrollRoot.scrollTop = 0;
     }
@@ -2303,10 +2622,15 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       if (typeof nextOpts.active === 'boolean') st.active = nextOpts.active;
     }
     if (!st.active) return;
-    if (doc.visibilityState === 'hidden' && nextOpts?.force !== true) {
+    if (isHostHidden() && nextOpts?.force !== true) {
+      pauseForHiddenHost();
       st.pendingRenderOnVisible = true;
       return;
     }
+    if (!isHostHidden() && scrollRoot.getAttribute('data-om-motion-paused') === 'true') {
+      scrollRoot.removeAttribute('data-om-motion-paused');
+    }
+    st.pendingRenderOnVisible = false;
     const nextSnap = omCtxBuildSnapshot(st.data, st.opts);
     const nextSig = buildUpdateSignature(nextSnap);
     if (prevActive && nextOpts?.force !== true && st._lastUpdateSig === nextSig) {
@@ -2323,6 +2647,9 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
       st.pointerRafId = null;
     }
     try { doc.removeEventListener?.('visibilitychange', onVisibilityChange); } catch { }
+    try { win?.removeEventListener?.('focus', onVisibilityChange); } catch { }
+    try { win?.removeEventListener?.('blur', onVisibilityChange); } catch { }
+    try { win?.removeEventListener?.('resize', onVisibilityChange); } catch { }
     st.disposed = true;
     st.active = false;
     if (containerEl.__omCtxCtrl === handle) {
@@ -2344,6 +2671,7 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     selectStep: (stepIndex) => {
       const idx = Number(stepIndex);
       st.selectedStepIdx = idx;
+      st.stepSelectionDismissed = false;
       if (st.disposed) return;
       if (typeof st.syncSelectedStepInPlace === 'function') st.syncSelectedStepInPlace(idx);
       else renderAll();
@@ -2351,11 +2679,16 @@ function renderContextInspectorInto(containerEl, data, opts = {}) {
     getState: () => ({
       lang: st.lang,
       active: st.active,
+      chosen: st.chosen || null,
       timelineGroup: st.timelineGroup,
       timelineMetric: st.timelineMetric,
       selectedStepIdx: st.selectedStepIdx,
+      eventFilter: st.eventFilter,
+      fileFilter: st.fileFilter,
+      cmdFilter: st.cmdFilter,
       expandedCats: Array.from(st.expandedCats),
       renderCount: st._renderCount || 0,
+      pendingRenderOnVisible: Boolean(st.pendingRenderOnVisible),
       motionPaused: scrollRoot.getAttribute('data-om-motion-paused') === 'true',
       timerActive: Boolean(st.timer)
     })
@@ -2532,6 +2865,7 @@ function renderContextInspectorView(breakdown, ctxInfo = {}) {
       t('session.tree.noEntries'),
       state.ctxTreeMode || '',
       state.ctxFocusedTreeCat || '',
+      state.inspectorSelectedEntryKey || '',
       state.expandedTreeCats && typeof state.expandedTreeCats.size === 'number' ? Array.from(state.expandedTreeCats).sort() : [],
       unaccTok, usedDenom, targetStepIndex ?? null,
       !searchQuery.trim() && asstSub === 'all',
@@ -2622,10 +2956,19 @@ function renderContextInspectorView(breakdown, ctxInfo = {}) {
             body.appendChild(noE);
           } else {
             for (const ent of list.slice(0, 24)) {
+              const entryKey = `${key}::${ent.id || ent.seqOrder || ent.stepIndex || ''}::${ent.label || ''}::${ent.tokens || 0}`;
+              const isEntrySel = state.inspectorSelectedEntryKey === entryKey;
+              const entryLine = document.createElement('div');
+              entryLine.className = 'ctx-tree-entry-line';
+              entryLine.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;';
               const row = document.createElement('div');
               row.className = 'ctx-tree-entry';
               row.setAttribute('role', 'button');
               row.setAttribute('tabindex', '0');
+              row.setAttribute('data-entry-key', entryKey);
+              row.setAttribute('aria-pressed', isEntrySel ? 'true' : 'false');
+              if (isEntrySel) row.classList?.add?.('is-selected');
+              row.style.cssText = 'flex:1;min-width:0;';
               const pEl = document.createElement('span');
               pEl.className = 'ctx-tree-entry-preview';
               const safePrev = typeof sanitizeCompositionPreview === 'function' ? sanitizeCompositionPreview(ent.preview || ent.label, 96) : (ent.preview || ent.label);
@@ -2644,22 +2987,10 @@ function renderContextInspectorView(breakdown, ctxInfo = {}) {
               const vEl = document.createElement('span');
               vEl.textContent = `≈${short(ent.tokens || 0)}`;
               metaWrap.appendChild(vEl);
-              if (ent.stepIndex != null) {
-                const jBtn = document.createElement('button');
-                jBtn.type = 'button';
-                jBtn.className = 'ctx-jump-step-btn';
-                jBtn.textContent = `S${ent.stepIndex}`;
-                jBtn.addEventListener('click', (ev) => {
-                  ev?.stopPropagation?.();
-                  jumpToStepOrTurn({ stepIndex: ent.stepIndex });
-                });
-                metaWrap.appendChild(jBtn);
-              }
               row.appendChild(pEl);
               row.appendChild(metaWrap);
               row.addEventListener('keydown', (ev) => {
                 if (!ev || ev.altKey || ev.ctrlKey || ev.metaKey) return;
-                if (ev.target && ev.target !== row && ev.target.closest?.('button')) return;
                 if (ev.key === 'Enter' || ev.key === ' ') {
                   ev.preventDefault();
                   row.click();
@@ -2676,11 +3007,30 @@ function renderContextInspectorView(breakdown, ctxInfo = {}) {
                 }
               });
               row.addEventListener('click', () => {
-                state.ctxFocusedTreeCat = key;
-                state.inspectorSelectedEntry = ent;
+                if (state.inspectorSelectedEntryKey === entryKey && omCtxSecondClickDismissEnabled()) {
+                  state.inspectorSelectedEntryKey = null;
+                  state.inspectorSelectedEntry = null;
+                  state.ctxFocusedTreeCat = '__none__';
+                } else {
+                  state.ctxFocusedTreeCat = key;
+                  state.inspectorSelectedEntryKey = entryKey;
+                  state.inspectorSelectedEntry = ent;
+                }
                 renderSessionBentoSections();
               });
-              body.appendChild(row);
+              entryLine.appendChild(row);
+              if (ent.stepIndex != null) {
+                const jBtn = document.createElement('button');
+                jBtn.type = 'button';
+                jBtn.className = 'ctx-jump-step-btn';
+                jBtn.textContent = `S${ent.stepIndex}`;
+                jBtn.addEventListener('click', (ev) => {
+                  ev?.stopPropagation?.();
+                  jumpToStepOrTurn({ stepIndex: ent.stepIndex });
+                });
+                entryLine.appendChild(jBtn);
+              }
+              body.appendChild(entryLine);
             }
           }
           wrap.appendChild(body);
@@ -2731,10 +3081,11 @@ function renderContextInspectorView(breakdown, ctxInfo = {}) {
     } else {
       for (let i = 0; i < Math.min(80, displaySlices.length); i++) {
         const sl = displaySlices[i];
+        const sliceId = sl.id || `slice-${i}`;
         const card = document.createElement('div');
-        const isSel = state.inspectorSelectedSliceId === sl.id;
+        const isSel = state.inspectorSelectedSliceId === sliceId;
         card.className = `ctx-slice-card${isSel ? ' is-selected' : ''}`;
-        card.setAttribute('data-slice-id', sl.id || `slice-${i}`);
+        card.setAttribute('data-slice-id', sliceId);
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
         card.setAttribute('aria-pressed', isSel ? 'true' : 'false');
@@ -2799,9 +3150,15 @@ function renderContextInspectorView(breakdown, ctxInfo = {}) {
           }
         });
         card.addEventListener('click', () => {
-          state.inspectorSelectedSliceId = sl.id;
-          state.inspectorSelectedEntry = sl;
-          state.ctxFocusedTreeCat = sl.category || state.ctxFocusedTreeCat;
+          if (state.inspectorSelectedSliceId === sliceId && omCtxSecondClickDismissEnabled()) {
+            state.inspectorSelectedSliceId = '__none__';
+            state.inspectorSelectedEntry = null;
+            state.inspectorSelectedEntryKey = null;
+          } else {
+            state.inspectorSelectedSliceId = sliceId;
+            state.inspectorSelectedEntry = sl;
+            state.ctxFocusedTreeCat = sl.category || state.ctxFocusedTreeCat;
+          }
           renderSessionBentoSections();
         });
         slicesListEl.appendChild(card);
@@ -2822,18 +3179,28 @@ function renderContextInspectorView(breakdown, ctxInfo = {}) {
         entries: [{ stepIndex: targetStepIndex, label: 'overhead', tokens: unaccTok, preview: t('session.dual.unaccountedTip') }]
       });
     }
-    const chosenCat = previewNodes.find(n => n.key === state.ctxFocusedTreeCat)
-      || previewNodes.find(n => n.median > 0 || (Array.isArray(n.entries) && n.entries.length > 0))
-      || previewNodes[0]
-      || null;
+    const chosenCat = state.ctxFocusedTreeCat === '__none__'
+      ? null
+      : (previewNodes.find(n => n.key === state.ctxFocusedTreeCat)
+        || previewNodes.find(n => n.median > 0 || (Array.isArray(n.entries) && n.entries.length > 0))
+        || previewNodes[0]
+        || null);
     prevBodyEl.replaceChildren();
 
     let previewEntries = [];
     if (viewMode === 'slices' && displaySlices.length) {
-      const pickedSlice = displaySlices.find(s => s.id === state.inspectorSelectedSliceId) || displaySlices[0];
-      if (prevTitleEl) prevTitleEl.textContent = `${pickedSlice.label || t(`session.comp.cat.${pickedSlice.category}`)} · #${pickedSlice.seqOrder || 1}`;
-      if (prevMetaEl) prevMetaEl.textContent = `≈${short(pickedSlice.tokens || 0)} · ${pickedSlice.lineCount || 0} L`;
-      previewEntries = [pickedSlice];
+      const pickedSlice = state.inspectorSelectedSliceId === '__none__'
+        ? null
+        : (displaySlices.find((s, i) => (s.id || `slice-${i}`) === state.inspectorSelectedSliceId) || displaySlices[0]);
+      if (!pickedSlice) {
+        if (prevTitleEl) prevTitleEl.textContent = t('session.tree.previewPlaceholder');
+        if (prevMetaEl) prevMetaEl.textContent = '—';
+        previewEntries = [];
+      } else {
+        if (prevTitleEl) prevTitleEl.textContent = `${pickedSlice.label || t(`session.comp.cat.${pickedSlice.category}`)} · #${pickedSlice.seqOrder || 1}`;
+        if (prevMetaEl) prevMetaEl.textContent = `≈${short(pickedSlice.tokens || 0)} · ${pickedSlice.lineCount || 0} L`;
+        previewEntries = [pickedSlice];
+      }
     } else if (!chosenCat) {
       if (prevTitleEl) prevTitleEl.textContent = t('session.tree.previewPlaceholder');
       if (prevMetaEl) prevMetaEl.textContent = '—';
@@ -2993,12 +3360,16 @@ function initContextInspectorControls() {
       state.inspectorSearchQuery = searchInp.value || '';
       renderSessionBentoSections();
     });
+    searchInp.addEventListener('blur', () => {
+      searchComposing = false;
+    });
     searchInp.addEventListener('input', (ev) => {
       if (searchComposing || ev?.isComposing) return;
       state.inspectorSearchQuery = searchInp.value || '';
       renderSessionBentoSections();
     });
     searchInp.addEventListener('keydown', (ev) => {
+      if (searchComposing || ev?.isComposing || ev?.keyCode === 229) return;
       if (ev && ev.key === 'Escape' && (searchInp.value || state.inspectorSearchQuery)) {
         ev.preventDefault?.();
         ev.stopPropagation?.();
@@ -3015,7 +3386,10 @@ function initContextInspectorControls() {
     asstWrap.addEventListener('click', (ev) => {
       const btn = ev?.target?.closest?.('[data-asst-sub]');
       if (!btn) return;
-      state.inspectorAsstSubFilter = btn.getAttribute('data-asst-sub') || 'all';
+      const nextSub = btn.getAttribute('data-asst-sub') || 'all';
+      state.inspectorAsstSubFilter = (nextSub !== 'all' && state.inspectorAsstSubFilter === nextSub && omCtxSecondClickDismissEnabled())
+        ? 'all'
+        : nextSub;
       renderSessionBentoSections();
     });
     asstWrap.addEventListener('keydown', (ev) => {
@@ -3040,15 +3414,20 @@ function initContextInspectorControls() {
     const btn = el('btn-comp-preview-copy');
     const txt = String(state.inspectorCurrentPreviewText || '');
     if (!txt) return;
-    try {
-      navigator.clipboard?.writeText?.(txt);
-    } catch { }
-    if (btn) {
-      btn.textContent = t('session.inspector.copiedBtn');
-      if (inspectorCopyResetTimer) clearTimeout(inspectorCopyResetTimer);
-      inspectorCopyResetTimer = setTimeout(() => {
-        if (btn) btn.textContent = t('session.inspector.copyBtn');
-      }, 1400);
-    }
+    const writeFn = typeof navigator !== 'undefined' && typeof navigator?.clipboard?.writeText === 'function'
+      ? () => navigator.clipboard.writeText(txt)
+      : null;
+    if (!writeFn) return;
+    Promise.resolve()
+      .then(() => writeFn())
+      .then(() => {
+        if (!btn) return;
+        btn.textContent = t('session.inspector.copiedBtn');
+        if (inspectorCopyResetTimer) clearTimeout(inspectorCopyResetTimer);
+        inspectorCopyResetTimer = setTimeout(() => {
+          if (btn) btn.textContent = t('session.inspector.copyBtn');
+        }, 1400);
+      })
+      .catch(() => { });
   });
 }
