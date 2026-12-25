@@ -746,3 +746,137 @@ test('async pre-delete verification (migrate): corrupting first staged backup du
   verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
 });
 
+test('async zero-sync-fs guard: delete and undo with metadata/tags/manifest perform zero synchronous fs calls', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-zero-sync-fs-');
+  const s1 = seedSession(sandbox, 'f6000001-1111-4111-8111-111111111111', { payloadBytes: 64 * 1024, label: 'zs1' });
+  const s2 = seedSession(sandbox, 'f6000002-2222-4222-8222-222222222222', { payloadBytes: 64 * 1024, label: 'zs2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok, true);
+  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['zero-sync'] }, sandbox.opts)).ok, true);
+
+  const trackedMethods = [
+    'existsSync',
+    'realpathSync',
+    'lstatSync',
+    'statSync',
+    'openSync',
+    'readFileSync',
+    'writeFileSync',
+    'renameSync',
+    'mkdirSync'
+  ];
+  const originals = {};
+  const origRealpathNative = fs.realpathSync.native;
+  const counts = {};
+  const resetCounts = () => {
+    for (const k of Object.keys(counts)) delete counts[k];
+  };
+
+  for (const name of trackedMethods) {
+    originals[name] = fs[name];
+    fs[name] = (...args) => {
+      counts[name] = (counts[name] || 0) + 1;
+      return originals[name].apply(fs, args);
+    };
+  }
+  if (typeof origRealpathNative === 'function') {
+    fs.realpathSync.native = (...args) => {
+      counts['realpathSync.native'] = (counts['realpathSync.native'] || 0) + 1;
+      return origRealpathNative.apply(fs, args);
+    };
+  }
+
+  try {
+    const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+    resetCounts();
+    const delRes = await dispatchSessionBatchAction({
+      action: 'delete',
+      sessionIds,
+      confirmed: true,
+      confirmToken: delToken
+    }, sandbox.opts);
+    assert.equal(delRes.ok, true);
+    assert.deepEqual(counts, {}, `async delete must make 0 synchronous fs calls, got ${JSON.stringify(counts)}`);
+
+    resetCounts();
+    const undoRes = await dispatchSessionBatchAction({
+      action: 'undo',
+      txId: delRes.txId
+    }, sandbox.opts);
+    assert.equal(undoRes.ok, true);
+    assert.deepEqual(counts, {}, `async undo must make 0 synchronous fs calls, got ${JSON.stringify(counts)}`);
+  } finally {
+    for (const name of trackedMethods) {
+      fs[name] = originals[name];
+    }
+    if (typeof origRealpathNative === 'function') {
+      fs.realpathSync.native = origRealpathNative;
+    }
+  }
+
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+  const state = getSessionBatchState(sandbox.opts);
+  assert.equal(state.sessions[s1.sessionId]?.pinned, true);
+  assert.deepEqual(state.userTags[s1.sessionId], ['zero-sync']);
+});
+
+test('async undo commit failure (promises.rename): async manifest write error rolls back both live directories and metadata together', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-undo-async-manifest-fail-');
+  const s1 = seedSession(sandbox, 'f7000001-1111-4111-8111-111111111111', { payloadBytes: 32 * 1024, label: 'amf1' });
+  const s2 = seedSession(sandbox, 'f7000002-2222-4222-8222-222222222222', { payloadBytes: 32 * 1024, label: 'amf2' });
+  const sessionIds = [s1.sessionId, s2.sessionId];
+
+  assert.equal((await dispatchSessionBatchAction({ action: 'pin', sessionIds }, sandbox.opts)).ok, true);
+  assert.equal((await dispatchSessionBatchAction({ action: 'update_tags', sessionIds, addTags: ['async-rb'] }, sandbox.opts)).ok, true);
+
+  const delToken = issueBatchConfirmToken({ action: 'delete', sessionIds });
+  const delRes = await dispatchSessionBatchAction({
+    action: 'delete',
+    sessionIds,
+    confirmed: true,
+    confirmToken: delToken
+  }, sandbox.opts);
+  assert.equal(delRes.ok, true);
+
+  const asyncManifestFailFs = Object.create(fs);
+  const asyncManifestFailPromises = Object.create(fs.promises);
+  asyncManifestFailPromises.rename = async (src, dest) => {
+    if (path.resolve(dest) === path.resolve(delRes.manifestPath)) {
+      const err = new Error('Simulated async manifest rename failure during undo commit');
+      err.code = 'EIO';
+      throw err;
+    }
+    return fs.promises.rename(src, dest);
+  };
+  Object.defineProperty(asyncManifestFailFs, 'promises', {
+    value: asyncManifestFailPromises,
+    enumerable: true,
+    configurable: true
+  });
+
+  const failedUndo = await dispatchSessionBatchAction({
+    action: 'undo',
+    txId: delRes.txId
+  }, { ...sandbox.opts, fs: asyncManifestFailFs });
+
+  assert.equal(failedUndo.ok, false);
+  assert.equal(failedUndo.code, 'EIO');
+  assert.equal(failedUndo.rolledBack, true);
+  assert.equal(fs.existsSync(s1.sessionDir), false, 's1 dir must be rolled back on async manifest write failure');
+  assert.equal(fs.existsSync(s2.sessionDir), false, 's2 dir must be rolled back on async manifest write failure');
+  assert.deepEqual(fs.readdirSync(sandbox.brainDir), [], 'no leftover staging or swap dirs');
+
+  const stateAfterFail = getSessionBatchState(sandbox.opts);
+  assert.equal(stateAfterFail.sessions[s1.sessionId], undefined);
+  assert.equal(stateAfterFail.userTags[s1.sessionId], undefined);
+  assert.equal(stateAfterFail.transactions.find((tx) => tx.txId === delRes.txId)?.undoneAt, null);
+
+  const retryUndo = await dispatchSessionBatchAction({ action: 'undo', txId: delRes.txId }, sandbox.opts);
+  assert.equal(retryUndo.ok, true);
+  verifyDirectoryMatchesManifestSync(s1.sessionDir, s1.initialManifest, fs);
+  verifyDirectoryMatchesManifestSync(s2.sessionDir, s2.initialManifest, fs);
+});
+
+
