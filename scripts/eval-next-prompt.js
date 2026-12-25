@@ -5,8 +5,6 @@ const path = require('node:path');
 
 const {
   DEFAULT_PREDICTION_MODEL,
-  buildPredictionContext,
-  buildPredictionPrompts,
   predictNextPromptAsync
 } = require('../lib/meter-next-prompt');
 
