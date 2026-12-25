@@ -982,7 +982,12 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
     assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'agDir'), false);
     assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'settingsPath'), false);
     assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'options'), false);
-    assert.deepEqual(capturedBridgeOpts, {});
+    assert.deepEqual(capturedBridgeOpts, {
+      homeDir: bridgeProfile.homeDir,
+      agDir: path.join(bridgeProfile.homeDir, '.gemini', 'antigravity'),
+      agCliDir: path.join(bridgeProfile.homeDir, '.gemini', 'antigravity-cli'),
+      daemonDir: bridgeProfile.homeDir
+    });
 
     const prevAgDir = process.env.AG_DIR;
     const prevStateDir = process.env.AG_METER_STATE_DIR;
@@ -3679,7 +3684,11 @@ test('Track 3 Bug A: New Chat Turn-1 Lexical Enter / Send button / form submit w
   const chip1 = makeEl('div', { 'data-testid': 'chat-composer-attachment' });
   chip1.textContent = 'shot1.png';
   home1.composer.appendChild(chip1);
-  await new Promise(r => setTimeout(r, 40));
+  // Attachment acceptance can span multiple timer turns on a busy Windows host.
+  const attachmentDeadline = Date.now() + 1000;
+  while (!disk.get('draft:new:proj-alpha')?.files?.length && Date.now() < attachmentDeadline) {
+    await new Promise(r => setTimeout(r, 10));
+  }
   assert.equal(disk.get('draft:new:proj-alpha')?.files?.length, 1);
 
   const enterEv = { key: 'Enter', target: home1.editor, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };

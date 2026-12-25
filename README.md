@@ -29,7 +29,7 @@
 <p align="center">Inspect individual requests in Antigravity. Track token usage, quota and model speed in a local ledger.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>Latest v1.1.56 (2026-12-25)</b> · Adds Antigravity 2.43.1 Gemini Helium auto-start badges &amp; multi-pool anti-starvation guards, repairs drifted CLI context configs on idempotent unlocks &amp; blocks staging vault restores, preserves trailing custom Markdown in Project Memory, upgrades Context Menu Hub, Dynamic Background &amp; Color Picker for 2.43.1 split panes and zero-reflow 120Hz chats, and delivers continued performance and stability optimizations · <a href="docs/RELEASE_NOTES.md">Release Notes</a></p>
+<p align="center"><b>Latest v1.1.65 (2026-12-25)</b> · Fixes black-on-black scroll-to-top arrow contrast across host/OS light-dark theme combinations (#562), prevents local LS CSRF rotation from triggering 6-hour account blocks with IPv6 ::1 CDP fallback, stops active host-guard daemons before legacy ASAR restores, enables multi-profile CLI &amp; WSL2 batch session management, restores single-click safe HTML opening &amp; 2.43.1 split-pane auxiliary menus/batch docks, and delivers continued performance and stability optimizations · <a href="docs/RELEASE_NOTES.md">Release Notes</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">Install</a> &nbsp; · &nbsp; <a href="#tour">Explore</a> &nbsp; · &nbsp; <a href="#configure">Configure</a> &nbsp; · &nbsp; <a href="#agents">Agent setup</a> &nbsp; · &nbsp; <a href="#contributing">Contributing</a> &nbsp; · &nbsp; <a href="https://github.com/elviscjn-cjn/antigravity-context-viewer/releases">Releases</a></b></p>

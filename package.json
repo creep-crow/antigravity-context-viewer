@@ -1,7 +1,7 @@
 {
   "name": "antigravity-context-viewer",
-  "version": "1.1.56",
-  "displayVersion": "1.1.56",
+  "version": "1.1.65",
+  "displayVersion": "1.1.65",
   "description": "Antigravity 桌面客户端的对话上下文、生成速度与 Token 用量看板",
   "main": "cli.js",
   "bin": {
@@ -27,8 +27,10 @@
     "check:clean": "node scripts/check-clean.js",
     "pretest": "node scripts/build-renderer.js",
     "test": "node scripts/run-tests.js && node scripts/check-clean.js --no-release",
-    "format": "npx prettier --write \"*.js\" \"*.json\" \"*.md\"",
-    "format:check": "npx prettier --check \"*.js\" \"*.json\" \"*.md\"",
+    "format": "npx --yes prettier@3.5.3 --write \"*.js\" \"*.json\" \"*.md\"",
+    "format:check": "npx --yes prettier@3.5.3 --check \"*.js\" \"*.json\" \"*.md\"",
+    "format:changed": "node scripts/check-changed-format.js --write",
+    "format:check:changed": "node scripts/check-changed-format.js --check",
     "pack": "node scripts/package-release.js",
     "package": "node scripts/package-release.js",
     "check:release-manifest": "node scripts/check-release-manifest.js"

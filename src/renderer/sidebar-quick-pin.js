@@ -14,6 +14,24 @@
   const KEBAB_BTN_SELECTOR = 'button[data-testid="conversation-kebab"]';
   const PIN_MENU_ITEM_TESTID = 'conversation-pin-menu-item';
   const ROW_TIME_BADGE_RE = /^(?:now|just\s+now|\u521a\u521a|\u525b\u525b|\u521a\u624d|\u525b\u624d|\d+\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|day|days|w|wk|wks|mo|mon|mos|y|yr|yrs|\u79d2|\u5206|\u5206\u949f|\u5206\u9418|\u5c0f\u65f6|\u5c0f\u6642|\u5929|\u5468|\u9031|\u6708|\u5e74))$/i;
+  const MINIMIZED_SCREEN_COORD_THRESHOLD = -30000;
+
+  function isWindowMinimizedOffscreen(winObj) {
+    if (!winObj) return false;
+    try {
+      const sx = winObj.screenX;
+      if (sx !== undefined && sx !== null && sx !== '') {
+        const n = Number(sx);
+        if (Number.isFinite(n) && n <= MINIMIZED_SCREEN_COORD_THRESHOLD) return true;
+      }
+      const sy = winObj.screenY;
+      if (sy !== undefined && sy !== null && sy !== '') {
+        const n = Number(sy);
+        if (Number.isFinite(n) && n <= MINIMIZED_SCREEN_COORD_THRESHOLD) return true;
+      }
+    } catch { }
+    return false;
+  }
 
   function dismissFloatingHostMenu(doc, anchorEl = null) {
     if (!doc) return false;
@@ -626,7 +644,7 @@
 
   function createSidebarQuickPinController(options = {}) {
     const doc = options.document || (typeof document !== 'undefined' ? document : null);
-    const win = options.window || (typeof window !== 'undefined' ? window : null);
+    const win = options.window || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
     const getT = typeof options.getT === 'function' ? options.getT : (() => options.t || null);
     const invokePinImpl = typeof options.invokeNativePinAction === 'function'
       ? options.invokeNativePinAction
@@ -667,7 +685,10 @@
 
     function isPageHidden() {
       try {
-        return Boolean(doc && (doc.hidden === true || doc.visibilityState === 'hidden'));
+        if (doc && (doc.hidden === true || doc.visibilityState === 'hidden')) return true;
+        const targetWin = win || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
+        if (isWindowMinimizedOffscreen(targetWin)) return true;
+        return false;
       } catch {
         return false;
       }
@@ -1061,10 +1082,26 @@
       return pruned;
     }
 
-    function refreshCachedConvViews(force = false) {
-      const pruned = pruneDisconnectedConvViews();
+    function absorbConvViewsFromMutations(mutations) {
+      if (!mutations) return;
+      for (let i = 0; i < mutations.length; i += 1) {
+        const added = mutations[i]?.addedNodes;
+        if (!added) continue;
+        for (let j = 0; j < added.length; j += 1) {
+          const n = added[j];
+          if (n && n.nodeType === 1 && n.isConnected !== false && n.getAttribute?.('data-testid') === 'conversation-view') {
+            cachedConvViews.add(n);
+            cachedConvViewsScanAt = Date.now();
+          }
+        }
+      }
+    }
+
+    function refreshCachedConvViews(force = false, mutations = null) {
+      pruneDisconnectedConvViews();
+      if (mutations) absorbConvViewsFromMutations(mutations);
       const now = Date.now();
-      const shouldScan = force || pruned || cachedConvViews.size === 0 || (now - cachedConvViewsScanAt) >= 400;
+      const shouldScan = force || (cachedConvViews.size === 0 && (cachedConvViewsScanAt === 0 || (now - cachedConvViewsScanAt) >= 400));
       if (shouldScan && doc) {
         cachedConvViewsScanAt = now;
         try {
@@ -1275,6 +1312,20 @@
     }
 
     function onWindowFocusForShortcutHeal(ev) {
+      if (!disposed && started) {
+        if (isPageHidden()) {
+          if (syncRafId !== null || scanTimer !== null || needsFullSync || pendingRows.size > 0) {
+            pendingHiddenSync = true;
+          }
+          cancelScheduledSync();
+        } else if (pendingHiddenSync || needsFullSync || pendingRows.size > 0) {
+          if (pendingHiddenSync) {
+            needsFullSync = true;
+          }
+          cancelScheduledSync();
+          flushPendingSync();
+        }
+      }
       tryHealStuckShortcutBadges(true, ev || null, 'focus');
     }
 
@@ -1285,8 +1336,12 @@
     }
 
     function onRecentRenderedForQuickPin() {
-      if (!disposed && started && !isPageHidden()) {
-        syncRecentRowsOnly();
+      if (!disposed && started) {
+        if (isPageHidden()) {
+          pendingHiddenSync = true;
+        } else {
+          syncRecentRowsOnly();
+        }
       }
     }
 
@@ -1311,7 +1366,7 @@
       if (MO && doc.body) {
         observer = new MO((mutations) => {
           if (disposed || !mutations || mutations.length === 0) return;
-          refreshCachedConvViews();
+          refreshCachedConvViews(false, mutations);
           refreshCachedSidebarEl();
           if (isPageHidden()) {
             let hasNonChat = false;

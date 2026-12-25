@@ -4276,8 +4276,199 @@
     if (cpRoot && !roots.includes(cpRoot)) roots.push(cpRoot);
     return roots;
   };
+  let _syncingSessionTabsTone = false;
+  let _sessionTabsToneBarObserver = null;
+  let _sessionTabsToneObservedBar = null;
+  let _sessionTabsToneRootObserver = null;
+  let _sessionTabsToneMediaMql = null;
+  let _sessionTabsToneMediaHandler = null;
+
+  const readExplicitHostDomTone = () => {
+    if (typeof document === 'undefined') return '';
+    const docEl = document.documentElement;
+    const bodyEl = document.body;
+    const docPanelTone = String(docEl?.getAttribute?.('data-panel-tone') || '').trim().toLowerCase();
+    if (docPanelTone === 'light' || docPanelTone === 'dark') return docPanelTone;
+    const bodyPanelTone = String(bodyEl?.getAttribute?.('data-panel-tone') || '').trim().toLowerCase();
+    if (bodyPanelTone === 'light' || bodyPanelTone === 'dark') return bodyPanelTone;
+    const bodyTheme = String(bodyEl?.getAttribute?.('data-theme') || '').trim().toLowerCase();
+    if (bodyTheme === 'light' || bodyTheme === 'dark') return bodyTheme;
+    if (bodyEl?.classList?.contains?.('dark') || bodyEl?.classList?.contains?.('dark-theme') || bodyEl?.classList?.contains?.('theme-dark') || bodyEl?.classList?.contains?.('vscode-dark')) return 'dark';
+    if (bodyEl?.classList?.contains?.('light') || bodyEl?.classList?.contains?.('light-theme') || bodyEl?.classList?.contains?.('theme-light') || bodyEl?.classList?.contains?.('vscode-light')) return 'light';
+    const docTheme = String(docEl?.getAttribute?.('data-theme') || '').trim().toLowerCase();
+    if (docTheme === 'light' || docTheme === 'dark') return docTheme;
+    if (docEl?.classList?.contains?.('dark') || docEl?.classList?.contains?.('dark-theme') || docEl?.classList?.contains?.('theme-dark') || docEl?.classList?.contains?.('vscode-dark')) return 'dark';
+    if (docEl?.classList?.contains?.('light') || docEl?.classList?.contains?.('light-theme') || docEl?.classList?.contains?.('theme-light') || docEl?.classList?.contains?.('vscode-light')) return 'light';
+    const agyTheme = String(docEl?.getAttribute?.('data-agy-theme') || bodyEl?.getAttribute?.('data-agy-theme') || '').trim().toLowerCase();
+    if (agyTheme.includes('dark')) return 'dark';
+    if (agyTheme.includes('light')) return 'light';
+    const styleRaw = `${String(docEl?.getAttribute?.('style') || '')};${String(docEl?.style?.colorScheme || '')};${String(bodyEl?.getAttribute?.('style') || '')};${String(bodyEl?.style?.colorScheme || '')}`;
+    if (/color-scheme\s*:\s*dark\b/i.test(styleRaw) || /^\s*dark\s*$/i.test(String(docEl?.style?.colorScheme || ''))) return 'dark';
+    if (/color-scheme\s*:\s*light\b/i.test(styleRaw) || /^\s*light\s*$/i.test(String(docEl?.style?.colorScheme || ''))) return 'light';
+    return '';
+  };
+
+  const resolveSessionTabsEffectiveTone = (targetBar = null, opts = {}) => {
+    const isLightHint = typeof opts === 'boolean' ? opts : (typeof opts?.isLightHint === 'boolean' ? opts.isLightHint : null);
+    const preferBarAttr = Boolean(opts && typeof opts === 'object' && opts.preferBarAttr === true);
+    const bar = targetBar
+      || (typeof sessionTabsHostEl !== 'undefined' ? sessionTabsHostEl : null)
+      || (typeof document?.querySelector === 'function' ? document.querySelector('[data-om-session-tabs="true"]') : null);
+    if (preferBarAttr && bar) {
+      const directBarTone = String(bar.getAttribute?.('data-panel-tone') || bar.getAttribute?.('data-theme') || '').trim().toLowerCase();
+      if (directBarTone === 'light' || directBarTone === 'dark') return directBarTone;
+    }
+    if (typeof customColors === 'object' && customColors?.panelBg && typeof prefersDarkPanelInk === 'function') {
+      return prefersDarkPanelInk(customColors.panelBg) ? 'light' : 'dark';
+    }
+    if (typeof currentThemeMode === 'string' && (currentThemeMode === 'light' || currentThemeMode === 'dark')) {
+      return currentThemeMode;
+    }
+    const explicitDomTone = readExplicitHostDomTone();
+    if (explicitDomTone === 'light' || explicitDomTone === 'dark') return explicitDomTone;
+    const barTone = String(bar?.getAttribute?.('data-panel-tone') || host?.getAttribute?.('data-panel-tone') || '').trim().toLowerCase();
+    if (barTone === 'light' || barTone === 'dark') return barTone;
+    const barTheme = String(bar?.getAttribute?.('data-theme') || '').trim().toLowerCase();
+    if (barTheme === 'light' || barTheme === 'dark') return barTheme;
+    if (typeof isLightHint === 'boolean') return isLightHint ? 'light' : 'dark';
+    const resolvedNow = typeof resolveTheme === 'function' ? String(resolveTheme() || '').trim().toLowerCase() : '';
+    if (resolvedNow === 'light' || resolvedNow === 'dark') return resolvedNow;
+    const hostTheme = String(host?.getAttribute?.('data-theme') || '').trim().toLowerCase();
+    if (hostTheme === 'light' || hostTheme === 'dark') return hostTheme;
+    try {
+      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: light)').matches) {
+        return 'light';
+      }
+    } catch { }
+    return 'dark';
+  };
+
+  const disconnectSessionTabsBarToneObserver = () => {
+    try { _sessionTabsToneBarObserver?.disconnect?.(); } catch { }
+    _sessionTabsToneBarObserver = null;
+    _sessionTabsToneObservedBar = null;
+  };
+
+  const disconnectAllSessionTabsToneObservers = () => {
+    disconnectSessionTabsBarToneObserver();
+    try { _sessionTabsToneRootObserver?.disconnect?.(); } catch { }
+    _sessionTabsToneRootObserver = null;
+    if (_sessionTabsToneMediaMql && _sessionTabsToneMediaHandler) {
+      try {
+        if (typeof _sessionTabsToneMediaMql.removeEventListener === 'function') {
+          _sessionTabsToneMediaMql.removeEventListener('change', _sessionTabsToneMediaHandler);
+        } else if (typeof _sessionTabsToneMediaMql.removeListener === 'function') {
+          _sessionTabsToneMediaMql.removeListener(_sessionTabsToneMediaHandler);
+        }
+      } catch { }
+    }
+    _sessionTabsToneMediaMql = null;
+    _sessionTabsToneMediaHandler = null;
+  };
+
+  const syncSessionTabsToneAttr = (targetBar = null, opts = {}) => {
+    if (typeof document === 'undefined' || !document.documentElement) return '';
+    if (state.disposed) {
+      try { document.documentElement.removeAttribute?.('data-om-session-tabs-tone'); } catch { }
+      return '';
+    }
+    const docEl = document.documentElement;
+    const bar = targetBar
+      || (typeof sessionTabsHostEl !== 'undefined' ? sessionTabsHostEl : null)
+      || (typeof document.querySelector === 'function' ? document.querySelector('[data-om-session-tabs="true"]') : null);
+    const tabsVisible = docEl.getAttribute?.('data-om-session-tabs-visible') === 'true'
+      || Boolean(bar && bar.isConnected !== false);
+    if (!tabsVisible && !targetBar) {
+      try { docEl.removeAttribute?.('data-om-session-tabs-tone'); } catch { }
+      return '';
+    }
+    const tone = resolveSessionTabsEffectiveTone(bar, opts);
+    if (docEl.getAttribute?.('data-om-session-tabs-tone') !== tone) {
+      try { docEl.setAttribute?.('data-om-session-tabs-tone', tone); } catch { }
+    }
+    const preferBarAttr = Boolean(opts && typeof opts === 'object' && opts.preferBarAttr === true);
+    if (bar && !preferBarAttr && !_syncingSessionTabsTone) {
+      const explicitDomTone = readExplicitHostDomTone();
+      const autoMode = typeof currentThemeMode !== 'string' || currentThemeMode === 'auto';
+      const hasCustomPanelBg = Boolean(typeof customColors === 'object' && customColors?.panelBg);
+      if (autoMode && !hasCustomPanelBg && (explicitDomTone === 'light' || explicitDomTone === 'dark')) {
+        _syncingSessionTabsTone = true;
+        try {
+          if (bar.getAttribute?.('data-theme') !== explicitDomTone) bar.setAttribute?.('data-theme', explicitDomTone);
+          if (bar.getAttribute?.('data-panel-tone') !== explicitDomTone) bar.setAttribute?.('data-panel-tone', explicitDomTone);
+        } catch { } finally {
+          _syncingSessionTabsTone = false;
+        }
+      }
+    }
+    return tone;
+  };
+
+  const ensureSessionTabsToneObservers = (barEl = null) => {
+    if (typeof document === 'undefined' || state.disposed) return;
+    const bar = barEl || (typeof sessionTabsHostEl !== 'undefined' ? sessionTabsHostEl : null);
+    if (typeof MutationObserver === 'function') {
+      if (bar && _sessionTabsToneObservedBar !== bar) {
+        disconnectSessionTabsBarToneObserver();
+        _sessionTabsToneObservedBar = bar;
+        _sessionTabsToneBarObserver = new MutationObserver(() => {
+          if (_syncingSessionTabsTone || state.disposed) return;
+          syncSessionTabsToneAttr(bar, { preferBarAttr: true });
+        });
+        try {
+          _sessionTabsToneBarObserver.observe(bar, { attributes: true, attributeFilter: ['data-theme', 'data-panel-tone'] });
+        } catch { }
+      }
+      if (!_sessionTabsToneRootObserver && document.documentElement) {
+        _sessionTabsToneRootObserver = new MutationObserver(() => {
+          if (state.disposed) return;
+          syncSessionTabsToneAttr(null, { preferBarAttr: false });
+          try { cmdPaletteNavUiCtrl?.syncTheme?.(); } catch { }
+        });
+        try {
+          _sessionTabsToneRootObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['class', 'data-theme', 'data-panel-tone', 'data-agy-theme', 'style']
+          });
+          if (document.body) {
+            _sessionTabsToneRootObserver.observe(document.body, {
+              attributes: true,
+              attributeFilter: ['class', 'data-theme', 'data-panel-tone', 'data-agy-theme', 'style']
+            });
+          }
+        } catch { }
+      }
+    }
+    if (!_sessionTabsToneMediaMql && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        const mql = window.matchMedia('(prefers-color-scheme: light)');
+        if (mql) {
+          const onMediaChange = () => {
+            if (state.disposed) return;
+            syncSessionTabsToneAttr(null, { preferBarAttr: false });
+            try { cmdPaletteNavUiCtrl?.syncTheme?.(); } catch { }
+          };
+          if (typeof mql.addEventListener === 'function') mql.addEventListener('change', onMediaChange);
+          else if (typeof mql.addListener === 'function') mql.addListener(onMediaChange);
+          _sessionTabsToneMediaMql = mql;
+          _sessionTabsToneMediaHandler = onMediaChange;
+        }
+      } catch { }
+    }
+  };
+
   let _lastHostChatCanvasBgCache = { sig: '', at: 0, sampled: '' };
   const syncHostChatCanvasBg = (isLightOverride = null) => {
+    if (typeof isLightOverride === 'boolean') {
+      syncSessionTabsToneAttr(null, { isLightHint: isLightOverride });
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => {
+          if (state.disposed) return;
+          syncSessionTabsToneAttr(null, { preferBarAttr: false });
+          try { cmdPaletteNavUiCtrl?.syncTheme?.(); } catch { }
+        });
+      }
+    }
     try {
       if (typeof document === 'undefined' || typeof window?.getComputedStyle !== 'function') return '';
       const hostBgNow = host.style?.getPropertyValue?.('--ag-host-bg') || '';
@@ -4508,33 +4699,42 @@
       : (rawThemeAttr || (docThemeAttr === 'light' || docThemeAttr === 'dark' ? docThemeAttr : ''));
     const toneAttr = host.getAttribute?.('data-panel-tone') || (themeAttr === 'light' ? 'light' : '');
     const customPanelBg = host.style?.getPropertyValue?.('--ag-custom-panel-bg') || '';
-    for (const target of targets) {
-      try {
-        if (themeAttr) setAttrIfChanged(target, 'data-theme', themeAttr);
-        else removeAttrIfPresent(target, 'data-theme');
-        if (toneAttr) setAttrIfChanged(target, 'data-panel-tone', toneAttr);
-        else removeAttrIfPresent(target, 'data-panel-tone');
-        if (target.__agHadLegacyVarCopy && target.style?.removeProperty) {
-          for (const vName of LEGACY_CHILD_COPY_VARS) {
-            if (target.style.getPropertyValue?.(vName)) target.style.removeProperty(vName);
+    _syncingSessionTabsTone = true;
+    try {
+      for (const target of targets) {
+        try {
+          if (themeAttr) setAttrIfChanged(target, 'data-theme', themeAttr);
+          else removeAttrIfPresent(target, 'data-theme');
+          if (toneAttr) setAttrIfChanged(target, 'data-panel-tone', toneAttr);
+          else removeAttrIfPresent(target, 'data-panel-tone');
+          if (target.__agHadLegacyVarCopy && target.style?.removeProperty) {
+            for (const vName of LEGACY_CHILD_COPY_VARS) {
+              if (target.style.getPropertyValue?.(vName)) target.style.removeProperty(vName);
+            }
+            target.__agHadLegacyVarCopy = false;
           }
-          target.__agHadLegacyVarCopy = false;
-        }
-        const isVisibleSettingsHost = Boolean(
-          !target.hidden
-          && target.style?.setProperty
-          && (String(target.id || '').startsWith('ag-cm-host-') || target.parentElement?.getAttribute?.('data-ag-cm-right-pane') === 'true')
-        );
-        if (isVisibleSettingsHost) {
-          for (const aVar of ['--ag-host-accent', '--ag-host-accent-fg', '--ag-host-accent-knob', '--ag-host-accent-border']) {
-            const aVal = host.style?.getPropertyValue?.(aVar) || '';
-            setStylePropIfChanged(target, aVar, aVal);
+          const isVisibleSettingsHost = Boolean(
+            !target.hidden
+            && target.style?.setProperty
+            && (String(target.id || '').startsWith('ag-cm-host-') || target.parentElement?.getAttribute?.('data-ag-cm-right-pane') === 'true')
+          );
+          if (isVisibleSettingsHost) {
+            for (const aVar of ['--ag-host-accent', '--ag-host-accent-fg', '--ag-host-accent-knob', '--ag-host-accent-border']) {
+              const aVal = host.style?.getPropertyValue?.(aVar) || '';
+              setStylePropIfChanged(target, aVar, aVal);
+            }
           }
-        }
-        if (targetNode && target.isConnected === false && customPanelBg) {
-          setStylePropIfChanged(target, '--ag-custom-panel-bg', customPanelBg);
-        }
-      } catch { }
+          if (targetNode && target.isConnected === false && customPanelBg) {
+            setStylePropIfChanged(target, '--ag-custom-panel-bg', customPanelBg);
+          }
+        } catch { }
+      }
+    } finally {
+      _syncingSessionTabsTone = false;
+    }
+    syncSessionTabsToneAttr(targetNode === sessionTabsHostEl ? targetNode : sessionTabsHostEl, { preferBarAttr: false });
+    if (!targetNode) {
+      try { cmdPaletteNavUiCtrl?.syncTheme?.(); } catch { }
     }
     try {
       if (!targetNode && typeof syncAutoGuardFallbackTheme === 'function') {
@@ -4634,6 +4834,7 @@
   const token = value => value == null ? t('common.notProvided') : `${fmt(value)} tokens`;
   const state = {
     route: null, count: 0, latest: null, requestAt: 0, requestError: '',
+    lastRequestActivityAt: 0, lastRequestActivitySig: '', lastScanActivitySig: '',
     requestBusy: false, requestNext: 0, scanBusy: false, scanNext: 0,
     scanError: '', scan: null, generation: 0, controllers: new Set(),
     disposed: false, layoutMode: 'wide', tooltipOpen: false,
@@ -32496,10 +32697,14 @@
     return rec;
   }
 
+  const AUTO_COMPACT_DEFAULT_IDLE_MINUTES = 5;
+  const AUTO_COMPACT_COOLDOWN_MS = 10 * 60 * 1000;
   let compactDispatchSeq = 0;
   let compactDispatchEpoch = 0;
   let autoCompactEnabled = false;
   let autoCompactThreshold = 85;
+  let autoCompactIdleMinutes = AUTO_COMPACT_DEFAULT_IDLE_MINUTES;
+  let lastComposerUserActivityAt = 0;
   let compactPrefsEditInFlight = false;
   let compactPrefsSlowBusy = false;
   let compactPrefsSlowTimer = null;
@@ -32508,6 +32713,9 @@
   let lastAutoCompactCheckAt = 0;
   let pendingCompactDispatch = null;
   const autoCompactAttempted = new Map();
+  const autoCompactCooldownByRoute = new Map();
+  const firstHighUsageSeenAtByRoute = new Map();
+  const observedComposerActivityNodes = typeof WeakSet === 'function' ? new WeakSet() : null;
   let rehydrateActionFeedback = { pendingAction: null, phase: 'idle', text: '', tone: 'idle', updatedAt: 0 };
   let antiSilenceNudgeActionFeedback = { pendingAction: null, phase: 'idle', text: '', tone: 'idle', updatedAt: 0 };
   const COMPACTION_HISTORY_STORAGE_KEY = 'ag_cm_compaction_history_v1';
@@ -33144,11 +33352,21 @@
     return Number.isFinite(n) && n >= 50 && n <= 99 ? Math.round(n) : 85;
   }
 
+  function normalizeAutoCompactIdleMinutes(value) {
+    if (value === undefined || value === null || value === '' || typeof value === 'boolean' || typeof value === 'object') {
+      return AUTO_COMPACT_DEFAULT_IDLE_MINUTES;
+    }
+    const n = typeof value === 'number' ? value : Number(value);
+    return Number.isInteger(n) && n >= 0 && n <= 180 ? n : AUTO_COMPACT_DEFAULT_IDLE_MINUTES;
+  }
+
   function syncCompactPreferencesControls() {
     const check = el('chk-auto-compact');
     const threshold = el('inp-auto-compact-threshold');
+    const idleInput = el('inp-auto-compact-idle-minutes');
     if (check) check.checked = autoCompactEnabled;
     if (threshold) threshold.value = String(autoCompactThreshold);
+    if (idleInput) idleInput.value = String(normalizeAutoCompactIdleMinutes(autoCompactIdleMinutes));
     syncHostSettingsUi?.();
     if (displayMode === 'compact') {
       try { syncCompactRightPaneAndTopbar(); } catch { }
@@ -33176,6 +33394,8 @@
     autoCompactEnabled = false;
     compactDispatchEpoch += 1;
     autoCompactAttempted.clear();
+    autoCompactCooldownByRoute.clear();
+    firstHighUsageSeenAtByRoute.clear();
     if (state.route) {
       const rec = getCompactionProgressRecord(state.route);
       if (rec && rec.source === 'plugin_auto' && rec.phase === 'pending') {
@@ -33193,19 +33413,27 @@
     if (compactPrefsEditInFlight) return { ok: false, busy: true };
     const check = el('chk-auto-compact');
     const threshold = el('inp-auto-compact-threshold');
+    const idleInput = el('inp-auto-compact-idle-minutes');
     const requestedEnabled = opts.enabled !== undefined ? Boolean(opts.enabled) : (check?.checked === true);
     const requestedThreshold = opts.threshold !== undefined ? Number(opts.threshold) : Number(threshold?.value ?? autoCompactThreshold);
-    if (!Number.isInteger(requestedThreshold) || requestedThreshold < 50 || requestedThreshold > 99) {
+    const hasExplicitIdleMinutes = opts.idleMinutes !== undefined;
+    const requestedIdleMinutes = hasExplicitIdleMinutes ? Number(opts.idleMinutes) : autoCompactIdleMinutes;
+    if (!Number.isInteger(requestedThreshold) || requestedThreshold < 50 || requestedThreshold > 99
+      || (hasExplicitIdleMinutes && (!Number.isInteger(requestedIdleMinutes) || requestedIdleMinutes < 0 || requestedIdleMinutes > 180))) {
       syncCompactPreferencesControls();
       setCompactControlStatus('compact.settings.invalid');
       return { ok: false, invalid: true };
     }
     const prevEnabled = autoCompactEnabled;
     const prevThreshold = autoCompactThreshold;
+    const prevIdleMinutes = autoCompactIdleMinutes;
     if (!requestedEnabled) {
       revokeLocalAutoCompactDispatch('disabled_by_user');
     }
     const next = { autoCompactEnabled: requestedEnabled, autoCompactThreshold: requestedThreshold };
+    if (hasExplicitIdleMinutes) {
+      next.autoCompactIdleMinutes = requestedIdleMinutes;
+    }
     compactPrefsEditInFlight = true;
     compactPrefsSlowBusy = false;
     if (compactPrefsSlowTimer) {
@@ -33215,6 +33443,9 @@
     userActionSeq++;
     autoCompactEnabled = next.autoCompactEnabled;
     autoCompactThreshold = next.autoCompactThreshold;
+    if (hasExplicitIdleMinutes) {
+      autoCompactIdleMinutes = next.autoCompactIdleMinutes;
+    }
     syncCompactPreferencesControls();
     compactPrefsSlowTimer = setTimeout(() => {
       compactPrefsSlowTimer = null;
@@ -33222,6 +33453,7 @@
       compactPrefsSlowBusy = true;
       if (check) check.disabled = true;
       if (threshold) threshold.disabled = true;
+      if (idleInput) idleInput.disabled = true;
       syncHostSettingsUi?.();
     }, 450);
     try {
@@ -33229,13 +33461,20 @@
       if (result?.ok) {
         autoCompactEnabled = next.autoCompactEnabled;
         autoCompactThreshold = next.autoCompactThreshold;
+        if (hasExplicitIdleMinutes) {
+          autoCompactIdleMinutes = next.autoCompactIdleMinutes;
+        }
         if (typeof window !== 'undefined' && window.__AGContextMeterSettings?.uiPreferences) {
           window.__AGContextMeterSettings.uiPreferences.autoCompactEnabled = autoCompactEnabled;
           window.__AGContextMeterSettings.uiPreferences.autoCompactThreshold = autoCompactThreshold;
+          if (hasExplicitIdleMinutes) {
+            window.__AGContextMeterSettings.uiPreferences.autoCompactIdleMinutes = autoCompactIdleMinutes;
+          }
         }
       } else {
         autoCompactEnabled = prevEnabled;
         autoCompactThreshold = prevThreshold;
+        autoCompactIdleMinutes = prevIdleMinutes;
         showNativeSettingsToast(resolveSettingsErrorText(result, 'compact.settings.saveFailed'));
       }
       setCompactControlStatus(result?.ok ? 'prefs.saved' : 'compact.settings.saveFailed');
@@ -33243,6 +33482,7 @@
     } catch (err) {
       autoCompactEnabled = prevEnabled;
       autoCompactThreshold = prevThreshold;
+      autoCompactIdleMinutes = prevIdleMinutes;
       const errMsg = resolveSettingsErrorText(err, 'compact.settings.saveFailed');
       setCompactControlStatus('compact.settings.saveFailed');
       showNativeSettingsToast(errMsg);
@@ -33256,6 +33496,75 @@
       compactPrefsEditInFlight = false;
       if (check) check.disabled = false;
       if (threshold) threshold.disabled = false;
+      if (idleInput) idleInput.disabled = false;
+      syncCompactPreferencesControls();
+    }
+  }
+
+  async function saveAutoCompactIdleMinutes(parsedMinutes, opts = {}) {
+    if (compactPrefsEditInFlight) return { ok: false, busy: true };
+    const requestedIdle = (parsedMinutes === '' || parsedMinutes === null || parsedMinutes === undefined || typeof parsedMinutes === 'boolean')
+      ? NaN
+      : (typeof parsedMinutes === 'number' ? parsedMinutes : Number(parsedMinutes));
+    if (!Number.isInteger(requestedIdle) || requestedIdle < 0 || requestedIdle > 180) {
+      syncCompactPreferencesControls();
+      setCompactControlStatus('compact.settings.invalid');
+      return { ok: false, invalid: true };
+    }
+    const check = el('chk-auto-compact');
+    const threshold = el('inp-auto-compact-threshold');
+    const idleInput = el('inp-auto-compact-idle-minutes');
+    const prevIdleMinutes = autoCompactIdleMinutes;
+    compactPrefsEditInFlight = true;
+    compactPrefsSlowBusy = false;
+    if (compactPrefsSlowTimer) {
+      clearTimeout(compactPrefsSlowTimer);
+      compactPrefsSlowTimer = null;
+    }
+    userActionSeq++;
+    autoCompactIdleMinutes = requestedIdle;
+    syncCompactPreferencesControls();
+    compactPrefsSlowTimer = setTimeout(() => {
+      compactPrefsSlowTimer = null;
+      if (!compactPrefsEditInFlight) return;
+      compactPrefsSlowBusy = true;
+      if (check) check.disabled = true;
+      if (threshold) threshold.disabled = true;
+      if (idleInput) idleInput.disabled = true;
+      syncHostSettingsUi?.();
+    }, 450);
+    try {
+      const result = await saveSettingsPayloadBridge({ uiPreferences: { autoCompactIdleMinutes: requestedIdle } });
+      if (result?.ok) {
+        autoCompactIdleMinutes = requestedIdle;
+        if (typeof window !== 'undefined' && window.__AGContextMeterSettings?.uiPreferences) {
+          window.__AGContextMeterSettings.uiPreferences.autoCompactIdleMinutes = autoCompactIdleMinutes;
+        }
+        if (opts?.silentToast !== true) {
+          showNativeSettingsToast(t('ns.autoCompact.idleSaved', { min: requestedIdle }));
+        }
+      } else {
+        autoCompactIdleMinutes = prevIdleMinutes;
+        showNativeSettingsToast(resolveSettingsErrorText(result, 'compact.settings.saveFailed'));
+      }
+      setCompactControlStatus(result?.ok ? 'prefs.saved' : 'compact.settings.saveFailed');
+      return { ok: Boolean(result?.ok), error: result?.error || null };
+    } catch (err) {
+      autoCompactIdleMinutes = prevIdleMinutes;
+      const errMsg = resolveSettingsErrorText(err, 'compact.settings.saveFailed');
+      setCompactControlStatus('compact.settings.saveFailed');
+      showNativeSettingsToast(errMsg);
+      return { ok: false, error: err?.message || errMsg };
+    } finally {
+      if (compactPrefsSlowTimer) {
+        clearTimeout(compactPrefsSlowTimer);
+        compactPrefsSlowTimer = null;
+      }
+      compactPrefsSlowBusy = false;
+      compactPrefsEditInFlight = false;
+      if (check) check.disabled = false;
+      if (threshold) threshold.disabled = false;
+      if (idleInput) idleInput.disabled = false;
       syncCompactPreferencesControls();
     }
   }
@@ -33368,8 +33677,152 @@
     }
   }
 
+  function isNodeInsideSurfaceComposer(node) {
+    if (!node) return false;
+    if (typeof node.closest === 'function' && node.closest('.surface-composer')) return true;
+    let cur = node;
+    while (cur) {
+      if (cur.classList?.contains?.('surface-composer')) return true;
+      cur = cur.parentElement || null;
+    }
+    return false;
+  }
+
+  function isEditableFocusNode(node) {
+    if (!node) return false;
+    const tag = String(node.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (node.isContentEditable === true) return true;
+    const ce = String(node.getAttribute?.('contenteditable') || '').trim().toLowerCase();
+    return ce === 'true' || ce === 'plaintext-only';
+  }
+
+  function isOpenDialogElement(dlg) {
+    if (!dlg || dlg.isConnected === false) return false;
+    if (String(dlg.tagName || '').toUpperCase() === 'DIALOG' && dlg.open === false && !dlg.hasAttribute?.('open')) return false;
+    const win = dlg.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null);
+    let cur = dlg;
+    while (cur && cur.nodeType === 1) {
+      if (cur.hidden === true) return false;
+      if (String(cur.getAttribute?.('aria-hidden') || '').toLowerCase() === 'true') return false;
+      const inlineDisplay = String(cur.style?.display || '').toLowerCase();
+      const inlineVis = String(cur.style?.visibility || '').toLowerCase();
+      if (inlineDisplay === 'none' || inlineVis === 'hidden') return false;
+      if (typeof win?.getComputedStyle === 'function') {
+        try {
+          const cs = win.getComputedStyle(cur);
+          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+        } catch { }
+      }
+      cur = cur.parentElement || null;
+    }
+    if (typeof dlg.getClientRects === 'function' && dlg.getClientRects().length === 0) return false;
+    if (typeof dlg.getBoundingClientRect === 'function') {
+      const rect = dlg.getBoundingClientRect();
+      if (rect && Number(rect.width) === 0 && Number(rect.height) === 0) return false;
+    }
+    return true;
+  }
+
+  function isUserEditingOrFocusedInInput(doc = document) {
+    if (!doc) return false;
+    const active = doc.activeElement;
+    if (active && active !== doc.body && active !== doc.documentElement) {
+      if (isNodeInsideSurfaceComposer(active) || isEditableFocusNode(active)) return true;
+      const shadowActive = active.shadowRoot?.activeElement;
+      if (shadowActive && isEditableFocusNode(shadowActive)) return true;
+    }
+    const dialogs = Array.from(doc.querySelectorAll?.('[role="dialog"]') || []);
+    if (dialogs.some(isOpenDialogElement)) return true;
+    return false;
+  }
+
+  function hasComposerDraftOrAttachment(doc = document) {
+    if (!doc || typeof doc.querySelectorAll !== 'function') return false;
+    const editors = Array.from(doc.querySelectorAll('.surface-composer [data-lexical-editor="true"][contenteditable="true"]'))
+      .filter(node => typeof node.getClientRects !== 'function' || node.getClientRects().length > 0);
+    for (const ed of editors) {
+      if (String(ed.textContent || '').trim() || ed.querySelector?.('[data-lexical-decorator]')) return true;
+      const comp = ed.closest?.('.surface-composer') || ed.parentElement;
+      if (comp?.querySelector?.('[data-testid*="attachment" i]')) return true;
+    }
+    return false;
+  }
+
+  function onComposerUserActivity(ev) {
+    if (compactSubmitInFlight) return;
+    const target = ev?.target || ev?.currentTarget || null;
+    if (!target || isNodeInsideSurfaceComposer(target)) {
+      lastComposerUserActivityAt = Date.now();
+    }
+  }
+
+  function bindPassiveComposerActivityListeners(doc = document) {
+    if (!observedComposerActivityNodes || !doc || typeof doc.querySelectorAll !== 'function') return;
+    const targets = [
+      ...Array.from(doc.querySelectorAll('.surface-composer') || []),
+      ...Array.from(doc.querySelectorAll('.surface-composer [data-lexical-editor="true"][contenteditable="true"]') || [])
+    ];
+    for (const node of targets) {
+      if (!node || observedComposerActivityNodes.has(node) || typeof node.addEventListener !== 'function') continue;
+      observedComposerActivityNodes.add(node);
+      for (const evtName of ['keydown', 'input', 'paste', 'pointerdown']) {
+        node.addEventListener(evtName, onComposerUserActivity, { passive: true });
+      }
+    }
+  }
+
+  for (const evtName of ['keydown', 'input', 'paste', 'pointerdown']) {
+    document.addEventListener?.(evtName, (ev) => {
+      if (compactSubmitInFlight) return;
+      if (ev?.target && isNodeInsideSurfaceComposer(ev.target)) {
+        lastComposerUserActivityAt = Date.now();
+      }
+    }, { capture: true, passive: true });
+  }
+
+  function parseValidActivityTimestampMs(raw, nowMs) {
+    if (raw === undefined || raw === null || raw === '') return 0;
+    const n = typeof raw === 'number' ? raw : Date.parse(String(raw));
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return n <= nowMs + 60000 ? n : 0;
+  }
+
+  function resolveAutoCompactActivityAnchorTs(route, nowMs = Date.now()) {
+    const reqTs = (Number(state.idlePollStableCount) > 0 && state.lastRequestActivityAt > 0)
+      ? Number(state.lastRequestActivityAt)
+      : Number(state.lastRequestActivityAt || state.requestAt || 0);
+    const primaryAnchor = Math.max(
+      Number.isFinite(reqTs) && reqTs > 0 ? reqTs : 0,
+      Number.isFinite(lastComposerUserActivityAt) && lastComposerUserActivityAt > 0 ? lastComposerUserActivityAt : 0
+    );
+    if (primaryAnchor > 0) return primaryAnchor;
+
+    const lastCall = Array.isArray(state.sessionCalls) && state.sessionCalls.length > 0
+      ? state.sessionCalls[state.sessionCalls.length - 1]
+      : null;
+    const fallbackCandidates = [
+      state.latest?.timestamp,
+      state.latest?.completedAt,
+      lastCall?.completedAtMs,
+      lastCall?.timestampMs,
+      lastCall?.timestamp,
+      state.scan?.session?.lastStepTimestamp,
+      state.scan?.session?.updatedAt
+    ];
+    let bestFallback = 0;
+    for (const cand of fallbackCandidates) {
+      const parsed = parseValidActivityTimestampMs(cand, nowMs);
+      if (parsed > bestFallback) bestFallback = parsed;
+    }
+    if (bestFallback > 0) return bestFallback;
+
+    return Number(firstHighUsageSeenAtByRoute.get(route) || 0);
+  }
+
   async function requestOfficialCompact(auto = false, commandName = 'compact') {
     if (auto && !autoCompactEnabled) return false;
+    if (auto && isUserEditingOrFocusedInInput(document)) return false;
     if (compactSubmitInFlight || hasActiveCompactionOrGeneration()) {
       if (!auto) setCompactControlStatus('compact.settings.busy');
       return false;
@@ -33491,6 +33944,27 @@
           if (getCompactionProgressRecord(route)?.taskKey !== dispatch.taskKey) {
             updateCompactionProgress(route, { ...dispatch, isNewTask: true, phase: 'accepted' }, t('compactProgress.stage.accepted'));
           }
+          if (auto) {
+            const sentAt = Date.now();
+            autoCompactAttempted.delete(route);
+            autoCompactCooldownByRoute.set(route, { lastTriggeredAt: sentAt, lockedAbovePct: true });
+            if (autoCompactCooldownByRoute.size > 128) {
+              autoCompactCooldownByRoute.delete(autoCompactCooldownByRoute.keys().next().value);
+            }
+            const curActual = Number(state.latest?.actual);
+            const curBudget = Number(state.latest?.budget ?? state.latest?.serviceLimit);
+            const pctRounded = (Number.isFinite(curActual) && Number.isFinite(curBudget) && curBudget > 0)
+              ? Math.round((curActual / curBudget) * 100)
+              : autoCompactThreshold;
+            const idleMinNow = normalizeAutoCompactIdleMinutes(autoCompactIdleMinutes);
+            const autoTriggeredMsg = t('ns.autoCompact.triggeredToast', { pct: pctRounded, min: idleMinNow });
+            showNativeSettingsToast?.(autoTriggeredMsg);
+            showTransientActionToast?.(autoTriggeredMsg, { tone: 'info' });
+            try { render(); } catch { }
+            if (displayMode === 'compact') {
+              try { syncCompactRightPaneAndTopbar(); } catch { }
+            }
+          }
           break;
         }
         await new Promise(resolve => setTimeout(resolve, 50));
@@ -33512,36 +33986,98 @@
     }
   }
 
-  async function maybeAutoCompact() {
-    if (!autoCompactEnabled || !state.route || state.restoredFromCache || document.hidden
-      || autoCompactCheckInFlight || compactSubmitInFlight || hasActiveCompactionOrGeneration()) return;
+  async function maybeAutoCompact(opts = {}) {
+    bindPassiveComposerActivityListeners(document);
+    if (!autoCompactEnabled || !state.route || state.restoredFromCache || document.hidden || isWindowMinimizedOrHidden()
+      || autoCompactCheckInFlight || compactSubmitInFlight || hasActiveCompactionOrGeneration()) return false;
     const { actual, budget } = state.latest || {};
-    if (!Number.isFinite(actual) || !Number.isFinite(budget) || budget <= 0) return;
-    const pct = actual / budget * 100;
-    const lastAttempt = autoCompactAttempted.get(state.route);
-    if (pct < autoCompactThreshold - 5 && lastAttempt && Date.now() - lastAttempt >= 120000) autoCompactAttempted.delete(state.route);
-    if (pct < autoCompactThreshold || lastAttempt || !state.requestAt || Date.now() - state.requestAt >= 45000
-      || Date.now() - lastAutoCompactCheckAt < 10000) return;
+    if (!Number.isFinite(actual) || !Number.isFinite(budget) || budget <= 0) return false;
     const route = state.route;
+    const now = Date.now();
+    const pct = actual / budget * 100;
+
+    const cooldownEntry = autoCompactCooldownByRoute.get(route);
+    if (cooldownEntry) {
+      if (cooldownEntry.lockedAbovePct && pct < autoCompactThreshold - 5) {
+        cooldownEntry.lockedAbovePct = false;
+      }
+      if (!cooldownEntry.lockedAbovePct && (now - cooldownEntry.lastTriggeredAt) >= AUTO_COMPACT_COOLDOWN_MS) {
+        autoCompactCooldownByRoute.delete(route);
+      }
+    }
+
+    if (pct < autoCompactThreshold) {
+      firstHighUsageSeenAtByRoute.delete(route);
+      if (pct < autoCompactThreshold - 5) autoCompactAttempted.delete(route);
+      return false;
+    }
+
+    if (!firstHighUsageSeenAtByRoute.has(route)) {
+      firstHighUsageSeenAtByRoute.set(route, now);
+      if (firstHighUsageSeenAtByRoute.size > 128) {
+        firstHighUsageSeenAtByRoute.delete(firstHighUsageSeenAtByRoute.keys().next().value);
+      }
+    }
+
+    const activeCooldown = autoCompactCooldownByRoute.get(route);
+    if (activeCooldown && (activeCooldown.lockedAbovePct || (now - activeCooldown.lastTriggeredAt) < AUTO_COMPACT_COOLDOWN_MS)) {
+      return false;
+    }
+
+    const lastFailedAttemptAt = autoCompactAttempted.get(route);
+    if (lastFailedAttemptAt && (now - lastFailedAttemptAt) < 30000) return false;
+
+    const idleMinutes = normalizeAutoCompactIdleMinutes(autoCompactIdleMinutes);
+    const requiredIdleMs = idleMinutes * 60000;
+    if (idleMinutes > 0) {
+      const anchorTs = resolveAutoCompactActivityAnchorTs(route, now);
+      if (!anchorTs || (now - anchorTs) < requiredIdleMs) return false;
+    }
+
+    if (isUserEditingOrFocusedInInput(document) || hasComposerDraftOrAttachment(document)) {
+      return false;
+    }
+
+    if (!opts?.bypassCheckThrottle && lastAutoCompactCheckAt > 0 && (now - lastAutoCompactCheckAt) < 10000) {
+      return false;
+    }
+
     const epochAtCheck = compactDispatchEpoch;
     autoCompactCheckInFlight = true;
-    lastAutoCompactCheckAt = Date.now();
+    lastAutoCompactCheckAt = now;
     try {
       const ipcFn = window.contextMeterAPI?.getTurnState ? () => window.contextMeterAPI.getTurnState(route) : null;
       const liveCsrf = typeof getRendererCsrfToken === 'function' ? getRendererCsrfToken() : '';
       const { result } = await callBackendWithPriority({ ipcCall: ipcFn, liveRoute: '/turn-state', liveBody: { id: route, ...(liveCsrf ? { csrfToken: liveCsrf } : {}) } });
       const status = String(result?.data?.cascadeStatus || '');
       if (result?.ok && result.data.conversation === route && /(?:^|_)(?:IDLE|COMPLETED|DONE|FINISHED)$/i.test(status)
-        && !state.disposed && state.route === route && autoCompactEnabled && epochAtCheck === compactDispatchEpoch) {
-        await requestOfficialCompact(true);
+        && !state.disposed && state.route === route && autoCompactEnabled && epochAtCheck === compactDispatchEpoch
+        && !isUserEditingOrFocusedInInput(document) && !hasComposerDraftOrAttachment(document)) {
+        const dispatched = await requestOfficialCompact(true);
+        if (dispatched) autoCompactAttempted.delete(route);
+        return dispatched;
       }
-    } catch { }
-    finally { autoCompactCheckInFlight = false; }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      autoCompactCheckInFlight = false;
+    }
   }
 
   el('btn-compact-now')?.addEventListener('click', () => void requestOfficialCompact());
   el('chk-auto-compact')?.addEventListener('change', () => void saveCompactPreferences());
   el('inp-auto-compact-threshold')?.addEventListener('change', () => void saveCompactPreferences());
+  el('inp-auto-compact-idle-minutes')?.addEventListener('change', () => {
+    const raw = el('inp-auto-compact-idle-minutes')?.value;
+    const parsed = raw === '' || raw == null ? NaN : Number(raw);
+    if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 180) {
+      if (parsed !== autoCompactIdleMinutes) void saveAutoCompactIdleMinutes(parsed);
+    } else {
+      syncCompactPreferencesControls();
+      setCompactControlStatus('compact.settings.invalid');
+    }
+  });
   let activeScanSeq = 0;
   let activeScanController = null;
   let compactThrottleTimer = null;
@@ -46565,6 +47101,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           const p = settingsRes.uiPreferences || {};
           autoCompactEnabled = p.autoCompactEnabled === true;
           autoCompactThreshold = normalizeAutoCompactThreshold(p.autoCompactThreshold);
+          autoCompactIdleMinutes = normalizeAutoCompactIdleMinutes(p.autoCompactIdleMinutes);
           const savedSpeedMode = p.speedDisplayMode ?? settingsRes.speedDisplayMode;
           if (savedSpeedMode === 'e2e' || savedSpeedMode === 'streaming' || savedSpeedMode === 'stream') {
             speedDisplayMode = savedSpeedMode === 'e2e' ? 'e2e' : 'streaming';
@@ -54443,6 +54980,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             visualExplainEnabled: currentVisualExplain?.enabled === true,
             visualExplainMode: currentVisualExplain?.mode || 'lite',
             autoCompactThreshold: Number(autoCompactThreshold || 85),
+            autoCompactIdleMinutes: normalizeAutoCompactIdleMinutes(autoCompactIdleMinutes),
             autoSwitchEnabled: Boolean(asCfg.enabled),
             autoSwitchTarget: encodeAutoSwitchTargetKey(asCfg.poolKey, asCfg.windowKey),
             autoSwitchMetric: asCfg.metricMode || 'remaining_pct',
@@ -54954,6 +55492,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
                 showNativeSettingsToast(t('ns.autoCompact.thresholdSaved', { pct: parsedTh }));
               }
             });
+          }
+          return;
+        }
+        if (key === 'autoCompactIdleMinutes') {
+          if (meta?.eventType === 'input') return;
+          const rawStr = value === null || value === undefined ? '' : String(value).trim();
+          const parsedIdle = rawStr === '' ? NaN : Number(rawStr);
+          if (Number.isInteger(parsedIdle) && parsedIdle >= 0 && parsedIdle <= 180) {
+            if (parsedIdle === autoCompactIdleMinutes) return;
+            void saveAutoCompactIdleMinutes(parsedIdle, { silentToast: meta?.eventType !== 'commit' });
           }
           return;
         }
@@ -57277,6 +57825,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       autoCompact: {
         enabled: Boolean(autoCompactEnabled),
         threshold: Number(autoCompactThreshold || 85),
+        idleMinutes: normalizeAutoCompactIdleMinutes(autoCompactIdleMinutes),
         busy: Boolean(compactPrefsEditInFlight)
       },
       manualCompact: {
@@ -63162,6 +63711,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       [data-om-session-tabs="true"][data-theme="light"]:not([data-panel-tone="dark"]),
       [data-om-session-tabs="true"][data-panel-tone="light"],
+      html[data-om-session-tabs-tone="light"] [data-om-session-tabs="true"]:not([data-panel-tone="dark"]),
+      html[data-panel-tone="light"] [data-om-session-tabs="true"]:not([data-panel-tone="dark"]),
       html.light [data-om-session-tabs="true"]:not([data-panel-tone="dark"]),
       html[data-theme="light"] [data-om-session-tabs="true"]:not([data-panel-tone="dark"]) {
         --om-st-bg: rgba(244, 244, 247, 0.98);
@@ -63173,31 +63724,45 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         --om-st-more-hover-bg: rgba(232, 232, 238, 0.99);
         --om-st-menu-bg: #ffffff;
       }
-      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="scroll-to-top" i],
-      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="back-to-top" i],
-      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="jump-to-top" i],
-      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="回到顶部" i],
-      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="scroll to top" i],
-      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="back to top" i] {
+      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]) {
         background-color: rgba(25, 25, 29, 0.97) !important;
+        color: #ececef !important;
         border: 1px solid rgba(255, 255, 255, 0.10) !important;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32) !important;
       }
-      html.light[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="scroll-to-top" i],
-      html.light[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="back-to-top" i],
-      html.light[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="jump-to-top" i],
-      html.light[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="回到顶部" i],
-      html.light[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="scroll to top" i],
-      html.light[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="back to top" i],
-      html[data-theme="light"][data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="scroll-to-top" i],
-      html[data-theme="light"][data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="back-to-top" i],
-      html[data-theme="light"][data-om-session-tabs-visible="true"] [data-testid="conversation-view"] [data-testid*="jump-to-top" i],
-      html[data-theme="light"][data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="回到顶部" i],
-      html[data-theme="light"][data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="scroll to top" i],
-      html[data-theme="light"][data-om-session-tabs-visible="true"] [data-testid="conversation-view"] button[aria-label*="back to top" i] {
+      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]) :is(svg, svg *) {
+        color: inherit !important;
+      }
+      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]) svg[fill]:not([fill="none" i]):not([fill="transparent" i]),
+      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]) svg [fill]:not([fill="none" i]):not([fill="transparent" i]) {
+        fill: currentColor !important;
+      }
+      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]) svg[stroke]:not([stroke="none" i]):not([stroke="transparent" i]),
+      html[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]) svg [stroke]:not([stroke="none" i]):not([stroke="transparent" i]) {
+        stroke: currentColor !important;
+      }
+      html[data-om-session-tabs-tone="light"][data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html.light:not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html[data-theme="light"]:not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html[data-panel-tone="light"][data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html[data-agy-theme*="light" i]:not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html[style*="color-scheme: light" i]:not(.dark):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html[style*="color-scheme:light" i]:not(.dark):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html[data-om-session-tabs-visible="true"] body.light:not([data-panel-tone="dark"]) [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html[data-om-session-tabs-visible="true"] body[data-theme="light"]:not([data-panel-tone="dark"]) [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]),
+      html[data-om-session-tabs-visible="true"] body[data-panel-tone="light"] [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]) {
         background-color: rgba(244, 244, 247, 0.98) !important;
-        border: 1px solid rgba(0, 0, 0, 0.09) !important;
+        color: #18181b !important;
+        border: 1px solid rgba(0, 0, 0, 0.12) !important;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08) !important;
+      }
+      @media (prefers-color-scheme: light) {
+        html:not(.dark):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-agy-theme*="dark" i]):not([style*="color-scheme: dark" i]):not([style*="color-scheme:dark" i]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"] body:not(.dark):not([data-theme="dark"]):not([data-panel-tone="dark"]) [data-testid="conversation-view"] :is([data-testid*="scroll-to-top" i], [data-testid*="back-to-top" i], [data-testid*="jump-to-top" i], [data-testid*="scroll-to-bottom" i], [data-testid*="back-to-bottom" i], [data-testid*="jump-to-bottom" i], button[aria-label*="\u56de\u5230\u9876\u90e8" i], button[aria-label*="\u56de\u5230\u9802\u90e8" i], button[aria-label*="scroll to top" i], button[aria-label*="back to top" i], button[aria-label*="jump to top" i], button[aria-label*="\u56de\u5230\u5e95\u90e8" i], button[aria-label*="scroll to bottom" i], button[aria-label*="back to bottom" i], button[aria-label*="jump to bottom" i]) {
+          background-color: rgba(244, 244, 247, 0.98) !important;
+          color: #18181b !important;
+          border: 1px solid rgba(0, 0, 0, 0.12) !important;
+          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08) !important;
+        }
       }
       .om-st-tablist {
         position: relative;
@@ -64218,12 +64783,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const scroller = resolveSessionChatScroller(convView);
     if (!scroller) {
       try { document.documentElement?.setAttribute?.('data-om-session-tabs-visible', 'true'); } catch { }
+      syncSessionTabsToneAttr(sessionTabsHostEl, { preferBarAttr: false });
+      ensureSessionTabsToneObservers(sessionTabsHostEl);
       try { syncFourViewsPageBackVisibility(); } catch { }
       return;
     }
     const safeInsetPx = SESSION_VIEWS_BAR_HEIGHT + 6;
     if (sessionViewsAppliedInset && sessionViewsAppliedInset.el === scroller) {
       try { document.documentElement?.setAttribute?.('data-om-session-tabs-visible', 'true'); } catch { }
+      syncSessionTabsToneAttr(sessionTabsHostEl, { preferBarAttr: false });
+      ensureSessionTabsToneObservers(sessionTabsHostEl);
       try { syncFourViewsPageBackVisibility(); } catch { }
       if (
         scroller.getAttribute?.('data-om-session-inset-target') === 'true'
@@ -64236,6 +64805,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     releaseSessionViewsContentInset();
     try { document.documentElement?.setAttribute?.('data-om-session-tabs-visible', 'true'); } catch { }
+    syncSessionTabsToneAttr(sessionTabsHostEl, { preferBarAttr: false });
+    ensureSessionTabsToneObservers(sessionTabsHostEl);
     try { syncFourViewsPageBackVisibility(); } catch { }
     const hasRecordedOrig = scroller.hasAttribute?.('data-om-inset-orig-pt');
     const prevPadding = hasRecordedOrig
@@ -64284,6 +64855,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   function releaseSessionViewsContentInset() {
     try { document.documentElement?.removeAttribute?.('data-om-session-tabs-visible'); } catch { }
+    try { document.documentElement?.removeAttribute?.('data-om-session-tabs-tone'); } catch { }
     try { syncFourViewsPageBackVisibility(); } catch { }
     const rec = sessionViewsAppliedInset;
     sessionViewsAppliedInset = null;
@@ -66317,6 +66889,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     sessionViewsObservedEls = [];
     try { sessionTabsHostEl?.remove?.(); } catch { }
     sessionTabsHostEl = null;
+    disconnectSessionTabsBarToneObserver();
+    try { document.documentElement?.removeAttribute?.('data-om-session-tabs-tone'); } catch { }
     try { sessionViewsStageEl?.remove?.(); } catch { }
     sessionViewsStageEl = null;
     try { sessionViewsOverlayRootEl?.remove?.(); } catch { }
@@ -67034,6 +67608,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       try {
         syncHostSettingsThemeAttrs(bar);
         syncHostSettingsThemeAttrs(stage);
+        ensureSessionTabsToneObservers(bar);
       } catch { }
 
       if (!sessionViewsGlobalListenersBound && typeof document !== 'undefined') {
@@ -67114,6 +67689,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
 
     syncHostSettingsThemeAttrs?.();
+    ensureSessionTabsToneObservers(sessionTabsHostEl);
+    syncSessionTabsToneAttr(sessionTabsHostEl, { preferBarAttr: false });
     syncSessionTabsUiSelection();
     if (activeSessionViewTab === 'studio') {
       const geom = positionSessionViewsOverlay();
@@ -73224,7 +73801,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (rows.some(r => r && !r.chatModel) && !state.scanBusy && Date.now() - (state.lastCompactForceScanAt || 0) > 1500) {
         triggerImmediateCompactScan(id);
       }
-      state.requestAt = Date.now(); state.requestError = '';
+      const pollNowMs = Date.now();
+      const pollActivitySig = `${state.count || 0}|${state.sessionCalls?.length || 0}|${newestPollCall?.callId || ''}|${newestPollCall?.status || ''}|${state.latest?.actual ?? ''}|${state.latest?.compacted ? 1 : 0}`;
+      if (pollActivitySig !== state.lastRequestActivitySig || (newestPollCall && newestPollCall.status === 'streaming') || state.compacting) {
+        state.lastRequestActivitySig = pollActivitySig;
+        state.lastRequestActivityAt = pollNowMs;
+      }
+      state.requestAt = pollNowMs; state.requestError = '';
       recordSwitchPerfArrival('firstPollMs', id, state.sessionCalls?.length ?? state.count ?? 0);
       if (typeof reconcileCompactionCompletion === 'function') {
         reconcileCompactionCompletion(id, {
@@ -73364,6 +73947,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (result.data.scannedAt >= state.requestAt && result.data.latest) {
         state.latest = result.data.latest;
         state.requestAt = result.data.scannedAt;
+        const nextScanActivitySig = `${result.data.generatorCount ?? ''}|${result.data.latestCallId ?? ''}|${result.data.latest?.actual ?? ''}|${result.data.session?.steps ?? ''}|${scannedCpIdx}`;
+        if (!state.lastScanActivitySig || nextScanActivitySig !== state.lastScanActivitySig) {
+          const isInitialScanWithoutReq = !state.lastScanActivitySig && !(state.lastRequestActivityAt > 0);
+          const isMutatedAfterInitial = Boolean(state.lastScanActivitySig && nextScanActivitySig !== state.lastScanActivitySig);
+          state.lastScanActivitySig = nextScanActivitySig;
+          if (isInitialScanWithoutReq || isMutatedAfterInitial) {
+            const explicitScannedAt = Number(result.data.scannedAt);
+            state.lastRequestActivityAt = Number.isFinite(explicitScannedAt) && explicitScannedAt > 0 ? explicitScannedAt : Date.now();
+          }
+        }
         const genSteps = Number(result.data.generatorCount);
         const msgSteps = Number(result.data.session?.userMessages || 0) + Number(result.data.session?.assistantMessages || 0);
         const resolvedStepCount = Number.isFinite(genSteps) && genSteps >= 0 ? genSteps : (msgSteps > 0 ? msgSteps : state.count);
@@ -78931,6 +79524,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       Object.assign(state, {
         route: id, count: 0, latest: null, sessionCalls: [], sessionCostTotal: 0,
         callsHydrated: false, requestAt: 0, requestError: '', requestBusy: false, requestNext: 0,
+        lastRequestActivityAt: 0, lastRequestActivitySig: '', lastScanActivitySig: '',
         scanBusy: false, scanNext: 0, scanError: '', scan: null,
         displayedCallRecord: null, displayedCallSig: '', pendingLatestCallRecord: null,
         pinnedCallRecord: null, latestCallDetailOpen: false, lastAnimatedCallSig: '',
@@ -81030,6 +81624,21 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     formatNativeSlashCommandPayloadForTest: (cmd) => formatNativeSlashCommandPayload(cmd),
     inspectNativeSlashCommandEditorStateForTest: (editor, cmd) => inspectNativeSlashCommandEditorState(editor, cmd),
     requestOfficialCompactForTest: (auto = false, cmd = 'compact') => requestOfficialCompact(auto, cmd),
+    maybeAutoCompactForTest: (opts = {}) => maybeAutoCompact(opts),
+    isUserEditingOrFocusedInInputForTest: (doc) => isUserEditingOrFocusedInInput(doc || document),
+    saveAutoCompactIdleMinutesForTest: (mins, opts) => saveAutoCompactIdleMinutes(mins, opts),
+    normalizeAutoCompactIdleMinutesForTest: (val) => normalizeAutoCompactIdleMinutes(val),
+    getAutoCompactRuntimeStateForTest: () => ({
+      enabled: autoCompactEnabled,
+      threshold: autoCompactThreshold,
+      idleMinutes: autoCompactIdleMinutes,
+      lastComposerUserActivityAt,
+      lastAutoCompactCheckAt,
+      lastRequestActivityAt: state.lastRequestActivityAt,
+      requestAt: state.requestAt,
+      cooldown: state.route ? (autoCompactCooldownByRoute.get(state.route) || null) : null,
+      firstHighUsageSeenAt: state.route ? (firstHighUsageSeenAtByRoute.get(state.route) || 0) : 0
+    }),
     beginCompactingTransitionForTest: () => beginCompactingTransition(state.route),
     requestPollForTest: () => requestPoll(state.generation, state.route),
     scanForTest: () => scan(state.generation, state.route, true),
@@ -82044,6 +82653,9 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     const disposeRsiProductivitySuite = () => {
       try { disposeRsiNavSuiteResources?.(); } catch { }
       disposeRsiNavSuiteResources = null;
+      if (state.disposed) {
+        disconnectAllSessionTabsToneObservers();
+      }
       try { sessionBatchUiCtrl?.dispose?.(); } catch { }
       try { sessionStorageUiCtrl?.dispose?.(); } catch { }
       try { cmdPaletteNavUiCtrl?.dispose?.(); } catch { }
@@ -82051,9 +82663,11 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       sessionStorageUiCtrl = null;
       cmdPaletteNavUiCtrl = null;
     };
+    activeDisposers.add(disconnectAllSessionTabsToneObservers);
     const mountRsiProductivitySuite = () => {
       if (isEmbeddedIde) return;
-      const getThemeFn = () => (typeof resolveEffectiveTheme === 'function' ? resolveEffectiveTheme() : (document.documentElement?.style?.colorScheme === 'light' ? 'light' : 'dark'));
+      ensureSessionTabsToneObservers();
+      const getThemeFn = () => (typeof resolveEffectiveTheme === 'function' ? resolveEffectiveTheme() : resolveSessionTabsEffectiveTone());
       const getLangFn = () => currentPanelLanguage || 'zh-CN';
       try {
         if (!sessionBatchUiCtrl && typeof globalThis.__AGSessionBatchManager?.createSessionBatchController === 'function') {

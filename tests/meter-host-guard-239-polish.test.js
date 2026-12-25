@@ -689,7 +689,7 @@ test('修复4-标准版客户端启动自检: 偏好开启且守护未跑或VBS�
     stateDir,
     asarPath: activeAsar,
     platform: 'win32',
-    _probeNodeVersion: () => 'v24.14.0',
+    _probeNodeVersion: candidate => path.resolve(candidate) === path.resolve(privateNode) ? 'v24.14.0' : null,
     exec: (cmd, args) => { regCalls.push([cmd, ...args]); return ''; },
     _spawnDaemon: (nodePath) => { spawnedNodePath = nodePath; return process.pid; }
   });
