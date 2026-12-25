@@ -9530,3 +9530,466 @@ test('in-flight OAuth refresh must discard late 200 or 400 invalid_grant after a
     }
   }
 });
+
+test('切号锁回归：宿主失败回退与直连刷新期间切号锁激活均不得触发或提交额度写入（含 200/429/502），且快照、错误、退避与账本保持不变', async () => {
+  const ledgerMod = require('../lib/meter-quota-ledger');
+  const tmpDir = makeTempDir('ag-switch-lock-fallback-');
+  const emailA = 'switchlock.active@example.com';
+  const scopeA = accountsMod.buildAccountScopeKey(emailA);
+  const t0 = 1776100000000;
+
+  const initialSnap = {
+    fetchedAtMs: t0,
+    pools: [
+      {
+        poolKey: 'shared_gemini_main',
+        title: 'Gemini',
+        buckets: [
+          {
+            windowKey: '5h',
+            windowShort: '5h',
+            remainingFraction: 0.77,
+            resetTimeIso: new Date(t0 + 5 * 3600000).toISOString()
+          }
+        ]
+      }
+    ]
+  };
+
+  let fetchCalls = 0;
+  let acquireLockOnDirectFetch = false;
+  let directQuotaMode = 'ok_200';
+  let switchLockPath = '';
+
+  const mgr = accountsMod.createAccountsManager({
+    stateDir: tmpDir,
+    directBackupAccountQuotaQueryEnabled: true,
+    fetch: async (url) => {
+      fetchCalls += 1;
+      const u = String(url || '');
+      if (acquireLockOnDirectFetch && switchLockPath && !fs.existsSync(switchLockPath)) {
+        fs.writeFileSync(
+          switchLockPath,
+          JSON.stringify({ pid: process.pid, acquiredAtMs: Date.now() }),
+          'utf8'
+        );
+      }
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ access_token: 'tok-fresh-direct', expires_in: 3600 })
+        };
+      }
+      if (u.includes('loadCodeAssist')) {
+        if (directQuotaMode === 'err_429') {
+          return {
+            ok: false,
+            status: 429,
+            text: async () => JSON.stringify({ error: { message: 'RESOURCE_EXHAUSTED' } }),
+            headers: { get: () => null }
+          };
+        }
+        if (directQuotaMode === 'err_502') {
+          return {
+            ok: false,
+            status: 502,
+            text: async () => 'Bad Gateway',
+            headers: { get: () => null }
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              cloudaicompanionProject: 'proj-lock',
+              currentTier: { id: 'g1-pro-tier' }
+            })
+        };
+      }
+      if (u.includes('fetchAvailableModels')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              models: {
+                'gemini-4-hydrogen': {
+                  displayName: 'Gemini 4 Hydrogen',
+                  quotaInfo: {
+                    remainingFraction: 0.12,
+                    resetTime: new Date(t0 + 4 * 3600000).toISOString()
+                  }
+                }
+              }
+            })
+        };
+      }
+      if (u.includes('retrieveUserQuotaSummary')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              buckets: [
+                {
+                  modelId: 'gemini-4-hydrogen',
+                  remainingFraction: 0.12,
+                  resetTime: new Date(t0 + 4 * 3600000).toISOString()
+                }
+              ]
+            })
+        };
+      }
+      throw new Error(`Unexpected mock fetch URL: ${u}`);
+    }
+  });
+
+  const readLedgerCount = () => {
+    const data = JSON.parse(
+      ledgerMod.exportQuotaLedgerJson({ stateDir: tmpDir, accountScopeKey: scopeA })
+    );
+    return Array.isArray(data?.snapshots) ? data.snapshots.length : 0;
+  };
+
+  try {
+    switchLockPath = mgr.getPaths().switchLockPath;
+    mgr.addAccountWithCredential({
+      email: emailA,
+      accessToken: 'tok-init',
+      refreshToken: 'ref-init',
+      expiresAt: new Date(Date.now() + 3600000).toISOString()
+    });
+    const stInit = mgr.loadStore();
+    stInit.activeAccountEmail = emailA;
+    mgr.saveStore(stInit);
+    const seedRes = await mgr.refreshAccountQuota(emailA, {
+      force: true,
+      manual: true,
+      nowMs: t0,
+      fetchActiveHostSnapshot: async () => ({
+        ok: true,
+        email: emailA,
+        accountScopeKey: scopeA,
+        identityVerified: true,
+        fetchedAtMs: t0,
+        snapshot: initialSnap
+      })
+    });
+    assert.equal(seedRes.ok, true);
+    const ledgerCountAfterSeed = readLedgerCount();
+    assert.equal(ledgerCountAfterSeed, 1);
+
+    const beforeAcc = mgr.loadStore().accounts[emailA];
+    assert.equal(beforeAcc.quotaSource, 'host_local_snapshot');
+    assert.equal(beforeAcc.lastQuotaUpdatedAtMs, t0);
+    assert.equal(beforeAcc.quotaSnapshot.pools[0].buckets[0].remainingFraction, 0.77);
+
+    // 1) Switch lock acquired during fetchActiveHostSnapshot returning transient failure -> 0 direct fetches.
+    fetchCalls = 0;
+    acquireLockOnDirectFetch = false;
+    directQuotaMode = 'ok_200';
+    try {
+      const hostFailLockedRes = await mgr.refreshAccountQuota(emailA, {
+        force: true,
+        manual: true,
+        nowMs: t0 + 60000,
+        directBackupAccountQuotaQueryEnabled: true,
+        fetchActiveHostSnapshot: async () => {
+          fs.writeFileSync(
+            switchLockPath,
+            JSON.stringify({ pid: process.pid, acquiredAtMs: Date.now() }),
+            'utf8'
+          );
+          return { ok: false, error: 'transient' };
+        }
+      });
+      assert.equal(mgr.isSwitchInFlight(), true);
+      assert.equal(fetchCalls, 0, '切号锁在宿主请求期间激活后，严禁回退发起任何直连请求');
+      assert.equal(hostFailLockedRes.ok, false);
+      assert.equal(hostFailLockedRes.status, 'blocked');
+      assert.equal(hostFailLockedRes.reason, 'switch_lock_active');
+      assert.equal(hostFailLockedRes.switchLocked, true);
+      assert.equal(mgr.getAccountRefreshStatus(emailA).state, 'blocked');
+
+      const afterHostFailAcc = mgr.loadStore().accounts[emailA];
+      assert.equal(afterHostFailAcc.quotaSource, 'host_local_snapshot');
+      assert.equal(afterHostFailAcc.lastQuotaUpdatedAtMs, t0);
+      assert.equal(afterHostFailAcc.quotaSnapshot.pools[0].buckets[0].remainingFraction, 0.77);
+      assert.equal(readLedgerCount(), ledgerCountAfterSeed);
+    } finally {
+      try {
+        fs.unlinkSync(switchLockPath);
+      } catch {}
+    }
+
+    // 2) Switch lock acquired mid-request on HTTP 200 -> must not overwrite 0.77 with 0.12 or write ledger.
+    fetchCalls = 0;
+    acquireLockOnDirectFetch = true;
+    directQuotaMode = 'ok_200';
+    try {
+      const directLockedRes = await mgr.refreshAccountQuota(emailA, {
+        force: true,
+        manual: true,
+        nowMs: t0 + 120000,
+        directBackupAccountQuotaQueryEnabled: true,
+        fetchActiveHostSnapshot: async () => ({ ok: false, error: 'transient' })
+      });
+      assert.equal(mgr.isSwitchInFlight(), true);
+      assert.ok(fetchCalls >= 1);
+      assert.equal(directLockedRes.ok, false);
+      assert.equal(directLockedRes.status, 'blocked');
+      assert.equal(directLockedRes.reason, 'switch_lock_active');
+      assert.equal(directLockedRes.switchLocked, true);
+
+      const afterDirectAcc = mgr.loadStore().accounts[emailA];
+      assert.equal(afterDirectAcc.quotaSource, 'host_local_snapshot');
+      assert.equal(afterDirectAcc.lastQuotaUpdatedAtMs, t0);
+      assert.equal(afterDirectAcc.quotaSnapshot.pools[0].buckets[0].remainingFraction, 0.77);
+      assert.equal(afterDirectAcc.lastQuotaError || null, null);
+      assert.equal(readLedgerCount(), ledgerCountAfterSeed);
+    } finally {
+      try {
+        fs.unlinkSync(switchLockPath);
+      } catch {}
+    }
+
+    // 3) Switch lock acquired mid-request on HTTP 429 -> must not persist error or start 30s backoff.
+    fetchCalls = 0;
+    acquireLockOnDirectFetch = true;
+    directQuotaMode = 'err_429';
+    try {
+      const res429 = await mgr.refreshAccountQuota(emailA, {
+        force: true,
+        manual: true,
+        nowMs: t0 + 180000,
+        directBackupAccountQuotaQueryEnabled: true,
+        fetchActiveHostSnapshot: async () => ({ ok: false, error: 'transient' })
+      });
+      assert.equal(res429.ok, false);
+      assert.equal(res429.status, 'blocked');
+      assert.equal(res429.reason, 'switch_lock_active');
+      const acc429 = mgr.loadStore().accounts[emailA];
+      assert.equal(acc429.lastQuotaError || null, null, '切号锁期间 429 不得持久化错误');
+      assert.equal(acc429.lastQuotaErrorMeta || null, null);
+    } finally {
+      try {
+        fs.unlinkSync(switchLockPath);
+      } catch {}
+    }
+
+    // Verify no 30s backoff was recorded after unlocking (immediate refresh within 1s must not return backoff).
+    acquireLockOnDirectFetch = false;
+    directQuotaMode = 'ok_200';
+    const post429UnlockRes = await mgr.refreshAccountQuota(emailA, {
+      force: true,
+      manual: true,
+      nowMs: t0 + 181000,
+      fetchActiveHostSnapshot: async () => ({
+        ok: true,
+        email: emailA,
+        accountScopeKey: scopeA,
+        identityVerified: true,
+        fetchedAtMs: t0 + 181000,
+        snapshot: initialSnap
+      })
+    });
+    assert.equal(post429UnlockRes.ok, true, '切号锁期间丢弃的 429 不得触发 30s 退避');
+    assert.notEqual(post429UnlockRes.status, 'backoff');
+
+    // 4) Switch lock acquired mid-request on HTTP 502 -> must not persist error.
+    fetchCalls = 0;
+    acquireLockOnDirectFetch = true;
+    directQuotaMode = 'err_502';
+    try {
+      const res502 = await mgr.refreshAccountQuota(emailA, {
+        force: true,
+        manual: true,
+        nowMs: t0 + 240000,
+        directBackupAccountQuotaQueryEnabled: true,
+        fetchActiveHostSnapshot: async () => ({ ok: false, error: 'transient' })
+      });
+      assert.equal(res502.ok, false);
+      assert.equal(res502.status, 'blocked');
+      assert.equal(res502.reason, 'switch_lock_active');
+      const acc502 = mgr.loadStore().accounts[emailA];
+      assert.equal(acc502.lastQuotaError || null, null, '切号锁期间 502 不得持久化错误');
+      assert.equal(acc502.lastQuotaErrorMeta || null, null);
+    } finally {
+      try {
+        fs.unlinkSync(switchLockPath);
+      } catch {}
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('reauthorization during loadCodeAssist after mocked token refresh discards stale 401 and 200 without setting authInvalid or overwriting quota', async () => {
+  const emailA = 'reauth-loadcodeassist@example.com';
+  const expiredIso = new Date(Date.now() - 3600000).toISOString();
+  const freshExpiresIso = new Date(Date.now() + 7200000).toISOString();
+  const t0 = 1776200000000;
+
+  for (const mode of ['401_error', '200_success']) {
+    const tmpDir = makeTempDir(`acm-reauth-lca-${mode}-`);
+    try {
+      let lcaStartedResolve = null;
+      const lcaStarted = new Promise((resolve) => {
+        lcaStartedResolve = resolve;
+      });
+      let releaseLca = null;
+      const lcaGate = new Promise((resolve) => {
+        releaseLca = resolve;
+      });
+
+      const mgr = accountsMod.createAccountsManager({
+        stateDir: tmpDir,
+        directBackupAccountQuotaQueryEnabled: true,
+        oauthClientId: 'test-oauth-client-id',
+        oauthClientSecret: 'test-oauth-client-secret',
+        fetch: async (url) => {
+          const u = String(url);
+          if (u.includes('oauth2.googleapis.com/token')) {
+            return {
+              ok: true,
+              status: 200,
+              text: async () =>
+                JSON.stringify({
+                  access_token: 'tok-refreshed-old-auth',
+                  expires_in: 3600
+                }),
+              headers: { get: () => null }
+            };
+          }
+          if (u.includes('loadCodeAssist')) {
+            lcaStartedResolve();
+            await lcaGate;
+            if (mode === '401_error') {
+              return {
+                ok: false,
+                status: 401,
+                text: async () =>
+                  JSON.stringify({
+                    error: { code: 401, message: 'UNAUTHENTICATED', status: 'UNAUTHENTICATED' }
+                  }),
+                headers: { get: () => null }
+              };
+            }
+            return {
+              ok: true,
+              status: 200,
+              text: async () =>
+                JSON.stringify({
+                  cloudaicompanionProject: 'proj-stale',
+                  currentTier: { id: 'g1-pro-tier' }
+                }),
+              headers: { get: () => null }
+            };
+          }
+          if (u.includes('fetchAvailableModels')) {
+            return {
+              ok: true,
+              status: 200,
+              text: async () =>
+                JSON.stringify({
+                  models: {
+                    'gemini-4-hydrogen': {
+                      displayName: 'Gemini 4 Hydrogen',
+                      quotaInfo: {
+                        remainingFraction: 0.11,
+                        resetTime: new Date(t0 + 4 * 3600000).toISOString()
+                      }
+                    }
+                  }
+                }),
+              headers: { get: () => null }
+            };
+          }
+          if (u.includes('retrieveUserQuotaSummary')) {
+            return {
+              ok: true,
+              status: 200,
+              text: async () =>
+                JSON.stringify({
+                  buckets: [
+                    {
+                      modelId: 'gemini-4-hydrogen',
+                      remainingFraction: 0.11,
+                      resetTime: new Date(t0 + 4 * 3600000).toISOString()
+                    }
+                  ]
+                }),
+              headers: { get: () => null }
+            };
+          }
+          throw new Error(`Unexpected mock fetch URL in ${mode}: ${u}`);
+        }
+      });
+
+      mgr.addAccountWithCredential({
+        email: emailA,
+        accessToken: 'tok-expired-old',
+        refreshToken: 'ref-old',
+        expiresAt: expiredIso
+      });
+      const stInit = mgr.loadStore();
+      stInit.activeAccountEmail = emailA;
+      stInit.accounts[emailA].quotaSnapshot = {
+        fetchedAtMs: t0,
+        pools: [
+          {
+            poolKey: 'shared_gemini_main',
+            buckets: [{ windowKey: '5h', remainingFraction: 0.88 }]
+          }
+        ]
+      };
+      mgr.saveStore(stInit);
+
+      const refreshPromise = mgr.refreshAccountQuota(emailA, {
+        force: true,
+        manual: true,
+        nowMs: t0 + 10000,
+        directBackupAccountQuotaQueryEnabled: true,
+        fetchActiveHostSnapshot: async () => ({ ok: false, error: 'transient' })
+      });
+
+      await lcaStarted;
+
+      const reauthRes = mgr.addAccountWithCredential({
+        email: emailA,
+        accessToken: 'tok-fresh-reauth',
+        refreshToken: 'ref-fresh-reauth',
+        expiresAt: freshExpiresIso
+      });
+      assert.equal(reauthRes.ok, true);
+
+      releaseLca();
+      const refreshRes = await refreshPromise;
+
+      assert.equal(refreshRes.ok, false);
+      assert.equal(refreshRes.status, 'stale_discarded');
+      assert.equal(refreshRes.reason, 'stale_auth_discarded');
+
+      const accAfter = mgr.loadStore().accounts[emailA];
+      assert.equal(accAfter.credential.accessToken, 'tok-fresh-reauth');
+      assert.equal(accAfter.credential.refreshToken, 'ref-fresh-reauth');
+      assert.equal(accAfter.credential.expiresAt, freshExpiresIso);
+      assert.equal(accAfter.authInvalid, false, `${mode}: authInvalid must remain false`);
+      assert.equal(accAfter.authError, null, `${mode}: authError must remain null`);
+      assert.equal(
+        accAfter.lastQuotaError || null,
+        null,
+        `${mode}: lastQuotaError must remain null`
+      );
+      assert.equal(
+        accAfter.quotaSnapshot.pools[0].buckets[0].remainingFraction,
+        0.88,
+        `${mode}: existing quota snapshot must remain untouched`
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+});

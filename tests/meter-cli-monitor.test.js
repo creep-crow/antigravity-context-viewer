@@ -1711,3 +1711,338 @@ test('partial-window labeling in formatCliStatusLine and renderCliMonitorFrame',
     `truncated window without usage totals must label unknown total, got: ${unknownTruncatedLine}`
   );
 });
+
+test('18. getSessionDetail 区分累计用量与最新上下文：两轮不等长纯 transcript（无账本）累计 11000、上下文 2000 且与 scanCliSessions 一致', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-unequal-turns-'));
+  cliMonitor.clearCliMonitorScanCacheForTest();
+  try {
+    const cliDir = path.join(tmpDir, 'cli');
+    const agDir = path.join(tmpDir, 'ag');
+    const stateDir = path.join(tmpDir, 'state');
+    const sid = '88888888-8888-4888-8888-888888888888';
+    const logsDir = path.join(cliDir, 'brain', sid, '.system_generated', 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+    fs.mkdirSync(agDir, { recursive: true });
+    fs.mkdirSync(stateDir, { recursive: true });
+
+    const nowMs = Date.now();
+    const tPath = path.join(logsDir, 'transcript.jsonl');
+
+    // Turn 1: 8900 input + 100 output = 9000
+    fs.writeFileSync(
+      tPath,
+      [
+        JSON.stringify({
+          step_index: 0,
+          type: 'USER_INPUT',
+          created_at: new Date(nowMs - 4000).toISOString(),
+          content: 'Turn 1'
+        }),
+        JSON.stringify({
+          step_index: 1,
+          type: 'MODEL_RESPONSE',
+          model: 'claude-sonnet-4-6',
+          created_at: new Date(nowMs - 3000).toISOString(),
+          usage: { input_tokens: 8900, output_tokens: 100 }
+        })
+      ].join('\n') + '\n',
+      'utf8'
+    );
+
+    const detailTurn1 = cliMonitor.getSessionDetail({
+      sessionId: sid,
+      source: 'cli',
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs
+    });
+    assert.equal(detailTurn1.ok, true);
+    assert.equal(detailTurn1.contextUsedTokens, 9000);
+    assert.equal(detailTurn1.sessionTotalTokens, 9000);
+    assert.equal(detailTurn1.sessionTokenTotals?.totalTokens, 9000);
+    assert.equal(detailTurn1.timeline.sessionTokenTotals?.totalTokens, 9000);
+    assert.equal(detailTurn1.requestCount, 1);
+
+    const scanTurn1 = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs
+    });
+    const listRow1 = scanTurn1.sessions.find((s) => s.sessionId === sid);
+    assert.ok(listRow1);
+    assert.equal(listRow1.contextUsedTokens, 9000);
+    assert.equal(listRow1.sessionTotalTokens, 9000);
+    assert.equal(listRow1.requestCount, 1);
+    assert.equal(listRow1.sessionTotalIsPartial, false);
+    assert.equal(listRow1.sessionTotalScope, 'full_transcript');
+    const statusLine1 = cliMonitor.formatCliStatusLine(listRow1, { columns: 160 });
+    assert.ok(
+      statusLine1.includes('累计 9.0K tok'),
+      `Turn 1 status line should show 9.0K total, got: ${statusLine1}`
+    );
+
+    // Append Turn 2: 1900 input + 100 output = 2000 (smaller than Turn 1)
+    fs.appendFileSync(
+      tPath,
+      [
+        JSON.stringify({
+          step_index: 2,
+          type: 'USER_INPUT',
+          created_at: new Date(nowMs - 2000).toISOString(),
+          content: 'Turn 2'
+        }),
+        JSON.stringify({
+          step_index: 3,
+          type: 'MODEL_RESPONSE',
+          model: 'claude-sonnet-4-6',
+          created_at: new Date(nowMs - 1000).toISOString(),
+          usage: { input_tokens: 1900, output_tokens: 100 }
+        })
+      ].join('\n') + '\n',
+      'utf8'
+    );
+
+    const detailTurn2 = cliMonitor.getSessionDetail({
+      sessionId: sid,
+      source: 'cli',
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: nowMs + 1000
+    });
+    assert.equal(detailTurn2.ok, true);
+    assert.equal(
+      detailTurn2.contextUsedTokens,
+      2000,
+      'contextUsedTokens must reflect latest turn (2000)'
+    );
+    assert.equal(
+      detailTurn2.sessionTotalTokens,
+      11000,
+      'sessionTotalTokens must accumulate both turns (9000 + 2000 = 11000)'
+    );
+    assert.equal(detailTurn2.sessionInputTokens, 10800);
+    assert.equal(detailTurn2.sessionOutputTokens, 200);
+    assert.equal(
+      detailTurn2.sessionTokenTotals?.totalTokens,
+      11000,
+      'sessionTokenTotals.totalTokens must equal cumulative 11000'
+    );
+    assert.equal(
+      detailTurn2.timeline.sessionTokenTotals?.totalTokens,
+      11000,
+      'timeline.sessionTokenTotals.totalTokens must equal cumulative 11000'
+    );
+    assert.equal(
+      detailTurn2.requestCount,
+      2,
+      'getSessionDetail requestCount must reflect both turns'
+    );
+
+    const scanTurn2 = cliMonitor.scanCliSessions({
+      agDir,
+      agCliDir: cliDir,
+      stateDir,
+      nowMs: nowMs + 1000
+    });
+    const listRow2 = scanTurn2.sessions.find((s) => s.sessionId === sid);
+    assert.ok(listRow2);
+    assert.equal(
+      listRow2.contextUsedTokens,
+      2000,
+      'scanCliSessions contextUsedTokens must reflect latest turn (2000)'
+    );
+    assert.equal(
+      listRow2.sessionTotalTokens,
+      11000,
+      'scanCliSessions sessionTotalTokens must match getSessionDetail (11000)'
+    );
+    assert.equal(listRow2.sessionInputTokens, 10800);
+    assert.equal(listRow2.sessionOutputTokens, 200);
+    assert.equal(listRow2.requestCount, 2, 'scanCliSessions requestCount must reflect both turns');
+    assert.equal(listRow2.transcriptTruncated, false);
+    assert.equal(listRow2.sessionTotalIsPartial, false);
+    assert.equal(listRow2.sessionTotalScope, 'full_transcript');
+    const statusLine2 = cliMonitor.formatCliStatusLine(listRow2, { columns: 160 });
+    assert.ok(
+      statusLine2.includes('累计 11.0K tok'),
+      `Turn 2 status line must display 11.0K cumulative total, got: ${statusLine2}`
+    );
+    const frame2 = cliMonitor.renderCliMonitorFrame(scanTurn2);
+    assert.ok(
+      frame2.includes('累计: 11.0K (2 次)'),
+      `monitor frame must display 11.0K total and 2 requests, got: ${frame2}`
+    );
+  } finally {
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('19. 大体积 transcript 追加增量读取：冷扫后热扫 0 字节、追加 16 KiB 仅增量读取新尾部且累计准确，覆写触发全量重扫', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-incremental-scan-'));
+  cliMonitor.clearCliMonitorScanCacheForTest();
+  try {
+    const cliDir = path.join(tmpDir, 'cli');
+    const agDir = path.join(tmpDir, 'ag');
+    const stateDir = path.join(tmpDir, 'state');
+    const sid = '99999999-9999-4999-8999-999999999999';
+    const logsDir = path.join(cliDir, 'brain', sid, '.system_generated', 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+    fs.mkdirSync(agDir, { recursive: true });
+    fs.mkdirSync(stateDir, { recursive: true });
+
+    const baseMs = Date.UTC(2026, 11, 25, 10, 0, 0);
+    const tPath = path.join(logsDir, 'transcript.jsonl');
+    const pad = 'x'.repeat(8000);
+    const lines = [];
+    const initialTurns = 150; // ~1.25 MB
+    for (let i = 0; i < initialTurns; i++) {
+      lines.push(
+        JSON.stringify({
+          step_index: i * 2,
+          type: 'USER_INPUT',
+          created_at: new Date(baseMs + i * 1000).toISOString(),
+          content: `Turn ${i + 1} ${pad}`
+        }),
+        JSON.stringify({
+          step_index: i * 2 + 1,
+          type: 'MODEL_RESPONSE',
+          model: 'claude-sonnet-4-6',
+          created_at: new Date(baseMs + i * 1000 + 500).toISOString(),
+          usage: { input_tokens: 900, output_tokens: 100 }
+        })
+      );
+    }
+    fs.writeFileSync(tPath, lines.join('\n') + '\n', 'utf8');
+    const initialSize = fs.statSync(tPath).size;
+    assert.ok(initialSize > 1000000, `fixture should exceed 1 MB, got ${initialSize}`);
+
+    const resolvedTPath =
+      process.platform === 'win32' ? path.resolve(tPath).toLowerCase() : path.resolve(tPath);
+    const trackedFds = new Set();
+    let totalSyncReadBytes = 0;
+    const origOpenSync = fs.openSync;
+    const origReadSync = fs.readSync;
+    const origCloseSync = fs.closeSync;
+    fs.openSync = function patchedOpenSync(targetPath, ...rest) {
+      const fd = origOpenSync.call(fs, targetPath, ...rest);
+      const norm =
+        process.platform === 'win32'
+          ? path.resolve(String(targetPath)).toLowerCase()
+          : path.resolve(String(targetPath));
+      if (norm === resolvedTPath) trackedFds.add(fd);
+      return fd;
+    };
+    fs.readSync = function patchedReadSync(fd, ...rest) {
+      const n = origReadSync.call(fs, fd, ...rest);
+      if (trackedFds.has(fd) && n > 0) totalSyncReadBytes += n;
+      return n;
+    };
+    fs.closeSync = function patchedCloseSync(fd, ...rest) {
+      trackedFds.delete(fd);
+      return origCloseSync.call(fs, fd, ...rest);
+    };
+
+    try {
+      // 1. Cold scan
+      const scan1 = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs: baseMs + 200000
+      });
+      const row1 = scan1.sessions.find((s) => s.sessionId === sid);
+      assert.ok(row1);
+      assert.equal(row1.sessionTotalTokens, initialTurns * 1000);
+      assert.equal(row1.requestCount, initialTurns);
+
+      // 2. Warm scan -> 0 bytes read
+      totalSyncReadBytes = 0;
+      const scan2 = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs: baseMs + 201000
+      });
+      assert.equal(totalSyncReadBytes, 0, 'warm scan must read 0 bytes');
+      assert.equal(
+        scan2.sessions.find((s) => s.sessionId === sid).sessionTotalTokens,
+        initialTurns * 1000
+      );
+
+      // 3. Append ~16 KiB -> incremental read must read << full file size
+      const appendPayload =
+        [
+          JSON.stringify({
+            step_index: initialTurns * 2,
+            type: 'USER_INPUT',
+            created_at: new Date(baseMs + 202000).toISOString(),
+            content: `Appended turn ${'y'.repeat(16000)}`
+          }),
+          JSON.stringify({
+            step_index: initialTurns * 2 + 1,
+            type: 'MODEL_RESPONSE',
+            model: 'claude-sonnet-4-6',
+            created_at: new Date(baseMs + 202500).toISOString(),
+            usage: { input_tokens: 1900, output_tokens: 100 }
+          })
+        ].join('\n') + '\n';
+      fs.appendFileSync(tPath, appendPayload, 'utf8');
+      const appendBytes = Buffer.byteLength(appendPayload, 'utf8');
+
+      totalSyncReadBytes = 0;
+      const scan3 = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs: baseMs + 203000
+      });
+      const row3 = scan3.sessions.find((s) => s.sessionId === sid);
+      assert.equal(row3.sessionTotalTokens, initialTurns * 1000 + 2000);
+      assert.equal(row3.requestCount, initialTurns + 1);
+      assert.equal(row3.contextUsedTokens, 2000);
+      assert.ok(
+        totalSyncReadBytes <= appendBytes + 4096,
+        `incremental append scan must read only new bytes (+ prefix check), read ${totalSyncReadBytes} vs appended ${appendBytes} (full ${initialSize + appendBytes})`
+      );
+
+      // 4. Rewrite file from scratch (different prefix) -> must fall back to full rescan accurately
+      const rewrittenPayload =
+        [
+          JSON.stringify({
+            step_index: 0,
+            type: 'USER_INPUT',
+            created_at: new Date(baseMs + 204000).toISOString(),
+            content: 'Rewritten session'
+          }),
+          JSON.stringify({
+            step_index: 1,
+            type: 'MODEL_RESPONSE',
+            model: 'claude-sonnet-4-6',
+            created_at: new Date(baseMs + 204500).toISOString(),
+            usage: { input_tokens: 4500, output_tokens: 500 }
+          })
+        ].join('\n') + '\n';
+      fs.writeFileSync(tPath, rewrittenPayload, 'utf8');
+      const scan4 = cliMonitor.scanCliSessions({
+        agDir,
+        agCliDir: cliDir,
+        stateDir,
+        nowMs: baseMs + 205000
+      });
+      const row4 = scan4.sessions.find((s) => s.sessionId === sid);
+      assert.equal(row4.sessionTotalTokens, 5000);
+      assert.equal(row4.requestCount, 1);
+    } finally {
+      fs.openSync = origOpenSync;
+      fs.readSync = origReadSync;
+      fs.closeSync = origCloseSync;
+    }
+  } finally {
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

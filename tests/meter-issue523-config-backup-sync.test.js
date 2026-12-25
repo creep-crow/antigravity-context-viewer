@@ -1554,3 +1554,95 @@ test('Issue #523: JSON 字面量 null 与非普通文件配置路径在快照创
     rmDirSafe(workDir);
   }
 });
+
+test('Issue #523: restoreConfigSnapshot 拒绝显式 null 或空对象 {} 等畸形条目且不写任何文件，同时兼容省略旧字段与合法 existed:false', () => {
+  const workDir = makeTmpDir('ag-523-malformed-snap-entries-');
+  try {
+    seedFullStateDir(workDir);
+    const snapDir = path.join(workDir, configSync.SNAPSHOTS_DIRNAME);
+    fs.mkdirSync(snapDir, { recursive: true });
+    const modulesPath = path.join(workDir, 'modules.json');
+    const settingsPath = path.join(workDir, 'custom_plan_v1.json');
+    const modulesBefore = readJson(modulesPath);
+
+    // 1. files.settings explicitly null + valid modulesConfig disabling meter -> must reject and leave modules.json intact
+    const nullEntrySnapId = 'snap-20261225-010000000-aabbcc';
+    writeJson(path.join(snapDir, `${nullEntrySnapId}.json`), {
+      schema: 'ag-config-snapshot/v1',
+      id: nullEntrySnapId,
+      createdAt: '2026-12-25T01:00:00.000Z',
+      reason: 'pre-import',
+      appVersion: '1.1.56',
+      platform: process.platform,
+      files: {
+        settings: null,
+        modulesConfig: {
+          existed: true,
+          data: { schemaVersion: 2, modules: { meter: { enabled: false } } }
+        }
+      }
+    });
+    const resNull = configSync.restoreConfigSnapshot(nullEntrySnapId, { stateDir: workDir });
+    assert.equal(resNull.ok, false);
+    assert.equal(resNull.code, 'ERR_SNAPSHOT_UNRESTORABLE_ENTRIES');
+    assert.ok(resNull.skippedUnrestorableFiles.some((item) => item.section === 'settings'));
+    assert.deepEqual(
+      readJson(modulesPath),
+      modulesBefore,
+      'files.settings 为 null 时不得修改 modules.json'
+    );
+
+    // 2. files.settings explicitly {} (missing boolean existed) -> must reject and leave modules.json intact
+    const emptyObjSnapId = 'snap-20261225-010001000-ddeeff';
+    writeJson(path.join(snapDir, `${emptyObjSnapId}.json`), {
+      schema: 'ag-config-snapshot/v1',
+      id: emptyObjSnapId,
+      createdAt: '2026-12-25T01:00:01.000Z',
+      reason: 'pre-import',
+      appVersion: '1.1.56',
+      platform: process.platform,
+      files: {
+        settings: {},
+        modulesConfig: {
+          existed: true,
+          data: { schemaVersion: 2, modules: { meter: { enabled: false } } }
+        }
+      }
+    });
+    const resEmptyObj = configSync.restoreConfigSnapshot(emptyObjSnapId, { stateDir: workDir });
+    assert.equal(resEmptyObj.ok, false);
+    assert.equal(resEmptyObj.code, 'ERR_SNAPSHOT_UNRESTORABLE_ENTRIES');
+    assert.ok(resEmptyObj.skippedUnrestorableFiles.some((item) => item.section === 'settings'));
+    assert.deepEqual(
+      readJson(modulesPath),
+      modulesBefore,
+      'files.settings 为 {} 时不得修改 modules.json'
+    );
+
+    // 3. Omitted optional legacy fields (customModels/accounts/userMetadata omitted) + valid existed:false -> must succeed
+    const legacyValidSnapId = 'snap-20261225-010002000-112233';
+    writeJson(path.join(snapDir, `${legacyValidSnapId}.json`), {
+      schema: 'ag-config-snapshot/v1',
+      id: legacyValidSnapId,
+      createdAt: '2026-12-25T01:00:02.000Z',
+      reason: 'pre-import',
+      appVersion: '1.0.0',
+      platform: process.platform,
+      files: {
+        settings: { existed: false, data: null },
+        modulesConfig: {
+          existed: true,
+          data: { schemaVersion: 2, modules: { meter: { enabled: false } } }
+        }
+      }
+    });
+    const resLegacyValid = configSync.restoreConfigSnapshot(legacyValidSnapId, {
+      stateDir: workDir
+    });
+    assert.equal(resLegacyValid.ok, true);
+    assert.equal(fs.existsSync(settingsPath), false, '合法 existed:false 条目应移除目标文件');
+    assert.equal(readJson(modulesPath).modules.meter.enabled, false);
+  } finally {
+    rmDirSafe(workDir);
+  }
+});
