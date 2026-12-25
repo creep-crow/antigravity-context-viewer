@@ -837,7 +837,7 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       ]
     }));
 
-    const raw = { usageBilling: { labels, calls }, accountScopeKey: scopeA };
+    let raw = { usageBilling: { labels, calls }, accountScopeKey: scopeA };
     const api = create({
       t: k => k,
       now: () => baseNow,
@@ -913,8 +913,24 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       // Snapshot endPct for i=5 is 40 + 5*5 = 65 -> used = 35% -> 28.0% and 7.0%
       const fakeStraddle = makeFakeCycleButton(straddleKey, false);
       root.dispatchClick(fakeStraddle.btn);
+      assert.equal(fakeStraddle.panel.hasAttribute('data-lazy-breakdown'), false, '首次展开后应移除 data-lazy-breakdown');
       assert.match(fakeStraddle.panel.innerHTML, /28\.0%/, '跨 30 天边界周期必须计入 cutoff 之前的 4000 token (80% * 35% = 28.0%)');
       assert.match(fakeStraddle.panel.innerHTML, /7\.0%/, '跨 30 天边界周期必须计入 cutoff 之后的 1000 token (20% * 35% = 7.0%)');
+
+      // Collapse -> render (seeds collapsed signature) -> update pre-cutoff row from 4000 to 1000 -> render (hits early return) -> reopen
+      root.dispatchClick(fakeStraddle.btn);
+      assert.equal(fakeStraddle.btn.getAttribute('aria-expanded'), 'false');
+      assert.equal(fakeStraddle.panel.hidden, true);
+      inst.render();
+      const updatedCalls = calls.map((c, idx) => (idx === 4 ? [...c.slice(0, 8), 1000, ...c.slice(9)] : c));
+      raw = { usageBilling: { labels, calls: updatedCalls }, accountScopeKey: scopeA };
+      inst.render();
+      root.dispatchClick(fakeStraddle.btn);
+      assert.equal(fakeStraddle.btn.getAttribute('aria-expanded'), 'true');
+      assert.equal(fakeStraddle.panel.hidden, false);
+      assert.equal((fakeStraddle.panel.innerHTML.match(/17\.5%/g) || []).length, 2, '折叠后更新底层数据并重新展开应按最新 1000/1000 权重重算为双 17.5%');
+      assert.doesNotMatch(fakeStraddle.panel.innerHTML, /28\.0%/, '重新展开后不得残留旧的 28.0% 明细');
+      assert.doesNotMatch(fakeStraddle.panel.innerHTML, /7\.0%/, '重新展开后不得残留旧的 7.0% 明细');
 
       // Week column lazy expansion still works after patching moreFive in place
       const weekKey1 = weekInitial[1].key;

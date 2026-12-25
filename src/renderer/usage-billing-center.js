@@ -3025,10 +3025,10 @@ function createUsageBillingCenter(deps) {
         if (!s.cycleToggled.delete(v)) s.cycleToggled.add(v);
         if (open) {
           const panel = el.nextElementSibling;
-          if (panel && panel.hasAttribute('data-lazy-breakdown')) {
+          if (panel) {
             const item = cycleItemsByKey.get(v);
             if (item) panel.innerHTML = cycleBreakdownHtml(item);
-            panel.removeAttribute('data-lazy-breakdown');
+            panel.removeAttribute?.('data-lazy-breakdown');
           }
         }
         return toggleDetail(el, open);
