@@ -22,8 +22,8 @@ function createDomNode(tag, attrs = {}) {
     },
     textContent: '',
     value: attrs.value !== undefined ? String(attrs.value) : '',
-    hidden: Object.prototype.hasOwnProperty.call(attrs, 'hidden'),
-    disabled: Object.prototype.hasOwnProperty.call(attrs, 'disabled'),
+    hidden: Object.hasOwn(attrs, 'hidden'),
+    disabled: Object.hasOwn(attrs, 'disabled'),
     classList: {
       add(...cls) { cls.forEach((c) => classSet.add(c)); },
       remove(...cls) { cls.forEach((c) => classSet.delete(c)); },

@@ -294,8 +294,8 @@ function createDraftsMiniDom(winOverrides = {}) {
         if (k === 'class') this.className = String(v);
         notifyMutation(this, 'attributes', k);
       },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
-      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+      getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
+      hasAttribute(k) { return Object.hasOwn(attrs, k); },
       removeAttribute(k) {
         delete attrs[k];
         notifyMutation(this, 'attributes', k);

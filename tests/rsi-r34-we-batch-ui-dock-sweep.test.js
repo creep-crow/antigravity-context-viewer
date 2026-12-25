@@ -406,7 +406,7 @@ function createR34BatchDomEnv(options = {}) {
     screenY: Number(options.screenY ?? 40),
     screenLeft: Number(options.screenLeft ?? options.screenX ?? 40),
     screenTop: Number(options.screenTop ?? options.screenY ?? 40),
-    navigator: Object.prototype.hasOwnProperty.call(options, 'navigator')
+    navigator: Object.hasOwn(options, 'navigator')
       ? options.navigator
       : { platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
     document: doc,

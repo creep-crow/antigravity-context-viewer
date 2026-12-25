@@ -340,7 +340,7 @@ function loadExtModelsInVm({ withSprite = false, dict = null } = {}) {
       }
     },
     DOMParser: withSprite ? dom.MockDOMParser : undefined,
-    t: (key) => (dict && Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key),
+    t: (key) => (dict && Object.hasOwn(dict, key) ? dict[key] : key),
     URL,
     Date,
     Math,
@@ -585,9 +585,9 @@ test('R4-03.2: 清空四项自定义单价后 pricing 规范化为 undefined 且
   await ctrl.save();
   const savedDs = savedPayload.providers[0].models.find((m) => m.id === 'deepseek-chat');
   const savedUnpriced = savedPayload.providers[0].models.find((m) => m.id === 'custom-unpriced-model');
-  assert.equal(Object.prototype.hasOwnProperty.call(savedDs, 'pricing'), false);
+  assert.equal(Object.hasOwn(savedDs, 'pricing'), false);
   assert.equal(savedDs.pricing, undefined);
-  assert.equal(Object.prototype.hasOwnProperty.call(savedUnpriced, 'pricing'), false);
+  assert.equal(Object.hasOwn(savedUnpriced, 'pricing'), false);
   assert.equal(savedUnpriced.pricing, undefined);
 
   ctrl.destroy();

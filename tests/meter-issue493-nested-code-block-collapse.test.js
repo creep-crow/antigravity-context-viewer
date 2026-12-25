@@ -36,7 +36,7 @@ async function runInChromium(html, routes = {}) {
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
+    if (Object.hasOwn(routes, reqPath)) {
       const entry = routes[reqPath];
       res.writeHead(200, { 'Content-Type': entry.contentType || 'application/javascript; charset=utf-8' });
       res.end(entry.body);

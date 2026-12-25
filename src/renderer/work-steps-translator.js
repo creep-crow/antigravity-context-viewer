@@ -431,7 +431,7 @@
     const translatedClauses = [];
     for (let i = 0; i < clauses.length; i++) {
       const key = clauses[i].toLowerCase().replace(/\s+/g, ' ').trim();
-      if (!Object.prototype.hasOwnProperty.call(clauseMap, key)) {
+      if (!Object.hasOwn(clauseMap, key)) {
         return null;
       }
       translatedClauses.push(clauseMap[key]);

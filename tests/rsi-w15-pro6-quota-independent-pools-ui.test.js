@@ -351,7 +351,7 @@ test('R15-10: extraPools 独立颜色槽位按 poolKey+windowShort 隔离且未�
   ];
   assert.equal(new Set(extraPaletteIds).size, 6);
   for (const pid of extraPaletteIds) {
-    assert.equal(Object.prototype.hasOwnProperty.call(qb.POOL_SLOT_BY_PALETTE, pid), false);
+    assert.equal(Object.hasOwn(qb.POOL_SLOT_BY_PALETTE, pid), false);
     assert.notEqual(pid, 'gemini-7d');
     assert.notEqual(pid, 'gemini-5h');
   }

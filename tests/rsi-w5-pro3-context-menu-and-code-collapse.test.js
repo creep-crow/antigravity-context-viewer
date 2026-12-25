@@ -148,10 +148,10 @@ function createInteractiveMockDom(winOverrides = {}) {
         if (k === 'class') this.className = String(v);
       },
       getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, String(k)) ? attrs[String(k)] : null;
+        return Object.hasOwn(attrs, String(k)) ? attrs[String(k)] : null;
       },
       hasAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, String(k));
+        return Object.hasOwn(attrs, String(k));
       },
       removeAttribute(k) {
         delete attrs[String(k)];
@@ -419,7 +419,7 @@ async function runInChromium(html, routes = {}) {
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
+    if (Object.hasOwn(routes, reqPath)) {
       const entry = routes[reqPath];
       res.writeHead(200, { 'Content-Type': entry.contentType || 'application/javascript; charset=utf-8' });
       res.end(entry.body);

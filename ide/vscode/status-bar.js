@@ -233,11 +233,11 @@ function applyStatusBarState(statusBarItem, state, options = {}) {
   const nextTooltip = state?.tooltip ?? '';
   const nextTooltipKey = normalizeTooltipValue(nextTooltip);
 
-  const hasExplicitColor = Boolean(state && Object.prototype.hasOwnProperty.call(state, 'color'));
+  const hasExplicitColor = Boolean(state && Object.hasOwn(state, 'color'));
   const nextColor = hasExplicitColor ? state.color : undefined;
   const nextColorKey = normalizeThemeColorId(nextColor);
 
-  const hasExplicitBg = Boolean(state && Object.prototype.hasOwnProperty.call(state, 'backgroundColor'));
+  const hasExplicitBg = Boolean(state && Object.hasOwn(state, 'backgroundColor'));
   let nextBgValue = undefined;
   let nextBgKey = '';
   if (hasExplicitBg) {

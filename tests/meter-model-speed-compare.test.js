@@ -97,9 +97,9 @@ function createRichMockDom(opts = {}) {
       if (k === 'checked') this.checked = true;
     }
     getAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
+      return Object.hasOwn(this._attrs, k) ? this._attrs[k] : null;
     }
-    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); }
+    hasAttribute(k) { return Object.hasOwn(this._attrs, k); }
     removeAttribute(k) { delete this._attrs[k]; }
     appendChild(child) {
       if (!child) return child;

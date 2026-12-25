@@ -794,8 +794,8 @@ test('8. 双端桥接路由、Preload 暴露与严格禁用词/无括号红线�
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json'))) {
     const json = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
-    assert.equal(Object.prototype.hasOwnProperty.call(json, 'starBadge.card.switchUser'), false, `${lf} 不得保留 switchUser`);
-    assert.equal(Object.prototype.hasOwnProperty.call(json, 'starBadge.card.reverify'), false, `${lf} 不得保留 reverify`);
+    assert.equal(Object.hasOwn(json, 'starBadge.card.switchUser'), false, `${lf} 不得保留 switchUser`);
+    assert.equal(Object.hasOwn(json, 'starBadge.card.reverify'), false, `${lf} 不得保留 reverify`);
     for (const [k, v] of Object.entries(json)) {
       if (k.startsWith('starBadge.') || k.startsWith('composerGlow.preset.foundersGold')) {
         assert.equal(typeof v, 'string', `${lf}:${k} 必须为字符串`);

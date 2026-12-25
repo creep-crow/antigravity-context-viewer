@@ -176,7 +176,7 @@ function createMockSidecarDomForChoices(fetchHandler) {
       if (k === 'class') return this.classList._toString();
       if (k.startsWith('data-')) {
         const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
-        if (Object.prototype.hasOwnProperty.call(this.dataset, camel)) {
+        if (Object.hasOwn(this.dataset, camel)) {
           return String(this.dataset[camel]);
         }
       }
@@ -836,12 +836,12 @@ test('R23-01.3: 独立 HTTP JSON 请求体校验纯对象并剥离原型污染�
     assert.equal(({}).evil, undefined);
     assert.equal(receivedBodies.length, 1);
     const bodyArg = receivedBodies[0].body;
-    assert.equal(Object.prototype.hasOwnProperty.call(bodyArg, '__proto__'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(bodyArg, 'constructor'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(bodyArg, 'prototype'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(bodyArg.nested, '__proto__'), false);
+    assert.equal(Object.hasOwn(bodyArg, '__proto__'), false);
+    assert.equal(Object.hasOwn(bodyArg, 'constructor'), false);
+    assert.equal(Object.hasOwn(bodyArg, 'prototype'), false);
+    assert.equal(Object.hasOwn(bodyArg.nested, '__proto__'), false);
     assert.equal(bodyArg.nested.safe, 'ok');
-    assert.equal(Object.prototype.hasOwnProperty.call(bodyArg.list[0], '__proto__'), false);
+    assert.equal(Object.hasOwn(bodyArg.list[0], '__proto__'), false);
     assert.equal(bodyArg.list[0].v, 1);
   } finally {
     if (rt) await rt.shutdown({ disposeWindows: false });

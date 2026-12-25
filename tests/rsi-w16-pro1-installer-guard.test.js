@@ -177,7 +177,7 @@ test('R16-01B: migrateOfficialConfigPluginEntry 支持 JSONC 注释与尾逗号�
   assert.equal(migrated.note, 'escaped "quote" and trailing, }');
   assert.deepEqual(migrated.tags, ['alpha', 'beta']);
   assert.equal(migrated.plugins['context-viewer'].enabled, false);
-  assert.equal(Object.prototype.hasOwnProperty.call(migrated.plugins, 'context-meter'), false);
+  assert.equal(Object.hasOwn(migrated.plugins, 'context-meter'), false);
   assert.equal(fs.readFileSync(path.join(backupDir, 'config.json.bak'), 'utf8'), rawJsonc);
 
   const brokenPath = path.join(tmp, 'broken.json');

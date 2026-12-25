@@ -816,7 +816,7 @@
 
     function resetAction(action) {
       if (!(action in defaults)) return { ok: false, error: 'UNKNOWN_ACTION', action };
-      if (Object.prototype.hasOwnProperty.call(overrides, action)) {
+      if (Object.hasOwn(overrides, action)) {
         delete overrides[action];
         persist();
       }
@@ -1093,13 +1093,13 @@
     if (!raw || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(raw)) return 'txt';
     const withoutPrefix = raw.replace(/^(?:language|lang)-/, '');
     const baseSegment = withoutPrefix.split(/[\\/]/).pop() || '';
-    if (Object.prototype.hasOwnProperty.call(CODE_LANGUAGE_EXTENSIONS, baseSegment)) {
+    if (Object.hasOwn(CODE_LANGUAGE_EXTENSIONS, baseSegment)) {
       const mapped = CODE_LANGUAGE_EXTENSIONS[baseSegment];
       return BLOCKED_CODE_SAVE_EXTENSIONS.has(mapped) ? 'txt' : mapped;
     }
     const trimmedDots = baseSegment.replace(/^\.+|\.+$/g, '');
     const lastSegment = trimmedDots.includes('.') ? trimmedDots.split('.').pop() : trimmedDots;
-    if (Object.prototype.hasOwnProperty.call(CODE_LANGUAGE_EXTENSIONS, lastSegment)) {
+    if (Object.hasOwn(CODE_LANGUAGE_EXTENSIONS, lastSegment)) {
       const mapped = CODE_LANGUAGE_EXTENSIONS[lastSegment];
       return BLOCKED_CODE_SAVE_EXTENSIONS.has(mapped) ? 'txt' : mapped;
     }

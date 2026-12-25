@@ -311,7 +311,7 @@ function createTriSwitchMockEnv(initialOpts = {}) {
       transform: initial.transform || '',
       cssText: initial.cssText || '',
       setProperty(k, v) { props[k] = String(v); this[k] = String(v); },
-      getPropertyValue(k) { return Object.prototype.hasOwnProperty.call(props, k) ? props[k] : (this[k] || ''); },
+      getPropertyValue(k) { return Object.hasOwn(props, k) ? props[k] : (this[k] || ''); },
       removeProperty(k) { delete props[k]; delete this[k]; }
     };
   }

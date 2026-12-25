@@ -573,6 +573,37 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
     const ruleIds = new Set(dirtyRes.blocking.map((h) => h.rule));
     assert.ok(ruleIds.has('internal-ticket-id'), 'check-clean 必须拦截内部工单号');
     assert.ok(ruleIds.has('local-absolute-path'), 'check-clean 必须拦截本机个人绝对路径');
+
+    const legacyCallExpr = 'Object.prototype.' + 'hasOwnProperty.call(obj, key)';
+    for (const ext of ['.js', '.mjs', '.cjs']) {
+      const legacyCodeRes = checkCleanMod.scanTextContent(
+        `lib/sample-legacy${ext}`,
+        `'use strict';\nconst has = ${legacyCallExpr};\n`,
+        wlObj
+      );
+      assert.equal(legacyCodeRes.blocking.length, 1, `${ext} 中的遗留 hasOwnProperty.call 必须被拦截`);
+      assert.equal(legacyCodeRes.blocking[0].rule, 'legacy-hasownproperty-call');
+      assert.equal(legacyCodeRes.blocking[0].line, 2);
+    }
+
+    const allowedSample = [
+      "'use strict';",
+      `// ${legacyCallExpr}`,
+      `/* ${legacyCallExpr} */`,
+      '/*',
+      ` * ${legacyCallExpr}`,
+      ' */',
+      "const protoKey = 'hasOwnProperty';",
+      `const literalSingle = '${legacyCallExpr}';`,
+      `const literalDouble = "${legacyCallExpr}";`,
+      `const literalTemplate = \`${legacyCallExpr}\`;`,
+      'const modern = Object.hasOwn(obj, protoKey);'
+    ].join('\n');
+    const allowedRes = checkCleanMod.scanTextContent('lib/sample-hasown-clean.js', allowedSample, wlObj);
+    assert.equal(allowedRes.blocking.length, 0, '注释、字符串字面量及 Object.hasOwn 不应触发 legacy-hasownproperty-call');
+
+    const mdRes = checkCleanMod.scanTextContent('README.md', `${legacyCallExpr}\n`, wlObj);
+    assert.equal(mdRes.blocking.length, 0, '非 JS 文件不应触发 legacy-hasownproperty-call');
   });
 
   test('5.2 全仓 tests/meter-wave*.test.js 零语法错误校验', () => {

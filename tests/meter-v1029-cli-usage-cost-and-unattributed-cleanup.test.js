@@ -241,9 +241,9 @@ test('切片7-2: collectTokenHistoryAsync 彻底清理 unattributed._cacheAcc/_m
 
     const unattr = history.unattributedUsage;
     assert.ok(unattr, '必须产出 unattributedUsage');
-    assert.equal(Object.prototype.hasOwnProperty.call(unattr, '_cacheAcc'), false, '严禁向外部载荷泄漏 _cacheAcc 内部累加器');
-    assert.equal(Object.prototype.hasOwnProperty.call(unattr, '_monthCacheAcc'), false, '严禁向外部载荷泄漏 _monthCacheAcc 内部累加器');
-    assert.equal(Object.prototype.hasOwnProperty.call(unattr, '_calls'), false, '严禁向外部载荷泄漏 _calls 内部数组');
+    assert.equal(Object.hasOwn(unattr, '_cacheAcc'), false, '严禁向外部载荷泄漏 _cacheAcc 内部累加器');
+    assert.equal(Object.hasOwn(unattr, '_monthCacheAcc'), false, '严禁向外部载荷泄漏 _monthCacheAcc 内部累加器');
+    assert.equal(Object.hasOwn(unattr, '_calls'), false, '严禁向外部载荷泄漏 _calls 内部数组');
     assert.equal(unattr.unattributedReasonCounts.unverified_source_ide, 1, '大写 IDE 未归属调用应归类为 unverified_source_ide');
     assert.equal(unattr.unattributedReasonCounts.before_account_tracking, 1, '大写 CLI 未归属调用应归类为 before_account_tracking');
     assert.equal(unattr.costEstimateBySource?.desktop?.pricedRequestsCount, 1, '大写 IDE 未归属调用应计入 desktop 分源成本');

@@ -471,7 +471,7 @@ test('R27-07 端到端控制器: /c/_new+_new 右栏点击恢复胶囊与切换�
     })
   };
   const storage = {
-    getItem: (k) => (Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null),
+    getItem: (k) => (Object.hasOwn(memStore, k) ? memStore[k] : null),
     setItem: (k, v) => { memStore[k] = String(v); },
     removeItem: (k) => { delete memStore[k]; }
   };

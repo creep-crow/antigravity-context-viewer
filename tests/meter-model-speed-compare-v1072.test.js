@@ -421,7 +421,7 @@ test('4. 21 国语言扩展词条表 scripts/i18n-extra-module-d.json 完整性�
   const usedKeys = new Set([...src.matchAll(/\bt\(\s*'(msc\.[a-zA-Z0-9_.-]+)'/g)].map((m) => m[1]));
   assert.ok(usedKeys.size >= 15, `应提取到新增 msc.* 键，实得 ${usedKeys.size}`);
   for (const k of usedKeys) {
-    assert.ok(Object.prototype.hasOwnProperty.call(dict, k), `scripts/i18n-extra-module-d.json 缺少键 ${k}`);
+    assert.ok(Object.hasOwn(dict, k), `scripts/i18n-extra-module-d.json 缺少键 ${k}`);
   }
 
   const allLangCodes = PANEL_LANGUAGES.map((l) => l.code);

@@ -869,10 +869,10 @@ function createSidebarAccountController(deps = {}) {
   function saNormalizeLangCode(langCode) {
     const raw = String(langCode || '').trim();
     if (!raw) return 'zh-CN';
-    if (Object.prototype.hasOwnProperty.call(SA_LANG_FLAG_MAP, raw)) return raw;
+    if (Object.hasOwn(SA_LANG_FLAG_MAP, raw)) return raw;
     if (typeof globalThis !== 'undefined' && typeof globalThis.__AG_NORMALIZE_PANEL_LANG__ === 'function') {
       const n = globalThis.__AG_NORMALIZE_PANEL_LANG__(raw);
-      if (n && Object.prototype.hasOwnProperty.call(SA_LANG_FLAG_MAP, n)) return n;
+      if (n && Object.hasOwn(SA_LANG_FLAG_MAP, n)) return n;
     }
     const low = raw.toLowerCase().replace(/_/g, '-');
     if (low === 'zh-tw' || low === 'zh-hk' || low === 'zh-mo' || low.startsWith('zh-hant')) return 'zh-TW';

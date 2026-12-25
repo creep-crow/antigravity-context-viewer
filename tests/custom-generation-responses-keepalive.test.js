@@ -75,7 +75,7 @@ test('Issue #489: Responses payload 不注入 reasoning.summary，且流式 reas
     true
   );
   assert.deepEqual(reqPayload.reasoning, { effort: 'high' });
-  assert.equal(Object.prototype.hasOwnProperty.call(reqPayload.reasoning, 'summary'), false);
+  assert.equal(Object.hasOwn(reqPayload.reasoning, 'summary'), false);
 
   let receivedBody = null;
   const base = await startUpstreamServer(t, async (req, res) => {

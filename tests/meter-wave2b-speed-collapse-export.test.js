@@ -447,7 +447,7 @@ test('4. context-menu-hub: 四边防裁切自动翻转、GPU 弹出动效与全�
       },
       get innerHTML() { return this._innerHTML || ''; },
       setAttribute(k, v) { attrs[k] = String(v); if (k === 'id') this.id = String(v); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
       appendChild(child) { child.parentElement = this; children.push(child); return child; },
       remove() {
         if (this.parentElement) {

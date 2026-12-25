@@ -994,7 +994,7 @@ function captureWindowCustomPlanSnapshot() {
   }
   const cur = window.__AGContextMeterSettings;
   const hadSettingsObj = Boolean(cur && typeof cur === 'object');
-  const hadCustomPlan = hadSettingsObj && Object.prototype.hasOwnProperty.call(cur, 'customPlan');
+  const hadCustomPlan = hadSettingsObj && Object.hasOwn(cur, 'customPlan');
   const prevCustomPlan = hadCustomPlan
     ? ((cur.customPlan && typeof cur.customPlan === 'object') ? { ...cur.customPlan } : cur.customPlan)
     : undefined;

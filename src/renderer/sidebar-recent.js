@@ -1641,7 +1641,7 @@
       let flags = 0;
       let titleAcc = 0;
       for (const k in summaries) {
-        if (!Object.prototype.hasOwnProperty.call(summaries, k)) continue;
+        if (!Object.hasOwn(summaries, k)) continue;
         count += 1;
         if (count > REDUX_INPLACE_LARGE_LIMIT) {
           return `large:${count}`;

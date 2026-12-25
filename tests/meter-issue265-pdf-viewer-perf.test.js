@@ -59,8 +59,8 @@ test('Issue #265: i18n-runtime skips 2,500 PDF .textLayer spans in O(1) without 
       children: [],
       childNodes: [],
       _attrs: { ...attrs },
-      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? String(this._attrs[k]) : null; },
+      hasAttribute(k) { return Object.hasOwn(this._attrs, k); },
+      getAttribute(k) { return Object.hasOwn(this._attrs, k) ? String(this._attrs[k]) : null; },
       setAttribute(k, v) { this._attrs[k] = String(v); },
       removeAttribute(k) { delete this._attrs[k]; },
       closest(sel) {

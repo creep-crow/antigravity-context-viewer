@@ -414,7 +414,7 @@ test('cloudcode-proxy: 真实 HTTP 代理转发改写 gzip/chunked 响应、保�
         rpcLog.push({ method, payload });
         if (method === 'SetCloudCodeURL') {
           assert.equal(typeof payload?.url, 'string', 'SetCloudCodeURLRequest 必须传 url 字段');
-          assert.equal(Object.prototype.hasOwnProperty.call(payload, 'cloudCodeUrl'), false, '不得传未知字段 cloudCodeUrl');
+          assert.equal(Object.hasOwn(payload, 'cloudCodeUrl'), false, '不得传未知字段 cloudCodeUrl');
           assert.ok(payload.url.startsWith('http://127.0.0.1:'), 'url 必须包含合法协议头');
         }
         return {};
@@ -950,7 +950,7 @@ test('renderer: 顶栏胶囊在真实锚点逻辑下隔离更新按钮并在四�
       hidden: Boolean(attrs.hidden),
       children,
       _attrs: attrs,
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      getAttribute(k) { return Object.hasOwn(this._attrs, k) ? this._attrs[k] : null; },
       closest(sel) {
         if (sel.includes('ag-') && String(this.id || '').startsWith('ag-')) return this;
         return null;

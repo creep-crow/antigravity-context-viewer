@@ -890,12 +890,12 @@ test('5. 真实 Chromium: 五档断点坐标零重叠、11px 恒定表字、12�
     })()`);
 
     for (const idx of [0, 1, 2, 3, 4, 6]) {
-      if (Object.prototype.hasOwnProperty.call(interactRes.ovBrushMap, String(idx))) {
+      if (Object.hasOwn(interactRes.ovBrushMap, String(idx))) {
         assert.equal(interactRes.ovBrushMap[String(idx)], true, `总览 KPI 索引 ${idx} 应支持拖选`);
       }
     }
     for (const idx of [5, 7, 8, 9, 10, 11]) {
-      if (Object.prototype.hasOwnProperty.call(interactRes.ovBrushMap, String(idx))) {
+      if (Object.hasOwn(interactRes.ovBrushMap, String(idx))) {
         assert.equal(interactRes.ovBrushMap[String(idx)], false, `总览 KPI 索引 ${idx} 必须 _brush === null`);
       }
     }

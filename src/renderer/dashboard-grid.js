@@ -384,7 +384,7 @@ function clampFreestyleRectForGrid(rect, containerWidth, opts = {}) {
 }
 
 function buildDefaultCockpitLayout(presetId = 'cockpit') {
-  const safeId = Object.prototype.hasOwnProperty.call(COCKPIT_PRESET_LAYOUTS, presetId) ? presetId : 'cockpit';
+  const safeId = Object.hasOwn(COCKPIT_PRESET_LAYOUTS, presetId) ? presetId : 'cockpit';
   const base = COCKPIT_PRESET_LAYOUTS[safeId];
   return {
     version: 1,
@@ -424,7 +424,7 @@ function normalizeCockpitLayout(raw, includePresets = true) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return buildDefaultCockpitLayout('cockpit');
   }
-  const presetId = Object.prototype.hasOwnProperty.call(COCKPIT_PRESET_LAYOUTS, raw.presetId)
+  const presetId = Object.hasOwn(COCKPIT_PRESET_LAYOUTS, raw.presetId)
     ? raw.presetId
     : 'cockpit';
   const base = buildDefaultCockpitLayout(presetId);
@@ -2401,7 +2401,7 @@ function flushCockpitLayoutAfterPaneResize() {
 
 function applyCockpitPreset(presetId, { persist = true, customPresets = getCockpitLayout().customPresets, presetOrder = getCockpitLayout().presetOrder, deletedPresetIds = getCockpitLayout().deletedPresetIds } = {}) {
   const custom = customPresets?.find(item => item.id === presetId);
-  const safeId = custom?.presetId || (Object.prototype.hasOwnProperty.call(COCKPIT_PRESET_LAYOUTS, presetId) ? presetId : 'cockpit');
+  const safeId = custom?.presetId || (Object.hasOwn(COCKPIT_PRESET_LAYOUTS, presetId) ? presetId : 'cockpit');
   const nextOrder = normalizeCockpitPresetOrder(presetOrder, customPresets, deletedPresetIds);
   const next = custom
     ? {
@@ -2550,7 +2550,7 @@ function toggleCockpitWidgetVisibility(widgetId, forceVisible = null, { deferMan
 
 function restoreDefaultCockpitModules({ persist = true } = {}) {
   const cur = getCockpitLayout();
-  const targetPreset = (cur.presetId && Object.prototype.hasOwnProperty.call(COCKPIT_PRESET_LAYOUTS, cur.presetId))
+  const targetPreset = (cur.presetId && Object.hasOwn(COCKPIT_PRESET_LAYOUTS, cur.presetId))
     ? cur.presetId
     : 'cockpit';
   const nextDeleted = cur.emptyPresetCatalog ? [] : (Array.isArray(cur.deletedPresetIds) ? cur.deletedPresetIds : []);

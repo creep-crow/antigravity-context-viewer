@@ -35,7 +35,7 @@ function createMiniDom() {
         if (k === 'id') this.id = String(v);
         if (k === 'class') this.className = String(v);
       },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
       removeAttribute(k) { delete attrs[k]; },
       appendChild(c) {
         c.parentElement = this;
@@ -978,10 +978,10 @@ test('7. 安全与边界加固：拒绝原型污染及 Object.prototype 键、�
     });
     const spyRes = await spyBridge.dispatch('/composer-drafts', injectedPayload);
     assert.equal(spyRes.ok, true);
-    assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'overridePathOrDir'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'agDir'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'settingsPath'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(capturedBridgeReq, 'options'), false);
+    assert.equal(Object.hasOwn(capturedBridgeReq, 'overridePathOrDir'), false);
+    assert.equal(Object.hasOwn(capturedBridgeReq, 'agDir'), false);
+    assert.equal(Object.hasOwn(capturedBridgeReq, 'settingsPath'), false);
+    assert.equal(Object.hasOwn(capturedBridgeReq, 'options'), false);
     assert.deepEqual(capturedBridgeOpts, {
       homeDir: bridgeProfile.homeDir,
       agDir: path.join(bridgeProfile.homeDir, '.gemini', 'antigravity'),
@@ -1685,7 +1685,7 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
     })
   };
   const storage = {
-    getItem: (k) => (Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null),
+    getItem: (k) => (Object.hasOwn(memStore, k) ? memStore[k] : null),
     setItem: (k, v) => { memStore[k] = String(v); },
     removeItem: (k) => { delete memStore[k]; }
   };
@@ -1764,7 +1764,7 @@ test('11. 全插件功能一致性：/compact 程序化提交零破坏草稿、�
         })
       };
       const memStorage = {
-        getItem: (k) => (Object.prototype.hasOwnProperty.call(ls, k) ? ls[k] : null),
+        getItem: (k) => (Object.hasOwn(ls, k) ? ls[k] : null),
         setItem: (k, v) => { ls[k] = String(v); },
         removeItem: (k) => { delete ls[k]; }
       };
@@ -5708,7 +5708,7 @@ test('Round 2 Bug 4: migrateRetargetedDraftWithFiles preserves concurrent typing
   await new Promise(r => setTimeout(r, 120));
 
   const subCache = JSON.parse(sStorage.getItem(AGComposerDrafts.LOCAL_CACHE_KEY) || '{}');
-  assert.equal(Object.prototype.hasOwnProperty.call(subCache, 'draft:new:proj-sub-dst'), false,
+  assert.equal(Object.hasOwn(subCache, 'draft:new:proj-sub-dst'), false,
     'aborted post-submit migration must NEVER write stale draft back to cache[safeNext]');
   assert.equal(collector.handleComposerDraftsAction({ action: 'get', scopeKey: 'draft:new:proj-sub-dst' }, storeOpts).draft, null,
     'aborted post-submit migration must leave disk draft:new:proj-sub-dst empty');

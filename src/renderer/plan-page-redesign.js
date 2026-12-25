@@ -690,10 +690,10 @@
   function normalizeLanguageCodeForFlag(langCode) {
     const raw = String(langCode || '').trim();
     if (!raw) return 'zh-CN';
-    if (Object.prototype.hasOwnProperty.call(LANGUAGE_FLAG_CODE_MAP, raw)) return raw;
+    if (Object.hasOwn(LANGUAGE_FLAG_CODE_MAP, raw)) return raw;
     if (typeof globalThis !== 'undefined' && typeof globalThis.__AG_NORMALIZE_PANEL_LANG__ === 'function') {
       const normalized = globalThis.__AG_NORMALIZE_PANEL_LANG__(raw);
-      if (normalized && Object.prototype.hasOwnProperty.call(LANGUAGE_FLAG_CODE_MAP, normalized)) {
+      if (normalized && Object.hasOwn(LANGUAGE_FLAG_CODE_MAP, normalized)) {
         return normalized;
       }
     }

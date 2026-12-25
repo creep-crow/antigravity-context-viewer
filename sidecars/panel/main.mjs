@@ -560,7 +560,7 @@ export function resolveSidecarLanguageBundle(settingsObj) {
   ).trim() || 'zh-CN';
   const dicts = loadSidecarI18nDicts();
   const lowRaw = raw.toLowerCase().replace(/_/g, '-');
-  const lang = Object.prototype.hasOwnProperty.call(dicts, raw)
+  const lang = Object.hasOwn(dicts, raw)
     ? raw
     : (lowRaw.startsWith('zh-tw') || lowRaw.startsWith('zh-hk')
       ? 'zh-TW'

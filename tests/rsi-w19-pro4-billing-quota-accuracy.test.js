@@ -88,7 +88,7 @@ function createBillingThumbDomSandbox() {
       this.attrs[k] = String(v);
     }
     getAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+      return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
     }
     removeAttribute(k) {
       delete this.attrs[k];
@@ -106,7 +106,7 @@ function createBillingThumbDomSandbox() {
       if (sel === '.seg') return this.className.split(/\s+/).includes('seg');
       if (sel === '.ub-seg-thumb') return this.className.split(/\s+/).includes('ub-seg-thumb');
       if (sel === 'button[aria-pressed=true]') return this.tagName === 'button' && this.attrs['aria-pressed'] === 'true';
-      if (sel === 'button[aria-pressed]') return this.tagName === 'button' && Object.prototype.hasOwnProperty.call(this.attrs, 'aria-pressed');
+      if (sel === 'button[aria-pressed]') return this.tagName === 'button' && Object.hasOwn(this.attrs, 'aria-pressed');
       if (sel === '.ub') return this.className.split(/\s+/).includes('ub');
       return false;
     }
@@ -359,7 +359,7 @@ function createQuotaActivityTestEnv({
       if (k === 'class') this.className = String(v);
     }
     getAttribute(k) {
-      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+      return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null;
     }
     removeAttribute(k) {
       delete this.attrs[k];

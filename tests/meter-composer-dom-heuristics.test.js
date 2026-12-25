@@ -44,7 +44,7 @@ function createMockNode({
     parentElement,
     ownerDocument,
     getAttribute(name) {
-      return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null;
+      return Object.hasOwn(attrs, name) ? attrs[name] : null;
     },
     querySelectorAll(selector) {
       const results = [];

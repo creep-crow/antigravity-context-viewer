@@ -100,7 +100,7 @@
   function readNodeData(el, dataKey, attrName) {
     if (!el) return '';
     try {
-      if (el.dataset && typeof el.dataset === 'object' && Object.prototype.hasOwnProperty.call(el.dataset, dataKey)) {
+      if (el.dataset && typeof el.dataset === 'object' && Object.hasOwn(el.dataset, dataKey)) {
         return String(el.dataset[dataKey] || '');
       }
     } catch { }

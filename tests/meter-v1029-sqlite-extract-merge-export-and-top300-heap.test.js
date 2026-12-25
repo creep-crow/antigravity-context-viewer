@@ -165,7 +165,7 @@ test('切片8-2: 外部 JSON 同步升级未归属记录并清理 unattributedRe
     const upgraded = afterUpgrade.calls.c_hot_upgrade;
     assert.equal(upgraded.accountScopeKey, scopeA);
     assert.equal(upgraded.accountAttributionConfidence, 'explicit_account_email', '外部归属修复必须覆盖旧的 unattributed 置信度');
-    assert.equal(Object.prototype.hasOwnProperty.call(upgraded, 'unattributedReason'), false, '升级为已归属后必须清除过时的 unattributedReason');
+    assert.equal(Object.hasOwn(upgraded, 'unattributedReason'), false, '升级为已归属后必须清除过时的 unattributedReason');
 
     const arch = storage.archiveOldSqliteLedgerCallsSync(ledgerPath, {
       retentionDays: 90,

@@ -15103,10 +15103,10 @@
 
   function ensureCliColorSlotRegistered() {
     try {
-      if (typeof COLOR_SLOTS === 'object' && COLOR_SLOTS && !Object.prototype.hasOwnProperty.call(COLOR_SLOTS, 'cliIcon')) {
+      if (typeof COLOR_SLOTS === 'object' && COLOR_SLOTS && !Object.hasOwn(COLOR_SLOTS, 'cliIcon')) {
         COLOR_SLOTS.cliIcon = '--ag-custom-cli-icon';
       }
-      if (typeof customColors === 'object' && customColors && !Object.prototype.hasOwnProperty.call(customColors, 'cliIcon')) {
+      if (typeof customColors === 'object' && customColors && !Object.hasOwn(customColors, 'cliIcon')) {
         customColors.cliIcon = cliIconCustomColor || '#3274f6';
       }
     } catch { }
@@ -21134,7 +21134,7 @@
     return changed;
   }
   function markHiddenVisualSyncPending(key) {
-    if (key && Object.prototype.hasOwnProperty.call(hiddenPendingVisualSync, key)) {
+    if (key && Object.hasOwn(hiddenPendingVisualSync, key)) {
       hiddenPendingVisualSync[key] = true;
     }
     visibilitySleepStats.skippedWhileHidden += 1;
@@ -46273,7 +46273,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       ANTIGRAVITY_TOKEN_DATA.recentModelUsage = [];
       ANTIGRAVITY_TOKEN_DATA.quotaUsageCoverageStartMs = null;
     }
-    if (Object.prototype.hasOwnProperty.call(payload, 'quotaUsageCoverageStartMs')) {
+    if (Object.hasOwn(payload, 'quotaUsageCoverageStartMs')) {
       ANTIGRAVITY_TOKEN_DATA.quotaUsageCoverageStartMs = payload.quotaUsageCoverageStartMs ?? null;
     }
     if (Array.isArray(payload.recentModelUsage)) {
@@ -49103,7 +49103,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     persist: async (key, value) => {
       const settings = window.__AGContextMeterSettings ||= {};
       const uiPrefs = (settings.uiPreferences ||= {});
-      const hadPrev = Object.prototype.hasOwnProperty.call(uiPrefs, key);
+      const hadPrev = Object.hasOwn(uiPrefs, key);
       const prevVal = uiPrefs[key];
       uiPrefs[key] = value;
       renderQuotaBoard();
@@ -51733,7 +51733,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       opts.fromCrossView === true
       && merged
       && typeof merged === 'object'
-      && !Object.prototype.hasOwnProperty.call(merged, 'predictCustomApiKey')
+      && !Object.hasOwn(merged, 'predictCustomApiKey')
       && prevKey
     ) {
       merged.predictCustomApiKey = prevKey;
@@ -51741,7 +51741,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const touchedApiKey = Boolean(
       nextRaw
       && typeof nextRaw === 'object'
-      && Object.prototype.hasOwnProperty.call(nextRaw, 'predictCustomApiKey')
+      && Object.hasOwn(nextRaw, 'predictCustomApiKey')
     );
     const previous = typingPredictionFxConfig;
     typingPredictionFxConfig = normalizeTypingPredictionFxLocal(merged);
@@ -59592,7 +59592,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   function setDisplayModePreset(targetMode, featureKey, enabled, opts = {}) {
     const m = targetMode === 'compact' ? 'compact' : 'full';
-    if (!Object.prototype.hasOwnProperty.call(DEFAULT_DISPLAY_MODE_PRESETS[m], featureKey)) return displayModePresets;
+    if (!Object.hasOwn(DEFAULT_DISPLAY_MODE_PRESETS[m], featureKey)) return displayModePresets;
     displayModePresetsUserMutated = true;
     const nextVal = Boolean(enabled);
     displayModePresets = normalizeDisplayModePresets({
@@ -60492,7 +60492,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const lookupInMap = (mapObj) => {
       if (!mapObj || typeof mapObj !== 'object') return null;
       for (const c of candidates) {
-        if (Object.prototype.hasOwnProperty.call(mapObj, c) && mapObj[c]) return { key: c, value: mapObj[c] };
+        if (Object.hasOwn(mapObj, c) && mapObj[c]) return { key: c, value: mapObj[c] };
       }
       const lowerSet = new Set(candidates.map(c => c.toLowerCase()));
       for (const [k, v] of Object.entries(mapObj)) {
@@ -66296,7 +66296,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         liveRoute: '/api/swarm-session-status',
         liveBody: { conversationId: convId || '' }
       });
-      const res = (wrapped && typeof wrapped === 'object' && Object.prototype.hasOwnProperty.call(wrapped, 'result'))
+      const res = (wrapped && typeof wrapped === 'object' && Object.hasOwn(wrapped, 'result'))
         ? wrapped.result
         : wrapped;
       if (res && typeof res === 'object' && res.ok !== false) return res;
@@ -67774,7 +67774,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       liveRoute: '/api/custom-models',
       liveBody: payload
     });
-    const res = (wrapped && typeof wrapped === 'object' && Object.prototype.hasOwnProperty.call(wrapped, 'result'))
+    const res = (wrapped && typeof wrapped === 'object' && Object.hasOwn(wrapped, 'result'))
       ? wrapped.result
       : wrapped;
     if (res && Array.isArray(res.brandMeta)) {

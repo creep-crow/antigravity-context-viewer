@@ -95,8 +95,8 @@ function createDualPaneMockDom() {
         if (k === 'id') el.id = s;
         if (k === 'class') el.className = s;
       },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
-      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+      getAttribute(k) { return Object.hasOwn(attrs, k) ? attrs[k] : null; },
+      hasAttribute(k) { return Object.hasOwn(attrs, k); },
       removeAttribute(k) { delete attrs[k]; },
       appendChild(child) {
         child.parentElement = el;

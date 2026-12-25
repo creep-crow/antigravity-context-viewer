@@ -893,7 +893,7 @@ test('5. Real Chromium E2E: 256px narrow sidebar no-wrap, light/dark themes, Iss
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, p)) {
+    if (Object.hasOwn(routes, p)) {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(routes[p]);
       return;
@@ -2186,7 +2186,7 @@ test('10. Real Chromium E2E: native Pinned header button group (kebab + customiz
       res.end(html);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(routes, reqPath)) {
+    if (Object.hasOwn(routes, reqPath)) {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(routes[reqPath]);
       return;

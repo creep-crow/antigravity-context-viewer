@@ -192,7 +192,7 @@ test.describe('Group 1: 21 国语言全量 7,049+ 键结构同构性与占位符
       const phrasesObj = bundle.__phrases__;
       const missingPhrases = (!phrasesObj || typeof phrasesObj !== 'object')
         ? basePhrases
-        : basePhrases.filter((p) => !Object.prototype.hasOwnProperty.call(phrasesObj, p) || !String(phrasesObj[p] || '').trim());
+        : basePhrases.filter((p) => !Object.hasOwn(phrasesObj, p) || !String(phrasesObj[p] || '').trim());
 
       if (missing.length || extra.length || missingPhrases.length) {
         structuralDiffs.push({

@@ -56,7 +56,7 @@ function createSplitPaneMiniDom() {
         if (k === 'class') this.className = String(v);
       },
       getAttribute(k) {
-        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+        return Object.hasOwn(attrs, k) ? attrs[k] : null;
       },
       removeAttribute(k) {
         delete attrs[k];

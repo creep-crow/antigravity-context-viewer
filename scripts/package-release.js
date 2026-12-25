@@ -341,7 +341,7 @@ function resolveReleaseSourceFile(relative, helperPath) {
 
 function resolvePackagedEntryBuffer(relative, helperPath, fileOverrides = null) {
   let raw;
-  if (fileOverrides && Object.prototype.hasOwnProperty.call(fileOverrides, relative)) {
+  if (fileOverrides && Object.hasOwn(fileOverrides, relative)) {
     const ov = fileOverrides[relative];
     raw = Buffer.isBuffer(ov) ? ov : Buffer.from(String(ov), 'utf8');
   } else {

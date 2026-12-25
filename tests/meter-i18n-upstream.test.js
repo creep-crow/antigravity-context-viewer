@@ -758,8 +758,8 @@ test('Issue #203 回归：文档路径与拆分路径 DOM 节点绝不被误汉�
       nextSibling: null,
       previousSibling: null,
       isConnected: true,
-      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      hasAttribute(k) { return Object.hasOwn(this.attrs, k); },
+      getAttribute(k) { return Object.hasOwn(this.attrs, k) ? this.attrs[k] : null; },
       setAttribute(k, v) { this.attrs[k] = String(v); },
       closest() { return null; },
       get textContent() {

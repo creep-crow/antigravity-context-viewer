@@ -108,6 +108,12 @@ const BLOCKING_RULES = [
     label: 'RELEASE_NOTES.md 中的内部实现名词',
     regex: /(?:限速关卡|单测|computeUnifiedDisplaySpeed|runWithFeedback|syncQuotaFromHost|directBackupAccountQuotaQueryEnabled)/g,
     scope: 'release_notes'
+  },
+  {
+    id: 'legacy-hasownproperty-call',
+    label: '遗留 hasOwnProperty.call 调用（请改用 Object.hasOwn）',
+    regex: /\bObject\.prototype\.hasOwnProperty\.call\b/g,
+    scope: 'js_code'
   }
 ];
 
@@ -199,6 +205,102 @@ function extractJsStringLiteralsOnLine(codeOnly) {
   return out;
 }
 
+function stripJsCommentsAndStrings(line, state) {
+  let out = '';
+  const len = line.length;
+  let i = 0;
+
+  while (i < len) {
+    if (state.inBlockComment) {
+      const endIdx = line.indexOf('*/', i);
+      if (endIdx === -1) {
+        return out;
+      }
+      state.inBlockComment = false;
+      out += ' ';
+      i = endIdx + 2;
+      continue;
+    }
+
+    if (state.inTemplate) {
+      const ch = line[i];
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === '$' && line[i + 1] === '{') {
+        state.inTemplate = false;
+        state.templateExprStack.push(0);
+        out += '${';
+        i += 2;
+        continue;
+      }
+      if (ch === '`') {
+        state.inTemplate = false;
+        out += ' ';
+        i += 1;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+
+    const ch = line[i];
+    if (ch === '/' && line[i + 1] === '/') {
+      break;
+    }
+    if (ch === '/' && line[i + 1] === '*') {
+      state.inBlockComment = true;
+      out += ' ';
+      i += 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      const quote = ch;
+      out += ' ';
+      i += 1;
+      while (i < len) {
+        const c2 = line[i];
+        if (c2 === '\\') {
+          i += 2;
+          continue;
+        }
+        if (c2 === quote) {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '`') {
+      state.inTemplate = true;
+      out += ' ';
+      i += 1;
+      continue;
+    }
+    if (ch === '{' && state.templateExprStack.length > 0) {
+      state.templateExprStack[state.templateExprStack.length - 1] += 1;
+    } else if (ch === '}' && state.templateExprStack.length > 0) {
+      const topIdx = state.templateExprStack.length - 1;
+      if (state.templateExprStack[topIdx] > 0) {
+        state.templateExprStack[topIdx] -= 1;
+      } else {
+        state.templateExprStack.pop();
+        state.inTemplate = true;
+        out += '}';
+        i += 1;
+        continue;
+      }
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
 function scanTextContent(relPath, content, whitelist) {
   const normRelRaw = relPath.replace(/\\/g, '/');
   const normRel = normRelRaw.startsWith('context-viewer/')
@@ -214,7 +316,8 @@ function scanTextContent(relPath, content, whitelist) {
   const isCli = CLI_OUTPUT_FILES.has(normRel);
   const isReleaseNotes = path.basename(normRel) === 'RELEASE_NOTES.md';
   const isDocOrScript = ext === '.md' || ext === '.bat' || ext === '.sh' || ext === '.html';
-  const isJsLike = ext === '.js' || ext === '.mjs' || ext === '.cjs' || ext === '.cs';
+  const isJsFile = ext === '.js' || ext === '.mjs' || ext === '.cjs';
+  const isJsLike = isJsFile || ext === '.cs';
   const lines = content.split(/\r?\n/);
 
   const blocking = [];
@@ -222,6 +325,7 @@ function scanTextContent(relPath, content, whitelist) {
   for (const r of ADVISORY_RULES) advisory[r.id] = 0;
 
   let inBlockComment = false;
+  const jsStripState = { inBlockComment: false, inTemplate: false, templateExprStack: [] };
 
   for (let idx = 0; idx < lines.length; idx++) {
     const rawLine = lines[idx];
@@ -240,10 +344,12 @@ function scanTextContent(relPath, content, whitelist) {
     }
 
     const codeOnly = isJsLike ? stripInlineJsComment(maskedLine) : maskedLine;
+    const jsCodeNoStrings = isJsFile ? stripJsCommentsAndStrings(maskedLine, jsStripState) : '';
 
     for (const rule of BLOCKING_RULES) {
       if (rule.scope === 'cli' && !isCli) continue;
       if (rule.scope === 'release_notes' && !isReleaseNotes) continue;
+      if (rule.scope === 'js_code' && !isJsFile) continue;
       if (rule.scope === 'visible') {
         if (lineIsComment) continue;
         if (isJsLike) {
@@ -268,7 +374,10 @@ function scanTextContent(relPath, content, whitelist) {
         if (!isDocOrScript) continue;
       }
 
-      const targetText = rule.scope === 'cli' ? codeOnly : maskedLine;
+      const targetText =
+        rule.scope === 'js_code'
+          ? jsCodeNoStrings
+          : (rule.scope === 'cli' ? codeOnly : maskedLine);
       rule.regex.lastIndex = 0;
       const m = targetText.match(rule.regex);
       if (m && m.length) {

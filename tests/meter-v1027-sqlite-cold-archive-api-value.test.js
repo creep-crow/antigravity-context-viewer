@@ -122,7 +122,7 @@ test('Round 3-2: 损坏的 .sqlite 账本文件优雅降级回退 JSON 账本，
     assert.equal(sum['fallback@example.com'].totalApiCostUsd, 4.5);
     assert.equal(sum['fallback@example.com'].callCount, 1);
     assert.equal(sum['fallback@example.com'].partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(sum['fallback@example.com'], 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(sum['fallback@example.com'], 'coldArchiveError'), false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -174,7 +174,7 @@ test('Round 3-3: 损坏冷归档文件向存储流、账号汇总与窗口汇总
 
     const healthyAccountSum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs });
     assert.equal(healthyAccountSum['partial@example.com'].partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(healthyAccountSum['partial@example.com'], 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(healthyAccountSum['partial@example.com'], 'coldArchiveError'), false);
     assert.equal(healthyAccountSum['partial@example.com'].totalTokens, 1500);
     assert.equal(healthyAccountSum['partial@example.com'].totalApiCostUsd, 0.1);
 
@@ -185,7 +185,7 @@ test('Round 3-3: 损坏冷归档文件向存储流、账号汇总与窗口汇总
       endMs: nowMs
     });
     assert.equal(healthyWinSum.partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(healthyWinSum, 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(healthyWinSum, 'coldArchiveError'), false);
     assert.equal(healthyWinSum.totalTokens, 1500);
     assert.equal(healthyWinSum.costUsd, 0.1);
 
@@ -370,7 +370,7 @@ test('Round 3-5: 健康冷归档下 partialHistory 为 false 且不含 coldArchi
     const accounts = [{ accountScopeKey: 'cli-cold@example.com', email: 'cli-cold@example.com', quotaSnapshot: { pools: [] } }];
     const healthyAccSum = collector.computeAccountApiUsageSummary(accounts, { stateDir: tmpDir, nowMs });
     assert.equal(healthyAccSum['cli-cold@example.com'].partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(healthyAccSum['cli-cold@example.com'], 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(healthyAccSum['cli-cold@example.com'], 'coldArchiveError'), false);
 
     const healthyWinSum = collector.summarizeAccountWindowUsage({
       agDir: tmpDir,
@@ -379,7 +379,7 @@ test('Round 3-5: 健康冷归档下 partialHistory 为 false 且不含 coldArchi
       endMs: nowMs
     });
     assert.equal(healthyWinSum.partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(healthyWinSum, 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(healthyWinSum, 'coldArchiveError'), false);
 
     const healthyCli = await cliMonitor.queryCliUsage({
       period: 'all',
@@ -390,7 +390,7 @@ test('Round 3-5: 健康冷归档下 partialHistory 为 false 且不含 coldArchi
     });
     assert.equal(healthyCli.ok, true);
     assert.equal(healthyCli.partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(healthyCli, 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(healthyCli, 'coldArchiveError'), false);
     const healthyCliText = cliMonitor.formatCliUsageText(healthyCli);
     assert.equal(healthyCliText.includes('Partial History'), false);
 
@@ -478,7 +478,7 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
     const healthyCli = await cliMonitor.queryCliUsage(baseOpts);
     assert.equal(healthyCli.ok, true);
     assert.equal(healthyCli.partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(healthyCli, 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(healthyCli, 'coldArchiveError'), false);
     assert.equal(healthyCli.totals.totalTokens, 7500);
 
     fs.renameSync(coldSqlPath, coldBackupPath);
@@ -509,7 +509,7 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
     const recoveredFromDirCli = await cliMonitor.queryCliUsage(baseOpts);
     assert.equal(recoveredFromDirCli.ok, true);
     assert.equal(recoveredFromDirCli.partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(recoveredFromDirCli, 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(recoveredFromDirCli, 'coldArchiveError'), false);
     assert.equal(recoveredFromDirCli.totals.totalTokens, 7500);
 
     const eaccesStatSync = (p) => {
@@ -537,7 +537,7 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
     const recoveredFromEaccesCli = await cliMonitor.queryCliUsage(baseOpts);
     assert.equal(recoveredFromEaccesCli.ok, true);
     assert.equal(recoveredFromEaccesCli.partialHistory, false);
-    assert.equal(Object.prototype.hasOwnProperty.call(recoveredFromEaccesCli, 'coldArchiveError'), false);
+    assert.equal(Object.hasOwn(recoveredFromEaccesCli, 'coldArchiveError'), false);
     assert.equal(recoveredFromEaccesCli.totals.totalTokens, 7500);
 
     if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
@@ -582,7 +582,7 @@ test('Round 3-6: 冷归档路径为目录或 statSync 返回 EACCES 时 CLI 与�
       const osRecoveredCli = await cliMonitor.queryCliUsage(baseOpts);
       assert.equal(osRecoveredCli.ok, true);
       assert.equal(osRecoveredCli.partialHistory, false);
-      assert.equal(Object.prototype.hasOwnProperty.call(osRecoveredCli, 'coldArchiveError'), false);
+      assert.equal(Object.hasOwn(osRecoveredCli, 'coldArchiveError'), false);
       assert.equal(osRecoveredCli.totals.totalTokens, 7500);
     }
   } finally {

@@ -902,7 +902,7 @@ test('7. 安全边界 (P1 #1)：主进程 IPC 与选项白名单完全丢弃渲�
 
       await handlers['context-meter:rehydrate-restore'](ev, { configDir: attackerDir });
       const afterRes = JSON.parse(fs.readFileSync(path.join(env.configDir, 'hooks.json'), 'utf8'));
-      assert.equal(Object.prototype.hasOwnProperty.call(afterRes, 'post-compact-rehydrate'), false);
+      assert.equal(Object.hasOwn(afterRes, 'post-compact-rehydrate'), false);
     }
   } finally {
     delete require.cache[require.resolve('../lib/meter-main')];

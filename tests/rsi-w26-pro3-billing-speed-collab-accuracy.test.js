@@ -508,8 +508,8 @@ function createSpeedMockDom(opts = {}) {
       this._attrs[String(k)] = String(v);
       if (k === 'value') this.value = String(v);
     }
-    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; }
-    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); }
+    getAttribute(k) { return Object.hasOwn(this._attrs, k) ? this._attrs[k] : null; }
+    hasAttribute(k) { return Object.hasOwn(this._attrs, k); }
     removeAttribute(k) { delete this._attrs[k]; }
     appendChild(child) {
       if (!child) return child;
