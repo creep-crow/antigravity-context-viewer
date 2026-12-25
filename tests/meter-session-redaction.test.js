@@ -1,0 +1,618 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const { createRedactionStats, redactText } = require('../lib/meter-redaction');
+const { exportSessionTranscriptAsync } = require('../lib/meter-session-export');
+const { batchExportSessions } = require('../lib/meter-session-batch');
+
+function buildSampleSecrets() {
+  const ya29 = ['ya29', 'a0AfH6SM_sample_oauth_token_987654'].join('.');
+  const refresh = ['1/', '/0gSampleRefreshToken_ABCDEF123456'].join('');
+  const gocspx = ['GOCSPX', 'SampleClientSecret_98765'].join('-');
+  const skKey = ['sk', 'proj', 'SampleOpenAiKey1234567890'].join('-');
+  const ghpKey = ['ghp', 'SampleGitHubToken1234567890'].join('_');
+  const aizaKey = ['AIza', 'SySampleGoogleApiKey12345678'].join('');
+  const jwt = [
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+    'eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkRldiJ9',
+    'SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
+  ].join('.');
+  const bearerVal = 'OpaqueBearerTokenValue987654';
+  const basicVal = 'dXNlcjpwYXNzMTIzNDU2';
+  const privateKey = [
+    ['-----BEGIN', 'RSA PRIVATE KEY-----'].join(' '),
+    'MIIEowIBAAKCAQEAsampleBodyLine1234567890',
+    ['-----END', 'RSA PRIVATE KEY-----'].join(' ')
+  ].join('\n');
+  const email = ['alice.dev', 'example.org'].join('@');
+  const posixPath = ['/Users', 'alice', 'projects', 'secret-app', 'config.env'].join('/');
+  const winPath = ['C:', 'Users', 'alice', 'Desktop', 'creds.txt'].join('\\');
+
+  return {
+    ya29,
+    refresh,
+    gocspx,
+    skKey,
+    ghpKey,
+    aizaKey,
+    jwt,
+    bearerVal,
+    basicVal,
+    privateKey,
+    email,
+    posixPath,
+    winPath
+  };
+}
+
+function writeSecretTranscriptFixture(tmpDir, cid, secrets) {
+  const logsDir = path.join(tmpDir, 'brain', cid, '.system_generated', 'logs');
+  fs.mkdirSync(logsDir, { recursive: true });
+  const transcriptPath = path.join(logsDir, 'transcript.jsonl');
+
+  const lines = [
+    {
+      role: 'user',
+      createdAt: '2026-05-01T10:00:00.000Z',
+      text: [
+        `Debug OAuth with ${secrets.ya29} and ${secrets.refresh}`,
+        `Contact ${secrets.email} at ${secrets.posixPath}`,
+        '```bash',
+        `curl -H "Authorization: Bearer ${secrets.bearerVal}" "https://api.example.test/v1?api_key=querySecretVal99" --token cliFlagSecret88`,
+        '```'
+      ].join('\n'),
+      attachments: [
+        {
+          kind: 'file',
+          name: 'creds.txt',
+          path: secrets.winPath
+        }
+      ]
+    },
+    {
+      role: 'assistant',
+      createdAt: '2026-05-01T10:00:05.000Z',
+      model: 'gemini-2.5-pro',
+      thinking: `Inspecting client secret ${secrets.gocspx} and JWT ${secrets.jwt}`,
+      toolCalls: [
+        {
+          name: 'run_command',
+          args: {
+            command: `OPENAI_API_KEY="${secrets.skKey}" node test.js`,
+            max_tokens: 4096,
+            client_secret: 'inlineSecretVal77'
+          }
+        }
+      ],
+      toolOutputs: [
+        {
+          output: `GitHub=${secrets.ghpKey}\nGoogle=${secrets.aizaKey}\nBasic ${secrets.basicVal}\n${secrets.privateKey}`
+        }
+      ],
+      text: `Done! Replaced ${secrets.skKey} and kept formatting:\n\n## Summary\n\n- Check \`max_tokens: 4096\``,
+      compactionSummary: `Compacted session containing ${secrets.ya29}`,
+      error: `Auth failed for Bearer ${secrets.bearerVal}`
+    }
+  ];
+
+  // Use native Antigravity transcript step format recognized by parseTranscriptForExportAsync
+  const nativeSteps = [
+    {
+      step_index: 1,
+      type: 'USER_INPUT',
+      created_at: '2026-05-01T10:00:00.000Z',
+      content: `<USER_REQUEST>\n${lines[0].text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\n${secrets.winPath}\n</ADDITIONAL_METADATA>`
+    },
+    {
+      step_index: 2,
+      type: 'PLANNER_RESPONSE',
+      created_at: '2026-05-01T10:00:05.000Z',
+      model: 'gemini-2.5-pro',
+      thinking: lines[1].thinking,
+      tool_calls: [
+        {
+          name: 'run_command',
+          args: lines[1].toolCalls[0].args
+        }
+      ],
+      content: lines[1].text
+    },
+    {
+      step_index: 3,
+      type: 'GENERIC',
+      created_at: '2026-05-01T10:00:06.000Z',
+      content: lines[1].toolOutputs[0].output
+    },
+    {
+      step_index: 4,
+      type: 'COMPACTION_SUMMARY',
+      created_at: '2026-05-01T10:00:07.000Z',
+      content: lines[1].compactionSummary
+    },
+    {
+      step_index: 5,
+      type: 'ERROR_MESSAGE',
+      created_at: '2026-05-01T10:00:08.000Z',
+      content: lines[1].error
+    }
+  ];
+
+  const rawJsonl = `${nativeSteps.map((s) => JSON.stringify(s)).join('\n')}\n`;
+  fs.writeFileSync(transcriptPath, rawJsonl, 'utf8');
+  return { transcriptPath, rawJsonl };
+}
+
+test('1. redactText redacts all credential categories while preserving Markdown, JSON, and LLM token metrics', () => {
+  const s = buildSampleSecrets();
+  const jsonPayload = JSON.stringify(
+    {
+      access_token: s.ya29,
+      refresh_token: s.refresh,
+      client_secret: s.gocspx,
+      openai_key: s.skKey,
+      github_token: s.ghpKey,
+      google_key: s.aizaKey,
+      jwt: s.jwt,
+      auth: `Bearer ${s.bearerVal}`,
+      basic: `Basic ${s.basicVal}`,
+      custom_secret: 'mySuperSecretValue99',
+      max_tokens: 4096,
+      input_tokens: 1200,
+      tokens: 500
+    },
+    null,
+    2
+  );
+
+  const input = [
+    '# Heading',
+    '',
+    '```json',
+    jsonPayload,
+    '```',
+    '',
+    `curl --api-key "cliSecret1234" "https://api.example.test/?token=urlSecret5678"`,
+    s.privateKey,
+    `Email: ${s.email}`,
+    `Paths: ${s.posixPath} and ${s.winPath}`
+  ].join('\n');
+
+  const stats = createRedactionStats();
+  const res = redactText(input, { redactSecrets: true, redactPiiAndPaths: false, stats });
+
+  for (const secret of [
+    s.ya29,
+    s.refresh,
+    s.gocspx,
+    s.skKey,
+    s.ghpKey,
+    s.aizaKey,
+    s.jwt,
+    s.bearerVal,
+    s.basicVal,
+    'mySuperSecretValue99',
+    'cliSecret1234',
+    'urlSecret5678',
+    'MIIEowIBAAKCAQEAsampleBodyLine1234567890'
+  ]) {
+    assert.equal(res.text.includes(secret), false, `Expected secret to be redacted: ${secret}`);
+  }
+
+  // Preserves structure, headings, code fences, valid JSON, and LLM token metrics
+  assert.ok(res.text.startsWith('# Heading\n\n```json\n'));
+  const fenceMatch = res.text.match(/```json\n([\s\S]*?)\n```/);
+  assert.ok(fenceMatch, 'JSON code fence should remain intact');
+  const parsedJson = JSON.parse(fenceMatch[1]);
+  assert.equal(parsedJson.max_tokens, 4096);
+  assert.equal(parsedJson.input_tokens, 1200);
+  assert.equal(parsedJson.tokens, 500);
+  assert.equal(parsedJson.access_token, '[REDACTED_TOKEN]');
+  assert.equal(parsedJson.jwt, '[REDACTED_JWT]');
+  assert.equal(parsedJson.openai_key, '[REDACTED_API_KEY]');
+  assert.equal(parsedJson.custom_secret, '[REDACTED_SECRET]');
+
+  // Emails and paths preserved when redactPiiAndPaths is false
+  assert.ok(res.text.includes(s.email));
+  assert.ok(res.text.includes(s.posixPath));
+  assert.ok(res.text.includes(s.winPath));
+
+  // Stats recorded
+  assert.ok(stats.total >= 12);
+  assert.ok(stats.categories.privateKeys >= 1);
+  assert.ok(stats.categories.oauthTokens >= 3);
+  assert.ok(stats.categories.jwts >= 1);
+  assert.ok(stats.categories.apiKeys >= 3);
+  assert.ok(stats.categories.authHeaders >= 2);
+  assert.ok(stats.categories.cliFlags >= 1);
+  assert.ok(stats.categories.querySecrets >= 1);
+  assert.ok(stats.categories.envSecrets >= 1);
+
+  // PII and paths masked when redactPiiAndPaths is true
+  const piiStats = createRedactionStats();
+  const piiRes = redactText(input, {
+    redactSecrets: true,
+    redactPiiAndPaths: true,
+    stats: piiStats
+  });
+  assert.equal(piiRes.text.includes(s.email), false);
+  assert.equal(piiRes.text.includes(s.posixPath), false);
+  assert.equal(piiRes.text.includes(s.winPath), false);
+  assert.ok(piiRes.text.includes('[REDACTED_EMAIL]'));
+  assert.ok(piiRes.text.includes('[REDACTED_PATH]'));
+  assert.equal(piiStats.categories.emails, 1);
+  assert.equal(piiStats.categories.paths, 2);
+
+  // Verbatim passthrough when both disabled
+  const rawRes = redactText(input, { redactSecrets: false, redactPiiAndPaths: false });
+  assert.equal(rawRes.text, input);
+  assert.equal(rawRes.stats.total, 0);
+});
+
+test('2. exportSessionTranscriptAsync redacts Markdown, HTML, PDF print-HTML, and Copy Markdown by default without touching transcript.jsonl', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-redact-export-'));
+  try {
+    const cid = 'redact-session-01';
+    const secrets = buildSampleSecrets();
+    const { transcriptPath, rawJsonl } = writeSecretTranscriptFixture(tmpDir, cid, secrets);
+
+    const commonPayload = {
+      conversationId: cid,
+      sessionTitle: `Debug ${secrets.ya29}`,
+      includeThinking: true,
+      includeTools: true,
+      returnContent: true
+    };
+
+    const mdRes = await exportSessionTranscriptAsync(
+      { ...commonPayload, format: 'md' },
+      { appDataDir: tmpDir }
+    );
+    const htmlRes = await exportSessionTranscriptAsync(
+      { ...commonPayload, format: 'html' },
+      { appDataDir: tmpDir }
+    );
+    const pdfPrintRes = await exportSessionTranscriptAsync(
+      { ...commonPayload, format: 'pdf' },
+      { appDataDir: tmpDir }
+    );
+    const copyMdRes = await exportSessionTranscriptAsync(
+      { ...commonPayload, format: 'md', useSaveDialog: false, returnContent: true },
+      { appDataDir: tmpDir }
+    );
+
+    for (const [label, res, body] of [
+      ['md', mdRes, mdRes.content],
+      ['html', htmlRes, htmlRes.content],
+      ['pdf-print', pdfPrintRes, pdfPrintRes.printHtml],
+      ['copy-md', copyMdRes, copyMdRes.content]
+    ]) {
+      assert.equal(res.ok, true, `${label} export should succeed`);
+      assert.ok(
+        res.redactionStats && res.redactionStats.total > 0,
+        `${label} should report redactionStats`
+      );
+      assert.equal(res.title.includes(secrets.ya29), false, `${label} title should be redacted`);
+      for (const sec of [
+        secrets.ya29,
+        secrets.refresh,
+        secrets.gocspx,
+        secrets.skKey,
+        secrets.ghpKey,
+        secrets.aizaKey,
+        secrets.jwt,
+        secrets.bearerVal,
+        secrets.basicVal,
+        'querySecretVal99',
+        'cliFlagSecret88',
+        'inlineSecretVal77'
+      ]) {
+        assert.equal(body.includes(sec), false, `${label} should redact ${sec}`);
+      }
+      // Emails & paths remain unmasked when redactPiiAndPaths is default (false)
+      assert.ok(
+        body.includes(secrets.email),
+        `${label} should keep email when redactPiiAndPaths is false`
+      );
+    }
+
+    // With redactPiiAndPaths: true, emails and attachment/local paths are also masked
+    const piiMdRes = await exportSessionTranscriptAsync(
+      { ...commonPayload, format: 'md', redactPiiAndPaths: true },
+      { appDataDir: tmpDir }
+    );
+    assert.equal(piiMdRes.content.includes(secrets.email), false);
+    assert.equal(piiMdRes.content.includes(secrets.posixPath), false);
+    assert.equal(piiMdRes.content.includes(secrets.winPath), false);
+    assert.ok(piiMdRes.redactionStats.categories.emails >= 1);
+    assert.ok(piiMdRes.redactionStats.categories.paths >= 1);
+
+    // With redactSecrets: false, original secrets are exported verbatim
+    const rawMdRes = await exportSessionTranscriptAsync(
+      { ...commonPayload, format: 'md', redactSecrets: false, redactPiiAndPaths: false },
+      { appDataDir: tmpDir }
+    );
+    assert.equal(rawMdRes.redactionStats.total, 0);
+    assert.ok(rawMdRes.content.includes(secrets.ya29));
+    assert.ok(rawMdRes.content.includes(secrets.skKey));
+    assert.ok(rawMdRes.content.includes(secrets.ghpKey));
+    assert.ok(rawMdRes.content.includes(secrets.jwt));
+
+    // Source transcript.jsonl on disk is never modified
+    assert.equal(fs.readFileSync(transcriptPath, 'utf8'), rawJsonl);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('3. batchExportSessions supports default-on redaction and opt-out across md, html, and json formats', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-redact-batch-'));
+  try {
+    const cid = 'batch-redact-01';
+    const secrets = buildSampleSecrets();
+    writeSecretTranscriptFixture(tmpDir, cid, secrets);
+
+    const stateDir = path.join(tmpDir, 'state');
+    fs.mkdirSync(stateDir, { recursive: true });
+    const batchOpts = { appDataDirs: [tmpDir], stateDir };
+
+    for (const format of ['md', 'html', 'json']) {
+      const redactedRes = await batchExportSessions(
+        {
+          sessionIds: [cid],
+          format,
+          includeThinking: true,
+          includeTools: true,
+          returnContent: true
+        },
+        batchOpts
+      );
+      assert.equal(redactedRes.ok, true, `batch ${format} should succeed`);
+      assert.ok(redactedRes.redactionStats && redactedRes.redactionStats.total > 0);
+      assert.equal(
+        redactedRes.content.includes(secrets.ya29),
+        false,
+        `batch ${format} should redact ya29`
+      );
+      assert.equal(
+        redactedRes.content.includes(secrets.skKey),
+        false,
+        `batch ${format} should redact sk-*`
+      );
+      assert.equal(
+        redactedRes.content.includes(secrets.ghpKey),
+        false,
+        `batch ${format} should redact ghp_*`
+      );
+
+      const unredactedRes = await batchExportSessions(
+        {
+          sessionIds: [cid],
+          format,
+          includeThinking: true,
+          includeTools: true,
+          redactSecrets: false,
+          returnContent: true
+        },
+        batchOpts
+      );
+      assert.equal(unredactedRes.ok, true);
+      assert.equal(unredactedRes.redactionStats.total, 0);
+      assert.ok(
+        unredactedRes.content.includes(secrets.ya29),
+        `batch ${format} unredacted should preserve ya29`
+      );
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('4. Share & Export modal defaults redactSecrets ON, redactPiiAndPaths OFF, passes options, and shows redacted count in status banner', async () => {
+  const code = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'session-export.js'),
+    'utf8'
+  );
+
+  class MiniElement {
+    constructor(tagName) {
+      this.tagName = String(tagName || 'div').toUpperCase();
+      this.id = '';
+      this.className = '';
+      this.attributes = new Map();
+      this.children = [];
+      this.parentNode = null;
+      this.listeners = new Map();
+      this.style = {};
+      this.hidden = false;
+      this.disabled = false;
+      this.checked = false;
+      this.value = '';
+      this.textContent = '';
+      this._innerHTML = '';
+      this.isConnected = true;
+      this.classList = {
+        add: (...cls) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          for (const c of cls) set.add(c);
+          this.className = Array.from(set).join(' ');
+        },
+        toggle: (cls, force) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          const has = set.has(cls);
+          const next = force === undefined ? !has : Boolean(force);
+          if (next) set.add(cls);
+          else set.delete(cls);
+          this.className = Array.from(set).join(' ');
+          return next;
+        }
+      };
+    }
+    setAttribute(k, v) {
+      this.attributes.set(k, String(v));
+      if (k === 'id') this.id = String(v);
+    }
+    getAttribute(k) {
+      return this.attributes.has(k) ? this.attributes.get(k) : null;
+    }
+    appendChild(child) {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+    remove() {
+      this.isConnected = false;
+      if (this.parentNode) {
+        this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+      }
+    }
+    addEventListener(ev, fn) {
+      if (!this.listeners.has(ev)) this.listeners.set(ev, []);
+      this.listeners.get(ev).push(fn);
+    }
+    async trigger(ev, eventObj = {}) {
+      for (const fn of this.listeners.get(ev) || []) {
+        await fn(eventObj);
+      }
+    }
+    set innerHTML(html) {
+      this._innerHTML = String(html || '');
+      this._elementsById = new Map();
+      const tagRe = /<(input|button|div|span|label)\b([^>]*)>/gi;
+      let match;
+      while ((match = tagRe.exec(this._innerHTML))) {
+        const tag = match[1];
+        const attrs = match[2];
+        const idMatch = /\bid="([^"]+)"/i.exec(attrs);
+        if (idMatch) {
+          const el = new MiniElement(tag);
+          el.id = idMatch[1];
+          if (/\bchecked\b/i.test(attrs)) el.checked = true;
+          if (/\bhidden\b/i.test(attrs)) el.hidden = true;
+          if (/\bdisabled\b/i.test(attrs)) el.disabled = true;
+          const valMatch = /\bvalue="([^"]*)"/i.exec(attrs);
+          if (valMatch) el.value = valMatch[1];
+          this._elementsById.set(el.id, el);
+        }
+      }
+    }
+    get innerHTML() {
+      return this._innerHTML;
+    }
+    querySelector(sel) {
+      if (sel.startsWith('#')) {
+        const id = sel.slice(1);
+        if (this._elementsById && this._elementsById.has(id)) return this._elementsById.get(id);
+        for (const ch of this.children) {
+          const found = ch.querySelector(sel);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+    querySelectorAll() {
+      return [];
+    }
+  }
+
+  const body = new MiniElement('body');
+  const copiedTexts = [];
+  const doc = {
+    body,
+    documentElement: new MiniElement('html'),
+    head: new MiniElement('head'),
+    createElement: (tag) => new MiniElement(tag),
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  };
+  const win = {
+    document: doc,
+    navigator: {
+      clipboard: {
+        writeText: async (txt) => {
+          copiedTexts.push(txt);
+        }
+      }
+    },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  };
+
+  const sandbox = { window: win, document: doc, globalThis: {} };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(code, sandbox);
+
+  const exportCalls = [];
+  const controller = sandbox.AGSessionExport.createSessionExportController({
+    win,
+    doc,
+    lang: 'en',
+    theme: 'dark',
+    getSessionId: () => 'session-modal-test',
+    getSessionTitle: () => 'Debug OAuth token refresh flow',
+    runExport: async (payload) => {
+      exportCalls.push(payload);
+      if (payload.returnContent) {
+        return {
+          ok: true,
+          content: '# Redacted markdown',
+          redactionStats: { total: 4, categories: { oauthTokens: 2, apiKeys: 2 } }
+        };
+      }
+      return {
+        ok: true,
+        savedPath: '/tmp/exported.pdf',
+        redactionStats: { total: 4, categories: { oauthTokens: 2, apiKeys: 2 } }
+      };
+    }
+  });
+
+  controller.openExportModal({ sessionId: 'session-modal-test' });
+  const modalHost = body.children.find((c) => c.id === 'ag-session-export-modal-host');
+  assert.ok(modalHost, 'Modal host should be mounted');
+
+  const chkSecrets = modalHost.querySelector('#ag-se-chk-redact-secrets');
+  const chkPii = modalHost.querySelector('#ag-se-chk-redact-pii');
+  const statusEl = modalHost.querySelector('#ag-se-status');
+  const submitBtn = modalHost.querySelector('#ag-se-submit');
+  const copyMdBtn = modalHost.querySelector('#ag-se-copy-md');
+
+  assert.equal(chkSecrets.checked, true, 'Secret redaction switch must be ON by default');
+  assert.equal(chkPii.checked, false, 'Emails and local paths checkbox must be OFF by default');
+
+  // 1. Default export sends redactSecrets: true, redactPiiAndPaths: false and reports count
+  await submitBtn.trigger('click');
+  assert.equal(exportCalls[0].redactSecrets, true);
+  assert.equal(exportCalls[0].redactPiiAndPaths, false);
+  assert.ok(
+    statusEl.textContent.includes('4 secrets redacted'),
+    `Status should include redacted count, got: ${statusEl.textContent}`
+  );
+
+  // 2. Copy Markdown sends the same redaction settings and reports count
+  chkPii.checked = true;
+  await copyMdBtn.trigger('click');
+  assert.equal(exportCalls[1].format, 'md');
+  assert.equal(exportCalls[1].redactSecrets, true);
+  assert.equal(exportCalls[1].redactPiiAndPaths, true);
+  assert.equal(copiedTexts[0], '# Redacted markdown');
+  assert.ok(statusEl.textContent.includes('4 secrets redacted'));
+
+  // 3. Turning off secret redaction passes redactSecrets: false
+  chkSecrets.checked = false;
+  chkPii.checked = false;
+  await submitBtn.trigger('click');
+  assert.equal(exportCalls[2].redactSecrets, false);
+  assert.equal(exportCalls[2].redactPiiAndPaths, false);
+
+  controller.dispose();
+});
