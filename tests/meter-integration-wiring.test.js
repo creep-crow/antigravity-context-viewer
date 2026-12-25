@@ -40,22 +40,38 @@ function createMiniDom() {
       },
       classList: {
         add: (...cls) => {
-          const set = new Set(String(node.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(node.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           for (const c of cls) set.add(c);
           node.className = Array.from(set).join(' ');
         },
         remove: (...cls) => {
-          const set = new Set(String(node.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(node.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           for (const c of cls) set.delete(c);
           node.className = Array.from(set).join(' ');
         },
         toggle: (c, force) => {
-          const set = new Set(String(node.className || '').split(/\s+/).filter(Boolean));
+          const set = new Set(
+            String(node.className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           const shouldAdd = force !== undefined ? Boolean(force) : !set.has(c);
-          if (shouldAdd) set.add(c); else set.delete(c);
+          if (shouldAdd) set.add(c);
+          else set.delete(c);
           node.className = Array.from(set).join(' ');
         },
-        contains: (c) => String(node.className || '').split(/\s+/).includes(c)
+        contains: (c) =>
+          String(node.className || '')
+            .split(/\s+/)
+            .includes(c)
       },
       setAttribute: (k, v) => {
         attrs.set(k, String(v));
@@ -90,19 +106,26 @@ function createMiniDom() {
       },
       removeEventListener: (evt, fn) => {
         const list = listeners.get(evt) || [];
-        listeners.set(evt, list.filter(x => x !== fn));
+        listeners.set(
+          evt,
+          list.filter((x) => x !== fn)
+        );
       },
       click: () => {
-        for (const fn of (listeners.get('click') || [])) fn({ target: node, stopPropagation() {}, preventDefault() {} });
+        for (const fn of listeners.get('click') || [])
+          fn({ target: node, stopPropagation() {}, preventDefault() {} });
       },
       get nextSibling() {
         if (!node.parentElement) return null;
         const idx = node.parentElement.children.indexOf(node);
-        return idx >= 0 ? (node.parentElement.children[idx + 1] || null) : null;
+        return idx >= 0 ? node.parentElement.children[idx + 1] || null : null;
       },
       querySelectorAll: (sel) => {
         const out = [];
-        const parts = String(sel || '').split(',').map(s => s.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         const matches = (el, p) => {
           if (p.startsWith('#')) return el.id === p.slice(1);
           if (p.startsWith('.')) return el.classList.contains(p.slice(1));
@@ -115,7 +138,7 @@ function createMiniDom() {
         };
         const walk = (root) => {
           for (const ch of root.children) {
-            if (parts.some(p => matches(ch, p))) out.push(ch);
+            if (parts.some((p) => matches(ch, p))) out.push(ch);
             walk(ch);
           }
         };
@@ -168,18 +191,42 @@ test('Integration Wiring: all 11 newly inlined modules have real non-comment run
   assert.match(mainJs, /quota7d:\s*b7/);
   assert.match(mainJs, /formatTurnFooterCompactLine\(\{\s*taskQuotaObservation:\s*summary\s*\}/);
   assert.match(mainJs, /AGMorphIndicatorToolbar\??\.stripComposerQuotaMoreBadge/);
-  assert.match(mainJs, /function setQuotaBadgeWindowMode\([\s\S]{0,600}syncAuxQuickSwitchAndMorphToolbar\(\)/);
-  assert.match(mainJs, /if\s*\(target\s*===\s*'tokens'\)[\s\S]{0,420}openPersonalProfileHome\(\{\s*trigger:\s*'showPanel',\s*subtab:\s*targetSubtab\s*\}\)/);
-  assert.match(mainJs, /if\s*\(kind\s*===\s*'tokens'[\s\S]{0,420}openPersonalProfileHome\(\{\s*trigger:\s*anchorId\s*\|\|\s*'capsule-popover',\s*subtab:\s*targetSubtab\s*\}\)/);
+  assert.match(
+    mainJs,
+    /function setQuotaBadgeWindowMode\([\s\S]{0,600}syncAuxQuickSwitchAndMorphToolbar\(\)/
+  );
+  assert.match(
+    mainJs,
+    /if\s*\(target\s*===\s*'tokens'\)[\s\S]{0,420}openPersonalProfileHome\(\{\s*trigger:\s*'showPanel',\s*subtab:\s*targetSubtab\s*\}\)/
+  );
+  assert.match(
+    mainJs,
+    /if\s*\(kind\s*===\s*'tokens'[\s\S]{0,420}openPersonalProfileHome\(\{\s*trigger:\s*anchorId\s*\|\|\s*'capsule-popover',\s*subtab:\s*targetSubtab\s*\}\)/
+  );
   assert.doesNotMatch(
     readUtf8('src/renderer/host-settings.js'),
     /if\s*\(typeof opts\.onResolved === 'function'\)\s*\{\s*const mySeq = \+\+pendingOpenSeq/
   );
-  assert.equal(fs.existsSync(path.join(ROOT, 'src/renderer/quick-model-effort-picker.js')), false, 'quick-model-effort-picker.js must be deleted');
+  assert.equal(
+    fs.existsSync(path.join(ROOT, 'src/renderer/quick-model-effort-picker.js')),
+    false,
+    'quick-model-effort-picker.js must be deleted'
+  );
   assert.doesNotMatch(mainJs, /AGQuickModelEffortPicker|syncQuickModelEffortPicker/);
-  assert.doesNotMatch(readUtf8('scripts/build-renderer.js'), /quick-model-effort-picker|INSERT_QUICK_MODEL_EFFORT_PICKER_MODULE/);
-  assert.equal(bundleJs.includes('AGQuickModelEffortPicker'), false, 'meter-renderer.js must not include AGQuickModelEffortPicker');
-  assert.equal(bundleJs.includes('syncQuickModelEffortPicker'), false, 'meter-renderer.js must not include syncQuickModelEffortPicker');
+  assert.doesNotMatch(
+    readUtf8('scripts/build-renderer.js'),
+    /quick-model-effort-picker|INSERT_QUICK_MODEL_EFFORT_PICKER_MODULE/
+  );
+  assert.equal(
+    bundleJs.includes('AGQuickModelEffortPicker'),
+    false,
+    'meter-renderer.js must not include AGQuickModelEffortPicker'
+  );
+  assert.equal(
+    bundleJs.includes('syncQuickModelEffortPicker'),
+    false,
+    'meter-renderer.js must not include syncQuickModelEffortPicker'
+  );
   assert.match(nextPromptJs, /AGNextPromptAlignment[\s\S]{0,160}ALIGNED_GHOST_CSS/);
   assert.match(nextPromptJs, /AGNextPromptAlignment[\s\S]{0,160}syncAlignedInlineGhostGeometry/);
   assert.match(nextPromptJs, /dbgCtrl(?:\?\.)?setColor(?:\?\.)?\(/);
@@ -190,7 +237,10 @@ test('Integration Wiring: all 11 newly inlined modules have real non-comment run
   assert.match(mainJs, /insightsHostCtrl\.syncMount\(/);
   assert.match(mainJs, /syncSessionFourViewsHost\(/);
   assert.match(mainJs, /mapOrchestratorTelemetryToVisualState\(/);
-  assert.doesNotMatch(mainJs, /mountSidebarEntry|insightsPageCtrl\.syncData|sessionFourViewsCtrl\.mount\(/);
+  assert.doesNotMatch(
+    mainJs,
+    /mountSidebarEntry|insightsPageCtrl\.syncData|sessionFourViewsCtrl\.mount\(/
+  );
   assert.match(mainJs, /__AGQuotaScrollGuard\??\.createQuotaScrollGuard/);
   assert.match(mainJs, /__AGTaskQuota\??\.createTaskQuotaTracker/);
   assert.match(mainJs, /tracker\.recordSnapshot\(/);
@@ -236,18 +286,34 @@ test('Behavioral Wiring: meter-task-quota, AGMorphIndicatorToolbar, AGInsightsAn
     email: 'tester@example.com',
     fetchedAtMs: ts,
     snapshot: {
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        sourceType: 'quota_summary_and_configs',
-        buckets: [
-          { windowKey: '5h', remainingFraction: f5h, resetTimeIso: new Date(ts + 3600000).toISOString() },
-          { windowKey: 'weekly', remainingFraction: f7d, resetTimeIso: new Date(ts + 86400000 * 5).toISOString() }
-        ]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          sourceType: 'quota_summary_and_configs',
+          buckets: [
+            {
+              windowKey: '5h',
+              remainingFraction: f5h,
+              resetTimeIso: new Date(ts + 3600000).toISOString()
+            },
+            {
+              windowKey: 'weekly',
+              remainingFraction: f7d,
+              resetTimeIso: new Date(ts + 86400000 * 5).toISOString()
+            }
+          ]
+        }
+      ]
     }
   });
-  tracker.recordSnapshot(makeHostSnap(0.80, 0.90, baseMs), { nowMs: baseMs });
-  tracker.beginTask({ taskId: 'task-1', sessionId: 'sess-1', accountScopeKey: 'acct_test_1', modelId: 'gemini-4-neon', nowMs: baseMs + 1000 });
+  tracker.recordSnapshot(makeHostSnap(0.8, 0.9, baseMs), { nowMs: baseMs });
+  tracker.beginTask({
+    taskId: 'task-1',
+    sessionId: 'sess-1',
+    accountScopeKey: 'acct_test_1',
+    modelId: 'gemini-4-neon',
+    nowMs: baseMs + 1000
+  });
   tracker.finishTask('task-1', { taskStatus: 'completed', nowMs: baseMs + 4000 });
   tracker.recordSnapshot(makeHostSnap(0.75, 0.89, baseMs + 6000), { nowMs: baseMs + 6000 });
   const obs = tracker.getTaskObservation('task-1', baseMs + 6000);
@@ -260,7 +326,10 @@ test('Behavioral Wiring: meter-task-quota, AGMorphIndicatorToolbar, AGInsightsAn
   assert.equal(attached[0].taskQuotaSummary, null);
   assert.equal(attached[1].isTaskTerminalReply, true);
   assert.ok(attached[1].taskQuotaSummary);
-  const footerLine = mtb.formatTurnFooterCompactLine({ taskQuotaObservation: attached[1].taskQuotaSummary }, 'zh-CN');
+  const footerLine = mtb.formatTurnFooterCompactLine(
+    { taskQuotaObservation: attached[1].taskQuotaSummary },
+    'zh-CN'
+  );
   assert.match(footerLine, /5H −5% 观测/);
   assert.match(footerLine, /7D −1% 观测/);
 
@@ -312,16 +381,45 @@ test('Behavioral Wiring: meter-task-quota, AGMorphIndicatorToolbar, AGInsightsAn
   const viewsCtrl = iv.createSessionFourViewsController({ document: doc, lang: 'zh-CN' });
   const mountedViews = viewsCtrl.mountSwitcher(viewsHost, 'sess-1');
   assert.ok(mountedViews && mountedViews.bar);
-  assert.equal(mountedViews.bar.querySelectorAll('.ag-session-view-tab').length, iv.SESSION_VIEW_KEYS.length);
+  assert.equal(
+    mountedViews.bar.querySelectorAll('.ag-session-view-tab').length,
+    iv.SESSION_VIEW_KEYS.length
+  );
 
   const orchTel = core.extractOrchestratorTelemetry({
-    cascadeModelConfigs: [{ modelId: 'gemini-pro-orchestrator', label: 'Orchestrator', plannerModel: 'Gemini 4 Pro', executorModel: 'Gemini 3.8 Flash' }],
+    cascadeModelConfigs: [
+      {
+        modelId: 'gemini-pro-orchestrator',
+        label: 'Orchestrator',
+        plannerModel: 'Gemini 4 Pro',
+        executorModel: 'Gemini 3.8 Flash'
+      }
+    ],
     sessionCalls: [
-      { callId: 'c1', orchestratorRole: 'planner', modelLabel: 'Gemini 4 Pro', status: 'completed', totalTokens: 1000 },
-      { callId: 'c2', orchestratorRole: 'executor', modelLabel: 'Gemini 3.8 Flash', status: 'streaming', totalTokens: 500 }
+      {
+        callId: 'c1',
+        orchestratorRole: 'planner',
+        modelLabel: 'Gemini 4 Pro',
+        status: 'completed',
+        totalTokens: 1000
+      },
+      {
+        callId: 'c2',
+        orchestratorRole: 'executor',
+        modelLabel: 'Gemini 3.8 Flash',
+        status: 'streaming',
+        totalTokens: 500
+      }
     ],
     trajectoryEvents: [
-      { eventId: 'ev1', fromRole: 'planner', toRole: 'executor', actionLabel: '执行测试脚本', stepIndex: 3, timestamp: baseMs }
+      {
+        eventId: 'ev1',
+        fromRole: 'planner',
+        toRole: 'executor',
+        actionLabel: '执行测试脚本',
+        stepIndex: 3,
+        timestamp: baseMs
+      }
     ]
   });
   const orchHost = doc.createElement('div');
@@ -347,7 +445,10 @@ test('Behavioral Wiring: meter-task-quota, AGMorphIndicatorToolbar, AGInsightsAn
   orchCtrl.destroy();
 
   const ghost = doc.createElement('div');
-  const dbg = npAlign.createNextPromptColorDebugController({ initialColor: '#9A9A9A', ghostEl: ghost });
+  const dbg = npAlign.createNextPromptColorDebugController({
+    initialColor: '#9A9A9A',
+    ghostEl: ghost
+  });
   const colorRes = dbg.setColor('#7E7E7E');
   assert.equal(colorRes.color, '#7E7E7E');
   assert.equal(ghost.style.getPropertyValue('--ag-np-ghost-color'), '#7E7E7E');
@@ -375,7 +476,11 @@ test('Integration Wiring: template.html #req-sort-bar uses compact dropdown slot
   const match = tpl.match(/<div[^>]*id="req-sort-bar"[^>]*>[\s\S]*?<\/div>/);
   assert.ok(match, '#req-sort-bar must exist in template.html');
   assert.match(match[0], /data-req-sort-dropdown-slot="true"/);
-  assert.equal((match[0].match(/data-req-sort=/g) || []).length, 0, '#req-sort-bar must not contain 5 static sort buttons');
+  assert.equal(
+    (match[0].match(/data-req-sort=/g) || []).length,
+    0,
+    '#req-sort-bar must not contain 5 static sort buttons'
+  );
   assert.match(tpl, /端到端速度/);
 });
 
@@ -384,24 +489,31 @@ test('Regression #1: meter-accounts.js restores preview_tools and non-active Clo
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-wiring-p1-'));
   try {
     const storePath = path.join(tmpDir, 'accounts_v1.json');
-    fs.writeFileSync(storePath, JSON.stringify({
-      version: 1,
-      activeAccountEmail: 'active@example.com',
-      accounts: {
-        'active@example.com': {
-          email: 'active@example.com',
-          name: 'Active',
-          accountScopeKey: accounts.buildAccountScopeKey('active@example.com'),
-          credential: {}
+    fs.writeFileSync(
+      storePath,
+      JSON.stringify(
+        {
+          version: 1,
+          activeAccountEmail: 'active@example.com',
+          accounts: {
+            'active@example.com': {
+              email: 'active@example.com',
+              name: 'Active',
+              accountScopeKey: accounts.buildAccountScopeKey('active@example.com'),
+              credential: {}
+            },
+            'other@example.com': {
+              email: 'other@example.com',
+              name: 'Other',
+              accountScopeKey: accounts.buildAccountScopeKey('other@example.com'),
+              credential: {}
+            }
+          }
         },
-        'other@example.com': {
-          email: 'other@example.com',
-          name: 'Other',
-          accountScopeKey: accounts.buildAccountScopeKey('other@example.com'),
-          credential: {}
-        }
-      }
-    }, null, 2));
+        null,
+        2
+      )
+    );
 
     let remoteCalled = false;
     const mgr = accounts.createAccountsManager({
@@ -412,12 +524,12 @@ test('Regression #1: meter-accounts.js restores preview_tools and non-active Clo
       }
     });
 
-    const previewRes = await accounts.dispatchAccountsAction(
-      mgr,
-      { action: 'preview_tools' },
-      {}
+    const previewRes = await accounts.dispatchAccountsAction(mgr, { action: 'preview_tools' }, {});
+    assert.notEqual(
+      previewRes.reason,
+      'cross_tool_credential_import_disabled',
+      '回归 #1 严禁拦截 preview_tools'
     );
-    assert.notEqual(previewRes.reason, 'cross_tool_credential_import_disabled', '回归 #1 严禁拦截 preview_tools');
 
     const nonActiveVerify = await accounts.dispatchAccountsAction(
       mgr,
@@ -426,11 +538,22 @@ test('Regression #1: meter-accounts.js restores preview_tools and non-active Clo
         fetchActiveHostSnapshot: async () => ({
           ok: true,
           fetchedAtMs: Date.now(),
-          snapshot: { pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.9 }] }] }
+          snapshot: {
+            pools: [
+              {
+                poolKey: 'shared_gemini_main',
+                buckets: [{ windowKey: '5h', remainingFraction: 0.9 }]
+              }
+            ]
+          }
         })
       }
     );
-    assert.notEqual(nonActiveVerify.reason, 'cloudcode_direct_disabled', '回归 #1 严禁以 cloudcode_direct_disabled 拦截非活跃账号刷新');
+    assert.notEqual(
+      nonActiveVerify.reason,
+      'cloudcode_direct_disabled',
+      '回归 #1 严禁以 cloudcode_direct_disabled 拦截非活跃账号刷新'
+    );
 
     const activeVerify = await accounts.dispatchAccountsAction(
       mgr,
@@ -442,7 +565,14 @@ test('Regression #1: meter-accounts.js restores preview_tools and non-active Clo
           accountScopeKey: accounts.buildAccountScopeKey('active@example.com'),
           identityVerified: true,
           fetchedAtMs: Date.now(),
-          snapshot: { pools: [{ poolKey: 'shared_gemini_main', buckets: [{ windowKey: '5h', remainingFraction: 0.9 }] }] }
+          snapshot: {
+            pools: [
+              {
+                poolKey: 'shared_gemini_main',
+                buckets: [{ windowKey: '5h', remainingFraction: 0.9 }]
+              }
+            ]
+          }
         })
       }
     );
@@ -458,7 +588,10 @@ test('P2(1) native_guide overlay re-verify callback reuses runVerifyActiveAccoun
   const mainJs = readUtf8('src/renderer/main.js');
   assert.match(mainJs, /const runVerifyActiveAccount = \(\) => \{/);
   const matches = mainJs.match(/onVerify:\s*runVerifyActiveAccount/g) || [];
-  assert.ok(matches.length >= 2, 'Both initial and retry native_guide overlays must bind onVerify: runVerifyActiveAccount');
+  assert.ok(
+    matches.length >= 2,
+    'Both initial and retry native_guide overlays must bind onVerify: runVerifyActiveAccount'
+  );
 });
 
 test('Issue #153（PR #157）四视角横条采用零位移覆盖层：不改宿主会话区 flex 结构，输入框与原生概览菜单不被挤压或遮挡', () => {
@@ -466,7 +599,10 @@ test('Issue #153（PR #157）四视角横条采用零位移覆盖层：不改宿
 
   assert.ok(mainJs.includes("root.setAttribute('data-om-session-views-root', 'true');"));
   assert.ok(mainJs.includes('[data-om-session-views-root="true"]'));
-  assert.ok(!mainJs.includes("anchor.parent.setAttribute?.('data-om-session-views-host', 'true')"), '不再把宿主会话容器改成 flex 宿主');
+  assert.ok(
+    !mainJs.includes("anchor.parent.setAttribute?.('data-om-session-views-host', 'true')"),
+    '不再把宿主会话容器改成 flex 宿主'
+  );
 });
 test('Issues #151/#152 regression wiring in renderer, collector, and i18n', () => {
   const mainJs = readUtf8('src/renderer/main.js');
@@ -487,7 +623,10 @@ test('Issues #151/#152 regression wiring in renderer, collector, and i18n', () =
   assert.match(mainJs, /scheduleQuotaPostTurnRefresh\(finishNowMs\)/);
   assert.match(mainJs, /renderTurnFooterStats\(\)/);
 
-  assert.match(mainJs, /enhSyncState === 'client_updated_mismatch'\s*\|\|\s*enhSummary\?\.clientUpdatedSinceSave/);
+  assert.match(
+    mainJs,
+    /enhSyncState === 'client_updated_mismatch'\s*\|\|\s*enhSummary\?\.clientUpdatedSinceSave/
+  );
   assert.match(mainJs, /enhanceChineseTitle:\s*enhTitleSwitchFb/);
   for (const key of [
     'ns.enhanceTitle.statePendingApply',
@@ -511,13 +650,19 @@ test('双轨手动刷新动画接线：退零 180ms / 空槽 60ms / 回长 420ms
   }
   assert.match(mainJs, /if \(refreshFeedbackInFlight\) return false;/);
   assert.match(mainJs, /cancelTrackRefreshAnimation\(\);\s*applyRefreshFeedbackState\('idle'\);/);
-  assert.match(mainJs, /const animateTrack = Boolean\(el\('ctx-main-track'\)\) && !isReducedMotionPreferred\(\);/);
+  assert.match(
+    mainJs,
+    /const animateTrack = Boolean\(el\('ctx-main-track'\)\) && !isReducedMotionPreferred\(\);/
+  );
   assert.match(css, /prefers-reduced-motion: reduce\)\s*\{\s*\.ctx-main-track\[data-track-phase\]/);
   const trackAnimStart = css.indexOf('.ctx-main-track[data-track-phase] > .key-bar-fill,');
   const trackAnimEnd = css.indexOf('@keyframes agRefreshSpin', trackAnimStart);
   assert.ok(trackAnimStart > 0 && trackAnimEnd > trackAnimStart);
   assert.doesNotMatch(css.slice(trackAnimStart, trackAnimEnd), /\bwidth\s*:/);
-  assert.doesNotMatch(mainJs, /scheduleRefreshTerminal\('done'\);\s*triggerOverviewTrackShimmer\(\);/);
+  assert.doesNotMatch(
+    mainJs,
+    /scheduleRefreshTerminal\('done'\);\s*triggerOverviewTrackShimmer\(\);/
+  );
 });
 
 test('主题：设置页提供太阳/月亮切换（按当前生效明暗切换，减少动态效果不生成粒子），与三态分段控件共用同一个 setPluginThemeMode', () => {
@@ -525,30 +670,68 @@ test('主题：设置页提供太阳/月亮切换（按当前生效明暗切换�
   const html = ui.buildNativeSettingsPageHtml();
   assert.match(html, /id="ag-ns-theme-orb"[^>]*data-ag-ns-action="toggleThemeOrb"/);
   assert.match(html, /aria-pressed="false"/);
-  assert.ok(html.includes('ag-ns-theme-orb-sun') && html.includes('ag-ns-theme-orb-moon') && html.includes('ag-ns-theme-particles'));
+  assert.ok(
+    html.includes('ag-ns-theme-orb-sun') &&
+      html.includes('ag-ns-theme-orb-moon') &&
+      html.includes('ag-ns-theme-particles')
+  );
   assert.match(html, /data-ag-ns-seg="themeMode"/, '三态分段控件仍保留（跟随宿主/浅色/深色）');
   const uiSrc = readUtf8('src/renderer/context-settings-ui.js');
-  assert.match(uiSrc, /settings\.activeTheme === 'dark' \? 'dark' : 'light'/, '展示的是当前真实生效的明暗');
-  assert.match(uiSrc, /prefers-reduced-motion: reduce\)'\)\.matches\) return 0/, '减少动态效果时不生成粒子');
+  assert.match(
+    uiSrc,
+    /settings\.activeTheme === 'dark' \? 'dark' : 'light'/,
+    '展示的是当前真实生效的明暗'
+  );
+  assert.match(
+    uiSrc,
+    /prefers-reduced-motion: reduce\)'\)\.matches\) return 0/,
+    '减少动态效果时不生成粒子'
+  );
   const mainSrc = readUtf8('src/renderer/main.js');
   assert.match(mainSrc, /actionName === 'toggleThemeOrb'/);
-  assert.match(mainSrc, /setPluginThemeMode\(effectiveNow === 'dark' \? 'light' : 'dark', \{ persist: true, syncHost: true, source: 'themeOrb' \}\)/);
+  assert.match(
+    mainSrc,
+    /setPluginThemeMode\(effectiveNow === 'dark' \? 'light' : 'dark', \{ persist: true, syncHost: true, source: 'themeOrb' \}\)/
+  );
 });
 
 test('编队标签：只接同会话的官方 Swarm，不先渲染自制 Fleet，不延时 90ms；换会话/卸载/回到对话都清理旧挂载与重试', () => {
   const src = readUtf8('src/renderer/main.js');
-  assert.doesNotMatch(src, /setTimeout\(\(\) => \{ try \{ tryMountNativeSwarmView\(\); \} catch \{ \} \}, 90\)/, '不得再延时 90ms 才挂原生 Swarm');
-  assert.match(src, /if \(tabKey === 'collab'\) return null;/, 'renderSessionViewPane 对编队永远不渲染自制 Fleet');
-  assert.match(src, /startNativeSwarmMountAttempts\(\);\s*\n\s*\} else \{\s*\n\s*cancelNativeSwarmMountAttempts\(\);\s*\n\s*renderSessionViewPane\(nextTab/);
+  assert.doesNotMatch(
+    src,
+    /setTimeout\(\(\) => \{ try \{ tryMountNativeSwarmView\(\); \} catch \{ \} \}, 90\)/,
+    '不得再延时 90ms 才挂原生 Swarm'
+  );
+  assert.match(
+    src,
+    /if \(tabKey === 'collab'\) return null;/,
+    'renderSessionViewPane 对编队永远不渲染自制 Fleet'
+  );
+  assert.match(
+    src,
+    /startNativeSwarmMountAttempts\(\);\s*\n\s*\} else \{\s*\n\s*cancelNativeSwarmMountAttempts\(\);\s*\n\s*renderSessionViewPane\(nextTab/
+  );
   assert.match(src, /swarmMountAttemptTimers\.push\(tm\);\s*\};\s*attempt\(0\);/);
   assert.match(src, /data-om-swarm-state/);
   for (const fn of ['resetSessionViewsForConversationSwitch', 'unmountSessionFourViews']) {
     const i = src.indexOf(`function ${fn}(`);
     const body = src.slice(i, i + 400);
-    assert.ok(/cancelNativeSwarmMountAttempts\(\);\s*\n\s*try \{ restoreNativeSwarmView\(\); \} catch \{ \}/.test(body), `${fn} 必须取消重试并恢复原生 Swarm`);
+    assert.ok(
+      /cancelNativeSwarmMountAttempts\(\);\s*\n\s*try \{ restoreNativeSwarmView\(\); \} catch \{ \}/.test(
+        body
+      ),
+      `${fn} 必须取消重试并恢复原生 Swarm`
+    );
   }
-  assert.match(src, /nativeSwarmMount\.convId !== currentSwarmConversationId\(\)/, '挂载前必须丢弃不属于当前会话的旧 iframe');
-  const chat = src.slice(src.indexOf("if (nextTab === 'chat') {"), src.indexOf("if (nextTab === 'chat') {") + 200);
+  assert.match(
+    src,
+    /nativeSwarmMount\.convId !== currentSwarmConversationId\(\)/,
+    '挂载前必须丢弃不属于当前会话的旧 iframe'
+  );
+  const chat = src.slice(
+    src.indexOf("if (nextTab === 'chat') {"),
+    src.indexOf("if (nextTab === 'chat') {") + 200
+  );
   assert.match(chat, /cancelNativeSwarmMountAttempts\(\);/);
 });
 
@@ -572,18 +755,33 @@ test('四视角层级：横条独立根恒在上方；舞台只在「非对话�
   const syncAt = src.indexOf('function syncSessionViewsOverlayStacking(hostElevated)');
   assert.ok(syncAt > 0);
   const syncBody = src.slice(syncAt, syncAt + 1400);
-  assert.match(syncBody, /const lower = sessionViewsHostElevated && activeSessionViewTab !== 'chat';/);
-  assert.match(syncBody, /root\.style\.zIndex = String\(lower \? CONTEXT_PANEL_STACK_LEVEL - 1 : CONTEXT_PANEL_STACK_LEVEL \+ 1\);/);
+  assert.match(
+    syncBody,
+    /const lower = sessionViewsHostElevated && activeSessionViewTab !== 'chat';/
+  );
+  assert.match(
+    syncBody,
+    /root\.style\.zIndex = String\(lower \? CONTEXT_PANEL_STACK_LEVEL - 1 : CONTEXT_PANEL_STACK_LEVEL \+ 1\);/
+  );
   assert.match(syncBody, /setSessionStageBackgroundYield\(lower && /);
   assert.match(syncBody, /tabsRoot\.style\.zIndex = String\(CONTEXT_PANEL_STACK_LEVEL \+ 1\);/);
   assert.match(src, /root\.setAttribute\('data-om-session-tabs-root', 'true'\);/);
   assert.match(src, /tabsRoot\.appendChild\(bar\);/);
   const elevAt = src.indexOf('function syncHostStackingElevation(elevate)');
-  assert.match(src.slice(elevAt, elevAt + 700), /syncSessionViewsOverlayStacking\(Boolean\(elevate\)\);/);
+  assert.match(
+    src.slice(elevAt, elevAt + 700),
+    /syncSessionViewsOverlayStacking\(Boolean\(elevate\)\);/
+  );
   const switchAt = src.indexOf('function switchSessionViewTab(nextTabRaw');
-  assert.match(src.slice(switchAt, src.indexOf('return getSessionFourViewsState();\n  }',switchAt)), /activeSessionViewTab = nextTab;\s*syncSessionTabsUiSelection\(\);\s*syncSessionViewsOverlayStacking\(\);/);
+  assert.match(
+    src.slice(switchAt, src.indexOf('return getSessionFourViewsState();\n  }', switchAt)),
+    /activeSessionViewTab = nextTab;\s*syncSessionTabsUiSelection\(\);\s*syncSessionViewsOverlayStacking\(\);/
+  );
   assert.match(src, /stageYieldBgNodes\.clear\(\);/);
-  assert.match(src, /if \(pillRect && pillRect\.width > 0 && pillRect\.height > 0 && !\(isPickerMenu && openAbove\) && !ringHoverMenu\) \{[\s\S]{0,260}if \(overlapsHorizontally && top < pillRect\.bottom \+ 4\) \{/);
+  assert.match(
+    src,
+    /if \(pillRect && pillRect\.width > 0 && pillRect\.height > 0 && !\(isPickerMenu && openAbove\) && !ringHoverMenu\) \{[\s\S]{0,260}if \(overlapsHorizontally && top < pillRect\.bottom \+ 4\) \{/
+  );
   assert.match(src, /const composerRect = resolveCsbComposerRect\(anchor\);/);
   assert.match(src, /const bottomY = Math\.max\(8, screenH - avoidTop \+ 8\);/);
 });
@@ -593,10 +791,16 @@ test('状态栏额度浮卡：Gemini 模型池 / Claude\/GPT 两组，每组 7D�
   const tpl = readUtf8('src/renderer/template.html');
   const i18n = readUtf8('src/renderer/i18n.js');
   assert.match(tpl, /id="csb-card-quota-grid"/);
-  assert.doesNotMatch(tpl, /csb-card-quota-main|csb-card-quota-others|quotaPoolMain|quotaPoolOthers/);
+  assert.doesNotMatch(
+    tpl,
+    /csb-card-quota-main|csb-card-quota-others|quotaPoolMain|quotaPoolOthers/
+  );
   assert.match(i18n, /'composer\.card\.quotaPoolGemini': \{ 'zh-CN': 'Gemini 模型池'/);
   assert.match(i18n, /'composer\.card\.quotaPoolThirdParty': \{ 'zh-CN': 'Claude\/GPT'/);
-  assert.match(src, /for \(const \[winLabel, bucket\] of \[\['7D', pair\.bucket7d\], \['5H', pair\.bucket5h\]\]\)/);
+  assert.match(
+    src,
+    /for \(const \[winLabel, bucket\] of \[\['7D', pair\.bucket7d\], \['5H', pair\.bucket5h\]\]\)/
+  );
   assert.match(src, /t\('composer\.card\.quotaResetUnknown'\)/);
 });
 
@@ -614,18 +818,42 @@ test('逐轮「打开上下文侧栏」：统计之后、原生复制之前；�
   const tpl = readUtf8('src/renderer/template.html');
   assert.doesNotMatch(tpl, /id="btn-open-context-details"/);
   assert.doesNotMatch(src, /el\('btn-open-context-details'\)/);
-  assert.match(src, /if \(badge\.nextElementSibling !== btn\) badge\.after \? badge\.after\(btn\) : row\.insertBefore\(btn, badge\.nextSibling\);/);
-  assert.match(src, /row\.querySelector\?\.\('button\.agy-button-icon:not\(\[data-ag-turn-ctx-btn\]\)'\)/);
+  assert.match(
+    src,
+    /if \(badge\.nextElementSibling !== btn\) badge\.after \? badge\.after\(btn\) : row\.insertBefore\(btn, badge\.nextSibling\);/
+  );
+  assert.match(
+    src,
+    /row\.querySelector\?\.\('button\.agy-button-icon:not\(\[data-ag-turn-ctx-btn\]\)'\)/
+  );
   assert.match(src, /const btn = ev\.target\?\.closest\?\.\('\[data-ag-turn-ctx-btn\]'\);/);
-  assert.match(src, /toggleContextSidebarForTurn\(btn\.getAttribute\('data-ag-pane-session-id'\) \|\| ''\)/);
-  assert.match(src, /if \(isContextSidebarShowingSession\(sessionId\)\) return closeContextSidebarFromTurn\(\);/);
+  assert.match(
+    src,
+    /toggleContextSidebarForTurn\(btn\.getAttribute\('data-ag-pane-session-id'\) \|\| ''\)/
+  );
+  assert.match(
+    src,
+    /if \(isContextSidebarShowingSession\(sessionId\)\) return closeContextSidebarFromTurn\(\);/
+  );
   assert.match(src, /return Boolean\(state\.route && sameRouteId\(state\.route, sessionId\)\);/);
-  assert.match(src, /const toggleBtn = findHostSidePanelToggleButton\(null, \{ wantOpen: false \}\);/);
-  assert.match(src, /const label = isOn \? t\('turnFooter\.closeSidebar'\) : t\('turnFooter\.openSidebar'\);/);
-  assert.match(src, /activeDisposers\.add\(\(\) => document\.removeEventListener\?\.\('click', onClick, true\)\);/);
+  assert.match(
+    src,
+    /const toggleBtn = findHostSidePanelToggleButton\(null, \{ wantOpen: false \}\);/
+  );
+  assert.match(
+    src,
+    /const label = isOn \? t\('turnFooter\.closeSidebar'\) : t\('turnFooter\.openSidebar'\);/
+  );
+  assert.match(
+    src,
+    /activeDisposers\.add\(\(\) => document\.removeEventListener\?\.\('click', onClick, true\)\);/
+  );
   const atTurn = src.indexOf('async function openContextSidebarForTurn(sessionId)');
   assert.ok(atTurn > 0);
-  assert.match(src.slice(atTurn, atTurn + 220), /return openModeAwareContextInRightPane\(sessionId\);/);
+  assert.match(
+    src.slice(atTurn, atTurn + 220),
+    /return openModeAwareContextInRightPane\(sessionId\);/
+  );
   const atMode = src.indexOf('async function openModeAwareContextInRightPane(sessionId = null)');
   assert.ok(atMode > 0);
   const body = src.slice(atMode, atTurn);
@@ -634,16 +862,24 @@ test('逐轮「打开上下文侧栏」：统计之后、原生复制之前；�
   assert.match(body, /switchContextTab\('session'\)/);
   assert.match(body, /showPanel\('context'(?:,\s*\{[^}]*\})?\)/);
   assert.match(body, /panel\.focus\?\.\(\{ preventScroll: true \}\)/);
-  assert.match(src, /document\.querySelectorAll\('\[data-ag-turn-ctx-btn\]'\)\.forEach\(n => n\.remove\?\.\(\)\);/);
+  assert.match(
+    src,
+    /document\.querySelectorAll\('\[data-ag-turn-ctx-btn\]'\)\.forEach\(n => n\.remove\?\.\(\)\);/
+  );
 });
 
 test('缓存副轨只有一个写入者：底栏不再写 key-seg-*，面板以同请求实报输入为分母，无样本时显示未知', () => {
   const src = readUtf8('src/renderer/main.js');
   assert.doesNotMatch(src, /applySegmentBar\(el\('key-seg-fresh'\)/);
-  assert.match(src, /applySegmentBar\(el\('tfl-seg-fresh'\), el\('tfl-seg-write'\), el\('tfl-seg-read'\), el\('tfl-seg-bar'\), el\('tfl-seg-legend'\)\);/);
+  assert.match(
+    src,
+    /applySegmentBar\(el\('tfl-seg-fresh'\), el\('tfl-seg-write'\), el\('tfl-seg-read'\), el\('tfl-seg-bar'\), el\('tfl-seg-legend'\)\);/
+  );
   assert.match(src, /keySegTrack\.setAttribute\('data-seg-writer', 'session-bento'\);/);
   assert.match(src, /sp\.textContent = t\('session\.dual\.cacheUnknown'\);/);
-  const widthWrites = src.match(/el\('key-seg-(fresh|cache-write|cache-read)'\)\.style\.width = `\$\{struct\./g) || [];
+  const widthWrites =
+    src.match(/el\('key-seg-(fresh|cache-write|cache-read)'\)\.style\.width = `\$\{struct\./g) ||
+    [];
   assert.equal(widthWrites.length, 3);
 });
 
@@ -653,15 +889,37 @@ test('个人用量页「缓存记录」子页：使用独立 createRequestsTable
   const tableMod = readUtf8('src/renderer/requests-table.js');
   assert.match(src, /function mountProfileRequestsTable\(containerEl, opts = \{\}\)/);
   assert.match(src, /const REQ_LIVE_MIRROR_MAX_ROWS = 300;/);
-  assert.equal(/function mountRequestsLiveMirror/.test(src), false, '不得保留旧版 cloneNode DOM 镜像函数');
+  assert.equal(
+    /function mountRequestsLiveMirror/.test(src),
+    false,
+    '不得保留旧版 cloneNode DOM 镜像函数'
+  );
   assert.match(src, /mod\.createRequestsTable\(containerEl,/);
-  assert.match(src, /mountCacheRecords: \(containerEl, opts = \{\}\) => mountProfileRequestsTable\(containerEl,/);
-  assert.match(src, /for \(const holder of reqTableInstances\) \{\s*try \{ holder\.update\(\{ force: false \}\); \} catch \{ \}/);
-  assert.match(views, /(?:for \(const sk of \['tokens', 'models', 'cost', 'requests', 'cache', 'plan'(?:,\s*\.\.\.\(billingCenter \? \['usage-billing'\] : \[\]\))?\]\)|const subtabOrder = \['tokens', 'models', 'cost', 'requests', 'cache', 'plan',\s*\.\.\.\(hasBillingTab \? \['usage-billing'\] : \[\]\)\];[\s\S]{0,160}for \(const sk of subtabOrder\))/);
+  assert.match(
+    src,
+    /mountCacheRecords: \(containerEl, opts = \{\}\) => mountProfileRequestsTable\(containerEl,/
+  );
+  assert.match(
+    src,
+    /for \(const holder of reqTableInstances\) \{\s*try \{ holder\.update\(\{ force: false \}\); \} catch \{ \}/
+  );
+  assert.match(
+    views,
+    /(?:for \(const sk of \['tokens', 'models', 'cost', 'requests', 'cache', 'plan'(?:,\s*\.\.\.\(billingCenter \? \['usage-billing'\] : \[\]\))?\]\)|const subtabOrder = \['tokens', 'models', 'cost', 'requests', 'cache', 'plan',\s*\.\.\.\(hasBillingTab \? \['usage-billing'\] : \[\]\)\];[\s\S]{0,160}for \(const sk of subtabOrder\))/
+  );
   assert.match(views, /if \(section === 'cache'\) profileSubtab = 'cache';/);
-  assert.match(views, /profileCacheRecordsCtrl = typeof deps\.mountCacheRecords === 'function'\s*\? deps\.mountCacheRecords\(mountEl,/);
-  assert.match(views, /(?:if \(existingCacheMount\)|profileCacheRecordsCtrl\.update\(\{\s*source:\s*profileSourceFilter)/);
-  assert.match(views, /function closeProfileHome\(opts = \{\}\) \{\s*(?:billingMount\?\.destroy\(\);\s*billingMount = null;\s*)?destroyProfileCacheRecords\(\);/);
+  assert.match(
+    views,
+    /profileCacheRecordsCtrl = typeof deps\.mountCacheRecords === 'function'\s*\? deps\.mountCacheRecords\(mountEl,/
+  );
+  assert.match(
+    views,
+    /(?:if \(existingCacheMount\)|profileCacheRecordsCtrl\.update\(\{\s*source:\s*profileSourceFilter)/
+  );
+  assert.match(
+    views,
+    /function closeProfileHome\(opts = \{\}\) \{\s*(?:billingMount\?\.destroy\(\);\s*billingMount = null;\s*)?destroyProfileCacheRecords\(\);/
+  );
   assert.match(views, /cache: '缓存记录'/);
   assert.match(tableMod, /function createRequestsTable\(container, options = \{\}\)/);
 });
@@ -675,23 +933,47 @@ test('菜单行三态主题：浅色 · 跟随系统 · 深色；跟随系统直
   assert.match(main, /\/\* @INSERT_THEME_TRI_SWITCH_MODULE \*\//);
   assert.match(main, /onSelect: \(mode\) => runMenuThemeSceneTransition\(mode\),/);
   assert.match(main, /onDragProgress: \(p, mode\) => previewMenuThemeWash\(p, mode\),/);
-  assert.match(main, /return setPluginThemeMode\(mode, \{ persist: true, syncHost: true, hostFollowSystem: mode === 'auto', source: 'menubar' \}\);/);
+  assert.match(
+    main,
+    /return setPluginThemeMode\(mode, \{ persist: true, syncHost: true, hostFollowSystem: mode === 'auto', source: 'menubar' \}\);/
+  );
 
-  assert.ok(!main.includes('document.startViewTransition('), '菜单行换肤不得再用 View Transition 冻结整页');
-  assert.ok(main.includes('prewarmTargetThemeTokensInMemory?.(targetEff)'), '点击换肤 t=0ms 应仅内存预热目标极性令牌');
-  assert.ok(main.includes('commitPluginThemeAtomically({ targetMode: mode, targetEff })'), '宿主翻色后应执行单次原子提交');
-  assert.match(main, /const hostFlipPromise = waitHostFlip\(\);[\s\S]{0,180}const applyTask = Promise\.resolve\(\)\s*\.then\(\(\) => applyMenuThemeMode\(mode\)\)[\s\S]{0,420}await hostFlipPromise;/);
-  assert.ok(colors.includes("if (opts.hostFollowSystem !== true && lastAppliedHostThemeMode && currentHostMode === lastAppliedHostThemeMode"));
+  assert.ok(
+    !main.includes('document.startViewTransition('),
+    '菜单行换肤不得再用 View Transition 冻结整页'
+  );
+  assert.ok(
+    main.includes('prewarmTargetThemeTokensInMemory?.(targetEff)'),
+    '点击换肤 t=0ms 应仅内存预热目标极性令牌'
+  );
+  assert.ok(
+    main.includes('commitPluginThemeAtomically({ targetMode: mode, targetEff })'),
+    '宿主翻色后应执行单次原子提交'
+  );
+  assert.match(
+    main,
+    /const hostFlipPromise = waitHostFlip\(\);[\s\S]{0,180}const applyTask = Promise\.resolve\(\)\s*\.then\(\(\) => applyMenuThemeMode\(mode\)\)[\s\S]{0,420}await hostFlipPromise;/
+  );
+  assert.ok(
+    colors.includes(
+      'if (opts.hostFollowSystem !== true && lastAppliedHostThemeMode && currentHostMode === lastAppliedHostThemeMode'
+    )
+  );
   assert.ok(!mod.includes('rawT >= 0.5 && s.pending'), '换肤不再等到滑块中点');
   assert.ok(!mod.includes('ctx.shadowBlur'), '粒子光晕不再逐点 shadowBlur');
   assert.match(mod, /const result = opts\.onSelect\?\.\(mode\);|opts\.onSelect\?\.\(mode\)/);
   assert.match(colors, /if \(opts\.hostFollowSystem === true && finalHostMode !== 'auto'\) \{/);
   assert.match(colors, /invokeHostThemeBridge\(\{ action: 'set', mode: 'auto' \}\)/);
   assert.ok(mod.includes('const STOPS = { dark: 0, auto: 0.5, light: 1 };'));
-  for (const fn of ['function generateMoonPoints()', 'function generateSunPoints()', 'function generateMonitorPoints()']) {
+  for (const fn of [
+    'function generateMoonPoints()',
+    'function generateSunPoints()',
+    'function generateMonitorPoints()'
+  ]) {
     assert.ok(mod.includes(fn), fn);
   }
-  for (const layer of ['.bloom {', '.halo {', '.crisp {', '@keyframes agTriGlowSpin']) assert.ok(mod.includes(layer), layer);
+  for (const layer of ['.bloom {', '.halo {', '.crisp {', '@keyframes agTriGlowSpin'])
+    assert.ok(mod.includes(layer), layer);
   assert.ok(mod.includes('ctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.55)'), '圆角方块点阵');
   assert.ok(mod.includes('const buckets = new Map();'), '同透明度点合批填充');
   assert.ok(mod.includes("choose(ratio < 1 / 3 ? 'dark' : (ratio > 2 / 3 ? 'light' : 'auto'));"));
@@ -705,11 +987,24 @@ test('菜单行三态主题：浅色 · 跟随系统 · 深色；跟随系统直
 test('顺滑布尔开关：所有布尔开关使用 180ms 无回弹曲线与精确滑块位移；模块管理勾选后延迟重绘让过渡播完', () => {
   const css = readUtf8('src/renderer/styles.css');
   const grid = readUtf8('src/renderer/dashboard-grid.js');
-  assert.ok(css.includes('transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);'), '无回弹顺滑 180ms 过渡曲线');
-  assert.ok(css.includes('width: 18px;') && css.includes('transform: translate3d(18px, 0, 0);'), '.ctx-toggle 顺滑滑块位移');
-  assert.ok(css.includes('inline-size: 15px;') && css.includes('transform: translate3d(15px, 0, 0);'), 'checkbox 开关顺滑滑块位移');
+  assert.ok(
+    css.includes('transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);'),
+    '无回弹顺滑 180ms 过渡曲线'
+  );
+  assert.ok(
+    css.includes('width: 18px;') && css.includes('transform: translate3d(18px, 0, 0);'),
+    '.ctx-toggle 顺滑滑块位移'
+  );
+  assert.ok(
+    css.includes('inline-size: 15px;') && css.includes('transform: translate3d(15px, 0, 0);'),
+    'checkbox 开关顺滑滑块位移'
+  );
   assert.ok(!css.includes('#btn-open-context-details'), '已删除按钮的残留样式要清理');
-  assert.ok(grid.includes("toggleCockpitWidgetVisibility(w.id, Boolean(chk.checked), { deferManagerRender: true });"));
+  assert.ok(
+    grid.includes(
+      'toggleCockpitWidgetVisibility(w.id, Boolean(chk.checked), { deferManagerRender: true });'
+    )
+  );
   assert.ok(grid.includes('applyCockpitLayoutToDom({ renderManager: false });'));
 });
 
@@ -719,10 +1014,30 @@ test('并排窄栏顶栏回归：合并后的顶栏为宿主右上角原生按�
   const fitStart = mainSrc.indexOf('function syncAuxHeaderFit(bar)');
   assert.ok(fitStart > 0, '必须存在顶栏适配函数');
   const fitSrc = mainSrc.slice(fitStart, fitStart + 4200);
-  assert.doesNotMatch(fitSrc, /document\.elementFromPoint/, '已废除 elementFromPoint 盲扫，避免大宽屏右侧留白空洞');
-  assert.match(fitSrc, /measureHostTopRightButtonOverlap\(r\)/, '必须通过精确几何相交测算宿主右上角原生按钮');
+  assert.doesNotMatch(
+    fitSrc,
+    /document\.elementFromPoint/,
+    '已废除 elementFromPoint 盲扫，避免大宽屏右侧留白空洞'
+  );
+  assert.match(
+    fitSrc,
+    /measureHostTopRightButtonOverlap\(r\)/,
+    '必须通过精确几何相交测算宿主右上角原生按钮'
+  );
   assert.match(fitSrc, /bar\.style\.paddingRight = /, '必须为宿主控件预留右侧空间');
-  assert.match(fitSrc, /setAttribute\('data-aux-bar-density', density\)/, '必须按可用宽度三档压缩单排顶栏密度');
-  assert.match(mainSrc, /if \(panel\.getAttribute\('data-header-merged'\) !== 'true'\) panel\.setAttribute\('data-header-merged', 'true'\);[\s\S]{0,600}syncAuxHeaderFit\(bar\);/, '每次合并同步都需重新适配');
-  assert.match(css, /\.dock-aux-context-bar\[data-aux-bar-density="tight"\]/, '单排顶栏必须具备紧缩档样式适配窄栏');
+  assert.match(
+    fitSrc,
+    /setAttribute\('data-aux-bar-density', density\)/,
+    '必须按可用宽度三档压缩单排顶栏密度'
+  );
+  assert.match(
+    mainSrc,
+    /if \(panel\.getAttribute\('data-header-merged'\) !== 'true'\) panel\.setAttribute\('data-header-merged', 'true'\);[\s\S]{0,600}syncAuxHeaderFit\(bar\);/,
+    '每次合并同步都需重新适配'
+  );
+  assert.match(
+    css,
+    /\.dock-aux-context-bar\[data-aux-bar-density="tight"\]/,
+    '单排顶栏必须具备紧缩档样式适配窄栏'
+  );
 });

@@ -39,17 +39,33 @@ function loadI18nRuntime() {
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const bundles = {};
-  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     bundles[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
   }
   const ctx = vm.createContext({
-    console, Intl, URL, Date, Math, JSON, Object, Array, Map, Set, RegExp, String, Number, Boolean
+    console,
+    Intl,
+    URL,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    Map,
+    Set,
+    RegExp,
+    String,
+    Number,
+    Boolean
   });
   ctx.globalThis = ctx;
   ctx.window = ctx;
   vm.runInContext(
-    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles))
-      + '\nglobalThis.__tForLang = tForLang;\nglobalThis.__PANEL_I18N = PANEL_I18N;',
+    i18nSrc.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(bundles)) +
+      '\nglobalThis.__tForLang = tForLang;\nglobalThis.__PANEL_I18N = PANEL_I18N;',
     ctx
   );
   return {
@@ -69,8 +85,12 @@ function createMiniDom(htmlText) {
   const win = {
     localStorage: {
       getItem: (k) => (storageMap.has(String(k)) ? storageMap.get(String(k)) : null),
-      setItem: (k, v) => { storageMap.set(String(k), String(v)); },
-      removeItem: (k) => { storageMap.delete(String(k)); }
+      setItem: (k, v) => {
+        storageMap.set(String(k), String(v));
+      },
+      removeItem: (k) => {
+        storageMap.delete(String(k));
+      }
     },
     CustomEvent: class CustomEvent {
       constructor(type, init = {}) {
@@ -102,7 +122,9 @@ function createMiniDom(htmlText) {
     elementsById: new Map(),
     body: null,
     documentElement: null,
-    get activeElement() { return focusedEl; },
+    get activeElement() {
+      return focusedEl;
+    },
     createElement(tag) {
       return createElementImpl(tag);
     },
@@ -138,7 +160,10 @@ function createMiniDom(htmlText) {
   }
 
   function matchesSelectorList(node, selector) {
-    const parts = String(selector || '').split(',').map((p) => p.trim()).filter(Boolean);
+    const parts = String(selector || '')
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean);
     return parts.some((part) => matchesSingleSelector(node, part));
   }
 
@@ -164,34 +189,56 @@ function createMiniDom(htmlText) {
       tabIndex: 0,
       files: [],
       style: {
-        setProperty(k, v) { this[String(k)] = String(v ?? ''); },
-        removeProperty(k) { delete this[String(k)]; }
+        setProperty(k, v) {
+          this[String(k)] = String(v ?? '');
+        },
+        removeProperty(k) {
+          delete this[String(k)];
+        }
       },
       dataset: datasetObj,
       isConnected: true,
       _textContent: '',
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         const prev = attrs.get('id');
         if (prev && doc.elementsById.get(prev) === el) doc.elementsById.delete(prev);
         attrs.set('id', String(v || ''));
         if (v) doc.elementsById.set(String(v), el);
       },
-      get className() { return Array.from(classes).join(' '); },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
       set className(v) {
         classes.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
       },
       classList: {
-        add(...cs) { cs.forEach((c) => classes.add(c)); },
-        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-        contains(c) { return classes.has(c); },
+        add(...cs) {
+          cs.forEach((c) => classes.add(c));
+        },
+        remove(...cs) {
+          cs.forEach((c) => classes.delete(c));
+        },
+        contains(c) {
+          return classes.has(c);
+        },
         toggle(c, force) {
           if (force === undefined) {
-            if (classes.has(c)) { classes.delete(c); return false; }
-            classes.add(c); return true;
+            if (classes.has(c)) {
+              classes.delete(c);
+              return false;
+            }
+            classes.add(c);
+            return true;
           }
-          if (force) classes.add(c); else classes.delete(c);
+          if (force) classes.add(c);
+          else classes.delete(c);
           return Boolean(force);
         }
       },
@@ -351,7 +398,19 @@ function createMiniDom(htmlText) {
   const root = doc.createElement('div');
   doc.body.appendChild(root);
 
-  const VOID_TAGS = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'line', 'polyline', 'rect', 'path', 'circle']);
+  const VOID_TAGS = new Set([
+    'input',
+    'br',
+    'hr',
+    'img',
+    'meta',
+    'link',
+    'line',
+    'polyline',
+    'rect',
+    'path',
+    'circle'
+  ]);
   const noComments = String(htmlText || '').replace(/<!--[\s\S]*?-->/g, '');
   const stack = [root];
   const tokenRe = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
@@ -381,7 +440,12 @@ function createMiniDom(htmlText) {
     let am;
     while ((am = attrRe.exec(rawAttrs)) !== null) {
       const aName = am[1];
-      const aVal = am[2] !== undefined ? decodeEntities(am[2]) : (am[3] !== undefined ? decodeEntities(am[3]) : '');
+      const aVal =
+        am[2] !== undefined
+          ? decodeEntities(am[2])
+          : am[3] !== undefined
+            ? decodeEntities(am[3])
+            : '';
       el.setAttribute(aName, aVal);
     }
     parent.appendChild(el);
@@ -394,28 +458,52 @@ function createMiniDom(htmlText) {
 test('modules-config: 回退版本与 package.json 一致且 geminiResetAnnouncementEnabled 默认严格关闭并做布尔校验', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const src = fs.readFileSync(path.join(ROOT, 'lib', 'modules-config.js'), 'utf8');
-  assert.ok(src.includes(`const FALLBACK_PROJECT_VERSION = '${pkg.version}';`), `expected FALLBACK_PROJECT_VERSION = '${pkg.version}'`);
-  assert.ok(src.includes(`const FALLBACK_DISPLAY_VERSION = '${pkg.displayVersion || pkg.version}';`), `expected FALLBACK_DISPLAY_VERSION = '${pkg.displayVersion || pkg.version}'`);
+  assert.ok(
+    src.includes(`const FALLBACK_PROJECT_VERSION = '${pkg.version}';`),
+    `expected FALLBACK_PROJECT_VERSION = '${pkg.version}'`
+  );
+  assert.ok(
+    src.includes(`const FALLBACK_DISPLAY_VERSION = '${pkg.displayVersion || pkg.version}';`),
+    `expected FALLBACK_DISPLAY_VERSION = '${pkg.displayVersion || pkg.version}'`
+  );
   assert.equal(modulesConfig.DEFAULT_CONFIG.modules.meter.geminiResetAnnouncementEnabled, false);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-w14-pro4-mc-'));
   try {
     const cfgPath = path.join(tmpDir, 'modules.json');
-    const loadedDefault = modulesConfig.loadModulesConfig({ configPath: cfgPath, persistDefaults: false, allowLegacyMigration: false });
+    const loadedDefault = modulesConfig.loadModulesConfig({
+      configPath: cfgPath,
+      persistDefaults: false,
+      allowLegacyMigration: false
+    });
     assert.equal(loadedDefault.modules.meter.geminiResetAnnouncementEnabled, false);
 
-    assert.equal(modulesConfig.validateModulesSchema({
-      modules: { meter: { enabled: true, geminiResetAnnouncementEnabled: 'yes' } }
-    }).ok, false);
-    assert.equal(modulesConfig.validateModulesSchema({
-      modules: { meter: { enabled: true, geminiResetAnnouncementEnabled: true } }
-    }).ok, true);
+    assert.equal(
+      modulesConfig.validateModulesSchema({
+        modules: { meter: { enabled: true, geminiResetAnnouncementEnabled: 'yes' } }
+      }).ok,
+      false
+    );
+    assert.equal(
+      modulesConfig.validateModulesSchema({
+        modules: { meter: { enabled: true, geminiResetAnnouncementEnabled: true } }
+      }).ok,
+      true
+    );
 
-    fs.writeFileSync(cfgPath, JSON.stringify({
-      schemaVersion: modulesConfig.SCHEMA_VERSION,
-      modules: { meter: { enabled: true, geminiResetAnnouncementEnabled: true } }
-    }), 'utf8');
-    const loadedOn = modulesConfig.loadModulesConfig({ configPath: cfgPath, bypassCache: true, allowLegacyMigration: false });
+    fs.writeFileSync(
+      cfgPath,
+      JSON.stringify({
+        schemaVersion: modulesConfig.SCHEMA_VERSION,
+        modules: { meter: { enabled: true, geminiResetAnnouncementEnabled: true } }
+      }),
+      'utf8'
+    );
+    const loadedOn = modulesConfig.loadModulesConfig({
+      configPath: cfgPath,
+      bypassCache: true,
+      allowLegacyMigration: false
+    });
     assert.equal(loadedOn.modules.meter.geminiResetAnnouncementEnabled, true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -425,7 +513,12 @@ test('modules-config: 回退版本与 package.json 一致且 geminiResetAnnounce
 test('Issue #551: 默认关闭零网络请求，开启后桥接优先与只读回退渲染公告、防 XSS 与非 https 拦截', async () => {
   settingsUi.resetGeminiResetAnnouncementStateForTest();
   const i18n = loadI18nRuntime();
-  const wrappedHtml = '<div id="ac-host">' + settingsUi.buildHostAccountsPageHtml() + '</div><div id="ns-host">' + settingsUi.buildNativeSettingsPageHtml() + '</div>';
+  const wrappedHtml =
+    '<div id="ac-host">' +
+    settingsUi.buildHostAccountsPageHtml() +
+    '</div><div id="ns-host">' +
+    settingsUi.buildNativeSettingsPageHtml() +
+    '</div>';
   const { root, doc, win } = createMiniDom(wrappedHtml);
   const acRoot = root.getElementById('ac-host');
   const nsRoot = root.getElementById('ns-host');
@@ -496,14 +589,24 @@ test('Issue #551: 默认关闭零网络请求，开启后桥接优先与只读�
     settings: { geminiResetAnnouncementEnabled: false }
   });
 
-  assert.equal(acRoot.getElementById('ag-ac-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'), 'false');
-  assert.equal(nsRoot.getElementById('ag-ns-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'), 'false');
+  assert.equal(
+    acRoot.getElementById('ag-ac-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'),
+    'false'
+  );
+  assert.equal(
+    nsRoot.getElementById('ag-ns-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'),
+    'false'
+  );
   assert.equal(acRoot.getElementById('ag-ac-gemini-reset-card').hidden, true);
   assert.equal(nsRoot.getElementById('ag-ns-gemini-reset-card').hidden, true);
   assert.equal(bridgeCalls.length, 0);
   assert.equal(fetchCalls.length, 0);
 
-  const skippedRes = await settingsUi.fetchGeminiResetStatus({ enabled: false, hostTransport: mockHostTransport, fetch: mockFetch });
+  const skippedRes = await settingsUi.fetchGeminiResetStatus({
+    enabled: false,
+    hostTransport: mockHostTransport,
+    fetch: mockFetch
+  });
   assert.equal(skippedRes.skipped, true);
   assert.equal(bridgeCalls.length, 0);
   assert.equal(fetchCalls.length, 0);
@@ -514,8 +617,14 @@ test('Issue #551: 默认关闭零网络请求，开启后桥接优先与只读�
   assert.equal(bridgeCalls.length, 1);
   assert.equal(bridgeCalls[0].route, '/gemini-reset-status');
   assert.equal(fetchCalls.length, 0);
-  assert.equal(acRoot.getElementById('ag-ac-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'), 'true');
-  assert.equal(nsRoot.getElementById('ag-ns-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'), 'true');
+  assert.equal(
+    acRoot.getElementById('ag-ac-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'),
+    'true'
+  );
+  assert.equal(
+    nsRoot.getElementById('ag-ns-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'),
+    'true'
+  );
 
   const acCard = acRoot.getElementById('ag-ac-gemini-reset-card');
   const nsCard = nsRoot.getElementById('ag-ns-gemini-reset-card');
@@ -536,9 +645,18 @@ test('Issue #551: 默认关闭零网络请求，开启后桥接优先与只读�
   assert.ok(sourceBtnZh);
   sourceBtnZh.click();
   assert.equal(openedUrls[1], 'https://gemini-resets.com/zh-CN?ref=gh-agy-context-viewer');
-  assert.equal(settingsUi.resolveGeminiResetSourceUrl('en'), 'https://gemini-resets.com/?ref=gh-agy-context-viewer');
-  assert.equal(settingsUi.resolveGeminiResetSourceUrl('ja'), 'https://gemini-resets.com/?ref=gh-agy-context-viewer');
-  assert.equal(settingsUi.resolveGeminiResetSourceUrl('zh-TW'), 'https://gemini-resets.com/zh-CN?ref=gh-agy-context-viewer');
+  assert.equal(
+    settingsUi.resolveGeminiResetSourceUrl('en'),
+    'https://gemini-resets.com/?ref=gh-agy-context-viewer'
+  );
+  assert.equal(
+    settingsUi.resolveGeminiResetSourceUrl('ja'),
+    'https://gemini-resets.com/?ref=gh-agy-context-viewer'
+  );
+  assert.equal(
+    settingsUi.resolveGeminiResetSourceUrl('zh-TW'),
+    'https://gemini-resets.com/zh-CN?ref=gh-agy-context-viewer'
+  );
 
   const refreshBtn = acCard.querySelector('[data-gemini-reset-action="refresh"]');
   assert.ok(refreshBtn);
@@ -551,7 +669,10 @@ test('Issue #551: 默认关闭零网络请求，开启后桥接优先与只读�
   assert.equal(settingsUi.validateGeminiResetHttpsUrl('http://gemini-resets.com/post'), '');
   assert.equal(settingsUi.validateGeminiResetHttpsUrl('data:text/html,<h1>x</h1>'), '');
   assert.equal(settingsUi.validateGeminiResetHttpsUrl('file:///C:/Windows/win.ini'), '');
-  assert.equal(settingsUi.validateGeminiResetHttpsUrl('https://gemini-resets.com/post'), 'https://gemini-resets.com/post');
+  assert.equal(
+    settingsUi.validateGeminiResetHttpsUrl('https://gemini-resets.com/post'),
+    'https://gemini-resets.com/post'
+  );
 
   settingsUi.resetGeminiResetAnnouncementStateForTest();
   await settingsUi.syncGeminiResetAnnouncementCards(acRoot, {
@@ -579,11 +700,17 @@ test('Issue #551: 默认关闭零网络请求，开启后桥接优先与只读�
   });
 
   assert.equal(fetchCalls.length, 1);
-  assert.equal(fetchCalls[0].url, 'https://gemini-resets.com/api/v1/status?ref=gh-agy-context-viewer');
+  assert.equal(
+    fetchCalls[0].url,
+    'https://gemini-resets.com/api/v1/status?ref=gh-agy-context-viewer'
+  );
   assert.deepEqual(fetchCalls[0].init, { credentials: 'omit' });
   assert.equal(acCard.querySelector('[data-gemini-reset-action="open-post"]'), null);
   assert.match(acCard.textContent, /Today/);
-  assert.equal(acCard.querySelector('[data-gemini-reset-action="open-source"]').getAttribute('data-href'), 'https://gemini-resets.com/?ref=gh-agy-context-viewer');
+  assert.equal(
+    acCard.querySelector('[data-gemini-reset-action="open-source"]').getAttribute('data-href'),
+    'https://gemini-resets.com/?ref=gh-agy-context-viewer'
+  );
 
   const rollbackDom = createMiniDom(settingsUi.buildHostAccountsPageHtml());
   settingsUi.resetGeminiResetAnnouncementStateForTest();
@@ -600,7 +727,12 @@ test('Issue #551: 默认关闭零网络请求，开启后桥接优先与只读�
   });
   rollbackDom.root.getElementById('ag-ac-sw-geminiResetAnnouncementEnabled').click();
   await new Promise((r) => setTimeout(r, 15));
-  assert.equal(rollbackDom.root.getElementById('ag-ac-sw-geminiResetAnnouncementEnabled').getAttribute('aria-checked'), 'false');
+  assert.equal(
+    rollbackDom.root
+      .getElementById('ag-ac-sw-geminiResetAnnouncementEnabled')
+      .getAttribute('aria-checked'),
+    'false'
+  );
   assert.equal(rollbackDom.root.getElementById('ag-ac-gemini-reset-card').hidden, true);
   assert.ok(win);
   assert.ok(doc);
@@ -608,17 +740,27 @@ test('Issue #551: 默认关闭零网络请求，开启后桥接优先与只读�
 });
 
 test('Issue #551: v1.1.40 动态 New 徽标在 1.1.40 显示并在 1.1.41 自动消失且保留 v1.1.40 标签，搜索索引可命中', () => {
-  assert.equal(settingsUi.SETTING_SINCE_VERSIONS['ag-ac-row-geminiResetAnnouncementEnabled'], '1.1.40');
-  assert.equal(settingsUi.SETTING_SINCE_VERSIONS['ag-ns-row-geminiResetAnnouncementEnabled'], '1.1.40');
+  assert.equal(
+    settingsUi.SETTING_SINCE_VERSIONS['ag-ac-row-geminiResetAnnouncementEnabled'],
+    '1.1.40'
+  );
+  assert.equal(
+    settingsUi.SETTING_SINCE_VERSIONS['ag-ns-row-geminiResetAnnouncementEnabled'],
+    '1.1.40'
+  );
   assert.equal(settingsUi.resolveSettingSinceVersion('geminiResetAnnouncementEnabled'), '1.1.40');
   assert.equal(settingsUi.isSettingNewInCurrentVersion('1.1.40', '1.1.40'), true);
   assert.equal(settingsUi.isSettingNewInCurrentVersion('1.1.40', '1.1.41'), false);
 
-  const combinedHtml = settingsUi.buildHostAccountsPageHtml() + '\n' + settingsUi.buildNativeSettingsPageHtml();
+  const combinedHtml =
+    settingsUi.buildHostAccountsPageHtml() + '\n' + settingsUi.buildNativeSettingsPageHtml();
   const { root } = createMiniDom(combinedHtml);
 
   settingsUi.syncSettingVersionBadges(root, { currentVersion: '1.1.40', showVersionTags: true });
-  for (const rowId of ['ag-ac-row-geminiResetAnnouncementEnabled', 'ag-ns-row-geminiResetAnnouncementEnabled']) {
+  for (const rowId of [
+    'ag-ac-row-geminiResetAnnouncementEnabled',
+    'ag-ns-row-geminiResetAnnouncementEnabled'
+  ]) {
     const row = root.getElementById(rowId);
     const newBadge = row.querySelector('.ag-setting-new-badge');
     const verTag = row.querySelector('.ag-setting-ver-tag');
@@ -629,7 +771,10 @@ test('Issue #551: v1.1.40 动态 New 徽标在 1.1.40 显示并在 1.1.41 自动
   }
 
   settingsUi.syncSettingVersionBadges(root, { currentVersion: '1.1.41', showVersionTags: true });
-  for (const rowId of ['ag-ac-row-geminiResetAnnouncementEnabled', 'ag-ns-row-geminiResetAnnouncementEnabled']) {
+  for (const rowId of [
+    'ag-ac-row-geminiResetAnnouncementEnabled',
+    'ag-ns-row-geminiResetAnnouncementEnabled'
+  ]) {
     const row = root.getElementById(rowId);
     const newBadge = row.querySelector('.ag-setting-new-badge');
     const verTag = row.querySelector('.ag-setting-ver-tag');
@@ -643,7 +788,11 @@ test('Issue #551: v1.1.40 动态 New 徽标在 1.1.40 显示并在 1.1.41 自动
   for (const q of ['gemini resets', '重置公告', '全员重置', 'quota reset announcement']) {
     const matches = settingsUi.matchPluginSettingsSearch(idx, q);
     assert.equal(
-      matches.some((m) => m.id === 'accounts.geminiResetAnnouncementEnabled' && m.targetId === 'ag-ns-row-geminiResetAnnouncementEnabled'),
+      matches.some(
+        (m) =>
+          m.id === 'accounts.geminiResetAnnouncementEnabled' &&
+          m.targetId === 'ag-ns-row-geminiResetAnnouncementEnabled'
+      ),
       true,
       `搜索词 "${q}" 应命中 Gemini 重置公告设置项`
     );
@@ -657,7 +806,12 @@ test('R14-07 & R14-08: config-backup-sync-ui 凭据兼容、summary 规范化、
     settings: { present: true, uiPreferencesCount: 12, accountPlansCount: 2 },
     modulesConfig: { present: true, modulesCount: 6 },
     userMetadata: { present: false, sessionTagsCount: 0, panelPresetsCount: 0 },
-    credentials: { present: true, included: true, customModelProvidersCount: 2, oauthAccountsCount: 3 },
+    credentials: {
+      present: true,
+      included: true,
+      customModelProvidersCount: 2,
+      oauthAccountsCount: 3
+    },
     zeroBucket: { uiPreferencesCount: 0 }
   });
   assert.deepEqual(normalized, [
@@ -694,7 +848,12 @@ test('R14-07 & R14-08: config-backup-sync-ui 凭据兼容、summary 规范化、
   let previewResponse = {
     ok: true,
     requiresPassphrase: true,
-    meta: { appVersion: '1.1.40', exportedAt: '2026-12-25T01:00:00.000Z', encrypted: true, includesCredentials: true },
+    meta: {
+      appVersion: '1.1.40',
+      exportedAt: '2026-12-25T01:00:00.000Z',
+      encrypted: true,
+      includesCredentials: true
+    },
     sectionsSummary: { encrypted: true, requiresPassphrase: true }
   };
   let importCallCount = 0;
@@ -705,9 +864,10 @@ test('R14-07 & R14-08: config-backup-sync-ui 凭据兼容、summary 规范化、
     lang: 'zh-CN',
     document: doc,
     autoLoad: false,
-    saveSettings: (patch) => new Promise((resolve) => {
-      saveResolvers.push({ patch, resolve });
-    }),
+    saveSettings: (patch) =>
+      new Promise((resolve) => {
+        saveResolvers.push({ patch, resolve });
+      }),
     request: async (route) => {
       if (route === '/config-backup-preview') return previewResponse;
       if (route === '/config-backup-import') {
@@ -739,7 +899,11 @@ test('R14-07 & R14-08: config-backup-sync-ui 凭据兼容、summary 规范化、
   assert.equal(fileInp.value, '');
 
   fileInp.value = 'C:/fake/unreadable.json';
-  await ctrl.handleImportFileSelected({ text: async () => { throw new Error('READ_FAIL'); } });
+  await ctrl.handleImportFileSelected({
+    text: async () => {
+      throw new Error('READ_FAIL');
+    }
+  });
   assert.equal(fileInp.value, '');
 
   await ctrl.handleImportFileSelected({ text: async () => JSON.stringify({ encrypted: true }) });
@@ -759,7 +923,12 @@ test('R14-07 & R14-08: config-backup-sync-ui 凭据兼容、summary 规范化、
   previewResponse = {
     ok: true,
     requiresPassphrase: false,
-    meta: { appVersion: '1.1.40', exportedAt: '2026-12-25T01:00:00.000Z', encrypted: true, includesCredentials: true },
+    meta: {
+      appVersion: '1.1.40',
+      exportedAt: '2026-12-25T01:00:00.000Z',
+      encrypted: true,
+      includesCredentials: true
+    },
     sectionsSummary: {
       settings: { present: true, uiPreferencesCount: 9 },
       modulesConfig: { present: true, modulesCount: 4 },
@@ -820,7 +989,10 @@ test('21 国语言完整性与双端渲染构建体积门禁（IDE < 7.6 MiB 且
     const expectedPh = extractPlaceholders(baseEntry.en);
     for (const lang of PANEL_LANGUAGES) {
       const val = i18n.tForLang(lang.code, key);
-      assert.ok(typeof val === 'string' && val.trim().length > 0 && val !== key, `${lang.code} 缺少有效译文: ${key}`);
+      assert.ok(
+        typeof val === 'string' && val.trim().length > 0 && val !== key,
+        `${lang.code} 缺少有效译文: ${key}`
+      );
       assert.deepEqual(extractPlaceholders(val), expectedPh, `${lang.code} 占位符不匹配: ${key}`);
       assert.equal(COLOR_EMOJI_RE.test(val), false, `${lang.code} 禁止包含彩色 Emoji: ${key}`);
       assert.equal(/pro\s+max/i.test(val), false, `${lang.code} 禁止包含禁用品牌词: ${key}`);
@@ -840,7 +1012,10 @@ test('21 国语言完整性与双端渲染构建体积门禁（IDE < 7.6 MiB 且
 
     assert.ok(desktopRes.bytes > 0);
     assert.ok(ideRes.bytes > 0);
-    assert.ok(ideRes.bytes < 7.6 * 1024 * 1024, `IDE 构建产物 (${ideRes.bytes} B) 必须严格小于 7.6 MiB`);
+    assert.ok(
+      ideRes.bytes < 7.6 * 1024 * 1024,
+      `IDE 构建产物 (${ideRes.bytes} B) 必须严格小于 7.6 MiB`
+    );
 
     const desktopCode = fs.readFileSync(desktopOut, 'utf8');
     const ideCode = fs.readFileSync(ideOut, 'utf8');

@@ -18,16 +18,17 @@ function sha256Hex(buf) {
 async function createTempRoot(t, prefix) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), `acv-w15-pro1-${prefix}-`));
   t.after(async () => {
-    await fsp.rm(dir, { recursive: true, force: true }).catch(() => { });
+    await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
   });
   return dir;
 }
 
 async function writeAgedFile(filePath, contentOrSize, mtimeMs, fillByte = 0x61) {
   await fsp.mkdir(path.dirname(filePath), { recursive: true });
-  const buf = typeof contentOrSize === 'number'
-    ? Buffer.alloc(contentOrSize, fillByte)
-    : Buffer.from(contentOrSize, 'utf8');
+  const buf =
+    typeof contentOrSize === 'number'
+      ? Buffer.alloc(contentOrSize, fillByte)
+      : Buffer.from(contentOrSize, 'utf8');
   await fsp.writeFile(filePath, buf);
   const dt = new Date(mtimeMs);
   await fsp.utimes(filePath, dt, dt);
@@ -157,7 +158,10 @@ test('R15-01C: cleanupStaleLedgerTempFiles 识别真实 resolved.lock 写锁并�
   fs.utimesSync(ledgerPath, ledgerMtimeSec, ledgerMtimeSec);
 
   const recentEpermTmp = path.join(root, '.pricing_ledger_v1.json.4444.1795000000000.aaaa1111.tmp');
-  const expiredEpermTmp = path.join(root, '.pricing_ledger_v1.json.4448.1795000000001.bbbb2222.tmp');
+  const expiredEpermTmp = path.join(
+    root,
+    '.pricing_ledger_v1.json.4448.1795000000001.bbbb2222.tmp'
+  );
   const deadTmp = path.join(root, '.pricing_ledger_v1.json.4452.1795000000002.cccc3333.tmp');
   fs.writeFileSync(recentEpermTmp, 'eperm-under-6h', 'utf8');
   fs.writeFileSync(expiredEpermTmp, 'eperm-over-6h-orphan', 'utf8');
@@ -210,11 +214,22 @@ test('R15-01C: cleanupStaleLedgerTempFiles 识别真实 resolved.lock 写锁并�
   assert.equal(fs.existsSync(expiredEpermTmp), false);
   assert.equal(fs.existsSync(deadTmp), false);
   assert.equal(unlockedRes.removed.length, 2);
-  assert.ok(unlockedRes.kept.some((item) => item.name === path.basename(recentEpermTmp) && item.reason === 'process_eperm_within_cap'));
+  assert.ok(
+    unlockedRes.kept.some(
+      (item) =>
+        item.name === path.basename(recentEpermTmp) && item.reason === 'process_eperm_within_cap'
+    )
+  );
 
   const pluginRoot = await createTempRoot(t, 'plugin-tmp-eperm');
-  const pluginRecentEperm = path.join(pluginRoot, '.token_history_snapshot_cache_v1.json.4444.1795000000010.dddd1111.tmp');
-  const pluginExpiredEperm = path.join(pluginRoot, '.token_history_snapshot_cache_v1.json.4448.1795000000011.eeee2222.tmp');
+  const pluginRecentEperm = path.join(
+    pluginRoot,
+    '.token_history_snapshot_cache_v1.json.4444.1795000000010.dddd1111.tmp'
+  );
+  const pluginExpiredEperm = path.join(
+    pluginRoot,
+    '.token_history_snapshot_cache_v1.json.4448.1795000000011.eeee2222.tmp'
+  );
   fs.writeFileSync(pluginRecentEperm, 'plugin-eperm-under-6h', 'utf8');
   fs.writeFileSync(pluginExpiredEperm, 'plugin-eperm-over-6h', 'utf8');
   setMtime(pluginRecentEperm, 3 * 60 * 60 * 1000);
@@ -448,7 +463,12 @@ test('R15-02B: 两阶段保险箱落盘先写 staging manifest，中途磁盘权
   });
 
   await assert.rejects(
-    () => crashScanner.reclaimSessionTempStorage({ confirmed: true, nowMs, conversationIds: [cidCrash] }),
+    () =>
+      crashScanner.reclaimSessionTempStorage({
+        confirmed: true,
+        nowMs,
+        conversationIds: [cidCrash]
+      }),
     (err) => err && err.code === 'EIO'
   );
   assert.equal(fs.existsSync(crashFile1), false);
@@ -484,7 +504,11 @@ test('R15-02B: 两阶段保险箱落盘先写 staging manifest，中途磁盘权
         if (!swappedToSymlink && path.basename(String(dst)) === 'manifest.json') {
           swappedToSymlink = true;
           await fs.promises.rm(scratchDir, { recursive: true, force: true });
-          await fs.promises.symlink(outsideDir, scratchDir, process.platform === 'win32' ? 'junction' : 'dir');
+          await fs.promises.symlink(
+            outsideDir,
+            scratchDir,
+            process.platform === 'win32' ? 'junction' : 'dir'
+          );
         }
         return ret;
       }

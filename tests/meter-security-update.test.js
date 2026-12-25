@@ -32,7 +32,7 @@ const {
 } = require('../lib/meter-collector');
 const core = require('../lib/meter-core');
 
-const sha256 = buf => crypto.createHash('sha256').update(buf).digest('hex');
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 function writeStreamAsync(stream, chunk) {
   return new Promise((resolve, reject) => {
@@ -46,7 +46,11 @@ async function createMockHostAsar(dir, version = '0.1.0', utilsContent = null) {
   const rand = Math.random().toString(36).slice(2, 8);
   const src = path.join(dir, `mock-src-${version}-${rand}`);
   fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'package.json'),
+    JSON.stringify({ name: 'antigravity', version }),
+    'utf8'
+  );
 
   const defaultUtils = `"use strict";
 function setupNodeWrapper(env) {
@@ -56,11 +60,17 @@ function createWindow(url, storageManager, options) {
 }
 `;
   fs.writeFileSync(path.join(src, 'dist', 'utils.js'), utilsContent || defaultUtils, 'utf8');
-  fs.writeFileSync(path.join(src, 'dist', 'preload.js'), '// mock preload\nconst electron_1 = require("electron");\n', 'utf8');
+  fs.writeFileSync(
+    path.join(src, 'dist', 'preload.js'),
+    '// mock preload\nconst electron_1 = require("electron");\n',
+    'utf8'
+  );
 
   const asarPath = path.join(dir, `app-${version}-${rand}.asar`);
   await builtinAsar.createPackageWithOptions(src, asarPath, {});
-  try { fs.rmSync(src, { recursive: true, force: true }); } catch {}
+  try {
+    fs.rmSync(src, { recursive: true, force: true });
+  } catch {}
   return asarPath;
 }
 
@@ -97,8 +107,14 @@ test('安装安全性 1.1：宿主升级后重新安装，以新版宿主为打�
 
     assert.equal(manifestV2.version, '0.2.0', '重新安装后记录的版本必须是新宿主版本 0.2.0');
     assert.match(manifestV2.backup, /app-0\.2\.0-.*-base\.asar/);
-    const installedPkg = JSON.parse(builtinAsar.extractFile(targetAsar, 'package.json').toString('utf8'));
-    assert.equal(installedPkg.version, '0.2.0', '目标 ASAR 内 package.json 必须是 0.2.0，严禁降级回 0.1.0');
+    const installedPkg = JSON.parse(
+      builtinAsar.extractFile(targetAsar, 'package.json').toString('utf8')
+    );
+    assert.equal(
+      installedPkg.version,
+      '0.2.0',
+      '目标 ASAR 内 package.json 必须是 0.2.0，严禁降级回 0.1.0'
+    );
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
     else delete process.env.AG_METER_STATE_DIR;
@@ -172,10 +188,9 @@ function createWindow(url, storageManager, options) {
     fs.copyFileSync(asarPath, targetAsar);
     const beforeSha = sha256(fs.readFileSync(targetAsar));
 
-    await assert.rejects(
-      async () => { await install({ path: targetAsar }); },
-      /当前 ASAR 包含未知的补丁修改痕迹且哈希不匹配安装记录/
-    );
+    await assert.rejects(async () => {
+      await install({ path: targetAsar });
+    }, /当前 ASAR 包含未知的补丁修改痕迹且哈希不匹配安装记录/);
 
     const afterSha = sha256(fs.readFileSync(targetAsar));
     assert.equal(beforeSha, afterSha, '报错后必须保持当前文件绝对不变');
@@ -202,10 +217,9 @@ function createWindow(url, storageManager, options) {
     fs.copyFileSync(asarPath, targetAsar);
     const beforeSha = sha256(fs.readFileSync(targetAsar));
 
-    await assert.rejects(
-      async () => { await install({ path: targetAsar }); },
-      /Unexpected createWindow\/setupNodeWrapper/
-    );
+    await assert.rejects(async () => {
+      await install({ path: targetAsar });
+    }, /Unexpected createWindow\/setupNodeWrapper/);
 
     const afterSha = sha256(fs.readFileSync(targetAsar));
     assert.equal(beforeSha, afterSha, '报错后当前文件未被修改');
@@ -248,7 +262,11 @@ test('安装安全性 1.6：同版本不同安装目标的备份物理隔离，�
     assert.equal(manifestB.version, '0.1.0');
 
     assert.notEqual(manifestA.backup, manifestB.backup, 'A 和 B 的 backup 路径必须物理隔离');
-    assert.notEqual(manifestA.previousInstalledBackup, manifestB.previousInstalledBackup, 'A 和 B 的 previousInstalledBackup 必须物理隔离');
+    assert.notEqual(
+      manifestA.previousInstalledBackup,
+      manifestB.previousInstalledBackup,
+      'A 和 B 的 previousInstalledBackup 必须物理隔离'
+    );
 
     const restoreRes = await restore();
     assert.equal(restoreRes.restored, asarB);
@@ -279,7 +297,11 @@ test('卸载安全性 2.1：当前文件匹配 patchedSha256 且备份哈希正�
 
     const res = await restore();
     assert.equal(res.restored, targetAsar);
-    assert.equal(sha256(fs.readFileSync(targetAsar)), origSha, '还原后文件哈希必须恢复为原始备份哈希');
+    assert.equal(
+      sha256(fs.readFileSync(targetAsar)),
+      origSha,
+      '还原后文件哈希必须恢复为原始备份哈希'
+    );
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
     else delete process.env.AG_METER_STATE_DIR;
@@ -356,10 +378,9 @@ test('卸载安全性 2.3：宿主已升级或文件被外部改变后，拒绝�
     fs.copyFileSync(v2Path, targetAsar);
     const upgradedSha = sha256(fs.readFileSync(targetAsar));
 
-    await assert.rejects(
-      async () => { await restore(); },
-      /已被宿主升级、第三方补丁或其他操作改变.*拒绝覆盖还原以保护宿主文件/
-    );
+    await assert.rejects(async () => {
+      await restore();
+    }, /已被宿主升级、第三方补丁或其他操作改变.*拒绝覆盖还原以保护宿主文件/);
 
     assert.equal(sha256(fs.readFileSync(targetAsar)), upgradedSha, '拒绝覆盖后宿主新文件未被篡改');
   } finally {
@@ -381,13 +402,13 @@ test('卸载安全性 2.4：备份文件被损坏时拒绝还原，不修改当�
     const m = await install({ path: targetAsar });
 
     if (m.backup && fs.existsSync(m.backup)) fs.writeFileSync(m.backup, 'corrupted backup');
-    if (m.previousInstalledBackup && fs.existsSync(m.previousInstalledBackup)) fs.writeFileSync(m.previousInstalledBackup, 'corrupted backup');
+    if (m.previousInstalledBackup && fs.existsSync(m.previousInstalledBackup))
+      fs.writeFileSync(m.previousInstalledBackup, 'corrupted backup');
     const currentSha = sha256(fs.readFileSync(targetAsar));
 
-    await assert.rejects(
-      async () => { await restore(); },
-      /Backup checksum mismatch; refusing restore/
-    );
+    await assert.rejects(async () => {
+      await restore();
+    }, /Backup checksum mismatch; refusing restore/);
 
     assert.equal(sha256(fs.readFileSync(targetAsar)), currentSha, '备份损坏时当前目标文件保持不变');
   } finally {
@@ -467,109 +488,203 @@ test('更新安全 4.1：渲染层传入伪造下载 URL 被完全忽略，强�
   const maliciousOptions = {
     release: {
       latestVersion: '0.9.0',
-      assets: [{
-        name: 'antigravity-context-viewer_0.9.0_windows_amd64.zip',
-        browser_download_url: 'http://malicious-attacker.com/evil.zip'
-      }, {
-        name: 'checksums.txt',
-        browser_download_url: 'http://malicious-attacker.com/checksums.txt'
-      }]
+      assets: [
+        {
+          name: 'antigravity-context-viewer_0.9.0_windows_amd64.zip',
+          browser_download_url: 'http://malicious-attacker.com/evil.zip'
+        },
+        {
+          name: 'checksums.txt',
+          browser_download_url: 'http://malicious-attacker.com/checksums.txt'
+        }
+      ]
     },
     _requestGithubUrl: mockFetcher
   };
 
   const res = await applyUpdateAsync(maliciousOptions);
   assert.equal(res.ok, false);
-  assert.equal(queriedUrl, `https://api.github.com/repos/${OFFICIAL_REPO}/releases`, '主进程必须忽略调用方的 URL，查询固定官方 API');
+  assert.equal(
+    queriedUrl,
+    `https://api.github.com/repos/${OFFICIAL_REPO}/releases`,
+    '主进程必须忽略调用方的 URL，查询固定官方 API'
+  );
 });
 
 test('更新安全 4.2：资产文件名校验（官方标准无 v 前缀与带 v 均支持，非法包名拒绝）', async () => {
-  const osName = process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'darwin' : 'linux');
-  const archName = (process.arch === 'x64' || process.arch === 'amd64') ? 'amd64' : 'arm64';
+  const osName =
+    process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux';
+  const archName = process.arch === 'x64' || process.arch === 'amd64' ? 'amd64' : 'arm64';
 
   const badAssetName = 'custom-backdoor.zip';
   const mockFetcherBad = async (url) => {
-    return JSON.stringify([{
-      tag_name: 'v0.9.0',
-      html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
-      assets: [
-        { name: 'checksums.txt', browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt` },
-        { name: badAssetName, browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${badAssetName}` }
-      ]
-    }]);
+    return JSON.stringify([
+      {
+        tag_name: 'v0.9.0',
+        html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
+        assets: [
+          {
+            name: 'checksums.txt',
+            browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt`
+          },
+          {
+            name: badAssetName,
+            browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${badAssetName}`
+          }
+        ]
+      }
+    ]);
   };
-  const resBad = await applyUpdateAsync({ version: '0.9.0', currentVersion: '0.8.10', _requestGithubUrl: mockFetcherBad });
+  const resBad = await applyUpdateAsync({
+    version: '0.9.0',
+    currentVersion: '0.8.10',
+    _requestGithubUrl: mockFetcherBad
+  });
   assert.equal(resBad.ok, false);
   assert.match(resBad.error, /不符合官方命名规范|未提供对应系统架构资产/);
 
   const legacyPkgName = `antigravity-context-viewer_v0.9.0_${osName}_${archName}.zip`;
   const mockFetcherLegacy = async (url) => {
-    return JSON.stringify([{
-      tag_name: 'v0.9.0',
-      html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
-      assets: [
-        { name: 'checksums.txt', browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt` },
-        { name: legacyPkgName, browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${legacyPkgName}` }
-      ]
-    }]);
+    return JSON.stringify([
+      {
+        tag_name: 'v0.9.0',
+        html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
+        assets: [
+          {
+            name: 'checksums.txt',
+            browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt`
+          },
+          {
+            name: legacyPkgName,
+            browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${legacyPkgName}`
+          }
+        ]
+      }
+    ]);
   };
-  const resLegacy = await applyUpdateAsync({ version: '0.9.0', currentVersion: '0.8.10', _requestGithubUrl: mockFetcherLegacy });
+  const resLegacy = await applyUpdateAsync({
+    version: '0.9.0',
+    currentVersion: '0.8.10',
+    _requestGithubUrl: mockFetcherLegacy
+  });
   assert.equal(resLegacy.ok, false);
   assert.doesNotMatch(resLegacy.error, /不符合官方命名规范/);
 });
 
 test('更新安全 4.3：资产下载 URL 不属于官方仓库时拒绝安装', async () => {
-  const osName = process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'darwin' : 'linux');
-  const archName = (process.arch === 'x64' || process.arch === 'amd64') ? 'amd64' : 'arm64';
+  const osName =
+    process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux';
+  const archName = process.arch === 'x64' || process.arch === 'amd64' ? 'amd64' : 'arm64';
   const validPkgName = `antigravity-context-viewer_0.9.0_${osName}_${archName}.zip`;
 
   const mockFetcher = async (url) => {
-    return JSON.stringify([{
-      tag_name: 'v0.9.0',
-      html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
-      assets: [
-        { name: 'checksums.txt', browser_download_url: 'https://evil.org/releases/download/v0.9.0/checksums.txt' },
-        { name: validPkgName, browser_download_url: 'https://evil.org/releases/download/v0.9.0/' + validPkgName }
-      ]
-    }]);
+    return JSON.stringify([
+      {
+        tag_name: 'v0.9.0',
+        html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
+        assets: [
+          {
+            name: 'checksums.txt',
+            browser_download_url: 'https://evil.org/releases/download/v0.9.0/checksums.txt'
+          },
+          {
+            name: validPkgName,
+            browser_download_url: 'https://evil.org/releases/download/v0.9.0/' + validPkgName
+          }
+        ]
+      }
+    ]);
   };
 
-  const res = await applyUpdateAsync({ version: '0.9.0', currentVersion: '0.8.10', _requestGithubUrl: mockFetcher });
+  const res = await applyUpdateAsync({
+    version: '0.9.0',
+    currentVersion: '0.8.10',
+    _requestGithubUrl: mockFetcher
+  });
   assert.equal(res.ok, false);
   assert.match(res.error, /不属于官方仓库/);
 });
 
 test('更新安全 4.4：受控重定向白名单校验', () => {
   assert.equal(isAllowedDownloadRedirectUrl('http://github.com/test'), false, '禁止非 HTTPS 协议');
-  assert.equal(isAllowedDownloadRedirectUrl('https://malicious-site.com/payload.zip'), false, '拦截未授权第三方域名');
-  assert.equal(isAllowedDownloadRedirectUrl('https://objects.githubusercontent.com/github-production-release-asset-2e65be/12345'), true);
-  assert.equal(isAllowedDownloadRedirectUrl('https://github-production-release-asset-2e65be.s3.amazonaws.com/12345'), true);
-  assert.equal(isAllowedDownloadRedirectUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases'), true);
+  assert.equal(
+    isAllowedDownloadRedirectUrl('https://malicious-site.com/payload.zip'),
+    false,
+    '拦截未授权第三方域名'
+  );
+  assert.equal(
+    isAllowedDownloadRedirectUrl(
+      'https://objects.githubusercontent.com/github-production-release-asset-2e65be/12345'
+    ),
+    true
+  );
+  assert.equal(
+    isAllowedDownloadRedirectUrl(
+      'https://github-production-release-asset-2e65be.s3.amazonaws.com/12345'
+    ),
+    true
+  );
+  assert.equal(
+    isAllowedDownloadRedirectUrl(
+      'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases'
+    ),
+    true
+  );
 
-  assert.equal(isOfficialAssetDownloadUrl('https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt', 'checksums.txt'), true);
-  assert.equal(isOfficialAssetDownloadUrl('https://github.com/attacker/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt', 'checksums.txt'), false);
-  assert.equal(isOfficialAssetDownloadUrl('https://evil.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt', 'checksums.txt'), false);
+  assert.equal(
+    isOfficialAssetDownloadUrl(
+      'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt',
+      'checksums.txt'
+    ),
+    true
+  );
+  assert.equal(
+    isOfficialAssetDownloadUrl(
+      'https://github.com/attacker/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt',
+      'checksums.txt'
+    ),
+    false
+  );
+  assert.equal(
+    isOfficialAssetDownloadUrl(
+      'https://evil.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.9.0/checksums.txt',
+      'checksums.txt'
+    ),
+    false
+  );
 });
 
 test('更新安全 4.5：checksums.txt 缺失哈希记录或哈希不匹配时拒绝执行安装入口，清理临时文件', async () => {
-  const osName = process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'darwin' : 'linux');
-  const archName = (process.arch === 'x64' || process.arch === 'amd64') ? 'amd64' : 'arm64';
+  const osName =
+    process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux';
+  const archName = process.arch === 'x64' || process.arch === 'amd64' ? 'amd64' : 'arm64';
   const pkgName = `antigravity-context-viewer_0.9.0_${osName}_${archName}.zip`;
 
   const mockFetcherMissingSha = async (url, opts = {}) => {
     if (url.endsWith('/releases')) {
-      return JSON.stringify([{
-        tag_name: 'v0.9.0',
-        html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
-        assets: [
-          { name: 'checksums.txt', browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt` },
-          { name: pkgName, browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${pkgName}` }
-        ]
-      }]);
+      return JSON.stringify([
+        {
+          tag_name: 'v0.9.0',
+          html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
+          assets: [
+            {
+              name: 'checksums.txt',
+              browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt`
+            },
+            {
+              name: pkgName,
+              browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${pkgName}`
+            }
+          ]
+        }
+      ]);
     }
     if (opts.streamTo) {
       if (url.endsWith('checksums.txt')) {
-        await writeStreamAsync(opts.streamTo, 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 other-file.zip\n');
+        await writeStreamAsync(
+          opts.streamTo,
+          'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 other-file.zip\n'
+        );
       } else {
         await writeStreamAsync(opts.streamTo, 'mock zip binary');
       }
@@ -577,24 +692,39 @@ test('更新安全 4.5：checksums.txt 缺失哈希记录或哈希不匹配时�
     }
   };
 
-  const res1 = await applyUpdateAsync({ version: '0.9.0', currentVersion: '0.8.10', _requestGithubUrl: mockFetcherMissingSha });
+  const res1 = await applyUpdateAsync({
+    version: '0.9.0',
+    currentVersion: '0.8.10',
+    _requestGithubUrl: mockFetcherMissingSha
+  });
   assert.equal(res1.ok, false);
   assert.match(res1.error, /未找到合法的 64 位 SHA-256 校验记录/);
 
   const mockFetcherWrongSha = async (url, opts = {}) => {
     if (url.endsWith('/releases')) {
-      return JSON.stringify([{
-        tag_name: 'v0.9.0',
-        html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
-        assets: [
-          { name: 'checksums.txt', browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt` },
-          { name: pkgName, browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${pkgName}` }
-        ]
-      }]);
+      return JSON.stringify([
+        {
+          tag_name: 'v0.9.0',
+          html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
+          assets: [
+            {
+              name: 'checksums.txt',
+              browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt`
+            },
+            {
+              name: pkgName,
+              browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${pkgName}`
+            }
+          ]
+        }
+      ]);
     }
     if (opts.streamTo) {
       if (url.endsWith('checksums.txt')) {
-        await writeStreamAsync(opts.streamTo, `0000000000000000000000000000000000000000000000000000000000000000  ${pkgName}\n`);
+        await writeStreamAsync(
+          opts.streamTo,
+          `0000000000000000000000000000000000000000000000000000000000000000  ${pkgName}\n`
+        );
       } else {
         await writeStreamAsync(opts.streamTo, 'mock-content');
       }
@@ -602,7 +732,11 @@ test('更新安全 4.5：checksums.txt 缺失哈希记录或哈希不匹配时�
     }
   };
 
-  const res2 = await applyUpdateAsync({ version: '0.9.0', currentVersion: '0.8.10', _requestGithubUrl: mockFetcherWrongSha });
+  const res2 = await applyUpdateAsync({
+    version: '0.9.0',
+    currentVersion: '0.8.10',
+    _requestGithubUrl: mockFetcherWrongSha
+  });
   assert.equal(res2.ok, false);
   assert.match(res2.error, /SHA-256 校验失败/);
 });
@@ -615,20 +749,29 @@ test('更新安全 4.6：模拟慢速 I/O 延迟打开写入流配合网络请�
   process.on('uncaughtException', uncaughtHandler);
 
   try {
-    const osName = process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'darwin' : 'linux');
-    const archName = (process.arch === 'x64' || process.arch === 'amd64') ? 'amd64' : 'arm64';
+    const osName =
+      process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux';
+    const archName = process.arch === 'x64' || process.arch === 'amd64' ? 'amd64' : 'arm64';
     const pkgName = `antigravity-context-viewer_0.9.0_${osName}_${archName}.zip`;
 
     const failingFetcher = async (url, opts = {}) => {
       if (url.endsWith('/releases')) {
-        return JSON.stringify([{
-          tag_name: 'v0.9.0',
-          html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
-          assets: [
-            { name: 'checksums.txt', browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt` },
-            { name: pkgName, browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${pkgName}` }
-          ]
-        }]);
+        return JSON.stringify([
+          {
+            tag_name: 'v0.9.0',
+            html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
+            assets: [
+              {
+                name: 'checksums.txt',
+                browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt`
+              },
+              {
+                name: pkgName,
+                browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${pkgName}`
+              }
+            ]
+          }
+        ]);
       }
       if (opts.streamTo) {
         throw new Error('网络连接立即中断: ECONNRESET');
@@ -644,7 +787,7 @@ test('更新安全 4.6：模拟慢速 I/O 延迟打开写入流配合网络请�
     assert.equal(res.ok, false);
     assert.match(res.error, /ECONNRESET/);
 
-    await new Promise(r => setTimeout(r, 60));
+    await new Promise((r) => setTimeout(r, 60));
     assert.equal(uncaughtError, null, '写入流必须安全销毁并等待关闭，绝不触发 uncaughtException');
   } finally {
     process.removeListener('uncaughtException', uncaughtHandler);
@@ -662,7 +805,11 @@ test('子进程更新 3.1：运行时解析区分 Node 与 Electron 运行环境
   try {
     const electronRuntime = resolveNodeRuntime();
     assert.equal(electronRuntime.isElectron, true);
-    assert.equal(electronRuntime.env.ELECTRON_RUN_AS_NODE, '1', 'Electron 环境必须设置 ELECTRON_RUN_AS_NODE=1');
+    assert.equal(
+      electronRuntime.env.ELECTRON_RUN_AS_NODE,
+      '1',
+      'Electron 环境必须设置 ELECTRON_RUN_AS_NODE=1'
+    );
   } finally {
     if (prevElectronVer !== undefined) process.versions.electron = prevElectronVer;
     else delete process.versions.electron;
@@ -670,19 +817,30 @@ test('子进程更新 3.1：运行时解析区分 Node 与 Electron 运行环境
 });
 
 test('子进程更新 3.2：防重复点击并发控制', async () => {
-  const osName = process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'darwin' : 'linux');
-  const archName = (process.arch === 'x64' || process.arch === 'amd64') ? 'amd64' : 'arm64';
+  const osName =
+    process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux';
+  const archName = process.arch === 'x64' || process.arch === 'amd64' ? 'amd64' : 'arm64';
   const pkgName = `antigravity-context-viewer_0.9.0_${osName}_${archName}.zip`;
 
   let releaseQueryPromiseResolve;
   const slowFetcher = async (url) => {
-    await new Promise(r => { releaseQueryPromiseResolve = r; });
+    await new Promise((r) => {
+      releaseQueryPromiseResolve = r;
+    });
     return JSON.stringify([]);
   };
 
-  const p1 = applyUpdateAsync({ version: '0.9.0', currentVersion: '0.8.10', _requestGithubUrl: slowFetcher });
+  const p1 = applyUpdateAsync({
+    version: '0.9.0',
+    currentVersion: '0.8.10',
+    _requestGithubUrl: slowFetcher
+  });
 
-  const res2 = await applyUpdateAsync({ version: '0.9.0', currentVersion: '0.8.10', _requestGithubUrl: slowFetcher });
+  const res2 = await applyUpdateAsync({
+    version: '0.9.0',
+    currentVersion: '0.8.10',
+    _requestGithubUrl: slowFetcher
+  });
   assert.equal(res2.ok, false);
   assert.match(res2.error, /更新任务正在执行中，请勿重复操作/);
 
@@ -695,22 +853,31 @@ test('子进程更新 3.3：异步子进程非阻塞、超时、非零退出码�
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
   const targetPath = path.join(tmpDir, 'app.asar');
 
-  const osName = process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'darwin' : 'linux');
-  const archName = (process.arch === 'x64' || process.arch === 'amd64') ? 'amd64' : 'arm64';
+  const osName =
+    process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux';
+  const archName = process.arch === 'x64' || process.arch === 'amd64' ? 'amd64' : 'arm64';
   const pkgName = `antigravity-context-viewer_0.9.0_${osName}_${archName}.zip`;
   const contentBuf = Buffer.from('mock zip package');
   const contentSha = sha256(contentBuf);
 
   const mockFetcher = async (url, opts = {}) => {
     if (url.endsWith('/releases')) {
-      return JSON.stringify([{
-        tag_name: 'v0.9.0',
-        html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
-        assets: [
-          { name: 'checksums.txt', browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt` },
-          { name: pkgName, browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${pkgName}` }
-        ]
-      }]);
+      return JSON.stringify([
+        {
+          tag_name: 'v0.9.0',
+          html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v0.9.0`,
+          assets: [
+            {
+              name: 'checksums.txt',
+              browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/checksums.txt`
+            },
+            {
+              name: pkgName,
+              browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v0.9.0/${pkgName}`
+            }
+          ]
+        }
+      ]);
     }
     if (opts.streamTo) {
       if (url.endsWith('checksums.txt')) {
@@ -725,7 +892,7 @@ test('子进程更新 3.3：异步子进程非阻塞、超时、非零退出码�
   const createMockSpawner = (exitCode, stdoutText, stderrText = '', delayMs = 15) => {
     return (runtime, args, options) => {
       assert.ok(Array.isArray(args));
-      assert.ok(args.some(a => a.endsWith('cli.js')));
+      assert.ok(args.some((a) => a.endsWith('cli.js')));
       assert.ok(args.includes('install'));
 
       const ee = new EventEmitter();
@@ -762,8 +929,15 @@ test('子进程更新 3.3：异步子进程非阻塞、超时、非零退出码�
   assert.match(resNoCli.error, /缺少 cli\.js/);
 
   let eventLoopTicked = false;
-  setImmediate(() => { eventLoopTicked = true; });
-  const spawnerNormal = createMockSpawner(0, '✅ ASAR 持久化注入完成\n✅ 运行中窗口热挂载状态: 已即时生效（无需重启）\n', '', 25);
+  setImmediate(() => {
+    eventLoopTicked = true;
+  });
+  const spawnerNormal = createMockSpawner(
+    0,
+    '✅ ASAR 持久化注入完成\n✅ 运行中窗口热挂载状态: 已即时生效（无需重启）\n',
+    '',
+    25
+  );
   const resNormal = await applyUpdateAsync({
     ...updateOptions,
     _spawn: spawnerNormal
@@ -799,7 +973,12 @@ test('子进程更新 3.3：异步子进程非阻塞、超时、非零退出码�
   assert.match(resTimeout.error, /更新安装子进程执行超时 \(30ms\)/);
   assert.equal(childKillCalled, true, '超时必须触发 child.kill');
 
-  const spawnerLiveTrue = createMockSpawner(0, '✅ ASAR 持久化注入完成\n✅ 运行中窗口热挂载状态: 已即时生效（无需重启）\n', '', 10);
+  const spawnerLiveTrue = createMockSpawner(
+    0,
+    '✅ ASAR 持久化注入完成\n✅ 运行中窗口热挂载状态: 已即时生效（无需重启）\n',
+    '',
+    10
+  );
   const resTrue = await applyUpdateAsync({
     ...updateOptions,
     _spawn: spawnerLiveTrue
@@ -807,7 +986,12 @@ test('子进程更新 3.3：异步子进程非阻塞、超时、非零退出码�
   assert.equal(resTrue.ok, true);
   assert.equal(resTrue.liveInjected, true, '包含“已即时生效（无需重启）”时 liveInjected 为 true');
 
-  const spawnerLiveFalse = createMockSpawner(0, '✅ ASAR 持久化注入完成\n✅ 运行中窗口热挂载状态: 将在下次启动 Antigravity 时自动生效\n', '', 10);
+  const spawnerLiveFalse = createMockSpawner(
+    0,
+    '✅ ASAR 持久化注入完成\n✅ 运行中窗口热挂载状态: 将在下次启动 Antigravity 时自动生效\n',
+    '',
+    10
+  );
   const resFalse = await applyUpdateAsync({
     ...updateOptions,
     _spawn: spawnerLiveFalse
@@ -843,16 +1027,26 @@ function setupRendererHarness() {
       style: {
         display: '',
         opacity: '',
-        setProperty(k, v) { props.set(k, v); },
-        removeProperty(k) { props.delete(k); },
-        getPropertyValue(k) { return props.get(k) || ''; }
+        setProperty(k, v) {
+          props.set(k, v);
+        },
+        removeProperty(k) {
+          props.delete(k);
+        },
+        getPropertyValue(k) {
+          return props.get(k) || '';
+        }
       },
       disabled: false,
       children: [],
       hidden: false,
       textContent: '',
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(c) {
           const current = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -860,22 +1054,36 @@ function setupRendererHarness() {
           attrs.set('class', current.join(' '));
         },
         remove(c) {
-          const current = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
+          const current = (attrs.get('class') || '').split(/\s+/).filter((x) => x && x !== c);
           attrs.set('class', current.join(' '));
         },
-        contains(c) { return (attrs.get('class') || '').split(/\s+/).includes(c); }
+        contains(c) {
+          return (attrs.get('class') || '').split(/\s+/).includes(c);
+        }
       },
       addEventListener(type, fn) {
         if (!listeners.has(el)) listeners.set(el, new Map());
         listeners.get(el).set(type, fn);
       },
-      setAttribute(k, v) { attrs.set(k, String(v)); },
-      getAttribute(k) { return attrs.get(k) ?? null; },
-      removeAttribute(k) { attrs.delete(k); },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.get(k) ?? null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       remove() {},
-      appendChild(x) { this.children.push(x); },
-      replaceChildren() { this.children = []; },
-      click() { listeners.get(el)?.get('click')?.(); }
+      appendChild(x) {
+        this.children.push(x);
+      },
+      replaceChildren() {
+        this.children = [];
+      },
+      click() {
+        listeners.get(el)?.get('click')?.();
+      }
     };
     return el;
   };
@@ -889,12 +1097,25 @@ function setupRendererHarness() {
     }
   });
 
-  const rendererSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
+  const rendererSource = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
   let first = true;
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: '/c/11111111-1111-1111-1111-111111111111'
+    },
     document: {
-      createElement: () => { if (first) { first = false; return host; } return element(); },
+      createElement: () => {
+        if (first) {
+          first = false;
+          return host;
+        }
+        return element();
+      },
       documentElement: { appendChild() {} },
       addEventListener() {},
       removeEventListener() {},
@@ -920,7 +1141,7 @@ function setupRendererHarness() {
   return {
     sandbox,
     elements,
-    flush: () => new Promise(resolve => setImmediate(resolve))
+    flush: () => new Promise((resolve) => setImmediate(resolve))
   };
 }
 
@@ -962,7 +1183,9 @@ test('界面状态 5.2：checkUpdate 返回 null、ok:false 或抛出异常时�
   assert.doesNotMatch(h.elements.get('up-pop-ver').textContent, /最新/);
 
   h.elements.get('update-popover').style.display = 'none';
-  h.sandbox.window.contextMeterAPI.checkUpdate = async () => { throw new Error('ERR_CONNECTION_REFUSED'); };
+  h.sandbox.window.contextMeterAPI.checkUpdate = async () => {
+    throw new Error('ERR_CONNECTION_REFUSED');
+  };
   h.elements.get('btn-check-update').click();
   await h.flush();
   assert.match(h.elements.get('up-pop-ver').textContent, /检查失败/);
@@ -1206,11 +1429,15 @@ test('热注入安全 6.1：CDP 返回 exceptionDetails 时 tryHotInject 判定�
     if (req.url === '/json/list') {
       const p = server.address().port;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify([{
-        type: 'page',
-        url: 'https://127.0.0.1:12345/main.html',
-        webSocketDebuggerUrl: `ws://127.0.0.1:${p}/devtools/page/1`
-      }]));
+      res.end(
+        JSON.stringify([
+          {
+            type: 'page',
+            url: 'https://127.0.0.1:12345/main.html',
+            webSocketDebuggerUrl: `ws://127.0.0.1:${p}/devtools/page/1`
+          }
+        ])
+      );
       return;
     }
     res.writeHead(404);
@@ -1221,16 +1448,21 @@ test('热注入安全 6.1：CDP 返回 exceptionDetails 时 tryHotInject 判定�
     activeSockets.add(socket);
     socket.on('close', () => activeSockets.delete(socket));
     const key = req.headers['sec-websocket-key'];
-    const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    const accept = crypto
+      .createHash('sha1')
+      .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+      .digest('base64');
     socket.write(
       'HTTP/1.1 101 Switching Protocols\r\n' +
-      'Upgrade: websocket\r\n' +
-      'Connection: Upgrade\r\n' +
-      'Sec-WebSocket-Accept: ' + accept + '\r\n\r\n'
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        'Sec-WebSocket-Accept: ' +
+        accept +
+        '\r\n\r\n'
     );
 
     let recvBuf = Buffer.alloc(0);
-    socket.on('data', chunk => {
+    socket.on('data', (chunk) => {
       recvBuf = Buffer.concat([recvBuf, chunk]);
       while (true) {
         const frame = decodeWsFrame(recvBuf);
@@ -1264,7 +1496,7 @@ test('热注入安全 6.1：CDP 返回 exceptionDetails 时 tryHotInject 判定�
     });
   });
 
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
 
   const portDir = path.join(tmpDir, 'Antigravity');
@@ -1274,16 +1506,22 @@ test('热注入安全 6.1：CDP 返回 exceptionDetails 时 tryHotInject 判定�
   try {
     mockReturnException = true;
     const failRes = await tryHotInject();
-    assert.equal(failRes, false, '当 CDP 返回 exceptionDetails 时，tryHotInject 必须判定注入失败并返回 false');
+    assert.equal(
+      failRes,
+      false,
+      '当 CDP 返回 exceptionDetails 时，tryHotInject 必须判定注入失败并返回 false'
+    );
 
     mockReturnException = false;
     const okRes = await tryHotInject();
     assert.equal(okRes, true, '当 CDP 执行无异常时，tryHotInject 必须返回 true');
   } finally {
     for (const s of activeSockets) {
-      try { s.destroy(); } catch {}
+      try {
+        s.destroy();
+      } catch {}
     }
-    await new Promise(resolve => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve));
     if (prevAppData !== undefined) process.env.APPDATA = prevAppData;
     else delete process.env.APPDATA;
     if (prevAgDir !== undefined) process.env.AG_DIR = prevAgDir;
@@ -1321,8 +1559,14 @@ function createWindow(url, storageManager, options) {
     await install({ path: targetAsar });
 
     const resUtils = builtinAsar.extractFile(targetAsar, 'dist/utils.js').toString('utf8');
-    assert.ok(resUtils.includes('Third-Party Custom Localization Patch v2'), '必须完整保留第三方的自定义注释');
-    assert.ok(resUtils.includes('globalThis.__customChineseLocalization = true;'), '必须完整保留第三方定义的全局变量');
+    assert.ok(
+      resUtils.includes('Third-Party Custom Localization Patch v2'),
+      '必须完整保留第三方的自定义注释'
+    );
+    assert.ok(
+      resUtils.includes('globalThis.__customChineseLocalization = true;'),
+      '必须完整保留第三方定义的全局变量'
+    );
     assert.ok(resUtils.includes('env.LANG = "zh_CN.UTF-8"'), '必须完整保留第三方定制的逻辑');
     assert.ok(resUtils.includes('installContextMeter(win)'), '必须成功注入最新版插件代码');
   } finally {
@@ -1355,8 +1599,14 @@ function createWindow(url, storageManager, options) {
     fs.copyFileSync(v2Path, targetAsar);
 
     const m2 = await install({ path: targetAsar });
-    assert.equal(m2.version, '2.31.2', '宿主版本必须继承当前宿主 2.31.2，绝不能回退为旧备份 2.30.0');
-    const installedPkg = JSON.parse(builtinAsar.extractFile(targetAsar, 'package.json').toString('utf8'));
+    assert.equal(
+      m2.version,
+      '2.31.2',
+      '宿主版本必须继承当前宿主 2.31.2，绝不能回退为旧备份 2.30.0'
+    );
+    const installedPkg = JSON.parse(
+      builtinAsar.extractFile(targetAsar, 'package.json').toString('utf8')
+    );
     assert.equal(installedPkg.version, '2.31.2', 'ASAR 内部版本必须是 2.31.2');
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
@@ -1376,14 +1626,17 @@ test('专项复核 3：当前文件不含插件但清单陈旧（卸载时必须
     fs.copyFileSync(v1Path, targetAsar);
     await install({ path: targetAsar });
 
-    const cleanHost = await createMockHostAsar(tmpDir, '2.31.2', `"use strict";\n// Official clean freshly installed\nfunction setupNodeWrapper(env) {}\nfunction createWindow(url, storageManager, options) {\n    void win.loadURL(url);\n}\n`);
+    const cleanHost = await createMockHostAsar(
+      tmpDir,
+      '2.31.2',
+      `"use strict";\n// Official clean freshly installed\nfunction setupNodeWrapper(env) {}\nfunction createWindow(url, storageManager, options) {\n    void win.loadURL(url);\n}\n`
+    );
     fs.copyFileSync(cleanHost, targetAsar);
     const cleanSha = sha256(fs.readFileSync(targetAsar));
 
-    await assert.rejects(
-      async () => { await restore({ path: targetAsar }); },
-      /拒绝覆盖还原以保护宿主文件/
-    );
+    await assert.rejects(async () => {
+      await restore({ path: targetAsar });
+    }, /拒绝覆盖还原以保护宿主文件/);
     assert.equal(sha256(fs.readFileSync(targetAsar)), cleanSha, '拒绝后当前纯净文件未被破坏');
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
@@ -1403,16 +1656,14 @@ test('专项复核 4：外部备份属于不同版本或无效（--backup 严格
     fs.copyFileSync(vHost, targetAsar);
     const beforeSha = sha256(fs.readFileSync(targetAsar));
 
-    await assert.rejects(
-      async () => { await install({ path: targetAsar, backup: path.join(tmpDir, 'nonexistent.asar') }); },
-      /指定的 --backup 文件不存在或无效/
-    );
+    await assert.rejects(async () => {
+      await install({ path: targetAsar, backup: path.join(tmpDir, 'nonexistent.asar') });
+    }, /指定的 --backup 文件不存在或无效/);
 
     const mismatchedBackup = await createMockHostAsar(tmpDir, '2.30.0');
-    await assert.rejects(
-      async () => { await install({ path: targetAsar, backup: mismatchedBackup }); },
-      /指定的 --backup 宿主版本.*不匹配/
-    );
+    await assert.rejects(async () => {
+      await install({ path: targetAsar, backup: mismatchedBackup });
+    }, /指定的 --backup 宿主版本.*不匹配/);
 
     assert.equal(sha256(fs.readFileSync(targetAsar)), beforeSha, '参数无效时目标文件必须保持不变');
   } finally {
@@ -1452,12 +1703,15 @@ test('专项复核 5：改写中断与失败恢复机制（快照原子回退保
         return origRename(src, dest);
       };
 
-      await assert.rejects(
-        async () => { await install({ path: targetAsar }); },
-        /Simulated disk full or I\/O failure/
-      );
+      await assert.rejects(async () => {
+        await install({ path: targetAsar });
+      }, /Simulated disk full or I\/O failure/);
 
-      assert.equal(sha256(fs.readFileSync(targetAsar)), beforeSha, '异常中断后目标文件必须完整还原无损坏');
+      assert.equal(
+        sha256(fs.readFileSync(targetAsar)),
+        beforeSha,
+        '异常中断后目标文件必须完整还原无损坏'
+      );
     } finally {
       fs.copyFileSync = origCopy;
       fs.renameSync = origRename;
@@ -1492,8 +1746,15 @@ test('专项复核 6：restore 卸载时原位清洗保留第三方修改（反�
     assert.equal(res.inPlaceCleaned, true, '必须优先走原位清洗卸载');
 
     const restoredUtils = builtinAsar.extractFile(targetAsar, 'dist/utils.js').toString('utf8');
-    assert.ok(restoredUtils.includes(thirdPartyMarker), '卸载后第三方修改必须完好保留，严禁被旧备份覆盖丢弃');
-    assert.equal(restoredUtils.includes('installContextMeter'), false, '本插件挂载代码必须已被彻底移除');
+    assert.ok(
+      restoredUtils.includes(thirdPartyMarker),
+      '卸载后第三方修改必须完好保留，严禁被旧备份覆盖丢弃'
+    );
+    assert.equal(
+      restoredUtils.includes('installContextMeter'),
+      false,
+      '本插件挂载代码必须已被彻底移除'
+    );
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
     else delete process.env.AG_METER_STATE_DIR;
@@ -1516,7 +1777,10 @@ test('专项复核 7：改写目标后发生后续异常时的真实快照回滚
     fs.writeFileSync = (p, data, opt) => {
       if (typeof p === 'string') {
         const base = path.basename(p);
-        if (base === 'installation.json' || (base.startsWith('installation.json.') && base.endsWith('.tmp'))) {
+        if (
+          base === 'installation.json' ||
+          (base.startsWith('installation.json.') && base.endsWith('.tmp'))
+        ) {
           throw new Error('Simulated disk full or permission error while saving installation.json');
         }
       }
@@ -1524,10 +1788,9 @@ test('专项复核 7：改写目标后发生后续异常时的真实快照回滚
     };
 
     try {
-      await assert.rejects(
-        async () => { await install({ path: targetAsar }); },
-        /Simulated disk full or permission error while saving installation.json/
-      );
+      await assert.rejects(async () => {
+        await install({ path: targetAsar });
+      }, /Simulated disk full or permission error while saving installation.json/);
 
       const afterSha = sha256(fs.readFileSync(targetAsar));
       assert.equal(afterSha, beforeSha, '写清单失败后目标文件必须完整恢复为改写前快照状态');
@@ -1559,10 +1822,9 @@ test('专项复核 8：restore 自定义 --path 严格归属校验（反例 C �
 
     await install({ path: targetA });
 
-    await assert.rejects(
-      async () => { await restore({ path: targetB }); },
-      /与安装记录中的目标.*不一致，拒绝跨目标还原/
-    );
+    await assert.rejects(async () => {
+      await restore({ path: targetB });
+    }, /与安装记录中的目标.*不一致，拒绝跨目标还原/);
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
     else delete process.env.AG_METER_STATE_DIR;
@@ -1592,7 +1854,10 @@ function createWindow(url, storageManager, options) {
     await install({ path: targetAsar });
 
     const finalUtils = builtinAsar.extractFile(targetAsar, 'dist/utils.js').toString('utf8');
-    assert.ok(finalUtils.includes('const win = { autoHideMenuBar: true };'), '宿主原有的 autoHideMenuBar 绝不能被清洗逻辑误删！');
+    assert.ok(
+      finalUtils.includes('const win = { autoHideMenuBar: true };'),
+      '宿主原有的 autoHideMenuBar 绝不能被清洗逻辑误删！'
+    );
 
     const vm = require('vm');
     assert.doesNotThrow(() => {
@@ -1616,9 +1881,17 @@ test('三模块组合验证 10：单模块、双模块、三模块按需开启�
     fs.copyFileSync(host, targetAsar);
 
     const { TAGS, validateSyntax } = require('../lib/modular-installer');
-    const { loadModulesConfig, saveModulesConfig, testProxyHealth } = require('../lib/modules-config');
+    const {
+      loadModulesConfig,
+      saveModulesConfig,
+      testProxyHealth
+    } = require('../lib/modules-config');
 
-    const m1 = await install({ path: targetAsar, pureMeterOnly: true, modules: { meter: { enabled: true }, chinese: { enabled: false }, proxy: { enabled: false } } });
+    const m1 = await install({
+      path: targetAsar,
+      pureMeterOnly: true,
+      modules: { meter: { enabled: true }, chinese: { enabled: false }, proxy: { enabled: false } }
+    });
     let u1 = builtinAsar.extractFile(targetAsar, 'dist/utils.js').toString('utf8');
     let p1 = builtinAsar.extractFile(targetAsar, 'dist/preload.js').toString('utf8');
 
@@ -1629,7 +1902,11 @@ test('三模块组合验证 10：单模块、双模块、三模块按需开启�
     assert.ok(validateSyntax(u1, 'dist/utils.js'));
     assert.ok(validateSyntax(p1, 'dist/preload.js'));
 
-    await install({ path: targetAsar, injectChinese: false, modules: { proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:9999' } } });
+    await install({
+      path: targetAsar,
+      injectChinese: false,
+      modules: { proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:9999' } }
+    });
     let u2 = builtinAsar.extractFile(targetAsar, 'dist/utils.js').toString('utf8');
     assert.ok(u2.includes(TAGS.PROXY_START), '免 TUN 代理成对标记必须成功注入');
     assert.ok(u2.includes('127.0.0.1:9999'), '自定义代理地址必须准确写入');
@@ -1648,14 +1925,27 @@ test('三模块组合验证 10：单模块、双模块、三模块按需开启�
     await install({ path: targetAsar, injectProxy: false, modules: { proxy: { enabled: false } } });
     let u4 = builtinAsar.extractFile(targetAsar, 'dist/utils.js').toString('utf8');
     let p4 = builtinAsar.extractFile(targetAsar, 'dist/preload.js').toString('utf8');
-    assert.equal(u4.includes(TAGS.PROXY_START), false, '免 TUN 模块清洗后，其标记与代码必须被干净移除');
+    assert.equal(
+      u4.includes(TAGS.PROXY_START),
+      false,
+      '免 TUN 模块清洗后，其标记与代码必须被干净移除'
+    );
     assert.ok(u4.includes(TAGS.METER_UTILS_START), '关闭免 TUN 模块时，上下文模块必须完好保留');
     assert.ok(p4.includes(TAGS.CHINESE_START), '关闭免 TUN 模块时，汉化模块必须完好保留');
     assert.ok(validateSyntax(u4, 'dist/utils.js'));
 
-    await install({ path: targetAsar, injectProxy: false, injectChinese: false, modules: { chinese: { enabled: false } } });
+    await install({
+      path: targetAsar,
+      injectProxy: false,
+      injectChinese: false,
+      modules: { chinese: { enabled: false } }
+    });
     let p5 = builtinAsar.extractFile(targetAsar, 'dist/preload.js').toString('utf8');
-    assert.equal(p5.includes(TAGS.CHINESE_START), false, '汉化模块清洗后，其标记与代码必须被干净移除');
+    assert.equal(
+      p5.includes(TAGS.CHINESE_START),
+      false,
+      '汉化模块清洗后，其标记与代码必须被干净移除'
+    );
     assert.ok(p5.includes(TAGS.METER_PRELOAD_START), '关闭汉化模块时，上下文模块必须完好保留');
     assert.ok(validateSyntax(p5, 'dist/preload.js'));
 
@@ -1713,13 +2003,16 @@ test('专项复核 11：restore 原位卸载写入目标时发生 I/O 异常时�
     };
 
     try {
-      await assert.rejects(
-        async () => { await restore({ path: targetAsar }); },
-        /Simulated disk full or I\/O failure while writing restored ASAR/
-      );
+      await assert.rejects(async () => {
+        await restore({ path: targetAsar });
+      }, /Simulated disk full or I\/O failure while writing restored ASAR/);
 
       const afterRestoreSha = sha256(fs.readFileSync(targetAsar));
-      assert.equal(afterRestoreSha, beforeRestoreSha, '原位卸载写入失败后目标文件必须完整恢复为改写前快照状态');
+      assert.equal(
+        afterRestoreSha,
+        beforeRestoreSha,
+        '原位卸载写入失败后目标文件必须完整恢复为改写前快照状态'
+      );
     } finally {
       fs.copyFileSync = origCopy;
       fs.renameSync = origRename;
@@ -1770,13 +2063,16 @@ test('专项复核 12：restore 原位卸载替换成功后写清单失败时的
     };
 
     try {
-      await assert.rejects(
-        async () => { await restore({ path: targetAsar }); },
-        /Simulated disk full while updating installation.json during restore/
-      );
+      await assert.rejects(async () => {
+        await restore({ path: targetAsar });
+      }, /Simulated disk full while updating installation.json during restore/);
 
       const afterRestoreSha = sha256(fs.readFileSync(targetAsar));
-      assert.equal(afterRestoreSha, beforeRestoreSha, '卸载写清单失败后目标文件必须完整恢复为改写前快照状态');
+      assert.equal(
+        afterRestoreSha,
+        beforeRestoreSha,
+        '卸载写清单失败后目标文件必须完整恢复为改写前快照状态'
+      );
     } finally {
       fs.writeFileSync = origWriteFile;
       fs.openSync = origOpenSync;
@@ -1798,31 +2094,60 @@ test('专项复核 13：汉化与三模块重复安装、资源缺失防护与�
     const host = await createMockHostAsar(tmpDir, '2.31.2');
     fs.copyFileSync(host, targetAsar);
 
-    const { TAGS, validateSyntax, generateChinesePreloadCode } = require('../lib/modular-installer');
+    const {
+      TAGS,
+      validateSyntax,
+      generateChinesePreloadCode
+    } = require('../lib/modular-installer');
 
     const installSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'install.js'), 'utf8');
-    assert.equal(installSrc.includes('D:\\AI_plugin'), false, 'install.js 严禁包含作者绝对开发路径');
+    assert.equal(
+      installSrc.includes('D:\\AI_plugin'),
+      false,
+      'install.js 严禁包含作者绝对开发路径'
+    );
     const restoreSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'restore.js'), 'utf8');
-    assert.equal(restoreSrc.includes('D:\\AI_plugin'), false, 'restore.js 严禁包含作者绝对开发路径');
+    assert.equal(
+      restoreSrc.includes('D:\\AI_plugin'),
+      false,
+      'restore.js 严禁包含作者绝对开发路径'
+    );
 
-    await install({ path: targetAsar, modules: { meter: { enabled: true }, chinese: { enabled: true }, proxy: { enabled: true } } });
+    await install({
+      path: targetAsar,
+      modules: { meter: { enabled: true }, chinese: { enabled: true }, proxy: { enabled: true } }
+    });
     const p1 = builtinAsar.extractFile(targetAsar, 'dist/preload.js').toString('utf8');
     assert.ok(p1.includes(TAGS.CHINESE_START), '首次安装汉化标记必须存在');
 
     await assert.doesNotReject(async () => {
-      await install({ path: targetAsar, modules: { meter: { enabled: true }, chinese: { enabled: true }, proxy: { enabled: true } } });
+      await install({
+        path: targetAsar,
+        modules: { meter: { enabled: true }, chinese: { enabled: true }, proxy: { enabled: true } }
+      });
     }, '同版本或已有 i18n 资源存在时重新安装必须平滑通过');
 
     await restore({ path: targetAsar });
     const entriesAfterRestore = builtinAsar.listPackage(targetAsar);
-    assert.equal(entriesAfterRestore.includes('/dist/i18n/zh-CN.json'), false, '原位解构卸载后 dist/i18n 必须被干净移除');
-    assert.equal(entriesAfterRestore.includes('/dist/i18n/i18n-runtime.js'), false, '原位解构卸载后 i18n-runtime.js 必须被移除');
+    assert.equal(
+      entriesAfterRestore.includes('/dist/i18n/zh-CN.json'),
+      false,
+      '原位解构卸载后 dist/i18n 必须被干净移除'
+    );
+    assert.equal(
+      entriesAfterRestore.includes('/dist/i18n/i18n-runtime.js'),
+      false,
+      '原位解构卸载后 i18n-runtime.js 必须被移除'
+    );
 
     const dummyDict = '{"exact":{}}';
     const dummyRuntime = 'console.log("rt");';
     const code = generateChinesePreloadCode(dummyDict, dummyRuntime);
     assert.ok(validateSyntax(code, 'preload.js'), '生成的 preload 汉化注入代码必须通过语法检查');
-    assert.ok(code.includes('chinese.enabled === false'), '生成的 preload 汉化代码必须包含配置门禁检查');
+    assert.ok(
+      code.includes('chinese.enabled === false'),
+      '生成的 preload 汉化代码必须包含配置门禁检查'
+    );
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
     else delete process.env.AG_METER_STATE_DIR;
@@ -1840,7 +2165,11 @@ test('专项复核 14：隔离集成测试：状态机三分模型、目标定�
     const host = await createMockHostAsar(tmpDir, '2.31.2');
     fs.copyFileSync(host, targetAsar);
 
-    const { loadModulesConfig, inspectDiskModules, PROJECT_VERSION } = require('../lib/modules-config');
+    const {
+      loadModulesConfig,
+      inspectDiskModules,
+      PROJECT_VERSION
+    } = require('../lib/modules-config');
     const { handleToggleModule, handleModulesStatus } = require('../lib/meter-main');
     const { TAGS } = require('../lib/modular-installer');
 
@@ -1853,8 +2182,12 @@ test('专项复核 14：隔离集成测试：状态机三分模型、目标定�
       }
     };
 
-    await install({ path: targetAsar, pureMeterOnly: true, modules: { meter: { enabled: true }, chinese: { enabled: false }, proxy: { enabled: false } } });
-    
+    await install({
+      path: targetAsar,
+      pureMeterOnly: true,
+      modules: { meter: { enabled: true }, chinese: { enabled: false }, proxy: { enabled: false } }
+    });
+
     const initDisk = inspectDiskModules(targetAsar);
     assert.equal(initDisk.chinese, false, '初始磁盘 preload 未注入汉化代码');
     assert.equal(initDisk.chineseReady, false);
@@ -1865,7 +2198,9 @@ test('专项复核 14：隔离集成测试：状态机三分模型、目标定�
     assert.equal(status1.data.modules.chinese.enabled, false);
     assert.equal(status1.disk.chinese, false);
 
-    const firstEnable = await handleToggleModule(fakeEvent, 'chinese', true, { asarPath: targetAsar });
+    const firstEnable = await handleToggleModule(fakeEvent, 'chinese', true, {
+      asarPath: targetAsar
+    });
     assert.equal(firstEnable.ok, true, firstEnable.error);
     assert.equal(firstEnable.status, 'config_toggled');
     assert.equal(firstEnable.disk.chineseReady, true);
@@ -1882,14 +2217,18 @@ test('专项复核 14：隔离集成测试：状态机三分模型、目标定�
     assert.equal(readyDisk.chineseReady, true, '此时磁盘深层核实完整运行时与字典已就绪');
     assert.equal(readyDisk.chineseStatus, 'ready');
 
-    const resClose = await handleToggleModule(fakeEvent, 'chinese', false, { asarPath: targetAsarBootZh });
+    const resClose = await handleToggleModule(fakeEvent, 'chinese', false, {
+      asarPath: targetAsarBootZh
+    });
     assert.equal(resClose.ok, true);
     assert.equal(resClose.status, 'config_toggled', '必须命中 config_toggled 结果类型');
     assert.equal(resClose.restartRequired, true, '必须提示需重启客户端生效');
     const cfgClosed = loadModulesConfig();
     assert.equal(cfgClosed.modules.chinese.enabled, false, '配置已正确更新为关闭');
 
-    const resReOpen = await handleToggleModule(fakeEvent, 'chinese', true, { asarPath: targetAsarBootZh });
+    const resReOpen = await handleToggleModule(fakeEvent, 'chinese', true, {
+      asarPath: targetAsarBootZh
+    });
     assert.equal(resReOpen.ok, true);
     assert.equal(resReOpen.status, 'config_toggled');
     assert.equal(resReOpen.restartRequired, false, '切回与启动态一致后不得再误报需要重启');
@@ -1898,9 +2237,18 @@ test('专项复核 14：隔离集成测试：状态机三分模型、目标定�
 
     const brokenDictStaging = path.join(tmpDir, 'mock-broken-dict');
     fs.mkdirSync(path.join(brokenDictStaging, 'dist'), { recursive: true });
-    fs.writeFileSync(path.join(brokenDictStaging, 'package.json'), JSON.stringify({ name: 'antigravity', version: '2.31.2' }));
-    fs.writeFileSync(path.join(brokenDictStaging, 'dist', 'utils.js'), '"use strict";\nfunction setupNodeWrapper(env) {}\nfunction createWindow(url) { void win.loadURL(url); }\n');
-    fs.writeFileSync(path.join(brokenDictStaging, 'dist', 'preload.js'), `${TAGS.CHINESE_START}\nvar _dictData = {};\nfunction createI18nEngine(){}\nif (modules.chinese.enabled === false) return;\n${TAGS.CHINESE_END}\n`);
+    fs.writeFileSync(
+      path.join(brokenDictStaging, 'package.json'),
+      JSON.stringify({ name: 'antigravity', version: '2.31.2' })
+    );
+    fs.writeFileSync(
+      path.join(brokenDictStaging, 'dist', 'utils.js'),
+      '"use strict";\nfunction setupNodeWrapper(env) {}\nfunction createWindow(url) { void win.loadURL(url); }\n'
+    );
+    fs.writeFileSync(
+      path.join(brokenDictStaging, 'dist', 'preload.js'),
+      `${TAGS.CHINESE_START}\nvar _dictData = {};\nfunction createI18nEngine(){}\nif (modules.chinese.enabled === false) return;\n${TAGS.CHINESE_END}\n`
+    );
     const brokenDictAsar = path.join(tmpDir, 'broken-dict.asar');
     await builtinAsar.createPackageWithOptions(brokenDictStaging, brokenDictAsar, {});
     fs.rmSync(brokenDictStaging, { recursive: true, force: true });
@@ -1912,10 +2260,21 @@ test('专项复核 14：隔离集成测试：状态机三分模型、目标定�
 
     const noGateStaging = path.join(tmpDir, 'mock-no-gate');
     fs.mkdirSync(path.join(noGateStaging, 'dist'), { recursive: true });
-    fs.writeFileSync(path.join(noGateStaging, 'package.json'), JSON.stringify({ name: 'antigravity', version: '2.31.2' }));
-    fs.writeFileSync(path.join(noGateStaging, 'dist', 'utils.js'), '"use strict";\nfunction setupNodeWrapper(env) {}\nfunction createWindow(url) { void win.loadURL(url); }\n');
-    const validDictSample = JSON.stringify({ exact: { "Hello": "你好", "World": "世界", "Settings": "设置", "About": "关于" } });
-    fs.writeFileSync(path.join(noGateStaging, 'dist', 'preload.js'), `${TAGS.CHINESE_START}\nvar _dictData = ${validDictSample.repeat(10)};\nwindow.__AGY_I18N_DATA__ = _dictData;\nfunction createI18nEngine(){}\n${TAGS.CHINESE_END}\n`);
+    fs.writeFileSync(
+      path.join(noGateStaging, 'package.json'),
+      JSON.stringify({ name: 'antigravity', version: '2.31.2' })
+    );
+    fs.writeFileSync(
+      path.join(noGateStaging, 'dist', 'utils.js'),
+      '"use strict";\nfunction setupNodeWrapper(env) {}\nfunction createWindow(url) { void win.loadURL(url); }\n'
+    );
+    const validDictSample = JSON.stringify({
+      exact: { Hello: '你好', World: '世界', Settings: '设置', About: '关于' }
+    });
+    fs.writeFileSync(
+      path.join(noGateStaging, 'dist', 'preload.js'),
+      `${TAGS.CHINESE_START}\nvar _dictData = ${validDictSample.repeat(10)};\nwindow.__AGY_I18N_DATA__ = _dictData;\nfunction createI18nEngine(){}\n${TAGS.CHINESE_END}\n`
+    );
     const noGateAsar = path.join(tmpDir, 'no-gate.asar');
     await builtinAsar.createPackageWithOptions(noGateStaging, noGateAsar, {});
     fs.rmSync(noGateStaging, { recursive: true, force: true });
@@ -1926,7 +2285,9 @@ test('专项复核 14：隔离集成测试：状态机三分模型、目标定�
     assert.equal(noGateDisk.chineseStatus, 'missing_gate', '缺少门禁必须判定为 missing_gate');
 
     const cleanHostForProxy = await createMockHostAsar(tmpDir, '2.31.2');
-    const resProxyFail = await handleToggleModule(fakeEvent, 'proxy', true, { asarPath: cleanHostForProxy });
+    const resProxyFail = await handleToggleModule(fakeEvent, 'proxy', true, {
+      asarPath: cleanHostForProxy
+    });
     assert.equal(resProxyFail.ok, false);
     assert.equal(resProxyFail.status, 'install_failed');
     assert.match(resProxyFail.error, /未注入/);
@@ -1961,7 +2322,11 @@ test('专项复核 15：真实 Electron/ASAR 模块加载环境验证：运行�
     const { inspectDiskModules, loadModulesConfig } = require('../lib/modules-config');
     const beforeNodeNoAsar = process.noAsar;
     const diskFromNode = inspectDiskModules(targetAsar);
-    assert.equal(process.noAsar, beforeNodeNoAsar, 'Node 环境下 inspectDiskModules 不得篡改 process.noAsar');
+    assert.equal(
+      process.noAsar,
+      beforeNodeNoAsar,
+      'Node 环境下 inspectDiskModules 不得篡改 process.noAsar'
+    );
     assert.equal(diskFromNode.found, true);
     assert.equal(diskFromNode.chinese, true);
     assert.equal(diskFromNode.proxy, true);
@@ -1971,15 +2336,19 @@ test('专项复核 15：真实 Electron/ASAR 模块加载环境验证：运行�
       path.join(process.env.ProgramFiles || '', 'antigravity', 'Antigravity.exe'),
       path.join(process.env.ProgramFiles || '', 'Google Antigravity', 'Antigravity.exe')
     ];
-    const electronExe = electronCandidates.find(p => fs.existsSync(p));
+    const electronExe = electronCandidates.find((p) => fs.existsSync(p));
 
     if (!electronExe) {
-      console.log('   [注意] 当前机器未检测到 Antigravity.exe 宿主可执行文件，标记 Electron 真实进程子用例跳过（Node ASAR 验证已通过）');
+      console.log(
+        '   [注意] 当前机器未检测到 Antigravity.exe 宿主可执行文件，标记 Electron 真实进程子用例跳过（Node ASAR 验证已通过）'
+      );
       return;
     }
 
     const runnerScript = path.join(tmpDir, 'runner.cjs');
-    fs.writeFileSync(runnerScript, `
+    fs.writeFileSync(
+      runnerScript,
+      `
 'use strict';
 const assert = require('assert');
 const testAsar = ${JSON.stringify(targetAsar)};
@@ -2008,7 +2377,9 @@ assert.equal(cfg.modules.chinese.enabled, true);
 assert.equal(cfg.modules.proxy.enabled, true);
 
 console.log('ELECTRON_ASAR_VERIFIED_SUCCESS');
-`, 'utf8');
+`,
+      'utf8'
+    );
 
     const { spawnSync } = require('child_process');
     const childRes = spawnSync(electronExe, [runnerScript], {
@@ -2017,8 +2388,16 @@ console.log('ELECTRON_ASAR_VERIFIED_SUCCESS');
       timeout: 10000
     });
 
-    assert.equal(childRes.status, 0, `Electron 子进程异常退出 (${childRes.status})。STDERR: ${childRes.stderr}`);
-    assert.match(childRes.stdout, /ELECTRON_ASAR_VERIFIED_SUCCESS/, 'Electron ASAR 内部加载断言必须成功完成');
+    assert.equal(
+      childRes.status,
+      0,
+      `Electron 子进程异常退出 (${childRes.status})。STDERR: ${childRes.stderr}`
+    );
+    assert.match(
+      childRes.stdout,
+      /ELECTRON_ASAR_VERIFIED_SUCCESS/,
+      'Electron ASAR 内部加载断言必须成功完成'
+    );
   } finally {
     if (prevStateDir !== undefined) process.env.AG_METER_STATE_DIR = prevStateDir;
     else delete process.env.AG_METER_STATE_DIR;
@@ -2054,7 +2433,11 @@ test('专项复核 16：Electron original-fs 回退、ASAR 路径分隔符统一
         listPackage: () => ['dist\\meter-main.js', 'dist\\meter-core.js', 'dist\\i18n\\zh-CN.json']
       }
     });
-    assert.equal(winSlashDisk.meterReady, true, 'Windows 反斜杠与无前导斜杠清单不得导致 meterReady 误报 false');
+    assert.equal(
+      winSlashDisk.meterReady,
+      true,
+      'Windows 反斜杠与无前导斜杠清单不得导致 meterReady 误报 false'
+    );
 
     const missingFileDisk = inspectDiskModules(targetAsar, {
       _builtinAsar: {
@@ -2064,7 +2447,11 @@ test('专项复核 16：Electron original-fs 回退、ASAR 路径分隔符统一
     });
     assert.equal(missingFileDisk.found, true);
     assert.equal(missingFileDisk.meter, true);
-    assert.equal(missingFileDisk.meterReady, false, '真实缺失 meter-core.js 时不得错报 meterReady = true');
+    assert.equal(
+      missingFileDisk.meterReady,
+      false,
+      '真实缺失 meter-core.js 时不得错报 meterReady = true'
+    );
 
     const origLoad = Module._load;
     const prevElectronVer = process.versions.electron;
@@ -2109,7 +2496,11 @@ test('专项复核 16：Electron original-fs 回退、ASAR 路径分隔符统一
     } finally {
       Module._load = origLoad;
       if (prevElectronVer === undefined) delete process.versions.electron;
-      else Object.defineProperty(process.versions, 'electron', { value: prevElectronVer, configurable: true });
+      else
+        Object.defineProperty(process.versions, 'electron', {
+          value: prevElectronVer,
+          configurable: true
+        });
       delete require.cache[require.resolve('../lib/asar-engine')];
       delete require.cache[require.resolve('../lib/modules-config')];
     }
@@ -2167,16 +2558,48 @@ test('Issue #263: 更新安装/解压默认超时提升至 180s/120s、环境变
   assert.equal(DEFAULT_UPDATE_EXTRACT_TIMEOUT_MS, 120000);
 
   assert.equal(resolveUpdateInstallTimeoutMs({ env: {} }), 180000);
-  assert.equal(resolveUpdateInstallTimeoutMs({ env: { AG_UPDATE_INSTALL_TIMEOUT_MS: '5000' } }), 30000, '低于 30s 应夹取至 30000ms');
-  assert.equal(resolveUpdateInstallTimeoutMs({ env: { AG_UPDATE_INSTALL_TIMEOUT_MS: '240000' } }), 240000, '合法范围内应精确采用');
-  assert.equal(resolveUpdateInstallTimeoutMs({ env: { AG_UPDATE_INSTALL_TIMEOUT_MS: '9999999' } }), 1800000, '高于 30min 应夹取至 1800000ms');
-  assert.equal(resolveUpdateInstallTimeoutMs({ env: { AG_UPDATE_INSTALL_TIMEOUT_MS: 'invalid' } }), 180000, '非法值应回退默认 180000ms');
-  assert.equal(resolveUpdateInstallTimeoutMs({ _timeoutMs: 30, env: { AG_UPDATE_INSTALL_TIMEOUT_MS: '240000' } }), 30, '_timeoutMs 测试覆盖应优先');
+  assert.equal(
+    resolveUpdateInstallTimeoutMs({ env: { AG_UPDATE_INSTALL_TIMEOUT_MS: '5000' } }),
+    30000,
+    '低于 30s 应夹取至 30000ms'
+  );
+  assert.equal(
+    resolveUpdateInstallTimeoutMs({ env: { AG_UPDATE_INSTALL_TIMEOUT_MS: '240000' } }),
+    240000,
+    '合法范围内应精确采用'
+  );
+  assert.equal(
+    resolveUpdateInstallTimeoutMs({ env: { AG_UPDATE_INSTALL_TIMEOUT_MS: '9999999' } }),
+    1800000,
+    '高于 30min 应夹取至 1800000ms'
+  );
+  assert.equal(
+    resolveUpdateInstallTimeoutMs({ env: { AG_UPDATE_INSTALL_TIMEOUT_MS: 'invalid' } }),
+    180000,
+    '非法值应回退默认 180000ms'
+  );
+  assert.equal(
+    resolveUpdateInstallTimeoutMs({
+      _timeoutMs: 30,
+      env: { AG_UPDATE_INSTALL_TIMEOUT_MS: '240000' }
+    }),
+    30,
+    '_timeoutMs 测试覆盖应优先'
+  );
 
   assert.equal(resolveUpdateExtractTimeoutMs({ env: {} }), 120000);
-  assert.equal(resolveUpdateExtractTimeoutMs({ env: { AG_UPDATE_EXTRACT_TIMEOUT_MS: '1000' } }), 30000);
-  assert.equal(resolveUpdateExtractTimeoutMs({ env: { AG_UPDATE_EXTRACT_TIMEOUT_MS: '300000' } }), 300000);
-  assert.equal(resolveUpdateExtractTimeoutMs({ env: { AG_UPDATE_EXTRACT_TIMEOUT_MS: '5000000' } }), 1800000);
+  assert.equal(
+    resolveUpdateExtractTimeoutMs({ env: { AG_UPDATE_EXTRACT_TIMEOUT_MS: '1000' } }),
+    30000
+  );
+  assert.equal(
+    resolveUpdateExtractTimeoutMs({ env: { AG_UPDATE_EXTRACT_TIMEOUT_MS: '300000' } }),
+    300000
+  );
+  assert.equal(
+    resolveUpdateExtractTimeoutMs({ env: { AG_UPDATE_EXTRACT_TIMEOUT_MS: '5000000' } }),
+    1800000
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-meter-selfheal-263-'));
   const prevStateDir = process.env.AG_METER_STATE_DIR;
@@ -2190,7 +2613,8 @@ test('Issue #263: 更新安装/解压默认超时提升至 180s/120s、环境变
     await install({ path: targetAsar });
     const manifestPath = path.join(stateDir, 'installation.json');
 
-    let targetOs = process.platform === 'win32' ? 'windows' : (process.platform === 'darwin' ? 'darwin' : 'linux');
+    let targetOs =
+      process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'darwin' : 'linux';
     let targetArch = process.arch === 'arm64' ? 'arm64' : 'amd64';
     const pkgName = `antigravity-context-viewer_9.9.9_${targetOs}_${targetArch}.zip`;
     const pkgBuf = Buffer.from('mock-self-heal-zip-263');
@@ -2198,14 +2622,22 @@ test('Issue #263: 更新安装/解压默认超时提升至 180s/120s、环境变
 
     const mockFetcher = async (url, opts = {}) => {
       if (url.endsWith('/releases')) {
-        return JSON.stringify([{
-          tag_name: 'v9.9.9',
-          html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v9.9.9`,
-          assets: [
-            { name: 'checksums.txt', browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v9.9.9/checksums.txt` },
-            { name: pkgName, browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v9.9.9/${pkgName}` }
-          ]
-        }]);
+        return JSON.stringify([
+          {
+            tag_name: 'v9.9.9',
+            html_url: `https://github.com/${OFFICIAL_REPO}/releases/tag/v9.9.9`,
+            assets: [
+              {
+                name: 'checksums.txt',
+                browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v9.9.9/checksums.txt`
+              },
+              {
+                name: pkgName,
+                browser_download_url: `https://github.com/${OFFICIAL_REPO}/releases/download/v9.9.9/${pkgName}`
+              }
+            ]
+          }
+        ]);
       }
       if (opts.streamTo) {
         if (url.endsWith('checksums.txt')) {
@@ -2224,12 +2656,20 @@ test('Issue #263: 更新安装/解压默认超时提升至 180s/120s、环境变
     const spawnerDiskDoneBeforeTimeout = () => {
       const actualSha = sha256(fs.readFileSync(targetAsar));
       const prevManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      fs.writeFileSync(manifestPath, JSON.stringify({
-        ...prevManifest,
-        installed: targetAsar,
-        meterVersion: '9.9.9',
-        patchedSha256: actualSha
-      }, null, 2), 'utf8');
+      fs.writeFileSync(
+        manifestPath,
+        JSON.stringify(
+          {
+            ...prevManifest,
+            installed: targetAsar,
+            meterVersion: '9.9.9',
+            patchedSha256: actualSha
+          },
+          null,
+          2
+        ),
+        'utf8'
+      );
 
       const ee = new EventEmitter();
       ee.stdout = new EventEmitter();
@@ -2260,13 +2700,20 @@ test('Issue #263: 更新安装/解压默认超时提升至 180s/120s、环境变
     assert.equal(healedRes.recoveredFromTimeout, true);
     assert.equal(healedRes.installedVersion, '9.9.9');
 
-    fs.writeFileSync(manifestPath, JSON.stringify({
-      installed: targetAsar,
-      meterVersion: '9.9.9',
-      patchedSha256: '0'.repeat(64)
-    }), 'utf8');
+    fs.writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        installed: targetAsar,
+        meterVersion: '9.9.9',
+        patchedSha256: '0'.repeat(64)
+      }),
+      'utf8'
+    );
     assert.equal(
-      verifyDiskInstallSucceededForTarget('9.9.9', targetAsar, { stateDir, installationJsonPath: manifestPath }),
+      verifyDiskInstallSucceededForTarget('9.9.9', targetAsar, {
+        stateDir,
+        installationJsonPath: manifestPath
+      }),
       null,
       'SHA256 不匹配时自愈校验必须拒绝放行'
     );

@@ -24,7 +24,11 @@ test('CLI 启动模块 1: resolveCliExecutable 隔离跨平台探测（Windows .
     fs.mkdirSync(winBin, { recursive: true });
     const fakeWinExe = path.join(winBin, 'agy.exe');
     fs.writeFileSync(fakeWinExe, 'MZ');
-    const resWin = resolveCliExecutable(null, { platform: 'win32', homeDir: winHome, env: { USERPROFILE: winHome, PATH: '' } });
+    const resWin = resolveCliExecutable(null, {
+      platform: 'win32',
+      homeDir: winHome,
+      env: { USERPROFILE: winHome, PATH: '' }
+    });
     assert.equal(resWin.ok, true);
     assert.equal(path.resolve(resWin.exePath), path.resolve(fakeWinExe));
 
@@ -32,7 +36,12 @@ test('CLI 启动模块 1: resolveCliExecutable 隔离跨平台探测（Windows .
     const macBin = path.join(macAppRoot, 'Contents', 'Resources', 'app', 'bin', 'agy');
     fs.mkdirSync(path.dirname(macBin), { recursive: true });
     fs.writeFileSync(macBin, '#!/bin/sh\necho ok\n', { mode: 0o755 });
-    const resMac = resolveCliExecutable(null, { platform: 'darwin', macAppRoots: [macAppRoot], homeDir: tmpDir, env: { PATH: '' } });
+    const resMac = resolveCliExecutable(null, {
+      platform: 'darwin',
+      macAppRoots: [macAppRoot],
+      homeDir: tmpDir,
+      env: { PATH: '' }
+    });
     assert.equal(resMac.ok, true);
     assert.equal(path.resolve(resMac.exePath), path.resolve(macBin));
 
@@ -53,7 +62,13 @@ test('CLI 启动模块 2: dryRun 包含完整参数与环境隔离', async () =>
   try {
     const fakeCli = path.join(tmpDir, process.platform === 'win32' ? 'agy.exe' : 'agy');
     fs.writeFileSync(fakeCli, 'stub', { mode: 0o755 });
-    const dry = await launchCliSession({ cliPath: fakeCli, cwd: tmpDir, dryRun: true, model: 'gemini-3.8-flash-high', args: ['--verbose'] });
+    const dry = await launchCliSession({
+      cliPath: fakeCli,
+      cwd: tmpDir,
+      dryRun: true,
+      model: 'gemini-3.8-flash-high',
+      args: ['--verbose']
+    });
     assert.equal(dry.ok, true);
     assert.equal(dry.dryRun, true);
     assert.equal(dry.model, 'gemini-3.8-flash-high');
@@ -90,7 +105,9 @@ test('CLI 启动模块 4: helper 输出诊断结构完整解析与部分成功�
 
   const rawStdout = mockJson;
   let parsed = null;
-  try { parsed = JSON.parse(rawStdout); } catch {}
+  try {
+    parsed = JSON.parse(rawStdout);
+  } catch {}
   assert.ok(parsed, 'JSON 必须成功解析');
   assert.equal(parsed.terminalSpawned, true);
   assert.equal(parsed.isForeground, false);
@@ -121,11 +138,17 @@ test('CLI 启动模块 5: 隔离环境中验证从源码编译 helper 部署、�
       const res = resolveHelperExecutable({ stateDir: mockStateDir });
       assert.equal(res.ok, true, '必须能成功识别已部署的 helper');
       assert.equal(path.resolve(res.helperPath), path.resolve(deployedHelper));
-      assert.equal(res.helperSha256, built.helperSha256, '部署后 helper 的哈希必须与本轮源码构建一致');
+      assert.equal(
+        res.helperSha256,
+        built.helperSha256,
+        '部署后 helper 的哈希必须与本轮源码构建一致'
+      );
     }
   } finally {
     if (built?.tempDir) {
-      try { fs.rmSync(built.tempDir, { recursive: true, force: true }); } catch {}
+      try {
+        fs.rmSync(built.tempDir, { recursive: true, force: true });
+      } catch {}
     }
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -250,26 +273,51 @@ test('PR #14 独立适配 8: macOS agy 探测、AppleScript Terminal 参数组�
       if (origAppData !== undefined) process.env.APPDATA = origAppData;
     }
 
-    const macProxyCandidates = getProxyCandidatePaths(null, { platform: 'darwin', homeDir: tmpDir, env: {} });
-    assert.ok(macProxyCandidates.some(p => p.includes('Application Support') && p.endsWith('modules.json')));
+    const macProxyCandidates = getProxyCandidatePaths(null, {
+      platform: 'darwin',
+      homeDir: tmpDir,
+      env: {}
+    });
+    assert.ok(
+      macProxyCandidates.some(
+        (p) => p.includes('Application Support') && p.endsWith('modules.json')
+      )
+    );
 
-    const modCfgPath = path.join(tmpDir, 'Library', 'Application Support', 'AntigravityContextMeter', 'modules.json');
+    const modCfgPath = path.join(
+      tmpDir,
+      'Library',
+      'Application Support',
+      'AntigravityContextMeter',
+      'modules.json'
+    );
     fs.mkdirSync(path.dirname(modCfgPath), { recursive: true });
-    fs.writeFileSync(modCfgPath, JSON.stringify({
-      modules: { proxy: { enabled: true, httpProxy: 'http://127.0.0.1:7897' } }
-    }), 'utf8');
+    fs.writeFileSync(
+      modCfgPath,
+      JSON.stringify({
+        modules: { proxy: { enabled: true, httpProxy: 'http://127.0.0.1:7897' } }
+      }),
+      'utf8'
+    );
     const proxyRes = detectProxyConfig({ platform: 'darwin', homeDir: tmpDir, env: {} });
     assert.equal(proxyRes.enabled, true);
     assert.equal(proxyRes.httpProxy, 'http://127.0.0.1:7897');
 
     const { spawnSync } = require('node:child_process');
-    const pyCheck = spawnSync('python', ['-c', `
+    const pyCheck = spawnSync(
+      'python',
+      [
+        '-c',
+        `
 import os, attachment_scan as s
 assert s._translate_shared_formula_fallback('SUM(A1:B1)+$C$1', 'C1', 'D3') == 'SUM(B3:C3)+$C$1'
 os.environ['AG_METER_STATE_DIR'] = 'X_CUSTOM'
 assert s._get_state_dir() == 'X_CUSTOM'
 print('PY_OK')
-`], { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' });
+`
+      ],
+      { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' }
+    );
     if (pyCheck.status === 0) {
       assert.match(pyCheck.stdout, /PY_OK/);
     }
@@ -292,13 +340,19 @@ test('local-api exports parseExplicitPort and cli.js status / runtime-check.js -
   try {
     const srcDir = path.join(tmpDir, 'asar-src');
     fs.mkdirSync(srcDir, { recursive: true });
-    fs.writeFileSync(path.join(srcDir, 'package.json'), JSON.stringify({ name: 'antigravity', version: '2.33.0' }), 'utf8');
+    fs.writeFileSync(
+      path.join(srcDir, 'package.json'),
+      JSON.stringify({ name: 'antigravity', version: '2.33.0' }),
+      'utf8'
+    );
     const fakeAsar = path.join(tmpDir, 'fake-app.asar');
     await loadAsarEngine().createPackageWithOptions(srcDir, fakeAsar, {});
 
     const logFile = path.join(tmpDir, 'cdp-calls.json');
     const hookFile = path.join(tmpDir, 'mock-local-api.js');
-    fs.writeFileSync(hookFile, `
+    fs.writeFileSync(
+      hookFile,
+      `
       'use strict';
       const fs = require('node:fs');
       const path = require('node:path');
@@ -311,7 +365,9 @@ test('local-api exports parseExplicitPort and cli.js status / runtime-check.js -
         fs.writeFileSync(logPath, JSON.stringify(list), 'utf8');
         return { port: opts.port || null, pages: [], page: null, allPages: [] };
       };
-    `, 'utf8');
+    `,
+      'utf8'
+    );
 
     const isolatedEnv = {
       ...process.env,
@@ -323,7 +379,16 @@ test('local-api exports parseExplicitPort and cli.js status / runtime-check.js -
 
     const statusRun = spawnSync(
       process.execPath,
-      ['-r', hookFile, path.join(__dirname, '..', 'cli.js'), 'status', '--port', '58321', '--path', fakeAsar],
+      [
+        '-r',
+        hookFile,
+        path.join(__dirname, '..', 'cli.js'),
+        'status',
+        '--port',
+        '58321',
+        '--path',
+        fakeAsar
+      ],
       { cwd: path.resolve(__dirname, '..'), env: isolatedEnv, encoding: 'utf8', windowsHide: true }
     );
     assert.equal(statusRun.status, 0, `cli.js status stderr: ${statusRun.stderr}`);
@@ -385,7 +450,13 @@ test('CLI 启动模块 9: 探测 ~/.gemini/bin/agy 与 detectCliBinary 原生二
 
 test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on help flags, rejects flag-only/invalid args with exit 1, and covers all CLI_KNOWN_COMMANDS', () => {
   const { spawnSync } = require('node:child_process');
-  const { parseCliArgs, CLI_KNOWN_COMMANDS, CLI_COMMAND_CATALOG, resolveCliLocale, formatUsage } = require('../cli');
+  const {
+    parseCliArgs,
+    CLI_KNOWN_COMMANDS,
+    CLI_COMMAND_CATALOG,
+    resolveCliLocale,
+    formatUsage
+  } = require('../cli');
 
   // Safe bare invocation defaults to help with exitCode 0
   assert.deepEqual(parseCliArgs([]), {
@@ -431,13 +502,17 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
     ['uninstall', '--state-dir', '--help'],
     ['--lang', '--help']
   ]) {
-    assert.deepEqual(parseCliArgs(helpAfterValueFlag), {
-      cmd: 'help',
-      showHelp: true,
-      exitCode: 0,
-      reason: 'help',
-      unknownArg: null
-    }, `${JSON.stringify(helpAfterValueFlag)} must resolve to help before consuming option values`);
+    assert.deepEqual(
+      parseCliArgs(helpAfterValueFlag),
+      {
+        cmd: 'help',
+        showHelp: true,
+        exitCode: 0,
+        reason: 'help',
+        unknownArg: null
+      },
+      `${JSON.stringify(helpAfterValueFlag)} must resolve to help before consuming option values`
+    );
   }
 
   // Flag-only invocations without a subcommand must be rejected explicitly (not defaulted to install)
@@ -453,7 +528,10 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
   assert.equal(parseCliArgs(['install', '--path', 'a.asar', '--pure-meter-only']).cmd, 'install');
   assert.equal(parseCliArgs(['install', '--path', 'a.asar', '--pure-meter-only']).exitCode, 0);
   assert.equal(parseCliArgs(['status', '--port', '58321']).cmd, 'status');
-  assert.equal(parseCliArgs(['proxy:set', 'http://127.0.0.1:7890', '--path', 'a.asar']).cmd, 'proxy:set');
+  assert.equal(
+    parseCliArgs(['proxy:set', 'http://127.0.0.1:7890', '--path', 'a.asar']).cmd,
+    'proxy:set'
+  );
 
   // Invalid flags, commands, and missing values are rejected
   assert.equal(parseCliArgs(['--unknown']).showHelp, true);
@@ -469,28 +547,44 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
     [['uninstall', '--path', '--all'], '--path', 'missing_flag_value'],
     [['uninstall', '--state-dir', '--force'], '--state-dir', 'missing_flag_value']
   ]) {
-    assert.deepEqual(parseCliArgs(argv), {
-      cmd: 'unknown',
-      showHelp: true,
-      exitCode: 1,
-      reason: expectedReason,
-      unknownArg: missingFlag
-    }, `${JSON.stringify(argv)} must reject missing value without dispatching command`);
+    assert.deepEqual(
+      parseCliArgs(argv),
+      {
+        cmd: 'unknown',
+        showHelp: true,
+        exitCode: 1,
+        reason: expectedReason,
+        unknownArg: missingFlag
+      },
+      `${JSON.stringify(argv)} must reject missing value without dispatching command`
+    );
   }
 
   // Locale resolution precedence: --lang > LC_ALL > LC_MESSAGES > LANG > system locale
-  assert.equal(resolveCliLocale(['--lang', 'zh-CN'], { LC_ALL: 'en_US.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'), 'zh-CN');
-  assert.equal(resolveCliLocale(['--lang=en'], { LC_ALL: 'zh_CN.UTF-8', LANG: 'zh_CN.UTF-8' }, 'zh-CN'), 'en');
-  assert.equal(resolveCliLocale([], { LC_ALL: 'zh_CN.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'), 'zh-CN');
+  assert.equal(
+    resolveCliLocale(['--lang', 'zh-CN'], { LC_ALL: 'en_US.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'),
+    'zh-CN'
+  );
+  assert.equal(
+    resolveCliLocale(['--lang=en'], { LC_ALL: 'zh_CN.UTF-8', LANG: 'zh_CN.UTF-8' }, 'zh-CN'),
+    'en'
+  );
+  assert.equal(
+    resolveCliLocale([], { LC_ALL: 'zh_CN.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'),
+    'zh-CN'
+  );
   assert.equal(resolveCliLocale([], { LC_ALL: 'C', LANG: 'zh_CN.UTF-8' }, 'zh-CN'), 'en');
-  assert.equal(resolveCliLocale([], { LC_MESSAGES: 'zh_SG.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'), 'zh-CN');
+  assert.equal(
+    resolveCliLocale([], { LC_MESSAGES: 'zh_SG.UTF-8', LANG: 'en_US.UTF-8' }, 'en-US'),
+    'zh-CN'
+  );
   assert.equal(resolveCliLocale([], { LANG: 'zh_CN.UTF-8' }, 'en-US'), 'zh-CN');
   assert.equal(resolveCliLocale([], { LANG: 'en_US.UTF-8' }, 'zh-CN'), 'en');
   assert.equal(resolveCliLocale([], {}, 'zh-CN'), 'zh-CN');
   assert.equal(resolveCliLocale([], {}, 'en-US'), 'en');
 
   // Catalog completeness: 60 commands, zero duplicates, 100% present in both English and Simplified Chinese usage
-  const catalogCommands = CLI_COMMAND_CATALOG.flatMap(g => g.commands.map(c => c.name));
+  const catalogCommands = CLI_COMMAND_CATALOG.flatMap((g) => g.commands.map((c) => c.name));
   assert.equal(catalogCommands.length, 60, 'CLI_COMMAND_CATALOG must list all 60 commands');
   assert.equal(CLI_KNOWN_COMMANDS.size, 60, 'CLI_KNOWN_COMMANDS must contain 60 unique commands');
   const enUsage = formatUsage({ locale: 'en' });
@@ -500,19 +594,33 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
     assert.ok(zhUsage.includes(`node cli.js ${cmdName}`), `Chinese usage must include ${cmdName}`);
   }
   for (const previouslyOmitted of [
-    'uninstall', 'rehydrate:install-python', 'modules',
-    'proxy:enable', 'proxy:disable', 'proxy:set', 'proxy:test', 'dashboard'
+    'uninstall',
+    'rehydrate:install-python',
+    'modules',
+    'proxy:enable',
+    'proxy:disable',
+    'proxy:set',
+    'proxy:test',
+    'dashboard'
   ]) {
     assert.ok(CLI_KNOWN_COMMANDS.has(previouslyOmitted), `${previouslyOmitted} must be registered`);
-    assert.ok(enUsage.includes(`node cli.js ${previouslyOmitted}`), `English usage must include ${previouslyOmitted}`);
-    assert.ok(zhUsage.includes(`node cli.js ${previouslyOmitted}`), `Chinese usage must include ${previouslyOmitted}`);
+    assert.ok(
+      enUsage.includes(`node cli.js ${previouslyOmitted}`),
+      `English usage must include ${previouslyOmitted}`
+    );
+    assert.ok(
+      zhUsage.includes(`node cli.js ${previouslyOmitted}`),
+      `Chinese usage must include ${previouslyOmitted}`
+    );
   }
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-help-'));
   try {
     const spyFile = path.join(tmpDir, 'spy-no-op.js');
     const triggerLog = path.join(tmpDir, 'triggers.txt');
-    fs.writeFileSync(spyFile, `
+    fs.writeFileSync(
+      spyFile,
+      `
       'use strict';
       const fs = require('node:fs');
       const path = require('node:path');
@@ -526,7 +634,9 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
       restoreMod.tryHotDispose = async () => { log('tryHotDispose'); throw new Error('must not call tryHotDispose'); };
       const localApi = require(path.resolve(${JSON.stringify(path.join(__dirname, '..', 'lib', 'local-api.js'))}));
       localApi.discoverAntigravityCdp = async () => { log('discoverCdp'); throw new Error('must not call discoverCdp'); };
-    `, 'utf8');
+    `,
+      'utf8'
+    );
 
     const baseEnv = {
       ...process.env,
@@ -558,10 +668,26 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
         { cwd: path.resolve(__dirname, '..'), env: enEnv, encoding: 'utf8', windowsHide: true }
       );
       assert.equal(resEn.status, 0, `args ${JSON.stringify(argv)} (en) must exit 0`);
-      assert.equal(resEn.stderr.trim(), '', `args ${JSON.stringify(argv)} (en) must not write stderr`);
-      assert.match(resEn.stdout, /Usage: node cli\.js <command> \[options\]/, `args ${JSON.stringify(argv)} (en) must print English usage`);
-      assert.match(resEn.stdout, /Recommended Setup:/, `args ${JSON.stringify(argv)} (en) must print grouped English categories`);
-      assert.doesNotMatch(resEn.stdout, /正在安装|已通过 CDP 热注入|已完成卸载还原/, `args ${JSON.stringify(argv)} must not trigger install/uninstall/live`);
+      assert.equal(
+        resEn.stderr.trim(),
+        '',
+        `args ${JSON.stringify(argv)} (en) must not write stderr`
+      );
+      assert.match(
+        resEn.stdout,
+        /Usage: node cli\.js <command> \[options\]/,
+        `args ${JSON.stringify(argv)} (en) must print English usage`
+      );
+      assert.match(
+        resEn.stdout,
+        /Recommended Setup:/,
+        `args ${JSON.stringify(argv)} (en) must print grouped English categories`
+      );
+      assert.doesNotMatch(
+        resEn.stdout,
+        /正在安装|已通过 CDP 热注入|已完成卸载还原/,
+        `args ${JSON.stringify(argv)} must not trigger install/uninstall/live`
+      );
 
       const resZh = spawnSync(
         process.execPath,
@@ -569,10 +695,26 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
         { cwd: path.resolve(__dirname, '..'), env: zhEnv, encoding: 'utf8', windowsHide: true }
       );
       assert.equal(resZh.status, 0, `args ${JSON.stringify(argv)} (zh) must exit 0`);
-      assert.equal(resZh.stderr.trim(), '', `args ${JSON.stringify(argv)} (zh) must not write stderr`);
-      assert.match(resZh.stdout, /用法: node cli\.js <command> \[options\]/, `args ${JSON.stringify(argv)} (zh) must print Chinese usage`);
-      assert.match(resZh.stdout, /推荐安装与插件:/, `args ${JSON.stringify(argv)} (zh) must print grouped Chinese categories`);
-      assert.doesNotMatch(resZh.stdout, /正在安装|已通过 CDP 热注入|已完成卸载还原/, `args ${JSON.stringify(argv)} (zh) must not trigger install/uninstall/live`);
+      assert.equal(
+        resZh.stderr.trim(),
+        '',
+        `args ${JSON.stringify(argv)} (zh) must not write stderr`
+      );
+      assert.match(
+        resZh.stdout,
+        /用法: node cli\.js <command> \[options\]/,
+        `args ${JSON.stringify(argv)} (zh) must print Chinese usage`
+      );
+      assert.match(
+        resZh.stdout,
+        /推荐安装与插件:/,
+        `args ${JSON.stringify(argv)} (zh) must print grouped Chinese categories`
+      );
+      assert.doesNotMatch(
+        resZh.stdout,
+        /正在安装|已通过 CDP 热注入|已完成卸载还原/,
+        `args ${JSON.stringify(argv)} (zh) must not trigger install/uninstall/live`
+      );
     }
 
     const errorCases = [
@@ -594,10 +736,21 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
         { cwd: path.resolve(__dirname, '..'), env: enEnv, encoding: 'utf8', windowsHide: true }
       );
       assert.equal(resEn.status, 1, `args ${JSON.stringify(argv)} (en) must exit 1`);
-      assert.ok(resEn.stderr.trim().length > 0, `args ${JSON.stringify(argv)} (en) must print localized error to stderr`);
-      assert.doesNotMatch(resEn.stderr, /未知或无效参数|缺少子命令|参数缺少值/, `args ${JSON.stringify(argv)} (en) stderr must be English`);
+      assert.ok(
+        resEn.stderr.trim().length > 0,
+        `args ${JSON.stringify(argv)} (en) must print localized error to stderr`
+      );
+      assert.doesNotMatch(
+        resEn.stderr,
+        /未知或无效参数|缺少子命令|参数缺少值/,
+        `args ${JSON.stringify(argv)} (en) stderr must be English`
+      );
       assert.match(resEn.stdout, /Usage:/, `args ${JSON.stringify(argv)} (en) must print usage`);
-      assert.doesNotMatch(resEn.stdout, /正在安装|已通过 CDP 热注入|已完成卸载还原/, `args ${JSON.stringify(argv)} must not trigger install/uninstall/live`);
+      assert.doesNotMatch(
+        resEn.stdout,
+        /正在安装|已通过 CDP 热注入|已完成卸载还原/,
+        `args ${JSON.stringify(argv)} must not trigger install/uninstall/live`
+      );
 
       const resZh = spawnSync(
         process.execPath,
@@ -605,26 +758,48 @@ test('cli.js defaults to safe grouped bilingual help on bare run, exits 0 on hel
         { cwd: path.resolve(__dirname, '..'), env: zhEnv, encoding: 'utf8', windowsHide: true }
       );
       assert.equal(resZh.status, 1, `args ${JSON.stringify(argv)} (zh) must exit 1`);
-      assert.ok(resZh.stderr.trim().length > 0, `args ${JSON.stringify(argv)} (zh) must print localized error to stderr`);
-      assert.match(resZh.stdout, /用法:/, `args ${JSON.stringify(argv)} (zh) must print Chinese usage`);
+      assert.ok(
+        resZh.stderr.trim().length > 0,
+        `args ${JSON.stringify(argv)} (zh) must print localized error to stderr`
+      );
+      assert.match(
+        resZh.stdout,
+        /用法:/,
+        `args ${JSON.stringify(argv)} (zh) must print Chinese usage`
+      );
     }
 
-    assert.equal(fs.existsSync(triggerLog), false, 'Bare/help/unknown args must trigger zero install/live/CDP calls');
-    assert.equal(fs.existsSync(path.join(tmpDir, 'state')), false, 'Bare/help/unknown args must not create stateDir files');
+    assert.equal(
+      fs.existsSync(triggerLog),
+      false,
+      'Bare/help/unknown args must trigger zero install/live/CDP calls'
+    );
+    assert.equal(
+      fs.existsSync(path.join(tmpDir, 'state')),
+      false,
+      'Bare/help/unknown args must not create stateDir files'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 
 test('打包脚本回归: package-release 强制源码编译且忽略残留 .exe、编译/CI校验失败必报错', () => {
-  const { ensureWindowsHelper, packagePlatform, supportsCscDeterministicFlag } = require('../scripts/package-release');
+  const {
+    ensureWindowsHelper,
+    packagePlatform,
+    supportsCscDeterministicFlag
+  } = require('../scripts/package-release');
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pkg-root-'));
   const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pkg-test-'));
   let helperInfo = null;
   try {
     const fakeScripts = path.join(tmpRoot, 'scripts');
     fs.mkdirSync(fakeScripts, { recursive: true });
-    fs.copyFileSync(path.join(__dirname, '..', 'scripts', 'cli-window-helper.cs'), path.join(fakeScripts, 'cli-window-helper.cs'));
+    fs.copyFileSync(
+      path.join(__dirname, '..', 'scripts', 'cli-window-helper.cs'),
+      path.join(fakeScripts, 'cli-window-helper.cs')
+    );
     const staleExe = path.join(fakeScripts, 'cli-window-helper.exe');
     fs.writeFileSync(staleExe, 'STALE_LEFTOVER_EXE_MUST_NOT_BE_PACKAGED');
     const staleSha = crypto.createHash('sha256').update(fs.readFileSync(staleExe)).digest('hex');
@@ -633,11 +808,19 @@ test('打包脚本回归: package-release 强制源码编译且忽略残留 .exe
       helperInfo = ensureWindowsHelper({ rootDir: tmpRoot });
       assert.equal(helperInfo.compiled, true);
       assert.equal(helperInfo.source, 'local_source_build');
-      assert.notEqual(helperInfo.helperSha256, staleSha, 'Windows 本地打包绝不能采用源码目录残留 .exe');
+      assert.notEqual(
+        helperInfo.helperSha256,
+        staleSha,
+        'Windows 本地打包绝不能采用源码目录残留 .exe'
+      );
       assert.ok(helperInfo.tempDir && helperInfo.helperPath.startsWith(path.resolve(os.tmpdir())));
 
       assert.throws(
-        () => ensureWindowsHelper({ rootDir: tmpRoot, cscCandidates: [path.join(tmpRoot, 'missing-csc.exe')] }),
+        () =>
+          ensureWindowsHelper({
+            rootDir: tmpRoot,
+            cscCandidates: [path.join(tmpRoot, 'missing-csc.exe')]
+          }),
         /csc\.exe|禁止回退|终止/
       );
     }
@@ -659,7 +842,10 @@ test('打包脚本回归: package-release 强制源码编译且忽略残留 .exe
 
     const targetHelperPath = helperInfo ? helperInfo.helperPath : ciRes.helperPath;
     const res = packagePlatform(
-      { name: 'windows_amd64', scripts: ['install.bat', 'uninstall.bat', 'scripts/cli-window-helper.exe'] },
+      {
+        name: 'windows_amd64',
+        scripts: ['install.bat', 'uninstall.bat', 'scripts/cli-window-helper.exe']
+      },
       '0.9.0-test',
       { distDir: tmpOut, helperPath: targetHelperPath }
     );
@@ -667,10 +853,16 @@ test('打包脚本回归: package-release 强制源码编译且忽略残留 .exe
     assert.equal(typeof supportsCscDeterministicFlag('Z:/missing/csc.exe'), 'boolean');
   } finally {
     if (helperInfo?.tempDir) {
-      try { fs.rmSync(helperInfo.tempDir, { recursive: true, force: true }); } catch {}
+      try {
+        fs.rmSync(helperInfo.tempDir, { recursive: true, force: true });
+      } catch {}
     }
-    try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch {}
-    try { fs.rmSync(tmpOut, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    } catch {}
+    try {
+      fs.rmSync(tmpOut, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -702,12 +894,18 @@ test('CLI 启动模块 10: resolveCliAccountProfile 独立账号解析、凭据�
     };
     fs.writeFileSync(storeFile, JSON.stringify(fakeStore), 'utf8');
 
-    const resMissing = await resolveCliAccountProfile('gamma@example.com', { stateDir, cliProfilesDir: profilesDir });
+    const resMissing = await resolveCliAccountProfile('gamma@example.com', {
+      stateDir,
+      cliProfilesDir: profilesDir
+    });
     assert.equal(resMissing.ok, false);
     assert.equal(resMissing.code, 'ACCOUNT_NOT_FOUND');
     assert.match(resMissing.error, /未在多账号管理器中找到指定账号/);
 
-    const resNoCred = await resolveCliAccountProfile('beta@example.com', { stateDir, cliProfilesDir: profilesDir });
+    const resNoCred = await resolveCliAccountProfile('beta@example.com', {
+      stateDir,
+      cliProfilesDir: profilesDir
+    });
     assert.equal(resNoCred.ok, false);
     assert.equal(resNoCred.code, 'ACCOUNT_NO_CREDENTIALS');
 
@@ -727,14 +925,24 @@ test('CLI 启动模块 10: resolveCliAccountProfile 独立账号解析、凭据�
     assert.equal(resAlpha.email, 'alpha@example.com');
     assert.equal(resAlpha.appDataSubdir, 'antigravity-cli/profiles/alpha_example_com');
     assert.ok(fs.existsSync(resAlpha.isolatedDir));
-    assert.equal(fs.existsSync(path.join(resAlpha.isolatedDir, '.ssh')), false, '隔离目录严禁创建指向用户 .ssh 的软链');
+    assert.equal(
+      fs.existsSync(path.join(resAlpha.isolatedDir, '.ssh')),
+      false,
+      '隔离目录严禁创建指向用户 .ssh 的软链'
+    );
     assert.ok(fs.existsSync(resAlpha.tokenFile));
     const unifiedTokenPath = path.join(resAlpha.isolatedDir, 'antigravity-unified-oauth-token');
     const standaloneTokenPath = path.join(resAlpha.isolatedDir, 'jetski-standalone-oauth-token');
     assert.equal(path.resolve(resAlpha.unifiedTokenFile), path.resolve(unifiedTokenPath));
     assert.equal(path.resolve(resAlpha.standaloneTokenFile), path.resolve(standaloneTokenPath));
-    assert.ok(fs.existsSync(unifiedTokenPath), '隔离目录必须同步落盘 antigravity-unified-oauth-token 防止 unified 模式回落系统凭据');
-    assert.ok(fs.existsSync(standaloneTokenPath), '隔离目录必须同步落盘 jetski-standalone-oauth-token 兜底 standalone 槽位');
+    assert.ok(
+      fs.existsSync(unifiedTokenPath),
+      '隔离目录必须同步落盘 antigravity-unified-oauth-token 防止 unified 模式回落系统凭据'
+    );
+    assert.ok(
+      fs.existsSync(standaloneTokenPath),
+      '隔离目录必须同步落盘 jetski-standalone-oauth-token 兜底 standalone 槽位'
+    );
     assert.ok(fs.existsSync(path.join(resAlpha.isolatedDir, 'keyring-marker-disabled')));
 
     const legacyLinkPath = path.join(resAlpha.isolatedDir, '.ssh');
@@ -748,7 +956,11 @@ test('CLI 启动模块 10: resolveCliAccountProfile 独立账号解析、凭据�
         homeDir: tmpDir
       });
       assert.equal(fs.existsSync(legacyLinkPath), false, '旧残留 .ssh 链接应被安全解绑');
-      assert.equal(fs.readFileSync(realSshKey, 'utf8'), 'KEEP_SAFE_SSH_KEY', '真实主目录 .ssh 私钥必须毫发无损');
+      assert.equal(
+        fs.readFileSync(realSshKey, 'utf8'),
+        'KEEP_SAFE_SSH_KEY',
+        '真实主目录 .ssh 私钥必须毫发无损'
+      );
     }
 
     const parsedToken = JSON.parse(fs.readFileSync(resAlpha.tokenFile, 'utf8'));
@@ -758,8 +970,16 @@ test('CLI 启动模块 10: resolveCliAccountProfile 独立账号解析、凭据�
     assert.equal(parsedToken.token.refresh_token, 'mock_refresh_alpha');
     assert.equal(parsedToken.id_token_email, 'alpha@example.com');
     assert.equal(parsedToken.auth_method, 'consumer');
-    assert.deepEqual(parsedUnifiedToken, parsedToken, 'unified 与 legacy 双槽位凭据文件结构必须完全一致');
-    assert.deepEqual(parsedStandaloneToken, parsedToken, 'jetski-standalone 与 legacy 凭据文件结构必须完全一致');
+    assert.deepEqual(
+      parsedUnifiedToken,
+      parsedToken,
+      'unified 与 legacy 双槽位凭据文件结构必须完全一致'
+    );
+    assert.deepEqual(
+      parsedStandaloneToken,
+      parsedToken,
+      'jetski-standalone 与 legacy 凭据文件结构必须完全一致'
+    );
 
     if (process.platform !== 'win32') {
       assert.equal(fs.statSync(resAlpha.isolatedDir).mode & 0o777, 0o700);
@@ -794,10 +1014,23 @@ test('CLI 启动模块 10: resolveCliAccountProfile 独立账号解析、凭据�
       _fs: posixFsSpy
     });
     assert.equal(resPosix.ok, true);
-    assert.ok(mkdirModes.every((m) => m.mode === 0o700), 'POSIX 目录创建必须指定 mode 0700');
-    assert.ok(writeModes.every((w) => w.mode === 0o600), 'POSIX 凭据文件写入必须指定 mode 0600');
-    for (const fp of [resPosix.tokenFile, resPosix.unifiedTokenFile, resPosix.standaloneTokenFile]) {
-      assert.ok(chmodCalls.some((c) => path.resolve(c.p) === path.resolve(fp) && c.mode === 0o600), `POSIX 已存在文件必须执行 chmod 0600: ${fp}`);
+    assert.ok(
+      mkdirModes.every((m) => m.mode === 0o700),
+      'POSIX 目录创建必须指定 mode 0700'
+    );
+    assert.ok(
+      writeModes.every((w) => w.mode === 0o600),
+      'POSIX 凭据文件写入必须指定 mode 0600'
+    );
+    for (const fp of [
+      resPosix.tokenFile,
+      resPosix.unifiedTokenFile,
+      resPosix.standaloneTokenFile
+    ]) {
+      assert.ok(
+        chmodCalls.some((c) => path.resolve(c.p) === path.resolve(fp) && c.mode === 0o600),
+        `POSIX 已存在文件必须执行 chmod 0600: ${fp}`
+      );
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -837,12 +1070,24 @@ test('CLI 启动模块 11: launchCliSession 与 cli.js launch-cli --account 隔�
     assert.equal(dryRes.ok, true);
     assert.equal(dryRes.account, 'isolated_user@gmail.com');
     assert.equal(dryRes.keyringBypassed, true);
-    assert.equal(dryRes.args[0], '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com', 'cliArgs[0] 必须注入原生 --app_data_dir');
+    assert.equal(
+      dryRes.args[0],
+      '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com',
+      'cliArgs[0] 必须注入原生 --app_data_dir'
+    );
     assert.equal(dryRes.args.includes('-keyring-unavailable'), false);
     assert.equal(dryRes.env.JETSKI_APP_DATA_DIR, dryRes.isolatedDir);
     assert.equal(dryRes.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1');
-    assert.equal(dryRes.env.JETSKI_OAUTH_TOKEN, '***_iso', 'dryRun 预览中的 JETSKI_OAUTH_TOKEN 必须打码为 ***<后4位>');
-    assert.equal(JSON.stringify(dryRes).includes('mock_token_iso'), false, 'dryRun 返回对象不得包含完整明文 mock token');
+    assert.equal(
+      dryRes.env.JETSKI_OAUTH_TOKEN,
+      '***_iso',
+      'dryRun 预览中的 JETSKI_OAUTH_TOKEN 必须打码为 ***<后4位>'
+    );
+    assert.equal(
+      JSON.stringify(dryRes).includes('mock_token_iso'),
+      false,
+      'dryRun 返回对象不得包含完整明文 mock token'
+    );
     assert.equal(dryRes.env.AG_CLI_ACCOUNT_EMAIL, 'isolated_user@gmail.com');
 
     const resCli = spawnSync(
@@ -850,22 +1095,33 @@ test('CLI 启动模块 11: launchCliSession 与 cli.js launch-cli --account 隔�
       [
         path.join(__dirname, '..', 'cli.js'),
         'launch-cli',
-        '--cli-path', fakeCli,
-        '--cwd', tmpDir,
-        '--account', 'isolated_user@gmail.com',
-        '--state-dir', stateDir,
+        '--cli-path',
+        fakeCli,
+        '--cwd',
+        tmpDir,
+        '--account',
+        'isolated_user@gmail.com',
+        '--state-dir',
+        stateDir,
         '--dry-run',
         '--json'
       ],
       { cwd: path.resolve(__dirname, '..'), encoding: 'utf8', windowsHide: true }
     );
     assert.equal(resCli.status, 0, resCli.stderr);
-    assert.equal(resCli.stdout.includes('mock_token_iso'), false, 'cli.js launch-cli --dry-run 打印输出严禁包含完整 mock token');
+    assert.equal(
+      resCli.stdout.includes('mock_token_iso'),
+      false,
+      'cli.js launch-cli --dry-run 打印输出严禁包含完整 mock token'
+    );
     const parsedOut = JSON.parse(resCli.stdout.trim());
     assert.equal(parsedOut.ok, true);
     assert.equal(parsedOut.account, 'isolated_user@gmail.com');
     assert.equal(parsedOut.keyringBypassed, true);
-    assert.equal(parsedOut.args[0], '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com');
+    assert.equal(
+      parsedOut.args[0],
+      '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com'
+    );
     assert.equal(parsedOut.env.JETSKI_OAUTH_TOKEN, '***_iso');
     assert.equal(parsedOut.args.includes('-keyring-unavailable'), false);
 
@@ -907,21 +1163,46 @@ test('CLI 启动模块 11: launchCliSession 与 cli.js launch-cli --account 隔�
       const runnerBatPath2 = spawnCalls[1]?.args?.[2];
       assert.ok(runnerBatPath1 && fs.existsSync(runnerBatPath1));
       assert.ok(runnerBatPath2 && fs.existsSync(runnerBatPath2));
-      assert.notEqual(path.resolve(runnerBatPath1), path.resolve(runnerBatPath2), '并发启动两次 CLI 必须生成不同 runnerBat 路径防覆盖误删');
+      assert.notEqual(
+        path.resolve(runnerBatPath1),
+        path.resolve(runnerBatPath2),
+        '并发启动两次 CLI 必须生成不同 runnerBat 路径防覆盖误删'
+      );
 
       const batText = fs.readFileSync(runnerBatPath1, 'utf8');
       assert.equal(batText.includes('set "USERPROFILE='), false, 'runnerBat 严禁篡改 USERPROFILE');
       assert.equal(batText.includes('set "HOME='), false, 'runnerBat 严禁篡改 HOME');
-      assert.ok(batText.includes('"--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com"'), 'runnerBat 必须传递 --app_data_dir');
-      assert.ok(batText.includes(`set "JETSKI_APP_DATA_DIR=${batLaunch1.isolatedDir}"`), 'runnerBat 必须导出 JETSKI_APP_DATA_DIR');
-      assert.ok(batText.includes('set "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"'), 'runnerBat 必须导出 AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1');
-      assert.ok(batText.includes('set "AG_CLI_ACCOUNT_EMAIL=isolated_user@gmail.com"'), 'runnerBat 必须导出 AG_CLI_ACCOUNT_EMAIL');
+      assert.ok(
+        batText.includes('"--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com"'),
+        'runnerBat 必须传递 --app_data_dir'
+      );
+      assert.ok(
+        batText.includes(`set "JETSKI_APP_DATA_DIR=${batLaunch1.isolatedDir}"`),
+        'runnerBat 必须导出 JETSKI_APP_DATA_DIR'
+      );
+      assert.ok(
+        batText.includes('set "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"'),
+        'runnerBat 必须导出 AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1'
+      );
+      assert.ok(
+        batText.includes('set "AG_CLI_ACCOUNT_EMAIL=isolated_user@gmail.com"'),
+        'runnerBat 必须导出 AG_CLI_ACCOUNT_EMAIL'
+      );
       assert.equal(batText.includes('mock_token_iso'), false, 'runnerBat 不得写入明文 accessToken');
-      assert.ok(batText.includes('(goto) 2>nul & del /f /q "%~f0"'), 'runnerBat 必须包含运行后自删收尾指令');
+      assert.ok(
+        batText.includes('(goto) 2>nul & del /f /q "%~f0"'),
+        'runnerBat 必须包含运行后自删收尾指令'
+      );
       assert.ok(fs.existsSync(path.join(batLaunch1.isolatedDir, 'antigravity-oauth-token')));
-      assert.ok(fs.existsSync(path.join(batLaunch1.isolatedDir, 'antigravity-unified-oauth-token')));
+      assert.ok(
+        fs.existsSync(path.join(batLaunch1.isolatedDir, 'antigravity-unified-oauth-token'))
+      );
       assert.ok(fs.existsSync(path.join(batLaunch1.isolatedDir, 'jetski-standalone-oauth-token')));
-      assert.equal(fs.existsSync(path.join(batLaunch1.isolatedDir, '.ssh')), false, '隔离目录不得存在 .ssh 软链');
+      assert.equal(
+        fs.existsSync(path.join(batLaunch1.isolatedDir, '.ssh')),
+        false,
+        '隔离目录不得存在 .ssh 软链'
+      );
     }
 
     const macLaunch = await launchCliSession({
@@ -935,12 +1216,31 @@ test('CLI 启动模块 11: launchCliSession 与 cli.js launch-cli --account 隔�
       cliProfilesDir: profilesDir
     });
     assert.equal(macLaunch.ok, true);
-    assert.equal(macLaunch.args[0], '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com');
-    assert.ok(macLaunch.shellCmd.includes('--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com'), 'macOS shellCmd 必须携带 --app_data_dir');
-    assert.ok(macLaunch.shellCmd.includes('AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1'), 'macOS shellCmd 必须导出 AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1');
+    assert.equal(
+      macLaunch.args[0],
+      '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com'
+    );
+    assert.ok(
+      macLaunch.shellCmd.includes(
+        '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com'
+      ),
+      'macOS shellCmd 必须携带 --app_data_dir'
+    );
+    assert.ok(
+      macLaunch.shellCmd.includes('AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1'),
+      'macOS shellCmd 必须导出 AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1'
+    );
     assert.equal(/\bHOME=/.test(macLaunch.shellCmd), false, 'macOS shellCmd 严禁覆盖 HOME');
-    assert.equal(macLaunch.shellCmd.includes('mock_token_iso'), false, 'macOS shellCmd 严禁包含明文 token');
-    assert.equal(macLaunch.appleScript.includes('mock_token_iso'), false, 'macOS appleScript 严禁包含明文 token');
+    assert.equal(
+      macLaunch.shellCmd.includes('mock_token_iso'),
+      false,
+      'macOS shellCmd 严禁包含明文 token'
+    );
+    assert.equal(
+      macLaunch.appleScript.includes('mock_token_iso'),
+      false,
+      'macOS appleScript 严禁包含明文 token'
+    );
 
     const linuxLaunch = await launchCliSession({
       platform: 'linux',
@@ -953,11 +1253,26 @@ test('CLI 启动模块 11: launchCliSession 与 cli.js launch-cli --account 隔�
       cliProfilesDir: profilesDir
     });
     assert.equal(linuxLaunch.ok, true);
-    assert.equal(linuxLaunch.args[0], '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com');
-    assert.ok(linuxLaunch.shellCmd.includes('--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com'), 'Linux shellCmd 必须携带 --app_data_dir');
-    assert.ok(linuxLaunch.shellCmd.includes('AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1'), 'Linux shellCmd 必须导出 AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1');
+    assert.equal(
+      linuxLaunch.args[0],
+      '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com'
+    );
+    assert.ok(
+      linuxLaunch.shellCmd.includes(
+        '--app_data_dir=antigravity-cli/profiles/isolated_user_gmail_com'
+      ),
+      'Linux shellCmd 必须携带 --app_data_dir'
+    );
+    assert.ok(
+      linuxLaunch.shellCmd.includes('AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1'),
+      'Linux shellCmd 必须导出 AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1'
+    );
     assert.equal(/\bHOME=/.test(linuxLaunch.shellCmd), false, 'Linux shellCmd 严禁覆盖 HOME');
-    assert.equal(linuxLaunch.shellCmd.includes('mock_token_iso'), false, 'Linux shellCmd 严禁包含明文 token');
+    assert.equal(
+      linuxLaunch.shellCmd.includes('mock_token_iso'),
+      false,
+      'Linux shellCmd 严禁包含明文 token'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -1054,11 +1369,20 @@ test('Windows 11 DWM 窗口外框暗色同步：COLORREF 换算、nativeTheme �
   assert.equal(meterMain.parseNativeWindowHandleId(fakeWin), String(0x123456));
 
   const fakeTheme = { themeSource: 'system', shouldUseDarkColors: false };
-  meterMain.syncNativeThemeSourceForHost({ _nativeTheme: fakeTheme, _readHostThemeConfig: () => ({ mode: 'dark' }) });
+  meterMain.syncNativeThemeSourceForHost({
+    _nativeTheme: fakeTheme,
+    _readHostThemeConfig: () => ({ mode: 'dark' })
+  });
   assert.equal(fakeTheme.themeSource, 'dark');
-  meterMain.syncNativeThemeSourceForHost({ _nativeTheme: fakeTheme, _readHostThemeConfig: () => ({ mode: 'auto' }) });
+  meterMain.syncNativeThemeSourceForHost({
+    _nativeTheme: fakeTheme,
+    _readHostThemeConfig: () => ({ mode: 'auto' })
+  });
   assert.equal(fakeTheme.themeSource, 'system');
-  meterMain.syncNativeThemeSourceForHost({ _nativeTheme: fakeTheme, _readHostThemeConfig: () => ({ mode: 'light' }) });
+  meterMain.syncNativeThemeSourceForHost({
+    _nativeTheme: fakeTheme,
+    _readHostThemeConfig: () => ({ mode: 'light' })
+  });
   assert.equal(fakeTheme.themeSource, 'light');
 
   const execCalls = [];
@@ -1079,7 +1403,13 @@ test('Windows 11 DWM 窗口外框暗色同步：COLORREF 换算、nativeTheme �
   assert.equal(r1.applied, true);
   assert.equal(fakeTheme.themeSource, 'dark');
   assert.equal(bgCalls[0], '#212121');
-  assert.deepEqual(execCalls[0].args, ['--set-dwm-frame', String(0x123456), '1', '0x00212121', '0x00212121']);
+  assert.deepEqual(execCalls[0].args, [
+    '--set-dwm-frame',
+    String(0x123456),
+    '1',
+    '0x00212121',
+    '0x00212121'
+  ]);
 
   const rDup = meterMain.syncWin11WindowFrameBorder(fakeWin, {
     _platform: 'win32',
@@ -1107,12 +1437,24 @@ test('Windows 11 DWM 窗口外框暗色同步：COLORREF 换算、nativeTheme �
   });
   assert.equal(rLight.applied, true);
   assert.equal(fakeTheme.themeSource, 'light');
-  assert.deepEqual(execCalls[1].args, ['--set-dwm-frame', String(0x123456), '0', '0xffffffff', '0xffffffff']);
+  assert.deepEqual(execCalls[1].args, [
+    '--set-dwm-frame',
+    String(0x123456),
+    '0',
+    '0xffffffff',
+    '0xffffffff'
+  ]);
 
-  const rMac = meterMain.syncWin11WindowFrameBorder(fakeWin, { _platform: 'darwin', _execFile: mockExec });
+  const rMac = meterMain.syncWin11WindowFrameBorder(fakeWin, {
+    _platform: 'darwin',
+    _execFile: mockExec
+  });
   assert.equal(rMac.skipped, true);
 
-  const csSrc = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'cli-window-helper.cs'), 'utf8');
+  const csSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'scripts', 'cli-window-helper.cs'),
+    'utf8'
+  );
   assert.match(csSrc, /DwmSetWindowAttribute/);
   assert.match(csSrc, /--set-dwm-frame/);
   assert.match(csSrc, /DWMWA_BORDER_COLOR\s*=\s*34/);
@@ -1136,7 +1478,8 @@ test('Issue #219 场景 1: .NET 可用时首次聚焦调用 helper 1 次，签�
       execCalls.push({ file, args });
       if (typeof cb === 'function') cb(null, '', '');
     };
-    const regOk = () => 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full\r\n    Release    REG_DWORD    0x82348\r\n';
+    const regOk = () =>
+      'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full\r\n    Release    REG_DWORD    0x82348\r\n';
 
     const first = meterMain.syncWin11WindowFrameBorder(fakeWin, {
       _platform: 'win32',
@@ -1192,7 +1535,9 @@ test('Issue #219 场景 2: .NET 不可用时创建窗口、聚焦 20 次、切�
       execCalls.push({ file, args });
       if (typeof cb === 'function') cb(null, '', '');
     };
-    const regMissing = () => { throw new Error('ERROR: The system was unable to find the specified registry key or value.'); };
+    const regMissing = () => {
+      throw new Error('ERROR: The system was unable to find the specified registry key or value.');
+    };
 
     const onCreate = meterMain.syncWin11WindowFrameBorder(fakeWin, {
       _platform: 'win32',
@@ -1240,7 +1585,11 @@ test('Issue #219 场景 2: .NET 不可用时创建窗口、聚焦 20 次、切�
     }
 
     assert.equal(execCalls.length, 0, '.NET 不可用时 helper 调用次数必须为 0');
-    assert.equal(fs.existsSync(path.join(tmpState, 'dwm-helper-circuit.json')), false, 'netfx_unavailable 不应写入持久化锁死文件，以便补装 .NET 后重启恢复');
+    assert.equal(
+      fs.existsSync(path.join(tmpState, 'dwm-helper-circuit.json')),
+      false,
+      'netfx_unavailable 不应写入持久化锁死文件，以便补装 .NET 后重启恢复'
+    );
   } finally {
     meterMain.resetWin11DwmHelperStateForTest?.();
     fs.rmSync(tmpState, { recursive: true, force: true });
@@ -1362,8 +1711,14 @@ test('CLI 启动在 .NET 不可用时直接走 cmd.exe 标准控制台，helper 
 });
 
 test('DWM helper 进程缓存、瞬态关窗退出码 3 与并发单飞锁校验', () => {
-  const { checkNetFramework45Available, resetNetFrameworkCheckCacheForTest } = require('../lib/meter-cli-launcher');
-  const { syncWin11WindowFrameBorder, resetWin11DwmHelperStateForTest } = require('../lib/meter-main');
+  const {
+    checkNetFramework45Available,
+    resetNetFrameworkCheckCacheForTest
+  } = require('../lib/meter-cli-launcher');
+  const {
+    syncWin11WindowFrameBorder,
+    resetWin11DwmHelperStateForTest
+  } = require('../lib/meter-main');
   const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-219-review-'));
   try {
     if (process.platform === 'win32') {
@@ -1394,7 +1749,11 @@ test('DWM helper 进程缓存、瞬态关窗退出码 3 与并发单飞锁校验
       color: '#212121',
       _execFile: (_f, _a, _o, cb) => {
         calls += 1;
-        cb(calls === 1 ? transientErr : null, calls === 1 ? '{"error":"window not found"}' : '{"ok":true}', '');
+        cb(
+          calls === 1 ? transientErr : null,
+          calls === 1 ? '{"error":"window not found"}' : '{"ok":true}',
+          ''
+        );
       }
     });
     const nextRes = syncWin11WindowFrameBorder(fakeWin, {
@@ -1436,7 +1795,9 @@ test('DWM helper 进程缓存、瞬态关窗退出码 3 与并发单飞锁校验
       isDark: false,
       color: '#fafafa',
       force: true,
-      _execFile: () => { spawnCount += 1; }
+      _execFile: () => {
+        spawnCount += 1;
+      }
     });
     assert.equal(rA.applied, true);
     assert.equal(rB.reason, 'probe_in_flight');
@@ -1459,9 +1820,13 @@ test('V21-P0-0: CLI 默认模型升级 gemini-4-carbon-high、ToS 403 停用前�
     assert.equal(sanitizeCliModelName('--dangerously-skip-permissions'), 'gemini-4-carbon-high');
     assert.equal(sanitizeCliModelName('bad"quote'), 'gemini-4-carbon-high');
 
-    const tosErr = 'PERMISSION_DENIED (code 403): This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.';
+    const tosErr =
+      'PERMISSION_DENIED (code 403): This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.';
     const susp = detectAccountSuspendedSignal(tosErr);
-    assert.ok(susp && susp.suspended === true, '必须识别 Google 官方 service has been disabled in this account for violation of Terms of Service');
+    assert.ok(
+      susp && susp.suspended === true,
+      '必须识别 Google 官方 service has been disabled in this account for violation of Terms of Service'
+    );
 
     const stateDir = path.join(tmpDir, 'state');
     const cliAppDir = path.join(tmpDir, '.gemini', 'antigravity-cli');
@@ -1472,51 +1837,67 @@ test('V21-P0-0: CLI 默认模型升级 gemini-4-carbon-high、ToS 403 停用前�
     fs.mkdirSync(targetWorkspace, { recursive: true });
 
     const mainSettingsPath = path.join(cliAppDir, 'settings.json');
-    fs.writeFileSync(mainSettingsPath, JSON.stringify({
-      allowNonWorkspaceAccess: true,
-      trustedWorkspaces: [path.join(tmpDir, 'old-ws')]
-    }, null, 2), 'utf8');
-    fs.writeFileSync(path.join(cliAppDir, 'jetski_state.pbtxt'), [
-      'post_onboarding: {',
-      '  completed_steps: POST_ONBOARDING_STEP_TYPE_MANAGER_WELCOME',
-      '}',
-      'installation_uuid: "11111111-1111-4111-8111-111111111111"',
-      ''
-    ].join('\n'), 'utf8');
+    fs.writeFileSync(
+      mainSettingsPath,
+      JSON.stringify(
+        {
+          allowNonWorkspaceAccess: true,
+          trustedWorkspaces: [path.join(tmpDir, 'old-ws')]
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(cliAppDir, 'jetski_state.pbtxt'),
+      [
+        'post_onboarding: {',
+        '  completed_steps: POST_ONBOARDING_STEP_TYPE_MANAGER_WELCOME',
+        '}',
+        'installation_uuid: "11111111-1111-4111-8111-111111111111"',
+        ''
+      ].join('\n'),
+      'utf8'
+    );
 
     const fakeCli = path.join(tmpDir, process.platform === 'win32' ? 'agy.exe' : 'agy');
     fs.writeFileSync(fakeCli, 'stub', { mode: 0o755 });
 
     const expiredIso = new Date(Date.now() - 600000).toISOString();
     const storeFile = path.join(stateDir, 'accounts_v1.json');
-    fs.writeFileSync(storeFile, JSON.stringify({
-      version: 1,
-      accounts: {
-        'healthy@example.com': {
-          email: 'healthy@example.com',
-          credential: {
-            accessToken: 'expired_real_tok',
-            refreshToken: 'valid_real_refresh',
-            expiresAt: expiredIso
-          }
-        },
-        'banned@example.com': {
-          email: 'banned@example.com',
-          quotaError: tosErr,
-          credential: {
-            accessToken: 'banned_tok',
-            refreshToken: 'banned_ref'
-          }
-        },
-        'logbanned@example.com': {
-          email: 'logbanned@example.com',
-          credential: {
-            accessToken: 'logbanned_tok',
-            refreshToken: 'logbanned_ref'
+    fs.writeFileSync(
+      storeFile,
+      JSON.stringify({
+        version: 1,
+        accounts: {
+          'healthy@example.com': {
+            email: 'healthy@example.com',
+            credential: {
+              accessToken: 'expired_real_tok',
+              refreshToken: 'valid_real_refresh',
+              expiresAt: expiredIso
+            }
+          },
+          'banned@example.com': {
+            email: 'banned@example.com',
+            quotaError: tosErr,
+            credential: {
+              accessToken: 'banned_tok',
+              refreshToken: 'banned_ref'
+            }
+          },
+          'logbanned@example.com': {
+            email: 'logbanned@example.com',
+            credential: {
+              accessToken: 'logbanned_tok',
+              refreshToken: 'logbanned_ref'
+            }
           }
         }
-      }
-    }), 'utf8');
+      }),
+      'utf8'
+    );
 
     const bannedRes = await resolveCliAccountProfile('banned@example.com', {
       stateDir,
@@ -1529,7 +1910,11 @@ test('V21-P0-0: CLI 默认模型升级 gemini-4-carbon-high、ToS 403 停用前�
 
     const logBannedLogDir = path.join(profilesDir, 'logbanned_example_com', 'log');
     fs.mkdirSync(logBannedLogDir, { recursive: true });
-    fs.writeFileSync(path.join(logBannedLogDir, 'cli-20261213_115119.log'), `E1213 11:51:25 errorreport.go:287] ${tosErr}\n`, 'utf8');
+    fs.writeFileSync(
+      path.join(logBannedLogDir, 'cli-20261213_115119.log'),
+      `E1213 11:51:25 errorreport.go:287] ${tosErr}\n`,
+      'utf8'
+    );
     const logBannedRes = await resolveCliAccountProfile('logbanned@example.com', {
       stateDir,
       homeDir: tmpDir,
@@ -1562,20 +1947,42 @@ test('V21-P0-0: CLI 默认模型升级 gemini-4-carbon-high、ToS 403 停用前�
     });
     assert.equal(dryLaunch.ok, true);
     assert.equal(refreshCalled, 1, '过期凭据在启动隔离 CLI 前必须触发预刷新');
-    assert.equal(dryLaunch.model, 'gemini-4-carbon-high', '未显式指定模型时默认采用 gemini-4-carbon-high');
+    assert.equal(
+      dryLaunch.model,
+      'gemini-4-carbon-high',
+      '未显式指定模型时默认采用 gemini-4-carbon-high'
+    );
     assert.equal(dryLaunch.env.JETSKI_OAUTH_TOKEN, '***9876');
 
-    const writtenTok = JSON.parse(fs.readFileSync(path.join(dryLaunch.isolatedDir, 'antigravity-oauth-token'), 'utf8'));
+    const writtenTok = JSON.parse(
+      fs.readFileSync(path.join(dryLaunch.isolatedDir, 'antigravity-oauth-token'), 'utf8')
+    );
     assert.equal(writtenTok.token.access_token, 'refreshed_live_tok_9876');
 
-    const isoPbtxt = fs.readFileSync(path.join(dryLaunch.isolatedDir, 'jetski_state.pbtxt'), 'utf8');
+    const isoPbtxt = fs.readFileSync(
+      path.join(dryLaunch.isolatedDir, 'jetski_state.pbtxt'),
+      'utf8'
+    );
     assert.ok(isoPbtxt.includes('POST_ONBOARDING_STEP_TYPE_MANAGER_WELCOME'));
-    assert.equal(isoPbtxt.includes('11111111-1111-4111-8111-111111111111'), false, '隔离目录 installation_uuid 必须独立生成，不得复用主目录 UUID');
+    assert.equal(
+      isoPbtxt.includes('11111111-1111-4111-8111-111111111111'),
+      false,
+      '隔离目录 installation_uuid 必须独立生成，不得复用主目录 UUID'
+    );
 
-    const isoSettings = JSON.parse(fs.readFileSync(path.join(dryLaunch.isolatedDir, 'settings.json'), 'utf8'));
-    assert.ok(isoSettings.trustedWorkspaces.includes(path.resolve(targetWorkspace)), '目标 cwd 必须自动合入隔离 settings.json trustedWorkspaces');
+    const isoSettings = JSON.parse(
+      fs.readFileSync(path.join(dryLaunch.isolatedDir, 'settings.json'), 'utf8')
+    );
+    assert.ok(
+      isoSettings.trustedWorkspaces.includes(path.resolve(targetWorkspace)),
+      '目标 cwd 必须自动合入隔离 settings.json trustedWorkspaces'
+    );
     const mainSettingsAfter = JSON.parse(fs.readFileSync(mainSettingsPath, 'utf8'));
-    assert.equal(mainSettingsAfter.trustedWorkspaces.includes(path.resolve(targetWorkspace)), false, '主目录 settings.json 不得被污染');
+    assert.equal(
+      mainSettingsAfter.trustedWorkspaces.includes(path.resolve(targetWorkspace)),
+      false,
+      '主目录 settings.json 不得被污染'
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

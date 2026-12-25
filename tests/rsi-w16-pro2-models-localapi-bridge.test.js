@@ -103,7 +103,10 @@ test('R16-03a: saveConfig 单模型模式清理残留 baseEffort 与 levelSlots�
   assert.equal(singleDisk.baseEffort, 'medium');
   assert.equal('levelSlots' in singleDisk, false);
   assert.equal(singleDisk.effort, 'high');
-  assert.equal(createModels(readConfig(file)).select({ model: 'MODEL_PLACEHOLDER_M1620' }).effort, 'high');
+  assert.equal(
+    createModels(readConfig(file)).select({ model: 'MODEL_PLACEHOLDER_M1620' }).effort,
+    'high'
+  );
 });
 
 test('R16-03b: saveQuickEffort 在单模型模式清理残留 baseEffort/levelSlots，在多档模式修复失效 baseEffort 与孤儿 levelSlots', (t) => {
@@ -274,7 +277,10 @@ test('R16-03c: route 异步解压兼容大写 BR/GZIP/DEFLATE 并拦截超限压
   }
 
   assert.doesNotThrow(() => {
-    const resMiss = cm.select({}, new URL('http://localhost/v1beta/models/%E0%A4%A:streamGenerateContent'));
+    const resMiss = cm.select(
+      {},
+      new URL('http://localhost/v1beta/models/%E0%A4%A:streamGenerateContent')
+    );
     assert.equal(resMiss, undefined);
   });
   const selectedWithMalformedPath = cm.select(
@@ -359,18 +365,12 @@ test('R16-04a: connectOrigin 首页 HTML 探测默认超时 2500ms 且支持 opt
   assert.ok(overrideElapsed < 1500, `overrideElapsed=${overrideElapsed}`);
 
   const t1 = Date.now();
-  await assert.rejects(
-    () => connect({ origin, probeTimeoutMs: 120 }),
-    /请求超时|timeout|aborted/i
-  );
+  await assert.rejects(() => connect({ origin, probeTimeoutMs: 120 }), /请求超时|timeout|aborted/i);
   const viaConnectElapsed = Date.now() - t1;
   assert.ok(viaConnectElapsed < 1500, `viaConnectElapsed=${viaConnectElapsed}`);
 
   const t2 = Date.now();
-  await assert.rejects(
-    () => connectOrigin(origin, null, [origin]),
-    /请求超时|timeout|aborted/i
-  );
+  await assert.rejects(() => connectOrigin(origin, null, [origin]), /请求超时|timeout|aborted/i);
   const defaultElapsed = Date.now() - t2;
   assert.ok(defaultElapsed >= 2000 && defaultElapsed < 6500, `defaultElapsed=${defaultElapsed}`);
 });

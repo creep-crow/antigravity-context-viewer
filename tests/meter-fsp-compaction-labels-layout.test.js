@@ -22,7 +22,15 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 test('Issue #451: Card 02 & Card 03 prevent compaction label overlap and bar occlusion under 2,191-request / 36-compaction stress', async (t) => {
@@ -33,7 +41,10 @@ test('Issue #451: Card 02 & Card 03 prevent compaction label overlap and bar occ
   }
 
   const stylesCss = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -179,20 +190,39 @@ window.runAudit = function(reqCount, compEvery, widthPx, opts) {
   const httpPort = server.address().port;
   const debugPort = 43000 + Math.floor(Math.random() * 6000);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue451-comp-'));
-  const child = spawn(browserPath, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-extensions',
-    '--window-size=1280,820', `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${httpPort}/`
-  ], { stdio: 'ignore' });
+  const child = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-extensions',
+      '--window-size=1280,820',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      `http://127.0.0.1:${httpPort}/`
+    ],
+    { stdio: 'ignore' }
+  );
 
   let ws = null;
   const close = async () => {
-    try { ws?.close(); } catch { }
-    try { child.kill('SIGKILL'); } catch { }
+    try {
+      ws?.close();
+    } catch {}
+    try {
+      child.kill('SIGKILL');
+    } catch {}
     await new Promise((r) => setTimeout(r, 120));
-    try { server.closeAllConnections?.(); } catch { }
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   };
 
   try {
@@ -203,10 +233,12 @@ window.runAudit = function(reqCount, compEvery, widthPx, opts) {
         const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         if (res.ok) {
           const list = await res.json();
-          target = list.find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`));
+          target = list.find(
+            (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`)
+          );
           if (target?.webSocketDebuggerUrl) break;
         }
-      } catch { }
+      } catch {}
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.ok(target?.webSocketDebuggerUrl, 'headless browser CDP target must appear');
@@ -230,7 +262,13 @@ window.runAudit = function(reqCount, compEvery, widthPx, opts) {
     const evalJs = async (expression) => {
       const id = ++seq;
       const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-      ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
+      ws.send(
+        JSON.stringify({
+          id,
+          method: 'Runtime.evaluate',
+          params: { expression, returnByValue: true, awaitPromise: true }
+        })
+      );
       const res = await p;
       if (res?.exceptionDetails) {
         throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
@@ -239,7 +277,9 @@ window.runAudit = function(reqCount, compEvery, widthPx, opts) {
     };
 
     for (let i = 0; i < 60; i++) {
-      const ready = await evalJs('document.readyState === "complete" && typeof window.runAudit === "function"').catch(() => false);
+      const ready = await evalJs(
+        'document.readyState === "complete" && typeof window.runAudit === "function"'
+      ).catch(() => false);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -247,64 +287,131 @@ window.runAudit = function(reqCount, compEvery, widthPx, opts) {
     const assertNoHorizontalOverlap = (labels, minGap, desc) => {
       for (let i = 0; i < labels.length; i++) {
         for (let j = i + 1; j < labels.length; j++) {
-          const a = labels[i], b = labels[j];
-          const separated = (a.x2 + minGap <= b.x1) || (b.x2 + minGap <= a.x1);
-          assert.ok(separated, `${desc}: labels "${a.text}" [${a.x1},${a.x2}] and "${b.text}" [${b.x1},${b.x2}] overlap`);
+          const a = labels[i],
+            b = labels[j];
+          const separated = a.x2 + minGap <= b.x1 || b.x2 + minGap <= a.x1;
+          assert.ok(
+            separated,
+            `${desc}: labels "${a.text}" [${a.x1},${a.x2}] and "${b.text}" [${b.x1},${b.x2}] overlap`
+          );
         }
       }
     };
 
     const dense = await evalJs('window.runAudit(2191, 60, 520)');
-    assert.ok(dense.c02.geom && dense.c02.geom.topLane >= 16, 'Card 02 must reserve dedicated 16px top annotation lane');
-    assert.ok(dense.c02.labels.length > 0 && dense.c02.labels.length < 20, `Card 02 dense labels should be bounded and non-overlapping (got ${dense.c02.labels.length})`);
-    assert.ok(dense.c02.labels.some((l) => l.isSummary && l.text.includes('×36')), 'Card 02 dense must reserve and render the ×36 summary badge without dropping it');
+    assert.ok(
+      dense.c02.geom && dense.c02.geom.topLane >= 16,
+      'Card 02 must reserve dedicated 16px top annotation lane'
+    );
+    assert.ok(
+      dense.c02.labels.length > 0 && dense.c02.labels.length < 20,
+      `Card 02 dense labels should be bounded and non-overlapping (got ${dense.c02.labels.length})`
+    );
+    assert.ok(
+      dense.c02.labels.some((l) => l.isSummary && l.text.includes('×36')),
+      'Card 02 dense must reserve and render the ×36 summary badge without dropping it'
+    );
     assertNoHorizontalOverlap(dense.c02.labels, 6, 'Card 02 dense');
     for (const lbl of dense.c02.labels) {
-      assert.ok(lbl.y2 <= dense.c02.geom.topLane - 4, `Card 02 label "${lbl.text}" must stay strictly above top ticks & bars (y2=${lbl.y2}, topLane=${dense.c02.geom.topLane})`);
+      assert.ok(
+        lbl.y2 <= dense.c02.geom.topLane - 4,
+        `Card 02 label "${lbl.text}" must stay strictly above top ticks & bars (y2=${lbl.y2}, topLane=${dense.c02.geom.topLane})`
+      );
     }
     for (const bar of dense.c02.geom.bars) {
-      assert.ok(bar.upY >= dense.c02.geom.topLane, `Card 02 cost bar upY=${bar.upY} must stay below topLane=${dense.c02.geom.topLane}`);
+      assert.ok(
+        bar.upY >= dense.c02.geom.topLane,
+        `Card 02 cost bar upY=${bar.upY} must stay below topLane=${dense.c02.geom.topLane}`
+      );
     }
-    assert.ok(dense.c02.geom.x0 >= 58, `Card 02 left Y-axis x0 must be >= 58px to fit P90 labels cleanly (got ${dense.c02.geom.x0})`);
+    assert.ok(
+      dense.c02.geom.x0 >= 58,
+      `Card 02 left Y-axis x0 must be >= 58px to fit P90 labels cleanly (got ${dense.c02.geom.x0})`
+    );
     const axLabels = dense.c02.geom.axisLabels || [];
-    assert.ok(axLabels.length >= 2, `Card 02 must record left Y-axis labels (got ${axLabels.length})`);
+    assert.ok(
+      axLabels.length >= 2,
+      `Card 02 must record left Y-axis labels (got ${axLabels.length})`
+    );
     for (const ax of axLabels) {
-      assert.ok(ax.x1 >= 2, `Card 02 Y-axis label "${ax.text}" must not clip on left canvas edge (x1=${ax.x1})`);
+      assert.ok(
+        ax.x1 >= 2,
+        `Card 02 Y-axis label "${ax.text}" must not clip on left canvas edge (x1=${ax.x1})`
+      );
     }
     for (let i = 0; i < axLabels.length; i++) {
       for (let j = i + 1; j < axLabels.length; j++) {
-        const a = axLabels[i], b = axLabels[j];
-        const vSep = (a.y2 <= b.y1) || (b.y2 <= a.y1);
-        assert.ok(vSep, `Card 02 Y-axis labels "${a.text}" [${a.y1},${a.y2}] and "${b.text}" [${b.y1},${b.y2}] must not overlap vertically`);
+        const a = axLabels[i],
+          b = axLabels[j];
+        const vSep = a.y2 <= b.y1 || b.y2 <= a.y1;
+        assert.ok(
+          vSep,
+          `Card 02 Y-axis labels "${a.text}" [${a.y1},${a.y2}] and "${b.text}" [${b.y1},${b.y2}] must not overlap vertically`
+        );
       }
     }
 
-    for (const [modeName, s03] of [['Card 03 auto-axis dense', dense.c03Auto], ['Card 03 full-axis dense', dense.c03Full]]) {
+    for (const [modeName, s03] of [
+      ['Card 03 auto-axis dense', dense.c03Auto],
+      ['Card 03 full-axis dense', dense.c03Full]
+    ]) {
       assert.ok(s03.geom && s03.geom.hasComp, `${modeName}: hasComp must be true`);
-      assert.ok(s03.labels.length > 0 && s03.labels.length < 18, `${modeName}: labels should be bounded (got ${s03.labels.length})`);
-      assert.ok(s03.labels.some((l) => l.isSummary && l.text.includes('×36')), `${modeName}: must reserve and render ×36 summary badge`);
+      assert.ok(
+        s03.labels.length > 0 && s03.labels.length < 18,
+        `${modeName}: labels should be bounded (got ${s03.labels.length})`
+      );
+      assert.ok(
+        s03.labels.some((l) => l.isSummary && l.text.includes('×36')),
+        `${modeName}: must reserve and render ×36 summary badge`
+      );
       assertNoHorizontalOverlap(s03.labels, 8, modeName);
       for (const lbl of s03.labels) {
-        assert.ok(lbl.y2 <= s03.geom.yLim - 4, `${modeName}: label "${lbl.text}" y2=${lbl.y2} must stay strictly above top ticks & yLim=${s03.geom.yLim} (zero bar occlusion)`);
+        assert.ok(
+          lbl.y2 <= s03.geom.yLim - 4,
+          `${modeName}: label "${lbl.text}" y2=${lbl.y2} must stay strictly above top ticks & yLim=${s03.geom.yLim} (zero bar occlusion)`
+        );
       }
     }
 
     const narrow460 = await evalJs('window.runAudit(2191, 60, 460)');
     assert.ok(narrow460.c02.hdActions.length >= 2, 'Card 02 header action buttons must exist');
     assert.ok(narrow460.c08HdActions.length === 2, 'Card 08 h2 header action buttons must exist');
-    for (const a of [...narrow460.c02.hdActions, ...narrow460.c03HdActions, ...narrow460.c08HdActions]) {
-      assert.equal(a.clipped, false, `Narrow 460px header action button must stay inside card bounds (right=${a.right}, cardRight=${a.cardRight})`);
+    for (const a of [
+      ...narrow460.c02.hdActions,
+      ...narrow460.c03HdActions,
+      ...narrow460.c08HdActions
+    ]) {
+      assert.equal(
+        a.clipped,
+        false,
+        `Narrow 460px header action button must stay inside card bounds (right=${a.right}, cardRight=${a.cardRight})`
+      );
     }
-    assert.ok(narrow460.c08HeadingW >= 48, `Narrow 460px h2 card heading must stay readable (>=48px, got ${narrow460.c08HeadingW})`);
+    assert.ok(
+      narrow460.c08HeadingW >= 48,
+      `Narrow 460px h2 card heading must stay readable (>=48px, got ${narrow460.c08HeadingW})`
+    );
 
     const leadComp = await evalJs('window.runAudit(5, 0, 520, { leadComp: true })');
-    assert.equal(leadComp.c03Full.geom.hasComp, true, 'Card 03 must render leading compaction at index 0');
-    assert.equal(leadComp.c03Full.labels.length, 1, 'Card 03 must draw the leading compaction label');
+    assert.equal(
+      leadComp.c03Full.geom.hasComp,
+      true,
+      'Card 03 must render leading compaction at index 0'
+    );
+    assert.equal(
+      leadComp.c03Full.labels.length,
+      1,
+      'Card 03 must draw the leading compaction label'
+    );
 
     const sparse = await evalJs('window.runAudit(120, 50, 720)');
     assert.equal(sparse.c02.labels.length, 2, 'Card 02 sparse should show both compaction labels');
     assertNoHorizontalOverlap(sparse.c02.labels, 6, 'Card 02 sparse');
-    assert.equal(sparse.c03Full.labels.length, 2, 'Card 03 sparse should show both compaction labels');
+    assert.equal(
+      sparse.c03Full.labels.length,
+      2,
+      'Card 03 sparse should show both compaction labels'
+    );
     assertNoHorizontalOverlap(sparse.c03Full.labels, 8, 'Card 03 sparse');
   } finally {
     await close();
@@ -312,7 +419,10 @@ window.runAudit = function(reqCount, compEvery, widthPx, opts) {
 });
 
 test('Issue #451: layoutCompactionBandLabels falls back to compactSummaryText on ultra-narrow / verbose-locale bands', () => {
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
   const m = fspSrc.match(/function layoutCompactionBandLabels\([\s\S]*?\n  \}/);
   assert.ok(m, 'layoutCompactionBandLabels helper must exist');
   const layoutFn = new Function(`${m[0]}; return layoutCompactionBandLabels;`)();
@@ -330,7 +440,10 @@ test('Issue #451: layoutCompactionBandLabels falls back to compactSummaryText on
     summaryText: 'Компрессия ×36',
     compactSummaryText: '×36'
   });
-  assert.ok(placed.some((p) => p.isSummary && p.text === '×36'), 'must fall back to compact ×36 badge when localized summary exceeds narrow band');
+  assert.ok(
+    placed.some((p) => p.isSummary && p.text === '×36'),
+    'must fall back to compact ×36 badge when localized summary exceeds narrow band'
+  );
   for (const p of placed) {
     assert.ok(p.x1 >= 52 && p.x2 <= 112, `placed label "${p.text}" must stay within [52, 112]`);
   }
@@ -344,7 +457,10 @@ test('Issue #451: Workbench floating tooltips stay strictly inside clipped Shado
   }
 
   const stylesCss = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -598,20 +714,39 @@ window.runTooltipClampAudit = function() {
   const httpPort = server.address().port;
   const debugPort = 43100 + Math.floor(Math.random() * 5000);
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-issue451-tip-'));
-  const child = spawn(browserPath, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-extensions',
-    '--window-size=1280,820', `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${httpPort}/`
-  ], { stdio: 'ignore' });
+  const child = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-extensions',
+      '--window-size=1280,820',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      `http://127.0.0.1:${httpPort}/`
+    ],
+    { stdio: 'ignore' }
+  );
 
   let ws = null;
   const close = async () => {
-    try { ws?.close(); } catch { }
-    try { child.kill('SIGKILL'); } catch { }
+    try {
+      ws?.close();
+    } catch {}
+    try {
+      child.kill('SIGKILL');
+    } catch {}
     await new Promise((r) => setTimeout(r, 120));
-    try { server.closeAllConnections?.(); } catch { }
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   };
 
   try {
@@ -622,10 +757,12 @@ window.runTooltipClampAudit = function() {
         const res = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         if (res.ok) {
           const list = await res.json();
-          target = list.find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`));
+          target = list.find(
+            (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`)
+          );
           if (target?.webSocketDebuggerUrl) break;
         }
-      } catch { }
+      } catch {}
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.ok(target?.webSocketDebuggerUrl, 'headless browser CDP target must appear');
@@ -649,7 +786,13 @@ window.runTooltipClampAudit = function() {
     const evalJs = async (expression) => {
       const id = ++seq;
       const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-      ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
+      ws.send(
+        JSON.stringify({
+          id,
+          method: 'Runtime.evaluate',
+          params: { expression, returnByValue: true, awaitPromise: true }
+        })
+      );
       const res = await p;
       if (res?.exceptionDetails) {
         throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
@@ -658,7 +801,9 @@ window.runTooltipClampAudit = function() {
     };
 
     for (let i = 0; i < 60; i++) {
-      const ready = await evalJs('document.readyState === "complete" && typeof window.runTooltipClampAudit === "function"').catch(() => false);
+      const ready = await evalJs(
+        'document.readyState === "complete" && typeof window.runTooltipClampAudit === "function"'
+      ).catch(() => false);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 80));
     }
@@ -667,42 +812,99 @@ window.runTooltipClampAudit = function() {
     const hr = res.hostRect;
     const assertInside = (r, box, label) => {
       assert.ok(r, `${label}: tooltip rect must exist`);
-      assert.ok(r.left >= box.left + 6, `${label}: left=${r.left} clipped by host.left=${box.left}`);
-      assert.ok(r.right <= box.right - 6, `${label}: right=${r.right} clipped by host.right=${box.right}`);
+      assert.ok(
+        r.left >= box.left + 6,
+        `${label}: left=${r.left} clipped by host.left=${box.left}`
+      );
+      assert.ok(
+        r.right <= box.right - 6,
+        `${label}: right=${r.right} clipped by host.right=${box.right}`
+      );
       assert.ok(r.top >= box.top + 6, `${label}: top=${r.top} clipped by host.top=${box.top}`);
-      assert.ok(r.bottom <= box.bottom - 6, `${label}: bottom=${r.bottom} clipped by host.bottom=${box.bottom}`);
+      assert.ok(
+        r.bottom <= box.bottom - 6,
+        `${label}: bottom=${r.bottom} clipped by host.bottom=${box.bottom}`
+      );
     };
 
-    assert.equal(res.leftHover.shown, true, 'Card 02 far-left bar hover must reveal #fsp-proto-tip');
+    assert.equal(
+      res.leftHover.shown,
+      true,
+      'Card 02 far-left bar hover must reveal #fsp-proto-tip'
+    );
     assertInside(res.leftHover, hr, 'Card 02 far-left bar #fsp-proto-tip');
     assertInside(res.rightHover, hr, 'Card 02 far-right bar #fsp-proto-tip');
 
     assert.ok(res.c06OnMount, 'Card 06 .agp-b-tip-06 must mount inside ShadowRoot');
-    assert.equal(res.c06OnMount.hidden, true, 'Card 06 tooltip must start with hidden=true on mount (no blank (0,0) floating bar)');
-    assert.equal(res.c06OnMount.ariaHidden, 'true', 'Card 06 tooltip must start with aria-hidden="true"');
-    assert.equal(res.c06OnMount.display, 'none', 'Card 06 tooltip must compute display:none on mount');
+    assert.equal(
+      res.c06OnMount.hidden,
+      true,
+      'Card 06 tooltip must start with hidden=true on mount (no blank (0,0) floating bar)'
+    );
+    assert.equal(
+      res.c06OnMount.ariaHidden,
+      'true',
+      'Card 06 tooltip must start with aria-hidden="true"'
+    );
+    assert.equal(
+      res.c06OnMount.display,
+      'none',
+      'Card 06 tooltip must compute display:none on mount'
+    );
     assert.equal(res.c06OnMount.width, 0, 'Card 06 tooltip width must be 0 on mount');
     assert.equal(res.c06OnMount.height, 0, 'Card 06 tooltip height must be 0 on mount');
     assert.ok(res.c06OnHover, 'Card 06 waterfall hover check must run');
     assert.equal(res.c06OnHover.hidden, false, 'Card 06 tooltip must reveal on waterfall hover');
-    assert.equal(res.c06OnHover.ariaHidden, 'false', 'Card 06 tooltip must set aria-hidden="false" on hover');
-    assert.notEqual(res.c06OnHover.display, 'none', 'Card 06 tooltip must not be display:none on hover');
-    assert.ok(res.c06OnHover.width > 80 && res.c06OnHover.height > 20, `Card 06 tooltip must have positive size on hover (got ${res.c06OnHover.width}x${res.c06OnHover.height})`);
+    assert.equal(
+      res.c06OnHover.ariaHidden,
+      'false',
+      'Card 06 tooltip must set aria-hidden="false" on hover'
+    );
+    assert.notEqual(
+      res.c06OnHover.display,
+      'none',
+      'Card 06 tooltip must not be display:none on hover'
+    );
+    assert.ok(
+      res.c06OnHover.width > 80 && res.c06OnHover.height > 20,
+      `Card 06 tooltip must have positive size on hover (got ${res.c06OnHover.width}x${res.c06OnHover.height})`
+    );
     assert.ok(res.c06OnLeave, 'Card 06 pointerleave check must run');
     assert.equal(res.c06OnLeave.hidden, true, 'Card 06 tooltip must re-hide on pointerleave');
-    assert.equal(res.c06OnLeave.display, 'none', 'Card 06 tooltip must compute display:none on pointerleave');
+    assert.equal(
+      res.c06OnLeave.display,
+      'none',
+      'Card 06 tooltip must compute display:none on pointerleave'
+    );
     assert.equal(res.c06OnLeave.width, 0, 'Card 06 tooltip width must be 0 after pointerleave');
     assert.equal(res.c06OnLeave.height, 0, 'Card 06 tooltip height must be 0 after pointerleave');
 
-    assert.equal(res.matrix.length, 20, 'all 5 tooltip families x 4 extreme corners must be verified');
+    assert.equal(
+      res.matrix.length,
+      20,
+      'all 5 tooltip families x 4 extreme corners must be verified'
+    );
     for (const item of res.matrix) {
       assertInside(item, hr, `${item.cls} @ ${item.corner}`);
     }
 
-    assertInside(res.cbRect, res.transformedHostRect, 'transformed containing-block host #fsp-proto-tip');
-    assert.ok(res.narrowTipRect.left >= res.narrowHostRect.left + 6, `narrow host left=${res.narrowTipRect.left} must stay inside ${res.narrowHostRect.left}`);
-    assert.ok(res.narrowTipRect.right <= res.narrowHostRect.right - 6, `narrow host right=${res.narrowTipRect.right} must stay inside ${res.narrowHostRect.right}`);
-    assert.ok(res.narrowTipRect.width <= 196, `narrow 210px host must shrink tooltip maxWidth (got ${res.narrowTipRect.width})`);
+    assertInside(
+      res.cbRect,
+      res.transformedHostRect,
+      'transformed containing-block host #fsp-proto-tip'
+    );
+    assert.ok(
+      res.narrowTipRect.left >= res.narrowHostRect.left + 6,
+      `narrow host left=${res.narrowTipRect.left} must stay inside ${res.narrowHostRect.left}`
+    );
+    assert.ok(
+      res.narrowTipRect.right <= res.narrowHostRect.right - 6,
+      `narrow host right=${res.narrowTipRect.right} must stay inside ${res.narrowHostRect.right}`
+    );
+    assert.ok(
+      res.narrowTipRect.width <= 196,
+      `narrow 210px host must shrink tooltip maxWidth (got ${res.narrowTipRect.width})`
+    );
   } finally {
     await close();
   }

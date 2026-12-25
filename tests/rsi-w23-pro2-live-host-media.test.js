@@ -33,7 +33,9 @@ function makeTmpDir(prefix = 'ag-w23-pro2-') {
 }
 
 function rmDirSafe(dir) {
-  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {}
 }
 
 async function startHttpServer(handler, host = '127.0.0.1') {
@@ -78,7 +80,9 @@ async function postJson(baseUrl, routePath, { token, origin, body = {} }) {
   });
   const text = await res.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { }
+  try {
+    json = JSON.parse(text);
+  } catch {}
   return { status: res.status, json, text };
 }
 
@@ -228,11 +232,15 @@ test('R23-03 P1: detectRunningHostProxyArgs avoids POSIX ps on win32 and detects
   const stateDir = makeTmpDir('ag-w23-proxy-state-');
   t.after(() => rmDirSafe(stateDir));
   fs.mkdirSync(path.join(stateDir, 'launchers'), { recursive: true });
-  fs.writeFileSync(path.join(stateDir, 'launchers', 'launch-config.json'), JSON.stringify({
-    proxyEnabled: true,
-    proxyUrl: 'http://127.0.0.1:10809',
-    chromiumBypass: 'localhost;127.0.0.1;::1'
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, 'launchers', 'launch-config.json'),
+    JSON.stringify({
+      proxyEnabled: true,
+      proxyUrl: 'http://127.0.0.1:10809',
+      chromiumBypass: 'localhost;127.0.0.1;::1'
+    }),
+    'utf8'
+  );
 
   const fallbackRes = detectRunningHostProxyArgs({
     platform: 'win32',
@@ -252,16 +260,21 @@ test('R23-03 P1: detectRunningHostProxyArgs avoids POSIX ps on win32 and detects
     platform: 'win32',
     allowInTest: true,
     stateDir,
-    _execFileSync: () => '"D:\\AntigravityContextViewer\\antigravity-test\\Antigravity.exe" --remote-debugging-port=0'
+    _execFileSync: () =>
+      '"D:\\AntigravityContextViewer\\antigravity-test\\Antigravity.exe" --remote-debugging-port=0'
   });
   assert.equal(directMainRes, null);
 
-  fs.writeFileSync(path.join(stateDir, 'launch-proxy-status.json'), JSON.stringify({
-    ts: Date.now(),
-    bypassed: true,
-    reason: 'proxy_port_unreachable',
-    proxyUrlRedacted: 'http://127.0.0.1:10809'
-  }), 'utf8');
+  fs.writeFileSync(
+    path.join(stateDir, 'launch-proxy-status.json'),
+    JSON.stringify({
+      ts: Date.now(),
+      bypassed: true,
+      reason: 'proxy_port_unreachable',
+      proxyUrlRedacted: 'http://127.0.0.1:10809'
+    }),
+    'utf8'
+  );
   const bypassedRes = detectRunningHostProxyArgs({
     platform: 'win32',
     allowInTest: true,
@@ -287,7 +300,8 @@ test('R23-03 P1: /open-dashboard-browser heals closed cached server, blocks exte
       url: srvObj.baseUrl,
       server: srvObj.server,
       close: () => {
-        if (typeof srvObj.server.closeAllConnections === 'function') srvObj.server.closeAllConnections();
+        if (typeof srvObj.server.closeAllConnections === 'function')
+          srvObj.server.closeAllConnections();
         if (srvObj.server.listening) srvObj.server.close();
       }
     };
@@ -297,7 +311,9 @@ test('R23-03 P1: /open-dashboard-browser heals closed cached server, blocks exte
   t.after(async () => {
     await closeLiveDashboardServer();
     for (const item of createdServers) {
-      try { item.close(); } catch { }
+      try {
+        item.close();
+      } catch {}
     }
   });
 
@@ -377,9 +393,18 @@ test('R23-04 P1: buildSiblingSliceFromSorted centers around current item with bo
   assert.equal(mid.truncated, true);
   assert.equal(mid.items.length, 500);
   assert.equal(mid.index, 249);
-  assert.equal(mid.items[0].name, process.platform === 'win32' ? 'Frame_0350.PNG' : 'Frame_0351.PNG');
-  assert.equal(mid.items[248].name, process.platform === 'win32' ? 'Frame_0598.PNG' : 'Frame_0599.PNG');
-  assert.equal(mid.items[249].name, process.platform === 'win32' ? 'Frame_0599.PNG' : 'frame_0599.png');
+  assert.equal(
+    mid.items[0].name,
+    process.platform === 'win32' ? 'Frame_0350.PNG' : 'Frame_0351.PNG'
+  );
+  assert.equal(
+    mid.items[248].name,
+    process.platform === 'win32' ? 'Frame_0598.PNG' : 'Frame_0599.PNG'
+  );
+  assert.equal(
+    mid.items[249].name,
+    process.platform === 'win32' ? 'Frame_0599.PNG' : 'frame_0599.png'
+  );
   assert.equal(mid.items[250].name, 'Frame_0600.PNG');
   assert.equal(mid.items[499].name, 'Frame_0849.PNG');
 
@@ -429,51 +454,67 @@ test('R23-04 P1: oversized directory (>4000 files) streams a single-pass centere
   }
 });
 
-test('R23-04 P1: Windows hidden/system target file is inserted at natural sort position without polluting normal sibling cache', {
-  skip: process.platform !== 'win32'
-}, async (t) => {
-  const dir = makeTmpDir('ag-w23-hidden-');
-  t.after(() => rmDirSafe(dir));
-  const attribExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'attrib.exe');
+test(
+  'R23-04 P1: Windows hidden/system target file is inserted at natural sort position without polluting normal sibling cache',
+  {
+    skip: process.platform !== 'win32'
+  },
+  async (t) => {
+    const dir = makeTmpDir('ag-w23-hidden-');
+    t.after(() => rmDirSafe(dir));
+    const attribExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'attrib.exe');
 
-  const soleDir = path.join(dir, 'sole');
-  fs.mkdirSync(soleDir);
-  const soleHidden = path.join(soleDir, 'OnlyHidden.png');
-  fs.writeFileSync(soleHidden, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
-  childProcess.execFileSync(attribExe, ['+H', soleHidden], { windowsHide: true });
+    const soleDir = path.join(dir, 'sole');
+    fs.mkdirSync(soleDir);
+    const soleHidden = path.join(soleDir, 'OnlyHidden.png');
+    fs.writeFileSync(soleHidden, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
+    childProcess.execFileSync(attribExe, ['+H', soleHidden], { windowsHide: true });
 
-  const soleRes = await listSiblingMedia(soleHidden);
-  assert.equal(soleRes.ok, true);
-  assert.equal(soleRes.index, 0);
-  assert.deepEqual(soleRes.items.map(x => x.name), ['OnlyHidden.png']);
+    const soleRes = await listSiblingMedia(soleHidden);
+    assert.equal(soleRes.ok, true);
+    assert.equal(soleRes.index, 0);
+    assert.deepEqual(
+      soleRes.items.map((x) => x.name),
+      ['OnlyHidden.png']
+    );
 
-  const mixDir = path.join(dir, 'mixed');
-  fs.mkdirSync(mixDir);
-  const f1 = path.join(mixDir, 'pic_1.png');
-  const f2Hidden = path.join(mixDir, 'pic_2.png');
-  const f3System = path.join(mixDir, 'pic_3.png');
-  const f4 = path.join(mixDir, 'pic_4.png');
-  for (const f of [f1, f2Hidden, f3System, f4]) {
-    fs.writeFileSync(f, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
+    const mixDir = path.join(dir, 'mixed');
+    fs.mkdirSync(mixDir);
+    const f1 = path.join(mixDir, 'pic_1.png');
+    const f2Hidden = path.join(mixDir, 'pic_2.png');
+    const f3System = path.join(mixDir, 'pic_3.png');
+    const f4 = path.join(mixDir, 'pic_4.png');
+    for (const f of [f1, f2Hidden, f3System, f4]) {
+      fs.writeFileSync(f, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
+    }
+    childProcess.execFileSync(attribExe, ['+H', f2Hidden], { windowsHide: true });
+    childProcess.execFileSync(attribExe, ['+S', f3System], { windowsHide: true });
+
+    const openHidden = await listSiblingMedia(f2Hidden);
+    assert.equal(openHidden.ok, true);
+    assert.deepEqual(
+      openHidden.items.map((x) => x.name),
+      ['pic_1.png', 'pic_2.png', 'pic_4.png']
+    );
+    assert.equal(openHidden.index, 1);
+
+    const openSystem = await listSiblingMedia(f3System);
+    assert.equal(openSystem.ok, true);
+    assert.deepEqual(
+      openSystem.items.map((x) => x.name),
+      ['pic_1.png', 'pic_3.png', 'pic_4.png']
+    );
+    assert.equal(openSystem.index, 1);
+
+    const openNormal = await listSiblingMedia(f1);
+    assert.equal(openNormal.ok, true);
+    assert.deepEqual(
+      openNormal.items.map((x) => x.name),
+      ['pic_1.png', 'pic_4.png']
+    );
+    assert.equal(openNormal.index, 0);
   }
-  childProcess.execFileSync(attribExe, ['+H', f2Hidden], { windowsHide: true });
-  childProcess.execFileSync(attribExe, ['+S', f3System], { windowsHide: true });
-
-  const openHidden = await listSiblingMedia(f2Hidden);
-  assert.equal(openHidden.ok, true);
-  assert.deepEqual(openHidden.items.map(x => x.name), ['pic_1.png', 'pic_2.png', 'pic_4.png']);
-  assert.equal(openHidden.index, 1);
-
-  const openSystem = await listSiblingMedia(f3System);
-  assert.equal(openSystem.ok, true);
-  assert.deepEqual(openSystem.items.map(x => x.name), ['pic_1.png', 'pic_3.png', 'pic_4.png']);
-  assert.equal(openSystem.index, 1);
-
-  const openNormal = await listSiblingMedia(f1);
-  assert.equal(openNormal.ok, true);
-  assert.deepEqual(openNormal.items.map(x => x.name), ['pic_1.png', 'pic_4.png']);
-  assert.equal(openNormal.index, 0);
-});
+);
 
 test('R23-04 P1: createVideoTicket supports IPv6 loopback remote address check and [::1] origin tickets', async (t) => {
   assert.equal(isLoopbackRemoteAddress('127.0.0.1'), true);

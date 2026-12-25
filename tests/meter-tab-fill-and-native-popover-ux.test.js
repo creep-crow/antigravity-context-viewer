@@ -8,13 +8,31 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'composer-dom-heuristics.js'), 'utf8');
-const NP_ALIGN_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt-alignment.js'), 'utf8');
+const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'composer-dom-heuristics.js'),
+  'utf8'
+);
+const NP_ALIGN_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt-alignment.js'),
+  'utf8'
+);
 const NP_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt.js'), 'utf8');
-const TFX_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
-const TP_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-predictor.js'), 'utf8');
-const COMPACT_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'compact-right-pane.js'), 'utf8');
-const RP_SESSION_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'right-pane-session.js'), 'utf8');
+const TFX_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'typing-prediction-fx.js'),
+  'utf8'
+);
+const TP_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'typing-predictor.js'),
+  'utf8'
+);
+const COMPACT_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'compact-right-pane.js'),
+  'utf8'
+);
+const RP_SESSION_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'right-pane-session.js'),
+  'utf8'
+);
 
 function findBrowserExecutable() {
   const candidates = [
@@ -32,7 +50,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -40,7 +58,10 @@ function findBrowserExecutable() {
 function createIsolatedTmpDir(prefix) {
   const base = path.resolve(ROOT_DIR, '..', '.tmp-test');
   fs.mkdirSync(base, { recursive: true });
-  const dir = path.join(base, `${prefix}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const dir = path.join(
+    base,
+    `${prefix}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  );
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -52,8 +73,8 @@ async function removeDirWithRetry(dirPath, maxAttempts = 12) {
       if (!fs.existsSync(dirPath)) return;
       fs.rmSync(dirPath, { recursive: true, force: true });
       if (!fs.existsSync(dirPath)) return;
-    } catch { }
-    await new Promise(r => setTimeout(r, 180));
+    } catch {}
+    await new Promise((r) => setTimeout(r, 180));
   }
 }
 
@@ -80,10 +101,12 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.readyPromise; }
+  async connect() {
+    await this.readyPromise;
+  }
   async send(method, params = {}) {
     const id = ++this.seq;
     const p = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
@@ -91,9 +114,15 @@ class CdpClient {
     return p;
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(`Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`);
+      throw new Error(
+        `Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`
+      );
     }
     return res?.result?.value;
   }
@@ -130,10 +159,18 @@ class CdpClient {
     fs.writeFileSync(outPath, buf);
     return buf.length;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
-async function launchHeadlessBrowser(url, userDataDir, viewport = { width: 1440, height: 900, deviceScaleFactor: 2 }) {
+async function launchHeadlessBrowser(
+  url,
+  userDataDir,
+  viewport = { width: 1440, height: 900, deviceScaleFactor: 2 }
+) {
   const exe = findBrowserExecutable();
   assert.ok(exe, '需要本机 Chrome 或 Edge 执行真实无头浏览器验证');
   const port = 20222 + Math.floor(Math.random() * 7000);
@@ -148,19 +185,23 @@ async function launchHeadlessBrowser(url, userDataDir, viewport = { width: 1440,
   env.TMP = userDataDir;
   env.TMPDIR = userDataDir;
 
-  const proc = spawn(exe, [
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${userDataDir}`,
-    '--headless=new',
-    '--no-proxy-server',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-extensions',
-    `--window-size=${viewport.width},${viewport.height}`,
-    url
-  ], { stdio: 'ignore', env, windowsHide: true });
+  const proc = spawn(
+    exe,
+    [
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${userDataDir}`,
+      '--headless=new',
+      '--no-proxy-server',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--disable-extensions',
+      `--window-size=${viewport.width},${viewport.height}`,
+      url
+    ],
+    { stdio: 'ignore', env, windowsHide: true }
+  );
 
   const exitedPromise = new Promise((resolve) => {
     proc.once('exit', () => resolve());
@@ -173,13 +214,13 @@ async function launchHeadlessBrowser(url, userDataDir, viewport = { width: 1440,
     try {
       const resp = await fetch(`http://127.0.0.1:${port}/json/list`);
       const pages = await resp.json();
-      const target = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+      const target = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl);
       if (target) {
         wsUrl = target.webSocketDebuggerUrl;
         break;
       }
-    } catch { }
-    await new Promise(r => setTimeout(r, 120));
+    } catch {}
+    await new Promise((r) => setTimeout(r, 120));
   }
   assert.ok(wsUrl, '无法连接无头浏览器 CDP 调试端口');
 
@@ -193,31 +234,38 @@ async function launchHeadlessBrowser(url, userDataDir, viewport = { width: 1440,
     deviceScaleFactor: viewport.deviceScaleFactor || 2,
     mobile: false
   });
-  await new Promise(r => setTimeout(r, 220));
+  await new Promise((r) => setTimeout(r, 220));
 
   return {
     cdp,
     async close() {
-      try { await cdp.send('Browser.close'); } catch { }
+      try {
+        await cdp.send('Browser.close');
+      } catch {}
       cdp.close();
-      try { proc.kill('SIGKILL'); } catch { }
-      await Promise.race([exitedPromise, new Promise(r => setTimeout(r, 2500))]);
-      await new Promise(r => setTimeout(r, 180));
+      try {
+        proc.kill('SIGKILL');
+      } catch {}
+      await Promise.race([exitedPromise, new Promise((r) => setTimeout(r, 2500))]);
+      await new Promise((r) => setTimeout(r, 180));
     }
   };
 }
 
 function buildRichContextModel() {
-  const longConvLabel = '我重启完PixPin了，帮我确认一下快捷保存路径没被覆盖，同时把所有超长对话记录摘要与文件路径完整保留在截断边界内部不溢出右侧背景边界测试文本ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  const longFileLabel = 'D:/AntigravityContextViewer/wt-v1.0.20/src/renderer/very-long-nested-subdirectory-for-overflow-clip-regression-check/compact-right-pane-details-inspector-module.js';
+  const longConvLabel =
+    '我重启完PixPin了，帮我确认一下快捷保存路径没被覆盖，同时把所有超长对话记录摘要与文件路径完整保留在截断边界内部不溢出右侧背景边界测试文本ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const longFileLabel =
+    'D:/AntigravityContextViewer/wt-v1.0.20/src/renderer/very-long-nested-subdirectory-for-overflow-clip-regression-check/compact-right-pane-details-inspector-module.js';
 
   const builtinToolsChildren = Array.from({ length: 17 }, (_, idx) => ({
-    label: idx === 0
-      ? `run_command · ${longFileLabel}`
-      : `builtin_tool_${String(idx + 1).padStart(2, '0')}_${idx % 2 === 0 ? 'workspace_inspector_handler' : 'context_analyzer'}`,
+    label:
+      idx === 0
+        ? `run_command · ${longFileLabel}`
+        : `builtin_tool_${String(idx + 1).padStart(2, '0')}_${idx % 2 === 0 ? 'workspace_inspector_handler' : 'context_analyzer'}`,
     tokens: 3400 - idx * 120,
     displayTokens: 3400 - idx * 120,
-    pctOfDenom: Number(((3400 - idx * 120) / 512000 * 100).toFixed(2)),
+    pctOfDenom: Number((((3400 - idx * 120) / 512000) * 100).toFixed(2)),
     color: '#34c38f',
     meta: idx % 3 === 0 ? 'tool' : 'schema'
   }));
@@ -243,10 +291,38 @@ function buildRichContextModel() {
         count: 4,
         source: 'reported',
         children: [
-          { label: longConvLabel, tokens: 24800, displayTokens: 24800, pctOfDenom: 4.84, color: '#38bdf8', meta: '用户' },
-          { label: `助手回复 · ${longFileLabel}`, tokens: 21400, displayTokens: 21400, pctOfDenom: 4.18, color: '#60a5fa', meta: '助手' },
-          { label: '第 2 轮 · 检查快捷保存路径配置与截图目录映射', tokens: 12600, displayTokens: 12600, pctOfDenom: 2.46, color: '#38bdf8', meta: '用户' },
-          { label: '第 1 轮 · 核对 Windows 注册表与本地配置文件哈希', tokens: 9400, displayTokens: 9400, pctOfDenom: 1.84, color: '#60a5fa', meta: '助手' }
+          {
+            label: longConvLabel,
+            tokens: 24800,
+            displayTokens: 24800,
+            pctOfDenom: 4.84,
+            color: '#38bdf8',
+            meta: '用户'
+          },
+          {
+            label: `助手回复 · ${longFileLabel}`,
+            tokens: 21400,
+            displayTokens: 21400,
+            pctOfDenom: 4.18,
+            color: '#60a5fa',
+            meta: '助手'
+          },
+          {
+            label: '第 2 轮 · 检查快捷保存路径配置与截图目录映射',
+            tokens: 12600,
+            displayTokens: 12600,
+            pctOfDenom: 2.46,
+            color: '#38bdf8',
+            meta: '用户'
+          },
+          {
+            label: '第 1 轮 · 核对 Windows 注册表与本地配置文件哈希',
+            tokens: 9400,
+            displayTokens: 9400,
+            pctOfDenom: 1.84,
+            color: '#60a5fa',
+            meta: '助手'
+          }
         ]
       },
       {
@@ -259,9 +335,30 @@ function buildRichContextModel() {
         count: 3,
         source: 'host_db',
         children: [
-          { label: `system-core-prompt · ${longFileLabel}`, tokens: 9200, displayTokens: 9200, pctOfDenom: 1.80, color: '#5b8def', meta: 'core' },
-          { label: 'AGENTS.md · 工程与交互规范约束指令集', tokens: 5600, displayTokens: 5600, pctOfDenom: 1.09, color: '#5b8def', meta: 'rules' },
-          { label: 'chinese-interaction-rules.md', tokens: 3600, displayTokens: 3600, pctOfDenom: 0.70, color: '#5b8def', meta: 'rules' }
+          {
+            label: `system-core-prompt · ${longFileLabel}`,
+            tokens: 9200,
+            displayTokens: 9200,
+            pctOfDenom: 1.8,
+            color: '#5b8def',
+            meta: 'core'
+          },
+          {
+            label: 'AGENTS.md · 工程与交互规范约束指令集',
+            tokens: 5600,
+            displayTokens: 5600,
+            pctOfDenom: 1.09,
+            color: '#5b8def',
+            meta: 'rules'
+          },
+          {
+            label: 'chinese-interaction-rules.md',
+            tokens: 3600,
+            displayTokens: 3600,
+            pctOfDenom: 0.7,
+            color: '#5b8def',
+            meta: 'rules'
+          }
         ]
       },
       {
@@ -285,10 +382,38 @@ function buildRichContextModel() {
         count: 4,
         source: 'host_db',
         children: [
-          { label: 'agy-fast_fast::batch_search', tokens: 11200, displayTokens: 11200, pctOfDenom: 2.19, color: '#a78bfa', meta: 'mcp' },
-          { label: 'agy-fast_fast::apply_edits', tokens: 9800, displayTokens: 9800, pctOfDenom: 1.91, color: '#a78bfa', meta: 'mcp' },
-          { label: 'figma::get_design_context', tokens: 7400, displayTokens: 7400, pctOfDenom: 1.45, color: '#a78bfa', meta: 'mcp' },
-          { label: 'canva::export_design', tokens: 5800, displayTokens: 5800, pctOfDenom: 1.13, color: '#a78bfa', meta: 'mcp' }
+          {
+            label: 'agy-fast_fast::batch_search',
+            tokens: 11200,
+            displayTokens: 11200,
+            pctOfDenom: 2.19,
+            color: '#a78bfa',
+            meta: 'mcp'
+          },
+          {
+            label: 'agy-fast_fast::apply_edits',
+            tokens: 9800,
+            displayTokens: 9800,
+            pctOfDenom: 1.91,
+            color: '#a78bfa',
+            meta: 'mcp'
+          },
+          {
+            label: 'figma::get_design_context',
+            tokens: 7400,
+            displayTokens: 7400,
+            pctOfDenom: 1.45,
+            color: '#a78bfa',
+            meta: 'mcp'
+          },
+          {
+            label: 'canva::export_design',
+            tokens: 5800,
+            displayTokens: 5800,
+            pctOfDenom: 1.13,
+            color: '#a78bfa',
+            meta: 'mcp'
+          }
         ]
       },
       {
@@ -301,8 +426,20 @@ function buildRichContextModel() {
         count: 2,
         source: 'host_db',
         children: [
-          { label: 'emil-design-eng', tokens: 10200, displayTokens: 10200, pctOfDenom: 1.99, color: '#f59e0b' },
-          { label: 'fixing-accessibility', tokens: 8400, displayTokens: 8400, pctOfDenom: 1.64, color: '#f59e0b' }
+          {
+            label: 'emil-design-eng',
+            tokens: 10200,
+            displayTokens: 10200,
+            pctOfDenom: 1.99,
+            color: '#f59e0b'
+          },
+          {
+            label: 'fixing-accessibility',
+            tokens: 8400,
+            displayTokens: 8400,
+            pctOfDenom: 1.64,
+            color: '#f59e0b'
+          }
         ]
       },
       {
@@ -328,9 +465,7 @@ function buildRichContextModel() {
         children: []
       }
     ],
-    deferredItems: [
-      { key: 'mcpDeferred', label: '延迟加载 MCP 工具', tokens: 14200 }
-    ],
+    deferredItems: [{ key: 'mcpDeferred', label: '延迟加载 MCP 工具', tokens: 14200 }],
     inventoryLists: [],
     forecast: {
       hasCompactionLine: true,
@@ -831,7 +966,11 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
 
   let browser = null;
   try {
-    browser = await launchHeadlessBrowser(baseUrl, tmpDir, { width: 1440, height: 900, deviceScaleFactor: 2 });
+    browser = await launchHeadlessBrowser(baseUrl, tmpDir, {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 2
+    });
     const { cdp } = browser;
 
     await cdp.evaluate(`
@@ -894,10 +1033,23 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
     `);
 
     assert.equal(capsuleMetrics.ghostHidden, false, '空框预测幽灵字应可见');
-    assert.equal(capsuleMetrics.hintDisplay, 'inline-flex', '.ag-np-tab-hint 应为 inline-flex 胶囊');
-    assert.ok(capsuleMetrics.marginRightPx >= 6, `.ag-np-tab-hint 右侧间距应 >= 6px，实测 ${capsuleMetrics.marginRightPx}`);
-    assert.ok(capsuleMetrics.borderTopWidthPx >= 0.8, `.ag-np-tab-hint 应带独立边框，实测 ${capsuleMetrics.borderTopWidthPx}`);
-    assert.ok(capsuleMetrics.gapToTextPx >= 5, `Tab 胶囊与预测文字间不得粘连，实测 gap=${capsuleMetrics.gapToTextPx}px`);
+    assert.equal(
+      capsuleMetrics.hintDisplay,
+      'inline-flex',
+      '.ag-np-tab-hint 应为 inline-flex 胶囊'
+    );
+    assert.ok(
+      capsuleMetrics.marginRightPx >= 6,
+      `.ag-np-tab-hint 右侧间距应 >= 6px，实测 ${capsuleMetrics.marginRightPx}`
+    );
+    assert.ok(
+      capsuleMetrics.borderTopWidthPx >= 0.8,
+      `.ag-np-tab-hint 应带独立边框，实测 ${capsuleMetrics.borderTopWidthPx}`
+    );
+    assert.ok(
+      capsuleMetrics.gapToTextPx >= 5,
+      `Tab 胶囊与预测文字间不得粘连，实测 gap=${capsuleMetrics.gapToTextPx}px`
+    );
 
     if (exportDir) {
       await cdp.screenshotViewport(path.join(exportDir, '01-tab-hint-capsule-before-accept.png'));
@@ -913,7 +1065,7 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
       })();
     `);
     await cdp.pressTabRealKey();
-    await new Promise(r => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 80));
 
     const npBodyRes = await cdp.evaluate(`
       (() => {
@@ -931,12 +1083,28 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         };
       })();
     `);
-    assert.equal(npBodyRes.defaultPrevented, true, 'next-prompt: body 焦点下按 Tab 必须被 preventDefault 拦截');
-    assert.equal(npBodyRes.activeIsEditor, true, 'next-prompt: body 焦点按 Tab 后焦点应落入输入框而非框选按钮');
-    assert.equal(npBodyRes.editorText, suggestionText, 'next-prompt: body 焦点按 Tab 应单次完整填入建议文本');
+    assert.equal(
+      npBodyRes.defaultPrevented,
+      true,
+      'next-prompt: body 焦点下按 Tab 必须被 preventDefault 拦截'
+    );
+    assert.equal(
+      npBodyRes.activeIsEditor,
+      true,
+      'next-prompt: body 焦点按 Tab 后焦点应落入输入框而非框选按钮'
+    );
+    assert.equal(
+      npBodyRes.editorText,
+      suggestionText,
+      'next-prompt: body 焦点按 Tab 应单次完整填入建议文本'
+    );
     assert.equal(npBodyRes.selCollapsed, true, 'next-prompt: 填入后 Selection 必须处于折叠光标态');
     assert.equal(npBodyRes.selInsideEditor, true, 'next-prompt: 填入后光标必须在编辑器内');
-    assert.equal(npBodyRes.placeholderHidden, true, 'next-prompt: 按 Tab 采纳填入后底层宿主 placeholder 必须保持隐藏零叠字重影');
+    assert.equal(
+      npBodyRes.placeholderHidden,
+      true,
+      'next-prompt: 按 Tab 采纳填入后底层宿主 placeholder 必须保持隐藏零叠字重影'
+    );
 
     if (exportDir) {
       await cdp.screenshotViewport(path.join(exportDir, '02-tab-accepted-from-unfocused-body.png'));
@@ -952,7 +1120,11 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         return Boolean(phCs && phCs.visibility !== 'hidden' && phCs.opacity !== '0');
       })();
     `);
-    assert.equal(phRestoredAfterClear, true, 'next-prompt: 清空草稿并触发 input 后宿主原生 placeholder 必须恢复可见');
+    assert.equal(
+      phRestoredAfterClear,
+      true,
+      'next-prompt: 清空草稿并触发 input 后宿主原生 placeholder 必须恢复可见'
+    );
 
     const nextPromptScenarios = ['chat-message', 'toolbar-button', 'external-selection'];
     for (const sc of nextPromptScenarios) {
@@ -981,7 +1153,7 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         })();
       `);
       await cdp.pressTabRealKey();
-      await new Promise(r => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 80));
       const res = await cdp.evaluate(`
         (() => {
           const ed = document.getElementById('lexical-editor');
@@ -996,7 +1168,11 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         })();
       `);
       // R6-10B (2e1bf313): 焦点落在带 tabindex 的消息节点或外部工具栏按钮等交互控件时，Tab 必须让位给原生键盘导航，不得劫持
-      assert.equal(res.defaultPrevented, false, `next-prompt [${sc}]: 焦点在外部交互/可聚焦控件时 Tab 必须让位（R6-10B）`);
+      assert.equal(
+        res.defaultPrevented,
+        false,
+        `next-prompt [${sc}]: 焦点在外部交互/可聚焦控件时 Tab 必须让位（R6-10B）`
+      );
       assert.equal(res.editorText, '', `next-prompt [${sc}]: 让位时不得误写入草稿`);
     }
 
@@ -1029,8 +1205,16 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         return { inputBlocked, dialogBlocked };
       })();
     `);
-    assert.equal(npNonIntercept.inputBlocked, false, 'next-prompt: 焦点在其他 <input> 时绝不得拦截 Tab');
-    assert.equal(npNonIntercept.dialogBlocked, false, 'next-prompt: 焦点在 [role="dialog"] 时绝不得拦截 Tab');
+    assert.equal(
+      npNonIntercept.inputBlocked,
+      false,
+      'next-prompt: 焦点在其他 <input> 时绝不得拦截 Tab'
+    );
+    assert.equal(
+      npNonIntercept.dialogBlocked,
+      false,
+      'next-prompt: 焦点在 [role="dialog"] 时绝不得拦截 Tab'
+    );
 
     await cdp.evaluate(`
       (() => {
@@ -1099,11 +1283,19 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
           };
         })();
       `);
-      assert.equal(ghostVisibleBeforeTab.activeSuggestion, suggestionText, `typing-predictor [${sc}]: 切换外部焦点/选区后空框追问建议不得被误清除`);
-      assert.equal(ghostVisibleBeforeTab.overlayVisible, true, `typing-predictor [${sc}]: 空框追问幽灵层必须保持可见`);
+      assert.equal(
+        ghostVisibleBeforeTab.activeSuggestion,
+        suggestionText,
+        `typing-predictor [${sc}]: 切换外部焦点/选区后空框追问建议不得被误清除`
+      );
+      assert.equal(
+        ghostVisibleBeforeTab.overlayVisible,
+        true,
+        `typing-predictor [${sc}]: 空框追问幽灵层必须保持可见`
+      );
 
       await cdp.pressTabRealKey();
-      await new Promise(r => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 80));
 
       const res = await cdp.evaluate(`
         (() => {
@@ -1120,14 +1312,30 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
       `);
       tpResults[sc] = res;
       if (sc === 'body') {
-        assert.equal(res.defaultPrevented, true, `typing-predictor [${sc}]: Tab 必须被 preventDefault 拦截`);
+        assert.equal(
+          res.defaultPrevented,
+          true,
+          `typing-predictor [${sc}]: Tab 必须被 preventDefault 拦截`
+        );
         assert.equal(res.activeIsEditor, true, `typing-predictor [${sc}]: 焦点必须落入编辑器`);
-        assert.equal(res.editorText, suggestionText, `typing-predictor [${sc}]: 必须原子填入完整文本`);
+        assert.equal(
+          res.editorText,
+          suggestionText,
+          `typing-predictor [${sc}]: 必须原子填入完整文本`
+        );
         assert.equal(res.selCollapsed, true, `typing-predictor [${sc}]: 填入后 Selection 必须折叠`);
-        assert.equal(res.selInsideEditor, true, `typing-predictor [${sc}]: 填入后光标必须在编辑器内`);
+        assert.equal(
+          res.selInsideEditor,
+          true,
+          `typing-predictor [${sc}]: 填入后光标必须在编辑器内`
+        );
       } else {
         // R6-10A (2e1bf313): 焦点落在外部按钮或带 tabindex 控件时，Tab 必须让位给原生无障碍导航
-        assert.equal(res.defaultPrevented, false, `typing-predictor [${sc}]: 焦点在外部交互/可聚焦控件时 Tab 必须让位（R6-10A）`);
+        assert.equal(
+          res.defaultPrevented,
+          false,
+          `typing-predictor [${sc}]: 焦点在外部交互/可聚焦控件时 Tab 必须让位（R6-10A）`
+        );
         assert.equal(res.editorText, '', `typing-predictor [${sc}]: 让位时不得误写入草稿`);
       }
     }
@@ -1160,8 +1368,16 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         return { inputBlocked, dialogBlocked };
       })();
     `);
-    assert.equal(tpNonIntercept.inputBlocked, false, 'typing-predictor: 焦点在其他 <input> 时绝不得拦截 Tab');
-    assert.equal(tpNonIntercept.dialogBlocked, false, 'typing-predictor: 焦点在 [role="dialog"] 时绝不得拦截 Tab');
+    assert.equal(
+      tpNonIntercept.inputBlocked,
+      false,
+      'typing-predictor: 焦点在其他 <input> 时绝不得拦截 Tab'
+    );
+    assert.equal(
+      tpNonIntercept.dialogBlocked,
+      false,
+      'typing-predictor: 焦点在 [role="dialog"] 时绝不得拦截 Tab'
+    );
 
     const richModel = buildRichContextModel();
     await cdp.evaluate(`
@@ -1262,7 +1478,7 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
     `);
 
     await cdp.evaluate(`document.getElementById('topbar-indicator').click();`);
-    await new Promise(r => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, 150));
 
     let topbarCyclesPassed = 0;
     const targetKeys = ['conversation', 'systemPrompt', 'systemTools', 'mcpTools'];
@@ -1314,17 +1530,45 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         })();
       `);
 
-      assert.equal(expandCheck.detailsPresent, true, `顶栏浮窗第 ${cycle} 轮：4 个分类行应全部展开`);
-      assert.equal(expandCheck.subCountInitial, 8, `内置工具默认应先渲染前 8 项，实测 ${expandCheck.subCountInitial}`);
-      assert.match(expandCheck.moreTextBefore, /\+9/, `应显示 +9 展开更多按钮，实测 ${expandCheck.moreTextBefore}`);
-      assert.equal(expandCheck.subCountExpandedAll, 17, `点击 +9 后应展示全部 17 项，实测 ${expandCheck.subCountExpandedAll}`);
-      assert.equal(expandCheck.subCountAfterLess, 8, `再次点击收起应恢复 8 项，实测 ${expandCheck.subCountAfterLess}`);
-      assert.ok(expandCheck.cardRect.top >= 12, `顶栏浮窗展开后不得顶出屏幕外: top=${expandCheck.cardRect.top}`);
-      assert.ok(expandCheck.cardRect.bottom <= 900 - 12, `顶栏浮窗展开后不得超出视口底界: bottom=${expandCheck.cardRect.bottom}`);
+      assert.equal(
+        expandCheck.detailsPresent,
+        true,
+        `顶栏浮窗第 ${cycle} 轮：4 个分类行应全部展开`
+      );
+      assert.equal(
+        expandCheck.subCountInitial,
+        8,
+        `内置工具默认应先渲染前 8 项，实测 ${expandCheck.subCountInitial}`
+      );
+      assert.match(
+        expandCheck.moreTextBefore,
+        /\+9/,
+        `应显示 +9 展开更多按钮，实测 ${expandCheck.moreTextBefore}`
+      );
+      assert.equal(
+        expandCheck.subCountExpandedAll,
+        17,
+        `点击 +9 后应展示全部 17 项，实测 ${expandCheck.subCountExpandedAll}`
+      );
+      assert.equal(
+        expandCheck.subCountAfterLess,
+        8,
+        `再次点击收起应恢复 8 项，实测 ${expandCheck.subCountAfterLess}`
+      );
+      assert.ok(
+        expandCheck.cardRect.top >= 12,
+        `顶栏浮窗展开后不得顶出屏幕外: top=${expandCheck.cardRect.top}`
+      );
+      assert.ok(
+        expandCheck.cardRect.bottom <= 900 - 12,
+        `顶栏浮窗展开后不得超出视口底界: bottom=${expandCheck.cardRect.bottom}`
+      );
       assert.ok(expandCheck.titleTop >= expandCheck.cardRect.top, '顶栏浮窗标题不得被切头');
 
       if (cycle === 1 && exportDir) {
-        await cdp.screenshotViewport(path.join(exportDir, '03-topbar-popover-expanded-in-bounds.png'));
+        await cdp.screenshotViewport(
+          path.join(exportDir, '03-topbar-popover-expanded-in-bounds.png')
+        );
       }
 
       const collapseCheck = await cdp.evaluate(`
@@ -1349,14 +1593,28 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
       `);
 
       for (const sr of collapseCheck.stepResults) {
-        assert.equal(sr.detStillThere, false, `顶栏浮窗第 ${cycle} 轮：点按已展开行 ${sr.key} 必须立即移除 .ag-cp-detail`);
-        assert.equal(sr.ariaExpanded, 'false', `顶栏浮窗第 ${cycle} 轮：点按已展开行 ${sr.key} 后 aria-expanded 必须为 false`);
+        assert.equal(
+          sr.detStillThere,
+          false,
+          `顶栏浮窗第 ${cycle} 轮：点按已展开行 ${sr.key} 必须立即移除 .ag-cp-detail`
+        );
+        assert.equal(
+          sr.ariaExpanded,
+          'false',
+          `顶栏浮窗第 ${cycle} 轮：点按已展开行 ${sr.key} 后 aria-expanded 必须为 false`
+        );
       }
-      assert.equal(collapseCheck.remainingDetailsCount, 0, `顶栏浮窗第 ${cycle} 轮：全部折叠后不得残留任何 .ag-cp-detail`);
+      assert.equal(
+        collapseCheck.remainingDetailsCount,
+        0,
+        `顶栏浮窗第 ${cycle} 轮：全部折叠后不得残留任何 .ag-cp-detail`
+      );
       topbarCyclesPassed += 1;
 
       if (cycle === 1 && exportDir) {
-        await cdp.screenshotViewport(path.join(exportDir, '04-topbar-popover-collapsed-cleanly.png'));
+        await cdp.screenshotViewport(
+          path.join(exportDir, '04-topbar-popover-collapsed-cleanly.png')
+        );
       }
     }
 
@@ -1368,10 +1626,10 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         document.getElementById('topbar-indicator').click(); // 关闭右上角浮窗
       })();
     `);
-    await new Promise(r => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 120));
 
     await cdp.evaluate(`document.getElementById('bottom-indicator').click();`);
-    await new Promise(r => setTimeout(r, 180));
+    await new Promise((r) => setTimeout(r, 180));
 
     const bottomInitial = await cdp.evaluate(`
       (() => {
@@ -1387,10 +1645,23 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
         };
       })();
     `);
-    assert.equal(bottomInitial.initialDetailCount, 0, '底部新开浮窗必须以干净全折叠态启动，不得残留右上角展开项');
-    assert.ok(bottomInitial.cardRect.top >= 12, `底部浮窗初始 top 必须 >= 12，实测 ${bottomInitial.cardRect.top}`);
-    assert.ok(bottomInitial.cardRect.bottom <= 816 - 4, `底部浮窗初始底边必须稳贴输入框圆环上方 (<= 812)，实测 ${bottomInitial.cardRect.bottom}`);
-    assert.ok(bottomInitial.cardRect.bottom >= 816 - 30, `底部浮窗初始底边不得悬在半空飞到顶栏，实测 ${bottomInitial.cardRect.bottom}`);
+    assert.equal(
+      bottomInitial.initialDetailCount,
+      0,
+      '底部新开浮窗必须以干净全折叠态启动，不得残留右上角展开项'
+    );
+    assert.ok(
+      bottomInitial.cardRect.top >= 12,
+      `底部浮窗初始 top 必须 >= 12，实测 ${bottomInitial.cardRect.top}`
+    );
+    assert.ok(
+      bottomInitial.cardRect.bottom <= 816 - 4,
+      `底部浮窗初始底边必须稳贴输入框圆环上方 (<= 812)，实测 ${bottomInitial.cardRect.bottom}`
+    );
+    assert.ok(
+      bottomInitial.cardRect.bottom >= 816 - 30,
+      `底部浮窗初始底边不得悬在半空飞到顶栏，实测 ${bottomInitial.cardRect.bottom}`
+    );
     assert.ok(bottomInitial.titleTop >= bottomInitial.cardRect.top, '底部浮窗初始标题不得被切头');
 
     const bottomExpanded = await cdp.evaluate(`
@@ -1436,17 +1707,45 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
     `);
 
     assert.equal(bottomExpanded.detailCount, 3, '底部小浮窗应展开 3 个分类明细');
-    assert.ok(bottomExpanded.subrowCount >= 14, `应渲染至少 14 条子行，实测 ${bottomExpanded.subrowCount}`);
-    assert.ok(bottomExpanded.maxRightDiff <= 1, `子行或文本标签溢出浮窗右边界: maxRightDiff=${bottomExpanded.maxRightDiff}px`);
-    assert.equal(bottomExpanded.allOverflowHidden, true, '所有 .ag-cp-subrow-label 必须设置 overflow: hidden');
-    assert.equal(bottomExpanded.allEllipsis, true, '所有 .ag-cp-subrow-label 必须设置 text-overflow: ellipsis');
-    assert.ok(bottomExpanded.cardRect.top >= 12, `底部浮窗展开多项后不得顶出屏幕外: top=${bottomExpanded.cardRect.top}`);
-    assert.ok(bottomExpanded.cardRect.bottom <= 816 - 4, `底部浮窗展开多项后底边必须稳贴圆环上方 (<= 812): bottom=${bottomExpanded.cardRect.bottom}`);
-    assert.ok(bottomExpanded.cardRect.bottom >= 816 - 30, `底部浮窗展开后不得飞到顶栏: bottom=${bottomExpanded.cardRect.bottom}`);
-    assert.ok(bottomExpanded.titleTop >= bottomExpanded.cardRect.top, '底部浮窗展开后标题「上下文使用统计」必须完整可见零切头');
+    assert.ok(
+      bottomExpanded.subrowCount >= 14,
+      `应渲染至少 14 条子行，实测 ${bottomExpanded.subrowCount}`
+    );
+    assert.ok(
+      bottomExpanded.maxRightDiff <= 1,
+      `子行或文本标签溢出浮窗右边界: maxRightDiff=${bottomExpanded.maxRightDiff}px`
+    );
+    assert.equal(
+      bottomExpanded.allOverflowHidden,
+      true,
+      '所有 .ag-cp-subrow-label 必须设置 overflow: hidden'
+    );
+    assert.equal(
+      bottomExpanded.allEllipsis,
+      true,
+      '所有 .ag-cp-subrow-label 必须设置 text-overflow: ellipsis'
+    );
+    assert.ok(
+      bottomExpanded.cardRect.top >= 12,
+      `底部浮窗展开多项后不得顶出屏幕外: top=${bottomExpanded.cardRect.top}`
+    );
+    assert.ok(
+      bottomExpanded.cardRect.bottom <= 816 - 4,
+      `底部浮窗展开多项后底边必须稳贴圆环上方 (<= 812): bottom=${bottomExpanded.cardRect.bottom}`
+    );
+    assert.ok(
+      bottomExpanded.cardRect.bottom >= 816 - 30,
+      `底部浮窗展开后不得飞到顶栏: bottom=${bottomExpanded.cardRect.bottom}`
+    );
+    assert.ok(
+      bottomExpanded.titleTop >= bottomExpanded.cardRect.top,
+      '底部浮窗展开后标题「上下文使用统计」必须完整可见零切头'
+    );
 
     if (exportDir) {
-      await cdp.screenshotViewport(path.join(exportDir, '05-composer-bottom-popover-expanded-no-fly-no-overflow.png'));
+      await cdp.screenshotViewport(
+        path.join(exportDir, '05-composer-bottom-popover-expanded-no-fly-no-overflow.png')
+      );
     }
 
     const bottomCollapsed = await cdp.evaluate(`
@@ -1472,31 +1771,58 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
     `);
 
     assert.equal(bottomCollapsed.remainingDetails, 0, '底部浮窗折叠后不得残留 .ag-cp-detail');
-    assert.equal(bottomCollapsed.allAriaFalse, true, '底部浮窗折叠后全部 aria-expanded 必须为 false');
-    assert.ok(bottomCollapsed.cardRect.top >= 12, `底部浮窗折叠后 top 必须 >= 12，实测 ${bottomCollapsed.cardRect.top}`);
-    assert.ok(bottomCollapsed.cardRect.bottom <= 816 - 4, `底部浮窗折叠后底边必须 <= 812，实测 ${bottomCollapsed.cardRect.bottom}`);
-    assert.ok(bottomCollapsed.cardRect.bottom >= 816 - 30, `底部浮窗折叠后必须稳贴输入框圆环上方，实测 bottom=${bottomCollapsed.cardRect.bottom}`);
-    assert.ok(bottomCollapsed.cardRect.height < bottomExpanded.cardRect.height - 60, `折叠后高度应显著恢复紧凑 (${bottomCollapsed.cardRect.height} vs ${bottomExpanded.cardRect.height})`);
-    assert.ok(bottomCollapsed.titleTop >= bottomCollapsed.cardRect.top, '底部浮窗折叠后标题不得被切头');
+    assert.equal(
+      bottomCollapsed.allAriaFalse,
+      true,
+      '底部浮窗折叠后全部 aria-expanded 必须为 false'
+    );
+    assert.ok(
+      bottomCollapsed.cardRect.top >= 12,
+      `底部浮窗折叠后 top 必须 >= 12，实测 ${bottomCollapsed.cardRect.top}`
+    );
+    assert.ok(
+      bottomCollapsed.cardRect.bottom <= 816 - 4,
+      `底部浮窗折叠后底边必须 <= 812，实测 ${bottomCollapsed.cardRect.bottom}`
+    );
+    assert.ok(
+      bottomCollapsed.cardRect.bottom >= 816 - 30,
+      `底部浮窗折叠后必须稳贴输入框圆环上方，实测 bottom=${bottomCollapsed.cardRect.bottom}`
+    );
+    assert.ok(
+      bottomCollapsed.cardRect.height < bottomExpanded.cardRect.height - 60,
+      `折叠后高度应显著恢复紧凑 (${bottomCollapsed.cardRect.height} vs ${bottomExpanded.cardRect.height})`
+    );
+    assert.ok(
+      bottomCollapsed.titleTop >= bottomCollapsed.cardRect.top,
+      '底部浮窗折叠后标题不得被切头'
+    );
 
     if (exportDir) {
-      await cdp.screenshotViewport(path.join(exportDir, '06-composer-bottom-popover-collapsed-anchored.png'));
+      await cdp.screenshotViewport(
+        path.join(exportDir, '06-composer-bottom-popover-collapsed-anchored.png')
+      );
     }
 
-    assert.equal(cdp.exceptions.length, 0, `页面不得出现未捕获 JS 异常: ${cdp.exceptions.join('; ')}`);
+    assert.equal(
+      cdp.exceptions.length,
+      0,
+      `页面不得出现未捕获 JS 异常: ${cdp.exceptions.join('; ')}`
+    );
 
     if (metricsOutPath) {
       const metricsPayload = {
         tabCapsuleMarginRightPx: capsuleMetrics.marginRightPx,
-        tabAcceptedFromBody: Boolean(npBodyRes.defaultPrevented && tpResults.body?.defaultPrevented),
+        tabAcceptedFromBody: Boolean(
+          npBodyRes.defaultPrevented && tpResults.body?.defaultPrevented
+        ),
         placeholderHiddenAfterTabAccept: Boolean(npBodyRes.placeholderHidden),
         placeholderRestoredAfterClear: Boolean(phRestoredAfterClear),
         tabAcceptedFromToolbarBtn: Boolean(tpResults['toolbar-button']?.defaultPrevented),
         selectionCollapsedAfterAccept: Boolean(
-          npBodyRes.selCollapsed
-          && tpResults.body?.selCollapsed
-          && tpResults['toolbar-button']?.selCollapsed
-          && tpResults['external-selection']?.selCollapsed
+          npBodyRes.selCollapsed &&
+            tpResults.body?.selCollapsed &&
+            tpResults['toolbar-button']?.selCollapsed &&
+            tpResults['external-selection']?.selCollapsed
         ),
         topbarPopoverExpandCollapseCyclesPassed: topbarCyclesPassed,
         bottomPopoverExpandedRect: {
@@ -1518,10 +1844,16 @@ test('真浏览器 E2E：Bug A（Tab 胶囊样式 + 4 场景全局安全 Tab 采
     }
   } finally {
     if (browser) {
-      try { await browser.close(); } catch { }
+      try {
+        await browser.close();
+      } catch {}
     }
-    try { try { server.closeAllConnections?.(); } catch { }
- await new Promise(r => server.close(() => r())); } catch { }
+    try {
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      await new Promise((r) => server.close(() => r()));
+    } catch {}
     await removeDirWithRetry(tmpDir);
   }
 });

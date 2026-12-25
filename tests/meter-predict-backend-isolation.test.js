@@ -20,13 +20,17 @@ function createMiniElement(tagName, ownerDoc) {
     tagName: String(tagName || 'DIV').toUpperCase(),
     ownerDocument: ownerDoc,
     parentElement: null,
-    get parentNode() { return el.parentElement; },
-    set parentNode(v) { el.parentElement = v; },
+    get parentNode() {
+      return el.parentElement;
+    },
+    set parentNode(v) {
+      el.parentElement = v;
+    },
     get nextSibling() {
       const p = el.parentElement;
       if (!p) return null;
       const idx = p.childNodes.indexOf(el);
-      return idx >= 0 ? (p.childNodes[idx + 1] || null) : null;
+      return idx >= 0 ? p.childNodes[idx + 1] || null : null;
     },
     childNodes: [],
     hidden: false,
@@ -36,8 +40,12 @@ function createMiniElement(tagName, ownerDoc) {
     selectionEnd: 0,
     dataset: {},
     style: {
-      setProperty(k, v) { this[k] = v; },
-      removeProperty(k) { delete this[k]; }
+      setProperty(k, v) {
+        this[k] = v;
+      },
+      removeProperty(k) {
+        delete this[k];
+      }
     },
     get children() {
       return el.childNodes.filter((n) => n.nodeType === 1);
@@ -45,28 +53,50 @@ function createMiniElement(tagName, ownerDoc) {
     get options() {
       return el.querySelectorAll('option');
     },
-    get innerHTML() { return el._innerHTML || ''; },
+    get innerHTML() {
+      return el._innerHTML || '';
+    },
     set innerHTML(v) {
       el._innerHTML = String(v ?? '');
       if (el._innerHTML === '') el.childNodes = [];
     },
-    get id() { return attrs.get('id') || ''; },
-    set id(v) { attrs.set('id', String(v || '')); },
-    get className() { return Array.from(classes).join(' '); },
+    get id() {
+      return attrs.get('id') || '';
+    },
+    set id(v) {
+      attrs.set('id', String(v || ''));
+    },
+    get className() {
+      return Array.from(classes).join(' ');
+    },
     set className(v) {
       classes.clear();
-      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+      String(v || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classes.add(c));
     },
     classList: {
-      add(...cs) { cs.forEach((c) => classes.add(c)); },
-      remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-      contains(c) { return classes.has(c); },
+      add(...cs) {
+        cs.forEach((c) => classes.add(c));
+      },
+      remove(...cs) {
+        cs.forEach((c) => classes.delete(c));
+      },
+      contains(c) {
+        return classes.has(c);
+      },
       toggle(c, force) {
         if (force === undefined) {
-          if (classes.has(c)) { classes.delete(c); return false; }
-          classes.add(c); return true;
+          if (classes.has(c)) {
+            classes.delete(c);
+            return false;
+          }
+          classes.add(c);
+          return true;
         }
-        if (force) classes.add(c); else classes.delete(c);
+        if (force) classes.add(c);
+        else classes.delete(c);
         return Boolean(force);
       }
     },
@@ -139,7 +169,9 @@ function createMiniElement(tagName, ownerDoc) {
       }
       return false;
     },
-    focus() { ownerDoc.activeElement = el; },
+    focus() {
+      ownerDoc.activeElement = el;
+    },
     setSelectionRange(s, e) {
       el.selectionStart = s;
       el.selectionEnd = e;
@@ -165,34 +197,36 @@ function createMiniElement(tagName, ownerDoc) {
           }
         }
         rest = rest.replace(attrRe, '');
-        for (const idTok of (rest.match(/#[a-zA-Z0-9_-]+/g) || [])) {
+        for (const idTok of rest.match(/#[a-zA-Z0-9_-]+/g) || []) {
           if (node.id !== idTok.slice(1)) return false;
         }
         rest = rest.replace(/#[a-zA-Z0-9_-]+/g, '');
-        for (const cTok of (rest.match(/\.[a-zA-Z0-9_-]+/g) || [])) {
+        for (const cTok of rest.match(/\.[a-zA-Z0-9_-]+/g) || []) {
           if (!node.classList.contains(cTok.slice(1))) return false;
         }
         return true;
       };
-      return String(sel || '').split(',').some((part) => {
-        const chain = part.trim().split(/\s+/).filter(Boolean);
-        if (chain.length === 0) return false;
-        if (!matchSimple(el, chain[chain.length - 1])) return false;
-        let cur = el.parentElement;
-        for (let ci = chain.length - 2; ci >= 0; ci--) {
-          let found = false;
-          while (cur) {
-            if (matchSimple(cur, chain[ci])) {
-              found = true;
+      return String(sel || '')
+        .split(',')
+        .some((part) => {
+          const chain = part.trim().split(/\s+/).filter(Boolean);
+          if (chain.length === 0) return false;
+          if (!matchSimple(el, chain[chain.length - 1])) return false;
+          let cur = el.parentElement;
+          for (let ci = chain.length - 2; ci >= 0; ci--) {
+            let found = false;
+            while (cur) {
+              if (matchSimple(cur, chain[ci])) {
+                found = true;
+                cur = cur.parentElement;
+                break;
+              }
               cur = cur.parentElement;
-              break;
             }
-            cur = cur.parentElement;
+            if (!found) return false;
           }
-          if (!found) return false;
-        }
-        return true;
-      });
+          return true;
+        });
     },
     closest(sel) {
       let cur = el;
@@ -205,7 +239,7 @@ function createMiniElement(tagName, ownerDoc) {
     querySelectorAll(sel) {
       const out = [];
       const walk = (node) => {
-        for (const ch of (node.children || [])) {
+        for (const ch of node.children || []) {
           if (ch.matches(sel)) out.push(ch);
           walk(ch);
         }
@@ -233,33 +267,53 @@ function createMiniElement(tagName, ownerDoc) {
           target: el,
           defaultPrevented: false,
           _stopped: false,
-          preventDefault() { this.defaultPrevented = true; },
-          stopPropagation() { this._stopped = true; },
-          stopImmediatePropagation() { this._stopped = true; }
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+          stopPropagation() {
+            this._stopped = true;
+          },
+          stopImmediatePropagation() {
+            this._stopped = true;
+          }
         };
       } else {
         if (!e.target) e.target = el;
         if (typeof e.preventDefault !== 'function') {
           e.defaultPrevented = false;
-          e.preventDefault = () => { e.defaultPrevented = true; };
+          e.preventDefault = () => {
+            e.defaultPrevented = true;
+          };
         }
         if (typeof e.stopPropagation !== 'function') {
           e._stopped = false;
-          e.stopPropagation = () => { e._stopped = true; };
+          e.stopPropagation = () => {
+            e._stopped = true;
+          };
         } else if (e._stopped === undefined) {
           const prevStop = e.stopPropagation.bind(e);
           e._stopped = false;
-          e.stopPropagation = () => { e._stopped = true; prevStop(); };
+          e.stopPropagation = () => {
+            e._stopped = true;
+            prevStop();
+          };
         }
         if (typeof e.stopImmediatePropagation !== 'function') {
-          e.stopImmediatePropagation = () => { e._stopped = true; };
+          e.stopImmediatePropagation = () => {
+            e._stopped = true;
+          };
         }
       }
       const set = listeners.get(e.type);
       if (set) for (const fn of Array.from(set)) fn(e);
       if (!e._stopped && e.bubbles !== false && el.parentElement) {
         el.parentElement.dispatchEvent(e);
-      } else if (!e._stopped && e.bubbles !== false && ownerDoc && (el === ownerDoc.documentElement || el === ownerDoc.body)) {
+      } else if (
+        !e._stopped &&
+        e.bubbles !== false &&
+        ownerDoc &&
+        (el === ownerDoc.documentElement || el === ownerDoc.body)
+      ) {
         ownerDoc.dispatchEvent(e);
       }
       return !e.defaultPrevented;
@@ -275,12 +329,14 @@ function createMiniDoc() {
     activeElement: null,
     documentElement: null,
     body: null,
-    createElement(tag) { return createMiniElement(tag, doc); },
+    createElement(tag) {
+      return createMiniElement(tag, doc);
+    },
     getElementById(id) {
       const walk = (n) => {
         if (!n) return null;
         if (n.id === id) return n;
-        for (const ch of (n.children || [])) {
+        for (const ch of n.children || []) {
           const hit = walk(ch);
           if (hit) return hit;
         }
@@ -288,13 +344,19 @@ function createMiniDoc() {
       };
       return walk(doc.documentElement);
     },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      docListeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = docListeners.get(ev.type);
       if (set) for (const fn of Array.from(set)) fn(ev);
@@ -335,28 +397,43 @@ test('1. 配置归一化、meter-collector 往返持久化与 localStorage 不�
   assert.equal(JSON.stringify(stripped).includes('sk-secret-predict-key-999'), false);
   assert.equal(stripped.predictCustomBaseUrl, 'http://127.0.0.1:11434/v1');
 
-  const mainSrc = fs.readFileSync(path.resolve(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.match(mainSrc, /localStorage\.setItem\(TYPING_PREDICTION_FX_LOCAL_KEY,\s*JSON\.stringify\(stripTypingPredictionFxSecretsForLocal\(/);
-  assert.match(mainSrc, /typingPredictionFxChannel\?\.postMessage\?\.\(\{\s*type:\s*'typingPredictionFxUpdate',\s*config:\s*safeLocalCopy\s*\}\)/);
+  const mainSrc = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src', 'renderer', 'main.js'),
+    'utf8'
+  );
+  assert.match(
+    mainSrc,
+    /localStorage\.setItem\(TYPING_PREDICTION_FX_LOCAL_KEY,\s*JSON\.stringify\(stripTypingPredictionFxSecretsForLocal\(/
+  );
+  assert.match(
+    mainSrc,
+    /typingPredictionFxChannel\?\.postMessage\?\.\(\{\s*type:\s*'typingPredictionFxUpdate',\s*config:\s*safeLocalCopy\s*\}\)/
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-predict-backend-'));
   try {
     const settingsPath = path.join(tmpDir, 'settings.json');
-    collector.savePluginSettings({
-      typingPredictionFx: {
-        predictEnabled: true,
-        predictBackend: 'external_models',
-        predictExternalModel: 'deepseek-official::deepseek-chat',
-        predictCustomBaseUrl: 'https://api.example.com/v1///',
-        predictCustomModel: 'deepseek-chat',
-        predictCustomApiKey: 'sk-persisted-in-settings-json',
-        predictStrictIsolation: true
-      }
-    }, { settingsPath });
+    collector.savePluginSettings(
+      {
+        typingPredictionFx: {
+          predictEnabled: true,
+          predictBackend: 'external_models',
+          predictExternalModel: 'deepseek-official::deepseek-chat',
+          predictCustomBaseUrl: 'https://api.example.com/v1///',
+          predictCustomModel: 'deepseek-chat',
+          predictCustomApiKey: 'sk-persisted-in-settings-json',
+          predictStrictIsolation: true
+        }
+      },
+      { settingsPath }
+    );
 
     const loaded = collector.getPluginSettings({ settingsPath });
     assert.equal(loaded.typingPredictionFx.predictBackend, 'external_models');
-    assert.equal(loaded.typingPredictionFx.predictExternalModel, 'deepseek-official::deepseek-chat');
+    assert.equal(
+      loaded.typingPredictionFx.predictExternalModel,
+      'deepseek-official::deepseek-chat'
+    );
     assert.equal(loaded.typingPredictionFx.predictCustomBaseUrl, 'https://api.example.com/v1');
     assert.equal(loaded.typingPredictionFx.predictCustomModel, 'deepseek-chat');
     assert.equal(loaded.typingPredictionFx.predictCustomApiKey, 'sk-persisted-in-settings-json');
@@ -380,8 +457,12 @@ test('2. local_only 模式：前端第 1 层本地补全正常弹窗并可 Tab �
   textarea.focus();
 
   const win = {
-    addEventListener(type, fn) { doc.addEventListener(type, fn); },
-    removeEventListener(type, fn) { doc.removeEventListener(type, fn); }
+    addEventListener(type, fn) {
+      doc.addEventListener(type, fn);
+    },
+    removeEventListener(type, fn) {
+      doc.removeEventListener(type, fn);
+    }
   };
 
   const ctrl = predictorMod.createTypingPredictorController({
@@ -399,7 +480,9 @@ test('2. local_only 模式：前端第 1 层本地补全正常弹窗并可 Tab �
       timers.set(id, fn);
       return id;
     },
-    clearTimeout: (id) => { timers.delete(id); },
+    clearTimeout: (id) => {
+      timers.delete(id);
+    },
     requestPrediction: async () => {
       aiCallCount += 1;
       return { ok: true, suggestion: 'SHOULD_NEVER_CALL' };
@@ -433,9 +516,11 @@ test('2. local_only 模式：前端第 1 层本地补全正常弹窗并可 Tab �
     key: 'Tab',
     target: textarea,
     defaultPrevented: false,
-    preventDefault() { this.defaultPrevented = true; },
-    stopPropagation() { },
-    stopImmediatePropagation() { }
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    stopPropagation() {},
+    stopImmediatePropagation() {}
   };
   textarea.dispatchEvent(tabEv);
   assert.equal(tabEv.defaultPrevented, true, 'local_only 命中本地补全后按 Tab 应采纳');
@@ -451,7 +536,10 @@ test('2. local_only 模式：前端第 1 层本地补全正常弹窗并可 Tab �
     {
       mode: 'inline',
       predictBackend: 'local_only',
-      fetch: async () => { backendFetchCount += 1; throw new Error('must not fetch'); }
+      fetch: async () => {
+        backendFetchCount += 1;
+        throw new Error('must not fetch');
+      }
     }
   );
   assert.equal(backendInline.ok, true);
@@ -469,7 +557,10 @@ test('2. local_only 模式：前端第 1 层本地补全正常弹窗并可 Tab �
     },
     {
       predictBackend: 'local_only',
-      fetch: async () => { backendFetchCount += 1; throw new Error('must not fetch'); }
+      fetch: async () => {
+        backendFetchCount += 1;
+        throw new Error('must not fetch');
+      }
     }
   );
   assert.equal(backendEnhanced.ok, true);
@@ -518,7 +609,8 @@ test('3. external_models 模式：未开全局替换也可调用，支持 auto �
         ok: true,
         status: 200,
         json: async () => ({ content: [{ type: 'text', text: '提交本次修改并推送分支' }] }),
-        text: async () => JSON.stringify({ content: [{ type: 'text', text: '提交本次修改并推送分支' }] })
+        text: async () =>
+          JSON.stringify({ content: [{ type: 'text', text: '提交本次修改并推送分支' }] })
       };
     }
     return {
@@ -528,10 +620,11 @@ test('3. external_models 模式：未开全局替换也可调用，支持 auto �
         choices: [{ message: { content: '一下构建产物并运行回归单测' } }],
         usage: { prompt_tokens: 32, completion_tokens: 12, total_tokens: 44 }
       }),
-      text: async () => JSON.stringify({
-        choices: [{ message: { content: '一下构建产物并运行回归单测' } }],
-        usage: { prompt_tokens: 32, completion_tokens: 12, total_tokens: 44 }
-      })
+      text: async () =>
+        JSON.stringify({
+          choices: [{ message: { content: '一下构建产物并运行回归单测' } }],
+          usage: { prompt_tokens: 32, completion_tokens: 12, total_tokens: 44 }
+        })
     };
   };
 
@@ -618,7 +711,11 @@ test('4. custom_endpoint 模式：本地免 Key Ollama 直连免代理拦截 + �
   assert.equal(resA.suggestion, '并验证 Ollama 离线续写结果');
   assert.equal(ollamaCalls.length, 1);
   assert.equal(ollamaCalls[0].url, 'http://127.0.0.1:11434/v1/chat/completions');
-  assert.equal(Object.prototype.hasOwnProperty.call(ollamaCalls[0].headers, 'Authorization'), false, '无 apiKey 时不携带 Authorization 头');
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(ollamaCalls[0].headers, 'Authorization'),
+    false,
+    '无 apiKey 时不携带 Authorization 头'
+  );
 
   const candB = nextPrompt.resolveCustomEndpointCandidate({
     predictCustomBaseUrl: 'http://127.0.0.1:11434/v1/',
@@ -645,7 +742,8 @@ test('4. custom_endpoint 模式：本地免 Key Ollama 直连免代理拦截 + �
           ok: true,
           status: 200,
           json: async () => ({ choices: [{ message: { content: ' output and run tests' } }] }),
-          text: async () => JSON.stringify({ choices: [{ message: { content: ' output and run tests' } }] })
+          text: async () =>
+            JSON.stringify({ choices: [{ message: { content: ' output and run tests' } }] })
         };
       }
     }
@@ -706,13 +804,15 @@ test('5. 严格主账号隔离物理断言：外部 500/超时/未配置绝不�
       allowGetModelResponseFallback: true,
       customModelsConfig: {
         enabled: false,
-        providers: [{
-          id: 'local-ds',
-          protocol: 'chat',
-          baseUrl: 'http://127.0.0.1:11434/v1',
-          apiKey: '',
-          models: [{ id: 'qwen2.5-coder:1.5b' }]
-        }]
+        providers: [
+          {
+            id: 'local-ds',
+            protocol: 'chat',
+            baseUrl: 'http://127.0.0.1:11434/v1',
+            apiKey: '',
+            models: [{ id: 'qwen2.5-coder:1.5b' }]
+          }
+        ]
       },
       connect: async () => {
         connectCalls += 1;
@@ -778,7 +878,11 @@ test('5. 严格主账号隔离物理断言：外部 500/超时/未配置绝不�
 
 test('6. 设置页 4 档后端条件行切换、光束关闭不遮挡后端配置与 Google 风险弹窗智能免打扰', () => {
   const css = fxMod.buildTypingPredictionSettingsCss();
-  assert.equal(/font-weight\s*:\s*(?:[6-9]\d\d|bold)\b/i.test(css), false, '设置页 CSS 严禁 font-weight >= 600');
+  assert.equal(
+    /font-weight\s*:\s*(?:[6-9]\d\d|bold)\b/i.test(css),
+    false,
+    '设置页 CSS 严禁 font-weight >= 600'
+  );
   assert.equal(/SF Pro Rounded/i.test(css), false, '设置页 CSS 严禁硬编码 SF Pro Rounded');
 
   const doc = createMiniDoc();
@@ -871,11 +975,36 @@ test('6. 设置页 4 档后端条件行切换、光束关闭不遮挡后端配�
   fxMod.renderTypingPredictionSettings(doc, cfg);
   assert.equal(panel.hidden, true);
 
-  assert.equal(settingsUiMod.doesPredictionTouchGoogleDirectApi({ typingPredictionFx: { predictBackend: 'host_account', predictStrictIsolation: true } }), true);
-  assert.equal(settingsUiMod.doesPredictionTouchGoogleDirectApi({ typingPredictionFx: { predictBackend: 'local_only', predictStrictIsolation: true } }), false);
-  assert.equal(settingsUiMod.doesPredictionTouchGoogleDirectApi({ typingPredictionFx: { predictBackend: 'external_models', predictStrictIsolation: true } }), false);
-  assert.equal(settingsUiMod.doesPredictionTouchGoogleDirectApi({ typingPredictionFx: { predictBackend: 'custom_endpoint', predictStrictIsolation: true } }), false);
-  assert.equal(settingsUiMod.doesPredictionTouchGoogleDirectApi({ typingPredictionFx: { predictBackend: 'custom_endpoint', predictStrictIsolation: false } }), true);
+  assert.equal(
+    settingsUiMod.doesPredictionTouchGoogleDirectApi({
+      typingPredictionFx: { predictBackend: 'host_account', predictStrictIsolation: true }
+    }),
+    true
+  );
+  assert.equal(
+    settingsUiMod.doesPredictionTouchGoogleDirectApi({
+      typingPredictionFx: { predictBackend: 'local_only', predictStrictIsolation: true }
+    }),
+    false
+  );
+  assert.equal(
+    settingsUiMod.doesPredictionTouchGoogleDirectApi({
+      typingPredictionFx: { predictBackend: 'external_models', predictStrictIsolation: true }
+    }),
+    false
+  );
+  assert.equal(
+    settingsUiMod.doesPredictionTouchGoogleDirectApi({
+      typingPredictionFx: { predictBackend: 'custom_endpoint', predictStrictIsolation: true }
+    }),
+    false
+  );
+  assert.equal(
+    settingsUiMod.doesPredictionTouchGoogleDirectApi({
+      typingPredictionFx: { predictBackend: 'custom_endpoint', predictStrictIsolation: false }
+    }),
+    true
+  );
 
   const nsDoc = createMiniDoc();
   const root = nsDoc.createElement('div');
@@ -916,7 +1045,11 @@ test('6. 设置页 4 档后端条件行切换、光束关闭不遮挡后端配�
       typingPredictionFx: { predictBackend: 'custom_endpoint', predictStrictIsolation: true }
     }
   });
-  assert.equal(swNextPrompt.getAttribute('aria-checked'), 'true', '严格隔离外部后端下即使未开直连授权，nextPromptEnabled 也应保持开启态');
+  assert.equal(
+    swNextPrompt.getAttribute('aria-checked'),
+    'true',
+    '严格隔离外部后端下即使未开直连授权，nextPromptEnabled 也应保持开启态'
+  );
 
   settingsUiMod.renderContextSettingsUI(nsDoc, {
     settings: {
@@ -927,13 +1060,30 @@ test('6. 设置页 4 档后端条件行切换、光束关闭不遮挡后端配�
   });
   const countBefore = emitted.length;
   swNextPrompt.dispatchEvent({ type: 'click' });
-  assert.equal(dqModal.hidden, false, 'host_account 且未开直连授权时开启 nextPromptEnabled 应弹出 Google 风险确认框');
+  assert.equal(
+    dqModal.hidden,
+    false,
+    'host_account 且未开直连授权时开启 nextPromptEnabled 应弹出 Google 风险确认框'
+  );
   assert.equal(emitted.length, countBefore);
 });
 
 function mountHtmlIntoMiniDoc(html) {
   const doc = createMiniDoc();
-  const voidTags = new Set(['input', 'path', 'br', 'hr', 'img', 'meta', 'link', 'circle', 'rect', 'line', 'polyline', 'polygon']);
+  const voidTags = new Set([
+    'input',
+    'path',
+    'br',
+    'hr',
+    'img',
+    'meta',
+    'link',
+    'circle',
+    'rect',
+    'line',
+    'polyline',
+    'polygon'
+  ]);
   const cleanHtml = String(html || '').replace(/<!--[\s\S]*?-->/g, '');
   const tokenRe = /<\/?([a-zA-Z][a-zA-Z0-9-]*)([^>]*?)(\/?)>|([^<]+)/g;
   const stack = [doc.body];
@@ -979,11 +1129,27 @@ function mountHtmlIntoMiniDoc(html) {
 test('7. 设置页预测推理后端下拉框与输入框完全统一接入药丸浮层下拉体系（含动态加载、行级层级抬升与 CSS 红线）', () => {
   const tfxCss = fxMod.buildTypingPredictionSettingsCss();
   const nsCss = settingsUiMod.buildNativeSettingsPageCss();
-  assert.equal(/\.ag-tfx-select\s*\{[^}]*appearance\s*:\s*auto/i.test(tfxCss), false, '.ag-tfx-select 严禁保留 appearance: auto');
+  assert.equal(
+    /\.ag-tfx-select\s*\{[^}]*appearance\s*:\s*auto/i.test(tfxCss),
+    false,
+    '.ag-tfx-select 严禁保留 appearance: auto'
+  );
   assert.equal(/:has\s*\(/i.test(tfxCss), false, 'typing-prediction-fx CSS 严禁包含 :has( 选择器');
-  assert.equal(/:has\s*\((?!:focus-visible\))/i.test(nsCss), false, 'context-settings-ui CSS 严禁包含除 :has(:focus-visible) 外的 :has( 选择器');
-  assert.equal(/\.ag-tfx-input:focus-visible\s*\{[^}]*outline\s*:\s*2px/i.test(tfxCss), false, '.ag-tfx-input 严禁 2px 粗紫框');
-  assert.match(nsCss, /\.ag-ns-row\.is-dropdown-open\s*\{[^}]*z-index\s*:\s*30/, 'context-settings-ui CSS 必须包含 .ag-ns-row.is-dropdown-open 层级抬升规则');
+  assert.equal(
+    /:has\s*\((?!:focus-visible\))/i.test(nsCss),
+    false,
+    'context-settings-ui CSS 严禁包含除 :has(:focus-visible) 外的 :has( 选择器'
+  );
+  assert.equal(
+    /\.ag-tfx-input:focus-visible\s*\{[^}]*outline\s*:\s*2px/i.test(tfxCss),
+    false,
+    '.ag-tfx-input 严禁 2px 粗紫框'
+  );
+  assert.match(
+    nsCss,
+    /\.ag-ns-row\.is-dropdown-open\s*\{[^}]*z-index\s*:\s*30/,
+    'context-settings-ui CSS 必须包含 .ag-ns-row.is-dropdown-open 层级抬升规则'
+  );
 
   const doc = mountHtmlIntoMiniDoc(settingsUiMod.buildNativeSettingsPageHtml());
   const emittedChanges = [];
@@ -1021,30 +1187,59 @@ test('7. 设置页预测推理后端下拉框与输入框完全统一接入药�
 
   const selBackend = doc.getElementById('ag-tfx-sel-predictBackend');
   const selExtModel = doc.getElementById('ag-tfx-sel-predictExternalModel');
-  assert.ok(selBackend && selBackend.classList.contains('is-enhanced'), '#ag-tfx-sel-predictBackend 必须被增强为 .is-enhanced');
-  assert.ok(selExtModel && selExtModel.classList.contains('is-enhanced'), '#ag-tfx-sel-predictExternalModel 必须被增强为 .is-enhanced');
+  assert.ok(
+    selBackend && selBackend.classList.contains('is-enhanced'),
+    '#ag-tfx-sel-predictBackend 必须被增强为 .is-enhanced'
+  );
+  assert.ok(
+    selExtModel && selExtModel.classList.contains('is-enhanced'),
+    '#ag-tfx-sel-predictExternalModel 必须被增强为 .is-enhanced'
+  );
 
   const wrapBackend = selBackend.nextSibling;
   const wrapExtModel = selExtModel.nextSibling;
-  assert.ok(wrapBackend && wrapBackend.classList.contains('ag-ns-dd-wrap'), '#ag-tfx-sel-predictBackend 紧邻兄弟必须为 .ag-ns-dd-wrap');
-  assert.ok(wrapExtModel && wrapExtModel.classList.contains('ag-ns-dd-wrap'), '#ag-tfx-sel-predictExternalModel 紧邻兄弟必须为 .ag-ns-dd-wrap');
+  assert.ok(
+    wrapBackend && wrapBackend.classList.contains('ag-ns-dd-wrap'),
+    '#ag-tfx-sel-predictBackend 紧邻兄弟必须为 .ag-ns-dd-wrap'
+  );
+  assert.ok(
+    wrapExtModel && wrapExtModel.classList.contains('ag-ns-dd-wrap'),
+    '#ag-tfx-sel-predictExternalModel 紧邻兄弟必须为 .ag-ns-dd-wrap'
+  );
   assert.equal(wrapBackend.getAttribute('data-dd-for'), 'ag-tfx-sel-predictBackend');
   assert.equal(wrapExtModel.getAttribute('data-dd-for'), 'ag-tfx-sel-predictExternalModel');
 
   const trigBackend = doc.getElementById('ag-tfx-sel-predictBackend-trigger');
   const menuBackend = doc.getElementById('ag-tfx-sel-predictBackend-menu');
-  assert.ok(trigBackend && trigBackend.classList.contains('ag-ns-dd-trigger'), '必须生成 #ag-tfx-sel-predictBackend-trigger.ag-ns-dd-trigger');
-  assert.ok(menuBackend && menuBackend.classList.contains('ag-ns-dd-menu'), '必须生成 #ag-tfx-sel-predictBackend-menu.ag-ns-dd-menu');
+  assert.ok(
+    trigBackend && trigBackend.classList.contains('ag-ns-dd-trigger'),
+    '必须生成 #ag-tfx-sel-predictBackend-trigger.ag-ns-dd-trigger'
+  );
+  assert.ok(
+    menuBackend && menuBackend.classList.contains('ag-ns-dd-menu'),
+    '必须生成 #ag-tfx-sel-predictBackend-menu.ag-ns-dd-menu'
+  );
 
-  for (const inpId of ['ag-tfx-inp-predictCustomBaseUrl', 'ag-tfx-inp-predictCustomModel', 'ag-tfx-inp-predictCustomApiKey']) {
+  for (const inpId of [
+    'ag-tfx-inp-predictCustomBaseUrl',
+    'ag-tfx-inp-predictCustomModel',
+    'ag-tfx-inp-predictCustomApiKey'
+  ]) {
     const inpEl = doc.getElementById(inpId);
-    assert.ok(inpEl && inpEl.classList.contains('ag-ns-input') && inpEl.classList.contains('ag-tfx-input'), `${inpId} 必须统一具备 ag-ns-input ag-tfx-input`);
+    assert.ok(
+      inpEl && inpEl.classList.contains('ag-ns-input') && inpEl.classList.contains('ag-tfx-input'),
+      `${inpId} 必须统一具备 ag-ns-input ag-tfx-input`
+    );
   }
 
   const rowBackend = doc.getElementById('ag-tfx-row-predict-backend');
   trigBackend.dispatchEvent({ type: 'click' });
   assert.equal(wrapBackend.classList.contains('is-open'), true, '点击触发按钮应展开浮层');
-  assert.equal(rowBackend.classList.contains('is-dropdown-open'), true, '展开浮层时父行 .ag-ns-row 必须添加 .is-dropdown-open 抬升层级');
+  assert.equal(
+    rowBackend.classList.contains('is-dropdown-open'),
+    true,
+    '展开浮层时父行 .ag-ns-row 必须添加 .is-dropdown-open 抬升层级'
+  );
   const backendItems = menuBackend.querySelectorAll('.ag-ns-dd-item');
   assert.equal(backendItems.length, 4, '预测推理后端下拉浮层应包含 4 个 .ag-ns-dd-item 选项');
 
@@ -1053,9 +1248,21 @@ test('7. 设置页预测推理后端下拉框与输入框完全统一接入药�
   extItem.dispatchEvent({ type: 'click' });
 
   assert.equal(wrapBackend.classList.contains('is-open'), false, '选中选项后应关闭浮层');
-  assert.equal(rowBackend.classList.contains('is-dropdown-open'), false, '关闭浮层后父行必须移除 .is-dropdown-open');
-  assert.equal(trigBackend.querySelector('.ag-ns-dd-label').textContent, '模型提供方', '触发按钮文字应同步更新为模型提供方');
-  assert.equal(emittedChanges.some((c) => !c.key), false, '不得误派发空 key 的顶层 onChange');
+  assert.equal(
+    rowBackend.classList.contains('is-dropdown-open'),
+    false,
+    '关闭浮层后父行必须移除 .is-dropdown-open'
+  );
+  assert.equal(
+    trigBackend.querySelector('.ag-ns-dd-label').textContent,
+    '模型提供方',
+    '触发按钮文字应同步更新为模型提供方'
+  );
+  assert.equal(
+    emittedChanges.some((c) => !c.key),
+    false,
+    '不得误派发空 key 的顶层 onChange'
+  );
   assert.deepEqual(emittedChanges.at(-1), {
     key: 'typingPredictionFxPatch',
     val: { predictBackend: 'external_models' }
@@ -1080,7 +1287,11 @@ test('7. 设置页预测推理后端下拉框与输入框完全统一接入药�
   const trigExtModel = doc.getElementById('ag-tfx-sel-predictExternalModel-trigger');
   const menuExtModel = doc.getElementById('ag-tfx-sel-predictExternalModel-menu');
   assert.ok(trigExtModel && trigExtModel.classList.contains('ag-ns-dd-trigger'));
-  assert.equal(trigExtModel.querySelector('.ag-ns-dd-label').textContent, 'DeepSeek · DeepSeek Chat', '动态加载后触发按钮应显示友好模型标签');
+  assert.equal(
+    trigExtModel.querySelector('.ag-ns-dd-label').textContent,
+    'DeepSeek · DeepSeek Chat',
+    '动态加载后触发按钮应显示友好模型标签'
+  );
 
   trigExtModel.dispatchEvent({ type: 'click' });
   const extModelItems = menuExtModel.querySelectorAll('.ag-ns-dd-item');
@@ -1102,30 +1313,60 @@ test('7. 设置页预测推理后端下拉框与输入框完全统一接入药�
   const whSel = acDoc.getElementById('ag-ns-sel-webhookProvider');
   const whTrig = acDoc.getElementById('ag-ns-sel-webhookProvider-trigger');
   const whMenu = acDoc.getElementById('ag-ns-sel-webhookProvider-menu');
-  assert.ok(whSel && whSel.classList.contains('is-enhanced'), '#ag-ns-sel-webhookProvider 必须已被增强为 .is-enhanced');
-  assert.ok(whTrig && whTrig.classList.contains('ag-ns-dd-trigger'), '#ag-ns-sel-webhookProvider 必须生成药丸触发器');
+  assert.ok(
+    whSel && whSel.classList.contains('is-enhanced'),
+    '#ag-ns-sel-webhookProvider 必须已被增强为 .is-enhanced'
+  );
+  assert.ok(
+    whTrig && whTrig.classList.contains('ag-ns-dd-trigger'),
+    '#ag-ns-sel-webhookProvider 必须生成药丸触发器'
+  );
   whTrig.dispatchEvent({ type: 'click' });
-  const tgItem = whMenu.querySelectorAll('.ag-ns-dd-item').find((it) => it.getAttribute('data-value') === 'telegram');
+  const tgItem = whMenu
+    .querySelectorAll('.ag-ns-dd-item')
+    .find((it) => it.getAttribute('data-value') === 'telegram');
   assert.ok(tgItem, 'webhookProvider 菜单必须包含 telegram');
   tgItem.dispatchEvent({ type: 'click' });
   assert.equal(whSel.value, 'telegram');
-  assert.equal(acDoc.getElementById('ag-ns-inp-webhookChatId').hidden, false, '选择 telegram 后原有 change 监听应正常显示 Chat ID 输入框');
-  assert.equal(acChanges.some((c) => !c.key), false, 'webhookProvider 切换不得误派发空 key 顶层 onChange');
+  assert.equal(
+    acDoc.getElementById('ag-ns-inp-webhookChatId').hidden,
+    false,
+    '选择 telegram 后原有 change 监听应正常显示 Chat ID 输入框'
+  );
+  assert.equal(
+    acChanges.some((c) => !c.key),
+    false,
+    'webhookProvider 切换不得误派发空 key 顶层 onChange'
+  );
 });
 
 test('custom prediction settings round trip, reject invalid values and restore defaults', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-generation-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const target = { settingsPath: path.join(dir, 'settings.json') };
-  const generation = { predictMaxTokens: 512, predictInlineMaxTokens: 128, predictReasoningEffort: 'low' };
-  const config = fxMod.normalizeTypingPredictionFxConfig({ ...generation, predictBackend: 'custom_endpoint' });
+  const generation = {
+    predictMaxTokens: 512,
+    predictInlineMaxTokens: 128,
+    predictReasoningEffort: 'low'
+  };
+  const config = fxMod.normalizeTypingPredictionFxConfig({
+    ...generation,
+    predictBackend: 'custom_endpoint'
+  });
   collector.savePluginSettings({ typingPredictionFx: config }, target);
   collector.savePluginSettings({ typingPredictionFx: { predictEnabled: true } }, target);
   const saved = collector.getPluginSettings(target).typingPredictionFx;
   for (const [key, value] of Object.entries(generation)) assert.equal(saved[key], value);
   for (const bad of [0, -1, 3.5, '128', 4097, null]) {
-    const invalid = { predictMaxTokens: bad, predictInlineMaxTokens: bad, predictReasoningEffort: 'turbo' };
-    for (const normalize of [fxMod.normalizeTypingPredictionFxConfig, collector.sanitizeTypingPredictionFxPrefs]) {
+    const invalid = {
+      predictMaxTokens: bad,
+      predictInlineMaxTokens: bad,
+      predictReasoningEffort: 'turbo'
+    };
+    for (const normalize of [
+      fxMod.normalizeTypingPredictionFxConfig,
+      collector.sanitizeTypingPredictionFxPrefs
+    ]) {
       const clean = normalize(invalid);
       assert.equal(clean.predictMaxTokens, 96);
       assert.equal(clean.predictInlineMaxTokens, 64);
@@ -1142,23 +1383,44 @@ test('custom chat prediction respects separate token limits, optional effort and
     predictCustomModel: 'generation-test',
     fetch: async (url, init) => {
       requests.push(JSON.parse(init.body));
-      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '再跑一次单元测试' } }] }) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: '再跑一次单元测试' } }] })
+      };
     }
   };
-  const input = { turns: [{ role: 'user', text: '请修复页面' }, { role: 'assistant', text: '修好了，还没有运行测试。' }] };
+  const input = {
+    turns: [
+      { role: 'user', text: '请修复页面' },
+      { role: 'assistant', text: '修好了，还没有运行测试。' }
+    ]
+  };
   const inline = { mode: 'inline', draftPrefix: '请帮我' };
   const predict = (ctx, patch) => nextPrompt.predictNextPromptAsync(ctx, { ...options, ...patch });
   await predict(input);
   await predict(inline);
-  const custom = { predictMaxTokens: 512, predictInlineMaxTokens: 128, predictReasoningEffort: 'low' };
+  const custom = {
+    predictMaxTokens: 512,
+    predictInlineMaxTokens: 128,
+    predictReasoningEffort: 'low'
+  };
   await predict(input, custom);
   await predict(inline, custom);
   assert.equal((await predict(input, custom)).cacheHit, true);
   await predict(input, { ...custom, predictReasoningEffort: 'none' });
   await predict(input, { ...custom, predictMaxTokens: 256 });
-  assert.deepEqual(requests.map(r => [r.max_tokens, r.reasoning_effort]), [
-    [96, undefined], [64, undefined], [512, 'low'], [128, 'low'], [512, 'none'], [256, 'low']
-  ]);
+  assert.deepEqual(
+    requests.map((r) => [r.max_tokens, r.reasoning_effort]),
+    [
+      [96, undefined],
+      [64, undefined],
+      [512, 'low'],
+      [128, 'low'],
+      [512, 'none'],
+      [256, 'low']
+    ]
+  );
   assert.ok(!Object.hasOwn(requests[0], 'reasoning_effort'));
 });
 
@@ -1171,14 +1433,24 @@ test('empty length stop reports a limit without falling back, retrying or cachin
     predictStrictIsolation: false,
     directGoogleInternalApiEnabled: false,
     allowGetModelResponseFallback: true,
-    connect: async () => { throw new Error('unexpected host fallback'); },
+    connect: async () => {
+      throw new Error('unexpected host fallback');
+    },
     fetch: async () => {
       count++;
-      const choice = { finish_reason: count === 3 ? 'stop' : 'length', message: { content: count === 4 ? '运行测试' : null } };
+      const choice = {
+        finish_reason: count === 3 ? 'stop' : 'length',
+        message: { content: count === 4 ? '运行测试' : null }
+      };
       return { ok: true, status: 200, json: async () => ({ choices: [choice] }) };
     }
   };
-  const input = { turns: [{ role: 'user', text: '请检查' }, { role: 'assistant', text: '是否运行测试？' }] };
+  const input = {
+    turns: [
+      { role: 'user', text: '请检查' },
+      { role: 'assistant', text: '是否运行测试？' }
+    ]
+  };
   for (const ctx of [input, { mode: 'inline', draftPrefix: '请检查' }]) {
     const result = await nextPrompt.predictNextPromptAsync(ctx, options);
     assert.equal(result.reason, 'prediction_output_limit');
@@ -1194,11 +1466,16 @@ test('empty length stop reports a limit without falling back, retrying or cachin
 
 test('custom generation controls support next-prompt only, inline limits and localized diagnostics', () => {
   const doc = mountHtmlIntoMiniDoc(fxMod.buildTypingPredictionSettingsHtml());
-  const get = id => doc.getElementById('ag-tfx-' + id);
+  const get = (id) => doc.getElementById('ag-tfx-' + id);
   const cfg = { predictEnabled: false, predictBackend: 'custom_endpoint' };
   const opts = { lang: 'en', nextPromptEnabled: true, nextPromptReason: 'prediction_output_limit' };
   const render = () => fxMod.renderTypingPredictionSettings(doc, cfg, opts);
-  const binding = fxMod.initTypingPredictionSettings(doc, { onPatch(patch) { Object.assign(cfg, patch); render(); } });
+  const binding = fxMod.initTypingPredictionSettings(doc, {
+    onPatch(patch) {
+      Object.assign(cfg, patch);
+      render();
+    }
+  });
   render();
   assert.equal(get('predict-backend-panel').hidden, false);
   assert.equal(get('generation').hidden, false);
@@ -1224,17 +1501,29 @@ test('custom generation controls support next-prompt only, inline limits and loc
 
 test('custom chat overrides stay out of native Gemini and external provider requests', async () => {
   const prompts = { systemPrompt: 'Predict', userPrompt: 'Run tests?' };
-  for (const [predictBackend, protocol] of [['custom_endpoint', 'gemini'], ['external_models', 'chat']]) {
+  for (const [predictBackend, protocol] of [
+    ['custom_endpoint', 'gemini'],
+    ['external_models', 'chat']
+  ]) {
     let body;
-    const result = await nextPrompt.callExternalPrediction(prompts, {
-      protocol, model: 'mock', url: 'http://127.0.0.1:11434/v1', isLoopback: true
-    }, {
-      predictBackend, predictMaxTokens: 512, predictReasoningEffort: 'low',
-      fetch: async (_, init) => {
-        body = JSON.parse(init.body);
-        return { ok: true, status: 200, json: async () => ({}) };
+    const result = await nextPrompt.callExternalPrediction(
+      prompts,
+      {
+        protocol,
+        model: 'mock',
+        url: 'http://127.0.0.1:11434/v1',
+        isLoopback: true
+      },
+      {
+        predictBackend,
+        predictMaxTokens: 512,
+        predictReasoningEffort: 'low',
+        fetch: async (_, init) => {
+          body = JSON.parse(init.body);
+          return { ok: true, status: 200, json: async () => ({}) };
+        }
       }
-    });
+    );
     assert.equal(result.ok, true);
     assert.equal(body.generationConfig?.maxOutputTokens ?? body.max_tokens, 96);
     assert.ok(!Object.hasOwn(body, 'reasoning_effort'));

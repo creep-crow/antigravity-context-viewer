@@ -423,9 +423,10 @@ const TEST_FILES = [
 
 const extraArgs = process.argv.slice(2);
 const requestedConcurrency = Number.parseInt(String(process.env.AG_TEST_CONCURRENCY || ''), 10);
-const testConcurrency = Number.isFinite(requestedConcurrency) && requestedConcurrency >= 1 && requestedConcurrency <= 8
-  ? requestedConcurrency
-  : 1;
+const testConcurrency =
+  Number.isFinite(requestedConcurrency) && requestedConcurrency >= 1 && requestedConcurrency <= 8
+    ? requestedConcurrency
+    : 1;
 const baseTempRoot = path.resolve(os.tmpdir());
 const testTempRoot = fs.mkdtempSync(path.join(baseTempRoot, 'acv-test-run-'));
 
@@ -451,12 +452,18 @@ function cleanupTestTempRoot() {
     if (path.dirname(resolved).toLowerCase() !== baseTempRoot.toLowerCase()) return;
     if (!path.basename(resolved).startsWith('acv-test-run-')) return;
     fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-  } catch {  }
+  } catch {}
 }
 
 process.once('exit', cleanupTestTempRoot);
-process.once('SIGINT', () => { cleanupTestTempRoot(); process.exit(130); });
-process.once('SIGTERM', () => { cleanupTestTempRoot(); process.exit(143); });
+process.once('SIGINT', () => {
+  cleanupTestTempRoot();
+  process.exit(130);
+});
+process.once('SIGTERM', () => {
+  cleanupTestTempRoot();
+  process.exit(143);
+});
 
 let result;
 try {

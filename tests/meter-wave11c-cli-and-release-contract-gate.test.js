@@ -31,14 +31,16 @@ const LEGACY_SELF_GUARD_ALLOWLIST = new Set([
   'meter-wave3a-pills-branch-sidecar.test.js'
 ]);
 
-const LEGACY_SELF_GUARD_LINE_RE = /(?:const\s+forbidden\w*\s*=|for\s*\(\s*const\s+word\s+of\s+\[|\/\/.*禁用词红线校验)/;
+const LEGACY_SELF_GUARD_LINE_RE =
+  /(?:const\s+forbidden\w*\s*=|for\s*\(\s*const\s+word\s+of\s+\[|\/\/.*禁用词红线校验)/;
 
 const PERSONAL_PATH_RE = new RegExp(
   '(?:[A-Za-z]:\\\\(?:Users\\\\el' + 'vis|AI_pl' + 'ugin)|/Users/el' + 'vis)',
   'i'
 );
 
-const UNREPLACED_BUILD_PLACEHOLDER_RE = /\/\*\s*@INSERT_[A-Z0-9_]+\s*\*\/|__AG_RENDER_BUILD_ID__|__AG_ANTIGRAVITY_COLOR_SVG_DATA_URI__/g;
+const UNREPLACED_BUILD_PLACEHOLDER_RE =
+  /\/\*\s*@INSERT_[A-Z0-9_]+\s*\*\/|__AG_RENDER_BUILD_ID__|__AG_ANTIGRAVITY_COLOR_SVG_DATA_URI__/g;
 
 function resolveRepoSource(rel) {
   const candidates = [
@@ -67,7 +69,11 @@ function readCurrentPkgVersion() {
 test.describe('Group 1: 99 进位版本引擎与 SemVer 严格偏序契约', () => {
   test('1.1 getNextReleaseVersion 覆盖常规递增、99 进位、二段进位契约、v 前缀与非法输入拒绝', () => {
     const { getNextReleaseVersion } = meterCore;
-    assert.equal(typeof getNextReleaseVersion, 'function', 'meter-core 必须导出 getNextReleaseVersion');
+    assert.equal(
+      typeof getNextReleaseVersion,
+      'function',
+      'meter-core 必须导出 getNextReleaseVersion'
+    );
 
     const cases = [
       ['1.0.0', '1.0.1'],
@@ -100,7 +106,20 @@ test.describe('Group 1: 99 进位版本引擎与 SemVer 严格偏序契约', () 
       );
     }
 
-    for (const invalid of [null, undefined, '', '   ', 123, {}, [], '1.0', '1.0.x', 'v1.0.0.1', 'invalid', '1.0.0+build']) {
+    for (const invalid of [
+      null,
+      undefined,
+      '',
+      '   ',
+      123,
+      {},
+      [],
+      '1.0',
+      '1.0.x',
+      'v1.0.0.1',
+      'invalid',
+      '1.0.0+build'
+    ]) {
       assert.equal(
         getNextReleaseVersion(invalid),
         null,
@@ -116,7 +135,12 @@ test.describe('Group 1: 99 进位版本引擎与 SemVer 严格偏序契约', () 
 
     assert.deepEqual(parseSemver('0.8.5'), { major: 0, minor: 8, patch: 5 });
     assert.deepEqual(parseSemver('v1.0.85'), { major: 1, minor: 0, patch: 85 });
-    assert.deepEqual(parseSemver('v1.0.85-beta.12'), { major: 1, minor: 0, patch: 85, prerelease: 'beta.12' });
+    assert.deepEqual(parseSemver('v1.0.85-beta.12'), {
+      major: 1,
+      minor: 0,
+      patch: 85,
+      prerelease: 'beta.12'
+    });
     assert.equal(parseSemver('not-a-version'), null);
 
     const orderedChain = [
@@ -195,11 +219,17 @@ test.describe('Group 2: 四处版本文件同构一致性与双语 Release Notes
   test('2.1 package.json / plugin.json / ide/vscode/package.json / lib/modules-config.js 四处版本号严格一致', () => {
     const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const pluginManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin.json'), 'utf8'));
-    const vscodePkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'ide', 'vscode', 'package.json'), 'utf8'));
+    const vscodePkg = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'ide', 'vscode', 'package.json'), 'utf8')
+    );
     const modulesConfigSrc = fs.readFileSync(path.join(LIB_DIR, 'modules-config.js'), 'utf8');
 
-    const fallbackProjectMatch = modulesConfigSrc.match(/const FALLBACK_PROJECT_VERSION = '([^']+)';/);
-    const fallbackDisplayMatch = modulesConfigSrc.match(/const FALLBACK_DISPLAY_VERSION = '([^']+)';/);
+    const fallbackProjectMatch = modulesConfigSrc.match(
+      /const FALLBACK_PROJECT_VERSION = '([^']+)';/
+    );
+    const fallbackDisplayMatch = modulesConfigSrc.match(
+      /const FALLBACK_DISPLAY_VERSION = '([^']+)';/
+    );
     assert.ok(fallbackProjectMatch, 'lib/modules-config.js 必须声明 FALLBACK_PROJECT_VERSION');
     assert.ok(fallbackDisplayMatch, 'lib/modules-config.js 必须声明 FALLBACK_DISPLAY_VERSION');
 
@@ -222,11 +252,18 @@ test.describe('Group 2: 四处版本文件同构一致性与双语 Release Notes
     for (const [label, val] of Object.entries(versionEntries)) {
       assert.equal(typeof val, 'string', `${label} 必须是字符串`);
       assert.ok(meterCore.parseSemver(val), `${label} (${val}) 必须是合法 SemVer`);
-      assert.equal(val, canonical, `版本漂移: ${label} (${val}) !== package.json#version (${canonical})`);
+      assert.equal(
+        val,
+        canonical,
+        `版本漂移: ${label} (${val}) !== package.json#version (${canonical})`
+      );
     }
 
     const nextVer = meterCore.getNextReleaseVersion(canonical);
-    assert.ok(nextVer && meterCore.compareVersions(nextVer, canonical) > 0, `下一版本号 ${nextVer} 必须严格大于当前版本 ${canonical}`);
+    assert.ok(
+      nextVer && meterCore.compareVersions(nextVer, canonical) > 0,
+      `下一版本号 ${nextVer} 必须严格大于当前版本 ${canonical}`
+    );
   });
 
   test('2.2 docs/RELEASE_NOTES.md 包含当前最新版本号的双语 (简体中文 + English) 非空章节', () => {
@@ -244,7 +281,10 @@ test.describe('Group 2: 四处版本文件同构一致性与双语 Release Notes
     const restAfterHeading = notesText.slice(sectionStart + headingMatch[0].length);
     const nextVersionHeading = restAfterHeading.match(/\n#{1,2}\s+v\d+\.\d+\.\d+\b/);
     const currentSection = nextVersionHeading
-      ? notesText.slice(sectionStart, sectionStart + headingMatch[0].length + nextVersionHeading.index)
+      ? notesText.slice(
+          sectionStart,
+          sectionStart + headingMatch[0].length + nextVersionHeading.index
+        )
       : notesText.slice(sectionStart);
 
     const zhIdx = currentSection.search(/简体中文/);
@@ -256,7 +296,11 @@ test.describe('Group 2: 四处版本文件同构一致性与双语 Release Notes
     const enBody = enIdx > zhIdx ? currentSection.slice(enIdx) : currentSection.slice(enIdx, zhIdx);
     assert.ok(zhBody.replace(/\s+/g, '').length >= 40, `v${version} 简体中文说明正文过短`);
     assert.ok(enBody.replace(/\s+/g, '').length >= 40, `v${version} English 说明正文过短`);
-    assert.equal(BANNED_WORD_RE.test(currentSection), false, `v${version} 发布说明章节不得包含永久禁用词`);
+    assert.equal(
+      BANNED_WORD_RE.test(currentSection),
+      false,
+      `v${version} 发布说明章节不得包含永久禁用词`
+    );
   });
 });
 
@@ -264,7 +308,10 @@ test.describe('Group 3: CLI 参数解析安全边界与路径隔离防线', () =
   test('3.1 cli.js parseCliArgs 对空参/帮助安全退出 0、对纯选项与非法参数严格拦截退出 1，且双语帮助全覆盖 CLI_KNOWN_COMMANDS', () => {
     const { parseCliArgs, CLI_KNOWN_COMMANDS, formatUsage } = cliMod;
     assert.equal(typeof parseCliArgs, 'function', 'cli.js 必须导出 parseCliArgs');
-    assert.ok(CLI_KNOWN_COMMANDS instanceof Set && CLI_KNOWN_COMMANDS.size === 60, 'cli.js 必须导出 60 个已知子命令');
+    assert.ok(
+      CLI_KNOWN_COMMANDS instanceof Set && CLI_KNOWN_COMMANDS.size === 60,
+      'cli.js 必须导出 60 个已知子命令'
+    );
     assert.equal(typeof formatUsage, 'function', 'cli.js 必须导出 formatUsage');
 
     const bareRes = parseCliArgs([]);
@@ -359,7 +406,10 @@ test.describe('Group 3: CLI 参数解析安全边界与路径隔离防线', () =
       process.env.AG_METER_TEST_MODE = '1';
       const nonIsolatedCfg = path.join(ROOT, 'non-existent-w11c-guard-dir', 'modules.json');
       assert.throws(
-        () => modulesConfig.saveModulesConfig(modulesConfig.DEFAULT_CONFIG, { configPath: nonIsolatedCfg }),
+        () =>
+          modulesConfig.saveModulesConfig(modulesConfig.DEFAULT_CONFIG, {
+            configPath: nonIsolatedCfg
+          }),
         /测试模式禁止写入非隔离模块配置路径/,
         'AG_METER_TEST_MODE=1 必须拒绝写入非隔离路径'
       );
@@ -368,7 +418,10 @@ test.describe('Group 3: CLI 参数解析安全边界与路径隔离防线', () =
       const isolatedCfg = path.join(tmpDir, 'modules.json');
       modulesConfig.saveModulesConfig(modulesConfig.DEFAULT_CONFIG, { configPath: isolatedCfg });
       assert.equal(fs.existsSync(isolatedCfg), true, '隔离临时路径应允许正常写入');
-      const loaded = modulesConfig.loadModulesConfig({ configPath: isolatedCfg, bypassCache: true });
+      const loaded = modulesConfig.loadModulesConfig({
+        configPath: isolatedCfg,
+        bypassCache: true
+      });
       assert.equal(loaded.schemaVersion, modulesConfig.SCHEMA_VERSION);
     } finally {
       if (prevTestMode === undefined) delete process.env.AG_METER_TEST_MODE;
@@ -398,8 +451,16 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
     assert.deepEqual(vscodeRuntimeFiles, manifest.VSCODE_RUNTIME_FILES);
 
     assert.equal(new Set(commonFiles).size, commonFiles.length, 'COMMON_FILES 不得存在重复项');
-    assert.equal(new Set(nativePluginFiles).size, nativePluginFiles.length, 'NATIVE_PLUGIN_FILES 不得存在重复项');
-    assert.equal(new Set(vscodeRuntimeFiles).size, vscodeRuntimeFiles.length, 'VSCODE_RUNTIME_FILES 不得存在重复项');
+    assert.equal(
+      new Set(nativePluginFiles).size,
+      nativePluginFiles.length,
+      'NATIVE_PLUGIN_FILES 不得存在重复项'
+    );
+    assert.equal(
+      new Set(vscodeRuntimeFiles).size,
+      vscodeRuntimeFiles.length,
+      'VSCODE_RUNTIME_FILES 不得存在重复项'
+    );
 
     for (const dep of installAdditions) {
       assert.ok(commonFiles.includes(dep), `COMMON_FILES 缺少安装器依赖: ${dep}`);
@@ -415,13 +476,23 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
     const platNames = [...packSrc.matchAll(/\{\s*name:\s*'([^']+)'/g)].map((m) => m[1]);
     assert.deepEqual(
       platNames,
-      ['windows_amd64', 'windows_arm64', 'darwin_amd64', 'darwin_arm64', 'linux_amd64', 'linux_arm64'],
+      [
+        'windows_amd64',
+        'windows_arm64',
+        'darwin_amd64',
+        'darwin_arm64',
+        'linux_amd64',
+        'linux_arm64'
+      ],
       'PLATFORMS 必须完整覆盖 6 个官方目标平台架构'
     );
     for (const scriptFile of ['install.bat', 'uninstall.bat', 'install.sh', 'uninstall.sh']) {
       assert.ok(fs.existsSync(resolveRepoSource(scriptFile)), `平台安装脚本缺失: ${scriptFile}`);
     }
-    assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'cli-window-helper.cs')), 'Windows 辅助程序源码 scripts/cli-window-helper.cs 缺失');
+    assert.ok(
+      fs.existsSync(path.join(ROOT, 'scripts', 'cli-window-helper.cs')),
+      'Windows 辅助程序源码 scripts/cli-window-helper.cs 缺失'
+    );
     assert.match(packSrc, /packagePluginBundle\(/, '必须包含新版插件包打包入口');
     assert.match(packSrc, /packageNativePluginBundle\(/, '必须包含旧版兼容插件包打包入口');
     assert.match(packSrc, /packageVsixBundle\(/, '必须包含 VS Code VSIX 打包入口');
@@ -431,17 +502,27 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
     const versionRsPath = path.join(ROOT, 'native', 'acv-native', 'src', 'version.rs');
     if (fs.existsSync(versionRsPath)) {
       const jsProto = nativeBinSrc.match(/const NATIVE_PROTOCOL = (\d+);/);
-      const rsProto = fs.readFileSync(versionRsPath, 'utf8').match(/pub const PROTOCOL:\s*u32\s*=\s*(\d+);/);
+      const rsProto = fs
+        .readFileSync(versionRsPath, 'utf8')
+        .match(/pub const PROTOCOL:\s*u32\s*=\s*(\d+);/);
       assert.ok(jsProto && rsProto, '必须声明 NATIVE_PROTOCOL 与 Rust PROTOCOL');
-      assert.equal(jsProto[1], rsProto[1], 'lib/native-bin.js 与 native/acv-native/src/version.rs 协议版本不一致');
+      assert.equal(
+        jsProto[1],
+        rsProto[1],
+        'lib/native-bin.js 与 native/acv-native/src/version.rs 协议版本不一致'
+      );
     }
   });
 
   test('4.2 scripts/build-renderer.js 引用的全部渲染分片、排除清单与内联资源均真实存在', () => {
     const buildSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'build-renderer.js'), 'utf8');
 
-    const verifiedRefs = [...buildSrc.matchAll(/readVerifiedRendererSource\([^,]+,\s*'([^']+)'\)/g)].map((m) => m[1]);
-    const optionalRefs = [...buildSrc.matchAll(/readOptionalRendererModule\('([^']+)'/g)].map((m) => m[1]);
+    const verifiedRefs = [
+      ...buildSrc.matchAll(/readVerifiedRendererSource\([^,]+,\s*'([^']+)'\)/g)
+    ].map((m) => m[1]);
+    const optionalRefs = [...buildSrc.matchAll(/readOptionalRendererModule\('([^']+)'/g)].map(
+      (m) => m[1]
+    );
     const allRefs = Array.from(new Set([...verifiedRefs, ...optionalRefs]));
 
     assert.ok(allRefs.length >= 55, `渲染层分片数量异常偏少: ${allRefs.length}`);
@@ -457,7 +538,10 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
     }
 
     const excludedSet = buildRendererMod.IDE_EXCLUDED_RENDERER_MODULES;
-    assert.ok(excludedSet instanceof Set && excludedSet.size >= 25, 'IDE_EXCLUDED_RENDERER_MODULES 必须是非空集合');
+    assert.ok(
+      excludedSet instanceof Set && excludedSet.size >= 25,
+      'IDE_EXCLUDED_RENDERER_MODULES 必须是非空集合'
+    );
     for (const modName of excludedSet) {
       assert.ok(
         fs.existsSync(path.join(RENDERER_DIR, modName)),
@@ -465,18 +549,27 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
       );
     }
 
-    const inlineAssets = [...buildSrc.matchAll(/readInlineAssetDataUri\('([^']+)'/g)].map((m) => m[1]);
+    const inlineAssets = [...buildSrc.matchAll(/readInlineAssetDataUri\('([^']+)'/g)].map(
+      (m) => m[1]
+    );
     assert.ok(inlineAssets.length >= 6, '内联品牌/展示资源数量不足');
     for (const assetName of inlineAssets) {
       const assetPath = path.join(RENDERER_DIR, 'assets', assetName);
-      assert.ok(fs.existsSync(assetPath) && fs.statSync(assetPath).size > 0, `缺失或空内联资源: ${assetName}`);
+      assert.ok(
+        fs.existsSync(assetPath) && fs.statSync(assetPath).size > 0,
+        `缺失或空内联资源: ${assetName}`
+      );
     }
 
     const svgPath = path.join(RENDERER_DIR, 'assets', 'antigravity-color.svg');
     assert.ok(fs.existsSync(svgPath), '缺少核心品牌图标 antigravity-color.svg');
     const svgContent = fs.readFileSync(svgPath, 'utf8').trim();
     assert.match(svgContent, /^<svg[\s>]/i, 'antigravity-color.svg 必须以 <svg 开头');
-    assert.equal(/<script\b|on[a-z]+\s*=|javascript:/i.test(svgContent), false, 'SVG 不得包含脚本或事件处理器');
+    assert.equal(
+      /<script\b|on[a-z]+\s*=|javascript:/i.test(svgContent),
+      false,
+      'SVG 不得包含脚本或事件处理器'
+    );
   });
 
   test('4.3 IDE 精简构建 (--target ide) 体积严格小于 8.5 MiB、语法合法且无未替换占位符泄漏', () => {
@@ -500,12 +593,24 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
       const content = fs.readFileSync(outPath, 'utf8');
       const leaked = content.match(UNREPLACED_BUILD_PLACEHOLDER_RE) || [];
       assert.deepEqual(leaked, [], `IDE 构建产物存在未替换占位符泄漏: ${leaked.join(', ')}`);
-      assert.ok(content.includes(`const METER_VERSION = '${version}';`), 'IDE 构建产物缺少同步的 METER_VERSION');
-      assert.doesNotThrow(() => new vm.Script(content, { filename: 'meter-renderer-ide.js' }), 'IDE 构建产物存在 JS 语法错误');
+      assert.ok(
+        content.includes(`const METER_VERSION = '${version}';`),
+        'IDE 构建产物缺少同步的 METER_VERSION'
+      );
+      assert.doesNotThrow(
+        () => new vm.Script(content, { filename: 'meter-renderer-ide.js' }),
+        'IDE 构建产物存在 JS 语法错误'
+      );
 
-      assert.doesNotThrow(() => buildRendererMod.assertNoTruncationMarker('clean.js', 'const ok = 1;\n'));
+      assert.doesNotThrow(() =>
+        buildRendererMod.assertNoTruncationMarker('clean.js', 'const ok = 1;\n')
+      );
       assert.throws(
-        () => buildRendererMod.assertNoTruncationMarker('broken.js', 'const a = 1;\n// truncated for diff preview\n'),
+        () =>
+          buildRendererMod.assertNoTruncationMarker(
+            'broken.js',
+            'const a = 1;\n// truncated for diff preview\n'
+          ),
         (err) => err && err.code === 'ERR_SOURCE_TRUNCATED' && err.line === 2,
         'assertNoTruncationMarker 必须在检测到截断标记时抛出 ERR_SOURCE_TRUNCATED 并携带准确行号'
       );
@@ -523,22 +628,44 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
 
       assert.equal(result.target, 'desktop');
       assert.equal(result.version, version);
-      assert.ok(result.bytes > 8.5 * 1024 * 1024, '桌面完整版包含 21 国语种包与桌面模块，体积应大于精简版阈值');
+      assert.ok(
+        result.bytes > 8.5 * 1024 * 1024,
+        '桌面完整版包含 21 国语种包与桌面模块，体积应大于精简版阈值'
+      );
 
       const builtContent = fs.readFileSync(outPath, 'utf8');
       const leaked = builtContent.match(UNREPLACED_BUILD_PLACEHOLDER_RE) || [];
       assert.deepEqual(leaked, [], `桌面完整构建产物存在未替换占位符泄漏: ${leaked.join(', ')}`);
-      assert.ok(builtContent.includes(`const METER_VERSION = '${version}';`), '桌面构建产物版本号未同步');
-      assert.ok(builtContent.includes('buildNativeSettingsPageHtml'), '桌面构建产物缺少 buildNativeSettingsPageHtml');
-      assert.ok(builtContent.includes('createHostSettingsController'), '桌面构建产物缺少 createHostSettingsController');
-      assert.ok(result.buildId && /^[0-9a-f]{16}$/.test(result.buildId), '桌面构建产物必须生成 16 位十六进制 buildId');
-      assert.doesNotThrow(() => new vm.Script(builtContent, { filename: 'meter-renderer.js' }), '桌面完整构建产物存在 JS 语法错误');
+      assert.ok(
+        builtContent.includes(`const METER_VERSION = '${version}';`),
+        '桌面构建产物版本号未同步'
+      );
+      assert.ok(
+        builtContent.includes('buildNativeSettingsPageHtml'),
+        '桌面构建产物缺少 buildNativeSettingsPageHtml'
+      );
+      assert.ok(
+        builtContent.includes('createHostSettingsController'),
+        '桌面构建产物缺少 createHostSettingsController'
+      );
+      assert.ok(
+        result.buildId && /^[0-9a-f]{16}$/.test(result.buildId),
+        '桌面构建产物必须生成 16 位十六进制 buildId'
+      );
+      assert.doesNotThrow(
+        () => new vm.Script(builtContent, { filename: 'meter-renderer.js' }),
+        '桌面完整构建产物存在 JS 语法错误'
+      );
 
       const repoBundlePath = path.join(LIB_DIR, 'meter-renderer.js');
       assert.ok(fs.existsSync(repoBundlePath), '仓库 lib/meter-renderer.js 必须存在');
       const repoBundleContent = fs.readFileSync(repoBundlePath, 'utf8');
       const repoLeaked = repoBundleContent.match(UNREPLACED_BUILD_PLACEHOLDER_RE) || [];
-      assert.deepEqual(repoLeaked, [], `仓库 lib/meter-renderer.js 存在未替换占位符泄漏: ${repoLeaked.join(', ')}`);
+      assert.deepEqual(
+        repoLeaked,
+        [],
+        `仓库 lib/meter-renderer.js 存在未替换占位符泄漏: ${repoLeaked.join(', ')}`
+      );
       assert.ok(
         repoBundleContent.includes(`const METER_VERSION = '${version}';`),
         `仓库 lib/meter-renderer.js 版本号未同步到 ${version}`
@@ -559,10 +686,18 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
 
     const wlObj = {
       fileSet: new Set(rawWl.fileAllowlist.map((e) => String(e.path || '').replace(/\\/g, '/'))),
-      patterns: rawWl.patternAllowlist.map((e) => ({ id: e.id, reason: e.reason, regex: new RegExp(e.regex, 'gi') }))
+      patterns: rawWl.patternAllowlist.map((e) => ({
+        id: e.id,
+        reason: e.reason,
+        regex: new RegExp(e.regex, 'gi')
+      }))
     };
 
-    const cleanRes = checkCleanMod.scanTextContent('lib/sample-clean.js', "'use strict';\nconst status = 'ready';\n", wlObj);
+    const cleanRes = checkCleanMod.scanTextContent(
+      'lib/sample-clean.js',
+      "'use strict';\nconst status = 'ready';\n",
+      wlObj
+    );
     assert.equal(cleanRes.blocking.length, 0, '干净源码不应产生阻塞级命中');
 
     const dirtySample = [
@@ -576,12 +711,16 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
   });
 
   test('5.2 全仓 tests/meter-wave*.test.js 零语法错误校验', () => {
-    const waveFiles = fs.readdirSync(TESTS_DIR)
+    const waveFiles = fs
+      .readdirSync(TESTS_DIR)
       .filter((f) => /^meter-wave.*\.test\.js$/.test(f))
       .sort();
 
     assert.ok(waveFiles.length >= 45, `全仓波次专项测试数量应 >= 45，实际 ${waveFiles.length}`);
-    assert.ok(waveFiles.includes('meter-wave11c-cli-and-release-contract-gate.test.js'), '当前 W11-C 门禁文件必须在扫描列表内');
+    assert.ok(
+      waveFiles.includes('meter-wave11c-cli-and-release-contract-gate.test.js'),
+      '当前 W11-C 门禁文件必须在扫描列表内'
+    );
 
     const syntaxErrors = [];
     for (const fileName of waveFiles) {
@@ -598,7 +737,8 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
   });
 
   test('5.3 全仓 tests/meter-wave*.test.js 无裸露永久禁用词与无本机个人路径泄漏总守卫', () => {
-    const waveFiles = fs.readdirSync(TESTS_DIR)
+    const waveFiles = fs
+      .readdirSync(TESTS_DIR)
       .filter((f) => /^meter-wave.*\.test\.js$/.test(f))
       .sort();
 
@@ -614,7 +754,8 @@ test.describe('Group 5: 发版清洁度规则引擎与全仓波次测试清洁�
         const lineNo = i + 1;
 
         if (BANNED_WORD_RE.test(line)) {
-          const isLegacySelfGuardLine = LEGACY_SELF_GUARD_ALLOWLIST.has(fileName) && LEGACY_SELF_GUARD_LINE_RE.test(line);
+          const isLegacySelfGuardLine =
+            LEGACY_SELF_GUARD_ALLOWLIST.has(fileName) && LEGACY_SELF_GUARD_LINE_RE.test(line);
           if (!isLegacySelfGuardLine) {
             bannedViolations.push(`${fileName}:${lineNo}: ${line.trim().slice(0, 120)}`);
           }

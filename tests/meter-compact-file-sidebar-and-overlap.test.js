@@ -45,7 +45,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -73,10 +73,12 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.readyPromise; }
+  async connect() {
+    await this.readyPromise;
+  }
   async send(method, params = {}) {
     const id = ++this.seq;
     const p = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
@@ -84,13 +86,23 @@ class CdpClient {
     return p;
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(`Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`);
+      throw new Error(
+        `Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`
+      );
     }
     return res?.result?.value;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
 async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, height: 800 }) {
@@ -98,18 +110,22 @@ async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, 
   assert.ok(exe, '需要本机 Chrome 或 Edge 执行真实浏览器回归测试');
   const port = 22000 + Math.floor(Math.random() * 7000);
   const env = { ...process.env, TEMP: userDataDir, TMP: userDataDir, TMPDIR: userDataDir };
-  const proc = spawn(exe, [
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${userDataDir}`,
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-extensions',
-    `--window-size=${viewport.width},${viewport.height}`,
-    url
-  ], { stdio: 'ignore', windowsHide: true, env });
+  const proc = spawn(
+    exe,
+    [
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${userDataDir}`,
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--disable-extensions',
+      `--window-size=${viewport.width},${viewport.height}`,
+      url
+    ],
+    { stdio: 'ignore', windowsHide: true, env }
+  );
 
   const deadline = Date.now() + 15000;
   let wsUrl = null;
@@ -117,13 +133,13 @@ async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, 
     try {
       const resp = await fetch(`http://127.0.0.1:${port}/json/list`);
       const pages = await resp.json();
-      const target = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+      const target = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl);
       if (target) {
         wsUrl = target.webSocketDebuggerUrl;
         break;
       }
-    } catch { }
-    await new Promise(r => setTimeout(r, 120));
+    } catch {}
+    await new Promise((r) => setTimeout(r, 120));
   }
   assert.ok(wsUrl, '无法连接无头浏览器 CDP 调试端口');
 
@@ -136,14 +152,16 @@ async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, 
     deviceScaleFactor: 1,
     mobile: false
   });
-  await new Promise(r => setTimeout(r, 150));
+  await new Promise((r) => setTimeout(r, 150));
 
   return {
     cdp,
     async close() {
       cdp.close();
-      try { proc.kill('SIGKILL'); } catch { }
-      await new Promise(r => setTimeout(r, 150));
+      try {
+        proc.kill('SIGKILL');
+      } catch {}
+      await new Promise((r) => setTimeout(r, 150));
     }
   };
 }
@@ -348,7 +366,9 @@ function buildHostV243Html(cid) {
 
 test('Issue #515 URI 协议规范化：normalizePathToFileUri 覆盖裸 Windows 盘符、反斜杠、中文空格、UNC、畸形 file:// 与严格幂等，且不削弱 UNC 安全阻断', async () => {
   assert.equal(
-    normalizePathToFileUri('C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md'),
+    normalizePathToFileUri(
+      'C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md'
+    ),
     'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md'
   );
   assert.equal(
@@ -366,12 +386,27 @@ test('Issue #515 URI 协议规范化：normalizePathToFileUri 覆盖裸 Windows 
   const validWinUri = 'file:///C:/Users/alice/My%20Docs/SKILL.md';
   assert.equal(normalizePathToFileUri(validWinUri), validWinUri);
   assert.equal(normalizePathToFileUri(normalizePathToFileUri(validWinUri)), validWinUri);
-  assert.equal(normalizePathToFileUri('file:///Users/alice/SKILL.md'), 'file:///Users/alice/SKILL.md');
-  assert.equal(normalizePathToFileUri('file://fileserver/team/a.md'), 'file://fileserver/team/a.md');
+  assert.equal(
+    normalizePathToFileUri('file:///Users/alice/SKILL.md'),
+    'file:///Users/alice/SKILL.md'
+  );
+  assert.equal(
+    normalizePathToFileUri('file://fileserver/team/a.md'),
+    'file://fileserver/team/a.md'
+  );
 
-  assert.equal(normalizePathToFileUri('FILE:///C:/Users/alice/SKILL.md'), 'file:///C:/Users/alice/SKILL.md');
-  assert.equal(normalizePathToFileUri('file://C:/Users/alice/SKILL.md'), 'file:///C:/Users/alice/SKILL.md');
-  assert.equal(normalizePathToFileUri('file:///C:\\Users\\alice\\SKILL.md'), 'file:///C:/Users/alice/SKILL.md');
+  assert.equal(
+    normalizePathToFileUri('FILE:///C:/Users/alice/SKILL.md'),
+    'file:///C:/Users/alice/SKILL.md'
+  );
+  assert.equal(
+    normalizePathToFileUri('file://C:/Users/alice/SKILL.md'),
+    'file:///C:/Users/alice/SKILL.md'
+  );
+  assert.equal(
+    normalizePathToFileUri('file:///C:\\Users\\alice\\SKILL.md'),
+    'file:///C:/Users/alice/SKILL.md'
+  );
 
   assert.equal(
     normalizePathToFileUri('\\\\fileserver\\share\\dir with space\\SKILL.md'),
@@ -477,26 +512,35 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
       res.end('not found');
     }
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   let browser = null;
 
   t.after(async () => {
     if (browser) await browser.close();
-    try { server.closeAllConnections?.(); } catch { }
-    await new Promise(resolve => server.close(() => resolve()));
-    try { fs.rmSync(runDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    await new Promise((resolve) => server.close(() => resolve()));
+    try {
+      fs.rmSync(runDir, { recursive: true, force: true });
+    } catch {}
   });
 
-  browser = await launchHeadlessChrome(`${baseUrl}/c/${cid}`, userDataDir, { width: 1280, height: 800 });
+  browser = await launchHeadlessChrome(`${baseUrl}/c/${cid}`, userDataDir, {
+    width: 1280,
+    height: 800
+  });
   const cdp = browser.cdp;
 
   const deadline = Date.now() + 10000;
   let ready = false;
   while (Date.now() < deadline) {
-    ready = await cdp.evaluate(`Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`);
+    ready = await cdp.evaluate(
+      `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`
+    );
     if (ready) break;
-    await new Promise(r => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 120));
   }
   assert.equal(ready, true, '渲染器应在真实 Chromium 中启动');
 
@@ -534,10 +578,16 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
 
   assert.ok(sceneA.leftW >= 220, `左侧栏应保持展开，实测 ${sceneA.leftW}px`);
   assert.equal(sceneA.openAttr, 'true', '右侧文件预览应处于打开态');
-  assert.ok(sceneA.rightW >= 420, `点击聊天文件后右侧栏不得被精简清理压成 0px，实测 ${sceneA.rightW}px (inline=${sceneA.rightInlineW})`);
+  assert.ok(
+    sceneA.rightW >= 420,
+    `点击聊天文件后右侧栏不得被精简清理压成 0px，实测 ${sceneA.rightW}px (inline=${sceneA.rightInlineW})`
+  );
   assert.ok(sceneA.previewW >= 320, `文件预览正文应真实可见，实测 ${sceneA.previewW}px`);
   assert.equal(sceneA.auxToggleClicks, 0, '不得误把文件预览当成空壳点击关闭');
-  assert.ok(sceneA.toolbarRight <= sceneA.clusterLeft, `聊天顶栏按钮(R=${sceneA.toolbarRight})不得与右上角按钮簇(L=${sceneA.clusterLeft})重叠`);
+  assert.ok(
+    sceneA.toolbarRight <= sceneA.clusterLeft,
+    `聊天顶栏按钮(R=${sceneA.toolbarRight})不得与右上角按钮簇(L=${sceneA.clusterLeft})重叠`
+  );
 
   const sceneB = await cdp.evaluate(`
     (async () => {
@@ -571,10 +621,19 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
     })();
   `);
 
-  assert.ok(sceneB.closedRightW <= 2, `关闭态残留 flex-basis 应被归零释放主区，实测 ${sceneB.closedRightW}px`);
+  assert.ok(
+    sceneB.closedRightW <= 2,
+    `关闭态残留 flex-basis 应被归零释放主区，实测 ${sceneB.closedRightW}px`
+  );
   assert.equal(sceneB.closedFlexBasis, '0px', '关闭态应归零残留 flex-basis');
-  assert.ok(sceneB.reopenedRightW >= 420, `残留清理后再点文件打开右栏不得卡死 0px，实测 ${sceneB.reopenedRightW}px (flexBasis=${sceneB.reopenedFlexBasis}, maxWidth=${sceneB.reopenedMaxWidth})`);
-  assert.ok(sceneB.toolbarRight <= sceneB.clusterLeft, `重开后顶栏按钮(R=${sceneB.toolbarRight})不得与右上角按钮簇(L=${sceneB.clusterLeft})重叠`);
+  assert.ok(
+    sceneB.reopenedRightW >= 420,
+    `残留清理后再点文件打开右栏不得卡死 0px，实测 ${sceneB.reopenedRightW}px (flexBasis=${sceneB.reopenedFlexBasis}, maxWidth=${sceneB.reopenedMaxWidth})`
+  );
+  assert.ok(
+    sceneB.toolbarRight <= sceneB.clusterLeft,
+    `重开后顶栏按钮(R=${sceneB.toolbarRight})不得与右上角按钮簇(L=${sceneB.clusterLeft})重叠`
+  );
 
   const sceneC = await cdp.evaluate(`
     (async () => {
@@ -604,8 +663,14 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
     })();
   `);
 
-  assert.ok(sceneC.leftW >= 220 && sceneC.rightW >= 420, `先开右栏再开左栏必须双栏共存，实测 L=${sceneC.leftW}px R=${sceneC.rightW}px`);
-  assert.ok(sceneC.toolbarRight <= sceneC.clusterLeft, `双栏共存时顶栏按钮不得重叠: R=${sceneC.toolbarRight} vs L=${sceneC.clusterLeft}`);
+  assert.ok(
+    sceneC.leftW >= 220 && sceneC.rightW >= 420,
+    `先开右栏再开左栏必须双栏共存，实测 L=${sceneC.leftW}px R=${sceneC.rightW}px`
+  );
+  assert.ok(
+    sceneC.toolbarRight <= sceneC.clusterLeft,
+    `双栏共存时顶栏按钮不得重叠: R=${sceneC.toolbarRight} vs L=${sceneC.clusterLeft}`
+  );
   assert.ok(sceneC.closedRightW <= 2, `收回右栏后不得留空白死区，实测 ${sceneC.closedRightW}px`);
 
   const sceneD = await cdp.evaluate(`
@@ -637,9 +702,19 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
   `);
 
   assert.equal(sceneD.padWhenNativeOk, 0, '宿主原生已留足空间时不应多加 padding');
-  assert.ok(sceneD.padFirst > 0, `customWindowControls=true 发生碰撞时应补齐缺口，实测 ${sceneD.padFirst}`);
-  assert.equal(sceneD.padSecond, sceneD.padFirst, `重复调用 syncWindowControlsOverlay 不得累积 padding (${sceneD.padFirst} vs ${sceneD.padSecond})`);
-  assert.ok(sceneD.toolbarRightAfterFix <= sceneD.clusterLeftAfterFix, `补齐后顶栏按钮(R=${sceneD.toolbarRightAfterFix})应完全避开右上按钮簇(L=${sceneD.clusterLeftAfterFix})`);
+  assert.ok(
+    sceneD.padFirst > 0,
+    `customWindowControls=true 发生碰撞时应补齐缺口，实测 ${sceneD.padFirst}`
+  );
+  assert.equal(
+    sceneD.padSecond,
+    sceneD.padFirst,
+    `重复调用 syncWindowControlsOverlay 不得累积 padding (${sceneD.padFirst} vs ${sceneD.padSecond})`
+  );
+  assert.ok(
+    sceneD.toolbarRightAfterFix <= sceneD.clusterLeftAfterFix,
+    `补齐后顶栏按钮(R=${sceneD.toolbarRightAfterFix})应完全避开右上按钮簇(L=${sceneD.clusterLeftAfterFix})`
+  );
   assert.equal(sceneD.padWhenRightOpen, 0, '右侧栏展开使主顶栏远离右缘后应清零补丁');
 
   const sceneE = await cdp.evaluate(`
@@ -697,20 +772,41 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
     })();
   `);
 
-  assert.ok(sceneF.skillOpenW >= 420, `SKILL.md 预览在精简模式下应正常展开，实测 ${sceneF.skillOpenW}px`);
-  assert.ok(sceneF.cachedClosedW <= 2, `切回精简模式且关闭态保留缓存 DOM 时仍应归零释放死区，实测 ${sceneF.cachedClosedW}px`);
+  assert.ok(
+    sceneF.skillOpenW >= 420,
+    `SKILL.md 预览在精简模式下应正常展开，实测 ${sceneF.skillOpenW}px`
+  );
+  assert.ok(
+    sceneF.cachedClosedW <= 2,
+    `切回精简模式且关闭态保留缓存 DOM 时仍应归零释放死区，实测 ${sceneF.cachedClosedW}px`
+  );
   assert.equal(sceneF.cachedClosedFlexBasis, '0px', '关闭态缓存 DOM 场景应归零 flex-basis');
-  assert.ok(sceneF.diffOpenW >= 420, `Diff 面板以 flex-basis 方式重开时必须释放曾归零的 width/flexBasis，实测 ${sceneF.diffOpenW}px`);
+  assert.ok(
+    sceneF.diffOpenW >= 420,
+    `Diff 面板以 flex-basis 方式重开时必须释放曾归零的 width/flexBasis，实测 ${sceneF.diffOpenW}px`
+  );
 
   const enc = new TextEncoder();
   const statProtoPayload = Buffer.concat([
-    Buffer.from(budgetEngine.encodeLengthDelimitedField(1, enc.encode('C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md'))),
+    Buffer.from(
+      budgetEngine.encodeLengthDelimitedField(
+        1,
+        enc.encode('C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md')
+      )
+    ),
     Buffer.from(budgetEngine.encodeLengthDelimitedField(2, enc.encode(cid))),
     Buffer.from(budgetEngine.encodeVarintField(3, 1))
   ]);
   const watchProtoInner = Buffer.concat([
-    Buffer.from(budgetEngine.encodeLengthDelimitedField(3, enc.encode('C:\\Users\\alice\\My Docs\\skills\\ego-browser'))),
-    Buffer.from(budgetEngine.encodeLengthDelimitedField(3, enc.encode('file:///D:/already-ok/dir'))),
+    Buffer.from(
+      budgetEngine.encodeLengthDelimitedField(
+        3,
+        enc.encode('C:\\Users\\alice\\My Docs\\skills\\ego-browser')
+      )
+    ),
+    Buffer.from(
+      budgetEngine.encodeLengthDelimitedField(3, enc.encode('file:///D:/already-ok/dir'))
+    ),
     Buffer.from(budgetEngine.encodeLengthDelimitedField(4, enc.encode(cid)))
   ]);
   const watchEnv = Buffer.alloc(5 + watchProtoInner.length);
@@ -802,12 +898,18 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
   assert.equal(capturedRpcRequests.length, 6, '应捕获全部 6 条 HTTP RPC 请求');
 
   const g1 = JSON.parse(capturedRpcRequests[0].bodyText);
-  assert.equal(g1.uri, 'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md');
+  assert.equal(
+    g1.uri,
+    'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md'
+  );
   assert.equal(g1.conversationId, cid);
   assert.equal(g1.userInitiated, true);
 
   const g2 = JSON.parse(capturedRpcRequests[1].bodyText);
-  assert.equal(g2.uri, 'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser');
+  assert.equal(
+    g2.uri,
+    'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser'
+  );
 
   const g3 = JSON.parse(capturedRpcRequests[2].bodyText);
   assert.equal(g3.uri, 'file:///C:/Users/alice/%E4%B8%AD%E6%96%87%20%E7%9B%AE%E5%BD%95/SKILL.md');
@@ -815,26 +917,36 @@ test('PR #512 + v1.1.19 + Issue #515 真 Chromium 回归：精简文件预览保
   const g4Bytes = new Uint8Array(Buffer.from(capturedRpcRequests[3].bodyBase64, 'base64'));
   const g4Fields = budgetEngine.parseProtoFields(g4Bytes);
   const dec = new TextDecoder('utf-8');
-  assert.equal(dec.decode(g4Fields.find(f => f.fieldNumber === 1).bytesValue), 'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md');
-  assert.equal(dec.decode(g4Fields.find(f => f.fieldNumber === 2).bytesValue), cid);
-  assert.equal(Number(g4Fields.find(f => f.fieldNumber === 3).varintValue), 1);
+  assert.equal(
+    dec.decode(g4Fields.find((f) => f.fieldNumber === 1).bytesValue),
+    'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md'
+  );
+  assert.equal(dec.decode(g4Fields.find((f) => f.fieldNumber === 2).bytesValue), cid);
+  assert.equal(Number(g4Fields.find((f) => f.fieldNumber === 3).varintValue), 1);
 
   const g5Buf = Buffer.from(capturedRpcRequests[4].bodyBase64, 'base64');
   assert.equal(g5Buf[0], 0, 'Connect Envelope flags 应保持 0');
-  assert.equal(g5Buf.readUInt32BE(1), g5Buf.length - 5, 'Connect Envelope 长度头必须随扩容精确重算');
+  assert.equal(
+    g5Buf.readUInt32BE(1),
+    g5Buf.length - 5,
+    'Connect Envelope 长度头必须随扩容精确重算'
+  );
   const g5Fields = budgetEngine.parseProtoFields(new Uint8Array(g5Buf.subarray(5)));
-  const g5Uris = g5Fields.filter(f => f.fieldNumber === 3).map(f => dec.decode(f.bytesValue));
+  const g5Uris = g5Fields.filter((f) => f.fieldNumber === 3).map((f) => dec.decode(f.bytesValue));
   assert.deepEqual(g5Uris, [
     'file:///C:/Users/alice/My%20Docs/skills/ego-browser',
     'file:///D:/already-ok/dir'
   ]);
-  assert.equal(dec.decode(g5Fields.find(f => f.fieldNumber === 4).bytesValue), cid);
+  assert.equal(dec.decode(g5Fields.find((f) => f.fieldNumber === 4).bytesValue), cid);
 
   const g6 = JSON.parse(capturedRpcRequests[5].bodyText);
   assert.equal(g6.path, 'C:/Users/alice/raw-path-keep');
 
   assert.equal(sceneG.wsModified, true);
-  assert.equal(sceneG.wsParsed.payload.uri, 'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md');
+  assert.equal(
+    sceneG.wsParsed.payload.uri,
+    'file:///C:/Users/alice/.gemini/config/plugins/ego-browser/skills/ego-browser/SKILL.md'
+  );
   assert.equal(sceneG.idempotentModified, false, '已合法 file:/// 请求不得产生无意义重写');
 
   assert.equal(cdp.exceptions.length, 0, `页面不应出现未捕获异常: ${cdp.exceptions.join('; ')}`);

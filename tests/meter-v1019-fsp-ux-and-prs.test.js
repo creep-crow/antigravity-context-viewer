@@ -73,7 +73,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -123,10 +123,12 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.ready; }
+  async connect() {
+    await this.ready;
+  }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -135,13 +137,23 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
+      throw new Error(
+        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
+      );
     }
     return res?.result?.value;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
 function createOutlierAndMatrixPayload(extraCalls = 0) {
@@ -153,12 +165,12 @@ function createOutlierAndMatrixPayload(extraCalls = 0) {
   for (let i = 1; i <= totalCalls; i++) {
     const isOutlier = i === 26;
     const band = i % 3;
-    const freshInput = isOutlier ? 1080000 : (band === 1 ? 48000 : (band === 2 ? 72000 : 96000));
-    const cacheRead = isOutlier ? 0 : (band === 1 ? 40000 : 80000);
-    const output = isOutlier ? 30000 : (band === 1 ? 1500 : (band === 2 ? 2000 : 3000));
+    const freshInput = isOutlier ? 1080000 : band === 1 ? 48000 : band === 2 ? 72000 : 96000;
+    const cacheRead = isOutlier ? 0 : band === 1 ? 40000 : 80000;
+    const output = isOutlier ? 30000 : band === 1 ? 1500 : band === 2 ? 2000 : 3000;
     const thinking = Math.round(output * 0.25);
-    const ttftSec = isOutlier ? 8.4 : (0.6 + (i % 5) * 0.55);
-    const durationSec = isOutlier ? 330.0 : (band === 1 ? 9.2 : (band === 2 ? 15.8 : 23.4));
+    const ttftSec = isOutlier ? 8.4 : 0.6 + (i % 5) * 0.55;
+    const durationSec = isOutlier ? 330.0 : band === 1 ? 9.2 : band === 2 ? 15.8 : 23.4;
     const streamingSec = Math.max(1.2, durationSec - ttftSec - 1.0);
     const ctxUsed = 28000 + Math.min(155000, i * 2400);
     calls.push({
@@ -176,7 +188,7 @@ function createOutlierAndMatrixPayload(extraCalls = 0) {
       ttftSec,
       streamingSec,
       durationSec,
-      streamingTps: isOutlier ? 93.2 : (42 + (i % 7) * 8.5),
+      streamingTps: isOutlier ? 93.2 : 42 + (i % 7) * 8.5,
       status: i === 42 ? 'failed' : 'completed',
       error: i === 42 ? 'HTTP 429 rate limited' : null,
       retryCount: i === 41 ? 1 : 0,
@@ -203,7 +215,15 @@ function createOutlierAndMatrixPayload(extraCalls = 0) {
     maxTokens: 200000,
     groups: [
       { key: 'system', label: 'System Prompt', tokens: 12000 },
-      { key: 'tools', label: 'MCP Tools', tokens: 18000, children: [{ label: 'read_file', tokens: 9000 }, { label: 'edit_file', tokens: 9000 }] },
+      {
+        key: 'tools',
+        label: 'MCP Tools',
+        tokens: 18000,
+        children: [
+          { label: 'read_file', tokens: 9000 },
+          { label: 'edit_file', tokens: 9000 }
+        ]
+      },
       { key: 'rules', label: 'Rules & Instructions', tokens: 8000 },
       { key: 'skills', label: 'Skills', tokens: 6000 },
       { key: 'dialogue', label: 'User & Assistant Messages', tokens: 34000 },
@@ -242,18 +262,64 @@ function createOutlierAndMatrixPayload(extraCalls = 0) {
     contextFromDb,
     contextChangeEvents: [
       { stepIndex: 20, type: 'injection', summary: '载入规则上下文', deltaTokens: 6500 },
-      { stepIndex: 52, type: 'cache_break', summary: '提示词前缀变动触发缓存重建', deltaTokens: 14200 },
+      {
+        stepIndex: 52,
+        type: 'cache_break',
+        summary: '提示词前缀变动触发缓存重建',
+        deltaTokens: 14200
+      },
       { stepIndex: 82, type: 'compaction', summary: '历史上下文压缩释放窗口', tokensSaved: 36000 }
     ],
     fileActivities,
     commandExecutions: [
-      { id: 'cmd-a', stepIndex: 14, program: 'npm', command: 'npm run build:renderer', exitCode: 0, status: 'completed', durationSec: 1.6, timestamp: baseTs + 120000 },
-      { id: 'cmd-b', stepIndex: 48, program: 'node', command: 'node scripts/check-clean.js --no-release', exitCode: 0, status: 'completed', durationSec: 1.1, timestamp: baseTs + 420000 },
-      { id: 'cmd-c', stepIndex: 84, program: 'node', command: 'node --test meter-accounts.test.js', exitCode: 1, status: 'failed', durationSec: 2.8, timestamp: baseTs + 740000 }
+      {
+        id: 'cmd-a',
+        stepIndex: 14,
+        program: 'npm',
+        command: 'npm run build:renderer',
+        exitCode: 0,
+        status: 'completed',
+        durationSec: 1.6,
+        timestamp: baseTs + 120000
+      },
+      {
+        id: 'cmd-b',
+        stepIndex: 48,
+        program: 'node',
+        command: 'node scripts/check-clean.js --no-release',
+        exitCode: 0,
+        status: 'completed',
+        durationSec: 1.1,
+        timestamp: baseTs + 420000
+      },
+      {
+        id: 'cmd-c',
+        stepIndex: 84,
+        program: 'node',
+        command: 'node --test meter-accounts.test.js',
+        exitCode: 1,
+        status: 'failed',
+        durationSec: 2.8,
+        timestamp: baseTs + 740000
+      }
     ],
     attachmentsDetail: [
-      { name: 'report-sample.md', status: 'ok', chars: 5200, tokens: 1400, readable: true, reqNum: 5 },
-      { name: 'snapshot-meta.json', status: 'ok', chars: 1800, tokens: 520, readable: true, reqNum: 12 }
+      {
+        name: 'report-sample.md',
+        status: 'ok',
+        chars: 5200,
+        tokens: 1400,
+        readable: true,
+        reqNum: 5
+      },
+      {
+        name: 'snapshot-meta.json',
+        status: 'ok',
+        chars: 1800,
+        tokens: 520,
+        readable: true,
+        reqNum: 12
+      }
     ]
   };
 
@@ -295,7 +361,7 @@ test('1. 抗离群比例函数 computeRobustPulseRatio、PR #256/#257 入口与 
 
   const sample = [];
   for (let i = 0; i < 50; i++) {
-    sample.push(i % 3 === 0 ? 0.08 : (i % 3 === 1 ? 0.12 : 0.16));
+    sample.push(i % 3 === 0 ? 0.08 : i % 3 === 1 ? 0.12 : 0.16);
   }
   sample.push(1.65);
   sample.sort((a, b) => a - b);
@@ -312,15 +378,26 @@ test('1. 抗离群比例函数 computeRobustPulseRatio、PR #256/#257 入口与 
   assert.ok(r16 > r12 + 0.08 && r16 <= 0.805, `0.16 (${r16}) 应贴近 P90 上界 0.80 且高于 0.12`);
   assert.ok(rOut > 0.95 && rOut <= 1.0, `离群峰值 1.65 应落在顶部压缩带 (0.95, 1.0]，实际 ${rOut}`);
 
-  const flat = [0.10, 0.12, 0.14, 0.16, 0.18];
-  const fLow = fsp.computeRobustPulseRatio(0.10, flat);
+  const flat = [0.1, 0.12, 0.14, 0.16, 0.18];
+  const fLow = fsp.computeRobustPulseRatio(0.1, flat);
   const fHigh = fsp.computeRobustPulseRatio(0.18, flat);
   assert.ok(fLow > 0.4 && fHigh === 1, `无离群序列应温和非线性映射: low=${fLow}, high=${fHigh}`);
 
-  assert.equal(typeof launcherConfig.relaunchDesktopHost, 'function', 'PR #256 relaunchDesktopHost 必须可用');
+  assert.equal(
+    typeof launcherConfig.relaunchDesktopHost,
+    'function',
+    'PR #256 relaunchDesktopHost 必须可用'
+  );
 
-  assert.equal(typeof accounts.isNonLiveQuotaCacheResult, 'function', 'PR #257 isNonLiveQuotaCacheResult 必须可用');
-  assert.equal(accounts.isNonLiveQuotaCacheResult({ ok: true, cacheHit: true, source: 'disk_cache' }), true);
+  assert.equal(
+    typeof accounts.isNonLiveQuotaCacheResult,
+    'function',
+    'PR #257 isNonLiveQuotaCacheResult 必须可用'
+  );
+  assert.equal(
+    accounts.isNonLiveQuotaCacheResult({ ok: true, cacheHit: true, source: 'disk_cache' }),
+    true
+  );
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-dual-slot-'));
   try {
@@ -350,8 +427,14 @@ test('1. 抗离群比例函数 computeRobustPulseRatio、PR #256/#257 入口与 
     assert.equal(prof.ok, true);
     assert.equal(prof.isolated, true);
     assert.ok(fs.existsSync(prof.tokenFile), '传统槽位 antigravity-oauth-token 必须落盘');
-    assert.ok(fs.existsSync(prof.unifiedTokenFile), '统一槽位 antigravity-unified-oauth-token 必须同步落盘');
-    assert.ok(fs.existsSync(prof.standaloneTokenFile), '独立槽位 jetski-standalone-oauth-token 必须同步落盘');
+    assert.ok(
+      fs.existsSync(prof.unifiedTokenFile),
+      '统一槽位 antigravity-unified-oauth-token 必须同步落盘'
+    );
+    assert.ok(
+      fs.existsSync(prof.standaloneTokenFile),
+      '独立槽位 jetski-standalone-oauth-token 必须同步落盘'
+    );
     assert.equal(
       fs.readFileSync(prof.tokenFile, 'utf8'),
       fs.readFileSync(prof.unifiedTokenFile, 'utf8'),
@@ -375,16 +458,26 @@ test('2. 真实 Chromium: reqpulse 抗离群像素高度、KPI 零雾气、12 �
   }
 
   const fspStart = TEMPLATE_SRC.indexOf('<div id="fsp-root"');
-  const fspEnd = TEMPLATE_SRC.lastIndexOf('</div>', TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"'));
+  const fspEnd = TEMPLATE_SRC.lastIndexOf(
+    '</div>',
+    TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"')
+  );
   assert.ok(fspStart > 0 && fspEnd > fspStart, 'template.html 必须包含 #fsp-root 区块');
   const fspHtml = TEMPLATE_SRC.slice(fspStart, fspEnd);
 
   const localesDir = path.join(ROOT, 'src/renderer/locales');
   const localeBundlesObj = {};
-  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
-    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
+    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(
+      fs.readFileSync(path.join(localesDir, lf), 'utf8')
+    );
   }
-  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(localeBundlesObj));
+  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () =>
+    JSON.stringify(localeBundlesObj)
+  );
   const payload1 = createOutlierAndMatrixPayload(0);
   const payload2 = createOutlierAndMatrixPayload(1);
 
@@ -467,17 +560,21 @@ test('2. 真实 Chromium: reqpulse 抗离群像素高度、KPI 零雾气、12 �
   let cdp = null;
 
   try {
-    proc = spawn(browserPath, [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1600,1000',
-      `http://127.0.0.1:${httpPort}/`
-    ], { stdio: 'ignore', windowsHide: true });
+    proc = spawn(
+      browserPath,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        `--remote-debugging-port=${debugPort}`,
+        `--user-data-dir=${userDataDir}`,
+        '--window-size=1600,1000',
+        `http://127.0.0.1:${httpPort}/`
+      ],
+      { stdio: 'ignore', windowsHide: true }
+    );
 
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
     const pageTarget = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
@@ -486,11 +583,18 @@ test('2. 真实 Chromium: reqpulse 抗离群像素高度、KPI 零雾气、12 �
     cdp = new SimpleCdp(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
     await cdp.send('Runtime.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1600,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false
+    });
 
     for (let attempt = 0; attempt < 40; attempt++) {
       try {
-        const ready = await cdp.eval(`Boolean(window.__fspCtrl && window.__fspShadow && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length > 0)`);
+        const ready = await cdp.eval(
+          `Boolean(window.__fspCtrl && window.__fspShadow && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length > 0)`
+        );
         if (ready) break;
       } catch (e) {
         if (!/Execution context was destroyed/i.test(String(e && e.message))) throw e;
@@ -1012,105 +1116,236 @@ test('2. 真实 Chromium: reqpulse 抗离群像素高度、KPI 零雾气、12 �
       };
     })()`);
 
-    console.log('[fsp-ux-metrics] ' + JSON.stringify({
-      pulseL: report.pulseL,
-      pulseXL: report.pulseXL,
-      pulseFS: report.pulseFS,
-      kpiShadowSample: report.kpi.kpiNormalStyles.slice(0, 4),
-      kpiScopedShadowCount: report.kpi.kpiScopedStyles.filter((s) => s.textShadow !== 'none').length,
-      anyCrosshair: report.gestures.anyCrosshair,
-      kpiCellCursors: report.gestures.kpiCellCursors,
-      kpiKbgCursors: report.gestures.kpiKbgCursors,
-      floatTipCheck: report.gestures.floatTipCheck,
-      fmatrix: report.fmatrix,
-      memmap: report.memmap,
-      timing: report.timing
-    }));
+    console.log(
+      '[fsp-ux-metrics] ' +
+        JSON.stringify({
+          pulseL: report.pulseL,
+          pulseXL: report.pulseXL,
+          pulseFS: report.pulseFS,
+          kpiShadowSample: report.kpi.kpiNormalStyles.slice(0, 4),
+          kpiScopedShadowCount: report.kpi.kpiScopedStyles.filter((s) => s.textShadow !== 'none')
+            .length,
+          anyCrosshair: report.gestures.anyCrosshair,
+          kpiCellCursors: report.gestures.kpiCellCursors,
+          kpiKbgCursors: report.gestures.kpiKbgCursors,
+          floatTipCheck: report.gestures.floatTipCheck,
+          fmatrix: report.fmatrix,
+          memmap: report.memmap,
+          timing: report.timing
+        })
+    );
     console.log('[fsp-cursor-matrix] ' + JSON.stringify(report.gestures.cursorMatrix));
 
-    assert.ok(report.pulseL.pulseH >= 52, `L 档 reqpulse 高度必须 >= 52px，实际 ${report.pulseL.pulseH}px`);
-    assert.ok(report.pulseXL.pulseH >= 70, `XL 档 reqpulse 高度必须 >= 70px，实际 ${report.pulseXL.pulseH}px`);
-    assert.ok(report.pulseFS.pulseH >= 120, `FS 档 reqpulse 高度必须 >= 120px，实际 ${report.pulseFS.pulseH}px`);
-    assert.ok(report.pulseL.minRegCostRatio >= 0.25, `L 档常规费用柱像素占比必须 >= 25%，实际 ${report.pulseL.minRegCostRatio}`);
-    assert.ok(report.pulseL.minRegDurRatio >= 0.25, `L 档常规耗时柱像素占比必须 >= 25%，实际 ${report.pulseL.minRegDurRatio}`);
-    assert.ok(report.pulseL.highCostPx - report.pulseL.lowCostPx >= 2.5, `L 档 $0.16 (${report.pulseL.highCostPx}px) 与 $0.08 (${report.pulseL.lowCostPx}px) 必须有明显像素差`);
-    assert.ok(report.pulseXL.highCostPx - report.pulseXL.lowCostPx >= 4.0, `XL 档 $0.16 (${report.pulseXL.highCostPx}px) 与 $0.08 (${report.pulseXL.lowCostPx}px) 必须有明显像素差`);
-    assert.ok(report.pulseFS.highCostPx - report.pulseFS.lowCostPx >= 8.0, `FS 档 $0.16 (${report.pulseFS.highCostPx}px) 与 $0.08 (${report.pulseFS.lowCostPx}px) 必须有明显像素差`);
+    assert.ok(
+      report.pulseL.pulseH >= 52,
+      `L 档 reqpulse 高度必须 >= 52px，实际 ${report.pulseL.pulseH}px`
+    );
+    assert.ok(
+      report.pulseXL.pulseH >= 70,
+      `XL 档 reqpulse 高度必须 >= 70px，实际 ${report.pulseXL.pulseH}px`
+    );
+    assert.ok(
+      report.pulseFS.pulseH >= 120,
+      `FS 档 reqpulse 高度必须 >= 120px，实际 ${report.pulseFS.pulseH}px`
+    );
+    assert.ok(
+      report.pulseL.minRegCostRatio >= 0.25,
+      `L 档常规费用柱像素占比必须 >= 25%，实际 ${report.pulseL.minRegCostRatio}`
+    );
+    assert.ok(
+      report.pulseL.minRegDurRatio >= 0.25,
+      `L 档常规耗时柱像素占比必须 >= 25%，实际 ${report.pulseL.minRegDurRatio}`
+    );
+    assert.ok(
+      report.pulseL.highCostPx - report.pulseL.lowCostPx >= 2.5,
+      `L 档 $0.16 (${report.pulseL.highCostPx}px) 与 $0.08 (${report.pulseL.lowCostPx}px) 必须有明显像素差`
+    );
+    assert.ok(
+      report.pulseXL.highCostPx - report.pulseXL.lowCostPx >= 4.0,
+      `XL 档 $0.16 (${report.pulseXL.highCostPx}px) 与 $0.08 (${report.pulseXL.lowCostPx}px) 必须有明显像素差`
+    );
+    assert.ok(
+      report.pulseFS.highCostPx - report.pulseFS.lowCostPx >= 8.0,
+      `FS 档 $0.16 (${report.pulseFS.highCostPx}px) 与 $0.08 (${report.pulseFS.lowCostPx}px) 必须有明显像素差`
+    );
 
     assert.ok(report.kpi.bumpCount >= 1, '数值更新后必须使用新微动效类 .fsp-kpi-bump');
     assert.equal(report.kpi.legacyFlCount, 0, 'KPI 数字绝不得挂接 .fsp-fl 类名');
     for (const s of [...report.kpi.kpiNormalStyles, ...report.kpi.kpiScopedStyles]) {
-      assert.equal(s.textShadow, 'none', `KPI 数字 ${s.text} 的 textShadow 必须为 none，实际 ${s.textShadow}`);
+      assert.equal(
+        s.textShadow,
+        'none',
+        `KPI 数字 ${s.text} 的 textShadow 必须为 none，实际 ${s.textShadow}`
+      );
       assert.equal(s.filter, 'none', `KPI 数字 ${s.text} 的 filter 必须为 none，实际 ${s.filter}`);
     }
-    assert.equal(report.kpi.semanticBadShadows.length, 0, `全面板语义文字不得含 textShadow: ${JSON.stringify(report.kpi.semanticBadShadows)}`);
+    assert.equal(
+      report.kpi.semanticBadShadows.length,
+      0,
+      `全面板语义文字不得含 textShadow: ${JSON.stringify(report.kpi.semanticBadShadows)}`
+    );
 
-    assert.equal(report.gestures.anyCrosshair, false, '全部 12 张卡片任何状态下都不得出现 crosshair 光标');
+    assert.equal(
+      report.gestures.anyCrosshair,
+      false,
+      '全部 12 张卡片任何状态下都不得出现 crosshair 光标'
+    );
     assert.deepEqual(report.gestures.kpiCellCursors, ['pointer'], 'KPI 指标格光标必须为 pointer');
-    assert.deepEqual(report.gestures.kpiKbgCursors, ['grab'], 'KPI 底部可拖选迷你图光标必须为 grab');
-    assert.equal(report.gestures.floatTipCheck?.tipActive, true, '矮画布 ctxmap 悬停时必须启用 DOM 浮窗 #fsp-ftip');
-    assert.equal(report.gestures.floatTipCheck?.pointerEvents, 'none', 'DOM 浮窗必须设置 pointer-events: none');
-    assert.equal(report.gestures.floatTipCheck?.withinRoot, true, 'DOM 浮窗必须完整位于面板内不被裁切');
+    assert.deepEqual(
+      report.gestures.kpiKbgCursors,
+      ['grab'],
+      'KPI 底部可拖选迷你图光标必须为 grab'
+    );
+    assert.equal(
+      report.gestures.floatTipCheck?.tipActive,
+      true,
+      '矮画布 ctxmap 悬停时必须启用 DOM 浮窗 #fsp-ftip'
+    );
+    assert.equal(
+      report.gestures.floatTipCheck?.pointerEvents,
+      'none',
+      'DOM 浮窗必须设置 pointer-events: none'
+    );
+    assert.equal(
+      report.gestures.floatTipCheck?.withinRoot,
+      true,
+      'DOM 浮窗必须完整位于面板内不被裁切'
+    );
 
     const agEntry = report.gestures.cursorMatrix.find((c) => c.cardId === 'agent-collab');
-    assert.ok(agEntry && agEntry.agSparkCount > 0 && agEntry.agSparkClean, '卡片 11 行内火花线必须禁用指针与独立手势');
+    assert.ok(
+      agEntry && agEntry.agSparkCount > 0 && agEntry.agSparkClean,
+      '卡片 11 行内火花线必须禁用指针与独立手势'
+    );
     const techEntry = report.gestures.cursorMatrix.find((c) => c.cardId === 'tech-drawer');
     assert.ok(techEntry && techEntry.staticRowCount > 0, '卡片 12 必须包含静态诊断行');
-    assert.deepEqual(techEntry.staticRowCursors, ['default'], '卡片 12 无 data-fsp-f 静态行必须为 default 光标');
-    assert.ok(techEntry.actionRowCount > 0 && techEntry.actionRowCursors.every((c) => c === 'pointer'), '卡片 12 可点击附件行必须为 pointer 光标');
+    assert.deepEqual(
+      techEntry.staticRowCursors,
+      ['default'],
+      '卡片 12 无 data-fsp-f 静态行必须为 default 光标'
+    );
+    assert.ok(
+      techEntry.actionRowCount > 0 && techEntry.actionRowCursors.every((c) => c === 'pointer'),
+      '卡片 12 可点击附件行必须为 pointer 光标'
+    );
 
     for (const card of report.gestures.cursorMatrix) {
       for (const cv of card.canvases) {
-        assert.equal(cv.observed.includes('crosshair'), false, `${card.cardId}/${cv.v} 不得出现 crosshair`);
-        if (cv.hitCursor) assert.equal(cv.hitCursor, 'pointer', `${card.cardId}/${cv.v} 命中元素时必须为 pointer`);
+        assert.equal(
+          cv.observed.includes('crosshair'),
+          false,
+          `${card.cardId}/${cv.v} 不得出现 crosshair`
+        );
+        if (cv.hitCursor)
+          assert.equal(cv.hitCursor, 'pointer', `${card.cardId}/${cv.v} 命中元素时必须为 pointer`);
         if (cv.brushKind && cv.dragCursor) {
           assert.equal(cv.dragCursor, 'grabbing', `${card.cardId}/${cv.v} 拖选中必须为 grabbing`);
-          assert.equal(cv.rootDragCursor, 'grabbing', `${card.cardId}/${cv.v} 拖选中面板根必须为 grabbing`);
+          assert.equal(
+            cv.rootDragCursor,
+            'grabbing',
+            `${card.cardId}/${cv.v} 拖选中面板根必须为 grabbing`
+          );
         }
       }
     }
 
-    assert.ok(report.fmatrix.fmatGeom.slotW >= 12, `fmatrix 列宽必须 >= 12px，实际 ${report.fmatrix.fmatGeom.slotW}px`);
+    assert.ok(
+      report.fmatrix.fmatGeom.slotW >= 12,
+      `fmatrix 列宽必须 >= 12px，实际 ${report.fmatrix.fmatGeom.slotW}px`
+    );
     assert.equal(report.fmatrix.blankHover?.hit, null, 'fmatrix 空白格不得生成假命中 _hit');
-    assert.equal(report.fmatrix.blankHover?.cursor, 'grab', 'fmatrix 空白格光标应为 grab 供按住框选');
+    assert.equal(
+      report.fmatrix.blankHover?.cursor,
+      'grab',
+      'fmatrix 空白格光标应为 grab 供按住框选'
+    );
     assert.equal(report.fmatrix.hoverA?.cursor, 'pointer', 'fmatrix 活跃格悬停光标应为 pointer');
     assert.deepEqual(report.fmatrix.afterSingleA, [`file:${report.fmatrix.cellAName}`]);
     assert.equal(report.fmatrix.afterShiftB?.k, 'fset');
     assert.ok(
-      String(report.fmatrix.afterShiftB?.v || '').includes(report.fmatrix.cellAName)
-        && String(report.fmatrix.afterShiftB?.v || '').includes(report.fmatrix.cellBName),
+      String(report.fmatrix.afterShiftB?.v || '').includes(report.fmatrix.cellAName) &&
+        String(report.fmatrix.afterShiftB?.v || '').includes(report.fmatrix.cellBName),
       `Shift 点击第二格必须合并进 fset: ${JSON.stringify(report.fmatrix.afterShiftB)}`
     );
-    assert.deepEqual(report.fmatrix.afterShiftUnselectA, [`file:${report.fmatrix.cellBName}`], 'Shift 再点已选格应仅移除该格');
+    assert.deepEqual(
+      report.fmatrix.afterShiftUnselectA,
+      [`file:${report.fmatrix.cellBName}`],
+      'Shift 再点已选格应仅移除该格'
+    );
     assert.deepEqual(report.fmatrix.afterToggleOffB, [], '再次单击已选格应取消筛选');
     assert.equal(report.fmatrix.fmat2dDuringCursor, 'grabbing');
     assert.equal(report.fmatrix.fmat2dScope?.k, 'fset');
-    const f2dList = String(report.fmatrix.fmat2dScope?.v || '').split(',').filter(Boolean);
-    assert.ok(f2dList.includes(report.fmatrix.cellAName) && f2dList.includes(report.fmatrix.cellBName), `2D 矩形框选必须命中矩形内活跃文件: ${JSON.stringify(f2dList)}`);
+    const f2dList = String(report.fmatrix.fmat2dScope?.v || '')
+      .split(',')
+      .filter(Boolean);
+    assert.ok(
+      f2dList.includes(report.fmatrix.cellAName) && f2dList.includes(report.fmatrix.cellBName),
+      `2D 矩形框选必须命中矩形内活跃文件: ${JSON.stringify(f2dList)}`
+    );
     assert.equal(f2dList.includes('theta.md'), false, '2D 矩形框选不得误选矩形外文件');
 
     assert.ok(report.memmap.rows >= 2, 'memmap 全屏必须为多行网格');
-    assert.ok(report.memmap.memSingleCat.some((x) => x.startsWith('cat:')), 'memmap 普通单格点击应选中分类');
+    assert.ok(
+      report.memmap.memSingleCat.some((x) => x.startsWith('cat:')),
+      'memmap 普通单格点击应选中分类'
+    );
     assert.equal(report.memmap.memShiftCell?.k, 'mrange', 'memmap Shift 单格点击应锁定单格 mrange');
     assert.equal(report.memmap.memDragScope?.k, 'mrange');
-    assert.equal(report.memmap.memDragScope?.v, report.memmap.expectedMemVal, `多行折行拖选地址区间必须精确为 ${report.memmap.expectedMemVal}，实际 ${report.memmap.memDragScope?.v}`);
+    assert.equal(
+      report.memmap.memDragScope?.v,
+      report.memmap.expectedMemVal,
+      `多行折行拖选地址区间必须精确为 ${report.memmap.expectedMemVal}，实际 ${report.memmap.memDragScope?.v}`
+    );
 
-    assert.equal(report.timing.timeHeadText.includes('无框选'), false, '耗时与速度卡头部不得再拼接「无框选」');
-    assert.ok(report.timing.wfallClickState.some((x) => x.startsWith('req:')), 'wfall 单击行必须单选 req:N');
+    assert.equal(
+      report.timing.timeHeadText.includes('无框选'),
+      false,
+      '耗时与速度卡头部不得再拼接「无框选」'
+    );
+    assert.ok(
+      report.timing.wfallClickState.some((x) => x.startsWith('req:')),
+      'wfall 单击行必须单选 req:N'
+    );
     assert.equal(report.timing.wfallDragScope?.k, 'range', 'wfall 纵向拖选必须产出 range 区间');
-    assert.ok(report.timing.spRightClickState.some((x) => x.startsWith('req:')), 'spdist 右侧速度曲线单击必须单选 req:N');
-    assert.equal(report.timing.spRightDragScope?.k, 'range', 'spdist 右侧速度曲线横向拖选必须产出 range 区间');
-    assert.ok(report.timing.spLeftClickHit && (report.timing.spLeftClickResult?.chain?.length > 0 || Boolean(report.timing.spLeftClickResult?.winScope)), 'spdist 左侧 TTFT 直方图单击必须触发筛选');
+    assert.ok(
+      report.timing.spRightClickState.some((x) => x.startsWith('req:')),
+      'spdist 右侧速度曲线单击必须单选 req:N'
+    );
+    assert.equal(
+      report.timing.spRightDragScope?.k,
+      'range',
+      'spdist 右侧速度曲线横向拖选必须产出 range 区间'
+    );
+    assert.ok(
+      report.timing.spLeftClickHit &&
+        (report.timing.spLeftClickResult?.chain?.length > 0 ||
+          Boolean(report.timing.spLeftClickResult?.winScope)),
+      'spdist 左侧 TTFT 直方图单击必须触发筛选'
+    );
 
-    assert.ok(report.afterJitterClick.some((x) => x.startsWith('req:')), `4px 轻抖松手必须触发单选，实际 ${JSON.stringify(report.afterJitterClick)}`);
-    assert.ok(report.alphaMotion.alphaBefore > 0.9 && report.alphaMotion.alphaAfter < 0.35, `筛选后 unmatchedAlpha 应平滑阻尼降至约 0.22，实际 before=${report.alphaMotion.alphaBefore}, after=${report.alphaMotion.alphaAfter}`);
+    assert.ok(
+      report.afterJitterClick.some((x) => x.startsWith('req:')),
+      `4px 轻抖松手必须触发单选，实际 ${JSON.stringify(report.afterJitterClick)}`
+    );
+    assert.ok(
+      report.alphaMotion.alphaBefore > 0.9 && report.alphaMotion.alphaAfter < 0.35,
+      `筛选后 unmatchedAlpha 应平滑阻尼降至约 0.22，实际 before=${report.alphaMotion.alphaBefore}, after=${report.alphaMotion.alphaAfter}`
+    );
   } finally {
     if (cdp) cdp.close();
     if (proc) {
-      try { proc.kill(); } catch { }
+      try {
+        proc.kill();
+      } catch {}
     }
-    try { server.closeAllConnections?.(); } catch { }
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });

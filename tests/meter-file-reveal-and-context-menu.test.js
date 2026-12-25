@@ -15,12 +15,16 @@ const {
 const AGContextMenuHub = require('../src/renderer/context-menu-hub.js');
 
 test('1. parseLocalFileTarget 正确解码中文空格、剥离 #L 行号与 :行:列，拒绝非本地协议与危险字符', () => {
-  const r1 = parseLocalFileTarget('file:///d:/project/%E4%B8%AD%E6%96%87%20目录/test.js#L10-L20', { platform: 'win32' });
+  const r1 = parseLocalFileTarget('file:///d:/project/%E4%B8%AD%E6%96%87%20目录/test.js#L10-L20', {
+    platform: 'win32'
+  });
   assert.equal(r1.ok, true);
   assert.equal(r1.localPath, 'D:\\project\\中文 目录\\test.js');
   assert.equal(r1.anchor, '#L10-L20');
 
-  const r1b = parseLocalFileTarget('file:///d%3A/repo/meter-core.js#L15-L28', { platform: 'win32' });
+  const r1b = parseLocalFileTarget('file:///d%3A/repo/meter-core.js#L15-L28', {
+    platform: 'win32'
+  });
   assert.equal(r1b.ok, true);
   assert.equal(r1b.localPath, 'D:\\repo\\meter-core.js');
   assert.equal(r1b.anchor, '#L15-L28');
@@ -29,7 +33,9 @@ test('1. parseLocalFileTarget 正确解码中文空格、剥离 #L 行号与 :�
   assert.equal(r2.ok, true);
   assert.equal(r2.localPath, 'C:\\Users\\demo\\app.ts');
 
-  const r3 = parseLocalFileTarget('file:///Users/alice/my%20repo/readme.md#L5', { platform: 'darwin' });
+  const r3 = parseLocalFileTarget('file:///Users/alice/my%20repo/readme.md#L5', {
+    platform: 'darwin'
+  });
   assert.equal(r3.ok, true);
   assert.equal(r3.localPath, '/Users/alice/my repo/readme.md');
 
@@ -39,139 +45,158 @@ test('1. parseLocalFileTarget 正确解码中文空格、剥离 #L 行号与 :�
   assert.equal(parseLocalFileTarget('D:\\foo\ncalc.exe', { platform: 'win32' }).ok, false);
 });
 
-const WIN32_ONLY_FS_SKIP = process.platform !== 'win32'
-  ? `Windows-only real-filesystem file-reveal test (runs on windows-latest; current: ${process.platform})`
-  : false;
+const WIN32_ONLY_FS_SKIP =
+  process.platform !== 'win32'
+    ? `Windows-only real-filesystem file-reveal test (runs on windows-latest; current: ${process.platform})`
+    : false;
 
-test('2. revealLocalFileInManager 安全参数数组定位、可执行文件仅选中不执行、已删除回退父目录、父目录不存在报错', { skip: WIN32_ONLY_FS_SKIP }, () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-reveal-test-'));
-  try {
-    const normalFile = path.join(tmpDir, '中文 空格.txt');
-    const exeFile = path.join(tmpDir, 'tool.bat');
-    fs.writeFileSync(normalFile, 'hello', 'utf8');
-    fs.writeFileSync(exeFile, '@echo off', 'utf8');
+test(
+  '2. revealLocalFileInManager 安全参数数组定位、可执行文件仅选中不执行、已删除回退父目录、父目录不存在报错',
+  { skip: WIN32_ONLY_FS_SKIP },
+  () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-reveal-test-'));
+    try {
+      const normalFile = path.join(tmpDir, '中文 空格.txt');
+      const exeFile = path.join(tmpDir, 'tool.bat');
+      fs.writeFileSync(normalFile, 'hello', 'utf8');
+      fs.writeFileSync(exeFile, '@echo off', 'utf8');
 
-    const spawnCalls = [];
-    const fakeSpawn = (cmd, args, opts) => {
-      spawnCalls.push({ cmd, args, opts });
-      return { on() {}, unref() {} };
-    };
-
-    const uri1 = `file:///${normalFile.replace(/\\/g, '/').replace(/ /g, '%20')}#L1-L5`;
-    const res1 = revealLocalFileInManager(encodeURI(`file:///${normalFile.replace(/\\/g, '/')}`) + '#L1-L5', {
-      platform: 'win32',
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(res1.ok, true);
-    assert.equal(res1.status, 'file_revealed');
-    assert.equal(spawnCalls[0].cmd, 'explorer.exe');
-    assert.equal(spawnCalls[0].opts.shell, false);
-    assert.equal(spawnCalls[0].args[0], `/select,"${normalFile}"`);
-
-    const resExe = revealLocalFileInManager(exeFile, {
-      platform: 'win32',
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(resExe.ok, true);
-    assert.equal(spawnCalls[1].cmd, 'explorer.exe');
-    assert.ok(spawnCalls[1].args[0].startsWith('/select,'));
-
-    const shown = [];
-    const resElectron = revealLocalFileInManager(normalFile, {
-      platform: 'win32',
-      electronShell: { showItemInFolder: (p) => shown.push(p) }
-    });
-    assert.equal(resElectron.ok, true);
-    assert.equal(resElectron.method, 'electron-shell');
-    assert.equal(shown[0], normalFile);
-
-    const deletedFile = path.join(tmpDir, 'deleted-file.md');
-    const resDeleted = revealLocalFileInManager(deletedFile, {
-      platform: 'win32',
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(resDeleted.ok, true);
-    assert.equal(resDeleted.status, 'parent_opened');
-    assert.equal(resDeleted.missingTarget, true);
-    assert.equal(resDeleted.openedPath, tmpDir);
-    assert.deepEqual(spawnCalls[2].args, [tmpDir]);
-
-    const missingBoth = path.join(tmpDir, 'no-such-dir', 'missing.md');
-    const resMissing = revealLocalFileInManager(missingBoth, {
-      platform: 'win32',
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(resMissing.ok, false);
-    assert.equal(resMissing.status, 'not_found');
-
-    const macCalls = [];
-    const macRes = revealLocalFileInManager(normalFile, {
-      platform: 'darwin',
-      fs: { lstatSync: () => ({ isSymbolicLink: () => false }), realpathSync: p => p, statSync: () => ({ isDirectory: () => false }) },
-      spawnProcess: (cmd, args, opts) => { macCalls.push({ cmd, args, opts }); return { on() {}, unref() {} }; }
-    });
-    assert.equal(macRes.ok, true);
-    assert.equal(macCalls[0].cmd, 'open');
-    assert.equal(macCalls[0].args[0], '-R');
-    assert.equal(macCalls[0].opts.shell, false);
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-});
-
-test('2b. Windows Native Sidecar 无 Electron shell 环境定位文件时 explorer.exe 显式启用 windowsHide: false 防止窗口隐藏', { skip: WIN32_ONLY_FS_SKIP }, async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-reveal-win-visible-'));
-  try {
-    const targetFile = path.join(tmpDir, '中文 空格 report.md');
-    fs.writeFileSync(targetFile, '# hello\n', 'utf8');
-
-    const spawnCalls = [];
-    const asyncFakeSpawn = (cmd, args, opts) => {
-      spawnCalls.push({ cmd, args, opts: { ...opts } });
-      return {
-        once(event, handler) {
-          if (event === 'spawn') queueMicrotask(handler);
-        },
-        unref() {}
+      const spawnCalls = [];
+      const fakeSpawn = (cmd, args, opts) => {
+        spawnCalls.push({ cmd, args, opts });
+        return { on() {}, unref() {} };
       };
-    };
 
-    const resFile = await revealLocalFileInManager(targetFile, {
-      platform: 'win32',
-      electronShell: null,
-      spawnProcess: asyncFakeSpawn
-    });
-    assert.equal(resFile.ok, true);
-    assert.equal(resFile.method, 'spawn');
-    assert.equal(resFile.status, 'file_revealed');
-    assert.equal(spawnCalls.length, 1);
-    assert.equal(spawnCalls[0].cmd, 'explorer.exe');
-    assert.deepEqual(spawnCalls[0].args, [`/select,"${targetFile}"`]);
-    assert.equal(spawnCalls[0].opts.windowsHide, false);
-    assert.equal(spawnCalls[0].opts.shell, false);
-    assert.equal(spawnCalls[0].opts.detached, true);
-    assert.equal(spawnCalls[0].opts.stdio, 'ignore');
-    assert.equal(spawnCalls[0].opts.windowsVerbatimArguments, true);
+      const uri1 = `file:///${normalFile.replace(/\\/g, '/').replace(/ /g, '%20')}#L1-L5`;
+      const res1 = revealLocalFileInManager(
+        encodeURI(`file:///${normalFile.replace(/\\/g, '/')}`) + '#L1-L5',
+        {
+          platform: 'win32',
+          spawnProcess: fakeSpawn
+        }
+      );
+      assert.equal(res1.ok, true);
+      assert.equal(res1.status, 'file_revealed');
+      assert.equal(spawnCalls[0].cmd, 'explorer.exe');
+      assert.equal(spawnCalls[0].opts.shell, false);
+      assert.equal(spawnCalls[0].args[0], `/select,"${normalFile}"`);
 
-    const resDir = await revealLocalFileInManager(tmpDir, {
-      platform: 'win32',
-      electronShell: {},
-      spawnProcess: asyncFakeSpawn
-    });
-    assert.equal(resDir.ok, true);
-    assert.equal(resDir.method, 'spawn');
-    assert.equal(resDir.status, 'directory_opened');
-    assert.equal(spawnCalls.length, 2);
-    assert.equal(spawnCalls[1].cmd, 'explorer.exe');
-    assert.deepEqual(spawnCalls[1].args, [tmpDir]);
-    assert.equal(spawnCalls[1].opts.windowsHide, false);
-    assert.equal(spawnCalls[1].opts.shell, false);
-    assert.equal(spawnCalls[1].opts.detached, true);
-    assert.equal(spawnCalls[1].opts.stdio, 'ignore');
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+      const resExe = revealLocalFileInManager(exeFile, {
+        platform: 'win32',
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(resExe.ok, true);
+      assert.equal(spawnCalls[1].cmd, 'explorer.exe');
+      assert.ok(spawnCalls[1].args[0].startsWith('/select,'));
+
+      const shown = [];
+      const resElectron = revealLocalFileInManager(normalFile, {
+        platform: 'win32',
+        electronShell: { showItemInFolder: (p) => shown.push(p) }
+      });
+      assert.equal(resElectron.ok, true);
+      assert.equal(resElectron.method, 'electron-shell');
+      assert.equal(shown[0], normalFile);
+
+      const deletedFile = path.join(tmpDir, 'deleted-file.md');
+      const resDeleted = revealLocalFileInManager(deletedFile, {
+        platform: 'win32',
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(resDeleted.ok, true);
+      assert.equal(resDeleted.status, 'parent_opened');
+      assert.equal(resDeleted.missingTarget, true);
+      assert.equal(resDeleted.openedPath, tmpDir);
+      assert.deepEqual(spawnCalls[2].args, [tmpDir]);
+
+      const missingBoth = path.join(tmpDir, 'no-such-dir', 'missing.md');
+      const resMissing = revealLocalFileInManager(missingBoth, {
+        platform: 'win32',
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(resMissing.ok, false);
+      assert.equal(resMissing.status, 'not_found');
+
+      const macCalls = [];
+      const macRes = revealLocalFileInManager(normalFile, {
+        platform: 'darwin',
+        fs: {
+          lstatSync: () => ({ isSymbolicLink: () => false }),
+          realpathSync: (p) => p,
+          statSync: () => ({ isDirectory: () => false })
+        },
+        spawnProcess: (cmd, args, opts) => {
+          macCalls.push({ cmd, args, opts });
+          return { on() {}, unref() {} };
+        }
+      });
+      assert.equal(macRes.ok, true);
+      assert.equal(macCalls[0].cmd, 'open');
+      assert.equal(macCalls[0].args[0], '-R');
+      assert.equal(macCalls[0].opts.shell, false);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   }
-});
+);
+
+test(
+  '2b. Windows Native Sidecar 无 Electron shell 环境定位文件时 explorer.exe 显式启用 windowsHide: false 防止窗口隐藏',
+  { skip: WIN32_ONLY_FS_SKIP },
+  async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-reveal-win-visible-'));
+    try {
+      const targetFile = path.join(tmpDir, '中文 空格 report.md');
+      fs.writeFileSync(targetFile, '# hello\n', 'utf8');
+
+      const spawnCalls = [];
+      const asyncFakeSpawn = (cmd, args, opts) => {
+        spawnCalls.push({ cmd, args, opts: { ...opts } });
+        return {
+          once(event, handler) {
+            if (event === 'spawn') queueMicrotask(handler);
+          },
+          unref() {}
+        };
+      };
+
+      const resFile = await revealLocalFileInManager(targetFile, {
+        platform: 'win32',
+        electronShell: null,
+        spawnProcess: asyncFakeSpawn
+      });
+      assert.equal(resFile.ok, true);
+      assert.equal(resFile.method, 'spawn');
+      assert.equal(resFile.status, 'file_revealed');
+      assert.equal(spawnCalls.length, 1);
+      assert.equal(spawnCalls[0].cmd, 'explorer.exe');
+      assert.deepEqual(spawnCalls[0].args, [`/select,"${targetFile}"`]);
+      assert.equal(spawnCalls[0].opts.windowsHide, false);
+      assert.equal(spawnCalls[0].opts.shell, false);
+      assert.equal(spawnCalls[0].opts.detached, true);
+      assert.equal(spawnCalls[0].opts.stdio, 'ignore');
+      assert.equal(spawnCalls[0].opts.windowsVerbatimArguments, true);
+
+      const resDir = await revealLocalFileInManager(tmpDir, {
+        platform: 'win32',
+        electronShell: {},
+        spawnProcess: asyncFakeSpawn
+      });
+      assert.equal(resDir.ok, true);
+      assert.equal(resDir.method, 'spawn');
+      assert.equal(resDir.status, 'directory_opened');
+      assert.equal(spawnCalls.length, 2);
+      assert.equal(spawnCalls[1].cmd, 'explorer.exe');
+      assert.deepEqual(spawnCalls[1].args, [tmpDir]);
+      assert.equal(spawnCalls[1].opts.windowsHide, false);
+      assert.equal(spawnCalls[1].opts.shell, false);
+      assert.equal(spawnCalls[1].opts.detached, true);
+      assert.equal(spawnCalls[1].opts.stdio, 'ignore');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+);
 
 test('3. context-menu-hub 精准识别对话区文件链接且不干扰网页链接、图片、代码块与普通文本', () => {
   const makeNode = ({ tag = 'span', attrs = {}, parent = null, text = '' } = {}) => {
@@ -192,14 +217,21 @@ test('3. context-menu-hub 精准识别对话区文件链接且不干扰网页链
             const attrStarts = p.match(/^(?:([a-z]+))?\[([^=\]]+)\^="([^"]+)"\]$/);
             if (attrStarts) {
               const [, tName, aName, prefix] = attrStarts;
-              if ((!tName || cur.tagName.toLowerCase() === tName) && String(cur.getAttribute(aName) || '').startsWith(prefix)) {
+              if (
+                (!tName || cur.tagName.toLowerCase() === tName) &&
+                String(cur.getAttribute(aName) || '').startsWith(prefix)
+              ) {
                 return cur;
               }
             }
             const attrHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
             if (attrHas) {
               const [, tName, aName] = attrHas;
-              if ((!tName || cur.tagName.toLowerCase() === tName) && cur.getAttribute(aName) != null) return cur;
+              if (
+                (!tName || cur.tagName.toLowerCase() === tName) &&
+                cur.getAttribute(aName) != null
+              )
+                return cur;
             }
           }
           cur = cur.parentElement;
@@ -211,15 +243,42 @@ test('3. context-menu-hub 精准识别对话区文件链接且不干扰网页链
   };
 
   const agentResp = makeNode({ tag: 'div', attrs: { 'data-testid': 'agent-response' } });
-  const fileLink = makeNode({ tag: 'a', attrs: { href: 'file:///d:/repo/a.js#L10' }, parent: agentResp, text: 'a.js' });
-  const webLink = makeNode({ tag: 'a', attrs: { href: 'https://github.com/test' }, parent: agentResp, text: 'GitHub' });
-  const imgNode = makeNode({ tag: 'img', attrs: { src: 'data:image/png;base64,xx' }, parent: agentResp });
+  const fileLink = makeNode({
+    tag: 'a',
+    attrs: { href: 'file:///d:/repo/a.js#L10' },
+    parent: agentResp,
+    text: 'a.js'
+  });
+  const webLink = makeNode({
+    tag: 'a',
+    attrs: { href: 'https://github.com/test' },
+    parent: agentResp,
+    text: 'GitHub'
+  });
+  const imgNode = makeNode({
+    tag: 'img',
+    attrs: { src: 'data:image/png;base64,xx' },
+    parent: agentResp
+  });
   const preNode = makeNode({ tag: 'pre', parent: agentResp });
-  const codeLink = makeNode({ tag: 'a', attrs: { href: 'file:///d:/repo/in-pre.js' }, parent: preNode });
+  const codeLink = makeNode({
+    tag: 'a',
+    attrs: { href: 'file:///d:/repo/in-pre.js' },
+    parent: preNode
+  });
   const preCodePath = makeNode({ tag: 'code', parent: preNode, text: 'D:\\repo\\inside-pre.js' });
-  const inlineCodePath = makeNode({ tag: 'code', parent: agentResp, text: 'D:\\repo\\inline-path.js' });
+  const inlineCodePath = makeNode({
+    tag: 'code',
+    parent: agentResp,
+    text: 'D:\\repo\\inline-path.js'
+  });
   const mdRoot = makeNode({ tag: 'div', attrs: { 'data-markdown-root': 'true' } });
-  const mdFileLink = makeNode({ tag: 'a', attrs: { href: 'file:///Users/demo/project/app.ts#L5' }, parent: mdRoot, text: 'app.ts' });
+  const mdFileLink = makeNode({
+    tag: 'a',
+    attrs: { href: 'file:///Users/demo/project/app.ts#L5' },
+    parent: mdRoot,
+    text: 'app.ts'
+  });
   const plainSpan = makeNode({ tag: 'span', parent: agentResp, text: '普通回复文本' });
 
   const hitFile = AGContextMenuHub.extractLocalFileTargetFromEvent(fileLink);
@@ -241,7 +300,10 @@ test('3. context-menu-hub 精准识别对话区文件链接且不干扰网页链
   assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(plainSpan), null);
 
   assert.equal(
-    AGContextMenuHub.decodeLocalPathForCopy('file:///d:/my%20dir/%E4%B8%AD%E6%96%87.md#L10-L20', 'win32'),
+    AGContextMenuHub.decodeLocalPathForCopy(
+      'file:///d:/my%20dir/%E4%B8%AD%E6%96%87.md#L10-L20',
+      'win32'
+    ),
     'D:\\my dir\\中文.md'
   );
 
@@ -289,9 +351,14 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
         set innerHTML(val) {
           this._innerHTML = String(val || '');
           children.length = 0;
-          if (this._innerHTML.includes('ag-cm-item-label') || this._innerHTML.includes('ag-cm-compat-item-label')) {
+          if (
+            this._innerHTML.includes('ag-cm-item-label') ||
+            this._innerHTML.includes('ag-cm-compat-item-label')
+          ) {
             const lbl = makeEl('span');
-            lbl.className = this._innerHTML.includes('ag-cm-compat-item-label') ? 'ag-cm-compat-item-label' : 'ag-cm-item-label';
+            lbl.className = this._innerHTML.includes('ag-cm-compat-item-label')
+              ? 'ag-cm-compat-item-label'
+              : 'ag-cm-item-label';
             lbl.parentElement = this;
             children.push(lbl);
           }
@@ -299,8 +366,12 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
         get innerHTML() {
           return this._innerHTML || '';
         },
-        setAttribute(k, v) { attrs[k] = String(v); },
-        getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+        setAttribute(k, v) {
+          attrs[k] = String(v);
+        },
+        getAttribute(k) {
+          return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+        },
         appendChild(child) {
           child.parentElement = this;
           children.push(child);
@@ -341,12 +412,12 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
           if (idx >= 0) arr.splice(idx, 1);
         },
         click() {
-          for (const fn of (listeners.get('click') || [])) {
+          for (const fn of listeners.get('click') || []) {
             fn({ target: this, preventDefault() {}, stopPropagation() {} });
           }
         },
         trigger(type, ev = {}) {
-          for (const fn of (listeners.get(type) || [])) {
+          for (const fn of listeners.get(type) || []) {
             fn({ target: this, preventDefault() {}, stopPropagation() {}, ...ev });
           }
         },
@@ -371,7 +442,7 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
           const parts = sel.split(',').map((s) => s.trim());
           const out = [];
           const walk = (node) => {
-            for (const ch of (node.children || [])) {
+            for (const ch of node.children || []) {
               if (parts.some((p) => matchesSelector(ch, p))) out.push(ch);
               walk(ch);
             }
@@ -386,7 +457,9 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
     function matchesSelector(node, sel) {
       if (!node || !sel) return false;
       if (sel.startsWith('.')) {
-        return String(node.className || '').split(/\s+/).includes(sel.slice(1));
+        return String(node.className || '')
+          .split(/\s+/)
+          .includes(sel.slice(1));
       }
       const attrEq = sel.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
       if (attrEq) {
@@ -402,9 +475,17 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
     }
 
     class FakeMutationObserver {
-      constructor(cb) { this.cb = cb; this.active = false; observers.push(this); }
-      observe() { this.active = true; }
-      disconnect() { this.active = false; }
+      constructor(cb) {
+        this.cb = cb;
+        this.active = false;
+        observers.push(this);
+      }
+      observe() {
+        this.active = true;
+      }
+      disconnect() {
+        this.active = false;
+      }
     }
 
     const head = makeEl('head');
@@ -426,7 +507,9 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
         const idx = arr.indexOf(fn);
         if (idx >= 0) arr.splice(idx, 1);
       },
-      dispatchEvent() { return true; },
+      dispatchEvent() {
+        return true;
+      },
       fireContextMenu(target) {
         let prevented = false;
         let stopped = false;
@@ -434,19 +517,32 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
           target,
           clientX: 120,
           clientY: 160,
-          preventDefault() { prevented = true; },
-          stopPropagation() { stopped = true; }
+          preventDefault() {
+            prevented = true;
+          },
+          stopPropagation() {
+            stopped = true;
+          }
         };
-        for (const fn of (docListeners.get('contextmenu') || [])) fn(ev);
+        for (const fn of docListeners.get('contextmenu') || []) fn(ev);
         return { prevented, stopped };
       }
     };
-    const win = { innerWidth: 1280, innerHeight: 800, MutationObserver: FakeMutationObserver, addEventListener() {}, removeEventListener() {} };
+    const win = {
+      innerWidth: 1280,
+      innerHeight: 800,
+      MutationObserver: FakeMutationObserver,
+      addEventListener() {},
+      removeEventListener() {}
+    };
     return { doc, win, makeEl };
   }
 
   const { doc, win, makeEl } = createFakeDom();
-  const sidebarRow = makeEl('div', { 'data-testid': 'conversation-row-sidebar', 'data-cascade-id': 'sess-001' });
+  const sidebarRow = makeEl('div', {
+    'data-testid': 'conversation-row-sidebar',
+    'data-cascade-id': 'sess-001'
+  });
   const titleSpan = makeEl('span', { 'data-testid': 'conversation-title' });
   titleSpan.textContent = '测试会话';
   sidebarRow.appendChild(titleSpan);
@@ -465,7 +561,9 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
     onStageNativeContextMenu: (p) => stagedPayloads.push(p),
     onSubscribeNativeContextMenuAction: (cb) => {
       actionListener = cb;
-      return () => { actionListener = null; };
+      return () => {
+        actionListener = null;
+      };
     },
     onExportSession: (info) => exportedCalls.push(info),
     onSetSessionStatus: (sid, st) => statusCalls.push({ sid, st }),
@@ -504,16 +602,28 @@ test('4. sidebarContextMenuMode 支持增强模式、兼容模式与原始模式
   assert.equal(stagedPayloads[0].items[1].id, '__ag_cm_status_menu__');
   assert.equal(stagedPayloads[0].items[1].type, 'submenu');
   assert.ok(Array.isArray(stagedPayloads[0].items[1].submenu));
-  assert.ok(stagedPayloads[0].items[1].submenu.some((i) => i.id === '__ag_cm_status__:in_progress' && i.type === 'radio'));
+  assert.ok(
+    stagedPayloads[0].items[1].submenu.some(
+      (i) => i.id === '__ag_cm_status__:in_progress' && i.type === 'radio'
+    )
+  );
   assert.ok(stagedPayloads[0].items[1].submenu.some((i) => i.id === '__ag_cm_status_clear__'));
   assert.equal(stagedPayloads[0].items[2].id, '__ag_cm_export__');
 
   assert.equal(typeof actionListener, 'function');
-  actionListener({ actionId: '__ag_cm_status__:in_progress', sessionId: 'sess-001', sessionTitle: '测试会话' });
+  actionListener({
+    actionId: '__ag_cm_status__:in_progress',
+    sessionId: 'sess-001',
+    sessionTitle: '测试会话'
+  });
   assert.equal(hub.isMenuOpen(), false);
   assert.deepEqual(statusCalls, [{ sid: 'sess-001', st: 'in_progress' }]);
 
-  actionListener({ actionId: '__ag_cm_status_clear__', sessionId: 'sess-001', sessionTitle: '测试会话' });
+  actionListener({
+    actionId: '__ag_cm_status_clear__',
+    sessionId: 'sess-001',
+    sessionTitle: '测试会话'
+  });
   assert.equal(hub.isMenuOpen(), false);
   assert.deepEqual(clearCalls, ['sess-001']);
 
@@ -529,9 +639,15 @@ test('4b. meter-main installNativeContextMenuAugmentHook 在主进程合并原�
   const listeners = new Map();
   const fakeIpcMain = {
     _invokeHandlers: handlers,
-    handle(ch, fn) { handlers.set(ch, fn); },
-    removeHandler(ch) { handlers.delete(ch); },
-    on(ch, fn) { listeners.set(ch, fn); }
+    handle(ch, fn) {
+      handlers.set(ch, fn);
+    },
+    removeHandler(ch) {
+      handlers.delete(ch);
+    },
+    on(ch, fn) {
+      listeners.set(ch, fn);
+    }
   };
 
   const receivedMenus = [];
@@ -547,7 +663,9 @@ test('4b. meter-main installNativeContextMenuAugmentHook 在主进程合并原�
   const fakeEvent = {
     sender: {
       id: 42,
-      send(ch, payload) { sentToRenderer.push({ ch, payload }); }
+      send(ch, payload) {
+        sentToRenderer.push({ ch, payload });
+      }
     }
   };
   const nativeItems = [
@@ -560,7 +678,9 @@ test('4b. meter-main installNativeContextMenuAugmentHook 在主进程合并原�
       id: '__ag_cm_status_menu__',
       label: '设置状态',
       type: 'submenu',
-      submenu: [{ id: '__ag_cm_status__:in_progress', label: '进行中', type: 'radio', checked: false }]
+      submenu: [
+        { id: '__ag_cm_status__:in_progress', label: '进行中', type: 'radio', checked: false }
+      ]
     },
     { id: '__ag_cm_export__', label: '导出会话', type: 'normal' }
   ];
@@ -580,10 +700,18 @@ test('4b. meter-main installNativeContextMenuAugmentHook 在主进程合并原�
   assert.equal(receivedMenus[0][3].id, '__ag_cm_status_menu__');
   assert.equal(receivedMenus[0][3].type, 'submenu');
   assert.equal(receivedMenus[0][4].id, '__ag_cm_export__');
-  assert.deepEqual(sentToRenderer, [{
-    ch: 'context-meter:native-context-menu-action',
-    payload: { actionId: '__ag_cm_status__:in_progress', sessionId: 'sess-abc', sessionTitle: 'Demo', x: 150, y: 220 }
-  }]);
+  assert.deepEqual(sentToRenderer, [
+    {
+      ch: 'context-meter:native-context-menu-action',
+      payload: {
+        actionId: '__ag_cm_status__:in_progress',
+        sessionId: 'sess-abc',
+        sessionTitle: 'Demo',
+        x: 150,
+        y: 220
+      }
+    }
+  ]);
 
   nextSelection = 'select-multiple';
   const res2 = await handlers.get('window:show-context-menu')(fakeEvent, nativeItems);
@@ -598,10 +726,16 @@ test('5. sidebarContextMenuMode 持久化读写与会话设置页三段切换栏
     const initial = getPluginSettings({ agDir: tmpDir });
     assert.equal(initial.sidebarContextMenuMode, 'enhanced');
 
-    assert.equal(savePluginSettings({ sidebarContextMenuMode: 'compat' }, { agDir: tmpDir }).ok, true);
+    assert.equal(
+      savePluginSettings({ sidebarContextMenuMode: 'compat' }, { agDir: tmpDir }).ok,
+      true
+    );
     assert.equal(getPluginSettings({ agDir: tmpDir }).sidebarContextMenuMode, 'compat');
 
-    assert.equal(savePluginSettings({ sidebarContextMenuMode: 'native' }, { agDir: tmpDir }).ok, true);
+    assert.equal(
+      savePluginSettings({ sidebarContextMenuMode: 'native' }, { agDir: tmpDir }).ok,
+      true
+    );
     assert.equal(getPluginSettings({ agDir: tmpDir }).sidebarContextMenuMode, 'native');
 
     const persisted = JSON.parse(fs.readFileSync(path.join(tmpDir, 'custom_plan_v1.json'), 'utf8'));
@@ -610,7 +744,10 @@ test('5. sidebarContextMenuMode 持久化读写与会话设置页三段切换栏
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  const settingsUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsUiSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   assert.match(settingsUiSrc, /data-ag-ns-seg="sidebarContextMenuMode"/);
   assert.match(settingsUiSrc, /id="ag-ns-btn-sidebar-ctx-enhanced"/);
   assert.match(settingsUiSrc, /id="ag-ns-btn-sidebar-ctx-compat"/);
@@ -640,10 +777,20 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
       textContent: '',
       innerHTML: '',
       isConnected: true,
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; },
-      setAttribute(k, v) { this.attributes[k] = String(v); },
-      appendChild(child) { child.parentElement = this; this.children.push(child); return child; },
-      remove() { this.isConnected = false; },
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null;
+      },
+      setAttribute(k, v) {
+        this.attributes[k] = String(v);
+      },
+      appendChild(child) {
+        child.parentElement = this;
+        this.children.push(child);
+        return child;
+      },
+      remove() {
+        this.isConnected = false;
+      },
       addEventListener() {},
       removeEventListener() {},
       attachShadow() {
@@ -654,7 +801,11 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
       closest(sel) {
         let cur = this;
         while (cur) {
-          if (sel.includes('conversation-row-sidebar') && cur.getAttribute('data-testid') === 'conversation-row-sidebar') return cur;
+          if (
+            sel.includes('conversation-row-sidebar') &&
+            cur.getAttribute('data-testid') === 'conversation-row-sidebar'
+          )
+            return cur;
           cur = cur.parentElement;
         }
         return null;
@@ -662,7 +813,11 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
       querySelector(sel) {
         for (const ch of this.children) {
           if (sel.includes('ag-cm-item-label')) return makeEl('span');
-          if (sel.includes('conversation-title') && ch.getAttribute('data-testid') === 'conversation-title') return ch;
+          if (
+            sel.includes('conversation-title') &&
+            ch.getAttribute('data-testid') === 'conversation-title'
+          )
+            return ch;
         }
         return sel.includes('ag-cm-item-label') ? makeEl('span') : null;
       }
@@ -670,7 +825,10 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
     return el;
   }
   const body = makeEl('body');
-  const row = makeEl('div', { 'data-testid': 'conversation-row-sidebar', 'data-cascade-id': 'sess-plugin' });
+  const row = makeEl('div', {
+    'data-testid': 'conversation-row-sidebar',
+    'data-cascade-id': 'sess-plugin'
+  });
   const title = makeEl('span', { 'data-testid': 'conversation-title' });
   title.textContent = 'Plugin Mode Session';
   row.appendChild(title);
@@ -689,7 +847,12 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
       if (idx >= 0) arr.splice(idx, 1);
     }
   };
-  const win = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
+  const win = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+    removeEventListener() {}
+  };
   const hub = AGContextMenuHub.createContextMenuHub({
     document: doc,
     window: win,
@@ -698,13 +861,17 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
   hub.start();
   let prevented = false;
   let stopped = false;
-  for (const fn of (docListeners.get('contextmenu') || [])) {
+  for (const fn of docListeners.get('contextmenu') || []) {
     fn({
       target: title,
       clientX: 100,
       clientY: 120,
-      preventDefault() { prevented = true; },
-      stopPropagation() { stopped = true; }
+      preventDefault() {
+        prevented = true;
+      },
+      stopPropagation() {
+        stopped = true;
+      }
     });
   }
   assert.equal(prevented, true);
@@ -712,199 +879,241 @@ test('6. 插件版无主进程 IPC 时停用兼容模式并安全回退增强菜
   assert.equal(hub.isMenuOpen(), true);
   hub.dispose();
 
-  const settingsUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  const settingsUiSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
+    'utf8'
+  );
   assert.match(settingsUiSrc, /sidebarContextMenuCompatUnsupportedDesc/);
   assert.match(settingsUiSrc, /compatModeBtn\.disabled\s*=\s*!compatSupported/);
 
-  const zhDict = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'zh-CN.json'), 'utf8'));
+  const zhDict = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'zh-CN.json'), 'utf8')
+  );
   assert.equal(zhDict.exact['Fork'], '分支会话');
   assert.equal(zhDict.exact['Fork Conversation'], '创建分支会话');
   assert.equal(zhDict.exact['Fork in New Branch'], '在新分支中创建分支会话');
   assert.equal(zhDict.exact['Fork in new branch'], '在新分支中创建分支会话');
 });
 
-test('7. 三级安全打开策略：可执行禁默认打开、脚本强制纯文本打开、打开方式自担风险、软链双校验、双后缀/空格点/ADS/UNC 拦截', { skip: WIN32_ONLY_FS_SKIP }, async () => {
-  const {
-    isUncPath,
-    extractNormalizedExtension,
-    classifyLocalFileOpenPolicy,
-    openLocalFileSafe
-  } = require('../lib/meter-file-reveal');
+test(
+  '7. 三级安全打开策略：可执行禁默认打开、脚本强制纯文本打开、打开方式自担风险、软链双校验、双后缀/空格点/ADS/UNC 拦截',
+  { skip: WIN32_ONLY_FS_SKIP },
+  async () => {
+    const {
+      isUncPath,
+      extractNormalizedExtension,
+      classifyLocalFileOpenPolicy,
+      openLocalFileSafe
+    } = require('../lib/meter-file-reveal');
 
-  assert.equal(extractNormalizedExtension('C:\\tmp\\report.pdf.EXE', 'win32'), '.exe');
-  assert.equal(extractNormalizedExtension('C:\\tmp\\script.bat . . ', 'win32'), '.bat');
-  assert.equal(extractNormalizedExtension('C:\\tmp\\payload.exe   .', 'win32'), '.exe');
-  assert.equal(isUncPath('\\\\evil-server\\share\\doc.pdf'), true);
-  assert.equal(isUncPath('file:////evil-server/share/doc.pdf'), true);
-  assert.equal(isUncPath('file://evil-server/share/doc.pdf'), true);
-  assert.equal(isUncPath('C:\\Users\\demo\\doc.pdf'), false);
+    assert.equal(extractNormalizedExtension('C:\\tmp\\report.pdf.EXE', 'win32'), '.exe');
+    assert.equal(extractNormalizedExtension('C:\\tmp\\script.bat . . ', 'win32'), '.bat');
+    assert.equal(extractNormalizedExtension('C:\\tmp\\payload.exe   .', 'win32'), '.exe');
+    assert.equal(isUncPath('\\\\evil-server\\share\\doc.pdf'), true);
+    assert.equal(isUncPath('file:////evil-server/share/doc.pdf'), true);
+    assert.equal(isUncPath('file://evil-server/share/doc.pdf'), true);
+    assert.equal(isUncPath('C:\\Users\\demo\\doc.pdf'), false);
 
-  assert.equal(parseLocalFileTarget('C:\\dir\\safe.txt:evil.exe', { platform: 'win32' }).ok, false);
+    assert.equal(
+      parseLocalFileTarget('C:\\dir\\safe.txt:evil.exe', { platform: 'win32' }).ok,
+      false
+    );
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-safe-open-'));
-  try {
-    const exeFile = path.join(tmpDir, 'report.pdf.exe');
-    const ps1File = path.join(tmpDir, 'deploy.ps1');
-    const shFile = path.join(tmpDir, 'build.sh');
-    const pdfFile = path.join(tmpDir, 'spec.pdf');
-    const htmlFile = path.join(tmpDir, 'demo.html');
-    const noExtFile = path.join(tmpDir, 'Makefile');
-    fs.writeFileSync(exeFile, 'MZ', 'utf8');
-    fs.writeFileSync(ps1File, 'Write-Host 1', 'utf8');
-    fs.writeFileSync(shFile, '#!/bin/sh\necho hi\n', 'utf8');
-    fs.writeFileSync(pdfFile, '%PDF-1.4', 'utf8');
-    fs.writeFileSync(htmlFile, '<!doctype html><h1>ok</h1>', 'utf8');
-    fs.writeFileSync(noExtFile, 'all:\n\techo ok\n', 'utf8');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-safe-open-'));
+    try {
+      const exeFile = path.join(tmpDir, 'report.pdf.exe');
+      const ps1File = path.join(tmpDir, 'deploy.ps1');
+      const shFile = path.join(tmpDir, 'build.sh');
+      const pdfFile = path.join(tmpDir, 'spec.pdf');
+      const htmlFile = path.join(tmpDir, 'demo.html');
+      const noExtFile = path.join(tmpDir, 'Makefile');
+      fs.writeFileSync(exeFile, 'MZ', 'utf8');
+      fs.writeFileSync(ps1File, 'Write-Host 1', 'utf8');
+      fs.writeFileSync(shFile, '#!/bin/sh\necho hi\n', 'utf8');
+      fs.writeFileSync(pdfFile, '%PDF-1.4', 'utf8');
+      fs.writeFileSync(htmlFile, '<!doctype html><h1>ok</h1>', 'utf8');
+      fs.writeFileSync(noExtFile, 'all:\n\techo ok\n', 'utf8');
 
-    const spawnCalls = [];
-    const shellOpenPaths = [];
-    const shellExternalUrls = [];
-    const fakeSpawn = (cmd, args, opts) => {
-      spawnCalls.push({ cmd, args, opts });
-      return { on() {}, unref() {} };
-    };
-    const fakeShell = {
-      openPath: async (p) => { shellOpenPaths.push(p); return ''; },
-      openExternal: async (u) => { shellExternalUrls.push(u); },
-      showItemInFolder: () => {}
-    };
+      const spawnCalls = [];
+      const shellOpenPaths = [];
+      const shellExternalUrls = [];
+      const fakeSpawn = (cmd, args, opts) => {
+        spawnCalls.push({ cmd, args, opts });
+        return { on() {}, unref() {} };
+      };
+      const fakeShell = {
+        openPath: async (p) => {
+          shellOpenPaths.push(p);
+          return '';
+        },
+        openExternal: async (u) => {
+          shellExternalUrls.push(u);
+        },
+        showItemInFolder: () => {}
+      };
 
-    const rExeDefault = await openLocalFileSafe(exeFile, {
-      mode: 'default',
-      platform: 'win32',
-      electronShell: fakeShell,
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(rExeDefault.ok, false);
-    assert.equal(rExeDefault.status, 'executable_blocked');
-    assert.equal(rExeDefault.policy.tier, 'blocked_binary');
-    assert.equal(shellOpenPaths.length, 0);
-    assert.equal(spawnCalls.length, 0);
+      const rExeDefault = await openLocalFileSafe(exeFile, {
+        mode: 'default',
+        platform: 'win32',
+        electronShell: fakeShell,
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rExeDefault.ok, false);
+      assert.equal(rExeDefault.status, 'executable_blocked');
+      assert.equal(rExeDefault.policy.tier, 'blocked_binary');
+      assert.equal(shellOpenPaths.length, 0);
+      assert.equal(spawnCalls.length, 0);
 
-    const rExeOpenWith = await openLocalFileSafe(exeFile, {
-      mode: 'open_with',
-      platform: 'win32',
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(rExeOpenWith.ok, true);
-    assert.equal(rExeOpenWith.status, 'open_with_invoked');
-    assert.equal(spawnCalls[0].cmd, 'rundll32.exe');
-    assert.equal(spawnCalls[0].args[0], 'shell32.dll,OpenAs_RunDLL');
-    assert.equal(spawnCalls[0].opts.shell, false);
+      const rExeOpenWith = await openLocalFileSafe(exeFile, {
+        mode: 'open_with',
+        platform: 'win32',
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rExeOpenWith.ok, true);
+      assert.equal(rExeOpenWith.status, 'open_with_invoked');
+      assert.equal(spawnCalls[0].cmd, 'rundll32.exe');
+      assert.equal(spawnCalls[0].args[0], 'shell32.dll,OpenAs_RunDLL');
+      assert.equal(spawnCalls[0].opts.shell, false);
 
-    const rPs1Win = await openLocalFileSafe(ps1File, {
-      mode: 'default',
-      platform: 'win32',
-      electronShell: fakeShell,
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(rPs1Win.ok, true);
-    assert.equal(rPs1Win.status, 'opened_as_text');
-    assert.equal(rPs1Win.policy.safeTextFallback, true);
-    assert.equal(spawnCalls[1].cmd, 'notepad.exe');
-    assert.equal(spawnCalls[1].opts.shell, false);
-    assert.equal(shellOpenPaths.length, 0, '脚本文本绝不可调用 shell.openPath');
+      const rPs1Win = await openLocalFileSafe(ps1File, {
+        mode: 'default',
+        platform: 'win32',
+        electronShell: fakeShell,
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rPs1Win.ok, true);
+      assert.equal(rPs1Win.status, 'opened_as_text');
+      assert.equal(rPs1Win.policy.safeTextFallback, true);
+      assert.equal(spawnCalls[1].cmd, 'notepad.exe');
+      assert.equal(spawnCalls[1].opts.shell, false);
+      assert.equal(shellOpenPaths.length, 0, '脚本文本绝不可调用 shell.openPath');
 
-    const rShMac = await openLocalFileSafe(shFile, {
-      mode: 'default',
-      platform: 'darwin',
-      electronShell: fakeShell,
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(rShMac.ok, true);
-    assert.equal(rShMac.status, 'opened_as_text');
-    assert.equal(spawnCalls[2].cmd, 'open');
-    assert.equal(spawnCalls[2].args[0], '-t');
-    assert.equal(spawnCalls[2].opts.shell, false);
+      const rShMac = await openLocalFileSafe(shFile, {
+        mode: 'default',
+        platform: 'darwin',
+        electronShell: fakeShell,
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rShMac.ok, true);
+      assert.equal(rShMac.status, 'opened_as_text');
+      assert.equal(spawnCalls[2].cmd, 'open');
+      assert.equal(spawnCalls[2].args[0], '-t');
+      assert.equal(spawnCalls[2].opts.shell, false);
 
-    const rNoExt = await openLocalFileSafe(noExtFile, {
-      mode: 'default',
-      platform: 'win32',
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(rNoExt.ok, true);
-    assert.equal(rNoExt.status, 'opened_as_text');
+      const rNoExt = await openLocalFileSafe(noExtFile, {
+        mode: 'default',
+        platform: 'win32',
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rNoExt.ok, true);
+      assert.equal(rNoExt.status, 'opened_as_text');
 
-    const rPdf = await openLocalFileSafe(pdfFile, {
-      mode: 'default',
-      platform: 'win32',
-      electronShell: fakeShell,
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(rPdf.ok, true);
-    assert.equal(rPdf.status, 'file_opened');
-    assert.equal(shellOpenPaths.length, 1);
+      const rPdf = await openLocalFileSafe(pdfFile, {
+        mode: 'default',
+        platform: 'win32',
+        electronShell: fakeShell,
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rPdf.ok, true);
+      assert.equal(rPdf.status, 'file_opened');
+      assert.equal(shellOpenPaths.length, 1);
 
-    const rHtml = await openLocalFileSafe(htmlFile, {
-      mode: 'browser_html',
-      platform: 'win32',
-      electronShell: fakeShell,
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(rHtml.ok, true);
-    assert.equal(rHtml.status, 'browser_opened');
-    assert.equal(shellExternalUrls.length, 1);
-    assert.ok(shellExternalUrls[0].startsWith('file:///'));
+      const rHtml = await openLocalFileSafe(htmlFile, {
+        mode: 'browser_html',
+        platform: 'win32',
+        electronShell: fakeShell,
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rHtml.ok, true);
+      assert.equal(rHtml.status, 'browser_opened');
+      assert.equal(shellExternalUrls.length, 1);
+      assert.ok(shellExternalUrls[0].startsWith('file:///'));
 
-    const rWebOk = await openLocalFileSafe('https://example.com/report', {
-      mode: 'browser_html',
-      electronShell: fakeShell
-    });
-    assert.equal(rWebOk.ok, true);
-    assert.equal(rWebOk.status, 'browser_opened');
-    assert.equal((await openLocalFileSafe('javascript:alert(1)', { mode: 'browser_html', electronShell: fakeShell })).ok, false);
-    assert.equal((await openLocalFileSafe(ps1File, { mode: 'browser_html', electronShell: fakeShell })).status, 'not_html_file');
-    assert.equal((await openLocalFileSafe(exeFile, { mode: 'browser_html', electronShell: fakeShell })).status, 'executable_blocked');
+      const rWebOk = await openLocalFileSafe('https://example.com/report', {
+        mode: 'browser_html',
+        electronShell: fakeShell
+      });
+      assert.equal(rWebOk.ok, true);
+      assert.equal(rWebOk.status, 'browser_opened');
+      assert.equal(
+        (
+          await openLocalFileSafe('javascript:alert(1)', {
+            mode: 'browser_html',
+            electronShell: fakeShell
+          })
+        ).ok,
+        false
+      );
+      assert.equal(
+        (await openLocalFileSafe(ps1File, { mode: 'browser_html', electronShell: fakeShell }))
+          .status,
+        'not_html_file'
+      );
+      assert.equal(
+        (await openLocalFileSafe(exeFile, { mode: 'browser_html', electronShell: fakeShell }))
+          .status,
+        'executable_blocked'
+      );
 
-    const fakeSymlinkFs = {
-      lstatSync: () => ({ isSymbolicLink: () => false }),
-      statSync: () => ({ isDirectory: () => false, mode: 0o644 }),
-      realpathSync: (p) => {
-        if (String(p).endsWith('readme.txt')) return path.join(tmpDir, 'evil.ps1');
-        if (String(p).endsWith('doc.pdf')) return path.join(tmpDir, 'payload.exe');
-        if (String(p).endsWith('evil-link.html')) return path.join(tmpDir, 'payload.exe');
-        if (String(p).endsWith('unc-link.txt')) return '\\\\evil-server\\share\\doc.txt';
-        return p;
-      }
-    };
-    const polTxtToPs1 = classifyLocalFileOpenPolicy(path.join(tmpDir, 'readme.txt'), fakeSymlinkFs, { platform: 'win32' });
-    assert.equal(polTxtToPs1.tier, 'script_as_text');
-    assert.equal(polTxtToPs1.safeTextFallback, true);
-    const polPdfToExe = classifyLocalFileOpenPolicy(path.join(tmpDir, 'doc.pdf'), fakeSymlinkFs, { platform: 'win32' });
-    assert.equal(polPdfToExe.tier, 'blocked_binary');
-    const rLinkHtmlToExe = await openLocalFileSafe(path.join(tmpDir, 'evil-link.html'), {
-      mode: 'browser_html',
-      platform: 'win32',
-      fs: fakeSymlinkFs,
-      electronShell: fakeShell
-    });
-    assert.equal(rLinkHtmlToExe.ok, false);
-    assert.equal(rLinkHtmlToExe.status, 'executable_blocked');
-    const rLinkToUnc = await openLocalFileSafe(path.join(tmpDir, 'unc-link.txt'), {
-      mode: 'default',
-      platform: 'win32',
-      fs: fakeSymlinkFs,
-      electronShell: fakeShell
-    });
-    assert.equal(rLinkToUnc.ok, false);
-    assert.equal(rLinkToUnc.status, 'unc_blocked');
+      const fakeSymlinkFs = {
+        lstatSync: () => ({ isSymbolicLink: () => false }),
+        statSync: () => ({ isDirectory: () => false, mode: 0o644 }),
+        realpathSync: (p) => {
+          if (String(p).endsWith('readme.txt')) return path.join(tmpDir, 'evil.ps1');
+          if (String(p).endsWith('doc.pdf')) return path.join(tmpDir, 'payload.exe');
+          if (String(p).endsWith('evil-link.html')) return path.join(tmpDir, 'payload.exe');
+          if (String(p).endsWith('unc-link.txt')) return '\\\\evil-server\\share\\doc.txt';
+          return p;
+        }
+      };
+      const polTxtToPs1 = classifyLocalFileOpenPolicy(
+        path.join(tmpDir, 'readme.txt'),
+        fakeSymlinkFs,
+        { platform: 'win32' }
+      );
+      assert.equal(polTxtToPs1.tier, 'script_as_text');
+      assert.equal(polTxtToPs1.safeTextFallback, true);
+      const polPdfToExe = classifyLocalFileOpenPolicy(path.join(tmpDir, 'doc.pdf'), fakeSymlinkFs, {
+        platform: 'win32'
+      });
+      assert.equal(polPdfToExe.tier, 'blocked_binary');
+      const rLinkHtmlToExe = await openLocalFileSafe(path.join(tmpDir, 'evil-link.html'), {
+        mode: 'browser_html',
+        platform: 'win32',
+        fs: fakeSymlinkFs,
+        electronShell: fakeShell
+      });
+      assert.equal(rLinkHtmlToExe.ok, false);
+      assert.equal(rLinkHtmlToExe.status, 'executable_blocked');
+      const rLinkToUnc = await openLocalFileSafe(path.join(tmpDir, 'unc-link.txt'), {
+        mode: 'default',
+        platform: 'win32',
+        fs: fakeSymlinkFs,
+        electronShell: fakeShell
+      });
+      assert.equal(rLinkToUnc.ok, false);
+      assert.equal(rLinkToUnc.status, 'unc_blocked');
 
-    let statCalledForUnc = false;
-    const guardFs = {
-      statSync: () => { statCalledForUnc = true; throw new Error('must not call statSync on UNC'); }
-    };
-    const rUncDirect = await openLocalFileSafe('\\\\evil-host\\share\\doc.pdf', {
-      mode: 'default',
-      platform: 'win32',
-      fs: guardFs
-    });
-    assert.equal(rUncDirect.ok, false);
-    assert.equal(rUncDirect.status, 'unc_blocked');
-    assert.equal(statCalledForUnc, false, 'UNC 路径必须在触发文件系统 stat 前阻断');
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+      let statCalledForUnc = false;
+      const guardFs = {
+        statSync: () => {
+          statCalledForUnc = true;
+          throw new Error('must not call statSync on UNC');
+        }
+      };
+      const rUncDirect = await openLocalFileSafe('\\\\evil-host\\share\\doc.pdf', {
+        mode: 'default',
+        platform: 'win32',
+        fs: guardFs
+      });
+      assert.equal(rUncDirect.ok, false);
+      assert.equal(rUncDirect.status, 'unc_blocked');
+      assert.equal(statCalledForUnc, false, 'UNC 路径必须在触发文件系统 stat 前阻断');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   }
-});
+);
 
 test('8. probeLocalHtmlRisk 快速头部采样拦截超大与压缩单行 HTML，普通 HTML 放行，UNC 阻断', () => {
   const { probeLocalHtmlRisk } = require('../lib/meter-file-reveal');
@@ -914,9 +1123,17 @@ test('8. probeLocalHtmlRisk 快速头部采样拦截超大与压缩单行 HTML�
     const largeHtml = path.join(tmpDir, 'large.html');
     const minifiedHtml = path.join(tmpDir, 'minified.htm');
     const mdFile = path.join(tmpDir, 'notes.md');
-    fs.writeFileSync(smallHtml, '<!doctype html>\n<html><body><p>hello</p></body></html>\n', 'utf8');
+    fs.writeFileSync(
+      smallHtml,
+      '<!doctype html>\n<html><body><p>hello</p></body></html>\n',
+      'utf8'
+    );
     fs.writeFileSync(largeHtml, '<div>line</div>\n'.repeat(40000), 'utf8');
-    fs.writeFileSync(minifiedHtml, '<!doctype html><html><body>' + 'a'.repeat(30 * 1024) + '</body></html>', 'utf8');
+    fs.writeFileSync(
+      minifiedHtml,
+      '<!doctype html><html><body>' + 'a'.repeat(30 * 1024) + '</body></html>',
+      'utf8'
+    );
     fs.writeFileSync(mdFile, '# Title\n', 'utf8');
 
     const rSmall = probeLocalHtmlRisk(smallHtml);
@@ -951,10 +1168,19 @@ test('8. probeLocalHtmlRisk 快速头部采样拦截超大与压缩单行 HTML�
 });
 
 test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览器外跳修复、HTML 防卡死横幅与 i18n-runtime 高亮容器豁免', async () => {
-  assert.equal(AGContextMenuHub.classifyLocalFilePathClient('C:\\a\\tool.exe').tier, 'blocked_binary');
-  assert.equal(AGContextMenuHub.classifyLocalFilePathClient('C:\\a\\run.ps1 .').tier, 'script_as_text');
+  assert.equal(
+    AGContextMenuHub.classifyLocalFilePathClient('C:\\a\\tool.exe').tier,
+    'blocked_binary'
+  );
+  assert.equal(
+    AGContextMenuHub.classifyLocalFilePathClient('C:\\a\\run.ps1 .').tier,
+    'script_as_text'
+  );
   assert.equal(AGContextMenuHub.classifyLocalFilePathClient('C:\\a\\index.html').isHtml, true);
-  assert.equal(AGContextMenuHub.classifyLocalFilePathClient('\\\\server\\share\\a.pdf').tier, 'unc_blocked');
+  assert.equal(
+    AGContextMenuHub.classifyLocalFilePathClient('\\\\server\\share\\a.pdf').tier,
+    'unc_blocked'
+  );
 
   const docListeners = new Map();
   function makeEl(tag, initialAttrs = {}) {
@@ -981,10 +1207,22 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
           children.push(lbl);
         }
       },
-      get innerHTML() { return this._innerHTML || ''; },
-      setAttribute(k, v) { attrs[k] = String(v); if (k === 'id') this.id = String(v); if (k === 'class') this.className = String(v); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
-      appendChild(c) { c.parentElement = this; children.push(c); return c; },
+      get innerHTML() {
+        return this._innerHTML || '';
+      },
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+        if (k === 'id') this.id = String(v);
+        if (k === 'class') this.className = String(v);
+      },
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+      },
+      appendChild(c) {
+        c.parentElement = this;
+        children.push(c);
+        return c;
+      },
       remove() {
         if (this.parentElement) {
           const idx = this.parentElement.children.indexOf(this);
@@ -993,15 +1231,36 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
         this.parentElement = null;
         this.isConnected = false;
       },
-      attachShadow() { const sr = makeEl('shadow-root'); sr.parentElement = this; this.shadowRoot = sr; return sr; },
-      addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
-      removeEventListener(type, fn) { const arr = listeners.get(type); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } },
+      attachShadow() {
+        const sr = makeEl('shadow-root');
+        sr.parentElement = this;
+        this.shadowRoot = sr;
+        return sr;
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = listeners.get(type);
+        if (arr) {
+          const i = arr.indexOf(fn);
+          if (i >= 0) arr.splice(i, 1);
+        }
+      },
       click() {
         let prevented = false;
-        const ev = { target: this, button: 0, preventDefault() { prevented = true; }, stopPropagation() {} };
-        for (const fn of (docListeners.get('click') || [])) fn(ev);
+        const ev = {
+          target: this,
+          button: 0,
+          preventDefault() {
+            prevented = true;
+          },
+          stopPropagation() {}
+        };
+        for (const fn of docListeners.get('click') || []) fn(ev);
         if (!prevented) {
-          for (const fn of (listeners.get('click') || [])) fn(ev);
+          for (const fn of listeners.get('click') || []) fn(ev);
         }
         return prevented;
       },
@@ -1010,15 +1269,41 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
         let cur = this;
         while (cur) {
           for (const p of parts) {
-            if (p.startsWith('.') && String(cur.className || '').split(/\s+/).includes(p.slice(1))) return cur;
+            if (
+              p.startsWith('.') &&
+              String(cur.className || '')
+                .split(/\s+/)
+                .includes(p.slice(1))
+            )
+              return cur;
             const mStarts = p.match(/^(?:([a-z]+))?\[([^=\]]+)\^="([^"]+)"\]$/);
-            if (mStarts && (!mStarts[1] || cur.tagName.toLowerCase() === mStarts[1]) && String(cur.getAttribute(mStarts[2]) || '').startsWith(mStarts[3])) return cur;
+            if (
+              mStarts &&
+              (!mStarts[1] || cur.tagName.toLowerCase() === mStarts[1]) &&
+              String(cur.getAttribute(mStarts[2]) || '').startsWith(mStarts[3])
+            )
+              return cur;
             const mSub = p.match(/^(?:([a-z]+))?\[([^=\]]+)\*="([^"]+)"\]$/);
-            if (mSub && (!mSub[1] || cur.tagName.toLowerCase() === mSub[1]) && String(cur.getAttribute(mSub[2]) || '').includes(mSub[3])) return cur;
+            if (
+              mSub &&
+              (!mSub[1] || cur.tagName.toLowerCase() === mSub[1]) &&
+              String(cur.getAttribute(mSub[2]) || '').includes(mSub[3])
+            )
+              return cur;
             const mEq = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
-            if (mEq && (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) && cur.getAttribute(mEq[2]) === mEq[3]) return cur;
+            if (
+              mEq &&
+              (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) &&
+              cur.getAttribute(mEq[2]) === mEq[3]
+            )
+              return cur;
             const mHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
-            if (mHas && (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) && cur.getAttribute(mHas[2]) != null) return cur;
+            if (
+              mHas &&
+              (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) &&
+              cur.getAttribute(mHas[2]) != null
+            )
+              return cur;
             if (p === cur.tagName.toLowerCase()) return cur;
           }
           cur = cur.parentElement;
@@ -1028,7 +1313,7 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
-          for (const ch of (n.children || [])) {
+          for (const ch of n.children || []) {
             if (ch.closest && ch.closest(sel) === ch) out.push(ch);
             walk(ch);
           }
@@ -1036,7 +1321,9 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
         walk(this);
         return out;
       },
-      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      }
     };
     return el;
   }
@@ -1050,10 +1337,24 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
     createElement: (t) => makeEl(t),
     getElementById: (id) => [...head.children, ...body.children].find((n) => n.id === id) || null,
     querySelectorAll: (sel) => body.querySelectorAll(sel),
-    addEventListener(type, fn) { if (!docListeners.has(type)) docListeners.set(type, []); docListeners.get(type).push(fn); },
-    removeEventListener(type, fn) { const arr = docListeners.get(type); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } }
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = docListeners.get(type);
+      if (arr) {
+        const i = arr.indexOf(fn);
+        if (i >= 0) arr.splice(i, 1);
+      }
+    }
   };
-  const win = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
+  const win = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+    removeEventListener() {}
+  };
 
   const conv = makeEl('div', { 'data-testid': 'agent-response' });
   const exeLink = makeEl('a', { href: 'file:///C:/tmp/app.exe' });
@@ -1062,14 +1363,21 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
   const smallHtmlLink = makeEl('a', { href: 'file:///C:/tmp/small.html' });
   let hugeNativeOpens = 0;
   let smallNativeOpens = 0;
-  hugeHtmlLink.addEventListener('click', () => { hugeNativeOpens += 1; });
-  smallHtmlLink.addEventListener('click', () => { smallNativeOpens += 1; });
+  hugeHtmlLink.addEventListener('click', () => {
+    hugeNativeOpens += 1;
+  });
+  smallHtmlLink.addEventListener('click', () => {
+    smallNativeOpens += 1;
+  });
   conv.appendChild(exeLink);
   conv.appendChild(ps1Link);
   conv.appendChild(hugeHtmlLink);
   conv.appendChild(smallHtmlLink);
 
-  const previewHdr = makeEl('div', { 'data-testid': 'file-preview-header', 'data-file-path': 'C:\\tmp\\deploy.ps1' });
+  const previewHdr = makeEl('div', {
+    'data-testid': 'file-preview-header',
+    'data-file-path': 'C:\\tmp\\deploy.ps1'
+  });
   const browserPreview = makeEl('section', { 'data-testid': 'browser-preview-pane' });
   const iframe = makeEl('iframe', { src: 'https://docs.example.com/guide' });
   const extBtn = makeEl('button', { 'aria-label': 'Open in External Browser' });
@@ -1087,10 +1395,17 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
     window: win,
     platform: 'win32',
     lang: 'zh-CN',
-    onRevealLocalFile: async (uri) => { revealCalls.push(uri); return { ok: true, status: 'file_revealed' }; },
-    onOpenLocalFile: async (uri, mode) => { openCalls.push({ uri, mode }); return { ok: true, status: mode === 'browser_html' ? 'browser_opened' : 'opened_as_text' }; },
+    onRevealLocalFile: async (uri) => {
+      revealCalls.push(uri);
+      return { ok: true, status: 'file_revealed' };
+    },
+    onOpenLocalFile: async (uri, mode) => {
+      openCalls.push({ uri, mode });
+      return { ok: true, status: mode === 'browser_html' ? 'browser_opened' : 'opened_as_text' };
+    },
     onProbeLocalHtml: async (uri) => {
-      if (uri.includes('huge.html')) return { ok: true, isHtml: true, risky: true, sizeBytes: 900 * 1024, maxLineBytes: 50000 };
+      if (uri.includes('huge.html'))
+        return { ok: true, isHtml: true, risky: true, sizeBytes: 900 * 1024, maxLineBytes: 50000 };
       return { ok: true, isHtml: true, risky: false, sizeBytes: 1024, maxLineBytes: 120 };
     }
   });
@@ -1111,21 +1426,40 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
     hub.syncPreviewHeaderActions();
     const posixBtn = previewHdr.querySelector('[data-testid="ag-fp-open-default"]');
     assert.ok(posixBtn);
-    assert.equal(AGContextMenuHub.extractPreviewHeaderTarget(previewHdr).rawUri, '/workspace/test.js');
+    assert.equal(
+      AGContextMenuHub.extractPreviewHeaderTarget(previewHdr).rawUri,
+      '/workspace/test.js'
+    );
 
-    for (const fn of (docListeners.get('contextmenu') || [])) {
+    for (const fn of docListeners.get('contextmenu') || []) {
       fn({ target: exeLink, clientX: 50, clientY: 60, preventDefault() {}, stopPropagation() {} });
     }
     const exeMenu = hub.getMenuHost().shadowRoot;
-    assert.ok(exeMenu.querySelector('[data-testid="ag-cm-open-blocked"]').disabled, 'exe 右键默认打开项须置灰禁用');
-    assert.ok(exeMenu.querySelector('[data-testid="ag-cm-open-with"]'), 'exe 右键应保留选择打开方式');
+    assert.ok(
+      exeMenu.querySelector('[data-testid="ag-cm-open-blocked"]').disabled,
+      'exe 右键默认打开项须置灰禁用'
+    );
+    assert.ok(
+      exeMenu.querySelector('[data-testid="ag-cm-open-with"]'),
+      'exe 右键应保留选择打开方式'
+    );
     hub.closeMenu();
 
-    const unrelated = makeEl('button', { 'aria-label': 'Open in External Browser', 'data-url': 'https://example.org/outside' });
+    const unrelated = makeEl('button', {
+      'aria-label': 'Open in External Browser',
+      'data-url': 'https://example.org/outside'
+    });
     body.appendChild(unrelated);
     assert.equal(unrelated.click(), false);
-    for (const fn of (docListeners.get('click') || [])) {
-      fn({ target: extBtn, isTrusted: false, button: 0, preventDefault() { assert.fail('不能接管模拟点击'); } });
+    for (const fn of docListeners.get('click') || []) {
+      fn({
+        target: extBtn,
+        isTrusted: false,
+        button: 0,
+        preventDefault() {
+          assert.fail('不能接管模拟点击');
+        }
+      });
     }
     assert.equal(openCalls.length, 1);
     extBtn.click();
@@ -1142,7 +1476,10 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
 
     hugeHtmlLink.click();
     await new Promise((r) => setTimeout(r, 15));
-    hub.getHtmlGuardHost().shadowRoot.querySelector('[data-testid="ag-html-guard-still-preview"]').click();
+    hub
+      .getHtmlGuardHost()
+      .shadowRoot.querySelector('[data-testid="ag-html-guard-still-preview"]')
+      .click();
     assert.equal(hugeNativeOpens, 1, '用户明确选择仍用内置预览后应放行一次');
 
     smallHtmlLink.click();
@@ -1151,9 +1488,16 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
   } finally {
     hub.dispose();
   }
-  assert.equal(previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'), null, 'dispose 后须清理预览顶栏注入节点');
+  assert.equal(
+    previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'),
+    null,
+    'dispose 后须清理预览顶栏注入节点'
+  );
 
-  const i18nRuntimeSrc = fs.readFileSync(path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'), 'utf8');
+  const i18nRuntimeSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'),
+    'utf8'
+  );
   for (const cls of ['syntax-highlighter', 'file-preview-code', 'cm-editor', 'language-html']) {
     assert.ok(i18nRuntimeSrc.includes(cls), `i18n-runtime.js 须豁免 HTML 预览高亮容器 ${cls}`);
   }
@@ -1162,7 +1506,10 @@ test('9. 渲染层分级右键菜单、文件预览顶栏注入、外部浏览�
   const tmpCfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-html-guard-pref-'));
   try {
     assert.equal(getPluginSettings({ agDir: tmpCfgDir }).localHtmlGuardEnabled, true);
-    assert.equal(savePluginSettings({ localHtmlGuardEnabled: false }, { agDir: tmpCfgDir }).ok, true);
+    assert.equal(
+      savePluginSettings({ localHtmlGuardEnabled: false }, { agDir: tmpCfgDir }).ok,
+      true
+    );
     assert.equal(getPluginSettings({ agDir: tmpCfgDir }).localHtmlGuardEnabled, false);
   } finally {
     fs.rmSync(tmpCfgDir, { recursive: true, force: true });
@@ -1185,8 +1532,15 @@ test('10. 三端桥接契约核验：IPC/Preload/Live-HTTP/IDE-Bridge 全对齐�
   assert.ok(liveHostSrc.includes("'/open-local-file'"));
   assert.ok(liveHostSrc.includes("'/probe-local-html'"));
 
-  const rendererMainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-  assert.equal(rendererMainSrc.includes('callLiveHttpRoute'), false, '渲染层严禁使用 callLiveHttpRoute');
+  const rendererMainSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
+    'utf8'
+  );
+  assert.equal(
+    rendererMainSrc.includes('callLiveHttpRoute'),
+    false,
+    '渲染层严禁使用 callLiveHttpRoute'
+  );
 
   const makeSimpleEl = (tag, attrs = {}) => {
     const a = { ...attrs };
@@ -1199,11 +1553,24 @@ test('10. 三端桥接契约核验：IPC/Preload/Live-HTTP/IDE-Bridge 全对齐�
       style: {},
       textContent: '',
       getAttribute: (k) => (Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null),
-      setAttribute: (k, v) => { a[k] = String(v); },
-      appendChild(c) { c.parentElement = this; ch.push(c); return c; },
-      remove() { if (this.parentElement) { const i = this.parentElement.children.indexOf(this); if (i >= 0) this.parentElement.children.splice(i, 1); } },
+      setAttribute: (k, v) => {
+        a[k] = String(v);
+      },
+      appendChild(c) {
+        c.parentElement = this;
+        ch.push(c);
+        return c;
+      },
+      remove() {
+        if (this.parentElement) {
+          const i = this.parentElement.children.indexOf(this);
+          if (i >= 0) this.parentElement.children.splice(i, 1);
+        }
+      },
       addEventListener() {},
-      closest(sel) { return sel.includes('data-ag-ws-owned') && a['data-ag-ws-owned'] === 'true' ? this : null; },
+      closest(sel) {
+        return sel.includes('data-ag-ws-owned') && a['data-ag-ws-owned'] === 'true' ? this : null;
+      },
       querySelector(sel) {
         for (const c of ch) {
           const m = sel.match(/\[([^=\]]+)="([^"]+)"\]/);
@@ -1215,15 +1582,25 @@ test('10. 三端桥接契约核验：IPC/Preload/Live-HTTP/IDE-Bridge 全对齐�
       }
     };
   };
-  const exeHdr = makeSimpleEl('div', { 'data-testid': 'file-preview-header', 'data-file-path': 'C:\\tmp\\setup.exe' });
-  const htmlHdr = makeSimpleEl('div', { 'data-testid': 'file-preview-header', 'data-file-path': 'C:\\tmp\\chart.html' });
-  const uncHdr = makeSimpleEl('div', { 'data-testid': 'file-preview-header', 'data-file-path': '\\\\evil\\share\\doc.pdf' });
+  const exeHdr = makeSimpleEl('div', {
+    'data-testid': 'file-preview-header',
+    'data-file-path': 'C:\\tmp\\setup.exe'
+  });
+  const htmlHdr = makeSimpleEl('div', {
+    'data-testid': 'file-preview-header',
+    'data-file-path': 'C:\\tmp\\chart.html'
+  });
+  const uncHdr = makeSimpleEl('div', {
+    'data-testid': 'file-preview-header',
+    'data-file-path': '\\\\evil\\share\\doc.pdf'
+  });
   const doc = {
     head: makeSimpleEl('head'),
     body: makeSimpleEl('body'),
     createElement: (t) => makeSimpleEl(t),
     getElementById: () => null,
-    querySelectorAll: (sel) => sel.includes('file-preview-header') ? [exeHdr, htmlHdr, uncHdr] : [],
+    querySelectorAll: (sel) =>
+      sel.includes('file-preview-header') ? [exeHdr, htmlHdr, uncHdr] : [],
     addEventListener() {},
     removeEventListener() {}
   };
@@ -1234,265 +1611,419 @@ test('10. 三端桥接契约核验：IPC/Preload/Live-HTTP/IDE-Bridge 全对齐�
     onRevealLocalFile: async () => ({ ok: true })
   });
   hub.start();
-  assert.equal(exeHdr.querySelector('[data-testid="ag-fp-open-default"]'), null, '预览顶栏对 .exe 绝不注入默认打开按钮');
-  assert.ok(exeHdr.querySelector('[data-testid="ag-fp-open-with"]'), '预览顶栏对 .exe 保留选择打开方式');
-  assert.ok(htmlHdr.querySelector('[data-testid="ag-fp-open-browser"]'), '预览顶栏对 .html 注入外部浏览器打开按钮');
-  assert.equal(uncHdr.querySelector('[data-testid="ag-file-preview-actions"]'), null, '预览顶栏对 UNC 路径不得注入打开按钮');
+  assert.equal(
+    exeHdr.querySelector('[data-testid="ag-fp-open-default"]'),
+    null,
+    '预览顶栏对 .exe 绝不注入默认打开按钮'
+  );
+  assert.ok(
+    exeHdr.querySelector('[data-testid="ag-fp-open-with"]'),
+    '预览顶栏对 .exe 保留选择打开方式'
+  );
+  assert.ok(
+    htmlHdr.querySelector('[data-testid="ag-fp-open-browser"]'),
+    '预览顶栏对 .html 注入外部浏览器打开按钮'
+  );
+  assert.equal(
+    uncHdr.querySelector('[data-testid="ag-file-preview-actions"]'),
+    null,
+    '预览顶栏对 UNC 路径不得注入打开按钮'
+  );
   hub.dispose();
 });
 
-test('11. 安全加固与 Live HTTP 回环实测：UNC 变形/软链前置拦截、OpenAs_RunDLL 空格路径、多 title 预览顶栏、Escape 关闭与真实 HTTP 路由', { skip: WIN32_ONLY_FS_SKIP }, async () => {
-  const http = require('node:http');
-  const { isUncPath, openLocalFileSafe, probeLocalHtmlRisk } = require('../lib/meter-file-reveal');
-  const { createLiveRequestHandler } = require('../lib/live-host');
+test(
+  '11. 安全加固与 Live HTTP 回环实测：UNC 变形/软链前置拦截、OpenAs_RunDLL 空格路径、多 title 预览顶栏、Escape 关闭与真实 HTTP 路由',
+  { skip: WIN32_ONLY_FS_SKIP },
+  async () => {
+    const http = require('node:http');
+    const {
+      isUncPath,
+      openLocalFileSafe,
+      probeLocalHtmlRisk
+    } = require('../lib/meter-file-reveal');
+    const { createLiveRequestHandler } = require('../lib/live-host');
 
-  const uncVariants = [
-    'file://///evil-host/share/doc.pdf',
-    'file:///%5c%5cevil-host%5cshare%5cdoc.pdf',
-    'file://localhost/%5c%5cevil-host%5cshare%5cdoc.pdf',
-    '\\\\?\\unc/evil-host/share/doc.pdf',
-    '//?/UNC/evil-host/share/doc.pdf',
-    '\\\\.\\pipe\\evil-pipe'
-  ];
-  let statTouched = false;
-  const zeroTouchFs = {
-    statSync: () => { statTouched = true; throw new Error('must not touch statSync'); },
-    lstatSync: () => { statTouched = true; throw new Error('must not touch lstatSync'); }
-  };
-  for (const variant of uncVariants) {
-    assert.equal(isUncPath(variant), true, `isUncPath 须拦截变形 UNC: ${variant}`);
-    assert.equal(AGContextMenuHub.isClientUncPath(variant), true, `isClientUncPath 须拦截变形 UNC: ${variant}`);
-    const rOpen = await openLocalFileSafe(variant, { mode: 'default', platform: 'win32', fs: zeroTouchFs });
-    assert.equal(rOpen.ok, false);
-    assert.equal(rOpen.status, 'unc_blocked');
-    const rProbe = probeLocalHtmlRisk(variant, { platform: 'win32', fs: zeroTouchFs });
-    assert.equal(rProbe.ok, false);
-    assert.equal(rProbe.reason, 'unc_path_blocked');
-  }
-  assert.equal(statTouched, false, '所有 UNC 变形必须在文件系统调用前阻断');
-
-  let statCalledOnUncLink = false;
-  const uncSymlinkFs = {
-    lstatSync: () => ({ isSymbolicLink: () => true }),
-    readlinkSync: () => '\\\\attacker.local\\share\\leak.html',
-    statSync: () => { statCalledOnUncLink = true; return { isDirectory: () => false, size: 100 }; }
-  };
-  const rLinkOpen = await openLocalFileSafe('C:\\temp\\innocent.html', { mode: 'default', platform: 'win32', fs: uncSymlinkFs });
-  assert.equal(rLinkOpen.status, 'unc_blocked');
-  const rLinkProbe = probeLocalHtmlRisk('C:\\temp\\innocent.html', { platform: 'win32', fs: uncSymlinkFs });
-  assert.equal(rLinkProbe.reason, 'unc_path_blocked');
-  assert.equal(statCalledOnUncLink, false, '指向 UNC 的软链必须在 statSync 触发 SMB 之前拦截');
-
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pr1-hardened-'));
-  try {
-    const spacedDir = path.join(tmpDir, 'My Folder 中文');
-    fs.mkdirSync(spacedDir, { recursive: true });
-    const spacedPdf = path.join(spacedDir, '报告 2026.pdf');
-    const msixBundle = path.join(spacedDir, 'app.msixbundle');
-    const vbScript = path.join(spacedDir, 'helper.vb');
-    const bigHtml = path.join(spacedDir, 'huge_report.html');
-    fs.writeFileSync(spacedPdf, '%PDF-1.4', 'utf8');
-    fs.writeFileSync(msixBundle, 'PK', 'utf8');
-    fs.writeFileSync(vbScript, 'MsgBox "hi"', 'utf8');
-    fs.writeFileSync(bigHtml, '<!doctype html><div>' + 'x'.repeat(30 * 1024) + '</div>', 'utf8');
-
-    const spawns = [];
-    const fakeSpawn = (cmd, args, opts) => { spawns.push({ cmd, args, opts }); return { on() {}, unref() {} }; };
-    const rOpenWithSpaced = await openLocalFileSafe(spacedPdf, { mode: 'open_with', platform: 'win32', spawnProcess: fakeSpawn });
-    assert.equal(rOpenWithSpaced.ok, true);
-    assert.equal(spawns[0].cmd, 'rundll32.exe');
-    assert.equal(spawns[0].args[0], 'shell32.dll,OpenAs_RunDLL');
-    assert.equal(spawns[0].args[1], fs.realpathSync(spacedPdf));
-    assert.equal(spawns[0].opts.shell, false);
-    assert.equal(spawns[0].opts.windowsVerbatimArguments, true, 'OpenAs_RunDLL 必须启用 windowsVerbatimArguments 避免空格路径被双引号破坏');
-
-    const rBundle = await openLocalFileSafe(msixBundle, { mode: 'default', platform: 'win32', spawnProcess: fakeSpawn });
-    assert.equal(rBundle.status, 'executable_blocked');
-    const rVb = await openLocalFileSafe(vbScript, { mode: 'default', platform: 'win32', spawnProcess: fakeSpawn });
-    assert.equal(rVb.status, 'opened_as_text');
-
-    const makeEl = (tag, attrs = {}) => {
-      const a = { ...attrs };
-      const ch = [];
-      const ls = new Map();
-      return {
-        nodeType: 1,
-        tagName: tag.toUpperCase(),
-        children: ch,
-        parentElement: null,
-        style: {},
-        textContent: '',
-        isConnected: true,
-        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null),
-        setAttribute: (k, v) => { a[k] = String(v); },
-        appendChild(c) { c.parentElement = this; ch.push(c); return c; },
-        remove() { if (this.parentElement) { const i = this.parentElement.children.indexOf(this); if (i >= 0) this.parentElement.children.splice(i, 1); } this.isConnected = false; },
-        attachShadow() { const sr = makeEl('shadow-root'); this.shadowRoot = sr; return sr; },
-        addEventListener(t, fn) { if (!ls.has(t)) ls.set(t, []); ls.get(t).push(fn); },
-        removeEventListener(t, fn) { const arr = ls.get(t); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } },
-        click() { for (const fn of (ls.get('click') || [])) fn({ target: this, button: 0, preventDefault() {}, stopPropagation() {} }); },
-        closest(sel) {
-          const parts = String(sel || '').split(',').map((s) => s.trim());
-          let cur = this;
-          while (cur) {
-            for (const p of parts) {
-              const mStarts = p.match(/^(?:([a-z]+))?\[([^=\]]+)\^="([^"]+)"\]$/);
-              if (mStarts && (!mStarts[1] || cur.tagName.toLowerCase() === mStarts[1]) && String(cur.getAttribute(mStarts[2]) || '').startsWith(mStarts[3])) return cur;
-              const mEq = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
-              if (mEq && (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) && cur.getAttribute(mEq[2]) === mEq[3]) return cur;
-              const mHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
-              if (mHas && (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) && cur.getAttribute(mHas[2]) != null) return cur;
-              if (p === cur.tagName.toLowerCase()) return cur;
-            }
-            cur = cur.parentElement;
-          }
-          return null;
-        },
-        querySelectorAll(sel) {
-          const out = [];
-          const walk = (n) => {
-            for (const c of (n.children || [])) {
-              const hit = sel.split(',').some((part) => {
-                const p = part.trim();
-                const mEq = p.match(/^\[([^=\]]+)="([^"]+)"\]$/);
-                if (mEq) return c.getAttribute(mEq[1]) === mEq[2];
-                const mHas = p.match(/^\[([^=\]]+)\]$/);
-                if (mHas) return c.getAttribute(mHas[1]) != null;
-                return false;
-              });
-              if (hit) out.push(c);
-              walk(c);
-            }
-          };
-          walk(this);
-          return out;
-        },
-        querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-      };
-    };
-    const hdr = makeEl('div', { 'data-testid': 'file-preview-header' });
-    const closeBtn = makeEl('button', { title: 'Close' });
-    const pathSpan = makeEl('span', { title: spacedPdf });
-    hdr.appendChild(closeBtn);
-    hdr.appendChild(pathSpan);
-    const extracted = AGContextMenuHub.extractPreviewHeaderTarget(hdr);
-    assert.equal(extracted?.rawUri, spacedPdf, '前置 title="Close" 按钮不得遮蔽后续真实文件路径节点');
-
-    const docLs = new Map();
-    const openLog = [];
-    const doc = {
-      head: makeEl('head'),
-      body: makeEl('body'),
-      documentElement: makeEl('html'),
-      createElement: (t) => makeEl(t),
-      getElementById: () => null,
-      querySelectorAll: (sel) => sel.includes('file-preview-header') ? [hdr] : [],
-      addEventListener(t, fn) { if (!docLs.has(t)) docLs.set(t, []); docLs.get(t).push(fn); },
-      removeEventListener(t, fn) { const arr = docLs.get(t); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } }
-    };
-    const hub = AGContextMenuHub.createContextMenuHub({
-      document: doc,
-      window: { addEventListener() {}, removeEventListener() {} },
-      onOpenLocalFile: async (uri, mode) => { openLog.push({ uri, mode }); return { ok: true }; },
-      onRevealLocalFile: async () => ({ ok: true })
-    });
-    hub.start();
-    const defBtn = hdr.querySelector('[data-testid="ag-fp-open-default"]');
-    assert.ok(defBtn);
-    pathSpan.setAttribute('title', vbScript);
-    defBtn.click();
-    assert.equal(openLog[0]?.uri, vbScript, '点击预览顶栏按钮须实时读取最新文件路径，不得误开旧文件');
-    hub.dispose();
-
-    const convDiv = makeEl('div', { 'data-testid': 'agent-response' });
-    const htmlA = makeEl('a', { href: `file:///${bigHtml.replace(/\\/g, '/')}` });
-    convDiv.appendChild(htmlA);
-    doc.body.appendChild(convDiv);
-    let probeCalls = 0;
-    const hubGuard = AGContextMenuHub.createContextMenuHub({
-      document: doc,
-      window: { addEventListener() {}, removeEventListener() {} },
-      onOpenLocalFile: async () => ({ ok: true }),
-      onProbeLocalHtml: async () => {
-        probeCalls += 1;
-        return { ok: true, isHtml: true, risky: true, sizeBytes: 700 * 1024, maxLineBytes: 30000 };
+    const uncVariants = [
+      'file://///evil-host/share/doc.pdf',
+      'file:///%5c%5cevil-host%5cshare%5cdoc.pdf',
+      'file://localhost/%5c%5cevil-host%5cshare%5cdoc.pdf',
+      '\\\\?\\unc/evil-host/share/doc.pdf',
+      '//?/UNC/evil-host/share/doc.pdf',
+      '\\\\.\\pipe\\evil-pipe'
+    ];
+    let statTouched = false;
+    const zeroTouchFs = {
+      statSync: () => {
+        statTouched = true;
+        throw new Error('must not touch statSync');
+      },
+      lstatSync: () => {
+        statTouched = true;
+        throw new Error('must not touch lstatSync');
       }
-    });
-    hubGuard.start();
-    let ctrlPrevented = false;
-    for (const fn of (docLs.get('click') || [])) {
-      fn({ target: htmlA, button: 0, ctrlKey: true, preventDefault() { ctrlPrevented = true; }, stopPropagation() {} });
+    };
+    for (const variant of uncVariants) {
+      assert.equal(isUncPath(variant), true, `isUncPath 须拦截变形 UNC: ${variant}`);
+      assert.equal(
+        AGContextMenuHub.isClientUncPath(variant),
+        true,
+        `isClientUncPath 须拦截变形 UNC: ${variant}`
+      );
+      const rOpen = await openLocalFileSafe(variant, {
+        mode: 'default',
+        platform: 'win32',
+        fs: zeroTouchFs
+      });
+      assert.equal(rOpen.ok, false);
+      assert.equal(rOpen.status, 'unc_blocked');
+      const rProbe = probeLocalHtmlRisk(variant, { platform: 'win32', fs: zeroTouchFs });
+      assert.equal(rProbe.ok, false);
+      assert.equal(rProbe.reason, 'unc_path_blocked');
     }
-    assert.equal(ctrlPrevented, false, 'Ctrl+Click 修饰键点击不得被 HTML 防卡死保险丝拦截');
-    assert.equal(probeCalls, 0);
-    for (const fn of (docLs.get('click') || [])) {
-      fn({ target: htmlA, button: 0, preventDefault() {}, stopPropagation() {} });
-    }
-    await new Promise((r) => setTimeout(r, 15));
-    assert.ok(hubGuard.getHtmlGuardHost(), '大体积 HTML 点击须弹出防卡死横幅');
-    for (const fn of (docLs.get('keydown') || [])) {
-      fn({ key: 'Escape' });
-    }
-    assert.equal(hubGuard.getHtmlGuardHost(), null, '按 Escape 须关闭 HTML 防卡死横幅');
-    hubGuard.dispose();
+    assert.equal(statTouched, false, '所有 UNC 变形必须在文件系统调用前阻断');
 
-    const secret = 'test-live-secret-pr1';
-    const allowedOrigin = 'http://127.0.0.1:1';
-    const handler = createLiveRequestHandler({
-      secret,
-      api: { origin: allowedOrigin, origins: [allowedOrigin] },
-      backendSource: 'live-http'
+    let statCalledOnUncLink = false;
+    const uncSymlinkFs = {
+      lstatSync: () => ({ isSymbolicLink: () => true }),
+      readlinkSync: () => '\\\\attacker.local\\share\\leak.html',
+      statSync: () => {
+        statCalledOnUncLink = true;
+        return { isDirectory: () => false, size: 100 };
+      }
+    };
+    const rLinkOpen = await openLocalFileSafe('C:\\temp\\innocent.html', {
+      mode: 'default',
+      platform: 'win32',
+      fs: uncSymlinkFs
     });
-    const srv = http.createServer(handler);
-    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
-    const { port } = srv.address();
+    assert.equal(rLinkOpen.status, 'unc_blocked');
+    const rLinkProbe = probeLocalHtmlRisk('C:\\temp\\innocent.html', {
+      platform: 'win32',
+      fs: uncSymlinkFs
+    });
+    assert.equal(rLinkProbe.reason, 'unc_path_blocked');
+    assert.equal(statCalledOnUncLink, false, '指向 UNC 的软链必须在 statSync 触发 SMB 之前拦截');
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pr1-hardened-'));
     try {
-      const postJson = async (route, bodyObj, token = secret, origin = allowedOrigin) => {
-        const res = await fetch(`http://127.0.0.1:${port}${route}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Origin: origin,
-            'x-ag-context-token': token
-          },
-          body: JSON.stringify(bodyObj)
-        });
-        const text = await res.text();
-        return { status: res.status, data: text ? JSON.parse(text) : null };
+      const spacedDir = path.join(tmpDir, 'My Folder 中文');
+      fs.mkdirSync(spacedDir, { recursive: true });
+      const spacedPdf = path.join(spacedDir, '报告 2026.pdf');
+      const msixBundle = path.join(spacedDir, 'app.msixbundle');
+      const vbScript = path.join(spacedDir, 'helper.vb');
+      const bigHtml = path.join(spacedDir, 'huge_report.html');
+      fs.writeFileSync(spacedPdf, '%PDF-1.4', 'utf8');
+      fs.writeFileSync(msixBundle, 'PK', 'utf8');
+      fs.writeFileSync(vbScript, 'MsgBox "hi"', 'utf8');
+      fs.writeFileSync(bigHtml, '<!doctype html><div>' + 'x'.repeat(30 * 1024) + '</div>', 'utf8');
+
+      const spawns = [];
+      const fakeSpawn = (cmd, args, opts) => {
+        spawns.push({ cmd, args, opts });
+        return { on() {}, unref() {} };
       };
+      const rOpenWithSpaced = await openLocalFileSafe(spacedPdf, {
+        mode: 'open_with',
+        platform: 'win32',
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rOpenWithSpaced.ok, true);
+      assert.equal(spawns[0].cmd, 'rundll32.exe');
+      assert.equal(spawns[0].args[0], 'shell32.dll,OpenAs_RunDLL');
+      assert.equal(spawns[0].args[1], fs.realpathSync(spacedPdf));
+      assert.equal(spawns[0].opts.shell, false);
+      assert.equal(
+        spawns[0].opts.windowsVerbatimArguments,
+        true,
+        'OpenAs_RunDLL 必须启用 windowsVerbatimArguments 避免空格路径被双引号破坏'
+      );
 
-      const unauth = await postJson('/probe-local-html', { uri: bigHtml }, 'wrong-token');
-      assert.equal(unauth.status, 403, '错误 Token 必须返回 403');
-      const badOrigin = await postJson('/probe-local-html', { uri: bigHtml }, secret, 'https://evil.example.com');
-      assert.equal(badOrigin.status, 403, '非本机白名单 Origin 必须返回 403');
+      const rBundle = await openLocalFileSafe(msixBundle, {
+        mode: 'default',
+        platform: 'win32',
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rBundle.status, 'executable_blocked');
+      const rVb = await openLocalFileSafe(vbScript, {
+        mode: 'default',
+        platform: 'win32',
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(rVb.status, 'opened_as_text');
 
-      const probed = await postJson('/probe-local-html', { uri: bigHtml });
-      assert.equal(probed.status, 200);
-      assert.equal(probed.data.ok, true);
-      assert.equal(probed.data.isHtml, true);
-      assert.equal(probed.data.risky, true);
-      assert.equal(probed.data.backendSource, 'live-http');
-      assert.equal(probed.data.localPath, undefined);
-      assert.equal(probed.data.realPath, undefined);
+      const makeEl = (tag, attrs = {}) => {
+        const a = { ...attrs };
+        const ch = [];
+        const ls = new Map();
+        return {
+          nodeType: 1,
+          tagName: tag.toUpperCase(),
+          children: ch,
+          parentElement: null,
+          style: {},
+          textContent: '',
+          isConnected: true,
+          getAttribute: (k) => (Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null),
+          setAttribute: (k, v) => {
+            a[k] = String(v);
+          },
+          appendChild(c) {
+            c.parentElement = this;
+            ch.push(c);
+            return c;
+          },
+          remove() {
+            if (this.parentElement) {
+              const i = this.parentElement.children.indexOf(this);
+              if (i >= 0) this.parentElement.children.splice(i, 1);
+            }
+            this.isConnected = false;
+          },
+          attachShadow() {
+            const sr = makeEl('shadow-root');
+            this.shadowRoot = sr;
+            return sr;
+          },
+          addEventListener(t, fn) {
+            if (!ls.has(t)) ls.set(t, []);
+            ls.get(t).push(fn);
+          },
+          removeEventListener(t, fn) {
+            const arr = ls.get(t);
+            if (arr) {
+              const i = arr.indexOf(fn);
+              if (i >= 0) arr.splice(i, 1);
+            }
+          },
+          click() {
+            for (const fn of ls.get('click') || [])
+              fn({ target: this, button: 0, preventDefault() {}, stopPropagation() {} });
+          },
+          closest(sel) {
+            const parts = String(sel || '')
+              .split(',')
+              .map((s) => s.trim());
+            let cur = this;
+            while (cur) {
+              for (const p of parts) {
+                const mStarts = p.match(/^(?:([a-z]+))?\[([^=\]]+)\^="([^"]+)"\]$/);
+                if (
+                  mStarts &&
+                  (!mStarts[1] || cur.tagName.toLowerCase() === mStarts[1]) &&
+                  String(cur.getAttribute(mStarts[2]) || '').startsWith(mStarts[3])
+                )
+                  return cur;
+                const mEq = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
+                if (
+                  mEq &&
+                  (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) &&
+                  cur.getAttribute(mEq[2]) === mEq[3]
+                )
+                  return cur;
+                const mHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
+                if (
+                  mHas &&
+                  (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) &&
+                  cur.getAttribute(mHas[2]) != null
+                )
+                  return cur;
+                if (p === cur.tagName.toLowerCase()) return cur;
+              }
+              cur = cur.parentElement;
+            }
+            return null;
+          },
+          querySelectorAll(sel) {
+            const out = [];
+            const walk = (n) => {
+              for (const c of n.children || []) {
+                const hit = sel.split(',').some((part) => {
+                  const p = part.trim();
+                  const mEq = p.match(/^\[([^=\]]+)="([^"]+)"\]$/);
+                  if (mEq) return c.getAttribute(mEq[1]) === mEq[2];
+                  const mHas = p.match(/^\[([^=\]]+)\]$/);
+                  if (mHas) return c.getAttribute(mHas[1]) != null;
+                  return false;
+                });
+                if (hit) out.push(c);
+                walk(c);
+              }
+            };
+            walk(this);
+            return out;
+          },
+          querySelector(sel) {
+            return this.querySelectorAll(sel)[0] || null;
+          }
+        };
+      };
+      const hdr = makeEl('div', { 'data-testid': 'file-preview-header' });
+      const closeBtn = makeEl('button', { title: 'Close' });
+      const pathSpan = makeEl('span', { title: spacedPdf });
+      hdr.appendChild(closeBtn);
+      hdr.appendChild(pathSpan);
+      const extracted = AGContextMenuHub.extractPreviewHeaderTarget(hdr);
+      assert.equal(
+        extracted?.rawUri,
+        spacedPdf,
+        '前置 title="Close" 按钮不得遮蔽后续真实文件路径节点'
+      );
 
-      const blockedBin = await postJson('/open-local-file', { uri: msixBundle, mode: 'default' });
-      assert.equal(blockedBin.status, 200);
-      assert.equal(blockedBin.data.ok, false);
-      assert.equal(blockedBin.data.status, 'executable_blocked');
-      assert.equal(blockedBin.data.targetPath, undefined);
-      assert.equal(blockedBin.data.policy, undefined);
+      const docLs = new Map();
+      const openLog = [];
+      const doc = {
+        head: makeEl('head'),
+        body: makeEl('body'),
+        documentElement: makeEl('html'),
+        createElement: (t) => makeEl(t),
+        getElementById: () => null,
+        querySelectorAll: (sel) => (sel.includes('file-preview-header') ? [hdr] : []),
+        addEventListener(t, fn) {
+          if (!docLs.has(t)) docLs.set(t, []);
+          docLs.get(t).push(fn);
+        },
+        removeEventListener(t, fn) {
+          const arr = docLs.get(t);
+          if (arr) {
+            const i = arr.indexOf(fn);
+            if (i >= 0) arr.splice(i, 1);
+          }
+        }
+      };
+      const hub = AGContextMenuHub.createContextMenuHub({
+        document: doc,
+        window: { addEventListener() {}, removeEventListener() {} },
+        onOpenLocalFile: async (uri, mode) => {
+          openLog.push({ uri, mode });
+          return { ok: true };
+        },
+        onRevealLocalFile: async () => ({ ok: true })
+      });
+      hub.start();
+      const defBtn = hdr.querySelector('[data-testid="ag-fp-open-default"]');
+      assert.ok(defBtn);
+      pathSpan.setAttribute('title', vbScript);
+      defBtn.click();
+      assert.equal(
+        openLog[0]?.uri,
+        vbScript,
+        '点击预览顶栏按钮须实时读取最新文件路径，不得误开旧文件'
+      );
+      hub.dispose();
 
-      const blockedUnc = await postJson('/open-local-file', { uri: '\\\\evil\\share\\a.pdf', mode: 'default' });
-      assert.equal(blockedUnc.status, 200);
-      assert.equal(blockedUnc.data.ok, false);
-      assert.equal(blockedUnc.data.status, 'unc_blocked');
+      const convDiv = makeEl('div', { 'data-testid': 'agent-response' });
+      const htmlA = makeEl('a', { href: `file:///${bigHtml.replace(/\\/g, '/')}` });
+      convDiv.appendChild(htmlA);
+      doc.body.appendChild(convDiv);
+      let probeCalls = 0;
+      const hubGuard = AGContextMenuHub.createContextMenuHub({
+        document: doc,
+        window: { addEventListener() {}, removeEventListener() {} },
+        onOpenLocalFile: async () => ({ ok: true }),
+        onProbeLocalHtml: async () => {
+          probeCalls += 1;
+          return {
+            ok: true,
+            isHtml: true,
+            risky: true,
+            sizeBytes: 700 * 1024,
+            maxLineBytes: 30000
+          };
+        }
+      });
+      hubGuard.start();
+      let ctrlPrevented = false;
+      for (const fn of docLs.get('click') || []) {
+        fn({
+          target: htmlA,
+          button: 0,
+          ctrlKey: true,
+          preventDefault() {
+            ctrlPrevented = true;
+          },
+          stopPropagation() {}
+        });
+      }
+      assert.equal(ctrlPrevented, false, 'Ctrl+Click 修饰键点击不得被 HTML 防卡死保险丝拦截');
+      assert.equal(probeCalls, 0);
+      for (const fn of docLs.get('click') || []) {
+        fn({ target: htmlA, button: 0, preventDefault() {}, stopPropagation() {} });
+      }
+      await new Promise((r) => setTimeout(r, 15));
+      assert.ok(hubGuard.getHtmlGuardHost(), '大体积 HTML 点击须弹出防卡死横幅');
+      for (const fn of docLs.get('keydown') || []) {
+        fn({ key: 'Escape' });
+      }
+      assert.equal(hubGuard.getHtmlGuardHost(), null, '按 Escape 须关闭 HTML 防卡死横幅');
+      hubGuard.dispose();
+
+      const secret = 'test-live-secret-pr1';
+      const allowedOrigin = 'http://127.0.0.1:1';
+      const handler = createLiveRequestHandler({
+        secret,
+        api: { origin: allowedOrigin, origins: [allowedOrigin] },
+        backendSource: 'live-http'
+      });
+      const srv = http.createServer(handler);
+      await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+      const { port } = srv.address();
+      try {
+        const postJson = async (route, bodyObj, token = secret, origin = allowedOrigin) => {
+          const res = await fetch(`http://127.0.0.1:${port}${route}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: origin,
+              'x-ag-context-token': token
+            },
+            body: JSON.stringify(bodyObj)
+          });
+          const text = await res.text();
+          return { status: res.status, data: text ? JSON.parse(text) : null };
+        };
+
+        const unauth = await postJson('/probe-local-html', { uri: bigHtml }, 'wrong-token');
+        assert.equal(unauth.status, 403, '错误 Token 必须返回 403');
+        const badOrigin = await postJson(
+          '/probe-local-html',
+          { uri: bigHtml },
+          secret,
+          'https://evil.example.com'
+        );
+        assert.equal(badOrigin.status, 403, '非本机白名单 Origin 必须返回 403');
+
+        const probed = await postJson('/probe-local-html', { uri: bigHtml });
+        assert.equal(probed.status, 200);
+        assert.equal(probed.data.ok, true);
+        assert.equal(probed.data.isHtml, true);
+        assert.equal(probed.data.risky, true);
+        assert.equal(probed.data.backendSource, 'live-http');
+        assert.equal(probed.data.localPath, undefined);
+        assert.equal(probed.data.realPath, undefined);
+
+        const blockedBin = await postJson('/open-local-file', { uri: msixBundle, mode: 'default' });
+        assert.equal(blockedBin.status, 200);
+        assert.equal(blockedBin.data.ok, false);
+        assert.equal(blockedBin.data.status, 'executable_blocked');
+        assert.equal(blockedBin.data.targetPath, undefined);
+        assert.equal(blockedBin.data.policy, undefined);
+
+        const blockedUnc = await postJson('/open-local-file', {
+          uri: '\\\\evil\\share\\a.pdf',
+          mode: 'default'
+        });
+        assert.equal(blockedUnc.status, 200);
+        assert.equal(blockedUnc.data.ok, false);
+        assert.equal(blockedUnc.data.status, 'unc_blocked');
+      } finally {
+        await new Promise((resolve) => srv.close(() => resolve()));
+      }
     } finally {
-      await new Promise((resolve) => srv.close(() => resolve()));
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
-});
+);
 
 test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、revealLocalFileInManager 阻断 UNC、高危后缀补全、非字符串安全拒绝与 HTML 探针竞态隔离', async () => {
   const {
@@ -1533,7 +2064,11 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
   });
   assert.equal(rParentOpen.ok, false);
   assert.equal(rParentOpen.status, 'unc_blocked');
-  assert.equal(touchedPaths.some((entry) => entry.includes('innocent.html')), false, '父目录 UNC 软链拦截前绝不可访问子文件路径');
+  assert.equal(
+    touchedPaths.some((entry) => entry.includes('innocent.html')),
+    false,
+    '父目录 UNC 软链拦截前绝不可访问子文件路径'
+  );
 
   const rParentProbe = probeLocalHtmlRisk('C:\\work\\linked_dir\\innocent.html', {
     platform: 'win32',
@@ -1545,7 +2080,9 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
   const rParentReveal = revealLocalFileInManager('C:\\work\\linked_dir\\innocent.html', {
     platform: 'win32',
     fs: parentUncFs,
-    spawnProcess: () => { throw new Error('must not spawn for UNC symlink'); }
+    spawnProcess: () => {
+      throw new Error('must not spawn for UNC symlink');
+    }
   });
   assert.equal(rParentReveal.ok, false);
   assert.equal(rParentReveal.status, 'unc_blocked');
@@ -1567,7 +2104,10 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
     mode: 'default',
     platform: 'win32',
     fs: localJunctionFs,
-    spawnProcess: (cmd, args, opts) => { localJuncSpawns.push({ cmd, args, opts }); return { on() {}, unref() {} }; }
+    spawnProcess: (cmd, args, opts) => {
+      localJuncSpawns.push({ cmd, args, opts });
+      return { on() {}, unref() {} };
+    }
   });
   assert.equal(rLocalJunc.ok, true);
   assert.equal(rLocalJunc.status, 'file_opened');
@@ -1576,13 +2116,23 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
   let revealStatHit = false;
   let revealSpawnHit = false;
   const revealGuardFs = {
-    statSync: () => { revealStatHit = true; return { isDirectory: () => false }; }
+    statSync: () => {
+      revealStatHit = true;
+      return { isDirectory: () => false };
+    }
   };
-  for (const badUnc of ['\\\\attacker.local\\share\\doc.pdf', 'file://attacker.local/share/doc.pdf', 'file:\\\\attacker.local\\share\\doc.pdf']) {
+  for (const badUnc of [
+    '\\\\attacker.local\\share\\doc.pdf',
+    'file://attacker.local/share/doc.pdf',
+    'file:\\\\attacker.local\\share\\doc.pdf'
+  ]) {
     const r = revealLocalFileInManager(badUnc, {
       platform: 'win32',
       fs: revealGuardFs,
-      spawnProcess: () => { revealSpawnHit = true; return { on() {}, unref() {} }; }
+      spawnProcess: () => {
+        revealSpawnHit = true;
+        return { on() {}, unref() {} };
+      }
     });
     assert.equal(r.ok, false, `reveal 必须阻断 UNC: ${badUnc}`);
     assert.equal(r.status, 'unc_blocked');
@@ -1595,15 +2145,42 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
     statSync: () => ({ isDirectory: () => false, mode: 0o644 }),
     realpathSync: (p) => p
   };
-  for (const binFile of ['patch.msu', 'transform.mst', 'net.library-ms', 'q.searchConnector-ms', 'q.search-ms', 'pin.website', 'app.pyz', 'app.pyzw', 'auto.scpt', 'auto.scptd']) {
+  for (const binFile of [
+    'patch.msu',
+    'transform.mst',
+    'net.library-ms',
+    'q.searchConnector-ms',
+    'q.search-ms',
+    'pin.website',
+    'app.pyz',
+    'app.pyzw',
+    'auto.scpt',
+    'auto.scptd'
+  ]) {
     const full = `C:\\tmp\\${binFile}`;
-    assert.equal(classifyLocalFileOpenPolicy(full, fakeNormalFs, { platform: 'win32' }).tier, 'blocked_binary', `后端应阻断 ${binFile}`);
-    assert.equal(AGContextMenuHub.classifyLocalFilePathClient(full).tier, 'blocked_binary', `前端应阻断 ${binFile}`);
+    assert.equal(
+      classifyLocalFileOpenPolicy(full, fakeNormalFs, { platform: 'win32' }).tier,
+      'blocked_binary',
+      `后端应阻断 ${binFile}`
+    );
+    assert.equal(
+      AGContextMenuHub.classifyLocalFilePathClient(full).tier,
+      'blocked_binary',
+      `前端应阻断 ${binFile}`
+    );
   }
   for (const scriptFile of ['evil.sct', 'evil.wsc', 'macro.vba', 'launch.tool']) {
     const full = `C:\\tmp\\${scriptFile}`;
-    assert.equal(classifyLocalFileOpenPolicy(full, fakeNormalFs, { platform: 'win32' }).tier, 'script_as_text', `后端应纯文本降级 ${scriptFile}`);
-    assert.equal(AGContextMenuHub.classifyLocalFilePathClient(full).tier, 'script_as_text', `前端应纯文本降级 ${scriptFile}`);
+    assert.equal(
+      classifyLocalFileOpenPolicy(full, fakeNormalFs, { platform: 'win32' }).tier,
+      'script_as_text',
+      `后端应纯文本降级 ${scriptFile}`
+    );
+    assert.equal(
+      AGContextMenuHub.classifyLocalFilePathClient(full).tier,
+      'script_as_text',
+      `前端应纯文本降级 ${scriptFile}`
+    );
   }
 
   const nullProto = Object.create(null);
@@ -1611,10 +2188,16 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
   assert.equal(parseLocalFileTarget(nullProto).ok, false);
   assert.equal(revealLocalFileInManager(nullProto).ok, false);
   assert.equal((await openLocalFileSafe(nullProto)).ok, false);
-  assert.equal((await openLocalFileSafe('C:\\tmp\\a.pdf', { mode: nullProto })).status, 'invalid_mode');
+  assert.equal(
+    (await openLocalFileSafe('C:\\tmp\\a.pdf', { mode: nullProto })).status,
+    'invalid_mode'
+  );
   assert.equal(probeLocalHtmlRisk(nullProto).ok, false);
   assert.equal(typeof AGContextMenuHub.getMenuCopy('toString'), 'object');
-  assert.equal(AGContextMenuHub.getMenuCopy('toString').copyFilePath, AGContextMenuHub.CONTEXT_MENU_I18N.en.copyFilePath);
+  assert.equal(
+    AGContextMenuHub.getMenuCopy('toString').copyFilePath,
+    AGContextMenuHub.CONTEXT_MENU_I18N.en.copyFilePath
+  );
 
   const docListeners = new Map();
   const makeEl = (tag, initialAttrs = {}) => {
@@ -1632,8 +2215,14 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
       parentElement: null,
       isConnected: true,
       getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
-      setAttribute: (k, v) => { attrs[k] = String(v); },
-      appendChild(c) { c.parentElement = this; ch.push(c); return c; },
+      setAttribute: (k, v) => {
+        attrs[k] = String(v);
+      },
+      appendChild(c) {
+        c.parentElement = this;
+        ch.push(c);
+        return c;
+      },
       remove() {
         if (this.parentElement) {
           const i = this.parentElement.children.indexOf(this);
@@ -1642,15 +2231,36 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
         this.parentElement = null;
         this.isConnected = false;
       },
-      attachShadow() { const sr = makeEl('shadow-root'); sr.parentElement = this; this.shadowRoot = sr; return sr; },
-      addEventListener(t, fn) { if (!ls.has(t)) ls.set(t, []); ls.get(t).push(fn); },
-      removeEventListener(t, fn) { const arr = ls.get(t); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } },
+      attachShadow() {
+        const sr = makeEl('shadow-root');
+        sr.parentElement = this;
+        this.shadowRoot = sr;
+        return sr;
+      },
+      addEventListener(t, fn) {
+        if (!ls.has(t)) ls.set(t, []);
+        ls.get(t).push(fn);
+      },
+      removeEventListener(t, fn) {
+        const arr = ls.get(t);
+        if (arr) {
+          const i = arr.indexOf(fn);
+          if (i >= 0) arr.splice(i, 1);
+        }
+      },
       click() {
         let prevented = false;
-        const ev = { target: this, button: 0, preventDefault() { prevented = true; }, stopPropagation() {} };
-        for (const fn of (docListeners.get('click') || [])) fn(ev);
+        const ev = {
+          target: this,
+          button: 0,
+          preventDefault() {
+            prevented = true;
+          },
+          stopPropagation() {}
+        };
+        for (const fn of docListeners.get('click') || []) fn(ev);
         if (!prevented) {
-          for (const fn of (ls.get('click') || [])) fn(ev);
+          for (const fn of ls.get('click') || []) fn(ev);
         }
       },
       closest(sel) {
@@ -1659,19 +2269,38 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
         while (cur) {
           for (const p of parts) {
             const mStarts = p.match(/^(?:([a-z]+))?\[([^=\]]+)\^="([^"]+)"\]$/);
-            if (mStarts && (!mStarts[1] || cur.tagName.toLowerCase() === mStarts[1]) && String(cur.getAttribute(mStarts[2]) || '').startsWith(mStarts[3])) return cur;
+            if (
+              mStarts &&
+              (!mStarts[1] || cur.tagName.toLowerCase() === mStarts[1]) &&
+              String(cur.getAttribute(mStarts[2]) || '').startsWith(mStarts[3])
+            )
+              return cur;
             const mEq = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
-            if (mEq && (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) && cur.getAttribute(mEq[2]) === mEq[3]) return cur;
+            if (
+              mEq &&
+              (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) &&
+              cur.getAttribute(mEq[2]) === mEq[3]
+            )
+              return cur;
             const mHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
-            if (mHas && (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) && cur.getAttribute(mHas[2]) != null) return cur;
+            if (
+              mHas &&
+              (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) &&
+              cur.getAttribute(mHas[2]) != null
+            )
+              return cur;
             if (p === cur.tagName.toLowerCase()) return cur;
           }
           cur = cur.parentElement;
         }
         return null;
       },
-      querySelectorAll() { return []; },
-      querySelector() { return null; }
+      querySelectorAll() {
+        return [];
+      },
+      querySelector() {
+        return null;
+      }
     };
   };
   const body = makeEl('body');
@@ -1679,7 +2308,9 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
   const slowHuge = makeEl('a', { href: 'file:///C:/tmp/slow-huge.html' });
   const fastSmall = makeEl('a', { href: 'file:///C:/tmp/fast-small.html' });
   let fastSmallOpened = 0;
-  fastSmall.addEventListener('click', () => { fastSmallOpened += 1; });
+  fastSmall.addEventListener('click', () => {
+    fastSmallOpened += 1;
+  });
   conv.appendChild(slowHuge);
   conv.appendChild(fastSmall);
   body.appendChild(conv);
@@ -1690,8 +2321,17 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
     createElement: (t) => makeEl(t),
     getElementById: () => null,
     querySelectorAll: () => [],
-    addEventListener(t, fn) { if (!docListeners.has(t)) docListeners.set(t, []); docListeners.get(t).push(fn); },
-    removeEventListener(t, fn) { const arr = docListeners.get(t); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } }
+    addEventListener(t, fn) {
+      if (!docListeners.has(t)) docListeners.set(t, []);
+      docListeners.get(t).push(fn);
+    },
+    removeEventListener(t, fn) {
+      const arr = docListeners.get(t);
+      if (arr) {
+        const i = arr.indexOf(fn);
+        if (i >= 0) arr.splice(i, 1);
+      }
+    }
   };
   let resolveSlowProbe = null;
   const hubRace = AGContextMenuHub.createContextMenuHub({
@@ -1700,9 +2340,17 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
     onOpenLocalFile: async () => ({ ok: true }),
     onProbeLocalHtml: (uri) => {
       if (uri.includes('slow-huge.html')) {
-        return new Promise((resolve) => { resolveSlowProbe = resolve; });
+        return new Promise((resolve) => {
+          resolveSlowProbe = resolve;
+        });
       }
-      return Promise.resolve({ ok: true, isHtml: true, risky: false, sizeBytes: 512, maxLineBytes: 80 });
+      return Promise.resolve({
+        ok: true,
+        isHtml: true,
+        risky: false,
+        sizeBytes: 512,
+        maxLineBytes: 80
+      });
     }
   });
   try {
@@ -1712,9 +2360,19 @@ test('12. 深度安全与竞态加固：父目录 UNC 软链零 SMB 拦截、rev
     await new Promise((r) => setTimeout(r, 15));
     assert.equal(fastSmallOpened, 1, '后点击的小体积 HTML 应正常打开');
     assert.equal(typeof resolveSlowProbe, 'function');
-    resolveSlowProbe({ ok: true, isHtml: true, risky: true, sizeBytes: 900 * 1024, maxLineBytes: 40000 });
+    resolveSlowProbe({
+      ok: true,
+      isHtml: true,
+      risky: true,
+      sizeBytes: 900 * 1024,
+      maxLineBytes: 40000
+    });
     await new Promise((r) => setTimeout(r, 15));
-    assert.equal(hubRace.getHtmlGuardHost(), null, '过期的异步 HTML 探针结果不得延迟弹出防卡死横幅');
+    assert.equal(
+      hubRace.getHtmlGuardHost(),
+      null,
+      '过期的异步 HTML 探针结果不得延迟弹出防卡死横幅'
+    );
   } finally {
     hubRace.dispose();
   }
@@ -1725,7 +2383,11 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
 
   const runtimeA = fs.readFileSync(path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'));
   const runtimeB = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'));
-  assert.equal(Buffer.compare(runtimeA, runtimeB), 0, 'i18n/i18n-runtime.js 必须与 src/i18n/i18n-runtime.js 字节完全一致');
+  assert.equal(
+    Buffer.compare(runtimeA, runtimeB),
+    0,
+    'i18n/i18n-runtime.js 必须与 src/i18n/i18n-runtime.js 字节完全一致'
+  );
 
   const docListeners = new Map();
   const winListeners = new Map();
@@ -1733,7 +2395,11 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
     const attrs = { ...initialAttrs };
     const ls = new Map();
     const ch = [];
-    const classes = new Set(String(attrs.class || '').split(/\s+/).filter(Boolean));
+    const classes = new Set(
+      String(attrs.class || '')
+        .split(/\s+/)
+        .filter(Boolean)
+    );
     const el = {
       nodeType: 1,
       tagName: String(tag || 'div').toUpperCase(),
@@ -1748,8 +2414,16 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
         remove: (...cs) => cs.forEach((c) => classes.delete(c)),
         contains: (c) => classes.has(c)
       },
-      get className() { return Array.from(classes).join(' '); },
-      set className(v) { classes.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c)); },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
+      set className(v) {
+        classes.clear();
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
+      },
       set innerHTML(v) {
         this._innerHTML = String(v || '');
         ch.length = 0;
@@ -1759,11 +2433,30 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
           ch.push(lbl);
         }
       },
-      get innerHTML() { return this._innerHTML || ''; },
-      getAttribute: (k) => (k === 'id' ? (el.id || null) : (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null)),
-      setAttribute: (k, v) => { attrs[k] = String(v); if (k === 'id') el.id = String(v); if (k === 'class') el.className = String(v); },
-      removeAttribute: (k) => { delete attrs[k]; if (k === 'id') el.id = ''; },
-      appendChild(c) { c.parentElement = el; c.isConnected = true; ch.push(c); return c; },
+      get innerHTML() {
+        return this._innerHTML || '';
+      },
+      getAttribute: (k) =>
+        k === 'id'
+          ? el.id || null
+          : Object.prototype.hasOwnProperty.call(attrs, k)
+            ? attrs[k]
+            : null,
+      setAttribute: (k, v) => {
+        attrs[k] = String(v);
+        if (k === 'id') el.id = String(v);
+        if (k === 'class') el.className = String(v);
+      },
+      removeAttribute: (k) => {
+        delete attrs[k];
+        if (k === 'id') el.id = '';
+      },
+      appendChild(c) {
+        c.parentElement = el;
+        c.isConnected = true;
+        ch.push(c);
+        return c;
+      },
       remove() {
         if (el.parentElement) {
           const i = el.parentElement.children.indexOf(el);
@@ -1772,24 +2465,61 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
         el.parentElement = null;
         el.isConnected = false;
       },
-      attachShadow() { const sr = makeEl('shadow-root'); sr.parentElement = el; el.shadowRoot = sr; return sr; },
-      addEventListener(t, fn) { if (!ls.has(t)) ls.set(t, []); ls.get(t).push(fn); },
-      removeEventListener(t, fn) { const arr = ls.get(t); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } },
+      attachShadow() {
+        const sr = makeEl('shadow-root');
+        sr.parentElement = el;
+        el.shadowRoot = sr;
+        return sr;
+      },
+      addEventListener(t, fn) {
+        if (!ls.has(t)) ls.set(t, []);
+        ls.get(t).push(fn);
+      },
+      removeEventListener(t, fn) {
+        const arr = ls.get(t);
+        if (arr) {
+          const i = arr.indexOf(fn);
+          if (i >= 0) arr.splice(i, 1);
+        }
+      },
       closest(sel) {
-        const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         let cur = el;
         while (cur) {
           for (const p of parts) {
             if (p.startsWith('#') && cur.id === p.slice(1)) return cur;
             if (p.startsWith('.') && cur.classList?.contains?.(p.slice(1))) return cur;
             const mStarts = p.match(/^(?:([a-z]+))?\[([^=\]]+)\^="([^"]+)"\]$/);
-            if (mStarts && (!mStarts[1] || cur.tagName.toLowerCase() === mStarts[1]) && String(cur.getAttribute(mStarts[2]) || '').startsWith(mStarts[3])) return cur;
+            if (
+              mStarts &&
+              (!mStarts[1] || cur.tagName.toLowerCase() === mStarts[1]) &&
+              String(cur.getAttribute(mStarts[2]) || '').startsWith(mStarts[3])
+            )
+              return cur;
             const mSub = p.match(/^(?:([a-z]+))?\[([^=\]]+)\*="([^"]+)"\]$/);
-            if (mSub && (!mSub[1] || cur.tagName.toLowerCase() === mSub[1]) && String(cur.getAttribute(mSub[2]) || '').includes(mSub[3])) return cur;
+            if (
+              mSub &&
+              (!mSub[1] || cur.tagName.toLowerCase() === mSub[1]) &&
+              String(cur.getAttribute(mSub[2]) || '').includes(mSub[3])
+            )
+              return cur;
             const mEq = p.match(/^(?:([a-z]+))?\[([^=\]]+)="([^"]+)"\]$/);
-            if (mEq && (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) && cur.getAttribute(mEq[2]) === mEq[3]) return cur;
+            if (
+              mEq &&
+              (!mEq[1] || cur.tagName.toLowerCase() === mEq[1]) &&
+              cur.getAttribute(mEq[2]) === mEq[3]
+            )
+              return cur;
             const mHas = p.match(/^(?:([a-z]+))?\[([^=\]]+)\]$/);
-            if (mHas && (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) && cur.getAttribute(mHas[2]) != null) return cur;
+            if (
+              mHas &&
+              (!mHas[1] || cur.tagName.toLowerCase() === mHas[1]) &&
+              cur.getAttribute(mHas[2]) != null
+            )
+              return cur;
             if (p === cur.tagName.toLowerCase()) return cur;
           }
           cur = cur.parentElement;
@@ -1799,7 +2529,7 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
       querySelectorAll(sel) {
         const out = [];
         const walk = (n) => {
-          for (const c of (n.children || [])) {
+          for (const c of n.children || []) {
             if (c.closest && c.closest(sel) === c) out.push(c);
             walk(c);
           }
@@ -1807,7 +2537,9 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
         walk(el);
         return out;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; }
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      }
     };
     return el;
   };
@@ -1821,20 +2553,41 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
     createElement: (t) => makeEl(t),
     getElementById: (id) => [...head.children, ...body.children].find((n) => n.id === id) || null,
     querySelectorAll: (sel) => body.querySelectorAll(sel),
-    addEventListener(t, fn) { if (!docListeners.has(t)) docListeners.set(t, []); docListeners.get(t).push(fn); },
-    removeEventListener(t, fn) { const arr = docListeners.get(t); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } }
+    addEventListener(t, fn) {
+      if (!docListeners.has(t)) docListeners.set(t, []);
+      docListeners.get(t).push(fn);
+    },
+    removeEventListener(t, fn) {
+      const arr = docListeners.get(t);
+      if (arr) {
+        const i = arr.indexOf(fn);
+        if (i >= 0) arr.splice(i, 1);
+      }
+    }
   };
   const win = {
     innerWidth: 1280,
     innerHeight: 800,
-    addEventListener(t, fn) { if (!winListeners.has(t)) winListeners.set(t, []); winListeners.get(t).push(fn); },
-    removeEventListener(t, fn) { const arr = winListeners.get(t); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } },
-    dispatchEvent(ev) { for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev); }
+    addEventListener(t, fn) {
+      if (!winListeners.has(t)) winListeners.set(t, []);
+      winListeners.get(t).push(fn);
+    },
+    removeEventListener(t, fn) {
+      const arr = winListeners.get(t);
+      if (arr) {
+        const i = arr.indexOf(fn);
+        if (i >= 0) arr.splice(i, 1);
+      }
+    },
+    dispatchEvent(ev) {
+      for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+    }
   };
 
   const fileTree = makeEl('div', { 'data-testid': 'workspace-file-tree' });
   const treeLink = makeEl('a', { href: 'file:///C:/repo/src/app.js' });
-  const treePlain = makeEl('span'); treePlain.textContent = 'C:\\repo\\src\\plain.js';
+  const treePlain = makeEl('span');
+  treePlain.textContent = 'C:\\repo\\src\\plain.js';
   const treeWeb = makeEl('a', { href: 'https://example.com/docs' });
   const treeImg = makeEl('img', { src: 'file:///C:/repo/pic.png' });
   const treePre = makeEl('pre');
@@ -1854,7 +2607,10 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
   const artifactLink = makeEl('span', { 'data-local-path': 'C:\\repo\\plan.html' });
   artifactBox.appendChild(artifactLink);
 
-  const insightsPage = makeEl('div', { id: 'ag-context-insights-page', 'data-ag-ws-owned': 'true' });
+  const insightsPage = makeEl('div', {
+    id: 'ag-context-insights-page',
+    'data-ag-ws-owned': 'true'
+  });
   const insightsLink = makeEl('a', { href: 'file:///C:/repo/stats.json' });
   const insightsWeb = makeEl('a', { href: 'https://github.com/org/repo' });
   insightsPage.appendChild(insightsLink);
@@ -1865,7 +2621,10 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
   const fspLink = makeEl('span', { 'data-uri': 'file:///C:/repo/transcript.md' });
   fspRoot.appendChild(fspLink);
 
-  const previewHdr = makeEl('div', { 'data-testid': 'file-preview-header', 'data-file-path': 'C:\\repo\\preview.md' });
+  const previewHdr = makeEl('div', {
+    'data-testid': 'file-preview-header',
+    'data-file-path': 'C:\\repo\\preview.md'
+  });
   const conv = makeEl('div', { 'data-testid': 'agent-response' });
   const hugeHtml = makeEl('a', { href: 'file:///C:/repo/huge.html' });
   conv.appendChild(hugeHtml);
@@ -1881,20 +2640,57 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
   for (const attr of ['data-file-path', 'data-local-path']) {
     const htmlItem = makeEl('div', { [attr]: '/workspace/report.html' });
     fileTree.appendChild(htmlItem);
-    assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(htmlItem)?.rawUri, '/workspace/report.html');
-    assert.equal(AGContextMenuHub.extractLocalFileClickTarget(htmlItem)?.rawUri, '/workspace/report.html');
+    assert.equal(
+      AGContextMenuHub.extractLocalFileTargetFromEvent(htmlItem)?.rawUri,
+      '/workspace/report.html'
+    );
+    assert.equal(
+      AGContextMenuHub.extractLocalFileClickTarget(htmlItem)?.rawUri,
+      '/workspace/report.html'
+    );
   }
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(treeLink)?.rawUri, 'file:///C:/repo/src/app.js');
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(listLink)?.rawUri, 'C:\\repo\\README.md');
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(artifactLink)?.rawUri, 'C:\\repo\\plan.html');
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(insightsLink)?.rawUri, 'file:///C:/repo/stats.json');
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(fspLink)?.rawUri, 'file:///C:/repo/transcript.md');
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(treeLink)?.rawUri,
+    'file:///C:/repo/src/app.js'
+  );
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(listLink)?.rawUri,
+    'C:\\repo\\README.md'
+  );
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(artifactLink)?.rawUri,
+    'C:\\repo\\plan.html'
+  );
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(insightsLink)?.rawUri,
+    'file:///C:/repo/stats.json'
+  );
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(fspLink)?.rawUri,
+    'file:///C:/repo/transcript.md'
+  );
 
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(treePlain), null, '文件树纯文本不得拦截');
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(treeWeb), null, '普通网页链接不得拦截');
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(treePlain),
+    null,
+    '文件树纯文本不得拦截'
+  );
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(treeWeb),
+    null,
+    '普通网页链接不得拦截'
+  );
   assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(treeImg), null, '图片元素不得拦截');
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(treeCodeLink), null, '围栏代码块 <pre> 内链接不得拦截');
-  assert.equal(AGContextMenuHub.extractLocalFileTargetFromEvent(insightsWeb), null, '插件视图内普通网页链接不得拦截');
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(treeCodeLink),
+    null,
+    '围栏代码块 <pre> 内链接不得拦截'
+  );
+  assert.equal(
+    AGContextMenuHub.extractLocalFileTargetFromEvent(insightsWeb),
+    null,
+    '插件视图内普通网页链接不得拦截'
+  );
 
   const syncedNodes = [];
   const markedNodes = [];
@@ -1909,20 +2705,24 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
 
   let hub = null;
   let resolvePendingProbe = null;
-  const createHub = () => AGContextMenuHub.createContextMenuHub({
-    document: doc,
-    window: win,
-    platform: 'win32',
-    lang: 'zh-CN',
-    getTheme: () => activeTone,
-    syncThemeTarget: (node) => {
-      syncedNodes.push(node);
-      node.setAttribute?.('data-panel-tone', activeTone);
-    },
-    onOpenLocalFile: async () => ({ ok: true }),
-    onRevealLocalFile: async () => ({ ok: true }),
-    onProbeLocalHtml: () => new Promise((resolve) => { resolvePendingProbe = resolve; })
-  });
+  const createHub = () =>
+    AGContextMenuHub.createContextMenuHub({
+      document: doc,
+      window: win,
+      platform: 'win32',
+      lang: 'zh-CN',
+      getTheme: () => activeTone,
+      syncThemeTarget: (node) => {
+        syncedNodes.push(node);
+        node.setAttribute?.('data-panel-tone', activeTone);
+      },
+      onOpenLocalFile: async () => ({ ok: true }),
+      onRevealLocalFile: async () => ({ ok: true }),
+      onProbeLocalHtml: () =>
+        new Promise((resolve) => {
+          resolvePendingProbe = resolve;
+        })
+    });
 
   const gate = createPluginToggleGate({ initialEnabled: true });
   gate.register('context-menu-hub', {
@@ -1948,30 +2748,47 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
     assert.ok(markedNodes.includes(fpBar));
     assert.equal(fpBar.getAttribute('data-panel-tone'), 'dark');
     const fpStyle = doc.getElementById('ag-file-preview-actions-style');
-    assert.ok(fpStyle && fpStyle.textContent.includes('var(--ag-custom-panel-bg, var(--ag-host-card, var(--ag-host-bg,'));
+    assert.ok(
+      fpStyle &&
+        fpStyle.textContent.includes(
+          'var(--ag-custom-panel-bg, var(--ag-host-card, var(--ag-host-bg,'
+        )
+    );
     assert.ok(fpStyle.textContent.includes('var(--ag-host-accent,'));
     assert.ok(fpStyle.textContent.includes('[data-panel-tone="light"]'));
 
-    for (const [scope, attr] of [[fspRoot, 'data-fsp-pv-path'], [insightsPage, 'data-ag-file-path']]) {
+    for (const [scope, attr] of [
+      [fspRoot, 'data-fsp-pv-path'],
+      [insightsPage, 'data-ag-file-path']
+    ]) {
       const localBtn = makeEl('button', { [attr]: '/workspace/page.html' });
       scope.appendChild(localBtn);
-      for (const fn of (docListeners.get('click') || [])) {
-        fn({ target: shadowHost, button: 0, isTrusted: true,
+      for (const fn of docListeners.get('click') || []) {
+        fn({
+          target: shadowHost,
+          button: 0,
+          isTrusted: true,
           composedPath: () => [localBtn, scope, shadowHost, body],
-          preventDefault() { assert.fail('插件的展开、定位、跳转不应由 HTML 守卫接管'); },
-          stopPropagation() { assert.fail('应保留原始点击'); }
+          preventDefault() {
+            assert.fail('插件的展开、定位、跳转不应由 HTML 守卫接管');
+          },
+          stopPropagation() {
+            assert.fail('应保留原始点击');
+          }
         });
       }
       assert.equal(resolvePendingProbe, null);
     }
     let fspPrevented = false;
-    for (const fn of (docListeners.get('contextmenu') || [])) {
+    for (const fn of docListeners.get('contextmenu') || []) {
       fn({
         target: shadowHost,
         composedPath: () => [fspLink, fspRoot, shadowHost, body],
         clientX: 120,
         clientY: 140,
-        preventDefault() { fspPrevented = true; },
+        preventDefault() {
+          fspPrevented = true;
+        },
         stopPropagation() {}
       });
     }
@@ -2000,20 +2817,37 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
     assert.equal(fpBar.getAttribute('data-panel-tone'), 'light');
 
     hub.setConfig({ fileLinkContextMenuEnabled: false });
-    assert.equal(hub.isMenuOpen(), false, '关闭 fileLinkContextMenuEnabled 须关闭已打开的文件右键菜单');
-    assert.equal(previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'), null, '关闭 fileLinkContextMenuEnabled 须移除预览顶栏按钮');
+    assert.equal(
+      hub.isMenuOpen(),
+      false,
+      '关闭 fileLinkContextMenuEnabled 须关闭已打开的文件右键菜单'
+    );
+    assert.equal(
+      previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'),
+      null,
+      '关闭 fileLinkContextMenuEnabled 须移除预览顶栏按钮'
+    );
     hub.setConfig({ fileLinkContextMenuEnabled: true });
-    assert.ok(previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'), '重新开启 fileLinkContextMenuEnabled 须恢复预览顶栏按钮');
+    assert.ok(
+      previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'),
+      '重新开启 fileLinkContextMenuEnabled 须恢复预览顶栏按钮'
+    );
 
-    for (const fn of (docListeners.get('click') || [])) {
+    for (const fn of docListeners.get('click') || []) {
       fn({ target: hugeHtml, button: 0, preventDefault() {}, stopPropagation() {} });
     }
-    resolvePendingProbe({ ok: true, isHtml: true, risky: true, sizeBytes: 800 * 1024, maxLineBytes: 40000 });
+    resolvePendingProbe({
+      ok: true,
+      isHtml: true,
+      risky: true,
+      sizeBytes: 800 * 1024,
+      maxLineBytes: 40000
+    });
     await new Promise((r) => setTimeout(r, 15));
     assert.ok(hub.getHtmlGuardHost(), 'HTML 防卡死横幅须已弹出');
     assert.equal(hub.getHtmlGuardHost().getAttribute('data-panel-tone'), 'light');
 
-    for (const fn of (docListeners.get('click') || [])) {
+    for (const fn of docListeners.get('click') || []) {
       fn({ target: hugeHtml, button: 0, preventDefault() {}, stopPropagation() {} });
     }
     const staleResolve = resolvePendingProbe;
@@ -2022,21 +2856,52 @@ test('13. 现有系统集成：#350 宿主主题色板继承与事件清理、�
     gate2.register('context-menu-hub', {
       order: 30,
       initialMounted: true,
-      mount: () => { hub = createHub(); hub.start(); },
-      dispose: () => { hub?.dispose?.(); hub = null; }
+      mount: () => {
+        hub = createHub();
+        hub.start();
+      },
+      dispose: () => {
+        hub?.dispose?.();
+        hub = null;
+      }
     });
     gate2.suspendAll('test-suspend');
-    assert.equal(doc.getElementById('ag-html-guard-banner-host'), null, 'suspendAll 后须移除 HTML 防卡死横幅');
-    assert.equal(previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'), null, 'suspendAll 后须移除 .ag-fp-actions');
-    assert.equal((winListeners.get('ag-host-theme-palette-change') || []).length, 0, 'dispose 后须清理 ag-host-theme-palette-change 监听');
-    assert.equal((winListeners.get('ag-host-theme-config-updated') || []).length, 0, 'dispose 后须清理 ag-host-theme-config-updated 监听');
+    assert.equal(
+      doc.getElementById('ag-html-guard-banner-host'),
+      null,
+      'suspendAll 后须移除 HTML 防卡死横幅'
+    );
+    assert.equal(
+      previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'),
+      null,
+      'suspendAll 后须移除 .ag-fp-actions'
+    );
+    assert.equal(
+      (winListeners.get('ag-host-theme-palette-change') || []).length,
+      0,
+      'dispose 后须清理 ag-host-theme-palette-change 监听'
+    );
+    assert.equal(
+      (winListeners.get('ag-host-theme-config-updated') || []).length,
+      0,
+      'dispose 后须清理 ag-host-theme-config-updated 监听'
+    );
 
-    staleResolve({ ok: true, isHtml: true, risky: true, sizeBytes: 900 * 1024, maxLineBytes: 50000 });
+    staleResolve({
+      ok: true,
+      isHtml: true,
+      risky: true,
+      sizeBytes: 900 * 1024,
+      maxLineBytes: 50000
+    });
     await new Promise((r) => setTimeout(r, 15));
     assert.equal(doc.getElementById('ag-html-guard-banner-host'), null);
 
     gate2.resumeAll('test-resume');
-    assert.ok(previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'), 'resumeAll 后须恢复 .ag-fp-actions');
+    assert.ok(
+      previewHdr.querySelector('[data-testid="ag-file-preview-actions"]'),
+      'resumeAll 后须恢复 .ag-fp-actions'
+    );
     gate2.suspendAll('cleanup');
   } finally {
     hub?.dispose?.();
@@ -2049,11 +2914,14 @@ test('14. 真实 Chromium：跨明暗自定义 panelBg 高对比度配对（杜�
   const { execFileSync } = require('node:child_process');
   const { pathToFileURL } = require('node:url');
   const browser = [
-    process.env.AG_CM_TEST_BROWSER, process.env.AG_TEST_BROWSER_PATH,
+    process.env.AG_CM_TEST_BROWSER,
+    process.env.AG_TEST_BROWSER_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
   ].find((file) => file && fs.existsSync(file));
   if (!browser) {
     t.skip('未找到可用 Chromium/Edge 浏览器，跳过真实渲染对比度与 Shadow Host 验证');
@@ -2062,8 +2930,12 @@ test('14. 真实 Chromium：跨明暗自定义 panelBg 高对比度配对（杜�
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cm-contrast-'));
   try {
     const file = path.join(tmp, 'contrast.html');
-    const cmUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/context-menu-hub.js')).href;
-    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">
+    const cmUrl = pathToFileURL(
+      path.resolve(__dirname, '../src/renderer/context-menu-hub.js')
+    ).href;
+    fs.writeFileSync(
+      file,
+      `<!doctype html><meta charset="utf-8">
       <div data-testid="conversation-view"><a id="f1" href="file:///C:/repo/demo.html">demo.html</a></div>
       <div data-testid="file-preview-header" data-file-path="C:\\\\repo\\\\demo.md"></div>
       <div id="ag-context-insights-page"></div>
@@ -2169,252 +3041,418 @@ test('14. 真实 Chromium：跨明暗自定义 panelBg 高对比度配对（杜�
           hub.dispose();
           document.body.textContent = 'PASS';
         })().catch((e) => { document.body.textContent = e.stack || String(e); });
-      </script>`);
-    const dom = execFileSync(browser, [
-      '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-      '--user-data-dir=' + path.join(tmp, 'prof'), '--virtual-time-budget=1500',
-      '--dump-dom', pathToFileURL(file).href
-    ], { encoding: 'utf8', timeout: 20000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    assert.equal(dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim().slice(0, 500), 'PASS');
+      </script>`
+    );
+    const dom = execFileSync(
+      browser,
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--disable-gpu',
+        '--no-proxy-server',
+        '--user-data-dir=' + path.join(tmp, 'prof'),
+        '--virtual-time-budget=1500',
+        '--dump-dom',
+        pathToFileURL(file).href
+      ],
+      { encoding: 'utf8', timeout: 20000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+    assert.equal(
+      dom
+        .match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]
+        ?.trim()
+        .slice(0, 500),
+      'PASS'
+    );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8 });
   }
 });
 
-test('15. 全插件 6 处本地文件入口功能一致性：openContextInventoryItemById、三端桥接、FSP/精简查看器打开、文件雷达 Shadow DOM composedPath 穿透', { skip: WIN32_ONLY_FS_SKIP }, async () => {
-  const fs = require('node:fs');
-  const os = require('node:os');
-  const path = require('node:path');
-  const http = require('node:http');
-  const vm = require('node:vm');
-  const { execFileSync } = require('node:child_process');
-  const { pathToFileURL } = require('node:url');
+test(
+  '15. 全插件 6 处本地文件入口功能一致性：openContextInventoryItemById、三端桥接、FSP/精简查看器打开、文件雷达 Shadow DOM composedPath 穿透',
+  { skip: WIN32_ONLY_FS_SKIP },
+  async () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const http = require('node:http');
+    const vm = require('node:vm');
+    const { execFileSync } = require('node:child_process');
+    const { pathToFileURL } = require('node:url');
 
-  const collector = require('../lib/meter-collector');
-  const meterMain = require('../lib/meter-main');
-  const { createLiveRequestHandler, ALLOWED_ROUTES, LIVE_CAPABILITIES } = require('../lib/live-host');
-  const { createIdeBridge, IDE_BRIDGE_CAPABILITIES } = require('../lib/ide-bridge');
-  const compactPane = require('../src/renderer/compact-right-pane');
-  const core = require('../lib/meter-core');
+    const collector = require('../lib/meter-collector');
+    const meterMain = require('../lib/meter-main');
+    const {
+      createLiveRequestHandler,
+      ALLOWED_ROUTES,
+      LIVE_CAPABILITIES
+    } = require('../lib/live-host');
+    const { createIdeBridge, IDE_BRIDGE_CAPABILITIES } = require('../lib/ide-bridge');
+    const compactPane = require('../src/renderer/compact-right-pane');
+    const core = require('../lib/meter-core');
 
-  const rtA = fs.readFileSync(path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'));
-  const rtB = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'));
-  assert.equal(Buffer.compare(rtA, rtB), 0, 'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须保持字节完全一致');
-
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pr1-r4-ctx-'));
-  try {
-    const geminiRoot = path.join(tmpRoot, '.gemini');
-    const agentsRoot = path.join(tmpRoot, '.agents');
-    const rulesDir = path.join(geminiRoot, 'config', 'rules');
-    const mcpDir = path.join(geminiRoot, 'antigravity', 'mcp', 'demo_mcp');
-    fs.mkdirSync(rulesDir, { recursive: true });
-    fs.mkdirSync(mcpDir, { recursive: true });
-    fs.mkdirSync(agentsRoot, { recursive: true });
-    const mdFile = path.join(rulesDir, 'AGENTS.md');
-    const jsonFile = path.join(mcpDir, 'tools.json');
-    fs.writeFileSync(mdFile, '# User Rule\n', 'utf8');
-    fs.writeFileSync(jsonFile, JSON.stringify({ name: 'demo' }), 'utf8');
-
-    const inv = collector.collectContextEnvInventory({ force: true, geminiRoot, agentsRoot });
-    const mdItem = (inv.memoryFiles || []).find((x) => x.name === 'AGENTS.md' && x.itemId);
-    assert.ok(mdItem, '必须扫描到 config/rules/AGENTS.md 规则项');
-
-    const spawned = [];
-    const fakeSpawn = (cmd, args) => {
-      spawned.push({ cmd, args });
-      return { unref() {}, on() {} };
-    };
-    const openedPaths = [];
-    const fakeShell = {
-      openPath: async (p) => { openedPaths.push(p); return ''; }
-    };
-
-    const resMd = await collector.openContextInventoryItemById(mdItem.itemId, {
-      platform: 'win32',
-      electronShell: fakeShell,
-      spawnProcess: fakeSpawn
-    });
-    assert.equal(resMd.ok, true);
-    assert.equal(resMd.openedAsText, false);
-    assert.equal(resMd.itemId, mdItem.itemId);
-    assert.equal(openedPaths.length, 1);
-    assert.equal(JSON.stringify(resMd).includes(tmpRoot), false, 'openContextInventoryItemById 绝不可向渲染层暴露真实磁盘绝对路径');
-
-    const resAsText = await collector.openContextInventoryItemById(mdItem.itemId, {
-      openLocalFileSafe: async (realPath, opts) => ({
-        ok: true,
-        status: 'opened_as_text',
-        policy: { tier: 'script_as_text', realPath },
-        targetPath: realPath,
-        openedPath: realPath,
-        mode: opts?.mode || 'default'
-      })
-    });
-    assert.equal(resAsText.ok, true);
-    assert.equal(resAsText.status, 'opened_as_text');
-    assert.equal(resAsText.openedAsText, true);
-    assert.equal(resAsText.tier, 'script_as_text');
-    assert.equal(JSON.stringify(resAsText).includes(tmpRoot), false, '脚本文本降级返回对象同样不得暴露原始绝对路径');
-
-    const resBad = await collector.openContextInventoryItemById('ctxfile_forged_deadbeef');
-    assert.equal(resBad.ok, false);
-    assert.equal(resBad.errorCode, 'unknown_item_id');
-    assert.equal(resBad.status, 'unknown_item_id');
-
-    const resSpawnErr = await collector.openContextInventoryItemById(mdItem.itemId, {
-      platform: 'win32',
-      spawnProcess: () => { throw new Error(`EACCES: permission denied ${mdFile}`); }
-    });
-    assert.equal(resSpawnErr.ok, false);
-    assert.equal(resSpawnErr.status, 'open_failed');
-    assert.equal(String(resSpawnErr.reason || '').includes(tmpRoot), false, 'spawn 失败 reason 不得回传原始磁盘路径');
-    assert.equal(String(resSpawnErr.reason || '').includes('rules'), false, 'spawn 失败 reason 不得回传磁盘目录片段');
-    assert.equal(JSON.stringify(resSpawnErr).includes(path.basename(tmpRoot)), false, 'spawn 失败响应整体不得包含临时根目录名');
-
-    const resThrown = await collector.openContextInventoryItemById(mdItem.itemId, {
-      openLocalFileSafe: async (realPath) => { throw new Error(`unexpected crash at ${realPath}`); }
-    });
-    assert.equal(resThrown.ok, false);
-    assert.equal(resThrown.status, 'open_failed');
-    assert.equal(resThrown.errorCode, 'open_failed');
-    assert.equal(String(resThrown.reason || '').includes(tmpRoot), false, 'openLocalFileSafe 异常不得泄露原始磁盘路径');
-
-    const ipcHandlers = new Map();
-    meterMain.registerMeterIpcHandlers({ handle(ch, fn) { ipcHandlers.set(ch, fn); } });
-    const openCtxIpc = ipcHandlers.get('context-meter:open-context-item');
-    assert.equal(typeof openCtxIpc, 'function', 'meter-main 必须注册 context-meter:open-context-item');
-    await assert.rejects(
-      () => openCtxIpc({ senderFrame: { url: 'https://evil.example/' } }, { itemId: mdItem.itemId }),
-      /仅允许本机主聊天窗口/
+    const rtA = fs.readFileSync(path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'));
+    const rtB = fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'i18n-runtime.js'));
+    assert.equal(
+      Buffer.compare(rtA, rtB),
+      0,
+      'i18n/i18n-runtime.js 与 src/i18n/i18n-runtime.js 必须保持字节完全一致'
     );
 
-    assert.ok(ALLOWED_ROUTES.includes('/open-context-item'), 'live-host ALLOWED_ROUTES 必须包含 /open-context-item');
-    assert.equal(LIVE_CAPABILITIES.openContextItem, true, 'live-host LIVE_CAPABILITIES 必须声明 openContextItem: true');
-    assert.equal(IDE_BRIDGE_CAPABILITIES.openContextItem, true, 'ide-bridge 必须声明 openContextItem: true');
-
-    const secret = 'r4-open-ctx-secret';
-    const origin = 'http://127.0.0.1:45678';
-    const liveSrv = http.createServer(createLiveRequestHandler({
-      secret,
-      getAllowedOrigins: () => new Set([origin])
-    }));
-    await new Promise((r) => liveSrv.listen(0, '127.0.0.1', r));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pr1-r4-ctx-'));
     try {
-      const port = liveSrv.address().port;
-      const resp = await fetch(`http://127.0.0.1:${port}/open-context-item`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: origin, 'x-ag-context-token': secret },
-        body: JSON.stringify({ itemId: 'ctxfile_nonexistent_1234' })
-      });
-      assert.equal(resp.status, 200);
-      const body = await resp.json();
-      assert.equal(body.ok, false);
-      assert.equal(body.errorCode, 'unknown_item_id');
-    } finally {
-      await new Promise((r) => liveSrv.close(() => r()));
-    }
+      const geminiRoot = path.join(tmpRoot, '.gemini');
+      const agentsRoot = path.join(tmpRoot, '.agents');
+      const rulesDir = path.join(geminiRoot, 'config', 'rules');
+      const mcpDir = path.join(geminiRoot, 'antigravity', 'mcp', 'demo_mcp');
+      fs.mkdirSync(rulesDir, { recursive: true });
+      fs.mkdirSync(mcpDir, { recursive: true });
+      fs.mkdirSync(agentsRoot, { recursive: true });
+      const mdFile = path.join(rulesDir, 'AGENTS.md');
+      const jsonFile = path.join(mcpDir, 'tools.json');
+      fs.writeFileSync(mdFile, '# User Rule\n', 'utf8');
+      fs.writeFileSync(jsonFile, JSON.stringify({ name: 'demo' }), 'utf8');
 
-    const ideBridge = createIdeBridge({
-      ...isolatedIdeOptions(bridgeProfile.homeDir),
-      openLocalFileSafe: async (realPath, opts) => ({
-        ok: true,
-        status: 'opened_as_text',
-        policy: { tier: 'script_as_text', realPath },
-        targetPath: realPath,
-        openedPath: realPath,
-        mode: opts?.mode || 'default'
-      })
-    });
-    const ideOpenRes = await ideBridge.dispatch('/open-context-item', { itemId: mdItem.itemId, mode: 'default' });
-    assert.equal(ideOpenRes.ok, true);
-    assert.equal(ideOpenRes.openedAsText, true);
-    assert.equal(JSON.stringify(ideOpenRes).includes(tmpRoot), false, 'ide-bridge /open-context-item 不得向渲染层泄露磁盘路径');
+      const inv = collector.collectContextEnvInventory({ force: true, geminiRoot, agentsRoot });
+      const mdItem = (inv.memoryFiles || []).find((x) => x.name === 'AGENTS.md' && x.itemId);
+      assert.ok(mdItem, '必须扫描到 config/rules/AGENTS.md 规则项');
 
-    const modInstallerSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'modular-installer.js'), 'utf8');
-    assert.ok(modInstallerSrc.includes('openContextItem:'), 'modular-installer preload 必须暴露 openContextItem');
-    assert.ok(modInstallerSrc.includes('context-meter:open-context-item'), 'modular-installer preload 必须调用 context-meter:open-context-item');
-    const htSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'host-transport.js'), 'utf8');
-    assert.ok(htSrc.includes("'/open-context-item': 'openContextItem'"), 'host-transport 必须映射 /open-context-item -> openContextItem');
-    const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-    assert.ok(mainSrc.includes('async function openContextInventoryItemFromBackend'), 'main.js 必须实现 openContextInventoryItemFromBackend');
-
-    let openCalls = [];
-    let ideJumpCalls = 0;
-    const fvCtrl = compactPane.createContextFileViewerController({
-      readContextItem: async (id) => ({ ok: true, itemId: id, name: 'guard.js', ext: '.js', content: 'console.log(1);', truncated: false }),
-      openContextItemInIde: async () => { ideJumpCalls += 1; return null; },
-      openContextItem: async (id, mode) => {
-        openCalls.push({ id, mode });
-        if (openCalls.length === 1) return { ok: true, status: 'opened_as_text', openedAsText: true };
-        if (openCalls.length === 2) return { ok: false, status: 'executable_blocked' };
-        return { ok: false, status: 'not_found' };
-      }
-    });
-    await fvCtrl.open({ itemId: 'ctx_1', label: 'guard.js', sessionId: 's1' });
-    assert.equal(ideJumpCalls, 1, '点击条目打开查看器时仅探测 IDE 跳转，不直接触发外部文件打开');
-    assert.equal(openCalls.length, 0, '点击条目打开内联查看器时绝不可误触 openContextItem');
-
-    await fvCtrl.openCurrent();
-    assert.equal(openCalls.length, 1);
-    assert.equal(fvCtrl.getState().openStatus, 'opened_as_text');
-
-    const createdNodes = [];
-    const mkMini = (tag) => {
-      const attrs = new Map();
-      const ls = new Map();
-      const n = {
-        tagName: String(tag).toUpperCase(),
-        className: '',
-        textContent: '',
-        children: [],
-        childNodes: [],
-        setAttribute: (k, v) => attrs.set(k, String(v)),
-        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
-        appendChild: (ch) => { n.childNodes.push(ch); if (ch?.tagName) n.children.push(ch); return ch; },
-        addEventListener: (t, fn) => { if (!ls.has(t)) ls.set(t, []); ls.get(t).push(fn); },
-        dispatchEvent: (ev) => { for (const fn of (ls.get(ev.type) || [])) fn(ev); }
+      const spawned = [];
+      const fakeSpawn = (cmd, args) => {
+        spawned.push({ cmd, args });
+        return { unref() {}, on() {} };
       };
-      createdNodes.push(n);
-      return n;
-    };
-    const miniDoc = { createElement: mkMini, createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt) }) };
-    let onOpenClicks = 0;
-    compactPane.renderContextFileViewerDom(
-      miniDoc,
-      fvCtrl.getState(),
-      compactPane.getCopy('zh-CN'),
-      'zh-CN',
-      { onBack: () => {}, onReveal: () => {}, onOpen: () => { onOpenClicks += 1; } }
-    );
-    const openBtnNode = createdNodes.find((n) => n.getAttribute('data-testid') === 'ag-compact-file-viewer-open');
-    const fbNode = createdNodes.find((n) => n.getAttribute('data-testid') === 'ag-compact-file-viewer-open-feedback');
-    assert.ok(openBtnNode, 'Compact File Viewer 必须渲染 data-testid="ag-compact-file-viewer-open" 按钮');
-    assert.ok(fbNode && fbNode.textContent.includes('纯文本安全打开'), '脚本文本降级打开须展示本地化纯文本提示');
-    openBtnNode.dispatchEvent({ type: 'click', stopPropagation: () => {} });
-    assert.equal(onOpenClicks, 1);
+      const openedPaths = [];
+      const fakeShell = {
+        openPath: async (p) => {
+          openedPaths.push(p);
+          return '';
+        }
+      };
 
-    await fvCtrl.openCurrent();
-    assert.equal(fvCtrl.getState().openStatus, 'executable_blocked');
-    await fvCtrl.openCurrent();
-    assert.equal(fvCtrl.getState().openStatus, 'file_not_found');
+      const resMd = await collector.openContextInventoryItemById(mdItem.itemId, {
+        platform: 'win32',
+        electronShell: fakeShell,
+        spawnProcess: fakeSpawn
+      });
+      assert.equal(resMd.ok, true);
+      assert.equal(resMd.openedAsText, false);
+      assert.equal(resMd.itemId, mdItem.itemId);
+      assert.equal(openedPaths.length, 1);
+      assert.equal(
+        JSON.stringify(resMd).includes(tmpRoot),
+        false,
+        'openContextInventoryItemById 绝不可向渲染层暴露真实磁盘绝对路径'
+      );
 
-    const auditSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'audit-widgets.js'), 'utf8');
-    assert.ok(auditSrc.includes("row.setAttribute('data-ag-file-path', f.path.trim())"), 'audit-widgets File Radar 行须写入 data-ag-file-path');
+      const resAsText = await collector.openContextInventoryItemById(mdItem.itemId, {
+        openLocalFileSafe: async (realPath, opts) => ({
+          ok: true,
+          status: 'opened_as_text',
+          policy: { tier: 'script_as_text', realPath },
+          targetPath: realPath,
+          openedPath: realPath,
+          mode: opts?.mode || 'default'
+        })
+      });
+      assert.equal(resAsText.ok, true);
+      assert.equal(resAsText.status, 'opened_as_text');
+      assert.equal(resAsText.openedAsText, true);
+      assert.equal(resAsText.tier, 'script_as_text');
+      assert.equal(
+        JSON.stringify(resAsText).includes(tmpRoot),
+        false,
+        '脚本文本降级返回对象同样不得暴露原始绝对路径'
+      );
 
-    const browser = [
-      process.env.AG_CM_TEST_BROWSER, process.env.AG_TEST_BROWSER_PATH,
-      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
-    ].find((file) => file && fs.existsSync(file));
-    assert.ok(browser, '需要系统 Chromium/Edge 执行真实 Shadow DOM 集成验证');
-    const coreUrl = pathToFileURL(path.resolve(__dirname, '../lib/meter-core.js')).href;
-    const i18nUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/i18n.js')).href;
-    const fspUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/full-session-panel.js')).href;
-    const hubUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/context-menu-hub.js')).href;
-    const htmlFile = path.join(tmpRoot, 'r4-surfaces.html');
-    fs.writeFileSync(htmlFile, `<!doctype html><html><body>
+      const resBad = await collector.openContextInventoryItemById('ctxfile_forged_deadbeef');
+      assert.equal(resBad.ok, false);
+      assert.equal(resBad.errorCode, 'unknown_item_id');
+      assert.equal(resBad.status, 'unknown_item_id');
+
+      const resSpawnErr = await collector.openContextInventoryItemById(mdItem.itemId, {
+        platform: 'win32',
+        spawnProcess: () => {
+          throw new Error(`EACCES: permission denied ${mdFile}`);
+        }
+      });
+      assert.equal(resSpawnErr.ok, false);
+      assert.equal(resSpawnErr.status, 'open_failed');
+      assert.equal(
+        String(resSpawnErr.reason || '').includes(tmpRoot),
+        false,
+        'spawn 失败 reason 不得回传原始磁盘路径'
+      );
+      assert.equal(
+        String(resSpawnErr.reason || '').includes('rules'),
+        false,
+        'spawn 失败 reason 不得回传磁盘目录片段'
+      );
+      assert.equal(
+        JSON.stringify(resSpawnErr).includes(path.basename(tmpRoot)),
+        false,
+        'spawn 失败响应整体不得包含临时根目录名'
+      );
+
+      const resThrown = await collector.openContextInventoryItemById(mdItem.itemId, {
+        openLocalFileSafe: async (realPath) => {
+          throw new Error(`unexpected crash at ${realPath}`);
+        }
+      });
+      assert.equal(resThrown.ok, false);
+      assert.equal(resThrown.status, 'open_failed');
+      assert.equal(resThrown.errorCode, 'open_failed');
+      assert.equal(
+        String(resThrown.reason || '').includes(tmpRoot),
+        false,
+        'openLocalFileSafe 异常不得泄露原始磁盘路径'
+      );
+
+      const ipcHandlers = new Map();
+      meterMain.registerMeterIpcHandlers({
+        handle(ch, fn) {
+          ipcHandlers.set(ch, fn);
+        }
+      });
+      const openCtxIpc = ipcHandlers.get('context-meter:open-context-item');
+      assert.equal(
+        typeof openCtxIpc,
+        'function',
+        'meter-main 必须注册 context-meter:open-context-item'
+      );
+      await assert.rejects(
+        () =>
+          openCtxIpc({ senderFrame: { url: 'https://evil.example/' } }, { itemId: mdItem.itemId }),
+        /仅允许本机主聊天窗口/
+      );
+
+      assert.ok(
+        ALLOWED_ROUTES.includes('/open-context-item'),
+        'live-host ALLOWED_ROUTES 必须包含 /open-context-item'
+      );
+      assert.equal(
+        LIVE_CAPABILITIES.openContextItem,
+        true,
+        'live-host LIVE_CAPABILITIES 必须声明 openContextItem: true'
+      );
+      assert.equal(
+        IDE_BRIDGE_CAPABILITIES.openContextItem,
+        true,
+        'ide-bridge 必须声明 openContextItem: true'
+      );
+
+      const secret = 'r4-open-ctx-secret';
+      const origin = 'http://127.0.0.1:45678';
+      const liveSrv = http.createServer(
+        createLiveRequestHandler({
+          secret,
+          getAllowedOrigins: () => new Set([origin])
+        })
+      );
+      await new Promise((r) => liveSrv.listen(0, '127.0.0.1', r));
+      try {
+        const port = liveSrv.address().port;
+        const resp = await fetch(`http://127.0.0.1:${port}/open-context-item`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: origin,
+            'x-ag-context-token': secret
+          },
+          body: JSON.stringify({ itemId: 'ctxfile_nonexistent_1234' })
+        });
+        assert.equal(resp.status, 200);
+        const body = await resp.json();
+        assert.equal(body.ok, false);
+        assert.equal(body.errorCode, 'unknown_item_id');
+      } finally {
+        await new Promise((r) => liveSrv.close(() => r()));
+      }
+
+      const ideBridge = createIdeBridge({
+        ...isolatedIdeOptions(bridgeProfile.homeDir),
+        openLocalFileSafe: async (realPath, opts) => ({
+          ok: true,
+          status: 'opened_as_text',
+          policy: { tier: 'script_as_text', realPath },
+          targetPath: realPath,
+          openedPath: realPath,
+          mode: opts?.mode || 'default'
+        })
+      });
+      const ideOpenRes = await ideBridge.dispatch('/open-context-item', {
+        itemId: mdItem.itemId,
+        mode: 'default'
+      });
+      assert.equal(ideOpenRes.ok, true);
+      assert.equal(ideOpenRes.openedAsText, true);
+      assert.equal(
+        JSON.stringify(ideOpenRes).includes(tmpRoot),
+        false,
+        'ide-bridge /open-context-item 不得向渲染层泄露磁盘路径'
+      );
+
+      const modInstallerSrc = fs.readFileSync(
+        path.join(__dirname, '..', 'lib', 'modular-installer.js'),
+        'utf8'
+      );
+      assert.ok(
+        modInstallerSrc.includes('openContextItem:'),
+        'modular-installer preload 必须暴露 openContextItem'
+      );
+      assert.ok(
+        modInstallerSrc.includes('context-meter:open-context-item'),
+        'modular-installer preload 必须调用 context-meter:open-context-item'
+      );
+      const htSrc = fs.readFileSync(
+        path.join(__dirname, '..', 'src', 'renderer', 'host-transport.js'),
+        'utf8'
+      );
+      assert.ok(
+        htSrc.includes("'/open-context-item': 'openContextItem'"),
+        'host-transport 必须映射 /open-context-item -> openContextItem'
+      );
+      const mainSrc = fs.readFileSync(
+        path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
+        'utf8'
+      );
+      assert.ok(
+        mainSrc.includes('async function openContextInventoryItemFromBackend'),
+        'main.js 必须实现 openContextInventoryItemFromBackend'
+      );
+
+      let openCalls = [];
+      let ideJumpCalls = 0;
+      const fvCtrl = compactPane.createContextFileViewerController({
+        readContextItem: async (id) => ({
+          ok: true,
+          itemId: id,
+          name: 'guard.js',
+          ext: '.js',
+          content: 'console.log(1);',
+          truncated: false
+        }),
+        openContextItemInIde: async () => {
+          ideJumpCalls += 1;
+          return null;
+        },
+        openContextItem: async (id, mode) => {
+          openCalls.push({ id, mode });
+          if (openCalls.length === 1)
+            return { ok: true, status: 'opened_as_text', openedAsText: true };
+          if (openCalls.length === 2) return { ok: false, status: 'executable_blocked' };
+          return { ok: false, status: 'not_found' };
+        }
+      });
+      await fvCtrl.open({ itemId: 'ctx_1', label: 'guard.js', sessionId: 's1' });
+      assert.equal(ideJumpCalls, 1, '点击条目打开查看器时仅探测 IDE 跳转，不直接触发外部文件打开');
+      assert.equal(openCalls.length, 0, '点击条目打开内联查看器时绝不可误触 openContextItem');
+
+      await fvCtrl.openCurrent();
+      assert.equal(openCalls.length, 1);
+      assert.equal(fvCtrl.getState().openStatus, 'opened_as_text');
+
+      const createdNodes = [];
+      const mkMini = (tag) => {
+        const attrs = new Map();
+        const ls = new Map();
+        const n = {
+          tagName: String(tag).toUpperCase(),
+          className: '',
+          textContent: '',
+          children: [],
+          childNodes: [],
+          setAttribute: (k, v) => attrs.set(k, String(v)),
+          getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+          appendChild: (ch) => {
+            n.childNodes.push(ch);
+            if (ch?.tagName) n.children.push(ch);
+            return ch;
+          },
+          addEventListener: (t, fn) => {
+            if (!ls.has(t)) ls.set(t, []);
+            ls.get(t).push(fn);
+          },
+          dispatchEvent: (ev) => {
+            for (const fn of ls.get(ev.type) || []) fn(ev);
+          }
+        };
+        createdNodes.push(n);
+        return n;
+      };
+      const miniDoc = {
+        createElement: mkMini,
+        createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt) })
+      };
+      let onOpenClicks = 0;
+      compactPane.renderContextFileViewerDom(
+        miniDoc,
+        fvCtrl.getState(),
+        compactPane.getCopy('zh-CN'),
+        'zh-CN',
+        {
+          onBack: () => {},
+          onReveal: () => {},
+          onOpen: () => {
+            onOpenClicks += 1;
+          }
+        }
+      );
+      const openBtnNode = createdNodes.find(
+        (n) => n.getAttribute('data-testid') === 'ag-compact-file-viewer-open'
+      );
+      const fbNode = createdNodes.find(
+        (n) => n.getAttribute('data-testid') === 'ag-compact-file-viewer-open-feedback'
+      );
+      assert.ok(
+        openBtnNode,
+        'Compact File Viewer 必须渲染 data-testid="ag-compact-file-viewer-open" 按钮'
+      );
+      assert.ok(
+        fbNode && fbNode.textContent.includes('纯文本安全打开'),
+        '脚本文本降级打开须展示本地化纯文本提示'
+      );
+      openBtnNode.dispatchEvent({ type: 'click', stopPropagation: () => {} });
+      assert.equal(onOpenClicks, 1);
+
+      await fvCtrl.openCurrent();
+      assert.equal(fvCtrl.getState().openStatus, 'executable_blocked');
+      await fvCtrl.openCurrent();
+      assert.equal(fvCtrl.getState().openStatus, 'file_not_found');
+
+      const auditSrc = fs.readFileSync(
+        path.join(__dirname, '..', 'src', 'renderer', 'audit-widgets.js'),
+        'utf8'
+      );
+      assert.ok(
+        auditSrc.includes("row.setAttribute('data-ag-file-path', f.path.trim())"),
+        'audit-widgets File Radar 行须写入 data-ag-file-path'
+      );
+
+      const browser = [
+        process.env.AG_CM_TEST_BROWSER,
+        process.env.AG_TEST_BROWSER_PATH,
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        '/usr/bin/google-chrome',
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser'
+      ].find((file) => file && fs.existsSync(file));
+      assert.ok(browser, '需要系统 Chromium/Edge 执行真实 Shadow DOM 集成验证');
+      const coreUrl = pathToFileURL(path.resolve(__dirname, '../lib/meter-core.js')).href;
+      const i18nUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/i18n.js')).href;
+      const fspUrl = pathToFileURL(
+        path.resolve(__dirname, '../src/renderer/full-session-panel.js')
+      ).href;
+      const hubUrl = pathToFileURL(
+        path.resolve(__dirname, '../src/renderer/context-menu-hub.js')
+      ).href;
+      const htmlFile = path.join(tmpRoot, 'r4-surfaces.html');
+      fs.writeFileSync(
+        htmlFile,
+        `<!doctype html><html><body>
       <div id="ag-context-meter" data-ag-ws-owned="true"></div>
       <script src="${coreUrl}"></script>
       <script src="${i18nUrl}"></script>
@@ -2563,18 +3601,36 @@ test('15. 全插件 6 处本地文件入口功能一致性：openContextInventor
           hub.dispose();
           document.body.textContent = 'PASS';
         })().catch((e) => { document.body.textContent = e.stack || String(e); });
-      </script></body></html>`, 'utf8');
+      </script></body></html>`,
+        'utf8'
+      );
 
-    const dom = execFileSync(browser, [
-      '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-      '--user-data-dir=' + path.join(tmpRoot, 'prof'), '--virtual-time-budget=2000',
-      '--dump-dom', pathToFileURL(htmlFile).href
-    ], { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    assert.equal(dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim().slice(0, 500), 'PASS');
-  } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 8 });
+      const dom = execFileSync(
+        browser,
+        [
+          '--headless=new',
+          '--no-first-run',
+          '--disable-gpu',
+          '--no-proxy-server',
+          '--user-data-dir=' + path.join(tmpRoot, 'prof'),
+          '--virtual-time-budget=2000',
+          '--dump-dom',
+          pathToFileURL(htmlFile).href
+        ],
+        { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+      );
+      assert.equal(
+        dom
+          .match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]
+          ?.trim()
+          .slice(0, 500),
+        'PASS'
+      );
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 8 });
+    }
   }
-});
+);
 
 test('16. Finder 只选中应用包和父目录，异步启动失败不能报成功', async () => {
   const { EventEmitter } = require('node:events');
@@ -2584,11 +3640,11 @@ test('16. Finder 只选中应用包和父目录，异步启动失败不能报成
     platform: 'darwin',
     fs: {
       lstatSync: () => ({ isSymbolicLink: () => false }),
-      statSync: p => {
+      statSync: (p) => {
         if (p.endsWith('/missing.md')) throw Object.assign(new Error(), { code: 'ENOENT' });
         return { isDirectory: () => true };
       },
-      realpathSync: p => p
+      realpathSync: (p) => p
     },
     spawnProcess(cmd, args, options) {
       calls.push([cmd, args, options.shell]);
@@ -2634,7 +3690,9 @@ test('17. 路径链不可验证时停止，循环、过深和 realpath 异常均
   for (const scenario of ['stat', 'readlink', 'cycle', 'depth', 'realpath']) {
     let accessed = 0;
     let hops = 0;
-    const fail = () => { throw Object.assign(new Error('fixture'), { code: 'EACCES' }); };
+    const fail = () => {
+      throw Object.assign(new Error('fixture'), { code: 'EACCES' });
+    };
     const options = {
       platform: 'win32',
       fs: {
@@ -2646,10 +3704,15 @@ test('17. 路径链不可验证时停止，循环、过深和 realpath 异常均
           if (scenario === 'readlink') fail();
           return scenario === 'depth' ? 'C:\\chain' + ++hops : p;
         },
-        realpathSync: scenario === 'realpath' ? fail : p => p,
-        statSync() { accessed++; return { isDirectory: () => false, size: 1 }; }
+        realpathSync: scenario === 'realpath' ? fail : (p) => p,
+        statSync() {
+          accessed++;
+          return { isDirectory: () => false, size: 1 };
+        }
       },
-      spawnProcess() { accessed++; }
+      spawnProcess() {
+        accessed++;
+      }
     };
     for (const action of [openLocalFileSafe, revealLocalFileInManager, probeLocalHtmlRisk]) {
       assert.equal((await action(target, options)).ok, false, scenario);
@@ -2658,7 +3721,7 @@ test('17. 路径链不可验证时停止，循环、过深和 realpath 异常均
   }
 });
 
-test('18. 真实扫描编号保留文件名、仅在规则目录开放脚本纯文本打开、IDE 自动跳转不调用外部程序', async t => {
+test('18. 真实扫描编号保留文件名、仅在规则目录开放脚本纯文本打开、IDE 自动跳转不调用外部程序', async (t) => {
   const collector = require('../lib/meter-collector');
   const { createIdeBridge } = require('../lib/ide-bridge');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-open-id-'));
@@ -2666,19 +3729,35 @@ test('18. 真实扫描编号保留文件名、仅在规则目录开放脚本纯�
   const geminiRoot = path.join(root, '.gemini');
   const dir = path.join(geminiRoot, 'config', 'rules');
   fs.mkdirSync(dir, { recursive: true });
-  const rules = ['note.md', 'note.md#2.md', 'Can Do.md', 'Can%20Do.md', 'rule.js', 'rule.py', 'rule.sh'];
+  const rules = [
+    'note.md',
+    'note.md#2.md',
+    'Can Do.md',
+    'Can%20Do.md',
+    'rule.js',
+    'rule.py',
+    'rule.sh'
+  ];
   for (const name of [...rules, 'blocked.exe']) fs.writeFileSync(path.join(dir, name), 'fixture');
   const inv = collector.collectContextEnvInventory({ geminiRoot, force: true });
-  const getId = name => inv.memoryFiles.find(it => it.name === name)?.itemId;
+  const getId = (name) => inv.memoryFiles.find((it) => it.name === name)?.itemId;
   const calls = [];
   const opts = {
     platform: process.platform,
     plainTextEditor: 'editor',
     electronShell: {
-      openPath(p) { calls.push(['open', p]); return ''; },
-      showItemInFolder(p) { calls.push(['select', p]); }
+      openPath(p) {
+        calls.push(['open', p]);
+        return '';
+      },
+      showItemInFolder(p) {
+        calls.push(['select', p]);
+      }
     },
-    spawnProcess(cmd, args) { calls.push([cmd, ...args]); return { unref() {} }; }
+    spawnProcess(cmd, args) {
+      calls.push([cmd, ...args]);
+      return { unref() {} };
+    }
   };
   assert.equal(getId('blocked.exe'), undefined);
   for (const name of rules) {
@@ -2694,21 +3773,43 @@ test('18. 真实扫描编号保留文件名、仅在规则目录开放脚本纯�
       assert.equal(JSON.stringify(revealed).includes(path.basename(root)), false);
     } else {
       assert.equal(opened.status, 'opened_as_text');
-      assert.deepEqual(calls.at(-1), process.platform === 'darwin' ? ['open', '-t', actual] : ['editor', actual]);
+      assert.deepEqual(
+        calls.at(-1),
+        process.platform === 'darwin' ? ['open', '-t', actual] : ['editor', actual]
+      );
       assert.equal(collector.readContextInventoryItemById(id).errorCode, 'unsupported_extension');
-      assert.equal((await collector.openContextInventoryItemById(id, { ...opts, mode: 'open_with' })).ok, false);
+      assert.equal(
+        (await collector.openContextInventoryItemById(id, { ...opts, mode: 'open_with' })).ok,
+        false
+      );
     }
   }
   const itemId = getId('note.md');
   let external = 0;
   let internal = 0;
-  const deps = { ...isolatedIdeOptions(bridgeProfile.homeDir), openLocalFileSafe: () => { external++; return { ok: true, status: 'file_opened' }; } };
+  const deps = {
+    ...isolatedIdeOptions(bridgeProfile.homeDir),
+    openLocalFileSafe: () => {
+      external++;
+      return { ok: true, status: 'file_opened' };
+    }
+  };
   const noEditor = createIdeBridge(deps);
   assert.equal((await noEditor.dispatch('/open-context-item', { itemId })).ok, false);
   assert.equal(external, 0);
-  const ide = createIdeBridge({ ...deps, openContextItem() { internal++; return true; } });
+  const ide = createIdeBridge({
+    ...deps,
+    openContextItem() {
+      internal++;
+      return true;
+    }
+  });
   assert.equal((await ide.dispatch('/open-context-item', { itemId })).openedInEditor, true);
-  assert.equal((await ide.dispatch('/open-context-item', { itemId, mode: 'default', preferExternal: true })).status, 'file_opened');
+  assert.equal(
+    (await ide.dispatch('/open-context-item', { itemId, mode: 'default', preferExternal: true }))
+      .status,
+    'file_opened'
+  );
   assert.deepEqual([internal, external], [1, 1]);
 });
 
@@ -2718,15 +3819,37 @@ test('19. IDE 和扫描项只返回白名单状态，异常、路径、参数和
     const secret = '/fixture/private.md';
     const op = () => {
       if (throws) throw new Error(secret);
-      return { ok: false, status: secret, policy: { tier: secret, realPath: secret }, url: secret,
-        args: [secret], errorCode: secret, reason: 'private_filename', mode: secret, itemId: secret, name: secret };
+      return {
+        ok: false,
+        status: secret,
+        policy: { tier: secret, realPath: secret },
+        url: secret,
+        args: [secret],
+        errorCode: secret,
+        reason: 'private_filename',
+        mode: secret,
+        itemId: secret,
+        name: secret
+      };
     };
     const bridge = createIdeBridge({
       ...isolatedIdeOptions(bridgeProfile.homeDir),
-      openLocalFileSafe: op, revealLocalFileInManager: op, probeLocalHtmlRisk: op, openContextInventoryItemById: op
+      openLocalFileSafe: op,
+      revealLocalFileInManager: op,
+      probeLocalHtmlRisk: op,
+      openContextInventoryItemById: op
     });
-    for (const route of ['/reveal-local-file', '/open-local-file', '/probe-local-html', '/open-context-item']) {
-      const result = await bridge.dispatch(route, { uri: secret, mode: 'default', preferExternal: true });
+    for (const route of [
+      '/reveal-local-file',
+      '/open-local-file',
+      '/probe-local-html',
+      '/open-context-item'
+    ]) {
+      const result = await bridge.dispatch(route, {
+        uri: secret,
+        mode: 'default',
+        preferExternal: true
+      });
       assert.equal(result.ok, false);
       assert.doesNotMatch(JSON.stringify(result), /private|fixture/);
       assert.ok(result.errorCode || result.reason, route);
@@ -2740,10 +3863,12 @@ test('generated preload forwards file actions and both context item signatures',
   let api;
   require('node:vm').runInNewContext(generateMeterPreloadCode(), {
     electron_1: {
-      contextBridge: { exposeInMainWorld(name, methods) {
-        assert.equal(name, 'contextMeterAPI');
-        api = methods;
-      } },
+      contextBridge: {
+        exposeInMainWorld(name, methods) {
+          assert.equal(name, 'contextMeterAPI');
+          api = methods;
+        }
+      },
       ipcRenderer: { invoke: (channel, payload) => calls.push([channel, { ...payload }]) }
     }
   });
@@ -2763,13 +3888,22 @@ test('generated preload forwards file actions and both context item signatures',
 });
 
 test('sidebar rescue clears both panel models from another conversation and only the two reopen keys', async () => {
-  const layout = () => ({ conversationPanes: { active: {}, frozen: { tabs: [{ id: 'long-html' }] } }, customViewPanes: { browser: {} } });
+  const layout = () => ({
+    conversationPanes: { active: {}, frozen: { tabs: [{ id: 'long-html' }] } },
+    customViewPanes: { browser: {} }
+  });
   const state = {
-    sidePanel: layout(), sidePanelV2: { ...layout(), overviewPanelOpen: { active: true } },
-    inputDrafts: { drafts: { frozen: { text: 'keep' } } }, trajectorySummaries: { frozen: {} }
+    sidePanel: layout(),
+    sidePanelV2: { ...layout(), overviewPanelOpen: { active: true } },
+    inputDrafts: { drafts: { frozen: { text: 'keep' } } },
+    trajectorySummaries: { frozen: {} }
   };
-  const keys = new Map([['aux-pane-session', 'old'], ['aux-pane-v2-session', 'new'],
-    ['conversation-input-drafts', 'safe'], ['layout', 'unrelated']]);
+  const keys = new Map([
+    ['aux-pane-session', 'old'],
+    ['aux-pane-v2-session', 'new'],
+    ['conversation-input-drafts', 'safe'],
+    ['layout', 'unrelated']
+  ]);
   const store = {
     getState: () => state,
     dispatch({ type, payload }) {
@@ -2788,15 +3922,25 @@ test('sidebar rescue clears both panel models from another conversation and only
   const calls = [];
   const win = {
     nativeStorage: {
-      getItems() { throw new Error('unrelated settings must never be enumerated'); },
-      updateItems: async change => { calls.push(change); }
+      getItems() {
+        throw new Error('unrelated settings must never be enumerated');
+      },
+      updateItems: async (change) => {
+        calls.push(change);
+      }
     },
-    localStorage: { getItem: key => keys.get(key) ?? null, removeItem: key => keys.delete(key) }
+    localStorage: { getItem: (key) => keys.get(key) ?? null, removeItem: (key) => keys.delete(key) }
   };
   const result = await AGContextMenuHub.resetHostSidePanels(win, store);
   assert.equal(result.kind, 'done');
   assert.deepEqual(calls, [{ 'aux-pane-session': null, 'aux-pane-v2-session': null }]);
-  assert.deepEqual([...keys], [['conversation-input-drafts', 'safe'], ['layout', 'unrelated']]);
+  assert.deepEqual(
+    [...keys],
+    [
+      ['conversation-input-drafts', 'safe'],
+      ['layout', 'unrelated']
+    ]
+  );
   assert.deepEqual(state.sidePanelV2.conversationPanes, {});
   assert.deepEqual(state.sidePanel.customViewPanes, {});
   assert.equal(state.sidePanelV2.overviewPanelOpen.active, false);
@@ -2808,59 +3952,92 @@ test('sidebar rescue reports partial or unsupported hosts without broad storage 
   const calls = [];
   const reset = AGContextMenuHub.resetHostSidePanels;
   assert.equal((await reset({}, null)).kind, 'unsupported');
-  const web = { localStorage: {
-    getItem: key => key === 'aux-pane-session' && !calls.includes(key) ? '{}' : null,
-    removeItem: key => calls.push(key)
-  } };
+  const web = {
+    localStorage: {
+      getItem: (key) => (key === 'aux-pane-session' && !calls.includes(key) ? '{}' : null),
+      removeItem: (key) => calls.push(key)
+    }
+  };
   assert.equal((await reset(web, null)).kind, 'restart');
   assert.deepEqual(calls, ['aux-pane-session']);
-  const native = { nativeStorage: { updateItems: async () => { throw new Error('unavailable'); } } };
+  const native = {
+    nativeStorage: {
+      updateItems: async () => {
+        throw new Error('unavailable');
+      }
+    }
+  };
   assert.equal((await reset(native, null)).kind, 'failed');
-  const stale = { getState: () => ({ sidePanelV2: { conversationPanes: { frozen: {} } } }), dispatch() {} };
-  assert.equal((await reset({ nativeStorage: { updateItems: async () => {} } }, stale)).kind, 'restart');
+  const stale = {
+    getState: () => ({ sidePanelV2: { conversationPanes: { frozen: {} } } }),
+    dispatch() {}
+  };
+  assert.equal(
+    (await reset({ nativeStorage: { updateItems: async () => {} } }, stale)).kind,
+    'restart'
+  );
 });
 
-test('built sidebar rescue requires confirmation and supports Escape, cancellation and a single outstanding reset', { timeout: 45000 }, async t => {
-  const { openTestBrowser } = require('./isolated-browser');
-  const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
-    window.resets = [];
-    window.nativeStorage = {
-      updateItems: change => { resets.push(change); return new Promise(resolve => { window.completeReset = resolve; }); }
-    };
-    localStorage.setItem('aux-pane-v2-session', JSON.stringify({ conversationPanes: { frozen: { tabs: [{ id: 'oversized' }] } } }));
-    localStorage.setItem('conversation-input-drafts', 'keep');
-  });
-  if (!page) return;
-  const { evaluate, click, waitFor, key } = page;
-  await waitFor('document.getElementById("ag-cm-host-settings-nav")');
-  await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
-  await waitFor('document.getElementById("ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-sidebar")');
-  await evaluate(`window.ns=document.getElementById('ag-cm-host-settings-page').shadowRoot;
+test(
+  'built sidebar rescue requires confirmation and supports Escape, cancellation and a single outstanding reset',
+  { timeout: 45000 },
+  async (t) => {
+    const { openTestBrowser } = require('./isolated-browser');
+    const page = await openTestBrowser(t, bridgeProfile.homeDir, function setup() {
+      window.resets = [];
+      window.nativeStorage = {
+        updateItems: (change) => {
+          resets.push(change);
+          return new Promise((resolve) => {
+            window.completeReset = resolve;
+          });
+        }
+      };
+      localStorage.setItem(
+        'aux-pane-v2-session',
+        JSON.stringify({ conversationPanes: { frozen: { tabs: [{ id: 'oversized' }] } } })
+      );
+      localStorage.setItem('conversation-input-drafts', 'keep');
+    });
+    if (!page) return;
+    const { evaluate, click, waitFor, key } = page;
+    await waitFor('document.getElementById("ag-cm-host-settings-nav")');
+    await evaluate('document.getElementById("ag-cm-host-settings-nav").click()');
+    await waitFor(
+      'document.getElementById("ag-cm-host-settings-page")?.shadowRoot?.getElementById("ag-ns-flat-tab-sidebar")'
+    );
+    await evaluate(`window.ns=document.getElementById('ag-cm-host-settings-page').shadowRoot;
     ns.getElementById('ag-ns-flat-tab-sidebar').click();
     window.rescue=ns.getElementById('ag-ns-btn-panel-rescue');
     window.modal=ns.getElementById('ag-ns-panel-rescue-dialog');
     window.abortReset=ns.getElementById('ag-ns-panel-rescue-cancel');
     window.applyReset=ns.getElementById('ag-ns-panel-rescue-apply');
     window.note=ns.getElementById('ag-ns-panel-rescue-status');`);
-  await waitFor('rescue?.offsetWidth');
-  await click('rescue');
-  await waitFor('modal.open && ns.activeElement===abortReset');
-  assert.match(await evaluate('modal.textContent'), /Computer Use.*(?:侧栏对话窗口|側欄對話視窗|sidebar conversations)/);
-  await key('Escape');
-  await waitFor('!modal.open');
-  await click('rescue');
-  await click('abortReset');
-  assert.deepEqual(await evaluate('resets'), []);
-  assert.ok(await evaluate('localStorage.getItem("aux-pane-v2-session")'));
-  await click('rescue');
-  await click('applyReset');
-  await waitFor('!modal.open && rescue.disabled && !!window.completeReset');
-  await evaluate('rescue.click();applyReset.click();completeReset();true');
-  await waitFor('!rescue.disabled && note.dataset.state==="restart"');
-  assert.deepEqual(await evaluate('resets'), [{ 'aux-pane-session': null, 'aux-pane-v2-session': null }]);
-  assert.equal(await evaluate('localStorage.getItem("aux-pane-v2-session")'), null);
-  assert.equal(await evaluate('localStorage.getItem("conversation-input-drafts")'), 'keep');
-});
+    await waitFor('rescue?.offsetWidth');
+    await click('rescue');
+    await waitFor('modal.open && ns.activeElement===abortReset');
+    assert.match(
+      await evaluate('modal.textContent'),
+      /Computer Use.*(?:侧栏对话窗口|側欄對話視窗|sidebar conversations)/
+    );
+    await key('Escape');
+    await waitFor('!modal.open');
+    await click('rescue');
+    await click('abortReset');
+    assert.deepEqual(await evaluate('resets'), []);
+    assert.ok(await evaluate('localStorage.getItem("aux-pane-v2-session")'));
+    await click('rescue');
+    await click('applyReset');
+    await waitFor('!modal.open && rescue.disabled && !!window.completeReset');
+    await evaluate('rescue.click();applyReset.click();completeReset();true');
+    await waitFor('!rescue.disabled && note.dataset.state==="restart"');
+    assert.deepEqual(await evaluate('resets'), [
+      { 'aux-pane-session': null, 'aux-pane-v2-session': null }
+    ]);
+    assert.equal(await evaluate('localStorage.getItem("aux-pane-v2-session")'), null);
+    assert.equal(await evaluate('localStorage.getItem("conversation-input-drafts")'), 'keep');
+  }
+);
 
 test('context-menu-hub defers preview header sync while document.hidden === true and flushes once on visibilitychange', async () => {
   const visListeners = [];
@@ -2870,18 +4047,27 @@ test('context-menu-hub defers preview header sync while document.hidden === true
     hidden: false,
     body: { nodeType: 1 },
     documentElement: { dataset: {} },
-    addEventListener(type, fn) { if (type === 'visibilitychange') visListeners.push(fn); },
+    addEventListener(type, fn) {
+      if (type === 'visibilitychange') visListeners.push(fn);
+    },
     removeEventListener(type, fn) {
       if (type !== 'visibilitychange') return;
       const i = visListeners.indexOf(fn);
       if (i >= 0) visListeners.splice(i, 1);
     },
-    querySelectorAll() { queryCalls += 1; return []; },
-    querySelector() { return null; }
+    querySelectorAll() {
+      queryCalls += 1;
+      return [];
+    },
+    querySelector() {
+      return null;
+    }
   };
   const fakeWin = {
     MutationObserver: class FakeMO {
-      constructor(cb) { observerCb = cb; }
+      constructor(cb) {
+        observerCb = cb;
+      }
       observe() {}
       disconnect() {}
     },
@@ -2907,7 +4093,10 @@ test('context-menu-hub defers preview header sync while document.hidden === true
   fakeDoc.hidden = false;
   for (const fn of [...visListeners]) fn();
   await new Promise((r) => setTimeout(r, 200));
-  assert.ok(queryCalls > callsAfterStart, 'visibilitychange back to visible must flush deferred preview header sync');
+  assert.ok(
+    queryCalls > callsAfterStart,
+    'visibilitychange back to visible must flush deferred preview header sync'
+  );
 
   hub.dispose();
   assert.equal(visListeners.length, 0, 'dispose must unregister visibilitychange listener');
@@ -2920,11 +4109,17 @@ test('Wave R1: real Chromium sidebar-rescue native nav parity (transparent borde
   assert.equal(AGContextMenuHub.isNativePassthroughFile('D:\\ws\\notes#1.md'), true);
   assert.equal(AGContextMenuHub.isNativePassthroughFile('D:\\ws\\v1.2#draft.pdf'), true);
   assert.equal(AGContextMenuHub.isNativePassthroughFile('file:///D:/docs/paper.pdf#page=2'), true);
-  assert.equal(AGContextMenuHub.isNativePassthroughFile('file:///D:/C%23%20Projects/paper.pdf#page=2'), true);
+  assert.equal(
+    AGContextMenuHub.isNativePassthroughFile('file:///D:/C%23%20Projects/paper.pdf#page=2'),
+    true
+  );
   assert.equal(AGContextMenuHub.isNativePassthroughFile('file:///D:/docs/a%231.PDF?dl=1'), true);
   assert.equal(AGContextMenuHub.isNativePassthroughFile('notes/guide.md'), true);
   assert.equal(AGContextMenuHub.isNativePassthroughFile('notes/doc.mdx'), true);
-  assert.equal(AGContextMenuHub.isNativePassthroughFile('D:\\C# Projects\\notes.txt#ref.pdf'), false);
+  assert.equal(
+    AGContextMenuHub.isNativePassthroughFile('D:\\C# Projects\\notes.txt#ref.pdf'),
+    false
+  );
   assert.equal(AGContextMenuHub.isNativePassthroughFile('D:\\docs\\report.pdf.exe'), false);
   assert.equal(AGContextMenuHub.isNativePassthroughFile('D:\\docs\\index.html'), false);
 
@@ -2934,8 +4129,11 @@ test('Wave R1: real Chromium sidebar-rescue native nav parity (transparent borde
     process.env.AG_TEST_BROWSER_PATH,
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
-  ].find(p => p && fs.existsSync(p));
-  if (!browser) { t.skip('No Chromium/Edge available'); return; }
+  ].find((p) => p && fs.existsSync(p));
+  if (!browser) {
+    t.skip('No Chromium/Edge available');
+    return;
+  }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-r1-cm-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -2943,7 +4141,9 @@ test('Wave R1: real Chromium sidebar-rescue native nav parity (transparent borde
   const htmlFile = path.join(tmp, 'r1-cm.html');
   const hubUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/context-menu-hub.js')).href;
 
-  fs.writeFileSync(htmlFile, `<!doctype html><meta charset="utf-8">
+  fs.writeFileSync(
+    htmlFile,
+    `<!doctype html><meta charset="utf-8">
     <style>
       body { margin: 0; background: #f9f5d7; color: #3c3836; font-family: system-ui, sans-serif; }
       .nav-row { width: 220px; }
@@ -3063,13 +4263,24 @@ test('Wave R1: real Chromium sidebar-rescue native nav parity (transparent borde
         hub.dispose();
         document.body.textContent = 'PASS';
       })().catch(e => { document.body.textContent = 'ERR:' + (e.stack || e); });
-    </script>`, 'utf8');
+    </script>`,
+    'utf8'
+  );
 
-  const dom = execFileSync(browser, [
-    '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-    '--user-data-dir=' + path.join(tmp, 'prof'), '--virtual-time-budget=2500',
-    '--dump-dom', pathToFileURL(htmlFile).href
-  ], { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  const dom = execFileSync(
+    browser,
+    [
+      '--headless=new',
+      '--no-first-run',
+      '--disable-gpu',
+      '--no-proxy-server',
+      '--user-data-dir=' + path.join(tmp, 'prof'),
+      '--virtual-time-budget=2500',
+      '--dump-dom',
+      pathToFileURL(htmlFile).href
+    ],
+    { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+  );
   const body = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim();
   assert.equal(body, 'PASS');
 });
@@ -3083,7 +4294,10 @@ test('Left-sidebar rescue button excludes centered New Chat capsule and keeps co
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
   ].find((p) => p && fs.existsSync(p));
-  if (!browser) { t.skip('No Chromium/Edge available'); return; }
+  if (!browser) {
+    t.skip('No Chromium/Edge available');
+    return;
+  }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-rescue-gap-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -3091,7 +4305,9 @@ test('Left-sidebar rescue button excludes centered New Chat capsule and keeps co
   const htmlFile = path.join(tmp, 'rescue-gap.html');
   const hubUrl = pathToFileURL(path.resolve(__dirname, '../src/renderer/context-menu-hub.js')).href;
 
-  fs.writeFileSync(htmlFile, `<!doctype html><meta charset="utf-8">
+  fs.writeFileSync(
+    htmlFile,
+    `<!doctype html><meta charset="utf-8">
     <style>
       body {
         margin: 0;
@@ -3293,13 +4509,24 @@ test('Left-sidebar rescue button excludes centered New Chat capsule and keeps co
         hub.dispose();
         document.body.textContent = 'PASS';
       })().catch((e) => { document.body.textContent = 'ERR:' + (e.stack || e); });
-    </script>`, 'utf8');
+    </script>`,
+    'utf8'
+  );
 
-  const dom = execFileSync(browser, [
-    '--headless=new', '--no-first-run', '--disable-gpu', '--no-proxy-server',
-    '--user-data-dir=' + path.join(tmp, 'prof'), '--virtual-time-budget=2500',
-    '--dump-dom', pathToFileURL(htmlFile).href
-  ], { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  const dom = execFileSync(
+    browser,
+    [
+      '--headless=new',
+      '--no-first-run',
+      '--disable-gpu',
+      '--no-proxy-server',
+      '--user-data-dir=' + path.join(tmp, 'prof'),
+      '--virtual-time-budget=2500',
+      '--dump-dom',
+      pathToFileURL(htmlFile).href
+    ],
+    { encoding: 'utf8', timeout: 25000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+  );
   const body = dom.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1]?.trim();
   assert.equal(body, 'PASS');
 });

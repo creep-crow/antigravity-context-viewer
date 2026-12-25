@@ -11,9 +11,17 @@ const { spawn } = require('node:child_process');
 const quotaLedgerMod = require('../lib/meter-quota-ledger');
 const accountsMod = require('../lib/meter-accounts');
 const uiFeedback = require('../src/renderer/ui-feedback');
-const { findBrowserExecutable, CdpClient, createHostFixtureHtml, waitForPageReady } = require('./host-settings-browser-fixture');
+const {
+  findBrowserExecutable,
+  CdpClient,
+  createHostFixtureHtml,
+  waitForPageReady
+} = require('./host-settings-browser-fixture');
 
-const billingSrc = fs.readFileSync(path.join(__dirname, '../src/renderer/usage-billing-center.js'), 'utf8');
+const billingSrc = fs.readFileSync(
+  path.join(__dirname, '../src/renderer/usage-billing-center.js'),
+  'utf8'
+);
 const createUsageBillingCenter = new Function(`${billingSrc}; return createUsageBillingCenter`)();
 
 const HOUR = 3600000;
@@ -43,18 +51,31 @@ test('测试 1A：真实 SQLite quota_boundary_snapshots -> queryQuotaPeriodSumm
     const ingestPoint = (ts, weeklyFrac, weeklyReset, fiveFrac, fiveReset) => {
       const buckets = {};
       if (weeklyFrac != null) {
-        buckets.weekly = { source: SOURCE, remainingFraction: weeklyFrac, resetAtMs: weeklyReset, precisionDecimals: 2 };
+        buckets.weekly = {
+          source: SOURCE,
+          remainingFraction: weeklyFrac,
+          resetAtMs: weeklyReset,
+          precisionDecimals: 2
+        };
       }
       if (fiveFrac != null) {
-        buckets['5h'] = { source: SOURCE, remainingFraction: fiveFrac, resetAtMs: fiveReset, precisionDecimals: 2 };
+        buckets['5h'] = {
+          source: SOURCE,
+          remainingFraction: fiveFrac,
+          resetAtMs: fiveReset,
+          precisionDecimals: 2
+        };
       }
-      const res = quotaLedgerMod.ingestHostQuotaSnapshotToLedger({
-        source: SOURCE,
-        accountScopeKey: ACCT_SCOPE,
-        fetchedAtMs: ts,
-        isFresh: true,
-        pools: { [POOL_MAIN]: { source: SOURCE, buckets } }
-      }, { ...io, triggerKind: 'boundary' });
+      const res = quotaLedgerMod.ingestHostQuotaSnapshotToLedger(
+        {
+          source: SOURCE,
+          accountScopeKey: ACCT_SCOPE,
+          fetchedAtMs: ts,
+          isFresh: true,
+          pools: { [POOL_MAIN]: { source: SOURCE, buckets } }
+        },
+        { ...io, triggerKind: 'boundary' }
+      );
       assert.equal(res.ok, true);
     };
 
@@ -63,10 +84,10 @@ test('测试 1A：真实 SQLite quota_boundary_snapshots -> queryQuotaPeriodSumm
     ingestPoint(nowMs - 3 * DAY, 0.41, weekReset1, null, null);
     ingestPoint(nowMs - 2 * DAY + 30 * 60000, 1.0, weekReset2, null, null);
     ingestPoint(nowMs - 1 * DAY, 0.78, weekReset2, null, null);
-    ingestPoint(nowMs - 12 * HOUR, null, null, 0.90, fiveReset1);
+    ingestPoint(nowMs - 12 * HOUR, null, null, 0.9, fiveReset1);
     ingestPoint(nowMs - 10 * HOUR, null, null, 0.55, fiveReset1);
     ingestPoint(nowMs - 7 * HOUR - 30 * 60000, null, null, 1.0, fiveReset2);
-    ingestPoint(nowMs - 5 * HOUR, null, null, 0.70, fiveReset2);
+    ingestPoint(nowMs - 5 * HOUR, null, null, 0.7, fiveReset2);
     ingestPoint(nowMs - 2 * HOUR - 30 * 60000, null, null, 1.0, fiveReset3);
     ingestPoint(nowMs - 30 * 60000, 0.64, weekReset2, 0.76, fiveReset3);
 
@@ -84,7 +105,10 @@ test('测试 1A：真实 SQLite quota_boundary_snapshots -> queryQuotaPeriodSumm
     assert.ok(wTl, 'weekly rawTimelineByWindow 必须存在');
     assert.equal(wTl.firstObservedAtMs, nowMs - 5 * DAY);
     assert.equal(wTl.lastObservedAtMs, nowMs - 30 * 60000);
-    assert.deepEqual(wTl.snapshots.map(s => s.pct), [85, 62, 41, 100, 78, 64]);
+    assert.deepEqual(
+      wTl.snapshots.map((s) => s.pct),
+      [85, 62, 41, 100, 78, 64]
+    );
     assert.equal(wTl.verifiedResets.length, 1, '周窗口只应有唯一 1 次真实核实重置');
     assert.equal(wTl.verifiedResets[0].resetAtMs, weekReset1);
     assert.equal(wTl.verifiedResets[0].prevPct, 41);
@@ -94,38 +118,112 @@ test('测试 1A：真实 SQLite quota_boundary_snapshots -> queryQuotaPeriodSumm
     const fTl = summary.rawTimelineByWindow['5h']?.[POOL_MAIN];
     assert.ok(fTl, '即使默认查 weekly，rawTimelineByWindow["5h"] 也必须同事务返回');
     assert.equal(fTl.firstObservedAtMs, nowMs - 12 * HOUR);
-    assert.deepEqual(fTl.snapshots.map(s => s.pct), [90, 55, 100, 70, 100, 76]);
+    assert.deepEqual(
+      fTl.snapshots.map((s) => s.pct),
+      [90, 55, 100, 70, 100, 76]
+    );
     assert.equal(fTl.verifiedResets.length, 2, '5h 窗口应准确识别 2 次真实重置');
-    assert.deepEqual(fTl.verifiedResets.map(r => r.resetAtMs), [fiveReset1, fiveReset2]);
+    assert.deepEqual(
+      fTl.verifiedResets.map((r) => r.resetAtMs),
+      [fiveReset1, fiveReset2]
+    );
 
     const compactDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pro1129-compact-'));
     try {
-      const compactIo = { stateDir: compactDir, ledgerJsonPath: path.join(compactDir, 'pricing_ledger_v1.json'), tzOffsetMinutes: 0 };
+      const compactIo = {
+        stateDir: compactDir,
+        ledgerJsonPath: path.join(compactDir, 'pricing_ledger_v1.json'),
+        tzOffsetMinutes: 0
+      };
       const t0 = Date.UTC(2026, 11, 1, 0, 0, 0);
       const r1 = t0 + 7 * DAY;
       const r2 = r1 + 7 * DAY;
       for (let i = 0; i < 800; i++) {
-        quotaLedgerMod.ingestHostQuotaSnapshotToLedger({
-          source: SOURCE, accountScopeKey: ACCT_SCOPE, fetchedAtMs: t0 + i * 60000, isFresh: true,
-          pools: { [POOL_MAIN]: { source: SOURCE, buckets: { weekly: { source: SOURCE, remainingFraction: 0.8, resetAtMs: r1, precisionDecimals: 2 } } } }
-        }, { ...compactIo, triggerKind: 'boundary' });
+        quotaLedgerMod.ingestHostQuotaSnapshotToLedger(
+          {
+            source: SOURCE,
+            accountScopeKey: ACCT_SCOPE,
+            fetchedAtMs: t0 + i * 60000,
+            isFresh: true,
+            pools: {
+              [POOL_MAIN]: {
+                source: SOURCE,
+                buckets: {
+                  weekly: {
+                    source: SOURCE,
+                    remainingFraction: 0.8,
+                    resetAtMs: r1,
+                    precisionDecimals: 2
+                  }
+                }
+              }
+            }
+          },
+          { ...compactIo, triggerKind: 'boundary' }
+        );
       }
-      quotaLedgerMod.ingestHostQuotaSnapshotToLedger({
-        source: SOURCE, accountScopeKey: ACCT_SCOPE, fetchedAtMs: t0 + 801 * 60000, isFresh: true,
-        pools: { [POOL_MAIN]: { source: SOURCE, buckets: { weekly: { source: SOURCE, remainingFraction: 0.65, resetAtMs: r1, precisionDecimals: 2 } } } }
-      }, { ...compactIo, triggerKind: 'boundary' });
+      quotaLedgerMod.ingestHostQuotaSnapshotToLedger(
+        {
+          source: SOURCE,
+          accountScopeKey: ACCT_SCOPE,
+          fetchedAtMs: t0 + 801 * 60000,
+          isFresh: true,
+          pools: {
+            [POOL_MAIN]: {
+              source: SOURCE,
+              buckets: {
+                weekly: {
+                  source: SOURCE,
+                  remainingFraction: 0.65,
+                  resetAtMs: r1,
+                  precisionDecimals: 2
+                }
+              }
+            }
+          }
+        },
+        { ...compactIo, triggerKind: 'boundary' }
+      );
       for (let i = 0; i < 800; i++) {
-        quotaLedgerMod.ingestHostQuotaSnapshotToLedger({
-          source: SOURCE, accountScopeKey: ACCT_SCOPE, fetchedAtMs: r1 + (i + 1) * 60000, isFresh: true,
-          pools: { [POOL_MAIN]: { source: SOURCE, buckets: { weekly: { source: SOURCE, remainingFraction: 1.0, resetAtMs: r2, precisionDecimals: 2 } } } }
-        }, { ...compactIo, triggerKind: 'boundary' });
+        quotaLedgerMod.ingestHostQuotaSnapshotToLedger(
+          {
+            source: SOURCE,
+            accountScopeKey: ACCT_SCOPE,
+            fetchedAtMs: r1 + (i + 1) * 60000,
+            isFresh: true,
+            pools: {
+              [POOL_MAIN]: {
+                source: SOURCE,
+                buckets: {
+                  weekly: {
+                    source: SOURCE,
+                    remainingFraction: 1.0,
+                    resetAtMs: r2,
+                    precisionDecimals: 2
+                  }
+                }
+              }
+            }
+          },
+          { ...compactIo, triggerKind: 'boundary' }
+        );
       }
       const cSum = quotaLedgerMod.queryQuotaPeriodSummary({
-        ...compactIo, accountScopeKey: ACCT_SCOPE, startDayYmd: '2026-12-01', endDayYmd: '2026-12-12'
+        ...compactIo,
+        accountScopeKey: ACCT_SCOPE,
+        startDayYmd: '2026-12-01',
+        endDayYmd: '2026-12-12'
       });
       const cTl = cSum.rawTimelineByWindow.weekly[POOL_MAIN];
-      assert.ok(cTl.snapshots.length <= 10, `1601 条冗余心跳应压缩到极简首尾锚点 (actual=${cTl.snapshots.length})`);
-      assert.deepEqual(cTl.snapshots.map(s => s.pct), [80, 80, 65, 100, 100], '数值变化点(65%)与重置点(100%)以及首尾锚点 100% 无损保留');
+      assert.ok(
+        cTl.snapshots.length <= 10,
+        `1601 条冗余心跳应压缩到极简首尾锚点 (actual=${cTl.snapshots.length})`
+      );
+      assert.deepEqual(
+        cTl.snapshots.map((s) => s.pct),
+        [80, 80, 65, 100, 100],
+        '数值变化点(65%)与重置点(100%)以及首尾锚点 100% 无损保留'
+      );
       assert.equal(cTl.verifiedResets.length, 1);
       assert.equal(cTl.verifiedResets[0].prevPct, 65);
       assert.equal(cTl.verifiedResets[0].nextPct, 100);
@@ -141,35 +239,63 @@ test('测试 1A：真实 SQLite quota_boundary_snapshots -> queryQuotaPeriodSumm
         now: () => nowMs
       });
       const email = 'backup.real@example.invalid';
-      const synced = mgr.syncActiveHostQuotaSnapshot({
-        ok: true,
-        fetchedAtMs: nowMs - 2 * HOUR,
-        snapshot: {
+      const synced = mgr.syncActiveHostQuotaSnapshot(
+        {
+          ok: true,
           fetchedAtMs: nowMs - 2 * HOUR,
-          pools: [{
-            poolKey: POOL_MAIN,
-            sourceType: 'quota_summary_and_configs',
-            buckets: [
-              { windowKey: 'weekly', remainingFraction: 0.72, fractionSource: 'fraction', resetAtMs: weekReset2 },
-              { windowKey: '5h', remainingFraction: 0.84, fractionSource: 'fraction', resetAtMs: fiveReset3 }
+          snapshot: {
+            fetchedAtMs: nowMs - 2 * HOUR,
+            pools: [
+              {
+                poolKey: POOL_MAIN,
+                sourceType: 'quota_summary_and_configs',
+                buckets: [
+                  {
+                    windowKey: 'weekly',
+                    remainingFraction: 0.72,
+                    fractionSource: 'fraction',
+                    resetAtMs: weekReset2
+                  },
+                  {
+                    windowKey: '5h',
+                    remainingFraction: 0.84,
+                    fractionSource: 'fraction',
+                    resetAtMs: fiveReset3
+                  }
+                ]
+              }
             ]
-          }]
-        }
-      }, email, { nowMs: nowMs - 2 * HOUR });
+          }
+        },
+        email,
+        { nowMs: nowMs - 2 * HOUR }
+      );
       assert.ok(synced?.accountScopeKey);
       const refreshed = await mgr.refreshAccountQuota(email, {
         nowMs,
         manual: true,
         mockQuotaSnapshot: {
           fetchedAtMs: nowMs,
-          pools: [{
-            poolKey: POOL_MAIN,
-            sourceType: 'quota_summary_and_configs',
-            buckets: [
-              { windowKey: 'weekly', remainingFraction: 0.68, fractionSource: 'fraction', resetAtMs: weekReset2 },
-              { windowKey: '5h', remainingFraction: 0.79, fractionSource: 'fraction', resetAtMs: fiveReset3 }
-            ]
-          }]
+          pools: [
+            {
+              poolKey: POOL_MAIN,
+              sourceType: 'quota_summary_and_configs',
+              buckets: [
+                {
+                  windowKey: 'weekly',
+                  remainingFraction: 0.68,
+                  fractionSource: 'fraction',
+                  resetAtMs: weekReset2
+                },
+                {
+                  windowKey: '5h',
+                  remainingFraction: 0.79,
+                  fractionSource: 'fraction',
+                  resetAtMs: fiveReset3
+                }
+              ]
+            }
+          ]
         }
       });
       assert.equal(refreshed.ok, true);
@@ -181,8 +307,14 @@ test('测试 1A：真实 SQLite quota_boundary_snapshots -> queryQuotaPeriodSumm
         startDayYmd: formatDayUtc(nowMs - 2 * DAY),
         endDayYmd: formatDayUtc(nowMs)
       });
-      assert.deepEqual(acctSummary.rawTimelineByWindow.weekly[POOL_MAIN].snapshots.map(s => s.pct), [72, 68]);
-      assert.deepEqual(acctSummary.rawTimelineByWindow['5h'][POOL_MAIN].snapshots.map(s => s.pct), [84, 79]);
+      assert.deepEqual(
+        acctSummary.rawTimelineByWindow.weekly[POOL_MAIN].snapshots.map((s) => s.pct),
+        [72, 68]
+      );
+      assert.deepEqual(
+        acctSummary.rawTimelineByWindow['5h'][POOL_MAIN].snapshots.map((s) => s.pct),
+        [84, 79]
+      );
     } finally {
       fs.rmSync(acctDir, { recursive: true, force: true });
     }
@@ -195,31 +327,66 @@ test('测试 1B：remember() 自动清洗历史 estimated 假重置条目且绝�
   const store = new Map();
   const nowMs = Date.UTC(2026, 11, 22, 12, 0, 0);
   const key = 'ag-usage-resets-v1:' + ACCT_SCOPE;
-  store.set(key, JSON.stringify({
-    last: {},
-    events: [
-      { pool: `${POOL_MAIN}:week`, resetAtMs: nowMs - 20 * DAY, prevRemainingPct: null, nextResetAtMs: nowMs - 13 * DAY, estimated: true },
-      { pool: `${POOL_MAIN}:week`, resetAtMs: nowMs - 13 * DAY, prevRemainingPct: null, nextResetAtMs: nowMs - 6 * DAY, estimated: true },
-      { pool: `${POOL_MAIN}:week`, resetAtMs: nowMs - 2 * DAY, prevRemainingPct: 41, nextResetAtMs: nowMs + 5 * DAY, estimated: false }
-    ]
-  }));
+  store.set(
+    key,
+    JSON.stringify({
+      last: {},
+      events: [
+        {
+          pool: `${POOL_MAIN}:week`,
+          resetAtMs: nowMs - 20 * DAY,
+          prevRemainingPct: null,
+          nextResetAtMs: nowMs - 13 * DAY,
+          estimated: true
+        },
+        {
+          pool: `${POOL_MAIN}:week`,
+          resetAtMs: nowMs - 13 * DAY,
+          prevRemainingPct: null,
+          nextResetAtMs: nowMs - 6 * DAY,
+          estimated: true
+        },
+        {
+          pool: `${POOL_MAIN}:week`,
+          resetAtMs: nowMs - 2 * DAY,
+          prevRemainingPct: 41,
+          nextResetAtMs: nowMs + 5 * DAY,
+          estimated: false
+        }
+      ]
+    })
+  );
   const api = createUsageBillingCenter({
-    storage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) },
+    storage: { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) },
     preferences: () => ({})
   });
-  const limits = [{
-    pool: `${POOL_MAIN}:week`, key: POOL_MAIN, label: 'Gemini', kind: 'week',
-    remaining: 64, start: nowMs - 2 * DAY, end: nowMs + 5 * DAY, valid: true
-  }];
+  const limits = [
+    {
+      pool: `${POOL_MAIN}:week`,
+      key: POOL_MAIN,
+      label: 'Gemini',
+      kind: 'week',
+      remaining: 64,
+      start: nowMs - 2 * DAY,
+      end: nowMs + 5 * DAY,
+      valid: true
+    }
+  ];
   const oldRows = Array.from({ length: 40 }, (_, i) => ({
-    pool: POOL_MAIN, ts: nowMs - (25 - i * 0.45) * DAY, tokens: 500000
+    pool: POOL_MAIN,
+    ts: nowMs - (25 - i * 0.45) * DAY,
+    tokens: 500000
   }));
   const book = api.remember(ACCT_SCOPE, limits, nowMs, oldRows, [], null);
   assert.equal(book.events.length, 1, '清洗假重置后只应保留 1 条真实观测重置');
   assert.equal(book.events[0].estimated, false);
   assert.equal(book.events[0].resetAtMs, nowMs - 2 * DAY);
   const persisted = JSON.parse(store.get(key));
-  assert.equal(persisted.events.filter(e => e.estimated === true).length, 0, '持久化缓存必须同步剔除所有 estimated 假重置');
+  assert.equal(
+    persisted.events.filter((e) => e.estimated === true).length,
+    0,
+    '持久化缓存必须同步剔除所有 estimated 假重置'
+  );
 });
 
 test('测试 2A：runWithFeedback 自动识别自带 SVG/刷新按钮，绝不注入第二个 ::before 半圆转圈', async () => {
@@ -229,7 +396,12 @@ test('测试 2A：runWithFeedback 自动识别自带 SVG/刷新按钮，绝不�
     '公共 CSS 必须对 .ag-refresh-btn / [data-ag-refresh-spin] / .is-spin-once 禁用 ::before 伪元素转圈'
   );
 
-  const makeRefreshBtn = ({ withSvg = false, withRefreshClass = false, withPhAttr = false, withSpinOnce = false } = {}) => {
+  const makeRefreshBtn = ({
+    withSvg = false,
+    withRefreshClass = false,
+    withPhAttr = false,
+    withSpinOnce = false
+  } = {}) => {
     const attrs = new Map();
     if (withPhAttr) attrs.set('data-ag-ph-action', 'refresh');
     const cls = new Set();
@@ -248,13 +420,25 @@ test('测试 2A：runWithFeedback 自动识别自带 SVG/刷新按钮，绝不�
         if (withPhAttr && sel.includes('[data-ag-ph-action="refresh"]')) return true;
         return false;
       },
-      setAttribute(k, v) { attrs.set(k, String(v)); },
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-      removeAttribute(k) { attrs.delete(k); },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       classList: {
-        add(c) { cls.add(c); },
-        remove(c) { cls.delete(c); },
-        contains(c) { return cls.has(c); }
+        add(c) {
+          cls.add(c);
+        },
+        remove(c) {
+          cls.delete(c);
+        },
+        contains(c) {
+          return cls.has(c);
+        }
       }
     };
   };
@@ -267,129 +451,179 @@ test('测试 2A：runWithFeedback 自动识别自带 SVG/刷新按钮，绝不�
   ]) {
     const btn = makeRefreshBtn(cfg);
     let hasSpinnerDuringLoad = null;
-    await uiFeedback.runWithFeedback(btn, async () => {
-      hasSpinnerDuringLoad = btn.getAttribute('data-ag-fb-has-spinner');
-      return { ok: true };
-    }, { preserveChildren: true, silent: true });
-    assert.equal(hasSpinnerDuringLoad, 'true', `加载期间必须设置 data-ag-fb-has-spinner="true" (${JSON.stringify(cfg)})`);
-    assert.equal(btn.getAttribute('data-ag-fb-has-spinner'), null, '加载完成后应清理 data-ag-fb-has-spinner');
+    await uiFeedback.runWithFeedback(
+      btn,
+      async () => {
+        hasSpinnerDuringLoad = btn.getAttribute('data-ag-fb-has-spinner');
+        return { ok: true };
+      },
+      { preserveChildren: true, silent: true }
+    );
+    assert.equal(
+      hasSpinnerDuringLoad,
+      'true',
+      `加载期间必须设置 data-ag-fb-has-spinner="true" (${JSON.stringify(cfg)})`
+    );
+    assert.equal(
+      btn.getAttribute('data-ag-fb-has-spinner'),
+      null,
+      '加载完成后应清理 data-ag-fb-has-spinner'
+    );
   }
 });
 
-test('测试 1C & 2B（真实 Chromium 端到端）：仅真实 SQLite 快照区间出柱零假 100% + 刷新数据按钮单转圈与计费页实时联动', { timeout: 60000 }, async (t) => {
-  const browserProbe = findBrowserExecutable();
-  if (!browserProbe.path) {
-    t.skip('未检测到本机 Chrome/Edge，跳过真浏览器 E2E 测试');
-    return;
-  }
-
-  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pro1129-e2e-db-'));
-  const ledgerJsonPath = path.join(stateDir, 'pricing_ledger_v1.json');
-  const io = { stateDir, ledgerJsonPath, tzOffsetMinutes: 0 };
-  const nowMs = Date.now();
-  const weekReset1 = nowMs - 2 * DAY;
-  const weekReset2 = weekReset1 + 7 * DAY;
-  const fiveReset1 = nowMs - 7 * HOUR;
-  const fiveReset2 = fiveReset1 + 5 * HOUR;
-  const fiveReset3 = fiveReset2 + 5 * HOUR;
-
-  const pushRealSnap = (ts, weeklyFrac, weeklyReset, fiveFrac, fiveReset) => {
-    const buckets = {};
-    if (weeklyFrac != null) buckets.weekly = { source: SOURCE, remainingFraction: weeklyFrac, resetAtMs: weeklyReset, precisionDecimals: 2 };
-    if (fiveFrac != null) buckets['5h'] = { source: SOURCE, remainingFraction: fiveFrac, resetAtMs: fiveReset, precisionDecimals: 2 };
-    const r = quotaLedgerMod.ingestHostQuotaSnapshotToLedger({
-      source: SOURCE, accountScopeKey: ACCT_SCOPE, fetchedAtMs: ts, isFresh: true,
-      pools: { [POOL_MAIN]: { source: SOURCE, buckets } }
-    }, { ...io, triggerKind: 'boundary' });
-    assert.equal(r.ok, true);
-  };
-
-  pushRealSnap(nowMs - 5 * DAY, 0.85, weekReset1, null, null);
-  pushRealSnap(nowMs - 4 * DAY, 0.62, weekReset1, null, null);
-  pushRealSnap(nowMs - 3 * DAY, 0.41, weekReset1, null, null);
-  pushRealSnap(nowMs - 2 * DAY + 30 * 60000, 1.0, weekReset2, null, null);
-  pushRealSnap(nowMs - 1 * DAY, 0.78, weekReset2, null, null);
-  pushRealSnap(nowMs - 11 * HOUR, null, null, 0.88, fiveReset1);
-  pushRealSnap(nowMs - 9 * HOUR, null, null, 0.52, fiveReset1);
-  pushRealSnap(nowMs - 6 * HOUR - 30 * 60000, null, null, 1.0, fiveReset2);
-  pushRealSnap(nowMs - 4 * HOUR, null, null, 0.70, fiveReset2);
-  pushRealSnap(nowMs - 1 * HOUR - 30 * 60000, null, null, 1.0, fiveReset3);
-  pushRealSnap(nowMs - 20 * 60000, 0.64, weekReset2, 0.76, fiveReset3);
-
-  const initialLedgerSummary = quotaLedgerMod.queryQuotaPeriodSummary({
-    ...io,
-    accountScopeKey: ACCT_SCOPE,
-    windowKey: 'weekly',
-    startDayYmd: formatDayUtc(nowMs - 35 * DAY),
-    endDayYmd: formatDayUtc(nowMs + DAY)
-  });
-
-  pushRealSnap(nowMs - 5 * 60000, 0.60, weekReset2, 0.72, fiveReset3);
-  const refreshedLedgerSummary = quotaLedgerMod.queryQuotaPeriodSummary({
-    ...io,
-    accountScopeKey: ACCT_SCOPE,
-    windowKey: 'weekly',
-    startDayYmd: formatDayUtc(nowMs - 35 * DAY),
-    endDayYmd: formatDayUtc(nowMs + DAY)
-  });
-
-  const corePath = path.join(__dirname, '..', 'lib', 'meter-core.js');
-  const rendererPath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
-  const htmlContent = createHostFixtureHtml()
-    .replace("themeMode: 'auto'", "profileHomeEnabled:true,themeMode: 'auto'")
-    .replace('</style>', '.settings-modal-container { width:1160px;height:calc(100vh - 92px) } </style>');
-
-  const server = http.createServer((req, res) => {
-    if (req.url === '/meter-core.js') {
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-      res.end(fs.readFileSync(corePath));
+test(
+  '测试 1C & 2B（真实 Chromium 端到端）：仅真实 SQLite 快照区间出柱零假 100% + 刷新数据按钮单转圈与计费页实时联动',
+  { timeout: 60000 },
+  async (t) => {
+    const browserProbe = findBrowserExecutable();
+    if (!browserProbe.path) {
+      t.skip('未检测到本机 Chrome/Edge，跳过真浏览器 E2E 测试');
       return;
     }
-    if (req.url === '/meter-renderer.js') {
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-      res.end(fs.readFileSync(rendererPath));
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(htmlContent);
-  });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const port = server.address().port;
 
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pro1129-e2e-'));
-  const chromeProc = spawn(browserProbe.path, [
-    '--headless=new',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--window-size=1280,960',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pro1129-e2e-db-'));
+    const ledgerJsonPath = path.join(stateDir, 'pricing_ledger_v1.json');
+    const io = { stateDir, ledgerJsonPath, tzOffsetMinutes: 0 };
+    const nowMs = Date.now();
+    const weekReset1 = nowMs - 2 * DAY;
+    const weekReset2 = weekReset1 + 7 * DAY;
+    const fiveReset1 = nowMs - 7 * HOUR;
+    const fiveReset2 = fiveReset1 + 5 * HOUR;
+    const fiveReset3 = fiveReset2 + 5 * HOUR;
 
-  let cdp = null;
-  try {
-    const wsUrl = await new Promise((resolve, reject) => {
-      let buf = '';
-      const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 8000);
-      const onData = chunk => {
-        buf += chunk.toString('utf8');
-        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) { clearTimeout(tm); resolve(m[1]); }
-      };
-      chromeProc.stderr.on('data', onData);
-      chromeProc.stdout.on('data', onData);
+    const pushRealSnap = (ts, weeklyFrac, weeklyReset, fiveFrac, fiveReset) => {
+      const buckets = {};
+      if (weeklyFrac != null)
+        buckets.weekly = {
+          source: SOURCE,
+          remainingFraction: weeklyFrac,
+          resetAtMs: weeklyReset,
+          precisionDecimals: 2
+        };
+      if (fiveFrac != null)
+        buckets['5h'] = {
+          source: SOURCE,
+          remainingFraction: fiveFrac,
+          resetAtMs: fiveReset,
+          precisionDecimals: 2
+        };
+      const r = quotaLedgerMod.ingestHostQuotaSnapshotToLedger(
+        {
+          source: SOURCE,
+          accountScopeKey: ACCT_SCOPE,
+          fetchedAtMs: ts,
+          isFresh: true,
+          pools: { [POOL_MAIN]: { source: SOURCE, buckets } }
+        },
+        { ...io, triggerKind: 'boundary' }
+      );
+      assert.equal(r.ok, true);
+    };
+
+    pushRealSnap(nowMs - 5 * DAY, 0.85, weekReset1, null, null);
+    pushRealSnap(nowMs - 4 * DAY, 0.62, weekReset1, null, null);
+    pushRealSnap(nowMs - 3 * DAY, 0.41, weekReset1, null, null);
+    pushRealSnap(nowMs - 2 * DAY + 30 * 60000, 1.0, weekReset2, null, null);
+    pushRealSnap(nowMs - 1 * DAY, 0.78, weekReset2, null, null);
+    pushRealSnap(nowMs - 11 * HOUR, null, null, 0.88, fiveReset1);
+    pushRealSnap(nowMs - 9 * HOUR, null, null, 0.52, fiveReset1);
+    pushRealSnap(nowMs - 6 * HOUR - 30 * 60000, null, null, 1.0, fiveReset2);
+    pushRealSnap(nowMs - 4 * HOUR, null, null, 0.7, fiveReset2);
+    pushRealSnap(nowMs - 1 * HOUR - 30 * 60000, null, null, 1.0, fiveReset3);
+    pushRealSnap(nowMs - 20 * 60000, 0.64, weekReset2, 0.76, fiveReset3);
+
+    const initialLedgerSummary = quotaLedgerMod.queryQuotaPeriodSummary({
+      ...io,
+      accountScopeKey: ACCT_SCOPE,
+      windowKey: 'weekly',
+      startDayYmd: formatDayUtc(nowMs - 35 * DAY),
+      endDayYmd: formatDayUtc(nowMs + DAY)
     });
-    const pagesRes = await fetch(`${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`);
-    const pages = await pagesRes.json();
-    const targetPage = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
-    cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
-    await cdp.connect();
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
-    await waitForPageReady(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav'))`);
 
-    await cdp.evaluate(`(async () => {
+    pushRealSnap(nowMs - 5 * 60000, 0.6, weekReset2, 0.72, fiveReset3);
+    const refreshedLedgerSummary = quotaLedgerMod.queryQuotaPeriodSummary({
+      ...io,
+      accountScopeKey: ACCT_SCOPE,
+      windowKey: 'weekly',
+      startDayYmd: formatDayUtc(nowMs - 35 * DAY),
+      endDayYmd: formatDayUtc(nowMs + DAY)
+    });
+
+    const corePath = path.join(__dirname, '..', 'lib', 'meter-core.js');
+    const rendererPath = path.join(__dirname, '..', 'lib', 'meter-renderer.js');
+    const htmlContent = createHostFixtureHtml()
+      .replace("themeMode: 'auto'", "profileHomeEnabled:true,themeMode: 'auto'")
+      .replace(
+        '</style>',
+        '.settings-modal-container { width:1160px;height:calc(100vh - 92px) } </style>'
+      );
+
+    const server = http.createServer((req, res) => {
+      if (req.url === '/meter-core.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(fs.readFileSync(corePath));
+        return;
+      }
+      if (req.url === '/meter-renderer.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(fs.readFileSync(rendererPath));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(htmlContent);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pro1129-e2e-'));
+    const chromeProc = spawn(
+      browserProbe.path,
+      [
+        '--headless=new',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${userDataDir}`,
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--window-size=1280,960',
+        `http://127.0.0.1:${port}/`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+
+    let cdp = null;
+    try {
+      const wsUrl = await new Promise((resolve, reject) => {
+        let buf = '';
+        const tm = setTimeout(() => reject(new Error(`Chrome CDP startup timeout: ${buf}`)), 8000);
+        const onData = (chunk) => {
+          buf += chunk.toString('utf8');
+          const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+          if (m) {
+            clearTimeout(tm);
+            resolve(m[1]);
+          }
+        };
+        chromeProc.stderr.on('data', onData);
+        chromeProc.stdout.on('data', onData);
+      });
+      const pagesRes = await fetch(
+        `${wsUrl.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')}`
+      );
+      const pages = await pagesRes.json();
+      const targetPage = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl) || pages[0];
+      cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
+      await cdp.connect();
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 1280,
+        height: 960,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+      await waitForPageReady(cdp, `Boolean(document.getElementById('ag-cm-host-settings-nav'))`);
+
+      await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
       const now = ${nowMs};
       const DAY = ${DAY};
@@ -491,10 +725,13 @@ test('测试 1C & 2B（真实 Chromium 端到端）：仅真实 SQLite 快照区
       api.openPersonalProfileHome({ subtab: 'usage-billing' });
     })()`);
 
-    await waitForPageReady(cdp, `Boolean(document.querySelector('#ag-profile-home-page .ag-ph-billing')?.shadowRoot?.querySelector('.bh-canvas'))`);
-    await new Promise(r => setTimeout(r, 250));
+      await waitForPageReady(
+        cdp,
+        `Boolean(document.querySelector('#ag-profile-home-page .ag-ph-billing')?.shadowRoot?.querySelector('.bh-canvas'))`
+      );
+      await new Promise((r) => setTimeout(r, 250));
 
-    const weekAudit = await cdp.evaluate(`(async () => {
+      const weekAudit = await cdp.evaluate(`(async () => {
       const billingHost = document.querySelector('#ag-profile-home-page .ag-ph-billing');
       const q = sel => billingHost.shadowRoot.querySelector(sel);
       const qa = sel => Array.from(billingHost.shadowRoot.querySelectorAll(sel));
@@ -542,22 +779,40 @@ test('测试 1C & 2B（真实 Chromium 端到端）：仅真实 SQLite 快照区
       };
     })()`);
 
-    assert.equal(weekAudit.totalBars, 64);
-    assert.ok(weekAudit.oldZoneCount >= 40, '30 天轴中 25 天前~6 天前应占大多数时间桶');
-    assert.equal(weekAudit.oldZoneNonNullCount, 0, '无底层配额快照区间所有桶必须 pct === null（0 根假 100% 蓝柱）');
-    assert.ok(weekAudit.recentZoneCount >= 6, '近 5 天真实采样区间应渲染真实数据柱');
-    assert.ok(weekAudit.recentPcts.includes(85) && weekAudit.recentPcts.includes(41) && weekAudit.recentPcts.includes(64),
-      '近 5 天真实采样百分比必须准确还原: ' + JSON.stringify(weekAudit.recentPcts));
-    assert.equal(weekAudit.weekResetsCount, 1, '周视图必须仅绘制那唯一 1 条真实重置虚线');
-    assert.equal(weekAudit.observedFromAttr, nowMs - 5 * DAY, '副标题必须记录真实最早采样时间');
-    assert.equal(weekAudit.estimatedInStorage, 0, 'localStorage 中不得残留任何 estimated 假重置记录');
-    assert.ok(weekAudit.histRows.length >= 1 && weekAudit.histRows.every(t => !/推算|Estimated/i.test(t)),
-      '重置历史记录「过去 30 天」0 条 estimated 假记录: ' + JSON.stringify(weekAudit.histRows));
-    assert.equal(weekAudit.old5NonNull, 0, '5H 视图早于最早真实采样的桶必须全部留空');
-    assert.ok(weekAudit.recent5NonNull >= 5 && weekAudit.resets5 === 2,
-      '5H 视图必须基于真实 rawTimelineByWindow["5h"] 绘制真实柱子与 2 条真实重置线: ' + JSON.stringify(weekAudit));
+      assert.equal(weekAudit.totalBars, 64);
+      assert.ok(weekAudit.oldZoneCount >= 40, '30 天轴中 25 天前~6 天前应占大多数时间桶');
+      assert.equal(
+        weekAudit.oldZoneNonNullCount,
+        0,
+        '无底层配额快照区间所有桶必须 pct === null（0 根假 100% 蓝柱）'
+      );
+      assert.ok(weekAudit.recentZoneCount >= 6, '近 5 天真实采样区间应渲染真实数据柱');
+      assert.ok(
+        weekAudit.recentPcts.includes(85) &&
+          weekAudit.recentPcts.includes(41) &&
+          weekAudit.recentPcts.includes(64),
+        '近 5 天真实采样百分比必须准确还原: ' + JSON.stringify(weekAudit.recentPcts)
+      );
+      assert.equal(weekAudit.weekResetsCount, 1, '周视图必须仅绘制那唯一 1 条真实重置虚线');
+      assert.equal(weekAudit.observedFromAttr, nowMs - 5 * DAY, '副标题必须记录真实最早采样时间');
+      assert.equal(
+        weekAudit.estimatedInStorage,
+        0,
+        'localStorage 中不得残留任何 estimated 假重置记录'
+      );
+      assert.ok(
+        weekAudit.histRows.length >= 1 &&
+          weekAudit.histRows.every((t) => !/推算|Estimated/i.test(t)),
+        '重置历史记录「过去 30 天」0 条 estimated 假记录: ' + JSON.stringify(weekAudit.histRows)
+      );
+      assert.equal(weekAudit.old5NonNull, 0, '5H 视图早于最早真实采样的桶必须全部留空');
+      assert.ok(
+        weekAudit.recent5NonNull >= 5 && weekAudit.resets5 === 2,
+        '5H 视图必须基于真实 rawTimelineByWindow["5h"] 绘制真实柱子与 2 条真实重置线: ' +
+          JSON.stringify(weekAudit)
+      );
 
-    const refreshAudit = await cdp.evaluate(`(async () => {
+      const refreshAudit = await cdp.evaluate(`(async () => {
       const btn = document.querySelector('#ag-profile-home-page [data-ag-ph-action="refresh"]');
       const svg = btn.querySelector('svg');
       const before = { ...window.__pro1129Metrics };
@@ -583,23 +838,69 @@ test('测试 1C & 2B（真实 Chromium 端到端）：仅真实 SQLite 快照区
       return { before, during, after, bigVal };
     })()`);
 
-    assert.equal(refreshAudit.during.hasSpinnerAttr, 'true', '点击刷新数据期间必须标记 data-ag-fb-has-spinner="true"');
-    assert.equal(refreshAudit.during.fbLoadingAttr, 'true', '点击刷新数据期间必须进入加载态');
-    assert.equal(refreshAudit.during.isSpinOnce, true, '刷新按钮必须启用整圈旋转类 .is-spin-once');
-    assert.equal(refreshAudit.during.beforeContent, 'none', '::before 伪元素必须为 none，严禁出现双转圈');
-    assert.equal(refreshAudit.during.beforeDisplay, 'none', '::before 伪元素 display 必须为 none');
-    assert.equal(refreshAudit.during.svgAnimCount, 1, '只允许单一整圈旋转动画驱动按钮内唯一的 <svg> 图标');
-    assert.ok(refreshAudit.after.tokenHistoryCalls > refreshAudit.before.tokenHistoryCalls, '刷新数据必须同步触发 Token 账本刷新');
-    assert.ok(refreshAudit.after.quotaRefreshCalls > refreshAudit.before.quotaRefreshCalls, '刷新数据必须同步触发底层实时配额拉取');
-    assert.ok(refreshAudit.after.quotaLedgerCalls > refreshAudit.before.quotaLedgerCalls, '刷新数据必须清缓存并重拉最新 SQLite quotaLedger');
-    assert.equal(refreshAudit.bigVal, '72%', '刷新完成后计费页应实时更新为最新底层配额读数 (5H 72%)');
-  } finally {
-    try { if (cdp) cdp.close(); } catch { }
-    try { chromeProc.kill(); } catch { }
-    try { server.closeAllConnections?.(); } catch { }
-    try { server.close(); } catch { }
-    await new Promise(r => setTimeout(r, 250));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 }); } catch { }
-    try { fs.rmSync(stateDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 }); } catch { }
+      assert.equal(
+        refreshAudit.during.hasSpinnerAttr,
+        'true',
+        '点击刷新数据期间必须标记 data-ag-fb-has-spinner="true"'
+      );
+      assert.equal(refreshAudit.during.fbLoadingAttr, 'true', '点击刷新数据期间必须进入加载态');
+      assert.equal(
+        refreshAudit.during.isSpinOnce,
+        true,
+        '刷新按钮必须启用整圈旋转类 .is-spin-once'
+      );
+      assert.equal(
+        refreshAudit.during.beforeContent,
+        'none',
+        '::before 伪元素必须为 none，严禁出现双转圈'
+      );
+      assert.equal(
+        refreshAudit.during.beforeDisplay,
+        'none',
+        '::before 伪元素 display 必须为 none'
+      );
+      assert.equal(
+        refreshAudit.during.svgAnimCount,
+        1,
+        '只允许单一整圈旋转动画驱动按钮内唯一的 <svg> 图标'
+      );
+      assert.ok(
+        refreshAudit.after.tokenHistoryCalls > refreshAudit.before.tokenHistoryCalls,
+        '刷新数据必须同步触发 Token 账本刷新'
+      );
+      assert.ok(
+        refreshAudit.after.quotaRefreshCalls > refreshAudit.before.quotaRefreshCalls,
+        '刷新数据必须同步触发底层实时配额拉取'
+      );
+      assert.ok(
+        refreshAudit.after.quotaLedgerCalls > refreshAudit.before.quotaLedgerCalls,
+        '刷新数据必须清缓存并重拉最新 SQLite quotaLedger'
+      );
+      assert.equal(
+        refreshAudit.bigVal,
+        '72%',
+        '刷新完成后计费页应实时更新为最新底层配额读数 (5H 72%)'
+      );
+    } finally {
+      try {
+        if (cdp) cdp.close();
+      } catch {}
+      try {
+        chromeProc.kill();
+      } catch {}
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      try {
+        server.close();
+      } catch {}
+      await new Promise((r) => setTimeout(r, 250));
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
+      } catch {}
+      try {
+        fs.rmSync(stateDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
+      } catch {}
+    }
   }
-});
+);

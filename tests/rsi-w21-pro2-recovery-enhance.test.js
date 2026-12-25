@@ -101,7 +101,11 @@ async function createHostAsarFixture(dir, version = '2.43.1', fileName = 'app.as
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-w21-pro2-asar-'));
   try {
     fs.mkdirSync(path.join(src, 'dist'), { recursive: true });
-    fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'antigravity', version }), 'utf8');
+    fs.writeFileSync(
+      path.join(src, 'package.json'),
+      JSON.stringify({ name: 'antigravity', version }),
+      'utf8'
+    );
     const utilsContent = [
       '"use strict";',
       'exports.loadHubWindowUrl = loadHubWindowUrl;',
@@ -119,7 +123,11 @@ async function createHostAsarFixture(dir, version = '2.43.1', fileName = 'app.as
       '}'
     ].join('\n');
     fs.writeFileSync(path.join(src, 'dist', 'utils.js'), utilsContent, 'utf8');
-    fs.writeFileSync(path.join(src, 'dist', 'preload.js'), 'const { contextBridge } = require("electron");\n', 'utf8');
+    fs.writeFileSync(
+      path.join(src, 'dist', 'preload.js'),
+      'const { contextBridge } = require("electron");\n',
+      'utf8'
+    );
     fs.mkdirSync(dir, { recursive: true });
     const out = path.join(dir, fileName);
     await builtinAsar.createPackage(src, out);
@@ -182,7 +190,9 @@ function spawnManifestLockHolder(manifestPath, holdMs, patchJson) {
       });
       child.on('error', rejExit);
     });
-    child.stderr.on('data', (chunk) => { stderr += String(chunk); });
+    child.stderr.on('data', (chunk) => {
+      stderr += String(chunk);
+    });
     child.stdout.on('data', (chunk) => {
       if (!settled && String(chunk).includes('LOCKED')) {
         settled = true;
@@ -244,10 +254,21 @@ test('R21-03-1: host-recovery 漂移重补丁与一键恢复显式透传 stateDi
   assert.equal(agDirSaved.modules.enhance.promptTier, 2);
   assert.equal(agDirSaved.modules.enhance.chineseTitle, true);
   assert.equal(
-    fs.existsSync(path.join(agDirFallbackState, 'backups', 'context-unlock', 'enhance', 'language_server.exe.orig.bak')),
+    fs.existsSync(
+      path.join(
+        agDirFallbackState,
+        'backups',
+        'context-unlock',
+        'enhance',
+        'language_server.exe.orig.bak'
+      )
+    ),
     true
   );
-  assert.equal(fs.readFileSync(path.join(sentinelGlobalDir, 'modules.json'), 'utf8'), globalModulesBefore);
+  assert.equal(
+    fs.readFileSync(path.join(sentinelGlobalDir, 'modules.json'), 'utf8'),
+    globalModulesBefore
+  );
   assert.equal(fs.existsSync(path.join(sentinelGlobalDir, 'backups')), false);
 
   const agDirStatus = await enhance.getEnhanceStatusAsync({
@@ -290,12 +311,26 @@ test('R21-03-1: host-recovery 漂移重补丁与一键恢复显式透传 stateDi
   assert.equal(driftedRes.tierDrift, true);
   assert.equal(driftedRes.titleDrift, true);
   assert.equal(loadModulesConfig({ stateDir: isolatedStateDir }).modules.enhance.promptTier, 1);
-  assert.equal(loadModulesConfig({ stateDir: isolatedStateDir }).modules.enhance.chineseTitle, true);
   assert.equal(
-    fs.existsSync(path.join(isolatedStateDir, 'backups', 'context-unlock', 'enhance', 'language_server.exe.orig.bak')),
+    loadModulesConfig({ stateDir: isolatedStateDir }).modules.enhance.chineseTitle,
     true
   );
-  assert.equal(fs.readFileSync(path.join(sentinelGlobalDir, 'modules.json'), 'utf8'), globalModulesBefore);
+  assert.equal(
+    fs.existsSync(
+      path.join(
+        isolatedStateDir,
+        'backups',
+        'context-unlock',
+        'enhance',
+        'language_server.exe.orig.bak'
+      )
+    ),
+    true
+  );
+  assert.equal(
+    fs.readFileSync(path.join(sentinelGlobalDir, 'modules.json'), 'utf8'),
+    globalModulesBefore
+  );
   assert.equal(fs.existsSync(path.join(sentinelGlobalDir, 'backups')), false);
 
   fs.copyFileSync(upgradedCleanAsar, activeAsar);
@@ -316,8 +351,14 @@ test('R21-03-1: host-recovery 漂移重补丁与一键恢复显式透传 stateDi
   assert.equal(recRes.action, 'recovered');
   assert.equal(recRes.enhanceRecovery.ok, true);
   assert.equal(loadModulesConfig({ stateDir: isolatedStateDir }).modules.enhance.promptTier, 1);
-  assert.equal(loadModulesConfig({ stateDir: isolatedStateDir }).modules.enhance.chineseTitle, true);
-  assert.equal(fs.readFileSync(path.join(sentinelGlobalDir, 'modules.json'), 'utf8'), globalModulesBefore);
+  assert.equal(
+    loadModulesConfig({ stateDir: isolatedStateDir }).modules.enhance.chineseTitle,
+    true
+  );
+  assert.equal(
+    fs.readFileSync(path.join(sentinelGlobalDir, 'modules.json'), 'utf8'),
+    globalModulesBefore
+  );
   assert.equal(fs.existsSync(path.join(sentinelGlobalDir, 'backups')), false);
 });
 
@@ -335,22 +376,36 @@ test('R21-03-2: backupHostAsarByVersion 在文件锁内重读最新 installation
   const manifestPath = path.join(stateDir, 'installation.json');
   fs.mkdirSync(stateDir, { recursive: true });
 
-  fs.writeFileSync(manifestPath, JSON.stringify({
-    installed: asarPath,
-    version: '2.43.0',
-    backupsByVersion: {
-      '2.43.0': { backup: path.join(stateDir, 'backups', 'old-2430.asar'), sha256: 'a'.repeat(64) }
-    },
-    targets: {
-      [targetKey]: {
-        targetKey,
+  fs.writeFileSync(
+    manifestPath,
+    JSON.stringify(
+      {
         installed: asarPath,
+        version: '2.43.0',
         backupsByVersion: {
-          '2.43.0': { backup: path.join(stateDir, 'backups', 'old-2430.asar'), sha256: 'a'.repeat(64) }
+          '2.43.0': {
+            backup: path.join(stateDir, 'backups', 'old-2430.asar'),
+            sha256: 'a'.repeat(64)
+          }
+        },
+        targets: {
+          [targetKey]: {
+            targetKey,
+            installed: asarPath,
+            backupsByVersion: {
+              '2.43.0': {
+                backup: path.join(stateDir, 'backups', 'old-2430.asar'),
+                sha256: 'a'.repeat(64)
+              }
+            }
+          }
         }
-      }
-    }
-  }, null, 2), 'utf8');
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
 
   const holder = await spawnManifestLockHolder(manifestPath, 240, {
     top: {
@@ -358,7 +413,10 @@ test('R21-03-2: backupHostAsarByVersion 在文件锁内重读最新 installation
       guardRuntimeStatus: 'healthy_concurrent'
     },
     backupsByVersion: {
-      '2.42.9': { backup: path.join(stateDir, 'backups', 'concurrent-2429.asar'), sha256: 'b'.repeat(64) }
+      '2.42.9': {
+        backup: path.join(stateDir, 'backups', 'concurrent-2429.asar'),
+        sha256: 'b'.repeat(64)
+      }
     },
     targetPatch: {
       [targetKey]: {
@@ -428,9 +486,9 @@ test('R21-03-3: recoverHostInstallation 收尾更新 installation.json 走文件
   const wrappedJsonFs = Object.create(fs);
   wrappedJsonFs.readFileSync = (filePath, encoding) => {
     if (
-      !concurrentInjected
-      && path.resolve(String(filePath)) === path.resolve(manifestPath)
-      && fs.existsSync(`${manifestPath}.lock`)
+      !concurrentInjected &&
+      path.resolve(String(filePath)) === path.resolve(manifestPath) &&
+      fs.existsSync(`${manifestPath}.lock`)
     ) {
       const cur = JSON.parse(fs.readFileSync(filePath, 'utf8'));
       if (cur.version === '2.43.1') {
@@ -468,7 +526,10 @@ test('R21-03-3: recoverHostInstallation 收尾更新 installation.json 走文件
   assert.equal(finalManifest.targets.parallel_client?.guardStatus, 'watching');
   assert.ok(finalManifest.lastRecoveredAt);
   assert.equal(finalManifest.lastRecoveryFromState, 'overwritten_by_host_update');
-  assert.equal(finalManifest.targets[targetKey].lastRecoveryFromState, 'overwritten_by_host_update');
+  assert.equal(
+    finalManifest.targets[targetKey].lastRecoveryFromState,
+    'overwritten_by_host_update'
+  );
 });
 
 test('R21-04-1: macOS 语言服务同步与异步重启补齐祖先 PID 链保护，严禁杀死自身或祖先宿主会话语言服务', async () => {

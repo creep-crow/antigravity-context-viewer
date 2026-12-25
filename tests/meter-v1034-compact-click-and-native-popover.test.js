@@ -11,9 +11,18 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const { buildRenderer } = require(path.join(ROOT_DIR, 'scripts', 'build-renderer.js'));
 
 const CORE_CODE = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-core.js'), 'utf8');
-const COMPACT_SRC_CODE = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'compact-right-pane.js'), 'utf8');
-const RP_SESSION_SRC_CODE = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'right-pane-session.js'), 'utf8');
-const UI_FEEDBACK_SRC_CODE = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'ui-feedback.js'), 'utf8');
+const COMPACT_SRC_CODE = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'compact-right-pane.js'),
+  'utf8'
+);
+const RP_SESSION_SRC_CODE = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'right-pane-session.js'),
+  'utf8'
+);
+const UI_FEEDBACK_SRC_CODE = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'ui-feedback.js'),
+  'utf8'
+);
 
 function findBrowserExecutable() {
   const candidates = [
@@ -31,16 +40,17 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
 
 function getSafeTmpRoot() {
   const configured = process.env.AG_TEST_TMP_ROOT || process.env.TEMP || process.env.TMP;
-  const base = configured && path.isAbsolute(configured)
-    ? configured
-    : path.resolve(ROOT_DIR, '..', '.tmp-test', 'w-neon');
+  const base =
+    configured && path.isAbsolute(configured)
+      ? configured
+      : path.resolve(ROOT_DIR, '..', '.tmp-test', 'w-neon');
   fs.mkdirSync(base, { recursive: true });
   return base;
 }
@@ -68,10 +78,12 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.readyPromise; }
+  async connect() {
+    await this.readyPromise;
+  }
   async send(method, params = {}) {
     const id = ++this.seq;
     const p = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
@@ -79,9 +91,15 @@ class CdpClient {
     return p;
   }
   async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(`Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`);
+      throw new Error(
+        `Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`
+      );
     }
     return res?.result?.value;
   }
@@ -102,10 +120,18 @@ class CdpClient {
     fs.writeFileSync(outPath, buf);
     return buf.length;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
-async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, height: 860, deviceScaleFactor: 2 }) {
+async function launchHeadlessChrome(
+  url,
+  userDataDir,
+  viewport = { width: 1280, height: 860, deviceScaleFactor: 2 }
+) {
   const exe = findBrowserExecutable();
   assert.ok(exe, '需要系统安装 Chrome 或 Edge 以执行真实 Chromium 验证');
   const port = 19222 + Math.floor(Math.random() * 8000);
@@ -117,27 +143,32 @@ async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, 
     effectiveProfileDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'ag-c-'));
     ownsProfileDir = true;
   }
-  const env = process.platform === 'win32'
-    ? {
-        ...process.env,
-        TEMP: effectiveProfileDir,
-        TMP: effectiveProfileDir,
-        TMPDIR: effectiveProfileDir
-      }
-    : { ...process.env };
-  const proc = spawn(exe, [
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${effectiveProfileDir}`,
-    '--headless=new',
-    '--disable-gpu',
-    ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-extensions',
-    `--window-size=${viewport.width},${viewport.height}`,
-    url
-  ], { stdio: 'ignore', env });
+  const env =
+    process.platform === 'win32'
+      ? {
+          ...process.env,
+          TEMP: effectiveProfileDir,
+          TMP: effectiveProfileDir,
+          TMPDIR: effectiveProfileDir
+        }
+      : { ...process.env };
+  const proc = spawn(
+    exe,
+    [
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${effectiveProfileDir}`,
+      '--headless=new',
+      '--disable-gpu',
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--disable-extensions',
+      `--window-size=${viewport.width},${viewport.height}`,
+      url
+    ],
+    { stdio: 'ignore', env }
+  );
 
   const deadline = Date.now() + 15000;
   let wsUrl = null;
@@ -145,13 +176,13 @@ async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, 
     try {
       const resp = await fetch(`http://127.0.0.1:${port}/json/list`);
       const pages = await resp.json();
-      const target = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+      const target = pages.find((p) => p.type === 'page' && p.webSocketDebuggerUrl);
       if (target) {
         wsUrl = target.webSocketDebuggerUrl;
         break;
       }
-    } catch { }
-    await new Promise(r => setTimeout(r, 120));
+    } catch {}
+    await new Promise((r) => setTimeout(r, 120));
   }
   assert.ok(wsUrl, '无法连接无头 Chrome CDP 调试端口');
 
@@ -165,14 +196,16 @@ async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, 
     deviceScaleFactor: viewport.deviceScaleFactor || 2,
     mobile: false
   });
-  await new Promise(r => setTimeout(r, 200));
+  await new Promise((r) => setTimeout(r, 200));
 
   return {
     cdp,
     async close() {
       cdp.close();
-      try { proc.kill('SIGKILL'); } catch { }
-      await new Promise(r => setTimeout(r, 200));
+      try {
+        proc.kill('SIGKILL');
+      } catch {}
+      await new Promise((r) => setTimeout(r, 200));
     }
   };
 }
@@ -180,71 +213,237 @@ async function launchHeadlessChrome(url, userDataDir, viewport = { width: 1280, 
 function buildMockTenRowContextModel(theme = 'dark') {
   const rows = [
     {
-      key: 'systemPrompt', label: '系统提示词', tokens: 6400, pctOfDenom: 1.25, barWidthPct: 2.5,
-      color: '#5b8def', count: 1, source: 'host_db',
-      children: [{ label: 'system-core.md', tokens: 6400, displayTokens: 6400, pctOfDenom: 1.25, color: '#5b8def' }]
-    },
-    {
-      key: 'systemTools', label: '系统工具', tokens: 43200, pctOfDenom: 8.44, barWidthPct: 16.5,
-      color: '#34c38f', count: 14, source: 'host_db',
+      key: 'systemPrompt',
+      label: '系统提示词',
+      tokens: 6400,
+      pctOfDenom: 1.25,
+      barWidthPct: 2.5,
+      color: '#5b8def',
+      count: 1,
+      source: 'host_db',
       children: [
-        { label: 'run_command', tokens: 12400, displayTokens: 12400, pctOfDenom: 2.42, color: '#34c38f', meta: 'shell' },
-        { label: 'read_file / edit_file', tokens: 11800, displayTokens: 11800, pctOfDenom: 2.30, color: '#34c38f', meta: 'fs' },
-        { label: 'browser_subagent', tokens: 10200, displayTokens: 10200, pctOfDenom: 1.99, color: '#34c38f', meta: 'browser' },
-        { label: 'grep_search / find_by_name', tokens: 8800, displayTokens: 8800, pctOfDenom: 1.72, color: '#34c38f', meta: 'search' }
+        {
+          label: 'system-core.md',
+          tokens: 6400,
+          displayTokens: 6400,
+          pctOfDenom: 1.25,
+          color: '#5b8def'
+        }
       ]
     },
     {
-      key: 'mcpTools', label: 'MCP 工具', tokens: 24800, pctOfDenom: 4.84, barWidthPct: 9.5,
-      color: '#a78bfa', count: 6, source: 'host_db',
+      key: 'systemTools',
+      label: '系统工具',
+      tokens: 43200,
+      pctOfDenom: 8.44,
+      barWidthPct: 16.5,
+      color: '#34c38f',
+      count: 14,
+      source: 'host_db',
       children: [
-        { label: 'agy-fast_fast::batch_search', tokens: 9600, displayTokens: 9600, pctOfDenom: 1.88, color: '#a78bfa' },
-        { label: 'agy-fast_fast::apply_edits', tokens: 8400, displayTokens: 8400, pctOfDenom: 1.64, color: '#a78bfa' },
-        { label: 'chrome-devtools::evaluate', tokens: 6800, displayTokens: 6800, pctOfDenom: 1.33, color: '#a78bfa' }
+        {
+          label: 'run_command',
+          tokens: 12400,
+          displayTokens: 12400,
+          pctOfDenom: 2.42,
+          color: '#34c38f',
+          meta: 'shell'
+        },
+        {
+          label: 'read_file / edit_file',
+          tokens: 11800,
+          displayTokens: 11800,
+          pctOfDenom: 2.3,
+          color: '#34c38f',
+          meta: 'fs'
+        },
+        {
+          label: 'browser_subagent',
+          tokens: 10200,
+          displayTokens: 10200,
+          pctOfDenom: 1.99,
+          color: '#34c38f',
+          meta: 'browser'
+        },
+        {
+          label: 'grep_search / find_by_name',
+          tokens: 8800,
+          displayTokens: 8800,
+          pctOfDenom: 1.72,
+          color: '#34c38f',
+          meta: 'search'
+        }
       ]
     },
     {
-      key: 'mcpInstructions', label: 'MCP 指令', tokens: 9200, pctOfDenom: 1.80, barWidthPct: 3.6,
-      color: '#c084fc', count: 3, source: 'host_db',
-      children: [{ label: 'agy-fast instructions', tokens: 9200, displayTokens: 9200, pctOfDenom: 1.80, color: '#c084fc' }]
-    },
-    {
-      key: 'skills', label: '技能', tokens: 14600, pctOfDenom: 2.85, barWidthPct: 5.6,
-      color: '#f59e0b', count: 5, source: 'host_db',
+      key: 'mcpTools',
+      label: 'MCP 工具',
+      tokens: 24800,
+      pctOfDenom: 4.84,
+      barWidthPct: 9.5,
+      color: '#a78bfa',
+      count: 6,
+      source: 'host_db',
       children: [
-        { label: 'frontend-ui-engineering', tokens: 7800, displayTokens: 7800, pctOfDenom: 1.52, color: '#f59e0b' },
-        { label: 'code-review-and-quality', tokens: 6800, displayTokens: 6800, pctOfDenom: 1.33, color: '#f59e0b' }
+        {
+          label: 'agy-fast_fast::batch_search',
+          tokens: 9600,
+          displayTokens: 9600,
+          pctOfDenom: 1.88,
+          color: '#a78bfa'
+        },
+        {
+          label: 'agy-fast_fast::apply_edits',
+          tokens: 8400,
+          displayTokens: 8400,
+          pctOfDenom: 1.64,
+          color: '#a78bfa'
+        },
+        {
+          label: 'chrome-devtools::evaluate',
+          tokens: 6800,
+          displayTokens: 6800,
+          pctOfDenom: 1.33,
+          color: '#a78bfa'
+        }
       ]
     },
     {
-      key: 'memoryFiles', label: '记忆与规则文件', tokens: 18900, pctOfDenom: 3.69, barWidthPct: 7.3,
-      color: '#ec4899', count: 4, source: 'host_db',
+      key: 'mcpInstructions',
+      label: 'MCP 指令',
+      tokens: 9200,
+      pctOfDenom: 1.8,
+      barWidthPct: 3.6,
+      color: '#c084fc',
+      count: 3,
+      source: 'host_db',
       children: [
-        { label: 'AGENTS.md', tokens: 9400, displayTokens: 9400, pctOfDenom: 1.84, color: '#ec4899' },
-        { label: 'elvis-global-full.md', tokens: 9500, displayTokens: 9500, pctOfDenom: 1.85, color: '#ec4899' }
+        {
+          label: 'agy-fast instructions',
+          tokens: 9200,
+          displayTokens: 9200,
+          pctOfDenom: 1.8,
+          color: '#c084fc'
+        }
       ]
     },
     {
-      key: 'toolResults', label: '工具结果', tokens: 34200, pctOfDenom: 6.68, barWidthPct: 13.1,
-      color: '#06b6d4', count: 9, source: 'estimated',
-      children: [{ label: 'read_file outputs', tokens: 34200, displayTokens: 34200, pctOfDenom: 6.68, color: '#06b6d4' }]
-    },
-    {
-      key: 'messages', label: '消息', tokens: 39800, pctOfDenom: 7.77, barWidthPct: 15.3,
-      color: '#38bdf8', count: 18, source: 'reported',
+      key: 'skills',
+      label: '技能',
+      tokens: 14600,
+      pctOfDenom: 2.85,
+      barWidthPct: 5.6,
+      color: '#f59e0b',
+      count: 5,
+      source: 'host_db',
       children: [
-        { label: '用户消息', tokens: 14200, displayTokens: 14200, pctOfDenom: 2.77, color: '#38bdf8' },
-        { label: '助手回复', tokens: 25600, displayTokens: 25600, pctOfDenom: 5.00, color: '#60a5fa' }
+        {
+          label: 'frontend-ui-engineering',
+          tokens: 7800,
+          displayTokens: 7800,
+          pctOfDenom: 1.52,
+          color: '#f59e0b'
+        },
+        {
+          label: 'code-review-and-quality',
+          tokens: 6800,
+          displayTokens: 6800,
+          pctOfDenom: 1.33,
+          color: '#f59e0b'
+        }
       ]
     },
     {
-      key: 'attachments', label: '附件与文件', tokens: 8100, pctOfDenom: 1.58, barWidthPct: 3.1,
-      color: '#14b8a6', count: 2, source: 'estimated',
+      key: 'memoryFiles',
+      label: '记忆与规则文件',
+      tokens: 18900,
+      pctOfDenom: 3.69,
+      barWidthPct: 7.3,
+      color: '#ec4899',
+      count: 4,
+      source: 'host_db',
+      children: [
+        {
+          label: 'AGENTS.md',
+          tokens: 9400,
+          displayTokens: 9400,
+          pctOfDenom: 1.84,
+          color: '#ec4899'
+        },
+        {
+          label: 'elvis-global-full.md',
+          tokens: 9500,
+          displayTokens: 9500,
+          pctOfDenom: 1.85,
+          color: '#ec4899'
+        }
+      ]
+    },
+    {
+      key: 'toolResults',
+      label: '工具结果',
+      tokens: 34200,
+      pctOfDenom: 6.68,
+      barWidthPct: 13.1,
+      color: '#06b6d4',
+      count: 9,
+      source: 'estimated',
+      children: [
+        {
+          label: 'read_file outputs',
+          tokens: 34200,
+          displayTokens: 34200,
+          pctOfDenom: 6.68,
+          color: '#06b6d4'
+        }
+      ]
+    },
+    {
+      key: 'messages',
+      label: '消息',
+      tokens: 39800,
+      pctOfDenom: 7.77,
+      barWidthPct: 15.3,
+      color: '#38bdf8',
+      count: 18,
+      source: 'reported',
+      children: [
+        {
+          label: '用户消息',
+          tokens: 14200,
+          displayTokens: 14200,
+          pctOfDenom: 2.77,
+          color: '#38bdf8'
+        },
+        {
+          label: '助手回复',
+          tokens: 25600,
+          displayTokens: 25600,
+          pctOfDenom: 5.0,
+          color: '#60a5fa'
+        }
+      ]
+    },
+    {
+      key: 'attachments',
+      label: '附件与文件',
+      tokens: 8100,
+      pctOfDenom: 1.58,
+      barWidthPct: 3.1,
+      color: '#14b8a6',
+      count: 2,
+      source: 'estimated',
       children: []
     },
     {
-      key: 'unaccounted', label: '其他未归因', tokens: 4800, pctOfDenom: 0.94, barWidthPct: 1.9,
-      color: '#71717a', count: 0, source: 'unaccounted',
+      key: 'unaccounted',
+      label: '其他未归因',
+      tokens: 4800,
+      pctOfDenom: 0.94,
+      barWidthPct: 1.9,
+      color: '#71717a',
+      count: 0,
+      source: 'unaccounted',
       children: []
     }
   ];
@@ -260,9 +459,7 @@ function buildMockTenRowContextModel(theme = 'dark') {
     usedPct: 39.84,
     usedSource: 'reported',
     rows,
-    deferredItems: [
-      { key: 'mcpDeferred', label: '延迟加载 MCP 工具', tokens: 12600 }
-    ],
+    deferredItems: [{ key: 'mcpDeferred', label: '延迟加载 MCP 工具', tokens: 12600 }],
     inventoryLists: [],
     forecast: {
       hasCompactionLine: true,
@@ -821,7 +1018,7 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
         res.end('not found');
       }
     });
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
     browser1 = await launchHeadlessChrome(`${baseUrl}/harness`, userDataDir1, {
@@ -875,7 +1072,7 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
       })();
     `);
 
-    await new Promise(r => setTimeout(r, 180));
+    await new Promise((r) => setTimeout(r, 180));
 
     const darkPopoverMetrics = await cdp1.evaluate(`
       (() => {
@@ -927,22 +1124,52 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
       })();
     `);
 
-    assert.equal(darkPopoverMetrics.hasOldBtnText, false, '旧宽按钮文案「在右栏打开会话详情」不得存在');
+    assert.equal(
+      darkPopoverMetrics.hasOldBtnText,
+      false,
+      '旧宽按钮文案「在右栏打开会话详情」不得存在'
+    );
     assert.equal(darkPopoverMetrics.btnTextTrimmed, '', '顶部侧边栏按钮不得包含文字');
     assert.equal(darkPopoverMetrics.hasSvgIcon, true, '顶部侧边栏按钮应包含 SVG 图标');
     assert.equal(darkPopoverMetrics.btnWidth, 24, '侧边栏小图标按钮宽度应为 24px');
     assert.equal(darkPopoverMetrics.btnHeight, 24, '侧边栏小图标按钮高度应为 24px');
-    assert.ok(darkPopoverMetrics.verticalCenterDeltaPx <= 2, `图标与标题垂直中心偏差过大: ${darkPopoverMetrics.verticalCenterDeltaPx}px`);
-    assert.notEqual(darkPopoverMetrics.scrollOverflowY, 'auto', '.ag-cp-pop-scroll 不得使用 overflow-y: auto');
-    assert.ok(darkPopoverMetrics.scrollHeight <= darkPopoverMetrics.clientHeight + 1, `.ag-cp-pop-scroll 出现内部滚条: ${darkPopoverMetrics.scrollHeight} > ${darkPopoverMetrics.clientHeight}`);
-    assert.ok(darkPopoverMetrics.cardScrollHeight <= darkPopoverMetrics.cardClientHeight + 1, `浮层卡片出现内部滚条: ${darkPopoverMetrics.cardScrollHeight} > ${darkPopoverMetrics.cardClientHeight}`);
+    assert.ok(
+      darkPopoverMetrics.verticalCenterDeltaPx <= 2,
+      `图标与标题垂直中心偏差过大: ${darkPopoverMetrics.verticalCenterDeltaPx}px`
+    );
+    assert.notEqual(
+      darkPopoverMetrics.scrollOverflowY,
+      'auto',
+      '.ag-cp-pop-scroll 不得使用 overflow-y: auto'
+    );
+    assert.ok(
+      darkPopoverMetrics.scrollHeight <= darkPopoverMetrics.clientHeight + 1,
+      `.ag-cp-pop-scroll 出现内部滚条: ${darkPopoverMetrics.scrollHeight} > ${darkPopoverMetrics.clientHeight}`
+    );
+    assert.ok(
+      darkPopoverMetrics.cardScrollHeight <= darkPopoverMetrics.cardClientHeight + 1,
+      `浮层卡片出现内部滚条: ${darkPopoverMetrics.cardScrollHeight} > ${darkPopoverMetrics.cardClientHeight}`
+    );
     assert.equal(darkPopoverMetrics.rowCount, 10, '应一次性渲染全部 10 项上下文分类');
-    assert.equal(darkPopoverMetrics.allRowsVisibleWithoutClip, true, '全部 10 行上下文分类应完整可见无截断');
-    assert.ok(darkPopoverMetrics.leftEdgeDeltaPx <= 1, `上下文区与原生用量区左边缘未对齐: ${darkPopoverMetrics.leftEdgeDeltaPx}px`);
-    assert.ok(darkPopoverMetrics.rightEdgeDeltaPx <= 1, `上下文区与原生用量区右边缘未对齐: ${darkPopoverMetrics.rightEdgeDeltaPx}px`);
+    assert.equal(
+      darkPopoverMetrics.allRowsVisibleWithoutClip,
+      true,
+      '全部 10 行上下文分类应完整可见无截断'
+    );
+    assert.ok(
+      darkPopoverMetrics.leftEdgeDeltaPx <= 1,
+      `上下文区与原生用量区左边缘未对齐: ${darkPopoverMetrics.leftEdgeDeltaPx}px`
+    );
+    assert.ok(
+      darkPopoverMetrics.rightEdgeDeltaPx <= 1,
+      `上下文区与原生用量区右边缘未对齐: ${darkPopoverMetrics.rightEdgeDeltaPx}px`
+    );
 
     if (screenshotDir) {
-      await cdp1.screenshotClip(darkPopoverMetrics.cardClip, path.join(screenshotDir, '01-native-popover-all-items-no-scrollbar-dark.png'));
+      await cdp1.screenshotClip(
+        darkPopoverMetrics.cardClip,
+        path.join(screenshotDir, '01-native-popover-all-items-no-scrollbar-dark.png')
+      );
     }
 
     const lightPopoverMetrics = await cdp1.evaluate(`
@@ -971,9 +1198,12 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
     assert.notEqual(lightPopoverMetrics.scrollOverflowY, 'auto');
     assert.ok(lightPopoverMetrics.scrollHeight <= lightPopoverMetrics.clientHeight + 1);
 
-    await new Promise(r => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 120));
     if (screenshotDir) {
-      await cdp1.screenshotClip(lightPopoverMetrics.cardClip, path.join(screenshotDir, '02-native-popover-all-items-no-scrollbar-light.png'));
+      await cdp1.screenshotClip(
+        lightPopoverMetrics.cardClip,
+        path.join(screenshotDir, '02-native-popover-all-items-no-scrollbar-light.png')
+      );
     }
 
     await cdp1.evaluate(`
@@ -1076,29 +1306,63 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
       })();
     `);
 
-    assert.equal(clickZeroFlickerRes.sameBarAfterSegClick, true, '点击色段后 .ag-cp-bar 必须是同一 DOM 实例');
-    assert.equal(clickZeroFlickerRes.sameSegsAfterSegClick, true, '点击色段后所有 .ag-cp-seg 必须是同一 DOM 实例');
-    assert.equal(clickZeroFlickerRes.maxWidthDeltaSegClick, 0, `点击色段后进度条色段宽度必须 0.0px 变化，实测 ${clickZeroFlickerRes.maxWidthDeltaSegClick}`);
+    assert.equal(
+      clickZeroFlickerRes.sameBarAfterSegClick,
+      true,
+      '点击色段后 .ag-cp-bar 必须是同一 DOM 实例'
+    );
+    assert.equal(
+      clickZeroFlickerRes.sameSegsAfterSegClick,
+      true,
+      '点击色段后所有 .ag-cp-seg 必须是同一 DOM 实例'
+    );
+    assert.equal(
+      clickZeroFlickerRes.maxWidthDeltaSegClick,
+      0,
+      `点击色段后进度条色段宽度必须 0.0px 变化，实测 ${clickZeroFlickerRes.maxWidthDeltaSegClick}`
+    );
     assert.equal(clickZeroFlickerRes.hlKeyAfterSegClick, 'systemTools');
     assert.equal(clickZeroFlickerRes.sysSegHasHl, true);
-    assert.ok(clickZeroFlickerRes.otherSegOpacity < 0.4, `非高亮色段应柔和变暗，实测 opacity=${clickZeroFlickerRes.otherSegOpacity}`);
+    assert.ok(
+      clickZeroFlickerRes.otherSegOpacity < 0.4,
+      `非高亮色段应柔和变暗，实测 opacity=${clickZeroFlickerRes.otherSegOpacity}`
+    );
     assert.equal(clickZeroFlickerRes.sysDetailExists, true, '点击色段应原地展开对应子项');
-    assert.equal(clickZeroFlickerRes.hlKeyAfterLeave, 'systemTools', '移出鼠标后已锁定项应保持高亮');
+    assert.equal(
+      clickZeroFlickerRes.hlKeyAfterLeave,
+      'systemTools',
+      '移出鼠标后已锁定项应保持高亮'
+    );
     assert.equal(clickZeroFlickerRes.sysSegStillHlAfterLeave, true);
-    assert.equal(clickZeroFlickerRes.sameSegsAfterRowClick, true, '点击分类行后所有 .ag-cp-seg 必须是同一 DOM 实例');
-    assert.equal(clickZeroFlickerRes.maxWidthDeltaRowClick, 0, '点击分类行后进度条色段宽度必须 0.0px 变化');
+    assert.equal(
+      clickZeroFlickerRes.sameSegsAfterRowClick,
+      true,
+      '点击分类行后所有 .ag-cp-seg 必须是同一 DOM 实例'
+    );
+    assert.equal(
+      clickZeroFlickerRes.maxWidthDeltaRowClick,
+      0,
+      '点击分类行后进度条色段宽度必须 0.0px 变化'
+    );
     assert.equal(clickZeroFlickerRes.hlKeyAfterRowClick, 'mcpTools');
     assert.equal(clickZeroFlickerRes.mcpDetailExists, true);
-    assert.equal(clickZeroFlickerRes.sameSegsAfterPoll, true, '常规轮询 render 不得重建已原地展开的 DOM');
+    assert.equal(
+      clickZeroFlickerRes.sameSegsAfterPoll,
+      true,
+      '常规轮询 render 不得重建已原地展开的 DOM'
+    );
     assert.equal(clickZeroFlickerRes.sameSegsAfterUnpin, true, '再次点击取消锁定时不得重建 DOM');
     assert.equal(clickZeroFlickerRes.hlKeyAfterUnpin, null);
     assert.equal(clickZeroFlickerRes.mcpDetailRemoved, true);
     assert.equal(clickZeroFlickerRes.popSameSegs, true, '原生弹窗内点按色段不得重建 DOM');
     assert.equal(clickZeroFlickerRes.popDetailExists, true);
 
-    await new Promise(r => setTimeout(r, 140));
+    await new Promise((r) => setTimeout(r, 140));
     if (screenshotDir) {
-      await cdp1.screenshotClip(clickZeroFlickerRes.ovClip, path.join(screenshotDir, '03-compact-bar-segment-click-in-place-highlight.png'));
+      await cdp1.screenshotClip(
+        clickZeroFlickerRes.ovClip,
+        path.join(screenshotDir, '03-compact-bar-segment-click-in-place-highlight.png')
+      );
     }
 
     await browser1.close();
@@ -1114,9 +1378,11 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
     const bootDeadline = Date.now() + 10000;
     let bootReady = false;
     while (Date.now() < bootDeadline) {
-      bootReady = await cdp2.evaluate(`Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`);
+      bootReady = await cdp2.evaluate(
+        `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`
+      );
       if (bootReady) break;
-      await new Promise(r => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, 120));
     }
     assert.equal(bootReady, true, '完整渲染器应在真实 Chromium 中成功启动');
 
@@ -1163,15 +1429,38 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
     `);
 
     assert.equal(compactModeRes.hasBtn, true, 'compact 模式下原生浮层应挂载右上角侧边栏小图标');
-    assert.ok(compactModeRes.compactTip.includes('概览') || compactModeRes.compactTip.toLowerCase().includes('compact'), `compact 提示文案应对应精简概览: ${compactModeRes.compactTip}`);
+    assert.ok(
+      compactModeRes.compactTip.includes('概览') ||
+        compactModeRes.compactTip.toLowerCase().includes('compact'),
+      `compact 提示文案应对应精简概览: ${compactModeRes.compactTip}`
+    );
     assert.equal(compactModeRes.auxOpened, true, 'compact 模式点击图标后应自动展开右侧辅助栏');
-    assert.equal(compactModeRes.overviewActive, true, 'compact 模式点击图标后应自动切回原生「概览」标签页');
-    assert.equal(compactModeRes.compactRootMounted, true, 'compact 模式点击图标后应挂载精简上下文面板');
-    assert.equal(compactModeRes.fallbackCount, 0, 'compact 模式下严禁出现 [data-om-aux-fallback="true"] 报错框');
-    assert.equal(compactModeRes.pageHasErrorText, false, 'compact 模式下严禁出现「右侧面板内容加载失败」报错文案');
+    assert.equal(
+      compactModeRes.overviewActive,
+      true,
+      'compact 模式点击图标后应自动切回原生「概览」标签页'
+    );
+    assert.equal(
+      compactModeRes.compactRootMounted,
+      true,
+      'compact 模式点击图标后应挂载精简上下文面板'
+    );
+    assert.equal(
+      compactModeRes.fallbackCount,
+      0,
+      'compact 模式下严禁出现 [data-om-aux-fallback="true"] 报错框'
+    );
+    assert.equal(
+      compactModeRes.pageHasErrorText,
+      false,
+      'compact 模式下严禁出现「右侧面板内容加载失败」报错文案'
+    );
 
     if (screenshotDir) {
-      await cdp2.screenshotClip(null, path.join(screenshotDir, '04-compact-mode-icon-click-opens-overview-cleanly.png'));
+      await cdp2.screenshotClip(
+        null,
+        path.join(screenshotDir, '04-compact-mode-icon-click-opens-overview-cleanly.png')
+      );
     }
 
     const fullModeRes = await cdp2.evaluate(`
@@ -1205,22 +1494,37 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
       })();
     `);
 
-    assert.ok(fullModeRes.fullTip.includes('完整') || fullModeRes.fullTip.toLowerCase().includes('full'), `full 提示文案应对应完整面板: ${fullModeRes.fullTip}`);
+    assert.ok(
+      fullModeRes.fullTip.includes('完整') || fullModeRes.fullTip.toLowerCase().includes('full'),
+      `full 提示文案应对应完整面板: ${fullModeRes.fullTip}`
+    );
     assert.equal(fullModeRes.auxOpened, true, 'full 模式点击图标后应展开右侧辅助栏');
     assert.equal(fullModeRes.hostVisible, true, 'full 模式点击图标后完整面板 host 应可见');
     assert.equal(fullModeRes.panelOpen, true, 'full 模式点击图标后完整上下文面板应打开');
     assert.equal(fullModeRes.fallbackCount, 0, 'full 模式正常展开后不应出现报错框');
 
-    assert.equal(cdp1.exceptions.length, 0, `Harness 页存在未捕获异常: ${cdp1.exceptions.join('; ')}`);
-    assert.equal(cdp2.exceptions.length, 0, `Full renderer 页存在未捕获异常: ${cdp2.exceptions.join('; ')}`);
+    assert.equal(
+      cdp1.exceptions.length,
+      0,
+      `Harness 页存在未捕获异常: ${cdp1.exceptions.join('; ')}`
+    );
+    assert.equal(
+      cdp2.exceptions.length,
+      0,
+      `Full renderer 页存在未捕获异常: ${cdp2.exceptions.join('; ')}`
+    );
   } finally {
     if (browser1) await browser1.close();
     if (browser2) await browser2.close();
     if (server) {
-      try { server.closeAllConnections?.(); } catch { }
-      await new Promise(resolve => server.close(() => resolve()));
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      await new Promise((resolve) => server.close(() => resolve()));
     }
-    try { fs.rmSync(runDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(runDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -1553,7 +1857,10 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
   assert.ok(browserExe, '缺少本机 Chrome/Edge，无法执行真实 Chromium 验证');
 
   const tmpRoot = getSafeTmpRoot();
-  const runDir = path.join(tmpRoot, `run-void-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const runDir = path.join(
+    tmpRoot,
+    `run-void-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
   const userDataDir = path.join(runDir, 'chrome-profile-void');
   const tmpRendererBundlePath = path.join(runDir, 'meter-renderer-void-test.js');
   const screenshotDir = process.env.AG_EXPORT_SCREENSHOTS_DIR || '';
@@ -1583,7 +1890,7 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
         res.end('not found');
       }
     });
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
     browser = await launchHeadlessChrome(`${baseUrl}/void-test`, userDataDir, {
@@ -1596,9 +1903,11 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
     const bootDeadline = Date.now() + 10000;
     let bootReady = false;
     while (Date.now() < bootDeadline) {
-      bootReady = await cdp.evaluate(`Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`);
+      bootReady = await cdp.evaluate(
+        `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`
+      );
       if (bootReady) break;
-      await new Promise(r => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, 120));
     }
     assert.equal(bootReady, true, '渲染器应在真实 Chromium 中成功启动');
 
@@ -1644,9 +1953,17 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
 
     assert.equal(scenario1.auxToggleClicks, 0, '精简模式切会话绝不得自动点击 toggle-aux-sidebar');
     assert.equal(scenario1.hasPinnedDock, false, '精简模式绝不得挂载 #ag-ws-pinned-aux-dock');
-    assert.equal(scenario1.forceKeepCount, 0, '精简模式绝不得设置 data-ag-ws-force-keep-open="true"');
+    assert.equal(
+      scenario1.forceKeepCount,
+      0,
+      '精简模式绝不得设置 data-ag-ws-force-keep-open="true"'
+    );
     assert.equal(scenario1.auxHidden, true, '精简模式切会话后空右侧辅助栏必须保持收起');
-    assert.equal(scenario1.guardState.pluginWorkspaceLayoutActive, false, '精简模式下 isPluginWorkspaceLayoutActive 必须返回 false');
+    assert.equal(
+      scenario1.guardState.pluginWorkspaceLayoutActive,
+      false,
+      '精简模式下 isPluginWorkspaceLayoutActive 必须返回 false'
+    );
     assert.ok(scenario1.rightVoidPx <= 2, `主会话区右侧出现黑洞残留: ${scenario1.rightVoidPx}px`);
 
     const scenario2 = await cdp.evaluate(`
@@ -1691,16 +2008,26 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
       })();
     `);
 
-    assert.equal(scenario2.auxToggleClicks, 1, '精简模式发现 0 内容纯黑空壳辅助栏时应自动点击原生开关收起');
+    assert.equal(
+      scenario2.auxToggleClicks,
+      1,
+      '精简模式发现 0 内容纯黑空壳辅助栏时应自动点击原生开关收起'
+    );
     assert.equal(scenario2.auxHidden, true, '空壳辅助栏应已被收起隐藏');
     assert.equal(scenario2.auxInlineWidth, '', '空壳辅助栏残留内联宽度应已清零');
     assert.equal(scenario2.residualAttrsCount, 0, '5 种残留 data-ag-aux-* 属性必须全部清零');
     assert.equal(scenario2.bodyVisibility, '', '残留 visibility:hidden 遮罩必须恢复');
-    assert.ok(scenario2.rightVoidPx <= 2, `空壳自愈后主会话区右侧仍有黑洞: ${scenario2.rightVoidPx}px`);
+    assert.ok(
+      scenario2.rightVoidPx <= 2,
+      `空壳自愈后主会话区右侧仍有黑洞: ${scenario2.rightVoidPx}px`
+    );
 
     if (screenshotDir) {
-      await new Promise(r => setTimeout(r, 120));
-      await cdp.screenshotClip(null, path.join(screenshotDir, '05-compact-no-black-void-sidebar.png'));
+      await new Promise((r) => setTimeout(r, 120));
+      await cdp.screenshotClip(
+        null,
+        path.join(screenshotDir, '05-compact-no-black-void-sidebar.png')
+      );
     }
 
     const scenario3a = await cdp.evaluate(`
@@ -1730,7 +2057,11 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
     `);
 
     assert.equal(scenario3a.ovToggleClicks, 1, '精简模式应优先点击宿主原生 Overview 概览按钮');
-    assert.equal(scenario3a.auxToggleClicks, 0, '点击 Overview 按钮已出现 overview-panel 时不得再点击 toggle-aux-sidebar');
+    assert.equal(
+      scenario3a.auxToggleClicks,
+      0,
+      '点击 Overview 按钮已出现 overview-panel 时不得再点击 toggle-aux-sidebar'
+    );
     assert.equal(scenario3a.overviewVisible, true, '原生概览面板应已展开');
     assert.equal(scenario3a.auxStillHidden, true, '空辅助栏应保持关闭');
     assert.equal(scenario3a.compactRootMounted, true, '精简上下文卡片应成功挂载到原生概览面板内');
@@ -1760,18 +2091,33 @@ test('v1.0.34 Item 10 专项验收：精简模式跨会话侧栏全面隔离、�
     `);
 
     assert.ok(scenario3b.ovToggleClicks >= 1, '兜底场景应先尝试点击 Overview 按钮');
-    assert.equal(scenario3b.auxToggleClicks, 2, '兜底点开 0 内容空辅助栏后必须立即自动收起（1 开 + 1 关）');
+    assert.equal(
+      scenario3b.auxToggleClicks,
+      2,
+      '兜底点开 0 内容空辅助栏后必须立即自动收起（1 开 + 1 关）'
+    );
     assert.equal(scenario3b.auxCollapsedBack, true, '0 内容空辅助栏绝不得残留在屏幕上');
-    assert.ok(scenario3b.rightVoidPx <= 2, `空辅助栏收起后主会话区右侧必须 0px 黑洞，实测 ${scenario3b.rightVoidPx}px`);
+    assert.ok(
+      scenario3b.rightVoidPx <= 2,
+      `空辅助栏收起后主会话区右侧必须 0px 黑洞，实测 ${scenario3b.rightVoidPx}px`
+    );
 
-    assert.equal(cdp.exceptions.length, 0, `Void test 页存在未捕获异常: ${cdp.exceptions.join('; ')}`);
+    assert.equal(
+      cdp.exceptions.length,
+      0,
+      `Void test 页存在未捕获异常: ${cdp.exceptions.join('; ')}`
+    );
   } finally {
     if (browser) await browser.close();
     if (server) {
-      try { server.closeAllConnections?.(); } catch { }
-      await new Promise(resolve => server.close(() => resolve()));
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      await new Promise((resolve) => server.close(() => resolve()));
     }
-    try { fs.rmSync(runDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(runDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -2080,7 +2426,10 @@ test('精简模式 + dockPosition=aux + 右侧内置浏览器侧边栏展开：#
   assert.ok(browserExe, '缺少本机 Chrome/Edge，无法执行真实 Chromium 验证');
 
   const tmpRoot = getSafeTmpRoot();
-  const runDir = path.join(tmpRoot, `run-compact-aux-topbar-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const runDir = path.join(
+    tmpRoot,
+    `run-compact-aux-topbar-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
   const userDataDir = path.join(runDir, 'chrome-profile-compact-topbar');
   const tmpRendererBundlePath = path.join(runDir, 'meter-renderer-compact-topbar.js');
   const screenshotOutPath = process.env.AG_COMPACT_TOPBAR_SCREENSHOT_PATH || '';
@@ -2109,7 +2458,7 @@ test('精简模式 + dockPosition=aux + 右侧内置浏览器侧边栏展开：#
         res.end('not found');
       }
     });
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
     browser = await launchHeadlessChrome(`${baseUrl}/c/${cid}`, userDataDir, {
@@ -2122,9 +2471,11 @@ test('精简模式 + dockPosition=aux + 右侧内置浏览器侧边栏展开：#
     const bootDeadline = Date.now() + 10000;
     let bootReady = false;
     while (Date.now() < bootDeadline) {
-      bootReady = await cdp.evaluate(`Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`);
+      bootReady = await cdp.evaluate(
+        `Boolean(window.__AGContextMeter && document.getElementById('ag-context-meter')?.shadowRoot)`
+      );
       if (bootReady) break;
-      await new Promise(r => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, 120));
     }
     assert.equal(bootReady, true, '渲染器应在真实 Chromium 中成功启动');
 
@@ -2239,27 +2590,79 @@ test('精简模式 + dockPosition=aux + 右侧内置浏览器侧边栏展开：#
       })();
     `);
 
-    assert.equal(compactState.displayModeAttr, 'compact', '纯精简模式下 :host 必须保持 data-display-mode="compact"');
-    assert.equal(compactState.hostHidden, false, '纯精简模式下 host 应保持挂载为透明零占地承载体以放行底栏悬浮卡');
-    assert.equal(compactState.hostParentIsBody, true, '纯精简模式下 #ag-context-meter 必须挂载在 document.body 不得留在顶栏或右侧辅助栏内');
+    assert.equal(
+      compactState.displayModeAttr,
+      'compact',
+      '纯精简模式下 :host 必须保持 data-display-mode="compact"'
+    );
+    assert.equal(
+      compactState.hostHidden,
+      false,
+      '纯精简模式下 host 应保持挂载为透明零占地承载体以放行底栏悬浮卡'
+    );
+    assert.equal(
+      compactState.hostParentIsBody,
+      true,
+      '纯精简模式下 #ag-context-meter 必须挂载在 document.body 不得留在顶栏或右侧辅助栏内'
+    );
     assert.equal(compactState.hostRect.w, 0, '纯精简模式下 #ag-context-meter 外壳宽度必须为 0');
     assert.equal(compactState.hostRect.h, 0, '纯精简模式下 #ag-context-meter 外壳高度必须为 0');
-    assert.equal(compactState.barHidden, true, '纯精简模式 + 右侧内置浏览器侧边栏展开时 #dock-aux-context-bar 必须严格 hidden=true');
-    assert.equal(compactState.barDisplay, 'none', '#dock-aux-context-bar 的 computed display 必须严格为 none');
+    assert.equal(
+      compactState.barHidden,
+      true,
+      '纯精简模式 + 右侧内置浏览器侧边栏展开时 #dock-aux-context-bar 必须严格 hidden=true'
+    );
+    assert.equal(
+      compactState.barDisplay,
+      'none',
+      '#dock-aux-context-bar 的 computed display 必须严格为 none'
+    );
     assert.equal(compactState.barRect.w, 0, '#dock-aux-context-bar 宽度必须为 0');
     assert.equal(compactState.barRect.h, 0, '#dock-aux-context-bar 高度必须为 0');
-    assert.equal(compactState.actionsInPanelHeader, true, '.panel-header-actions 必须归位回 #panel 内');
-    assert.equal(compactState.actionsHasMergedClass, false, '.panel-header-actions 必须移除 is-merged-into-aux-bar 类');
-    assert.equal(compactState.switchBtnVisible, false, '聊天顶栏严禁泄漏可见的 #btn-panel-switch-compact（⇄ 精简模式）');
-    assert.equal(compactState.ghBtnVisible, false, '聊天顶栏严禁泄漏可见的 #btn-github-repo（GitHub 图标）');
-    assert.equal(compactState.modeToggleMounted, true, '聊天顶栏右侧动作区应正常挂载 #ag-overview-mode-toggle-btn');
-    assert.ok(compactState.visibleTopbarItems.length >= 4, `聊天顶栏右侧应存在完整单行按钮组，实测 ${compactState.visibleTopbarItems.length} 个`);
-    assert.ok(compactState.maxCenterYDiff <= 1.0, `聊天顶栏右侧动作按钮必须严格处于同一水平行（中心 Y 偏差 <= 1px），实测 ${compactState.maxCenterYDiff.toFixed(2)}px: ${JSON.stringify(compactState.visibleTopbarItems)}`);
-    assert.ok(compactState.maxOverlapPx <= 0.5, `聊天顶栏按钮间不得相互重叠，实测重叠 ${compactState.maxOverlapPx.toFixed(2)}px`);
-    assert.ok(compactState.actionsHeight <= compactState.titlebarHeight + 0.5, `聊天顶栏动作区不得折成两行撑高顶栏: actions=${compactState.actionsHeight}px, titlebar=${compactState.titlebarHeight}px`);
+    assert.equal(
+      compactState.actionsInPanelHeader,
+      true,
+      '.panel-header-actions 必须归位回 #panel 内'
+    );
+    assert.equal(
+      compactState.actionsHasMergedClass,
+      false,
+      '.panel-header-actions 必须移除 is-merged-into-aux-bar 类'
+    );
+    assert.equal(
+      compactState.switchBtnVisible,
+      false,
+      '聊天顶栏严禁泄漏可见的 #btn-panel-switch-compact（⇄ 精简模式）'
+    );
+    assert.equal(
+      compactState.ghBtnVisible,
+      false,
+      '聊天顶栏严禁泄漏可见的 #btn-github-repo（GitHub 图标）'
+    );
+    assert.equal(
+      compactState.modeToggleMounted,
+      true,
+      '聊天顶栏右侧动作区应正常挂载 #ag-overview-mode-toggle-btn'
+    );
+    assert.ok(
+      compactState.visibleTopbarItems.length >= 4,
+      `聊天顶栏右侧应存在完整单行按钮组，实测 ${compactState.visibleTopbarItems.length} 个`
+    );
+    assert.ok(
+      compactState.maxCenterYDiff <= 1.0,
+      `聊天顶栏右侧动作按钮必须严格处于同一水平行（中心 Y 偏差 <= 1px），实测 ${compactState.maxCenterYDiff.toFixed(2)}px: ${JSON.stringify(compactState.visibleTopbarItems)}`
+    );
+    assert.ok(
+      compactState.maxOverlapPx <= 0.5,
+      `聊天顶栏按钮间不得相互重叠，实测重叠 ${compactState.maxOverlapPx.toFixed(2)}px`
+    );
+    assert.ok(
+      compactState.actionsHeight <= compactState.titlebarHeight + 0.5,
+      `聊天顶栏动作区不得折成两行撑高顶栏: actions=${compactState.actionsHeight}px, titlebar=${compactState.titlebarHeight}px`
+    );
 
     if (screenshotOutPath) {
-      await new Promise(r => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 150));
       await cdp.screenshotClip(null, screenshotOutPath);
     }
 
@@ -2296,19 +2699,59 @@ test('精简模式 + dockPosition=aux + 右侧内置浏览器侧边栏展开：#
       })();
     `);
 
-    assert.equal(overlayCycle.openSnap.overlayAttr, 'true', '开启临时完整面板覆盖层应设置 data-compact-full-overlay="true"');
-    assert.equal(overlayCycle.openSnap.displayModeAttr, 'full', '开启临时完整面板覆盖层应切换 data-display-mode="full"');
+    assert.equal(
+      overlayCycle.openSnap.overlayAttr,
+      'true',
+      '开启临时完整面板覆盖层应设置 data-compact-full-overlay="true"'
+    );
+    assert.equal(
+      overlayCycle.openSnap.displayModeAttr,
+      'full',
+      '开启临时完整面板覆盖层应切换 data-display-mode="full"'
+    );
     assert.equal(overlayCycle.openSnap.hostHidden, false, '开启临时完整面板覆盖层时 host 应可见');
-    assert.notEqual(overlayCycle.openSnap.hostDisplay, 'none', '开启临时完整面板覆盖层时 CSS 不得误杀宿主显示');
-    assert.equal(overlayCycle.openSnap.panelVisible, true, '开启临时完整面板覆盖层时完整面板应可见');
-    assert.equal(overlayCycle.closeSnap.overlayAttr, null, '关闭覆盖层后应移除 data-compact-full-overlay');
-    assert.equal(overlayCycle.closeSnap.displayModeAttr, 'compact', '关闭覆盖层后应还原 data-display-mode="compact"');
-    assert.equal(overlayCycle.closeSnap.hostHidden, false, '关闭覆盖层后 host 应恢复为零占地透明承载体以放行底栏悬浮卡');
-    assert.equal(overlayCycle.closeSnap.hostParentIsBody, true, '关闭覆盖层后 host 必须留在 document.body');
+    assert.notEqual(
+      overlayCycle.openSnap.hostDisplay,
+      'none',
+      '开启临时完整面板覆盖层时 CSS 不得误杀宿主显示'
+    );
+    assert.equal(
+      overlayCycle.openSnap.panelVisible,
+      true,
+      '开启临时完整面板覆盖层时完整面板应可见'
+    );
+    assert.equal(
+      overlayCycle.closeSnap.overlayAttr,
+      null,
+      '关闭覆盖层后应移除 data-compact-full-overlay'
+    );
+    assert.equal(
+      overlayCycle.closeSnap.displayModeAttr,
+      'compact',
+      '关闭覆盖层后应还原 data-display-mode="compact"'
+    );
+    assert.equal(
+      overlayCycle.closeSnap.hostHidden,
+      false,
+      '关闭覆盖层后 host 应恢复为零占地透明承载体以放行底栏悬浮卡'
+    );
+    assert.equal(
+      overlayCycle.closeSnap.hostParentIsBody,
+      true,
+      '关闭覆盖层后 host 必须留在 document.body'
+    );
     assert.equal(overlayCycle.closeSnap.hostRect.w, 0, '关闭覆盖层后 host 外壳宽度必须为 0');
     assert.equal(overlayCycle.closeSnap.hostRect.h, 0, '关闭覆盖层后 host 外壳高度必须为 0');
-    assert.equal(overlayCycle.closeSnap.barHidden, true, '关闭覆盖层后 #dock-aux-context-bar 必须恢复隐藏');
-    assert.equal(overlayCycle.closeSnap.barDisplay, 'none', '关闭覆盖层后 #dock-aux-context-bar 必须严格 display:none');
+    assert.equal(
+      overlayCycle.closeSnap.barHidden,
+      true,
+      '关闭覆盖层后 #dock-aux-context-bar 必须恢复隐藏'
+    );
+    assert.equal(
+      overlayCycle.closeSnap.barDisplay,
+      'none',
+      '关闭覆盖层后 #dock-aux-context-bar 必须严格 display:none'
+    );
 
     const backToFull = await cdp.evaluate(`
       (async () => {
@@ -2332,19 +2775,43 @@ test('精简模式 + dockPosition=aux + 右侧内置浏览器侧边栏展开：#
       })();
     `);
 
-    assert.equal(backToFull.displayModeAttr, 'full', '切回完整模式后 data-display-mode 必须为 full');
-    assert.equal(backToFull.barHidden, false, '切回完整模式且 aux 侧栏展开时 #dock-aux-context-bar 应正常显示');
-    assert.equal(backToFull.actionsMergedInBar, true, '切回完整模式后 .panel-header-actions 应正常合入 #dock-aux-context-bar');
-    assert.equal(backToFull.hasSwitchCompactBtn, true, '切回完整模式后 #btn-panel-switch-compact 应正常工作');
+    assert.equal(
+      backToFull.displayModeAttr,
+      'full',
+      '切回完整模式后 data-display-mode 必须为 full'
+    );
+    assert.equal(
+      backToFull.barHidden,
+      false,
+      '切回完整模式且 aux 侧栏展开时 #dock-aux-context-bar 应正常显示'
+    );
+    assert.equal(
+      backToFull.actionsMergedInBar,
+      true,
+      '切回完整模式后 .panel-header-actions 应正常合入 #dock-aux-context-bar'
+    );
+    assert.equal(
+      backToFull.hasSwitchCompactBtn,
+      true,
+      '切回完整模式后 #btn-panel-switch-compact 应正常工作'
+    );
     assert.equal(backToFull.hasGithubBtn, true, '切回完整模式后 #btn-github-repo 应正常工作');
 
-    assert.equal(cdp.exceptions.length, 0, `Compact aux topbar regression 页存在未捕获异常: ${cdp.exceptions.join('; ')}`);
+    assert.equal(
+      cdp.exceptions.length,
+      0,
+      `Compact aux topbar regression 页存在未捕获异常: ${cdp.exceptions.join('; ')}`
+    );
   } finally {
     if (browser) await browser.close();
     if (server) {
-      try { server.closeAllConnections?.(); } catch { }
-      await new Promise(resolve => server.close(() => resolve()));
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      await new Promise((resolve) => server.close(() => resolve()));
     }
-    try { fs.rmSync(runDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(runDir, { recursive: true, force: true });
+    } catch {}
   }
 });

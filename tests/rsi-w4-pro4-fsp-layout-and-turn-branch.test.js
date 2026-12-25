@@ -14,7 +14,10 @@ const core = require('../lib/meter-core');
 const turnBranch = require('../src/renderer/turn-branch');
 
 const ROOT = path.resolve(__dirname, '..');
-const FSP_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+const FSP_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+  'utf8'
+);
 const STYLES_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
 const TEMPLATE_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'template.html'), 'utf8');
 const I18N_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8');
@@ -71,7 +74,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -121,10 +124,12 @@ class SimpleCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
-  async connect() { await this.ready; }
+  async connect() {
+    await this.ready;
+  }
   send(method, params = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -133,13 +138,23 @@ class SimpleCdp {
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
+      throw new Error(
+        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
+      );
     }
     return res?.result?.value;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
 function createMockElement(tag, doc) {
@@ -162,26 +177,46 @@ function createMockElement(tag, doc) {
     focused: false,
     classList: {
       add(c) {
-        const parts = String(el.className || '').split(/\s+/).filter(Boolean);
+        const parts = String(el.className || '')
+          .split(/\s+/)
+          .filter(Boolean);
         if (!parts.includes(c)) parts.push(c);
         el.className = parts.join(' ');
       },
       contains(c) {
-        return String(el.className || '').split(/\s+/).includes(c);
+        return String(el.className || '')
+          .split(/\s+/)
+          .includes(c);
       }
     },
-    get firstElementChild() { return this.children[0] || null; },
-    get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v || ''); },
-    get textContent() { return this._textContent; },
+    get firstElementChild() {
+      return this.children[0] || null;
+    },
+    get innerHTML() {
+      return this._innerHTML;
+    },
+    set innerHTML(v) {
+      this._innerHTML = String(v || '');
+    },
+    get textContent() {
+      return this._textContent;
+    },
     set textContent(v) {
       this._textContent = String(v || '');
       if (this._textContent === '') this.children = [];
     },
-    setAttribute(k, v) { this.attrs.set(String(k), String(v)); },
-    getAttribute(k) { return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null; },
-    hasAttribute(k) { return this.attrs.has(String(k)); },
-    removeAttribute(k) { this.attrs.delete(String(k)); },
+    setAttribute(k, v) {
+      this.attrs.set(String(k), String(v));
+    },
+    getAttribute(k) {
+      return this.attrs.has(String(k)) ? this.attrs.get(String(k)) : null;
+    },
+    hasAttribute(k) {
+      return this.attrs.has(String(k));
+    },
+    removeAttribute(k) {
+      this.attrs.delete(String(k));
+    },
     appendChild(child) {
       if (!child) return child;
       if (child.parentElement && child.parentElement !== this) {
@@ -210,11 +245,16 @@ function createMockElement(tag, doc) {
       return false;
     },
     matches(sel) {
-      const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       for (const p of parts) {
         if (p.startsWith('#') && this.id === p.slice(1)) return true;
         if (p.startsWith('.') && this.classList.contains(p.slice(1))) return true;
-        const mTagAttr = p.match(/^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/);
+        const mTagAttr = p.match(
+          /^([a-zA-Z0-9_-]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])(?::not\(\[([^\]]+)\]\))?$/
+        );
         if (mTagAttr) {
           const [, tName, aKey, aVal, notAttr] = mTagAttr;
           if (tName && this.tagName !== tName.toUpperCase()) continue;
@@ -287,13 +327,21 @@ function createMockDoc() {
     head: null,
     body: null,
     activeElement: null,
-    createElement(tag) { return createMockElement(tag, doc); },
-    createElementNS(_ns, tag) { return createMockElement(tag, doc); },
+    createElement(tag) {
+      return createMockElement(tag, doc);
+    },
+    createElementNS(_ns, tag) {
+      return createMockElement(tag, doc);
+    },
     getElementById(id) {
       return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
     },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
-    querySelector(sel) { return doc.body.querySelector(sel); },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -316,7 +364,12 @@ function createMockDoc() {
 
 function attachFiberChain(tb, { steps, isLatest, conversationId, status = 1, service, router }) {
   const routerProvider = { tag: 10, type: {}, memoizedProps: { value: router }, return: null };
-  const serviceProvider = { tag: 10, type: {}, memoizedProps: { value: service }, return: routerProvider };
+  const serviceProvider = {
+    tag: 10,
+    type: {},
+    memoizedProps: { value: service },
+    return: routerProvider
+  };
   const cascadeProvider = {
     tag: 10,
     type: {},
@@ -377,8 +430,21 @@ function createSyntheticPayload() {
       executionTrace: { nodes: [] },
       agentFleetSummary: { subagents: [] }
     },
-    latest: { actual: 40000, budget: 200000, serviceLimit: 200000, percent: 20, model: 'gemini-2.5-pro', status: 'reported' },
-    scan: { cascadeId: 'sess-r4-test', steps: 10, userMessages: 2, assistantMessages: 4, attachments: [] }
+    latest: {
+      actual: 40000,
+      budget: 200000,
+      serviceLimit: 200000,
+      percent: 20,
+      model: 'gemini-2.5-pro',
+      status: 'reported'
+    },
+    scan: {
+      cascadeId: 'sess-r4-test',
+      steps: 10,
+      userMessages: 2,
+      assistantMessages: 4,
+      attachments: []
+    }
   };
 }
 
@@ -389,9 +455,15 @@ test('R4-07-1: solvePanColumns 尊重 M 档等各档位原生 spec.mins 且窄�
 
   const mNarrowLeft = solvePanColumns('M', [0.7, 1.3], 460);
   assert.equal(mNarrowLeft.length, 2);
-  assert.ok(Math.abs((mNarrowLeft[0] + mNarrowLeft[1]) - 450) < 0.01);
-  assert.ok(Math.abs(mNarrowLeft[0] - 157.5) < 0.01, `M 档窄宽左缩应保留 157.5px，实得 ${mNarrowLeft[0]}`);
-  assert.ok(Math.abs(mNarrowLeft[1] - 292.5) < 0.01, `M 档窄宽右扩应保留 292.5px，实得 ${mNarrowLeft[1]}`);
+  assert.ok(Math.abs(mNarrowLeft[0] + mNarrowLeft[1] - 450) < 0.01);
+  assert.ok(
+    Math.abs(mNarrowLeft[0] - 157.5) < 0.01,
+    `M 档窄宽左缩应保留 157.5px，实得 ${mNarrowLeft[0]}`
+  );
+  assert.ok(
+    Math.abs(mNarrowLeft[1] - 292.5) < 0.01,
+    `M 档窄宽右扩应保留 292.5px，实得 ${mNarrowLeft[1]}`
+  );
 
   const mNarrowRight = solvePanColumns('M', [1.3, 0.7], 460);
   assert.ok(Math.abs(mNarrowRight[0] - 292.5) < 0.01);
@@ -402,8 +474,11 @@ test('R4-07-1: solvePanColumns 尊重 M 档等各档位原生 spec.mins 且窄�
   assert.ok(lDefault[1] >= 290 - 0.1, `L 档默认必须尊重 spec.mins[1]=290，实得 ${lDefault[1]}`);
 
   const lCustom = solvePanColumns('L', [0.8, 1.2], 1000);
-  assert.ok(Math.abs((lCustom[0] + lCustom[1]) - 990) < 0.01);
-  assert.ok(Math.abs(lCustom[0] - 396) < 0.5, `L 档自定义比例应可平滑缩窄至 396px，实得 ${lCustom[0]}`);
+  assert.ok(Math.abs(lCustom[0] + lCustom[1] - 990) < 0.01);
+  assert.ok(
+    Math.abs(lCustom[0] - 396) < 0.5,
+    `L 档自定义比例应可平滑缩窄至 396px，实得 ${lCustom[0]}`
+  );
 });
 
 test('R4-07-2: packGrid24Rows 归一化与尾卡保底取 4 后自动回扣溢出，任何组合每行跨度之和严格恒等于 24', () => {
@@ -432,13 +507,25 @@ test('R4-07-2: packGrid24Rows 归一化与尾卡保底取 4 后自动回扣溢�
 
   for (const w of [360, 680, 1020, 1440]) {
     for (const combo of spanCombos) {
-      const cards = combo.map((span24, idx) => ({ id: `c${idx}`, vis: true, span24, hWeight: 1.4 }));
+      const cards = combo.map((span24, idx) => ({
+        id: `c${idx}`,
+        vis: true,
+        span24,
+        hWeight: 1.4
+      }));
       const rows = packGrid24Rows(cards, w, null);
       for (const row of rows) {
         const sum = row.reduce((acc, item) => acc + item.sp, 0);
-        assert.equal(sum, 24, `width=${w}, combo=${JSON.stringify(combo)} 每行跨度之和必须恒等于 24，实得 ${sum}`);
+        assert.equal(
+          sum,
+          24,
+          `width=${w}, combo=${JSON.stringify(combo)} 每行跨度之和必须恒等于 24，实得 ${sum}`
+        );
         for (const item of row) {
-          assert.ok(item.sp >= 4, `width=${w}, combo=${JSON.stringify(combo)} 单卡跨度不得小于 4，实得 ${item.sp}`);
+          assert.ok(
+            item.sp >= 4,
+            `width=${w}, combo=${JSON.stringify(combo)} 单卡跨度不得小于 4，实得 ${item.sp}`
+          );
         }
       }
     }
@@ -454,7 +541,10 @@ test('R4-07-2: packGrid24Rows 归一化与尾卡保底取 4 后自动回扣溢�
     null
   );
   for (const r of tightRows) {
-    assert.equal(r.reduce((s, x) => s + x.sp, 0), 24);
+    assert.equal(
+      r.reduce((s, x) => s + x.sp, 0),
+      24
+    );
   }
 
   const layoutRes = computeFullPanelLayout({
@@ -469,7 +559,10 @@ test('R4-07-2: packGrid24Rows 归一化与尾卡保底取 4 后自动回扣溢�
     ]
   });
   for (const box of Object.values(layoutRes.boxes)) {
-    assert.ok(box.x >= 0 && box.x + box.w <= 1441, `卡片 ${box.id} 不得右溢出: x=${box.x}, w=${box.w}`);
+    assert.ok(
+      box.x >= 0 && box.x + box.w <= 1441,
+      `卡片 ${box.id} 不得右溢出: x=${box.x}, w=${box.w}`
+    );
   }
 });
 
@@ -481,14 +574,24 @@ test('R4-07-3: 真实 Chromium 中验证 mdrag/custDrag 指针捕获、buttons==
   }
 
   const fspStart = TEMPLATE_SRC.indexOf('<div id="fsp-root"');
-  const fspEnd = TEMPLATE_SRC.lastIndexOf('</div>', TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"'));
+  const fspEnd = TEMPLATE_SRC.lastIndexOf(
+    '</div>',
+    TEMPLATE_SRC.indexOf('<div id="pane-ctx-settings"')
+  );
   const fspHtml = TEMPLATE_SRC.slice(fspStart, fspEnd);
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const localeBundlesObj = {};
-  for (const lf of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
-    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, lf), 'utf8'));
+  for (const lf of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
+    localeBundlesObj[lf.slice(0, -5)] = JSON.parse(
+      fs.readFileSync(path.join(localesDir, lf), 'utf8')
+    );
   }
-  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(localeBundlesObj));
+  const i18nBundled = I18N_SRC.replace('/* @INSERT_PANEL_LOCALES */ {}', () =>
+    JSON.stringify(localeBundlesObj)
+  );
   const payloadJson = JSON.stringify(createSyntheticPayload());
 
   const html = `<!DOCTYPE html>
@@ -567,17 +670,21 @@ test('R4-07-3: 真实 Chromium 中验证 mdrag/custDrag 指针捕获、buttons==
   let cdp = null;
 
   try {
-    proc = spawn(browserPath, [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      `--remote-debugging-port=${debugPort}`,
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1400,960',
-      `http://127.0.0.1:${httpPort}/`
-    ], { stdio: 'ignore', windowsHide: true });
+    proc = spawn(
+      browserPath,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        `--remote-debugging-port=${debugPort}`,
+        `--user-data-dir=${userDataDir}`,
+        '--window-size=1400,960',
+        `http://127.0.0.1:${httpPort}/`
+      ],
+      { stdio: 'ignore', windowsHide: true }
+    );
 
     const targets = await waitForJson(`http://127.0.0.1:${debugPort}/json/list`, 12000);
     const pageTarget = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
@@ -588,7 +695,11 @@ test('R4-07-3: 真实 Chromium 中验证 mdrag/custDrag 指针捕获、buttons==
     await cdp.send('Runtime.enable');
 
     for (let attempt = 0; attempt < 40; attempt++) {
-      const ready = await cdp.eval(`Boolean(window.__fspCtrl && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length > 0)`).catch(() => false);
+      const ready = await cdp
+        .eval(
+          `Boolean(window.__fspCtrl && window.__fspShadow.querySelectorAll('#fsp-grid .fsp-card').length > 0)`
+        )
+        .catch(() => false);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -708,13 +819,22 @@ test('R4-07-3: 真实 Chromium 中验证 mdrag/custDrag 指针捕获、buttons==
       }
     })()`);
 
-    assert.ok(report.capturedPids.includes(11), `st.mdrag 必须调用 setPointerCapture(11)，实际 ${JSON.stringify(report.capturedPids)}`);
-    assert.ok(report.capturedPids.includes(21), `st.custDrag 必须调用 setPointerCapture(21)，实际 ${JSON.stringify(report.capturedPids)}`);
+    assert.ok(
+      report.capturedPids.includes(11),
+      `st.mdrag 必须调用 setPointerCapture(11)，实际 ${JSON.stringify(report.capturedPids)}`
+    );
+    assert.ok(
+      report.capturedPids.includes(21),
+      `st.custDrag 必须调用 setPointerCapture(21)，实际 ${JSON.stringify(report.capturedPids)}`
+    );
     assert.ok(report.releasedPids.includes(11), 'buttons===0 终止 st.mdrag 时必须释放指针捕获');
     assert.ok(report.releasedPids.includes(12), 'pointercancel 清理 st.mdrag 时必须释放指针捕获');
     assert.ok(report.releasedPids.includes(13), 'window blur 清理 st.mdrag 时必须释放指针捕获');
     assert.ok(report.releasedPids.includes(21), 'buttons===0 终止 st.custDrag 时必须释放指针捕获');
-    assert.ok(report.releasedPids.includes(22), 'pointercancel 清理 st.custDrag 时必须释放指针捕获');
+    assert.ok(
+      report.releasedPids.includes(22),
+      'pointercancel 清理 st.custDrag 时必须释放指针捕获'
+    );
     assert.equal(report.mdragActiveDuring, true);
     assert.equal(report.mdragNoAnimDuring, true);
     assert.equal(report.mdragClearedOnZeroButtons, true);
@@ -730,16 +850,28 @@ test('R4-07-3: 真实 Chromium 中验证 mdrag/custDrag 指针捕获、buttons==
     assert.ok(report.narrowResizeCheck, '必须执行 M 档双列列宽拖拽验证');
     assert.equal(report.narrowResizeCheck.mTierBefore, 'M');
     assert.ok(
-      report.narrowResizeCheck.wLeft < 235 && report.narrowResizeCheck.wLeft < report.narrowResizeCheck.origW && report.narrowResizeCheck.wRight > report.narrowResizeCheck.origW,
+      report.narrowResizeCheck.wLeft < 235 &&
+        report.narrowResizeCheck.wLeft < report.narrowResizeCheck.origW &&
+        report.narrowResizeCheck.wRight > report.narrowResizeCheck.origW,
       `双列列宽向左突破旧 240 下限且向右平滑可逆不锁死: ${JSON.stringify(report.narrowResizeCheck)}`
     );
   } finally {
-    try { cdp?.close(); } catch { }
-    try { proc?.kill('SIGKILL'); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      proc?.kill('SIGKILL');
+    } catch {}
     await new Promise((r) => setTimeout(r, 120));
-    try { server.closeAllConnections?.(); } catch { }
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });
 
@@ -752,20 +884,32 @@ test('R4-08-1: 慢速分支返回期间切换会话严禁强跳，改为非侵�
       return {
         trajectory: {
           steps: [
-            { metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } }, step: { case: 'plannerResponse' } }
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } },
+              step: { case: 'plannerResponse' }
+            }
           ]
         }
       };
     },
     async forkConversation(req) {
       forkCount += 1;
-      await new Promise((r) => { releaseFork = r; });
-      return { newCascadeId: 'new-branch-999', newProjectId: 'proj-a', forkedAtStepIndex: req.forkAtStepIndex, warnings: [] };
+      await new Promise((r) => {
+        releaseFork = r;
+      });
+      return {
+        newCascadeId: 'new-branch-999',
+        newProjectId: 'proj-a',
+        forkedAtStepIndex: req.forkAtStepIndex,
+        warnings: []
+      };
     }
   };
   const router = {
     buildRouteTree() {},
-    async navigate(opts) { navCalls.push(opts); }
+    async navigate(opts) {
+      navCalls.push(opts);
+    }
   };
 
   const doc = createMockDoc();
@@ -773,7 +917,12 @@ test('R4-08-1: 慢速分支返回期间切换会话严禁强跳，改为非侵�
   tb.setAttribute('data-testid', 'cascade-system-message-toolbar');
   doc.body.appendChild(tb);
   attachFiberChain(tb, {
-    steps: [{ metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } }, step: { case: 'plannerResponse' } }],
+    steps: [
+      {
+        metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } },
+        step: { case: 'plannerResponse' }
+      }
+    ],
     isLatest: true,
     conversationId: 'session-A',
     status: 1,
@@ -829,10 +978,17 @@ test('R4-08-2: 异步轨迹解析或 forkConversation 返回前已 disposed 时�
   let navCalled = 0;
   const service = {
     async getCascadeTrajectory() {
-      await new Promise((r) => { releaseTraj = r; });
+      await new Promise((r) => {
+        releaseTraj = r;
+      });
       return {
         trajectory: {
-          steps: [{ metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } }, step: { case: 'plannerResponse' } }]
+          steps: [
+            {
+              metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } },
+              step: { case: 'plannerResponse' }
+            }
+          ]
         }
       };
     },
@@ -843,7 +999,9 @@ test('R4-08-2: 异步轨迹解析或 forkConversation 返回前已 disposed 时�
   };
   const router = {
     buildRouteTree() {},
-    async navigate() { navCalled += 1; }
+    async navigate() {
+      navCalled += 1;
+    }
   };
 
   const doc = createMockDoc();
@@ -851,7 +1009,12 @@ test('R4-08-2: 异步轨迹解析或 forkConversation 返回前已 disposed 时�
   tb.setAttribute('data-testid', 'cascade-system-message-toolbar');
   doc.body.appendChild(tb);
   attachFiberChain(tb, {
-    steps: [{ metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } }, step: { case: 'plannerResponse' } }],
+    steps: [
+      {
+        metadata: { sourceTrajectoryStepInfo: { stepIndex: 1 } },
+        step: { case: 'plannerResponse' }
+      }
+    ],
     isLatest: true,
     conversationId: 'session-dispose-1',
     status: 1,
@@ -894,7 +1057,12 @@ test('R4-08-3: openMenuForButton 安全 DOM + textContent 构建、禁用态焦�
   const service = { forkConversation: async () => ({ newCascadeId: 'x' }) };
   const router = { buildRouteTree() {}, navigate() {} };
   const routerProvider = { tag: 10, type: {}, memoizedProps: { value: router }, return: null };
-  const serviceProvider = { tag: 10, type: {}, memoizedProps: { value: service }, return: routerProvider };
+  const serviceProvider = {
+    tag: 10,
+    type: {},
+    memoizedProps: { value: service },
+    return: routerProvider
+  };
   const cascadeProvider = {
     tag: 10,
     type: {},
@@ -917,7 +1085,12 @@ test('R4-08-3: openMenuForButton 安全 DOM + textContent 构建、禁用态焦�
     return: {
       tag: 0,
       memoizedProps: {
-        steps: [{ metadata: { sourceTrajectoryStepInfo: { stepIndex: 3 } }, step: { case: 'plannerResponse' } }],
+        steps: [
+          {
+            metadata: { sourceTrajectoryStepInfo: { stepIndex: 3 } },
+            step: { case: 'plannerResponse' }
+          }
+        ],
         isLatest: true
       },
       return: cascadeProvider
@@ -950,18 +1123,34 @@ test('R4-08-3: openMenuForButton 安全 DOM + textContent 构建、禁用态焦�
   const spanEl = itemBtn.children.find((ch) => ch.tagName === 'SPAN');
   assert.ok(svgEl, '菜单项必须以安全 DOM 节点包含 SVG 图标');
   assert.ok(spanEl, '菜单项必须以安全 DOM 节点包含 span 文本容器');
-  assert.equal(spanEl.textContent, maliciousLabel, '翻译文案必须经 textContent 完整保留且不被解析为 HTML');
+  assert.equal(
+    spanEl.textContent,
+    maliciousLabel,
+    '翻译文案必须经 textContent 完整保留且不被解析为 HTML'
+  );
   assert.equal(itemBtn.querySelector('img'), null, '严禁解析出恶意 img 标签');
   assert.equal(doc.activeElement, menuEl, '菜单项禁用时初始焦点必须安全落在 role="menu" 容器上');
 
-  doc.dispatchEvent({ type: 'keydown', key: 'Tab', target: menuEl, preventDefault() {}, stopPropagation() {} });
+  doc.dispatchEvent({
+    type: 'keydown',
+    key: 'Tab',
+    target: menuEl,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   assert.equal(ctrl.getState().menuOpen, false, '按 Tab 必须关闭菜单');
   assert.equal(moreBtn.getAttribute('aria-expanded'), 'false');
   assert.equal(doc.activeElement, moreBtn, '按 Tab 关闭后必须把焦点归还触发按钮');
 
   ctrl.openMenuForButton(moreBtn, tb);
   assert.equal(doc.activeElement, menuEl);
-  doc.dispatchEvent({ type: 'keydown', key: 'Escape', target: menuEl, preventDefault() {}, stopPropagation() {} });
+  doc.dispatchEvent({
+    type: 'keydown',
+    key: 'Escape',
+    target: menuEl,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   assert.equal(ctrl.getState().menuOpen, false, '按 Escape 必须关闭菜单');
   assert.equal(doc.activeElement, moreBtn, '按 Escape 关闭后必须把焦点归还触发按钮');
 
@@ -970,7 +1159,13 @@ test('R4-08-3: openMenuForButton 安全 DOM + textContent 构建、禁用态焦�
   const enabledItemBtn = menuEl.querySelector('[data-ag-turn-branch-action="branch"]');
   assert.equal(enabledItemBtn.disabled, false);
   assert.equal(doc.activeElement, enabledItemBtn, '菜单项可用时初始焦点应落在菜单项按钮上');
-  doc.dispatchEvent({ type: 'keydown', key: 'Tab', target: enabledItemBtn, preventDefault() {}, stopPropagation() {} });
+  doc.dispatchEvent({
+    type: 'keydown',
+    key: 'Tab',
+    target: enabledItemBtn,
+    preventDefault() {},
+    stopPropagation() {}
+  });
   assert.equal(ctrl.getState().menuOpen, false);
   assert.equal(doc.activeElement, moreBtn);
 
