@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "Exportar JSON",
   "reqTable.exportOk": "{n} solicitações exportadas ({format})",
   "reqTable.exportEmpty": "Nenhum registro corresponde ao filtro ativo",
-  "reqTable.exportFail": "Falha ao exportar: {err}"
+  "reqTable.exportFail": "Falha ao exportar: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} arquivos)",
+  "sessionBatch.confirmPreviewLoading": "Calculando impacto...",
+  "sessionBatch.confirmPreviewError": "Não foi possível verificar a prévia do impacto. Verifique o acesso ao armazenamento local e tente novamente.",
+  "sessionBatch.confirmRetryPreview": "Tentar prévia novamente",
+  "sessionBatch.confirmActionFailed": "Falha na ação",
+  "sessionBatch.exportFailed": "Falha ao exportar",
+  "sessionBatch.undoFailed": "Falha ao desfazer",
+  "sessionBatch.historyLoading": "Carregando histórico de backups...",
+  "sessionBatch.historyLoadError": "Não foi possível carregar o histórico de backups",
+  "sessionBatch.historyRetryBtn": "Tentar novamente"
 }

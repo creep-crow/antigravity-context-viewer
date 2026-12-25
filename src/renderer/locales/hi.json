@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "JSON निर्यात करें",
   "reqTable.exportOk": "{n} अनुरोध निर्यात किए गए ({format})",
   "reqTable.exportEmpty": "सक्रिय फ़िल्टर से कोई रिकॉर्ड मेल नहीं खाता",
-  "reqTable.exportFail": "निर्यात विफल: {err}"
+  "reqTable.exportFail": "निर्यात विफल: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} फ़ाइलें)",
+  "sessionBatch.confirmPreviewLoading": "प्रभाव की गणना हो रही है...",
+  "sessionBatch.confirmPreviewError": "बैच प्रभाव पूर्वावलोकन सत्यापित नहीं हो सका। लोकल स्टोरेज एक्सेस जांचें और पुनः प्रयास करें।",
+  "sessionBatch.confirmRetryPreview": "पूर्वावलोकन पुनः प्रयास करें",
+  "sessionBatch.confirmActionFailed": "कार्रवाई विफल रही",
+  "sessionBatch.exportFailed": "निर्यात विफल रहा",
+  "sessionBatch.undoFailed": "पूर्ववत करना विफल रहा",
+  "sessionBatch.historyLoading": "बैकअप इतिहास लोड हो रहा है...",
+  "sessionBatch.historyLoadError": "बैकअप इतिहास लोड नहीं हो सका",
+  "sessionBatch.historyRetryBtn": "पुनः प्रयास करें"
 }

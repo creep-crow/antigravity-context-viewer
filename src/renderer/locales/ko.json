@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "JSON 내보내기",
   "reqTable.exportOk": "요청 {n}건을 내보냈습니다 ({format})",
   "reqTable.exportEmpty": "현재 필터와 일치하는 기록이 없습니다",
-  "reqTable.exportFail": "내보내기 실패: {err}"
+  "reqTable.exportFail": "내보내기 실패: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions}({files}개 파일)",
+  "sessionBatch.confirmPreviewLoading": "영향 범위 계산 중...",
+  "sessionBatch.confirmPreviewError": "일괄 작업 영향 미리보기를 확인할 수 없습니다. 로컬 저장소 접근 권한을 확인하고 다시 시도하세요.",
+  "sessionBatch.confirmRetryPreview": "미리보기 재시도",
+  "sessionBatch.confirmActionFailed": "작업 실패",
+  "sessionBatch.exportFailed": "내보내기 실패",
+  "sessionBatch.undoFailed": "실행 취소 실패",
+  "sessionBatch.historyLoading": "백업 기록을 불러오는 중...",
+  "sessionBatch.historyLoadError": "백업 기록을 불러올 수 없습니다",
+  "sessionBatch.historyRetryBtn": "재시도"
 }

@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "Exportar JSON",
   "reqTable.exportOk": "Se exportaron {n} solicitudes ({format})",
   "reqTable.exportEmpty": "No hay registros que coincidan con el filtro activo",
-  "reqTable.exportFail": "Error al exportar: {err}"
+  "reqTable.exportFail": "Error al exportar: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} archivos)",
+  "sessionBatch.confirmPreviewLoading": "Calculando impacto...",
+  "sessionBatch.confirmPreviewError": "No se pudo verificar la vista previa del impacto. Comprueba el acceso al almacenamiento local e inténtalo de nuevo.",
+  "sessionBatch.confirmRetryPreview": "Reintentar vista previa",
+  "sessionBatch.confirmActionFailed": "Error en la acción",
+  "sessionBatch.exportFailed": "Error al exportar",
+  "sessionBatch.undoFailed": "Error al deshacer",
+  "sessionBatch.historyLoading": "Cargando historial de copias...",
+  "sessionBatch.historyLoadError": "No se pudo cargar el historial de copias",
+  "sessionBatch.historyRetryBtn": "Reintentar"
 }

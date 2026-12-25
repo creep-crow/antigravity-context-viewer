@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "JSON dışa aktar",
   "reqTable.exportOk": "{n} istek dışa aktarıldı ({format})",
   "reqTable.exportEmpty": "Aktif filtreyle eşleşen kayıt yok",
-  "reqTable.exportFail": "Dışa aktarma başarısız: {err}"
+  "reqTable.exportFail": "Dışa aktarma başarısız: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} dosya)",
+  "sessionBatch.confirmPreviewLoading": "Etki hesaplanıyor...",
+  "sessionBatch.confirmPreviewError": "Toplu etki önizlemesi doğrulanamadı. Yerel depolama erişimini kontrol edip tekrar deneyin.",
+  "sessionBatch.confirmRetryPreview": "Önizlemeyi yeniden dene",
+  "sessionBatch.confirmActionFailed": "İşlem başarısız",
+  "sessionBatch.exportFailed": "Dışa aktarma başarısız",
+  "sessionBatch.undoFailed": "Geri alma başarısız",
+  "sessionBatch.historyLoading": "Yedekleme geçmişi yükleniyor...",
+  "sessionBatch.historyLoadError": "Yedekleme geçmişi yüklenemedi",
+  "sessionBatch.historyRetryBtn": "Tekrar dene"
 }

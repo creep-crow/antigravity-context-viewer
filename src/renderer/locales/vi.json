@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "Xuất JSON",
   "reqTable.exportOk": "Đã xuất {n} yêu cầu ({format})",
   "reqTable.exportEmpty": "Không có bản ghi nào khớp với bộ lọc hiện tại",
-  "reqTable.exportFail": "Xuất thất bại: {err}"
+  "reqTable.exportFail": "Xuất thất bại: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} tệp)",
+  "sessionBatch.confirmPreviewLoading": "Đang tính phạm vi ảnh hưởng...",
+  "sessionBatch.confirmPreviewError": "Không thể xác minh bản xem trước tác động. Kiểm tra quyền truy cập bộ nhớ cục bộ và thử lại.",
+  "sessionBatch.confirmRetryPreview": "Thử lại xem trước",
+  "sessionBatch.confirmActionFailed": "Thao tác thất bại",
+  "sessionBatch.exportFailed": "Xuất thất bại",
+  "sessionBatch.undoFailed": "Hoàn tác thất bại",
+  "sessionBatch.historyLoading": "Đang tải lịch sử sao lưu...",
+  "sessionBatch.historyLoadError": "Không thể tải lịch sử sao lưu",
+  "sessionBatch.historyRetryBtn": "Thử lại"
 }

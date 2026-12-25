@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "ส่งออก JSON",
   "reqTable.exportOk": "ส่งออกแล้ว {n} คำขอ ({format})",
   "reqTable.exportEmpty": "ไม่มีรายการที่ตรงกับตัวกรองปัจจุบัน",
-  "reqTable.exportFail": "ส่งออกล้มเหลว: {err}"
+  "reqTable.exportFail": "ส่งออกล้มเหลว: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} ไฟล์)",
+  "sessionBatch.confirmPreviewLoading": "กำลังคำนวณผลกระทบ...",
+  "sessionBatch.confirmPreviewError": "ไม่สามารถตรวจสอบตัวอย่างผลกระทบได้ โปรดตรวจสอบสิทธิ์การเข้าถึงพื้นที่จัดเก็บในเครื่องแล้วลองอีกครั้ง",
+  "sessionBatch.confirmRetryPreview": "ลองดูตัวอย่างอีกครั้ง",
+  "sessionBatch.confirmActionFailed": "ดำเนินการไม่สำเร็จ",
+  "sessionBatch.exportFailed": "ส่งออกไม่สำเร็จ",
+  "sessionBatch.undoFailed": "เลิกทำไม่สำเร็จ",
+  "sessionBatch.historyLoading": "กำลังโหลดประวัติการสำรองข้อมูล...",
+  "sessionBatch.historyLoadError": "ไม่สามารถโหลดประวัติการสำรองข้อมูลได้",
+  "sessionBatch.historyRetryBtn": "ลองอีกครั้ง"
 }

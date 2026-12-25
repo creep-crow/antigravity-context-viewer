@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "Експорт JSON",
   "reqTable.exportOk": "Експортовано запитів: {n} ({format})",
   "reqTable.exportEmpty": "Немає записів, що відповідають активному фільтру",
-  "reqTable.exportFail": "Помилка експорту: {err}"
+  "reqTable.exportFail": "Помилка експорту: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} файлів)",
+  "sessionBatch.confirmPreviewLoading": "Розрахунок впливу...",
+  "sessionBatch.confirmPreviewError": "Не вдалося перевірити попередній перегляд впливу. Перевірте доступ до локального сховища та повторіть спробу.",
+  "sessionBatch.confirmRetryPreview": "Повторити перегляд",
+  "sessionBatch.confirmActionFailed": "Помилка дії",
+  "sessionBatch.exportFailed": "Помилка експорту",
+  "sessionBatch.undoFailed": "Помилка скасування",
+  "sessionBatch.historyLoading": "Завантаження історії резервних копій...",
+  "sessionBatch.historyLoadError": "Не вдалося завантажити історію резервних копій",
+  "sessionBatch.historyRetryBtn": "Повторити"
 }

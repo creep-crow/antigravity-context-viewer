@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "تصدير JSON",
   "reqTable.exportOk": "تم تصدير {n} طلباً ({format})",
   "reqTable.exportEmpty": "لا توجد سجلات تطابق المرشح النشط",
-  "reqTable.exportFail": "فشل التصدير: {err}"
+  "reqTable.exportFail": "فشل التصدير: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} ملفات)",
+  "sessionBatch.confirmPreviewLoading": "جارٍ حساب التأثير...",
+  "sessionBatch.confirmPreviewError": "تعذر التحقق من معاينة تأثير الدفعة. تحقق من الوصول إلى التخزين المحلي ثم أعد المحاولة.",
+  "sessionBatch.confirmRetryPreview": "إعادة معاينة",
+  "sessionBatch.confirmActionFailed": "فشل الإجراء",
+  "sessionBatch.exportFailed": "فشل التصدير",
+  "sessionBatch.undoFailed": "فشل التراجع",
+  "sessionBatch.historyLoading": "جارٍ تحميل سجل النسخ الاحتياطي...",
+  "sessionBatch.historyLoadError": "تعذر تحميل سجل النسخ الاحتياطي",
+  "sessionBatch.historyRetryBtn": "إعادة المحاولة"
 }

@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "JSON をエクスポート",
   "reqTable.exportOk": "{n} 件のリクエストをエクスポートしました（{format}）",
   "reqTable.exportEmpty": "現在のフィルタに一致する記録がありません",
-  "reqTable.exportFail": "エクスポートに失敗しました：{err}"
+  "reqTable.exportFail": "エクスポートに失敗しました：{err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions}（{files} ファイル）",
+  "sessionBatch.confirmPreviewLoading": "影響範囲を計算中...",
+  "sessionBatch.confirmPreviewError": "一括操作の影響プレビューを確認できませんでした。ローカルストレージへのアクセスを確認して再試行してください。",
+  "sessionBatch.confirmRetryPreview": "プレビューを再試行",
+  "sessionBatch.confirmActionFailed": "操作に失敗しました",
+  "sessionBatch.exportFailed": "エクスポートに失敗しました",
+  "sessionBatch.undoFailed": "元に戻す操作に失敗しました",
+  "sessionBatch.historyLoading": "バックアップ履歴を読み込み中...",
+  "sessionBatch.historyLoadError": "バックアップ履歴を読み込めませんでした",
+  "sessionBatch.historyRetryBtn": "再試行"
 }

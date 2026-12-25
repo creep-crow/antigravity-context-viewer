@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "Exporter en JSON",
   "reqTable.exportOk": "{n} requêtes exportées ({format})",
   "reqTable.exportEmpty": "Aucun enregistrement ne correspond au filtre actif",
-  "reqTable.exportFail": "Échec de l'exportation : {err}"
+  "reqTable.exportFail": "Échec de l'exportation : {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} fichiers)",
+  "sessionBatch.confirmPreviewLoading": "Calcul de l'impact...",
+  "sessionBatch.confirmPreviewError": "Impossible de vérifier l'aperçu de l'impact. Vérifiez l'accès au stockage local et réessayez.",
+  "sessionBatch.confirmRetryPreview": "Réessayer l'aperçu",
+  "sessionBatch.confirmActionFailed": "Échec de l'action",
+  "sessionBatch.exportFailed": "Échec de l'exportation",
+  "sessionBatch.undoFailed": "Échec de l'annulation",
+  "sessionBatch.historyLoading": "Chargement de l'historique...",
+  "sessionBatch.historyLoadError": "Impossible de charger l'historique des sauvegardes",
+  "sessionBatch.historyRetryBtn": "Réessayer"
 }

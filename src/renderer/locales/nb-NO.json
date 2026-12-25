@@ -8151,5 +8151,15 @@
   "reqTable.exportJson": "Eksporter JSON",
   "reqTable.exportOk": "Eksporterte {n} forespørsler ({format})",
   "reqTable.exportEmpty": "Ingen oppføringer samsvarer med det aktive filteret",
-  "reqTable.exportFail": "Eksport mislyktes: {err}"
+  "reqTable.exportFail": "Eksport mislyktes: {err}",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} filer)",
+  "sessionBatch.confirmPreviewLoading": "Beregner påvirkning...",
+  "sessionBatch.confirmPreviewError": "Kunne ikke bekrefte forhåndsvisning av påvirkning. Kontroller tilgang til lokal lagring og prøv igjen.",
+  "sessionBatch.confirmRetryPreview": "Prøv forhåndsvisning på nytt",
+  "sessionBatch.confirmActionFailed": "Handlingen mislyktes",
+  "sessionBatch.exportFailed": "Eksport mislyktes",
+  "sessionBatch.undoFailed": "Angring mislyktes",
+  "sessionBatch.historyLoading": "Laster sikkerhetskopihistorikk...",
+  "sessionBatch.historyLoadError": "Kunne ikke laste sikkerhetskopihistorikk",
+  "sessionBatch.historyRetryBtn": "Prøv igjen"
 }
