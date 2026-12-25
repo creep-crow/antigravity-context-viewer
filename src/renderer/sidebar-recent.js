@@ -1908,27 +1908,144 @@
       return {};
     }
 
+    function isPlaceholderSessionToken(rawId) {
+      const token = String(rawId || '').trim().toLowerCase();
+      return !token || token === '_new';
+    }
+
+    function findFocusedPaneIndexFromDom(panes) {
+      const domDoc = doc || win?.document || null;
+      if (!domDoc || !Array.isArray(panes) || panes.length <= 1) return -1;
+      let views = [];
+      try {
+        if (typeof domDoc.querySelectorAll === 'function') {
+          views = Array.from(domDoc.querySelectorAll('[data-testid="conversation-view"]') || []);
+        } else if (typeof domDoc.querySelector === 'function') {
+          const one = domDoc.querySelector('[data-testid="conversation-view"]');
+          if (one) views = [one];
+        }
+      } catch {
+        return -1;
+      }
+      if (views.length === 0) return -1;
+      const connectedViews = views.filter((v) => v && v.isConnected !== false);
+      const list = connectedViews.length > 0 ? connectedViews : views;
+      for (let i = 0; i < list.length; i += 1) {
+        const view = list[i];
+        const focusedAttr = String(view?.getAttribute?.('data-focused') ?? view?.dataset?.focused ?? '').toLowerCase();
+        if (focusedAttr !== 'true') continue;
+        const viewSid = String(
+          view.getAttribute?.('data-cascade-id')
+          || view.getAttribute?.('data-conversation-id')
+          || view.dataset?.cascadeId
+          || ''
+        ).trim();
+        if (viewSid && !isPlaceholderSessionToken(viewSid)) {
+          const normViewSid = normalizeSessionIdKey(viewSid);
+          const matchedIdx = panes.findIndex((p) => !isPlaceholderSessionToken(p) && normalizeSessionIdKey(p) === normViewSid);
+          if (matchedIdx >= 0) return matchedIdx;
+        }
+        if (i < panes.length) return i;
+      }
+      return -1;
+    }
+
+    function parseRecentRoutePanes(pathname) {
+      const segMatch = String(pathname || '').match(/\/c\/([^/?#]+)/i);
+      if (!segMatch || !segMatch[1]) return [];
+      const rawSeg = segMatch[1];
+      if (rawSeg.includes('+')) {
+        return rawSeg.split('+').map((part) => {
+          try { return decodeURIComponent(part).trim(); } catch { return String(part || '').trim(); }
+        }).filter(Boolean);
+      }
+      let decoded = rawSeg;
+      try { decoded = decodeURIComponent(rawSeg); } catch { }
+      return decoded.includes('+')
+        ? decoded.split('+').map((part) => part.trim()).filter(Boolean)
+        : [decoded.trim()].filter(Boolean);
+    }
+
     function resolveCurrentActiveRouteId() {
-      if (typeof AGSidebarStatus !== 'undefined' && typeof AGSidebarStatus.resolveActiveRouteSessionId === 'function') {
-        return AGSidebarStatus.resolveActiveRouteSessionId(win);
+      const statusMod = (typeof AGSidebarStatus !== 'undefined' && AGSidebarStatus)
+        || win?.AGSidebarStatus
+        || null;
+      if (statusMod && typeof statusMod.resolveActiveRouteSessionId === 'function') {
+        return statusMod.resolveActiveRouteSessionId(win, doc);
       }
       try {
-        const searchStr = String(win?.location?.search || '');
-        if (searchStr) {
-          const params = new URLSearchParams(searchStr.startsWith('?') ? searchStr.slice(1) : searchStr);
-          let focused = String(params.get('focused') || '').trim();
-          if (focused.length >= 2 && focused.startsWith('"') && focused.endsWith('"')) {
-            try { focused = String(JSON.parse(focused) || '').trim(); } catch { }
-          }
-          if (focused === '_new') return '';
-          if (focused) {
-            try { focused = decodeURIComponent(focused); } catch { }
-            return normalizeSessionIdKey(focused);
+        let routerLoc = null;
+        const tsr = win?.__TSR_ROUTER__;
+        if (tsr && typeof tsr === 'object') {
+          const st = (tsr.state && typeof tsr.state === 'object') ? tsr.state : null;
+          const candidates = [tsr.pendingBuiltLocation, st?.pendingBuiltLocation, st?.pendingLocation, st?.location, st?.resolvedLocation];
+          for (const loc of candidates) {
+            if (loc && typeof loc === 'object') {
+              routerLoc = loc;
+              break;
+            }
           }
         }
-        const pathname = String(win?.location?.pathname || '');
-        const m = pathname.match(/\/c\/([^/?#+]+)/i);
-        return m ? normalizeSessionIdKey(decodeURIComponent(m[1])) : '';
+        const unwrapParam = (raw) => {
+          if (raw == null || typeof raw !== 'string') return '';
+          let val = raw.trim();
+          for (let i = 0; i < 2; i += 1) {
+            if (val.length >= 2 && val.startsWith('"') && val.endsWith('"')) {
+              try {
+                const parsed = JSON.parse(val);
+                if (typeof parsed === 'string') {
+                  val = parsed.trim();
+                  continue;
+                }
+              } catch {
+                break;
+              }
+            }
+            break;
+          }
+          return val;
+        };
+        const readFocused = (src) => {
+          if (src == null) return '';
+          if (typeof src === 'string') {
+            const qIdx = src.indexOf('?');
+            const rawQs = qIdx >= 0 ? src.slice(qIdx + 1) : src;
+            const hIdx = rawQs.indexOf('#');
+            const cleanQs = hIdx >= 0 ? rawQs.slice(0, hIdx) : rawQs;
+            if (!cleanQs) return '';
+            try { return unwrapParam(new URLSearchParams(cleanQs).get('focused')); } catch { return ''; }
+          }
+          if (typeof src === 'object') return unwrapParam(src.focused);
+          return '';
+        };
+        let focused = readFocused(routerLoc?.search)
+          || readFocused(routerLoc?.searchStr)
+          || readFocused(routerLoc?.href)
+          || readFocused(win?.location?.search)
+          || readFocused(win?.location?.href);
+        if (focused) {
+          try { focused = decodeURIComponent(focused); } catch { }
+          if (isPlaceholderSessionToken(focused)) return '';
+          return normalizeSessionIdKey(focused);
+        }
+        const pathname = String(
+          (routerLoc && typeof routerLoc.pathname === 'string' && routerLoc.pathname)
+            ? routerLoc.pathname
+            : (win?.location?.pathname || '')
+        );
+        const panes = parseRecentRoutePanes(pathname);
+        if (panes.length === 0) return '';
+        if (panes.length === 1) {
+          return isPlaceholderSessionToken(panes[0]) ? '' : normalizeSessionIdKey(panes[0]);
+        }
+        const focusedPaneIdx = findFocusedPaneIndexFromDom(panes);
+        if (focusedPaneIdx >= 0 && focusedPaneIdx < panes.length) {
+          const focusedPaneId = panes[focusedPaneIdx];
+          return isPlaceholderSessionToken(focusedPaneId) ? '' : normalizeSessionIdKey(focusedPaneId);
+        }
+        const validPanes = panes.filter((p) => !isPlaceholderSessionToken(p));
+        if (validPanes.length === 0) return '';
+        return normalizeSessionIdKey(validPanes[0]);
       } catch {
         return '';
       }
@@ -2227,6 +2344,147 @@
       };
     }
 
+    function resolveRecentSplitPaneNavTarget(sid, extraRouter = null) {
+      const statusMod = (typeof AGSidebarStatus !== 'undefined' && AGSidebarStatus)
+        || win?.AGSidebarStatus
+        || null;
+      if (statusMod && typeof statusMod.resolveSplitPaneNavigationTarget === 'function') {
+        return statusMod.resolveSplitPaneNavigationTarget(win, sid, extraRouter, doc);
+      }
+      const singlePath = `/c/${encodeURIComponent(sid)}`;
+      const fallbackSingle = {
+        inSplit: false,
+        cascadeParam: sid,
+        focused: '',
+        pathname: singlePath,
+        search: '',
+        url: singlePath
+      };
+      if (!sid || isPlaceholderSessionToken(sid)) return fallbackSingle;
+      try {
+        let routerLoc = null;
+        const routers = [];
+        if (extraRouter && typeof extraRouter === 'object') routers.push(extraRouter);
+        if (win?.__TSR_ROUTER__ && typeof win.__TSR_ROUTER__ === 'object' && win.__TSR_ROUTER__ !== extraRouter) {
+          routers.push(win.__TSR_ROUTER__);
+        }
+        for (const r of routers) {
+          const st = (r.state && typeof r.state === 'object') ? r.state : null;
+          const candidates = [r.pendingBuiltLocation, st?.pendingBuiltLocation, st?.pendingLocation, st?.location, st?.resolvedLocation];
+          for (const loc of candidates) {
+            if (loc && typeof loc === 'object') {
+              routerLoc = loc;
+              break;
+            }
+          }
+          if (routerLoc) break;
+        }
+        const pathname = String(
+          (routerLoc && typeof routerLoc.pathname === 'string' && routerLoc.pathname)
+            ? routerLoc.pathname
+            : (win?.location?.pathname || '')
+        );
+        const panes = parseRecentRoutePanes(pathname);
+        if (panes.length <= 1) return fallbackSingle;
+
+        const unwrapParam = (raw) => {
+          if (raw == null || typeof raw !== 'string') return '';
+          let val = raw.trim();
+          for (let i = 0; i < 2; i += 1) {
+            if (val.length >= 2 && val.startsWith('"') && val.endsWith('"')) {
+              try {
+                const parsed = JSON.parse(val);
+                if (typeof parsed === 'string') {
+                  val = parsed.trim();
+                  continue;
+                }
+              } catch {
+                break;
+              }
+            }
+            break;
+          }
+          return val;
+        };
+        const readFocused = (src) => {
+          if (src == null) return '';
+          if (typeof src === 'string') {
+            const qIdx = src.indexOf('?');
+            const rawQs = qIdx >= 0 ? src.slice(qIdx + 1) : src;
+            const hIdx = rawQs.indexOf('#');
+            const cleanQs = hIdx >= 0 ? rawQs.slice(0, hIdx) : rawQs;
+            if (!cleanQs) return '';
+            try { return unwrapParam(new URLSearchParams(cleanQs).get('focused')); } catch { return ''; }
+          }
+          if (typeof src === 'object') return unwrapParam(src.focused);
+          return '';
+        };
+        let decodedFocused = readFocused(routerLoc?.search)
+          || readFocused(routerLoc?.searchStr)
+          || readFocused(routerLoc?.href)
+          || readFocused(win?.location?.search)
+          || readFocused(win?.location?.href);
+        if (decodedFocused) {
+          try { decodedFocused = decodeURIComponent(decodedFocused); } catch { }
+        }
+        const normSid = normalizeSessionIdKey(sid);
+        const isFocusedPlaceholder = Boolean(decodedFocused) && isPlaceholderSessionToken(decodedFocused);
+        const focusedNorm = (!decodedFocused || isFocusedPlaceholder)
+          ? ''
+          : normalizeSessionIdKey(decodedFocused);
+        const existingIdx = panes.findIndex((p) => !isPlaceholderSessionToken(p) && normalizeSessionIdKey(p) === normSid);
+        let nextPanes;
+        let nextFocused;
+        if (existingIdx >= 0) {
+          nextPanes = panes.slice();
+          nextFocused = panes[existingIdx] || sid;
+        } else {
+          let replaceIdx = -1;
+          if (isFocusedPlaceholder) {
+            replaceIdx = panes.findIndex((p) => isPlaceholderSessionToken(p));
+          } else if (focusedNorm) {
+            replaceIdx = panes.findIndex((p) => !isPlaceholderSessionToken(p) && normalizeSessionIdKey(p) === focusedNorm);
+          } else {
+            replaceIdx = findFocusedPaneIndexFromDom(panes);
+            if (replaceIdx < 0) {
+              const placeholderIdx = panes.findIndex((p) => isPlaceholderSessionToken(p));
+              if (placeholderIdx >= 0) replaceIdx = placeholderIdx;
+            }
+          }
+          if (replaceIdx < 0 || replaceIdx >= panes.length) replaceIdx = 0;
+          nextPanes = panes.map((p, idx) => (idx === replaceIdx ? sid : p));
+          nextFocused = sid;
+        }
+        const cascadeParam = nextPanes.join('+');
+        const nextPathname = `/c/${nextPanes.map((p) => encodeURIComponent(p)).join('+')}`;
+        let rawSearch = '';
+        if (routerLoc && typeof routerLoc.searchStr === 'string' && routerLoc.searchStr) {
+          rawSearch = routerLoc.searchStr;
+        } else if (routerLoc && routerLoc.search && typeof routerLoc.search === 'object') {
+          const tmp = new URLSearchParams();
+          for (const [k, v] of Object.entries(routerLoc.search)) {
+            if (v !== undefined && v !== null) tmp.set(k, typeof v === 'string' ? unwrapParam(v) : String(v));
+          }
+          rawSearch = tmp.toString();
+        } else if (typeof win?.location?.search === 'string') {
+          rawSearch = win.location.search;
+        }
+        const params = new URLSearchParams(rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch);
+        params.set('focused', nextFocused);
+        const nextSearch = `?${params.toString()}`;
+        return {
+          inSplit: true,
+          cascadeParam,
+          focused: nextFocused,
+          pathname: nextPathname,
+          search: nextSearch,
+          url: `${nextPathname}${nextSearch}`
+        };
+      } catch {
+        return fallbackSingle;
+      }
+    }
+
     function navigateToSession(sessionId, hostCtx) {
       if (typeof options.onNavigateSession === 'function') {
         try {
@@ -2234,22 +2492,80 @@
           if (handled === true) return true;
         } catch { }
       }
-      if (typeof AGSidebarStatus !== 'undefined' && typeof AGSidebarStatus.navigateToConversation === 'function') {
-        return AGSidebarStatus.navigateToConversation(doc, win, sessionId, hostCtx);
+      const statusMod = (typeof AGSidebarStatus !== 'undefined' && AGSidebarStatus)
+        || win?.AGSidebarStatus
+        || null;
+      if (statusMod && typeof statusMod.navigateToConversation === 'function') {
+        return statusMod.navigateToConversation(doc, win, sessionId, hostCtx);
       }
       const sid = String(sessionId || '').trim();
-      if (!sid) return false;
+      const normSid = normalizeSessionIdKey(sid);
+      if (!sid || isPlaceholderSessionToken(sid)) return false;
+      const router = hostCtx?.router
+        || (win?.__TSR_ROUTER__ && typeof win.__TSR_ROUTER__.navigate === 'function' ? win.__TSR_ROUTER__ : null);
+      const navTarget = resolveRecentSplitPaneNavTarget(sid, router);
+      if (!navTarget.inSplit) {
+        try {
+          const sidebarList = doc?.querySelector?.(SIDEBAR_LIST_SELECTOR);
+          if (sidebarList && typeof sidebarList.querySelectorAll === 'function') {
+            const domRows = Array.from(sidebarList.querySelectorAll(NATIVE_ROW_SELECTOR) || []);
+            const matchedRow = domRows.find((r) => {
+              const direct = String(r?.getAttribute?.('data-cascade-id') || '').trim();
+              if (direct && !isPlaceholderSessionToken(direct)) return normalizeSessionIdKey(direct) === normSid;
+              const link = r?.querySelector?.('a[href*="/c/"]');
+              const href = String(link?.getAttribute?.('href') || '');
+              const m = href.match(/\/c\/([^/?#+]+)/i);
+              return (m && !isPlaceholderSessionToken(decodeURIComponent(m[1])))
+                ? normalizeSessionIdKey(decodeURIComponent(m[1])) === normSid
+                : false;
+            });
+            const linkEl = matchedRow?.querySelector?.('a[href]');
+            if (linkEl && typeof linkEl.click === 'function') {
+              linkEl.click();
+              return true;
+            }
+          }
+        } catch { }
+      }
+      const fallbackHistoryPush = () => {
+        try {
+          if (win?.history && typeof win.history.pushState === 'function') {
+            const curFull = `${String(win.location?.pathname || '')}${String(win.location?.search || '')}`;
+            if (curFull !== navTarget.url) {
+              win.history.pushState({}, '', navTarget.url);
+              if (typeof win.dispatchEvent === 'function') {
+                const evt = typeof PopStateEvent === 'function'
+                  ? new PopStateEvent('popstate')
+                  : (typeof Event === 'function' ? new Event('popstate') : null);
+                if (evt) win.dispatchEvent(evt);
+              }
+            }
+            return true;
+          }
+        } catch { }
+        return false;
+      };
       try {
-        if (win?.history && typeof win.history.pushState === 'function') {
-          const nextPath = `/c/${encodeURIComponent(sid)}`;
-          win.history.pushState({}, '', nextPath);
-          if (typeof win.dispatchEvent === 'function' && typeof Event === 'function') {
-            win.dispatchEvent(new Event('popstate'));
+        if (router && typeof router.navigate === 'function') {
+          const navOptions = navTarget.inSplit
+            ? {
+              to: '/c/$cascadeId',
+              params: { cascadeId: navTarget.cascadeParam },
+              search: (prev) => {
+                const next = (prev && typeof prev === 'object') ? { ...prev } : {};
+                next.focused = navTarget.focused;
+                return next;
+              }
+            }
+            : { to: '/c/$cascadeId', params: { cascadeId: sid } };
+          const navRet = router.navigate(navOptions);
+          if (navRet && typeof navRet.then === 'function') {
+            navRet.catch(() => { fallbackHistoryPush(); });
           }
           return true;
         }
       } catch { }
-      return false;
+      return fallbackHistoryPush();
     }
 
     const SUBMENU_FOCUSABLE_SELECTOR = 'button, [role="switch"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';

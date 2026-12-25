@@ -3,6 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const { fileURLToPath } = require('url');
 
 const FILE_WRITE_TOOLS = new Set([
@@ -468,9 +469,13 @@ function appendAuditEntrySafe(stateDir, entry) {
     });
     if (list.length > 60) list.length = 60;
     fs.mkdirSync(stateDir, { recursive: true });
-    const tmp = `${auditPath}.tmp_${process.pid}_${Date.now()}`;
-    fs.writeFileSync(tmp, JSON.stringify(list, null, 2) + '\n', 'utf8');
-    fs.renameSync(tmp, auditPath);
+    const tmp = `${auditPath}.tmp_${process.pid}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(list, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
+      fs.renameSync(tmp, auditPath);
+    } catch {
+      try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { }
+    }
   } catch {}
 }
 
